@@ -1,0 +1,36 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        google()
+        mavenCentral()
+    }
+}
+
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+rootProject.name = 'ember3d'
+
+// The engine core, carried over from Ember2D (documents/TRANSFER.md). The other modules are added in their phase
+// (documents/ROADMAP.md).
+include 'ember-core'
+include 'ember-desktop'   // I3-050 (F3-005)
+include 'ember-android'   // I3-050 (F3-005)
+include 'ember-devtools'  // I3-060 (F3-006)
+
+// Kits (ADR3-007)
+include 'kits:kit-gameplay'        // feature packages dev.ember3d.kit.* (I3-080, F3-008)
+
+// Build tools (F3-007)
+include 'tools:android-api-check'   // Android API guard (I3-070)
+include 'tools:asset-tools'         // manifest generator (I3-070)
+
+// Demos (ROADMAP.md): core, desktop and android each
+include 'demos:demo-empty:core'      // empty 3D scene, the Phase 0 exit check (I3-090, F3-009)
+include 'demos:demo-empty:desktop'
+include 'demos:demo-empty:android'

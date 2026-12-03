@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The OpenGL ES 3.0 <uses-feature> comes from ember-android's manifest (F3-005). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- Default system icon until a release build needs one. -->
+    <application
+        android:allowBackup="true"
+        android:appCategory="game"
+        android:isGame="true"
+        android:label="@string/app_name"
+        android:theme="@style/EmberTheme"
+        tools:ignore="MissingApplicationIcon,UnusedAttribute">
+
+        <activity
+            android:name=".AndroidLauncher"
+            android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode"
+            android:exported="true"
+            android:screenOrientation="sensorLandscape"
+            tools:ignore="DiscouragedApi,LockedOrientationActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

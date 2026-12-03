@@ -1,0 +1,30 @@
+plugins {
+    id 'java'
+}
+
+description = 'Asset tools (F3-007; Ember2D F-028): add new asset files to a game\'s manifest.json.'
+
+dependencies {
+    implementation libs.gdx.core   // JsonReader and JsonValue only; no natives are loaded
+}
+
+def assetsOf = { String game ->
+    if (game == null || game.isBlank()) {
+        throw new GradleException('Pass -Pgame=<folder under demos/>, for example -Pgame=my-game')
+    }
+    rootProject.file("demos/${game}/core/assets").absolutePath
+}
+
+// ./gradlew assetManifest -Pgame=my-game [-Pprune=true]
+tasks.register('assetManifest', JavaExec) {
+    group = 'ember3d'
+    description = 'Adds every new asset file of a game to its manifest.json (F3-007). Needs -Pgame.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember3d.tools.assets.AssetTools'
+    workingDir = rootDir
+    def game = providers.gradleProperty('game').orElse('')
+    def prune = providers.gradleProperty('prune').orElse('false')
+    argumentProviders.add({
+        ['manifest', "--assets=${assetsOf(game.get())}", "--prune=${prune.get()}"]
+    } as CommandLineArgumentProvider)
+}

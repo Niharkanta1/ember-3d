@@ -1,0 +1,4 @@
+{ "version": 1, "components": {
+  "Transform": { "scale": [1, 1, 1] },
+  "Spin": { "degreesPerSecond": 45 }
+} }

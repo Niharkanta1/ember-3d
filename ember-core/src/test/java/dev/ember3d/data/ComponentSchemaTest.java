@@ -1,0 +1,159 @@
+package dev.ember3d.data;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.math.Quaternion;
+import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.JsonWriter;
+import com.badlogic.gdx.utils.ObjectMap;
+import dev.ember3d.ecs.EntityRef;
+import dev.ember3d.ecs.World;
+import dev.ember3d.event.internal.DefaultEventBus;
+import java.io.File;
+import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+/** The component schema for the Blender add-on and the dev tools (F3-003). */
+class ComponentSchemaTest {
+
+    /** One field of every kind, with non-trivial defaults. */
+    public static final class Sample {
+        public int count = 3;
+        public long big = 5_000_000_000L;
+        public float speed = 2.5f;
+        public double weight = 0.25;
+        public boolean on = true;
+        public String label = "say \"hi\"";
+        public TestComponents.Mode mode = TestComponents.Mode.ANGRY;
+        public Color color = new Color(1f, 0f, 0f, 1f);
+        public final Vector2 size = new Vector2(1f, 2f);
+        public final Vector3 offset = new Vector3(0f, 1.5f, -2f);
+        public final Quaternion facing = new Quaternion();
+        public Rectangle area = new Rectangle(0f, 0f, 4f, 3f);
+        public float[] path = {1f, 0.5f};
+        public final ObjectMap<String, String> names = new ObjectMap<>();
+        public EntityRef target;
+        public String nothing;
+
+        public Sample() {
+            names.put("b", "2");
+            names.put("a", "1");
+        }
+    }
+
+    public static final class Turned {
+        public final Quaternion facing = new Quaternion().setEulerAngles(30f, 20f, 10f);
+        public final Quaternion back = new Quaternion().setEulerAngles(-135f, -60f, 170f);
+    }
+
+    public static final class Setup implements ComponentSetup {
+        @Override
+        public void register(ComponentRegistry r) {
+            r.register(Sample.class, Sample::new).register(Turned.class, Turned::new);
+        }
+    }
+
+    @Test
+    void listsEveryComponentAndFieldWithKindAndDefault() {
+        ComponentRegistry registry = new ComponentRegistry().register(Sample.class, Sample::new);
+
+        assertThat(ComponentSchema.json(registry)).isEqualTo("""
+                {
+                  "version": 1,
+                  "components": {
+                    "Transform": {
+                      "position": { "kind": "vector3", "default": [0, 0, 0] },
+                      "rotation": { "kind": "rotation", "default": [0, 0, 0] },
+                      "scale": { "kind": "vector3", "default": [1, 1, 1] }
+                    },
+                    "Sample": {
+                      "count": { "kind": "int", "default": 3 },
+                      "big": { "kind": "long", "default": 5000000000 },
+                      "speed": { "kind": "float", "default": 2.5 },
+                      "weight": { "kind": "double", "default": 0.25 },
+                      "on": { "kind": "boolean", "default": true },
+                      "label": { "kind": "string", "default": "say \\"hi\\"" },
+                      "mode": { "kind": "enum", "values": ["CALM", "ANGRY"], "default": "ANGRY" },
+                      "color": { "kind": "color", "default": "#ff0000ff" },
+                      "size": { "kind": "vector2", "default": [1, 2] },
+                      "offset": { "kind": "vector3", "default": [0, 1.5, -2] },
+                      "facing": { "kind": "rotation", "default": [0, 0, 0] },
+                      "area": { "kind": "rectangle", "default": { "x": 0, "y": 0, "width": 4, "height": 3 } },
+                      "path": { "kind": "floats", "default": [1, 0.5] },
+                      "names": { "kind": "stringMap", "default": { "a": "1", "b": "2" } },
+                      "nothing": { "kind": "string", "default": null }
+                    }
+                  }
+                }
+                """);
+    }
+
+    @Test
+    void theOutputIsValidJsonAndLeavesEntityRefsOut() {
+        ComponentRegistry registry = new ComponentRegistry();
+        new TestComponents.Setup().register(registry);
+
+        JsonValue root = new JsonReader().parse(ComponentSchema.json(registry));
+
+        JsonValue components = root.get("components");
+        assertThat(root.getInt("version")).isEqualTo(ComponentSchema.VERSION);
+        assertThat(components.size).isEqualTo(registry.names().size());
+        assertThat(components.child.name).isEqualTo("Transform");
+        assertThat(components.get("Kitchen").has("ref")).isFalse();
+        assertThat(components.get("Walker").has("target")).isFalse();
+        assertThat(components.get("Kitchen").has("fixed")).as("final int is not settable").isFalse();
+        assertThat(components.get("Kitchen").get("mode").get("values").asStringArray()).containsExactly("CALM", "ANGRY");
+        assertThat(components.get("Kitchen").get("tint").getString("default")).isEqualTo("#ffffffff");
+        assertThat(components.get("Kitchen").get("aim").get("default").isNull()).isTrue();
+    }
+
+    @Test
+    void rotationsRoundTripAsEulerDegrees() {
+        ComponentRegistry registry = new ComponentRegistry().register(Turned.class, Turned::new);
+        JsonValue turned = new JsonReader().parse(ComponentSchema.json(registry)).get("components").get("Turned");
+
+        float[] facing = turned.get("facing").get("default").asFloatArray();
+        assertThat(facing[0]).isCloseTo(30f, within(0.01f));
+        assertThat(facing[1]).isCloseTo(20f, within(0.01f));
+        assertThat(facing[2]).isCloseTo(10f, within(0.01f));
+
+        // Another Euler triple may describe the same rotation; what counts is that data reads it back the same.
+        PrefabLibraryTest.FakeAssets assets = new PrefabLibraryTest.FakeAssets();
+        PrefabLibrary prefabs = new PrefabLibrary(registry, assets, new DefaultEventBus(false));
+        assets.put("t", "{ \"version\": 1, \"components\": { \"Turned\": { \"facing\": "
+                + turned.get("facing").get("default").toJson(JsonWriter.OutputType.json) + ", \"back\": "
+                + turned.get("back").get("default").toJson(JsonWriter.OutputType.json) + " } } }");
+        World world = new World(false);
+        Turned read = world.get(prefabs.spawn(world, "t", 0f, 0f, 0f), Turned.class);
+        Turned original = new Turned();
+        assertThat(angleBetween(read.facing, original.facing)).isLessThan(0.01f);
+        assertThat(angleBetween(read.back, original.back)).isLessThan(0.01f);
+    }
+
+    /** Angle in degrees between two rotations. */
+    private static float angleBetween(Quaternion a, Quaternion b) {
+        float dot = Math.min(1f, Math.abs(a.dot(b)));
+        return (float) Math.toDegrees(2.0 * Math.acos(dot));
+    }
+
+    @Test
+    void mainWritesTheFile(@TempDir Path dir) throws Exception {
+        File out = dir.resolve("gen/ember-components.json").toFile();
+
+        ComponentSchema.main(new String[] {Setup.class.getName(), out.getPath()});
+
+        assertThat(out).content().startsWith("{\n  \"version\": 1,").contains("\"Sample\": {").contains("\"Turned\"");
+        assertThatThrownBy(() -> ComponentSchema.main(new String[] {"java.lang.String", out.getPath()}))
+                .hasMessageContaining("does not implement");
+        assertThatThrownBy(() -> ComponentSchema.main(new String[] {"only-one"}))
+                .hasMessageContaining("Usage: ComponentSchema");
+    }
+}

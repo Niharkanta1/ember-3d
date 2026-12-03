@@ -1,0 +1,45 @@
+{
+ "automappingRulesFile": "",
+ "commands": [],
+ "extensionsPath": "extensions",
+ "folders": [
+  "."
+ ],
+ "propertyTypes": [
+  {
+   "id": 1,
+   "name": "DoorStats",
+   "type": "class",
+   "useAs": [
+    "property"
+   ],
+   "members": [
+    {
+     "name": "cost",
+     "type": "int",
+     "value": 0
+    },
+    {
+     "name": "locked",
+     "type": "bool",
+     "value": true
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "Health",
+   "type": "class",
+   "useAs": [
+    "property"
+   ],
+   "members": [
+    {
+     "name": "max",
+     "type": "int",
+     "value": 3
+    }
+   ]
+  }
+ ]
+}

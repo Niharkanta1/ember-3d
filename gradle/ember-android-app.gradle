@@ -1,0 +1,182 @@
+// ----------------------------------------------------------------------------------------------------
+// Shared wiring for every demo and game Android app (F3-009; F3-005, risk 2). Ported once from Ember2D's per-demo
+// android/build.gradle. A module applies the android.application plugin, sets ext.emberApp and applies this file:
+//
+//   plugins { alias(libs.plugins.android.application) }
+//   ext.emberApp = [
+//       namespace    : 'dev.ember3d.demo.empty.android',
+//       applicationId: 'dev.ember3d.demo.empty',
+//       core         : ':demos:demo-empty:core',               // the game's shared code
+//       components   : 'dev.ember3d.demo.empty.DemoComponents', // its ComponentSetup (keep rules, schema)
+//       assets       : 'demos/demo-empty/core/assets',          // relative to the root project
+//       extraNatives : [],                                      // more native jars per ABI, e.g. 'gdx-box2d-platform'
+//   ]
+//   apply from: rootProject.file('gradle/ember-android-app.gradle')
+//
+// The module keeps its own AndroidManifest.xml, resources and proguard-rules.pro, and may add to android {} after
+// applying this file.
+// ----------------------------------------------------------------------------------------------------
+
+def app = project.findProperty('emberApp')
+if (!(app instanceof Map)) {
+    throw new GradleException("${project.path}: set ext.emberApp before applying gradle/ember-android-app.gradle")
+}
+['namespace', 'applicationId', 'core', 'components', 'assets'].each { key ->
+    if (!app[key]) {
+        throw new GradleException("${project.path}: ext.emberApp.${key} is missing (gradle/ember-android-app.gradle)")
+    }
+}
+def catalog = project.extensions.getByType(VersionCatalogsExtension).named('libs')
+def catalogVersion = { String name -> catalog.findVersion(name).get().requiredVersion }
+def catalogLibrary = { String name -> catalog.findLibrary(name).get() }
+
+// Version code from MAJOR.MINOR.PATCH (Ember2D I-255): 0.1.0 -> 100, 1.2.3 -> 10203. A suffix such as -SNAPSHOT is
+// ignored.
+def emberVersionCode = { String version ->
+    def m = version =~ /^(\d+)\.(\d+)\.(\d+)(-.*)?$/
+    if (!m.matches()) {
+        throw new GradleException("Version '${version}' must look like MAJOR.MINOR.PATCH[-SUFFIX] for the Android version code")
+    }
+    int major = m.group(1) as int, minor = m.group(2) as int, patch = m.group(3) as int
+    if (minor > 99 || patch > 99) {
+        throw new GradleException("Version '${version}': MINOR and PATCH must be below 100 for the Android version code")
+    }
+    return major * 10000 + minor * 100 + patch
+}
+
+// Upload-key signing (Ember2D I-255) from Gradle properties kept outside the repository (~/.gradle/gradle.properties
+// or ORG_GRADLE_PROJECT_ember.signing.* in CI). Without them the release build is signed with the debug key.
+def signingKeys = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword'].collectEntries {
+    [(it): providers.gradleProperty("ember.signing.${it}").orNull]
+}
+def hasUploadKey = signingKeys.values().every { it != null && !it.isEmpty() }
+
+android {
+    namespace = app.namespace
+    compileSdk = catalogVersion('androidCompileSdk').toInteger()
+
+    defaultConfig {
+        applicationId = app.applicationId
+        minSdk = catalogVersion('androidMinSdk').toInteger()
+        targetSdk = catalogVersion('androidTargetSdk').toInteger()
+        versionCode = emberVersionCode(project.version.toString())
+        versionName = project.version.toString()
+    }
+
+    signingConfigs {
+        if (hasUploadKey) {
+            upload {
+                storeFile = file(signingKeys.storeFile)
+                storePassword = signingKeys.storePassword
+                keyAlias = signingKeys.keyAlias
+                keyPassword = signingKeys.keyPassword
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // R8 with the generated keep rules (F3-003); the mapping file is build/outputs/mapping/release/mapping.txt.
+            minifyEnabled = true
+            signingConfig = hasUploadKey ? signingConfigs.upload : signingConfigs.debug
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro',
+                    layout.buildDirectory.file('generated/ember-keep-rules.pro').get().asFile
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled = true
+    }
+
+    sourceSets {
+        main {
+            // libGDX native libraries, extracted by copyAndroidNatives below.
+            jniLibs.srcDirs += [layout.buildDirectory.dir('gdx-natives').get().asFile]
+            // The game's assets, shared with the desktop launcher.
+            assets.srcDirs += [rootProject.file(app.assets)]
+        }
+    }
+}
+
+// Build-time tools from ember-core (F3-003) run on the game's core classes: R8 keep rules for the registered
+// components, and the component schema.
+configurations {
+    emberBuildToolsClasspath {
+        canBeConsumed = false
+        canBeResolved = true
+        attributes {
+            attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage, Usage.JAVA_RUNTIME))
+        }
+    }
+}
+dependencies {
+    emberBuildToolsClasspath project(app.core)
+}
+def emberKeepRules = tasks.register('emberKeepRules', JavaExec) {
+    description = 'Generates R8 keep rules for the registered components (F3-003).'
+    def out = layout.buildDirectory.file('generated/ember-keep-rules.pro')
+    classpath = configurations.emberBuildToolsClasspath
+    mainClass = 'dev.ember3d.data.KeepRules'
+    args app.components, out.get().asFile.path
+    inputs.files(classpath)
+    outputs.file(out)
+}
+tasks.register('emberComponentSchema', JavaExec) {
+    description = 'Writes the component schema (F3-003) to build/generated/ember-component-schema.json.'
+    def out = layout.buildDirectory.file('generated/ember-component-schema.json')
+    classpath = configurations.emberBuildToolsClasspath
+    mainClass = 'dev.ember3d.data.ComponentSchema'
+    args app.components, out.get().asFile.path
+    inputs.files(classpath)
+    outputs.file(out)
+}
+tasks.named('preBuild') {
+    dependsOn emberKeepRules
+}
+
+// libGDX ships its Android .so files inside jars; extract them per ABI so they are packed into the APK.
+// ABIs: phones (arm64-v8a, armeabi-v7a) and emulators (x86_64). 32-bit x86 is not shipped.
+def nativeAbis = ['arm64-v8a', 'armeabi-v7a', 'x86_64']
+def nativeLibraries = ['gdx-platform', 'gdx-freetype-platform'] + (app.extraNatives ?: [])
+configurations {
+    gdxNatives
+}
+
+dependencies {
+    implementation project(app.core)
+    implementation project(':ember-android')
+    coreLibraryDesugaring catalogLibrary('android-desugar')
+    nativeAbis.each { abi ->
+        nativeLibraries.each { name ->
+            gdxNatives variantOf(catalogLibrary(name)) { classifier("natives-${abi}") }
+        }
+    }
+}
+
+def copyAndroidNatives = tasks.register('copyAndroidNatives', Sync) {
+    description = 'Extracts libGDX native libraries per ABI into build/gdx-natives.'
+    into layout.buildDirectory.dir('gdx-natives')
+    def nativeJars = configurations.gdxNatives
+    nativeAbis.each { abi ->
+        into(abi) {
+            from { nativeJars.filter { it.name.endsWith("natives-${abi}.jar") }.collect { zipTree(it) } }
+            include '*.so'
+        }
+    }
+}
+
+tasks.matching { it.name.contains('merge') && it.name.contains('JniLibFolders') }.configureEach {
+    dependsOn copyAndroidNatives
+}
+
+// Release bundles signed with the debug key cannot be uploaded to Google Play (Ember2D I-255).
+tasks.matching { it.name == 'bundleRelease' || it.name == 'assembleRelease' }.configureEach {
+    doFirst {
+        if (!hasUploadKey) {
+            logger.warn("${name}: no upload key (ember.signing.* properties); signed with the debug key - fine for "
+                    + "testing, not for Google Play.")
+        }
+    }
+}

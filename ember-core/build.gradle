@@ -1,0 +1,44 @@
+plugins {
+    id 'java-library'
+    id 'java-test-fixtures'
+}
+
+description = 'Ember3D engine core. Android-safe Java only (carried over from Ember2D, documents/TRANSFER.md).'
+
+dependencies {
+    api libs.gdx.core
+    // FreeType fonts rendered at load time (F-004, I-140); natives come from the platform modules.
+    implementation libs.gdx.freetype
+    // Gamepads (F-005, I-530): the controller API; the desktop and Android backends come from the platform modules.
+    implementation libs.gdx.controllers.core
+
+    // Shared architecture rules (EmberArchitectureRules), reused by the kits' and demos' architecture tests.
+    testFixturesApi libs.archunit
+    testFixturesApi platform(libs.junit.bom)
+    testFixturesApi libs.junit.jupiter.api
+
+    // Integration tests run the engine on the libGDX headless backend (CODING_GUIDELINES.md, Tests).
+    testImplementation libs.gdx.backend.headless
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+    testRuntimeOnly variantOf(libs.gdx.freetype.platform) { classifier('natives-desktop') }
+}
+
+// ECS benchmark (F-003): a timed program, not a test. Run: gradlew :ember-core:benchmarkEcs
+sourceSets {
+    benchmark {
+        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+    }
+}
+
+tasks.register('benchmarkEcs', JavaExec) {
+    group = 'verification'
+    description = 'Runs the ECS benchmark (5,000 entities, 3 systems) and prints frame times.'
+    classpath = sourceSets.benchmark.runtimeClasspath
+    mainClass = 'dev.ember3d.ecs.EcsBenchmark'
+}
+
+// Keep the benchmark compiling with every build, without running it.
+tasks.named('check') {
+    dependsOn tasks.named('benchmarkClasses')
+}

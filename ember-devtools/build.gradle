@@ -1,0 +1,36 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Ember3D developer tools (desktop dev builds only, F3-006).'
+
+dependencies {
+    api project(':ember-core')
+    api libs.gdx.backend.lwjgl3     // ImGui attaches to the LWJGL3 window
+    api platform(libs.lwjgl.bom)    // LWJGL 3.4.1, as every desktop build (F3-006)
+    api libs.imgui.binding
+    implementation libs.imgui.lwjgl3
+    runtimeOnly libs.imgui.natives.windows
+    runtimeOnly libs.imgui.natives.linux
+    runtimeOnly libs.imgui.natives.macos
+
+    // The smoke window (runSmoke) needs libGDX's desktop natives and gamepad backend; a game gets them from
+    // ember-desktop.
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+    testRuntimeOnly variantOf(libs.gdx.freetype.platform) { classifier('natives-desktop') }
+    testRuntimeOnly libs.gdx.controllers.desktop
+}
+
+// Manual check in a real window (F3-006, risk 3): a GL 3.3 core window with the dev tools over a small scene. Test
+// code only; nothing of it is in the module's jar.
+tasks.register('runSmoke', JavaExec) {
+    group = 'verification'
+    description = 'Opens a window with the dev tools over a few spinning entities (F1 shows them).'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.ember3d.devtools.smoke.DevToolsSmoke'
+    systemProperty 'ember.devMode', 'true'
+    systemProperty 'ember.assetsDir', file('src/smoke/assets').absolutePath
+    if (System.getProperty('os.name').toLowerCase().contains('mac')) {
+        jvmArgs '-XstartOnFirstThread'
+    }
+}

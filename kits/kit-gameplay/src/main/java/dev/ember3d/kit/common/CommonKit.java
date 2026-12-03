@@ -1,0 +1,21 @@
+package dev.ember3d.kit.common;
+
+import dev.ember3d.core.PublicApi;
+import dev.ember3d.data.ComponentRegistry;
+
+/** Registers the common kit's components (F3-008; Ember2D F-021) so prefabs can use them. */
+@PublicApi
+public final class CommonKit {
+
+    private CommonKit() {
+    }
+
+    /** Health, Team, Lifetime, Spawner and HitFlash. Hitbox, Hurtbox and TriggerZone come with Phase 2. */
+    public static void register(ComponentRegistry registry) {
+        registry.register(Health.class, Health::new)
+                .register(Team.class, Team::new)
+                .register(Lifetime.class, Lifetime::new)
+                .register(Spawner.class, Spawner::new)
+                .register(HitFlash.class, HitFlash::new);
+    }
+}

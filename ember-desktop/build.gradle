@@ -1,0 +1,16 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Ember3D desktop platform: LWJGL3 launcher support.'
+
+dependencies {
+    api project(':ember-core')
+    api libs.gdx.backend.lwjgl3
+    // Every desktop build runs LWJGL 3.4.1, the version the dev tools' imgui-java needs (I3-060, F3-006).
+    api platform(libs.lwjgl.bom)
+    runtimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+    runtimeOnly variantOf(libs.gdx.freetype.platform) { classifier('natives-desktop') }
+    // Gamepads (F-005, I-530): the jamepad (SDL) backend gdx-controllers picks on desktop.
+    runtimeOnly libs.gdx.controllers.desktop
+}

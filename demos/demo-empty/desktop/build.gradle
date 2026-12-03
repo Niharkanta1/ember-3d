@@ -1,0 +1,70 @@
+plugins {
+    id 'application'
+}
+
+description = 'Empty 3D scene demo (F3-009): desktop (LWJGL3) launcher.'
+
+dependencies {
+    implementation project(':demos:demo-empty:core')
+    implementation project(':ember-desktop')
+}
+
+// The demo's assets (shared with Android) are served from the classpath on desktop.
+sourceSets {
+    main {
+        resources.srcDir rootProject.file('demos/demo-empty/core/assets')
+    }
+}
+
+application {
+    mainClass = 'dev.ember3d.demo.empty.desktop.DesktopLauncher'
+    if (System.getProperty('os.name').toLowerCase().contains('mac')) {
+        applicationDefaultJvmArgs = ['-XstartOnFirstThread']
+    }
+}
+
+// The version shown in the window title and crash logs.
+tasks.named('jar', Jar) {
+    manifest {
+        attributes 'Implementation-Title': 'Ember3D Empty Scene',
+                'Implementation-Version': project.version
+    }
+}
+
+// Dev-only code: DevLauncher adds hot reload and the dev tools from ember-devtools. Only `run` uses this source set,
+// so release jars never contain dev tools (verifyReleaseClasspath below).
+sourceSets {
+    dev {
+        compileClasspath += main.output + main.compileClasspath
+        runtimeClasspath += main.output + main.runtimeClasspath
+    }
+}
+
+dependencies {
+    devImplementation project(':ember-devtools')
+}
+
+// `gradlew run` is a dev build: debug logging, logs/demo-empty-dev.log, hot reload and the dev tools (F1).
+tasks.named('run', JavaExec) {
+    classpath = sourceSets.dev.runtimeClasspath
+    mainClass = 'dev.ember3d.demo.empty.desktop.DevLauncher'
+    systemProperty 'ember.devMode', 'true'
+    // Hot reload: read and watch the source assets, so saved files show up without a restart.
+    systemProperty 'ember.assetsDir', rootProject.file('demos/demo-empty/core/assets').absolutePath
+}
+
+// Release builds must never contain dev tools (Ember2D F-020).
+def verifyReleaseClasspath = tasks.register('verifyReleaseClasspath') {
+    group = 'verification'
+    description = 'Fails if ember-devtools or imgui is on the release runtime classpath.'
+    def runtimeFiles = configurations.runtimeClasspath
+    doLast {
+        def devtools = runtimeFiles.files.findAll { it.name.startsWith('ember-devtools') || it.name.startsWith('imgui') }
+        if (!devtools.isEmpty()) {
+            throw new GradleException("Dev tools must not be in a release build: ${devtools*.name}")
+        }
+    }
+}
+tasks.named('check') {
+    dependsOn verifyReleaseClasspath
+}

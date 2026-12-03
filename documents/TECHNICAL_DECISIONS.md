@@ -1,0 +1,40 @@
+# Technical Decisions
+
+## Decisions
+| ID | Decision | Status | Record |
+|---|---|---|---|
+| D3-001 | libGDX with gdx-gltf as the base | Accepted (developer, 2026-11-29) | `adr/ADR3-001-LIBGDX-GLTF.md` |
+| D3-002 | Ember3D starts as a copy of Ember2D's reusable code | Accepted (developer, 2026-11-29) | `adr/ADR3-002-FORK.md` |
+| D3-003 | The runtime first, the visual editor in a later phase | Accepted (developer, 2026-11-29); amendment 1 (Blender add-on and in-game editing first) accepted 2026-11-30 | `adr/ADR3-003-RUNTIME-FIRST.md` |
+| D3-004 | Desktop and Android; LOW_POLY and SEMIREALISTIC tiers | Accepted (developer: platforms 2026-11-29, tiers 2026-11-30) | `adr/ADR3-004-PLATFORMS-TIERS.md` |
+| D3-005 | Planar collision first; physics through gdx-bullet in `ember-bullet` from Phase 5 | Accepted (developer, 2026-11-30) | `adr/ADR3-005-BULLET.md` |
+| D3-006 | Levels and room modules from Blender; seeded, persistent worlds | Accepted (developer, 2026-11-30) | `adr/ADR3-006-CONTENT.md` |
+| D3-007 | Module structure; kits split by feature, not by genre | Accepted (developer, 2026-11-30) | `adr/ADR3-007-MODULES.md` |
+| D3-008 | Grid navigation and flow fields first; navmeshes through recast4j from Phase 6 | Accepted (developer, 2026-11-30) | `adr/ADR3-008-NAVIGATION.md` |
+| D3-009 | The first game (an original top-down roguelike shooter) drives the roadmap | Accepted (developer, 2026-11-30) | `adr/ADR3-009-FIRST-GAME.md` |
+| D3-010 | Cartoon shading and inverted-hull outlines | Accepted (developer, 2026-11-30) | `adr/ADR3-010-TOON-RENDERING.md` |
+
+## Dependency register
+Only these may appear in `gradle/libs.versions.toml`. Anything else needs an ADR and the developer's approval.
+
+| Dependency | Used by | Purpose | Status |
+|---|---|---|---|
+| libGDX 1.14.x (core, LWJGL3 and Android backends, FreeType, headless for tests) | all | platform | in use (all, backends since I3-050) |
+| gdx-controllers 2.2.x | `ember-core`, launchers | gamepads | in use |
+| JUnit 6, AssertJ, ArchUnit | tests | tests and architecture rules | in use |
+| imgui-java 1.92.7.1 (with the LWJGL 3.4.1 pin it needs) | `ember-devtools`; the pin also in `ember-desktop` | dev tools | in use (I3-060) |
+| blade-ink | `kit-gameplay` (`kit.dialogue`) | Ink dialogue | carried over in the plan (Phase 7) |
+| gdx-ai | `kit-gameplay` (`kit.ai`) | state machines, steering | carried over in the plan, if a feature needs it |
+| Construo, Android Gradle plugin, desugaring | launchers | packaging, Android | Android Gradle plugin and desugaring in use (I3-050); Construo with the first demo packaged for players (Phase 2; F3-009) |
+| **gdx-gltf** | `ember-core` (`ember.render`) | glTF, PBR, cartoon shading hooks, IBL, shadows, skeletal animation | ADR accepted, not downloaded yet (ADR3-001; version fixed by spike S3-01, which may run alongside Phase 0) |
+| **gdx-bullet** (libGDX extension) | `ember-bullet` | physics | ADR accepted, not downloaded yet (ADR3-005; Phase 5, spike S3-02) |
+| **recast4j** | `ember-nav` | navigation meshes | ADR accepted, not downloaded yet (ADR3-008; Phase 6, licence and spike S3-04) |
+
+Nothing new is downloaded until its ADR is accepted and the developer approves the download.
+
+The Blender add-on (ADR3-003, amendment 1) runs inside the developer's own Blender with Blender's Python; it adds no
+library to the build.
+
+## Change policy
+A decision change requires an ADR (`templates/ADR_TEMPLATE.md`) with context, alternatives, consequences and the
+developer's approval before implementation.

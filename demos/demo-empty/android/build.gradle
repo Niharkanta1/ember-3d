@@ -1,0 +1,15 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+description = 'Empty 3D scene demo (F3-009): Android launcher.'
+
+ext.emberApp = [
+        namespace    : 'dev.ember3d.demo.empty.android',
+        applicationId: 'dev.ember3d.demo.empty',
+        core         : ':demos:demo-empty:core',
+        components   : 'dev.ember3d.demo.empty.DemoComponents',
+        assets       : 'demos/demo-empty/core/assets',
+        extraNatives : [],
+]
+apply from: rootProject.file('gradle/ember-android-app.gradle')

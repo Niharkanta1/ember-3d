@@ -1,0 +1,10 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Ember3D gameplay kit: feature packages dev.ember3d.kit.* (ADR3-007); kit.common first (F3-008).'
+
+dependencies {
+    api project(':ember-core')
+    testImplementation testFixtures(project(':ember-core'))
+}

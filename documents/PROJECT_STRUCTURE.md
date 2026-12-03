@@ -1,0 +1,40 @@
+# Project Structure
+
+Paths in the documents are relative to `documents/`; code paths are relative to the repository root.
+
+```
+ember-3d/
+├── CLAUDE.md                    # standing instructions for coding agents
+├── build.gradle                 # shared Java conventions, module dependency check
+├── settings.gradle
+├── gradle/libs.versions.toml    # the only place versions are pinned (register: TECHNICAL_DECISIONS.md)
+├── gradle/ember-android-app.gradle # shared Android app wiring, applied by every demo and game app (F3-009)
+├── ember-core/                  # engine packages (dev.ember3d.*)
+│   └── src/
+│       ├── main/java/dev/ember3d/   core event ecs assets audio debug i18n input save ui  (now)
+│       │                            data app render camera collision navgrid animation scene3d
+│       │                            particles (planned)
+│       ├── test/java/               tests mirroring the packages; archfixture (rule tests)
+│       ├── testFixtures/java/       EmberArchitectureRules (shared with kits and demos)
+│       └── benchmark/java/          ECS benchmark
+├── ember-desktop/               # LWJGL3 launcher helpers, DesktopGraphics (I3-050)
+├── ember-android/               # Android base launcher, ES 3.0 manifest (I3-050)
+├── ember-devtools/              # ImGui dev tools, hot-reload watcher (I3-060); grows into the in-game editor (Phase 11)
+├── ember-bullet/                # planned (Phase 5)
+├── ember-nav/                   # planned (Phase 6)
+├── kits/                        # kit-gameplay (feature packages dev.ember3d.kit.*; kit.common since I3-080),
+│                                #          bridges kit-bullet (Phase 5) and kit-nav (Phase 6)
+├── games/                       # planned: real games (the first game from Phase 2); each has core/desktop/android
+├── demos/                       # feature demos per phase (ROADMAP.md); core/desktop/android; demo-empty since I3-090
+├── tools/                       # android-api-check, asset-tools (I3-070); planned: new-game (I3-095),
+│                                #          blender-addon (Phase 3)
+├── assets-src/                  # source art and generators (Blender files, scripts)
+└── documents/                   # the source of truth
+    ├── README.md, VISION.md, ARCHITECTURE.md, TECHNICAL_DECISIONS.md, ROADMAP.md, IMPLEMENTATION_PLAN.md
+    ├── SPEC_DRIVEN_WORKFLOW.md, CODING_GUIDELINES.md, TEST_PLAN.md, PROJECT_STRUCTURE.md, TRANSFER.md
+    ├── adr/                     # ADR3-xxx
+    ├── specs/                   # F3-xxx feature specs, GD3-xxx game design specs
+    ├── spikes/                  # S3-xx spike reports
+    ├── guide/                   # user guide chapters, one per phase gate
+    └── templates/               # ADR, feature spec, spike and task templates
+```

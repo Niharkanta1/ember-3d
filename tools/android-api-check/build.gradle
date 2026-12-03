@@ -1,0 +1,56 @@
+plugins {
+    alias(libs.plugins.android.library)
+}
+
+description = 'Android API guard (F3-007; Ember2D I-016): lints the shared Java sources as Android code against minSdk.'
+
+// The engine, kits and game cores are plain Java modules, and Android Lint's NewApi check only runs on Android
+// modules. This build-only module compiles their main sources as Android code (minSdk 23, with desugaring), so lint
+// flags Java library calls that do not exist on old Android, such as String.lines() or Class.isRecord().
+// Desktop-only modules (ember-desktop, ember-devtools, tools) may use any Java API and are not included.
+// Kits, demos and games are found when the build runs, so a new one is checked without a change here.
+def sharedSourceDirs = [rootProject.file('ember-core/src/main/java')] +
+        (rootProject.file('kits').listFiles() ?: []).collect { new File(it, 'src/main/java') } +
+        (rootProject.file('demos').listFiles() ?: []).collect { new File(it, 'core/src/main/java') } +
+        (rootProject.file('games').listFiles() ?: []).collect { new File(it, 'core/src/main/java') }
+
+android {
+    namespace = 'dev.ember3d.apicheck'
+    compileSdk = libs.versions.androidCompileSdk.get().toInteger()
+
+    defaultConfig {
+        minSdk = libs.versions.androidMinSdk.get().toInteger()
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled = true
+    }
+
+    sourceSets {
+        main {
+            java.srcDirs = sharedSourceDirs.findAll { it.directory }
+        }
+    }
+
+    lint {
+        checkOnly += ['NewApi']
+        error += ['NewApi']
+        abortOnError = true
+    }
+}
+
+// What the shared sources compile against: ember-core's dependencies. Add a kit's or game's libraries here when one
+// needs them (Ember2D added gdx-ai, blade-ink and Box2D this way).
+dependencies {
+    implementation libs.gdx.core
+    implementation libs.gdx.freetype
+    implementation libs.gdx.controllers.core
+    coreLibraryDesugaring libs.android.desugar
+}
+
+// `gradlew build` runs the check.
+tasks.named('check') {
+    dependsOn 'lint'
+}

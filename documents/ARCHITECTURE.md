@@ -1,0 +1,129 @@
+# Architecture
+
+> Status: approved (the developer, 2026-11-30). The module and package structure below is part of ADR3-007,
+> accepted. Packages marked **carried over** exist now (copied from Ember2D); the others
+> are planned.
+
+## Layered model
+```mermaid
+flowchart TD
+  GM[games: the first game, later ones] --> KG[kit-gameplay - feature packages]
+  DM[demos: viewer / arena / platformers / fps / rpg / racing / strategy / tps] --> KG
+  KB[kit-bullet - bridge] --> KG
+  KB --> PH[ember-bullet - optional]
+  KN[kit-nav - bridge] --> KG
+  KN --> NV[ember-nav - optional]
+  KG --> C[ember-core]
+  PH --> C
+  NV --> C
+  DT[ember-devtools - dev only, desktop] --> C
+  DK[ember-desktop - launcher] --> C
+  AN[ember-android - launcher] --> C
+  C --> G[libGDX core + gdx-gltf]
+  PH --> BU[gdx-bullet]
+  NV --> RC[recast4j]
+```
+
+## Modules
+| Module | Kind | Required | Purpose | Status |
+|---|---|---|---|---|
+| `ember-core` | Platform | Yes | Engine packages (below). libGDX core and gdx-gltf only; Android-safe | exists (carried-over packages) |
+| `ember-desktop` | Platform | Desktop | LWJGL3 launcher (GL 3.3 core profile for the semirealistic tier), packaging | in place (I3-050) |
+| `ember-android` | Platform | Android | Android launcher (OpenGL ES 3.0), lifecycle, context loss, R8 rules | in place (I3-050) |
+| `ember-devtools` | Optional, dev | No | ImGui panels: entities, inspector, time, frame, assets, render views; grows into the in-game editor | in place (I3-060); 3D panels with their phases, editor Phase 11 |
+| `kit-gameplay` | Kit | No | Feature packages (below), usable in any combination | in place (`kit.common`, I3-080); more packages per phase |
+| `ember-bullet` | Optional | No | Rigid bodies, triggers, character and vehicle physics through gdx-bullet; no Bullet types in its API | planned (Phase 5, ADR3-005) |
+| `ember-nav` | Optional | No | Navigation meshes, path queries and crowds through recast4j | planned (Phase 6, ADR3-008) |
+| `kit-bullet` | Bridge | No | `kit.character` and `kit.vehicle` on `ember-bullet` | planned (Phase 5) |
+| `kit-nav` | Bridge | No | `kit.ai` on `ember-nav` | planned (Phase 6) |
+| `games/<name>` | Game | — | A real game: core, desktop, android (ADR3-009) | planned (the first game, Phase 2) |
+| `demos/<name>` | Demo | — | Small feature demos per phase | `demo-empty` in place (I3-090); the others per phase |
+
+## Packages in `ember-core`
+Base package `dev.ember3d`; short form `ember.core` and so on.
+
+| Package | Responsibility | Status |
+|---|---|---|
+| `ember.core` | Log, time, timers, tweens, state machine, `@PublicApi`, the game loop | carried over |
+| `ember.event` | Event bus, scopes | carried over |
+| `ember.ecs` | World, entities, families, systems, `EntityRef`, `Transform` | carried over; 3D `Transform` and hierarchy (I3-010, done) |
+| `ember.assets` | Manifest, groups, async loading, hot reload | carried over; models, materials and environment types added (Phase 1) |
+| `ember.input` | Actions, axes, contexts, gamepads, touch controls, rebinding | carried over; pointer rays replace screen-to-world (I3-020, done) |
+| `ember.audio` | Sounds, music, categories | carried over; positional sound (Phase 2) |
+| `ember.ui` | Scene2D UI, skins, HUD, menus, rebinding UI | carried over |
+| `ember.save` | Slots, settings, world flags, migrations | carried over |
+| `ember.i18n` | String tables, language switching | carried over |
+| `ember.debug` | Debug overlay (F3); 3D debug drawing added in Phase 1 | carried over |
+| `ember.data` | Component registry, prefabs, Vector3/Quaternion field kinds, keep rules, component schema | ported (I3-030, done) |
+| `ember.app` | Composition root: `EmberGame`, `EngineContext`, `EngineConfig`, scenes, engine settings | ported (I3-040, done) |
+| `ember.render` | Models and scenes (gdx-gltf), materials (PBR and `TOON`, ADR3-010), outlines, lights, shadows, decals, instancing, environment (sky, IBL, fog), LOD, culling, render passes, post-processing | minimal `Renderer` (camera, clear, screen, tier) since I3-040; the rest planned (Phase 1, 10) |
+| `ember.camera` | Camera rigs: top-down, orbit, follow, first person, side view, RTS; shake; collision through a probe interface | planned (Phase 1 onwards) |
+| `ember.collision` | Planar collision on the XZ plane: shapes with height ranges, spatial grid, layers, triggers, kinematic movement, casts (ADR3-005) | planned (Phase 2) |
+| `ember.navgrid` | Walkability grids, A\* paths, flow fields (ADR3-008) | planned (Phase 2) |
+| `ember.animation` | Skeletal animation playback and cross-fades (Phase 2); layers, state machines, root motion, events (Phase 5) | planned |
+| `ember.scene3d` | Level and room loading: glTF scene nodes to entities by custom properties, prefabs, colliders, sockets | planned (Phase 1–3, ADR3-006) |
+| `ember.particles` | 3D particles (libGDX particle system, billboards) | planned (Phase 2) |
+
+## Feature packages in `kit-gameplay`
+Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-007).
+
+| Package | Responsibility | May depend on (besides `ember-core`) | Phase |
+|---|---|---|---|
+| `kit.common` | Health, damage, triggers, pools, spawners, hit feedback; shared events and small component interfaces | — | 0 (port, I3-080) |
+| `kit.character` | Character movement modes (top-down, later side view, third and first person) and abilities (dodge, later jumps, wall jumps, ledges) | `kit.common` | 2, 5 |
+| `kit.combat` | Weapons, projectiles and fire patterns, hits, damage zones, knockback, recoil | `kit.common` | 2 |
+| `kit.ai` | Perception, state machines and behaviour trees, swarm movement; later cover and squads | `kit.common` | 2, 6 |
+| `kit.procgen` | Seeded room-graph generation from room modules, sectors, layout rules (ADR3-006) | `kit.common` | 3 |
+| `kit.stats` | Attributes and modifiers (upgrades, buffs) | `kit.common` | 4 |
+| `kit.inventory` | Items, pickups, loot tables, containers | `kit.common` | 4 |
+| `kit.interaction` | Interactables, prompts, doors, switches | `kit.common` | 4 |
+| `kit.equipment` | Equipping items that change stats | `kit.common`, `kit.inventory`, `kit.stats` | 7 |
+| `kit.quests`, `kit.dialogue` (Ink) | Quests, dialogue with camera framing | `kit.common` | 7 |
+| `kit.vehicle` | Vehicle tuning and AI drivers (physics in `kit-bullet`) | `kit.common` | 8 |
+| `kit.selection` | Selection, orders, formations, fog of war, resources, placement | `kit.common` | 9 |
+
+## Dependency rules
+1. `ember.core` depends on no other engine package.
+2. `ember.event`, `ember.ecs`, `ember.assets` and `ember.input` depend only on `ember.core` (and `ember.event`).
+3. `ember.render`, `ember.camera`, `ember.animation`, `ember.audio`, `ember.ui`, `ember.particles`, `ember.debug`,
+   `ember.i18n`, `ember.collision` and `ember.navgrid` depend only on packages in rules 1–2:
+   - `ember.camera` may use `ember.render` for its view and `ember.collision` for its probe;
+   - `ember.animation` and `ember.particles` may use `ember.render`;
+   - `ember.navgrid` may use `ember.collision` to build grids.
+4. `ember.scene3d`, `ember.data` and `ember.save` may depend on anything in `ember-core` except `ember.app`.
+5. `ember.app` is the composition root; no engine package depends on it.
+6. No engine package names a genre concept.
+7. `kit-gameplay` depends only on `ember-core`. Its feature packages depend only on `kit.common` and on the packages
+   listed in the table above. No feature package cycles.
+8. Optional engine modules (`ember-bullet`, `ember-nav`) depend only on `ember-core`. Kit code that needs them goes in
+   a bridge module (`kit-bullet`, `kit-nav`), as Ember2D's `kit-platformer-box2d`.
+9. Games and demos may depend on any engine module and kit. Nothing depends on a game or a demo.
+10. Android-safe Java only in `ember-core`, the kits and game and demo cores; file access only in `ember.assets` and
+    `ember.save`; reflection only in `ember.data`.
+11. `internal` packages are not public API; public types carry `@PublicApi`.
+12. No package or module cycles.
+
+The ArchUnit rules (`ember-core/src/testFixtures/.../EmberArchitectureRules.java`) and the module check in the root
+`build.gradle` were carried over and are updated with each new package and module.
+
+## Frame
+As in Ember2D, the loop runs the phases `INPUT`, `FIXED` (collision, physics, character movement, gameplay at a
+fixed step), `UPDATE`, `LATE` (cameras), `RENDER`. Rendering then does:
+1. **Render passes:** shadow maps, reflection probes, the ones a game adds.
+2. **The world pass:** opaque objects (with their outline pass, ADR3-010), then sky, then decals, then transparent
+   objects and instanced projectiles. gdx-gltf's shaders render it (PBR or `TOON`), with forward lighting and a light
+   budget per object.
+3. **Post-processing:** tone mapping, bloom, colour grading, anti-aliasing; SSAO on the semirealistic tier.
+4. **The UI:** Scene2D, on top.
+
+The semirealistic tier may later move to clustered forward or deferred lighting (spike S3-06).
+
+## Content pipeline (ADR3-006)
+- **Models, materials, animations, levels and room modules** are glTF 2.0 files, authored in Blender, with the Ember
+  add-on from Phase 3 (ADR3-003, amendment 1).
+- **Level objects:** nodes carry custom properties (glTF `extras`), for example `prefab`, `collider`, `spawn`,
+  `trigger` and `socket`. `ember.scene3d` turns them into entities.
+- **Generated worlds:** `kit.procgen` assembles room modules from a seed; saves keep the seed, the generator version
+  and per-room changes.
+- **Prefabs, tuning, input, strings, saves and dialogue** are JSON and Ink, as in Ember2D.
+- **The in-game editor** (Phase 11) writes the same formats.

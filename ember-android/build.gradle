@@ -1,0 +1,40 @@
+plugins {
+    alias(libs.plugins.android.library)
+}
+
+description = 'Ember3D Android platform: launcher support and lifecycle (F3-005).'
+
+android {
+    namespace = 'dev.ember3d.android'
+    compileSdk = libs.versions.androidCompileSdk.get().toInteger()
+
+    defaultConfig {
+        // Android 6; decided in I-015 (ADR-015).
+        minSdk = libs.versions.androidMinSdk.get().toInteger()
+        consumerProguardFiles 'consumer-rules.pro'   // applied to every game's release build (R8)
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled = true
+    }
+}
+
+dependencies {
+    api project(':ember-core')
+    api libs.gdx.backend.android
+    // Gamepads (F-005, I-530): the Android backend gdx-controllers picks; its keep rule is in consumer-rules.pro.
+    implementation libs.gdx.controllers.android
+    coreLibraryDesugaring libs.android.desugar
+
+    // Local JVM unit tests (F3-005): plain configuration objects only, no Android runtime.
+    testImplementation platform(libs.junit.bom)
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+tasks.withType(Test).configureEach {
+    useJUnitPlatform()
+}

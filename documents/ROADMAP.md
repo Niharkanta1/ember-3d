@@ -1,0 +1,139 @@
+# Roadmap
+
+> Status: approved (the developer, 2026-11-30). Phases 1–4 lead to a
+> vertical slice of the first game, an original top-down roguelike shooter with a cartoon look and a persistent,
+> procedurally generated world (ADR3-009). The other genres from `VISION.md` follow from Phase 5. Each phase ships a
+> playable demo built on the previous ones.
+
+## Guide chapter at every phase gate
+As in Ember2D, every phase exit gate requires a **user guide chapter** in `documents/guide/`:
+- written from the delivered code and demos;
+- reviewed and approved by the developer.
+
+A phase is not complete until its chapter is approved.
+
+## Phase 0 — Foundation (port)
+Bring Ember2D's runtime over and make it 3D-ready, without rendering features yet:
+- 3D `Transform` and hierarchy;
+- pointer rays;
+- the data layer and composition root;
+- launchers and dev tools;
+- tools, and the common gameplay features (`kit.common`).
+
+Spike S3-01 (gdx-gltf and cartoon shading on the emulator) may run alongside, once the developer approves the
+gdx-gltf download.
+
+**Exit gate:**
+- An empty 3D scene (a clear colour and a camera) runs on desktop and on the API 23 emulator.
+- Every carried-over test passes, and the architecture rules and module check run.
+- Guide chapter `00-getting-started.md` is approved.
+
+## Phase 1 — Rendering with the cartoon look
+- **Models and scenes:** glTF assets through the manifest, and entities with a `Model` component.
+- **Cartoon shading and outlines** (ADR3-010); directional and point lights; one shadow map; fog.
+- **Decals** (bullet holes, scorch marks) and **instancing** for many identical objects (projectiles).
+- **Cameras:** the top-down rig (follow, look-ahead, shake), plus orbit for viewing.
+- **Tools:** picking with rays; 3D debug drawing; render panels in the dev tools.
+- **Level loading** from glTF nodes (ADR3-006).
+
+**Exit gate:**
+- `demo-viewer` loads a glTF room with the cartoon look, outlines, a shadow, decals and the top-down camera.
+- Desktop and emulator budgets are met (low-poly tier).
+- Guide chapter `01-rendering-and-cameras.md`.
+
+## Phase 2 — Shooter core
+- **Planar collision** (`ember.collision`, ADR3-005): walls, movement with sliding, triggers, casts, projectiles.
+- **Grid navigation and flow fields** (`ember.navgrid`, ADR3-008).
+- **Features in `kit-gameplay`:** `character` (top-down twin-stick movement, dodge), `combat` (weapons, projectiles
+  and fire patterns, hits, damage, knockback), `ai` (perception, simple state machines, swarm movement).
+- **Skeletal animation playback** with cross-fades (run, shoot, hit, die), through gdx-gltf.
+- **3D particles,** hit flashes, screen shake, and **positional sound.**
+- **Controls:** keyboard and mouse, gamepad, two touch sticks.
+- **The first game's design spec** `GD3-001` is written and approved at the start of this phase.
+
+**Exit gate:**
+- `demo-arena`: one hand-made arena, the player against waves of enemies, on desktop and Android.
+- Budgets from spike S3-07 met on the emulator.
+- Guide chapter `02-collision-combat-and-ai.md`.
+
+## Phase 3 — Procedural, persistent world
+- **Room modules** from Blender with sockets (ADR3-006), and the **Blender add-on** (ADR3-003, amendment 1).
+- **The seeded generator** (`kit.procgen`): room graphs, sectors generated on approach, locked doors, special rooms.
+- **Persistence:** world seed, generator version and room changes in the save; migrations; golden layout tests.
+- **Minimap** and room reveal; doors and transitions.
+
+**Exit gate:**
+- A world generated from a seed, explored across several sessions, with cleared rooms and destroyed props kept.
+- Generation time and save size within the budgets of spike S3-08.
+- Guide chapter `03-procedural-worlds.md` (including the Blender add-on and room authoring rules).
+
+## Phase 4 — The first game: vertical slice
+- **Run structure** and progress that carries over (from `GD3-001`), in the game's own module (`games/`).
+- **Features as needed:** `stats` (upgrades and modifiers), `inventory` (loot, pickups), `interaction`.
+- **A boss,** menus, settings, saves, audio mix, touch layout, phone budgets.
+
+**Exit gate:**
+- The first game's vertical slice (scope fixed in `GD3-001`) plays from start to a boss on desktop and Android.
+- Guide chapter `04-making-a-game.md`.
+
+## Phase 5 — Physics and platformers
+- **`ember-bullet`** (ADR3-005): bodies, triggers, ray and shape casts, joints; the `kit-bullet` bridge.
+- **`kit.character`:** a kinematic capsule controller (slopes, steps, moving platforms) and camera collision.
+- **Animation:** blending layers, state machines, root motion, events.
+- **Platformer features** (coyote time, buffering, wall jumps, ledges) as character abilities any game can use.
+
+**Exit gate:**
+- `demo-platformer25d` (side view) and `demo-platformer3d`, on desktop and Android.
+- Guide chapter `05-physics-and-platformers.md`.
+
+## Phase 6 — Low-poly FPS and navmeshes
+- **`ember-nav`** (ADR3-008) and the `kit-nav` bridge: navmeshes and crowds.
+- **The first-person controller and view model;** hitscan weapons; cover and squads in `kit.ai`.
+
+**Exit gate:**
+- `demo-fps` (low-poly) on desktop and Android.
+- Guide chapter `06-first-person-and-navmeshes.md`.
+
+## Phase 7 — 3D RPG
+- **Features:** `quests`, `dialogue` (Ink, with camera framing), `equipment`, NPC schedules.
+
+**Exit gate:**
+- `demo-rpg3d`: a village, a dungeon, a conversation, a quest.
+- Guide chapter `07-rpg.md`.
+
+## Phase 8 — Racing
+- **`kit.vehicle`** (on `kit-bullet`): raycast wheels, tuning data, tracks, checkpoints and laps, AI drivers, chase
+  and cockpit cameras.
+
+**Exit gate:**
+- `demo-racing`: two tracks, AI opponents, touch steering.
+- Guide chapter `08-racing.md`.
+
+## Phase 9 — Simulation and strategy
+- **`kit.selection`** and strategy features: an RTS camera, selection and orders, formations, fog of war, resources,
+  building placement.
+- **Scale:** GPU instancing, LOD and culling for hundreds of units; time controls.
+
+**Exit gate:**
+- `demo-strategy` (a skirmish against AI) and `demo-sim` (a small colony or city builder).
+- Guide chapter `09-strategy-and-simulation.md`.
+
+## Phase 10 — Semirealistic (desktop)
+- **The high-quality desktop pipeline:** IBL from HDR environments, cascaded shadows, SSAO, bloom, tone mapping,
+  colour grading, anti-aliasing, LOD and occlusion, the clustered or deferred lighting decision (S3-06).
+- **The third-person shooter's cover and aiming, and weapon models in the FPS.**
+
+**Exit gate:**
+- `demo-tps` and `demo-fps-hd` on desktop, at 60 fps on the reference PC.
+- Guide chapter `10-semirealistic.md`.
+
+## Phase 11 — The editor
+- **The in-game editor** grown from the dev tools (ADR3-003, amendment 1): scene view and gizmos, hierarchy,
+  inspector, prefab editing, asset browser, play mode. A standalone editor only if decided then, with its own SRS.
+
+**Exit gate:**
+- A level built and played from the editor.
+- Guide chapter `11-editor.md`.
+
+## Later candidates
+Co-op (local first, then online), terrain streaming for large worlds, Vulkan.

@@ -1,0 +1,113 @@
+plugins {
+    id 'base'
+    alias(libs.plugins.android.library) apply false       // ember-android (I3-050)
+    alias(libs.plugins.android.application) apply false   // demo and game apps (I3-090, F3-009)
+}
+
+allprojects {
+    group = 'dev.ember3d'
+    version = '0.1.0-SNAPSHOT'
+}
+
+// Shared configuration for every plain Java module (everything except Android modules and container projects).
+subprojects {
+    pluginManager.withPlugin('java') {
+        java {
+            // Build on JDK 21; compile to the Java 17 language level and API (ADR-015).
+            toolchain {
+                languageVersion = JavaLanguageVersion.of(21)
+            }
+        }
+
+        tasks.withType(JavaCompile).configureEach {
+            options.release = 17
+            options.encoding = 'UTF-8'
+            options.compilerArgs += ['-Xlint:all,-processing,-serial']
+        }
+
+        tasks.withType(Javadoc).configureEach {
+            options.encoding = 'UTF-8'
+        }
+
+        dependencies {
+            testImplementation platform(libs.junit.bom)
+            testImplementation libs.junit.jupiter
+            testImplementation libs.assertj.core
+            testRuntimeOnly libs.junit.platform.launcher
+        }
+
+        tasks.withType(Test).configureEach {
+            useJUnitPlatform()
+        }
+    }
+}
+
+// ----------------------------------------------------------------------------------------------------
+// Module dependency rules 6-8 (documents/ARCHITECTURE.md). ArchUnit sees one module at a time, so the
+// allowed graph between Gradle modules is checked here. Values are regular expressions of project paths.
+// A module that declares project dependencies but has no entry here fails the check.
+// ----------------------------------------------------------------------------------------------------
+def platformModules = [':ember-core']
+def allowedModuleDependencies = [
+        (':ember-core')             : [],
+        (':ember-desktop')          : platformModules,
+        (':ember-android')          : platformModules,
+        (':ember-devtools')         : platformModules,
+        (':kits:kit-gameplay')      : [':ember-core'],   // rule 7 (ADR3-007)
+        (':tools:[^:]+')            : [],   // build tools depend on no engine module (F3-007)
+        // Demos (rule 9): the core uses the engine and kits; each launcher its own core and its platform (F3-009).
+        (':demos:([^:]+):core')     : [':ember-core', ':kits:[^:]+'],
+        (':demos:([^:]+):desktop')  : [':demos:$1:core', ':ember-desktop', ':ember-devtools'],
+        (':demos:([^:]+):android')  : [':demos:$1:core', ':ember-android'],
+        // Planned modules (documents/ARCHITECTURE.md) get their entries when they are created.
+]
+
+def declaredModuleDependencies = [:]
+gradle.projectsEvaluated {
+    subprojects.each { p ->
+        def deps = p.configurations.collectMany { c ->
+            c.dependencies.withType(ProjectDependency).collect { it.path }
+        } as Set
+        deps.remove(p.path)
+        declaredModuleDependencies[p.path] = deps.sort()
+    }
+}
+
+def verifyModuleDependencies = tasks.register('verifyModuleDependencies') {
+    group = 'verification'
+    description = 'Checks that modules depend only on the modules allowed by ARCHITECTURE.md (rules 6-8).'
+    doLast {
+        def violations = []
+        declaredModuleDependencies.each { String path, List<String> deps ->
+            def entry = allowedModuleDependencies.find { pattern, allowed -> path ==~ pattern }
+            if (entry == null) {
+                if (!deps.isEmpty()) {
+                    violations << "${path} is not listed in allowedModuleDependencies (root build.gradle)"
+                }
+                return
+            }
+            def matcher = path =~ entry.key
+            matcher.matches()
+            def allowed = entry.value.collect { String rule ->
+                matcher.groupCount() > 0 ? rule.replace('$1', matcher.group(1)) : rule
+            }
+            deps.findAll { dep -> !allowed.any { dep ==~ it } }.each { dep ->
+                violations << "${path} must not depend on ${dep} (allowed: ${allowed})"
+            }
+        }
+        if (!violations.isEmpty()) {
+            throw new GradleException('Module dependency rules violated (ARCHITECTURE.md, rules 6-8):\n  '
+                    + violations.join('\n  '))
+        }
+        logger.lifecycle("Module dependencies OK for ${declaredModuleDependencies.size()} projects.")
+    }
+}
+
+tasks.named('check') {
+    dependsOn verifyModuleDependencies
+}
+subprojects {
+    tasks.matching { it.name == 'check' }.configureEach {
+        dependsOn verifyModuleDependencies
+    }
+}

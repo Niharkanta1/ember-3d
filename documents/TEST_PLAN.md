@@ -1,0 +1,56 @@
+# Test Plan
+
+> Status: approved (the developer, 2026-11-30). Carried over from Ember2D's practice and extended for 3D.
+
+## Levels
+| Level | What | Where |
+|---|---|---|
+| Unit | logic without a window: ECS, events, timers, input bindings, saves, math, controllers, AI | `src/test`, plain JUnit |
+| Headless integration | assets, prefabs, physics steps, animation sampling, using the libGDX headless backend and a recording GL where GL calls matter | `src/test` with `HeadlessGdx` |
+| Architecture | package and module rules, Android-safe APIs, public API hiding, no genre words | ArchUnit (`EmberArchitectureRules`), the root build's module check |
+| Android API | Java APIs missing on API 23 | `tools/android-api-check` (once ported, I3-070) |
+| Rendering | screenshots of bench and demo scenes, sampled pixels, frame-time logs | desktop runs; the API 23 emulator for Android paths |
+| Demo and game smoke | each demo level and game room loads headless and its prefabs and level data validate; scripted runs where practical | demo and game `core` tests |
+| Manual | feel (controllers, cameras, vehicles), full playthroughs with keyboard, pad and touch, real phones | the developer |
+
+## Rules
+- **Never mark a test passed unless it was run** in the session that reports it.
+- **Physics and controllers** run at a fixed step headless and assert positions within stated tolerances.
+- **Planar collision and navigation** (`ember.collision`, `ember.navgrid`) are tested headless on small hand-built
+  rooms: exact contacts, slides and paths; flow fields checked cell by cell.
+- **Per-frame allocation:** hot-path APIs named in a spec's API review get a desktop test that runs them for many
+  frames after warm-up and asserts no allocation (measured with the JVM's per-thread allocation counter in test code
+  only; not used in Android-safe sources).
+- **API examples compile:** each spec's worked example becomes a test or a demo snippet, so examples never go stale.
+- **Procedural generation** has golden tests: fixed seeds produce a known layout hash. A hash change fails the build
+  unless the generator version changes in the same change (ADR3-006). The same seeds are checked on the emulator once
+  per phase.
+- **World persistence:** save, quit and reload keep every room change; old saves load through migrations; a save
+  with an older generator version keeps its layout.
+- **Every shader** is GLSL that compiles on desktop GL 3.3 and OpenGL ES 3.0, and a test keeps GLSL ES reserved
+  words out (Ember2D learned this on the emulator).
+- **Budgets per quality tier** are measured on desktop and the API 23 emulator for every phase demo and written into
+  the phase's specs. Real phones are measured by the developer.
+- **Carried-over tests** keep passing; when a ported package changes behaviour, its tests change in the same task with
+  the reason in the report.
+
+## Current state (2026-12-03)
+- 524 tests, all passing (`gradlew build :ember-android:lint --offline --rerun-tasks`, 2026-12-03).
+- `ember-core`: 458 tests: the 294 carried over from Ember2D
+  (three adapted to the 3D `Transform` in I3-010, three adapted to pointer rays in I3-020), 34 new ones for F3-001,
+  10 for F3-002, 24 for F3-003 (13 ported from Ember2D's data tests and adapted to 3D, 11 new), and 95 for F3-004
+  and F3-005 (81 ported from Ember2D's app tests, the 2 restored from TRANSFER item 4, 10 new for F3-004, 2 new
+  `GdxRendererTest` cases for F3-005), and 1 for F3-008 (`kitFeatureRules`).
+- `ember-desktop`: 9 tests: `CrashLogTest` and `DesktopLoggingTest` ported (3 each), `DesktopGraphicsTest` (3).
+- `ember-devtools`: 17 tests: `DirectoryWatcherTest` (4) and `DevToolsLogicTest` (6) ported, `PrefabJsonTest` (4: 2
+  ported and adapted to 3D components, 2 new), `FieldAccess3dTest` (3). ImGui in a window is checked by hand
+  (`gradlew :ember-devtools:runSmoke`).
+- `kits/kit-gameplay`: 21 tests: `CommonKitTest` (8 ported from Ember2D and adapted to 3D), `CommonKit3dTest` (5
+  new: knockback, pool and spawner in xyz, flash restart, health limits), `ArchitectureTest` (8).
+- `demos/demo-empty/core`: 9 tests: `EmptyDemoTest` (3) and `ArchitectureTest` (6 rules). The scene itself is
+  checked by running it on desktop and the emulator (F3-009, implementation notes).
+- `tools/asset-tools`: 7 tests: Ember2D's 4 manifest cases and 3 new ones for glTF, HDR and Blender files.
+- `tools/android-api-check`: Android Lint `NewApi` over `ember-core`, `kit-gameplay` and `demo-empty` (and later games): no issues.
+- `ember-android`: 3 local JVM unit tests (`AndroidLauncherConfigTest`); Android lint reports no issues.
+- **The API 23 emulator** (`ember-api23`) must be started with `-gpu host -feature GLESDynamicVersion`; without the
+  feature flag the guest offers only OpenGL ES 2.0 and Ember3D stops at boot (F3-009).

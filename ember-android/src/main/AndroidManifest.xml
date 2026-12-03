@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Merged into every game's manifest (F3-005): Ember3D renders with OpenGL ES 3.0, so Google Play offers the game only
+     to devices that have it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-feature android:glEsVersion="0x00030000" android:required="true" />
+</manifest>

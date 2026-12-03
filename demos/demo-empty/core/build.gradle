@@ -1,0 +1,10 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Empty 3D scene demo (F3-009): game code shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    testImplementation testFixtures(project(':ember-core'))
+}
