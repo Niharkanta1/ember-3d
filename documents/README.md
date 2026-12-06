@@ -88,7 +88,9 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
 - **Done:** I3-305 (model part merging, F3-024), 2026-12-06: glTF parts with one material and skin load as one
   mesh; the KayKit dummy goes from 8 parts to 1, and spike S3-07 drops from 1020 to 166 render calls (phone 34 to
   60 fps).
-- **Next:** I3-310 (grid navigation, F3-025). Waiting on the developer: the review of the Phase 1 chapter (the
+- **Done:** I3-310 (grid navigation, F3-025), 2026-12-06: `ember.navgrid` with walk grids built from colliders,
+  A\* paths with smoothing and weighted flow fields (0.12 ms per 64 x 64 rebuild on desktop).
+- **Next:** I3-320 (skeletal animation playback, F3-026). Waiting on the developer: the review of the Phase 1 chapter (the
   Phase 1 gate) and GD3-001's two open decisions.
 
 ## Numbering

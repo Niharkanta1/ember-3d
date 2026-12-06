@@ -113,7 +113,7 @@ the first game's own rules wait for its module in Phase 4. Art: the developer's 
   kinematic movement with sliding; ray, circle and point queries; debug drawing.
 - **I3-305 Model part merging** (F3-024, from S3-07) — done 2026-12-06: parts of a model that share a material and a skin become one
   mesh at load time.
-- **I3-310 Grid navigation** (F3-025, `ember.navgrid`, ADR3-008): walk grids built from collision, A\* paths and flow
+- **I3-310 Grid navigation** (F3-025, `ember.navgrid`, ADR3-008) — done 2026-12-06: walk grids built from collision, A\* paths and flow
   fields shared per goal.
 - **I3-320 Skeletal animation playback** (F3-026): an `Animator` component (play, cross-fade, speed, loop, clip end
   events) through gdx-gltf; the 48-bone cap; warm-up of skinned variants.

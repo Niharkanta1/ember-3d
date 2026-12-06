@@ -25,6 +25,7 @@
 | F3-022 | demo-viewer, the Phase 1 exit demo (`F3-022-DEMO-VIEWER.md`) | 1 | `demos/demo-viewer` | Implemented (I3-220) |
 | F3-023 | Planar collision (`F3-023-PLANAR-COLLISION.md`) | 2 | `ember-core` (`ember.collision`, `ember.scene3d`), `ember-devtools` | Implemented (I3-300, 2026-12-06) |
 | F3-024 | Model part merging (`F3-024-MODEL-PART-MERGING.md`) | 2 | `ember-core` (`assets.internal`) | Implemented (I3-305, 2026-12-06) |
+| F3-025 | Grid navigation (`F3-025-GRID-NAVIGATION.md`) | 2 | `ember-core` (`ember.navgrid`) | Implemented (I3-310, 2026-12-06) |
 | F3-034 | Windows launch scripts (`F3-034-WINDOWS-LAUNCH-SCRIPTS.md`) | 1 | repository-root development scripts | Implemented (I3-225, 2026-12-06) |
 
 ## Game design specs

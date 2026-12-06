@@ -57,7 +57,7 @@ public final class EmberArchitectureRules {
     private static final List<String> TIER_1 = List.of("core");
     private static final List<String> TIER_2 = List.of("event", "ecs", "assets", "input");
     private static final List<String> TIER_3 = List.of(
-            "render", "camera", "animation", "collision", "audio", "ui", "particles", "debug", "i18n");
+            "render", "camera", "animation", "collision", "navgrid", "audio", "ui", "particles", "debug", "i18n");
     private static final List<String> TIER_4 = List.of("tilemap");
     private static final List<String> TIER_5 = List.of("scene", "scene3d", "data", "save", "light");
     /** Composition root (ADR-022): may depend on everything; nothing depends on it. */
@@ -175,6 +175,7 @@ public final class EmberArchitectureRules {
         allowed.put("collision", concat(lower, List.of("debug", "render")));   // debug view (I-120)
         allowed.put("animation", concat(lower, List.of("render")));            // writes Sprite frames (I-130)
         allowed.put("particles", concat(lower, List.of("render")));            // draws in a render layer (I-510)
+        allowed.put("navgrid", concat(lower, List.of("collision")));           // builds grids (F3-025)
         allowed.put("tilemap", concat(lower, List.of("render", "collision")));
         List<String> belowApp = concat(TIER_1, TIER_2, TIER_3, TIER_4, TIER_5);
         for (String p : TIER_5) {

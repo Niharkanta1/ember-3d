@@ -35,6 +35,9 @@
   the reason in the report.
 
 ## Current state (2026-12-06)
+- 805 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-310):
+  `ember-core` 680 (+24; F3-025 added `NavGridTest`, `NavGridBuilderTest`, `PathFinderTest`, `FlowFieldTest` and
+  `NavBenchmarkTest`, 23 tests, with timing checks taking the best of five batches), the other modules as below.
 - 781 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-305):
   `ember-core` 656 (F3-024 added `ModelPartMergerTest`, 7), the other modules as below.
 - 774 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-300):
