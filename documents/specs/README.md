@@ -27,6 +27,7 @@
 | F3-024 | Model part merging (`F3-024-MODEL-PART-MERGING.md`) | 2 | `ember-core` (`assets.internal`) | Implemented (I3-305, 2026-12-06) |
 | F3-025 | Grid navigation (`F3-025-GRID-NAVIGATION.md`) | 2 | `ember-core` (`ember.navgrid`) | Implemented (I3-310, 2026-12-06) |
 | F3-026 | Skeletal animation playback (`F3-026-ANIMATION-PLAYBACK.md`) | 2 | `ember-core` (`ember.animation`, `render.internal`) | Implemented (I3-320, 2026-12-06) |
+| F3-027 | Twin-stick controls (`F3-027-TWIN-STICK-CONTROLS.md`) | 2 | `ember-core` (`ember.input`) | Implemented (I3-330, 2026-12-06) |
 | F3-034 | Windows launch scripts (`F3-034-WINDOWS-LAUNCH-SCRIPTS.md`) | 1 | repository-root development scripts | Implemented (I3-225, 2026-12-06) |
 
 ## Game design specs

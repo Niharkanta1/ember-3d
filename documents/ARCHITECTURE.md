@@ -48,7 +48,7 @@ Base package `dev.ember3d`; short form `ember.core` and so on.
 | `ember.event` | Event bus, scopes | carried over |
 | `ember.ecs` | World, entities, families, systems, `EntityRef`, `Transform` | carried over; 3D `Transform` and hierarchy (I3-010, done) |
 | `ember.assets` | Manifest, groups, async loading, hot reload | carried over; models, materials and environment types added (Phase 1) |
-| `ember.input` | Actions, axes, contexts, gamepads, touch controls, rebinding | carried over; pointer rays replace screen-to-world (I3-020, done) |
+| `ember.input` | Actions, axes, contexts, gamepads, touch controls, rebinding | carried over; pointer rays replace screen-to-world (I3-020, done); `TwinStick` since I3-330 (F3-027) |
 | `ember.audio` | Sounds, music, categories | carried over; positional sound (Phase 2) |
 | `ember.ui` | Scene2D UI, skins, HUD, menus, rebinding UI | carried over |
 | `ember.save` | Slots, settings, world flags, migrations | carried over |

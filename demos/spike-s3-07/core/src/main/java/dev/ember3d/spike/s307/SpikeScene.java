@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Rectangle;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
@@ -17,6 +18,7 @@ import dev.ember3d.core.Log;
 import dev.ember3d.core.Phase;
 import dev.ember3d.ecs.EntitySystem;
 import dev.ember3d.ecs.Transform;
+import dev.ember3d.input.TwinStick;
 import dev.ember3d.render.DecalStyle;
 import dev.ember3d.render.Decals;
 import dev.ember3d.render.DirectionalLight;
@@ -27,7 +29,8 @@ import java.util.Locale;
 /**
  * Spike S3-07 (throwaway): the first game's combat load on one arena. 60 enemies follow a flow field on a 64 x 64
  * grid towards the player and push each other apart; 300 projectiles fly (instanced), hit walls (scorch decals, at
- * most 100) and enemies; all game logic runs at the 60 Hz fixed step. The player walks a loop on its own.
+ * most 100) and enemies; all game logic runs at the 60 Hz fixed step. The player is driven by twin-stick controls
+ * (I3-330, F3-027) and walks a loop on its own after three seconds without input.
  *
  * <p>Every 5 seconds the log gets the frame time, the fixed step's parts (flow field, enemies, projectiles) and the
  * render calls. Tap or M cycles the enemy look: the KayKit dummy (8 parts, skinned) with outlines, without, and a
@@ -46,6 +49,11 @@ final class SpikeScene extends Scene {
     static final float ENEMY_RADIUS = 0.35f;
     static final float ENEMY_SPEED = 3.2f;
     static final float PLAYER_RADIUS = 0.4f;
+    static final float PLAYER_SPEED = 5f;
+    /** Seconds without twin-stick input before the player walks its loop again. */
+    static final float MANUAL_SECONDS = 3f;
+    /** Spread of the player's shots around the aim, radians either side. */
+    static final float AIM_SPREAD = 0.12f;
     static final float SHOT_SPEED = 16f;
     static final float ENEMY_SHOT_SPEED = 7f;
     static final float SHOT_LIFE = 3f;
@@ -73,6 +81,14 @@ final class SpikeScene extends Scene {
     private final DecalStyle scorch = new DecalStyle("texture.scorch").setSize(0.9f).setLifetime(30f, 2f);
     private Transform player;
     private float playerAngle;
+    /** I3-330: the player is driven by twin-stick controls (F3-027); without input for a while it walks its loop. */
+    private TwinStick stick;
+    private TopDownCamera rig;
+    private final Vector2 stickMove = new Vector2();
+    private final Vector2 stickAim = new Vector2();
+    private float idleSeconds = MANUAL_SECONDS;
+    private boolean manual;
+    private boolean firing;
     private int look;
     private Label caption;
     private int lastGoal = -1;
@@ -97,6 +113,7 @@ final class SpikeScene extends Scene {
         addEnemies();
         addProjectiles();
         addCamera(context);
+        stick = new TwinStick(context.input(), "move", "aim", "fire");
         world().addSystem(new CombatStep(world().family(PlayerTag.class)));
         addCaption();
         context.renderer().materials().warmUp(world());
@@ -248,10 +265,21 @@ final class SpikeScene extends Scene {
         float z;
         float angle;
         float speed;
+        if (i % 2 == 0 && manual && !firing) {   // held back until the player fires
+            shotData[f] = player.position.x;
+            shotData[f + 1] = player.position.z;
+            shotData[f + 2] = 0f;
+            shotData[f + 3] = 0f;
+            shotData[f + 4] = MathUtils.random(0.02f, 0.2f);
+            shotData[f + 5] = -1f;
+            shots[i].teleport(player.position.x, -5f, player.position.z);
+            return;
+        }
         if (i % 2 == 0) {
             x = player.position.x;
             z = player.position.z;
-            angle = playerAngle * 7f + i * 0.37f;
+            angle = manual ? MathUtils.atan2(stickAim.x, stickAim.y) + MathUtils.random(-AIM_SPREAD, AIM_SPREAD)
+                    : playerAngle * 7f + i * 0.37f;
             speed = SHOT_SPEED;
             shotData[f + 5] = 1f;
         } else {
@@ -275,12 +303,13 @@ final class SpikeScene extends Scene {
 
     private void addCamera(EngineContext context) {
         int camera = world().create();
-        TopDownCamera rig = world().add(camera, new TopDownCamera());
+        rig = world().add(camera, new TopDownCamera());
         rig.target = world().ref(world().findByName("player"));
         rig.pitch = 60f;
         rig.distance = 24f;
         rig.smoothing = 5f;
         rig.bounds = new Rectangle(-8f, -8f, 16f, 16f);
+        rig.lookAhead = 3f;
         world().addSystem(new TopDownCameraSystem(world(), context.renderer().camera(), context.time()));
     }
 
@@ -296,7 +325,7 @@ final class SpikeScene extends Scene {
 
     private String captionText() {
         return "S3-07: " + ENEMIES + " enemies, " + PROJECTILES + " projectiles  |  enemies: " + LOOKS[look]
-                + "  |  tap or M: change";
+                + "  |  M: change";
     }
 
     @Override
@@ -308,6 +337,7 @@ final class SpikeScene extends Scene {
             LOG.info("enemy look: " + LOOKS[look]);
             resetCounters();
         }
+        updateStick(delta);
         frameSeconds += Gdx.graphics.getDeltaTime();
         frames++;
         renderCalls += context().renderer().renderCallsLastFrame();
@@ -322,6 +352,27 @@ final class SpikeScene extends Scene {
                     enemyNanos * perStep, shotNanos * perStep, renderCalls / frames, world().entityCount(),
                     context().renderer().decals().count(), hits));
             resetCounters();
+        }
+    }
+
+    /** Reads the twin-stick controls once per frame; the fixed step reads the copies. */
+    private void updateStick(float delta) {
+        stick.viewYaw = rig.yaw;
+        stick.update(player.position.x, 1f, player.position.z);
+        stick.move(stickMove);
+        stick.aim(stickAim);
+        boolean stickAims = stick.aiming() && stick.aimSource() == TwinStick.AimSource.STICK;
+        if (!stickMove.isZero() || stick.firing() || stickAims) {
+            idleSeconds = 0f;
+        } else {
+            idleSeconds += delta;
+        }
+        manual = idleSeconds < MANUAL_SECONDS;
+        firing = manual && stick.firing();
+        if (manual && stick.aiming()) {
+            rig.aim.set(stickAim.x, 0f, stickAim.y);   // the camera leans where the player aims
+        } else {
+            rig.aim.setZero();
         }
     }
 
@@ -379,6 +430,14 @@ final class SpikeScene extends Scene {
     }
 
     private void movePlayer(float delta) {
+        if (manual) {
+            pos[0] = player.position.x + stickMove.x * PLAYER_SPEED * delta;
+            pos[1] = player.position.z + stickMove.y * PLAYER_SPEED * delta;
+            collision.resolve(pos, PLAYER_RADIUS);
+            player.position.set(pos[0], 0f, pos[1]);
+            player.setRotation(MathUtils.atan2(stickAim.x, stickAim.y) * MathUtils.radiansToDegrees, 0f, 0f);
+            return;
+        }
         playerAngle += delta * 0.25f;
         float tx = MathUtils.sin(playerAngle) * 11f;
         float tz = MathUtils.sin(playerAngle * 2f) * 7f;
@@ -432,6 +491,9 @@ final class SpikeScene extends Scene {
             shotData[f + 4] -= delta;
             if (shotData[f + 4] <= 0f) {
                 fire(i);
+                continue;
+            }
+            if (shotData[f + 5] < 0f) {   // held back (manual control, not firing)
                 continue;
             }
             if (collision.pointHit(nx, nz, x, z, normal) >= 0) {

@@ -93,7 +93,10 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
 - **Done:** I3-320 (skeletal animation playback, F3-026), 2026-12-06: `Animator` with clips by name, cross-fades,
   speed, looping and end events; the shader warm-up now works at scene enter. 61 running dummies hold 60 fps on the
   phone.
-- **Next:** I3-330 (twin-stick controls, F3-027). Waiting on the developer: the review of the Phase 1 chapter (the
+- **Done:** I3-330 (twin-stick controls, F3-027), 2026-12-06: `TwinStick` turns the move and aim axes into world
+  directions under the camera's yaw, aims with whichever device was used last (mouse on the ground, pad stick, touch
+  aim stick) and snaps stick aim towards targets. Spike S3-07 is playable on desktop and the phone.
+- **Next:** I3-340 (`kit.character`, F3-028). Waiting on the developer: the review of the Phase 1 chapter (the
   Phase 1 gate) and GD3-001's two open decisions.
 
 ## Numbering

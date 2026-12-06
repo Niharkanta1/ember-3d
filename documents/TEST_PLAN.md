@@ -35,6 +35,8 @@
   the reason in the report.
 
 ## Current state (2026-12-06)
+- 822 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-330):
+  `ember-core` 697 (F3-027 added `TwinStickTest`, 9, and `TwinStickAllocationTest`, 1), the other modules as below.
 - 812 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-320):
   `ember-core` 687 (F3-026 added `AnimationPlayerTest`, 7; the component listings include `Animator`), the other
   modules as below. The world pass's animation hook and the warm-up need OpenGL and are checked in spike S3-07.
