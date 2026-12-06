@@ -99,7 +99,10 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
 - **Done:** I3-340 (`kit.character`, F3-028), 2026-12-06: `CharacterMotor` walks, turns, dodges (with
   invulnerability) and takes knockback through planar collision; `TwinStickControl` steers it from `TwinStick` with
   aim snapping towards other teams.
-- **Next:** I3-350 (`kit.combat`, F3-029). Waiting on the developer: the review of the Phase 1 chapter (the
+- **Done:** I3-350 (`kit.combat`, F3-029), 2026-12-06: weapons with rates, bursts, rings and spirals; pooled
+  projectiles that hurt other teams, stop at walls and leave decals (300 cost 0.04 ms a step); hit boxes, hurt boxes
+  and trigger zones in `kit.common` on planar colliders.
+- **Next:** I3-360 (`kit.ai`, F3-030). Waiting on the developer: the review of the Phase 1 chapter (the
   Phase 1 gate) and GD3-001's two open decisions.
 
 ## Numbering

@@ -1,0 +1,68 @@
+package dev.ember3d.kit.combat;
+
+import dev.ember3d.core.PublicApi;
+
+/**
+ * A weapon on a shooter (F3-029): what it fires (a projectile prefab and the projectile's values), how (rate, bursts,
+ * patterns) and, written by gameplay, AI or the game's input wiring each frame, whether it fires and where it aims.
+ * {@link WeaponSystem} fires it through the {@link ProjectileSystem}. Starting values are GD3-001's pistol.
+ */
+@PublicApi
+public final class Weapon {
+
+    // ---- the projectile ----
+    /** The projectile's prefab id: a Transform and an instanced Model, without a collider. */
+    public String projectile = "";
+    /** Metres per second. */
+    public float speed = 18f;
+    public int damage = 1;
+    /** Metres, along the projectile's flight ({@code kit.character} applies it). */
+    public float knockback = 0.5f;
+    /** Metres flown before the projectile ends. */
+    public float range = 20f;
+    /** The projectile's radius for hits, metres. */
+    public float radius = 0.1f;
+    /** Extra targets the projectile passes through after its first hit. */
+    public int pierce;
+    /** The impact decal's style name, given to {@link ProjectileSystem#decalStyle}; empty for none. */
+    public String impactDecal = "";
+    /** The collision layers the projectile meets. */
+    public int mask = ~0;
+
+    // ---- firing ----
+    /** Volleys per second; 0 never fires. */
+    public float rate = 6f;
+    /** Shots per volley. */
+    public int burst = 1;
+    /** Seconds between the shots of a volley. */
+    public float burstInterval = 0.08f;
+    /** Projectiles per shot, spread evenly over {@link #arc}. */
+    public int count = 1;
+    /** Degrees the projectiles of one shot cover; 360 makes a ring. */
+    public float arc;
+    /** Degrees added to the aim at every shot (spirals). */
+    public float spin;
+    /** A random turn of up to this many degrees either way, per projectile. */
+    public float spread;
+    /** How far ahead of the shooter projectiles start, metres. */
+    public float muzzleDistance = 0.6f;
+    /** How high above the shooter projectiles fly, metres. */
+    public float muzzleHeight = 1f;
+
+    // ---- control ----
+    /** Fires while true. */
+    public boolean firing;
+    /** The aim on the ground (x, z); zero aims along the shooter's facing. */
+    public float aimX;
+    public float aimZ;
+
+    // ---- state, written by WeaponSystem ----
+    /** Seconds before the next volley may start. */
+    public float cooldownLeft;
+    /** Shots fired so far (for muzzle flashes and sounds). */
+    public int shots;
+
+    int burstLeft;
+    float burstTimer;
+    float spinAngle;
+}

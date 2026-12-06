@@ -165,8 +165,8 @@ class CommonKitTest extends KitTestBase {
 
     @Test
     void theComponentsAreUsableFromData() {
-        assertThat(registry.names()).contains("Health", "Team", "Lifetime", "Spawner", "HitFlash")
-                .doesNotContain("Hitbox", "Hurtbox", "TriggerZone");
+        assertThat(registry.names()).contains("Health", "Team", "Lifetime", "Spawner", "HitFlash", "Hitbox", "Hurtbox",
+                "TriggerZone");   // the hit shapes and zones came back with F3-029
         assets.prefab("p", "{ \"version\": 1, \"components\": { \"Health\": { \"max\": 5, \"destroyOnDeath\": true }, "
                 + "\"HitFlash\": { \"color\": \"#FF4040\" }, "
                 + "\"Spawner\": { \"prefab\": \"q\", \"waitFor\": \"z\", \"offset\": [0, 0, 1.5] } } }");

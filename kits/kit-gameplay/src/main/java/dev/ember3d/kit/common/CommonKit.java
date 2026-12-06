@@ -10,12 +10,15 @@ public final class CommonKit {
     private CommonKit() {
     }
 
-    /** Health, Team, Lifetime, Spawner and HitFlash. Hitbox, Hurtbox and TriggerZone come with Phase 2. */
+    /** Health, Team, Lifetime, Spawner, HitFlash, and (F3-029) Hitbox, Hurtbox and TriggerZone. */
     public static void register(ComponentRegistry registry) {
         registry.register(Health.class, Health::new)
                 .register(Team.class, Team::new)
                 .register(Lifetime.class, Lifetime::new)
                 .register(Spawner.class, Spawner::new)
-                .register(HitFlash.class, HitFlash::new);
+                .register(HitFlash.class, HitFlash::new)
+                .register(Hitbox.class, Hitbox::new)
+                .register(Hurtbox.class, Hurtbox::new)
+                .register(TriggerZone.class, TriggerZone::new);
     }
 }

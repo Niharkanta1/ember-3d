@@ -35,6 +35,11 @@
   the reason in the report.
 
 ## Current state (2026-12-06)
+- 849 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-350):
+  `kit-gameplay` 49 (F3-029 added `HitSystemTest` 3, `TriggerZoneSystemTest` 2, `WeaponSystemTest` 4,
+  `ProjectileSystemTest` 5, `CombatAllocationTest` 1, `ProjectileBenchmarkTest` 1 at 0.041 ms per step for 300
+  projectiles, best of five batches, and `CombatKitTest` 1; `CommonKitTest` now expects the hit and zone
+  components), the other modules as below.
 - 832 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-340):
   `kit-gameplay` 32 (F3-028 added `CharacterSystemTest` 5, `TwinStickControlTest` 3, `CharacterAllocationTest` 1
   and `CharacterKitTest` 1; the kit's tests now load libGDX's desktop natives for camera maths), the other modules
