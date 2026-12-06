@@ -128,6 +128,7 @@ public class EmberGame implements ApplicationListener {
             context = builder.build();
             if (renderer != null) {
                 renderer.setModelAnimator(new AnimationPlayer(context.events()));   // F3-026
+                renderer.addBillboards(context.particlePool());   // F3-031
             }
             if (assets.manifest().group(GLOBAL_GROUP) != null) {
                 assets.loadGroup(GLOBAL_GROUP).finish();

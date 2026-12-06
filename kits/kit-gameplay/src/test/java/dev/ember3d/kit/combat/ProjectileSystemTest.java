@@ -7,6 +7,8 @@ import dev.ember3d.collision.Collider;
 import dev.ember3d.collision.Mover;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.kit.common.Damaged;
+import dev.ember3d.particles.ParticleEffect;
+import dev.ember3d.particles.internal.ParticlePool;
 import org.junit.jupiter.api.Test;
 
 /** Projectiles (F3-029), criteria 4-6, fired along +Z at 18 m/s from (0, 1, 0) unless a test says otherwise. */
@@ -121,5 +123,47 @@ class ProjectileSystemTest extends CombatTestBase {
         assertThat(projectiles.active()).isEqualTo(1);
         frames(30);
         assertThat(healthOf(foe).current).isEqualTo(2);
+    }
+
+    @Test
+    void particleEffectsBurstAtTheMuzzleAndWhereProjectilesHit() {   // F3-031, criterion 5
+        ParticlePool pool = new ParticlePool();
+        ParticleEffect one = new ParticleEffect().setSpeed(1f, 1f).setLifetime(10f, 10f);
+        one.count = 1;
+        one.spread = 0f;
+        pool.define("flash", one);
+        pool.define("sparks", one);
+        projectiles.particles(pool);
+        gun.muzzleEffect = "flash";
+        gun.impactEffect = "sparks";
+        wall(0f, 5f, 2f, 0.5f);   // near face at z = 4.5
+        fire();
+        float[] p = new float[3];
+        float[] v = new float[3];
+        assertThat(pool.count()).isEqualTo(1);
+        pool.position(0, p);
+        assertThat(p).containsExactly(new float[] {0f, 1f, 0f}, within(EPS));
+        pool.velocity(0, v);
+        assertThat(v).containsExactly(new float[] {0f, 0f, 1f}, within(EPS));   // along the shot
+        frames(30);
+        assertThat(pool.count()).isEqualTo(2);
+        pool.position(1, p);
+        assertThat(p[2]).isCloseTo(4.5f, within(0.01f));
+        pool.velocity(1, v);
+        assertThat(v).containsExactly(new float[] {0f, 0f, -1f}, within(EPS));   // off the wall
+
+        int foe = body(3f, 3f, 2);
+        projectiles.fire(gun, player, 3f, 1f, 0f, 0f, 1f);
+        frames(30);
+        assertThat(healthOf(foe).current).isEqualTo(2);
+        assertThat(pool.count()).isEqualTo(4);
+        pool.velocity(3, v);
+        assertThat(v).containsExactly(new float[] {0f, 0f, -1f}, within(EPS));   // back along the flight
+
+        gun.impactEffect = null;
+        gun.muzzleEffect = "";
+        fire();
+        frames(30);
+        assertThat(pool.count()).isEqualTo(4);
     }
 }

@@ -180,6 +180,17 @@ class ComponentSchemaTest {
                       "duration": { "kind": "float", "default": 0 },
                       "finished": { "kind": "boolean", "default": false }
                     },
+                    "ParticleEmitter": {
+                      "effect": { "kind": "string", "default": null },
+                      "rate": { "kind": "float", "default": 10 },
+                      "active": { "kind": "boolean", "default": true },
+                      "offsetX": { "kind": "float", "default": 0 },
+                      "offsetY": { "kind": "float", "default": 0 },
+                      "offsetZ": { "kind": "float", "default": 0 },
+                      "directionX": { "kind": "float", "default": 0 },
+                      "directionY": { "kind": "float", "default": 1 },
+                      "directionZ": { "kind": "float", "default": 0 }
+                    },
                     "Sample": {
                       "count": { "kind": "int", "default": 3 },
                       "big": { "kind": "long", "default": 5000000000 },

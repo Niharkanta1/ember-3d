@@ -125,7 +125,8 @@ the first game's own rules wait for its module in Phase 4. Art: the developer's 
   hurt shapes, damage, knockback, impact decals; `kit.common`'s health and hit flash on planar colliders.
 - **I3-360 `kit.ai`** (F3-030) — done 2026-12-06: perception (sight on the plane), small state machines, swarm
   movement on flow fields; `kit.common.Intent` drives motors and weapons.
-- **I3-370 3D particles** (F3-031): pooled, instanced particle emitters for hits, muzzle flashes and deaths.
+- **I3-370 3D particles** (F3-031) — done 2026-12-06: pooled particle effects and emitters drawn as camera-facing
+  quads in one draw call per texture and blend, for hits, muzzle flashes and deaths.
 - **I3-380 Positional sound** (F3-032): sounds placed in the world, heard from the camera's listener.
 - **I3-390 demo-arena** (F3-033): the Phase 2 exit demo; one hand-made arena, the player against waves of enemies,
   on desktop and Android; budgets from S3-07.

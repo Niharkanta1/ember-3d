@@ -1,0 +1,48 @@
+package dev.ember3d.render.internal;
+
+import com.badlogic.gdx.graphics.Camera;
+
+/**
+ * Quads that face the camera, such as particles (F3-031), drawn by the world pass after the other transparent
+ * materials. The source keeps its own state without GL; every frame the world pass calls {@link #update} and then
+ * {@link #write}, and draws each group (one texture and one blend mode) in one draw call with {@code ember.unlit}.
+ * Engine packages that may use {@code ember.render} implement it; the app hands them to the renderer.
+ */
+public interface BillboardSource {
+
+    /** Floats per vertex: position (3), texture coordinates (2), colour (4), as {@link DecalPool#VERTEX_FLOATS}. */
+    int VERTEX_FLOATS = DecalPool.VERTEX_FLOATS;
+
+    /** Advances the quads by {@code delta} seconds (the scaled frame delta). */
+    void update(float delta);
+
+    /** Removes every quad; called when the world drawn changes. */
+    void clear();
+
+    /** Live quads. */
+    int count();
+
+    /** Quads at most; {@link #write}'s output holds {@code capacity() * 4 * VERTEX_FLOATS} floats. */
+    int capacity();
+
+    /** Groups so far (they grow, never shrink); each has one texture and one blend mode. */
+    int groups();
+
+    /** The manifest ID of group {@code g}'s texture, or null for the built-in soft round dot. */
+    String groupTexture(int g);
+
+    /** Whether group {@code g} is added to the colour behind (true) or alpha blended (false). */
+    boolean groupAdditive(int g);
+
+    /** Quads of group {@code g} in the last {@link #write}. */
+    int groupCount(int g);
+
+    /** The first quad of group {@code g} in the last {@link #write}'s vertices. */
+    int groupStart(int g);
+
+    /**
+     * Writes every live quad, facing {@code camera}, into {@code out} as 4 vertices each (corners in the order of
+     * texture coordinates (0,1), (1,1), (1,0), (0,0)), grouped by group in index order. Returns the quads written.
+     */
+    int write(float[] out, Camera camera);
+}

@@ -20,6 +20,7 @@ import dev.ember3d.ecs.Transform;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.Lighting;
 import dev.ember3d.ecs.World;
+import dev.ember3d.particles.ParticleEmitterSystem;
 import dev.ember3d.render.MaterialParams;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.Outline;
@@ -48,7 +49,8 @@ import dev.ember3d.render.SpotLight;
  *   <li>the effects library (F3-016) on the island's diagonals: a dissolving crate ({@code ember.dissolve}), a lava
  *       rock ({@code ember.scroll}), a pawn with a rim ({@code ember.rim}) and a hologram pawn
  *       ({@code ember.hologram});</li>
- *   <li>300 instanced bolts landing on the island and leaving scorch decals (F3-018, see {@link Projectiles}),
+ *   <li>300 instanced bolts landing on the island and leaving scorch decals (F3-018) and sparks and smoke (F3-031, see
+ *       {@link Projectiles}),
  *       hidden with key 9;</li>
  *   <li>post effects (F3-014) in presets, see {@link PostShowcase}, named by a caption at the bottom (F3-017).</li>
  * </ul>
@@ -157,7 +159,8 @@ final class ModelScene extends Scene {
             outline(world().findByName("column-" + i));
         }
         addLights(context);
-        projectiles.enter(world());
+        projectiles.enter(world(), context.particles());
+        world().addSystem(new ParticleEmitterSystem(world(), context.particles()));   // F3-031
         post.enter(context.renderer().postEffects());
         addCameras(context);
         addCaption();
@@ -314,7 +317,7 @@ final class ModelScene extends Scene {
                 o.width = o.width > 0f ? 0f : OUTLINE_WIDTH;
             }
         }
-        projectiles.update(delta, context().renderer().decals(),
+        projectiles.update(delta, context().renderer().decals(), context().particles(),
                 context().input().justPressed("toggle_projectiles"));
         placeLamps();
         if (time >= nextHit) {

@@ -62,7 +62,7 @@ Base package `dev.ember3d`; short form `ember.core` and so on.
 | `ember.navgrid` | Walkability grids, A\* paths, flow fields (ADR3-008) | since I3-310 (F3-025) |
 | `ember.animation` | Skeletal animation playback and cross-fades (Phase 2); layers, state machines, root motion, events (Phase 5) | playback since I3-320 (F3-026); the rest planned (Phase 5) |
 | `ember.scene3d` | Level and room loading: glTF scene nodes to entities by custom properties, prefabs, colliders, sockets | level loading since I3-210 (F3-021); colliders (Phase 2) and room sockets (Phase 3) planned (ADR3-006) |
-| `ember.particles` | 3D particles (libGDX particle system, billboards) | planned (Phase 2) |
+| `ember.particles` | 3D particles: effects, bursts, emitters; CPU-simulated camera-facing quads drawn by the world pass (F3-031, not libGDX's particle system) | since I3-370 (F3-031) |
 
 ## Feature packages in `kit-gameplay`
 Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-007).

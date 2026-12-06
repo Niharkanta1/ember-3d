@@ -35,6 +35,11 @@
   the reason in the report.
 
 ## Current state (2026-12-06)
+- 889 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-370):
+  `ember-core` 712 (F3-031 added `ParticlePoolTest` 7, `ParticleVerticesTest` 4, `ParticleEmitterSystemTest` 2,
+  `ParticlesAllocationTest` 1 and `ParticlesBenchmarkTest` 1 at 0.031 ms per frame for 2 048 particles, best of five
+  batches; the component listings include `ParticleEmitter`), `kit-gameplay` 74 (one particle test in
+  `ProjectileSystemTest`), the other modules as below.
 - 873 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-360):
   `kit-gameplay` 73 (F3-030 added `PerceptionSystemTest` 6, `BrainSystemTest` 4, `SwarmSystemTest` 5,
   `AiAllocationTest` 1, `AiBenchmarkTest` 1 at 0.077 ms per step for 60 swarmers, best of five batches,

@@ -12,6 +12,8 @@ import dev.ember3d.save.internal.FileSaveStore;
 import dev.ember3d.save.internal.MemorySaveFiles;
 import dev.ember3d.core.Log;
 import dev.ember3d.debug.DebugOverlay;
+import dev.ember3d.particles.Particles;
+import dev.ember3d.particles.internal.ParticlePool;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.core.Phase;
 import dev.ember3d.core.PublicApi;
@@ -69,6 +71,7 @@ public final class EngineContext {
     private final SaveStore saves;
     private final WorldFlags flags;
     private final Strings strings;
+    private final ParticlePool particles = new ParticlePool();
     private final Map<Class<?>, Object> services;
     private final List<Object> instancesInOrder;
 
@@ -173,6 +176,19 @@ public final class EngineContext {
     /** The renderer, or null without one (engine use: headless contexts and tests). */
     Renderer rendererOrNull() {
         return renderer;
+    }
+
+    /**
+     * The particle pool (F3-031): effects defined by name, bursts and emissions. Particles move while the world is
+     * drawn (none move in a context without a renderer) and are cleared when the scene's world changes.
+     */
+    public Particles particles() {
+        return particles;
+    }
+
+    /** The pool behind {@link #particles()}, which the engine hands to the renderer. */
+    ParticlePool particlePool() {
+        return particles;
     }
 
     /**

@@ -179,6 +179,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     private final Instanced instanced = new Instanced();
     private DecalPool decalPool = new DecalPool();
     private DecalDraw decals;
+    /** Camera-facing quads such as particles (F3-031), one draw helper per source. */
+    private final Array<BillboardDraw> billboards = new Array<>(true, 2);
     private final Matrix4 scratch = new Matrix4();
     private final Vector3 scale = new Vector3();
     private final FrameUniforms frame = new FrameUniforms();
@@ -323,6 +325,12 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         if (decals.prepare(delta, libraryStamp, assets.generation())) {
             providers.add(decals);
         }
+        for (int i = 0; i < billboards.size; i++) {
+            BillboardDraw b = billboards.get(i);
+            if (b.prepare(delta, camera, libraryStamp, assets.generation())) {
+                providers.add(b);
+            }
+        }
         scenes.renderColors();
         drawOutlines(assets.generation());
         drawCalls = sorter.count + outlineDraws;
@@ -437,6 +445,20 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
                     + (name == null ? "" : " ('" + name + "')") + " is instanced, which ignores its " + ignored
                     + " (see Model.instanced)");
         }
+    }
+
+    /**
+     * Adds a source of camera-facing quads (F3-031), such as the particles, drawn after the other transparent
+     * materials; the source outlives the world pass's GL objects. Adding the same source twice does nothing.
+     */
+    public void addBillboards(BillboardSource source) {
+        Objects.requireNonNull(source, "source");
+        for (int i = 0; i < billboards.size; i++) {
+            if (billboards.get(i).source() == source) {
+                return;
+            }
+        }
+        billboards.add(new BillboardDraw(library, source));
     }
 
     /** Where decals come from (F3-018); the renderer's, so they outlive the world pass's GL objects. */
@@ -557,6 +579,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             instances.clear();
             clearGroups();
             decalPool.clear();   // decals belong to the world they were placed in (F3-018)
+            for (int i = 0; i < billboards.size; i++) {
+                billboards.get(i).source().clear();   // and so do particles (F3-031)
+            }
             this.world = world;
             this.family = world.family(Transform.class, Model.class);
         }
@@ -923,6 +948,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         if (decals != null) {
             decals.dispose();
             decals = null;
+        }
+        for (int i = 0; i < billboards.size; i++) {
+            billboards.get(i).dispose();   // GL objects only: the sources stay, and are drawn again when needed
         }
         if (scenes != null) {
             scenes.environment.clear();   // the shadow light is the lights' to dispose

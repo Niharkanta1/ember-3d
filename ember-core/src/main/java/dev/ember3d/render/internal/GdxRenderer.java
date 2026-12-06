@@ -48,6 +48,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private WorldPass worldPass;
     private ModelAnimator animator;
     private final DecalPool decals = new DecalPool();
+    private final java.util.List<BillboardSource> billboards = new java.util.ArrayList<>(2);
     private final ModelPicker picker = new ModelPicker();
     private int screenWidth = 1;
     private int screenHeight = 1;
@@ -150,6 +151,21 @@ public final class GdxRenderer implements Renderer, Disposable {
                 post.sceneHeight(), rebindScene);
     }
 
+    /**
+     * Adds a source of camera-facing quads (F3-031), such as the engine's particles, drawn by the world pass after the
+     * other transparent materials. The app calls it at boot.
+     */
+    public void addBillboards(BillboardSource source) {
+        java.util.Objects.requireNonNull(source, "source");
+        if (billboards.contains(source)) {
+            return;
+        }
+        billboards.add(source);
+        if (worldPass != null) {
+            worldPass.addBillboards(source);
+        }
+    }
+
     /** Installs the animation hook (F3-026) for the world pass; the app calls it at boot. Null removes it. */
     public void setModelAnimator(ModelAnimator animator) {
         this.animator = animator;
@@ -175,6 +191,9 @@ public final class GdxRenderer implements Renderer, Disposable {
             worldPass = new WorldPass(materials);
             worldPass.setSceneDepth(post::sceneDepth);
             worldPass.setDecals(decals);
+            for (BillboardSource source : billboards) {
+                worldPass.addBillboards(source);
+            }
             worldPass.setModelAnimator(animator);
             worldPass.setView(camera, lighting, clearColor);
         }

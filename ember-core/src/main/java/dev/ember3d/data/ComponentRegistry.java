@@ -10,6 +10,7 @@ import dev.ember3d.camera.OrbitCamera;
 import dev.ember3d.camera.TopDownCamera;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.Transform;
+import dev.ember3d.particles.ParticleEmitter;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.MaterialParams;
 import dev.ember3d.render.Model;
@@ -96,6 +97,7 @@ public final class ComponentRegistry {
         register(Collider.class, Collider::new);   // F3-023
         register(Mover.class, Mover::new);
         register(Animator.class, Animator::new);   // F3-026
+        register(ParticleEmitter.class, ParticleEmitter::new);   // F3-031
     }
 
     /** Registers a component under its simple class name. Returns this. */

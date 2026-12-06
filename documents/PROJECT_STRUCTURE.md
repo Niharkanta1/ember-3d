@@ -13,7 +13,7 @@ ember-3d/
 │   └── src/
 │       ├── main/java/dev/ember3d/   core event ecs assets audio debug i18n input save ui  (now)
 │       │                            data app render camera collision navgrid animation scene3d
-│       │                            particles (planned)
+│       │                            particles
 │       ├── test/java/               tests mirroring the packages; archfixture (rule tests)
 │       ├── testFixtures/java/       EmberArchitectureRules (shared with kits and demos)
 │       └── benchmark/java/          ECS benchmark

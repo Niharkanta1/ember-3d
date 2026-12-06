@@ -21,6 +21,7 @@ import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.HealthSystem;
 import dev.ember3d.kit.common.Hurtbox;
 import dev.ember3d.kit.common.Team;
+import dev.ember3d.particles.Particles;
 import dev.ember3d.render.DecalStyle;
 import dev.ember3d.render.Decals;
 import java.util.Arrays;
@@ -89,6 +90,8 @@ public final class ProjectileSystem extends EntitySystem {
     private int[] mask = new int[0];
     private boolean[] fresh = new boolean[0];
     private DecalStyle[] decal = new DecalStyle[0];
+    private String[] effect = new String[0];
+    private Particles particles;
     private IntArray[] hits = new IntArray[0];
 
     /**
@@ -109,6 +112,15 @@ public final class ProjectileSystem extends EntitySystem {
     /** Names an impact decal style for {@link Weapon#impactDecal}. Returns this. */
     public ProjectileSystem decalStyle(String name, DecalStyle style) {
         styles.put(Objects.requireNonNull(name, "name"), Objects.requireNonNull(style, "style"));
+        return this;
+    }
+
+    /**
+     * Gives the particle pool ({@code context.particles()}, F3-031) for {@link Weapon#muzzleEffect} and
+     * {@link Weapon#impactEffect}; null for none. Returns this.
+     */
+    public ProjectileSystem particles(Particles particles) {
+        this.particles = particles;
         return this;
     }
 
@@ -165,7 +177,12 @@ public final class ProjectileSystem extends EntitySystem {
         mask[i] = weapon.mask;
         fresh[i] = true;
         decal[i] = style(weapon.impactDecal);
+        effect[i] = particles == null || weapon.impactEffect == null || weapon.impactEffect.isEmpty() ? null
+                : weapon.impactEffect;
         hits[i].clear();
+        if (particles != null && weapon.muzzleEffect != null && !weapon.muzzleEffect.isEmpty()) {
+            particles.burst(weapon.muzzleEffect, x, y, z, this.dirX[i], 0f, this.dirZ[i]);
+        }
         return e;
     }
 
@@ -215,6 +232,9 @@ public final class ProjectileSystem extends EntitySystem {
                     hits[i].add(e);
                     health.damage(e, damage[i], owner[i], ux * knockback[i], 0f, uz * knockback[i]);
                     events.queue(new ProjectileImpact(entity[i], e, nx, py[i], nz, -ux, -uz));
+                    if (effect[i] != null) {
+                        particles.burst(effect[i], nx, py[i], nz, -ux, 0f, -uz);
+                    }
                     if (pierce[i] == 0) {
                         px[i] = nx;
                         pz[i] = nz;
@@ -275,6 +295,9 @@ public final class ProjectileSystem extends EntitySystem {
             decals.spawn(decal[i], sx, py[i], sz, nx, 0f, nz, MathUtils.random(360f));
         }
         events.queue(new ProjectileImpact(entity[i], wall, sx, py[i], sz, nx, nz));
+        if (effect[i] != null) {
+            particles.burst(effect[i], sx, py[i], sz, nx, 0f, nz);
+        }
     }
 
     private boolean isTrigger(int e) {
@@ -328,9 +351,11 @@ public final class ProjectileSystem extends EntitySystem {
         mask[i] = mask[last];
         fresh[i] = fresh[last];
         decal[i] = decal[last];
+        effect[i] = effect[last];
         hits[i] = hits[last];
         hits[last] = spare;
         decal[last] = null;
+        effect[last] = null;
     }
 
     private void grow() {
@@ -352,6 +377,7 @@ public final class ProjectileSystem extends EntitySystem {
         mask = Arrays.copyOf(mask, n);
         fresh = Arrays.copyOf(fresh, n);
         decal = Arrays.copyOf(decal, n);
+        effect = Arrays.copyOf(effect, n);
         int old = hits.length;
         hits = Arrays.copyOf(hits, n);
         for (int k = old; k < n; k++) {

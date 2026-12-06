@@ -99,7 +99,7 @@ class PrefabLibraryTest {
     void registryListsComponentsAndTheirSettableFields() {
         assertThat(registry.names())
                 .containsExactly("Transform", "Model", "MaterialParams", "DirectionalLight", "PointLight", "SpotLight",
-                        "Outline", "TopDownCamera", "OrbitCamera", "CameraShake", "Collider", "Mover", "Animator", "Kitchen", "Walker", "Glider", "Health",
+                        "Outline", "TopDownCamera", "OrbitCamera", "CameraShake", "Collider", "Mover", "Animator", "ParticleEmitter", "Kitchen", "Walker", "Glider", "Health",
                         "Coin");
         assertThat(registry.types()).contains(Transform.class, Kitchen.class);
         assertThat(registry.fields("Kitchen")).extracting(FieldInfo::name)
@@ -230,7 +230,7 @@ class PrefabLibraryTest {
         assertThat(e.problems()).containsExactly(
                 "prefabs/broken.json: unknown field \"extra\" (expected version, components)",
                 "prefabs/broken.json: unknown component \"Ghost\" (registered: [Transform, Model, MaterialParams, "
-                        + "DirectionalLight, PointLight, SpotLight, Outline, TopDownCamera, OrbitCamera, CameraShake, Collider, Mover, Animator, "
+                        + "DirectionalLight, PointLight, SpotLight, Outline, TopDownCamera, OrbitCamera, CameraShake, Collider, Mover, Animator, ParticleEmitter, "
                         + "Kitchen, Walker, Glider, Health, Coin])",
                 "prefabs/broken.json: Kitchen.i: expected a whole number for int, got 1.5",
                 "prefabs/broken.json: Kitchen: unknown field \"nope\" of Kitchen (fields: [i, l, f, d, b, s, mode, "

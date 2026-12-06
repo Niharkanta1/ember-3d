@@ -26,6 +26,13 @@ public final class Weapon {
     public int pierce;
     /** The impact decal's style name, given to {@link ProjectileSystem#decalStyle}; empty for none. */
     public String impactDecal = "";
+    /**
+     * Particle effects (F3-031) defined with {@code Particles.define}, burst by the {@link ProjectileSystem} once it
+     * has the pool ({@link ProjectileSystem#particles}): at the muzzle along each shot, and where a projectile hits
+     * (off a wall along its normal, off a target back along the flight). Null or empty for none.
+     */
+    public String muzzleEffect;
+    public String impactEffect;
     /** The collision layers the projectile meets. */
     public int mask = ~0;
 

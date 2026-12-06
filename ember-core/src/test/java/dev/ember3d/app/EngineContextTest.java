@@ -100,7 +100,7 @@ class EngineContextTest {
         EngineContext.Builder builder = new EngineContext.Builder(config);
 
         assertThat(builder.components().names()).containsExactly("Transform", "Model", "MaterialParams", "DirectionalLight",
-                "PointLight", "SpotLight", "Outline", "TopDownCamera", "OrbitCamera", "CameraShake", "Collider", "Mover", "Animator", "LevelNode", "SpawnPoint", "Bolt");
+                "PointLight", "SpotLight", "Outline", "TopDownCamera", "OrbitCamera", "CameraShake", "Collider", "Mover", "Animator", "ParticleEmitter", "LevelNode", "SpawnPoint", "Bolt");
         EngineContext context = builder.build();
         assertThatThrownBy(context::prefabs).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("no asset service");
