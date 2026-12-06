@@ -175,6 +175,10 @@ public final class PrefabLibrary {
                     continue;
                 }
                 Object from = clean.components()[i];
+                if (data.type().params) {
+                    ((dev.ember3d.render.MaterialParams) to).set((dev.ember3d.render.MaterialParams) from);
+                    continue;
+                }
                 for (FieldSetter field : data.type().fields.values()) {
                     Object value = field.get(from);
                     if (value instanceof float[] floats) {
@@ -250,6 +254,15 @@ public final class PrefabLibrary {
             component = owners.get(0);
         }
         ComponentRegistry.Type type = instance.types.get(component);
+        if (type.params) {
+            try {
+                ParamsData.set(instance.components.get(component), field, value);
+                return true;
+            } catch (IllegalArgumentException e) {
+                problems.add(where + ": " + component + "." + field + ": " + e.getMessage());
+                return false;
+            }
+        }
         FieldSetter setter = type.fields.get(field);
         if (setter == null) {
             problems.add(where + ": " + unknownField(type, field));
@@ -386,6 +399,14 @@ public final class PrefabLibrary {
         Object probe = type.create();
         int before = problems.size();
         for (JsonValue f = c.child; f != null; f = f.next) {
+            if (type.params) {
+                try {
+                    ParamsData.set(probe, f.name, f);
+                } catch (IllegalArgumentException e) {
+                    problems.add(file + ": " + c.name + "." + f.name + ": " + e.getMessage());
+                }
+                continue;
+            }
             FieldSetter setter = type.fields.get(f.name);
             if (setter == null) {
                 problems.add(file + ": " + c.name + ": " + unknownField(type, f.name));
@@ -401,6 +422,10 @@ public final class PrefabLibrary {
     }
 
     private static void apply(ComponentData data, Object component) {
+        if (data.type().params) {
+            ParamsData.setAll(component, data.values());
+            return;
+        }
         for (JsonValue f = data.values().child; f != null; f = f.next) {
             data.type().fields.get(f.name).set(component, f);
         }

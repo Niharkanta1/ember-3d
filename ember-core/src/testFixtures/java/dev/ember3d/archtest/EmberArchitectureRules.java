@@ -83,6 +83,7 @@ public final class EmberArchitectureRules {
         rules.add(noGenreWordsRule(base));
         rules.add(noPackageCyclesRule(base));
         rules.addAll(moduleCodeRules(base, List.of(base + ".assets", base + ".save"), List.of(base + ".data")));
+        rules.add(gltfOnlyInternalRule(base));
         return rules;
     }
 
@@ -169,7 +170,7 @@ public final class EmberArchitectureRules {
         for (String p : TIER_3) {
             allowed.put(p, lower);
         }
-        allowed.put("render", concat(lower, List.of("camera")));
+        allowed.put("camera", concat(lower, List.of("render", "collision")));   // ARCHITECTURE.md rule 3 (F3-019)
         allowed.put("ui", concat(lower, List.of("render")));
         allowed.put("collision", concat(lower, List.of("debug", "render")));   // debug view (I-120)
         allowed.put("animation", concat(lower, List.of("render")));            // writes Sprite frames (I-130)
@@ -344,6 +345,18 @@ public final class EmberArchitectureRules {
                 .allowEmptyShould(true);
     }
 
+    /**
+     * gdx-gltf is used only by {@code render.internal} and {@code assets.internal} (F3-010, ADR3-001): games and the
+     * rest of the engine see Ember3D's own rendering API.
+     */
+    public static ArchRule gltfOnlyInternalRule(String base) {
+        return noClasses().that().resideInAPackage(base + "..")
+                .and().resideOutsideOfPackages(base + ".render.internal..", base + ".assets.internal..")
+                .should().dependOnClassesThat().resideInAPackage("net.mgsx.gltf..")
+                .because("gdx-gltf stays behind ember.render (F3-010, ADR3-001)")
+                .allowEmptyShould(true);
+    }
+
     /** Types that must never appear in a public API signature. */
     public static boolean isHiddenType(JavaClass type) {
         String name = type.getBaseComponentType().getName();
@@ -352,6 +365,7 @@ public final class EmberArchitectureRules {
                 || name.startsWith("com.esotericsoftware.spine.")
                 || name.startsWith("com.badlogic.gdx.backends.")
                 || name.startsWith("org.lwjgl.")
+                || name.startsWith("net.mgsx.gltf.")
                 || name.startsWith("android.")
                 || name.startsWith("java.nio.file.")
                 || name.equals("java.io.File")

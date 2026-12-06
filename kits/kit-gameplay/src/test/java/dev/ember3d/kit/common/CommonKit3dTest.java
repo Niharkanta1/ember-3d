@@ -77,6 +77,24 @@ class CommonKit3dTest extends KitTestBase {
     }
 
     @Test
+    void theHitFlashShowsOnTheEntitysModel() {
+        world.addSystem(new HitFlashSystem(world, events));
+        int e = target(0f, 0f, 2);
+        HitFlash flash = world.add(e, new HitFlash());
+        flash.seconds = 0.1f;
+        flash.color.set(1f, 0.25f, 0.25f, 1f);
+        dev.ember3d.render.Model model = world.add(e, new dev.ember3d.render.Model("model.crate"));
+        assertThat(model.flash.a).as("no flash before a hit").isZero();
+
+        health.damage(e, 1, World.NONE, 0f, 0f, 0f);
+        assertThat(model.flash).isEqualTo(new com.badlogic.gdx.graphics.Color(1f, 0.25f, 0.25f, 1f));
+        frames(7);   // 0.117 s
+
+        assertThat(model.flash.a).as("off after its time").isZero();
+        assertThat(model.flash.r).isEqualTo(1f);
+    }
+
+    @Test
     void invulnerabilityBlocksRepeatsAndHealingStopsAtMax() {
         int victim = target(0f, 0f, 2);   // max 3, invulnerable 0.5 s
         Health h = world.get(victim, Health.class);

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "model.crate", "path": "models/crate.gltf", "type": "model", "group": "global" },
+    { "id": "model.rock", "path": "models/rock.gltf", "type": "model", "group": "global" },
+    { "id": "model.pawn", "path": "models/pawn.gltf", "type": "model", "group": "global" },
+    { "id": "model.column", "path": "models/column.gltf", "type": "model", "group": "global" },
+    { "id": "glsl.water.frag", "path": "shaders/water.frag", "type": "glsl", "group": "global" },
+    { "id": "glsl.waves.glsl", "path": "shaders/waves.glsl", "type": "glsl", "group": "global" },
+    { "id": "shader.water", "path": "shaders/water.shader.json", "type": "shader", "group": "global" },
+    { "id": "material.water", "path": "materials/water.material.json", "type": "material", "group": "global" },
+    { "id": "material.glow", "path": "materials/glow.material.json", "type": "material", "group": "global" },
+    { "id": "material.flash", "path": "materials/flash.material.json", "type": "material", "group": "global" },
+    { "id": "material.metal", "path": "materials/metal.material.json", "type": "material", "group": "global" },
+    { "id": "material.flat", "path": "materials/flat.material.json", "type": "material", "group": "global" },
+    { "id": "glsl.scanlines.frag", "path": "shaders/scanlines.frag", "type": "glsl", "group": "global" },
+    { "id": "shader.scanlines", "path": "shaders/scanlines.shader.json", "type": "shader", "group": "global" },
+    { "id": "material.sea", "path": "materials/sea.material.json", "type": "material", "group": "global" },
+    { "id": "material.bolt", "path": "materials/bolt.material.json", "type": "material", "group": "global" },
+    { "id": "material.dissolve", "path": "materials/dissolve.material.json", "type": "material", "group": "global" },
+    { "id": "material.lava", "path": "materials/lava.material.json", "type": "material", "group": "global" },
+    { "id": "material.rim", "path": "materials/rim.material.json", "type": "material", "group": "global" },
+    { "id": "material.hologram", "path": "materials/hologram.material.json", "type": "material", "group": "global" },
+    { "id": "texture.lava", "path": "textures/lava.png", "type": "texture", "group": "global" },
+    { "id": "texture.scorch", "path": "textures/scorch.png", "type": "texture", "group": "global" },
+    { "id": "input.demo", "path": "input.json", "type": "json", "group": "global" }
+  ]
+}

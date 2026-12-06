@@ -142,7 +142,7 @@ class AssetToolsTest {
     }
 
     @Test
-    void modelsAndEnvironmentsWaitForPhase1AndTheirFilesAreNotTextures() throws IOException {
+    void modelsGetModelEntriesEnvironmentsWaitAndModelFilesAreNotTextures() throws IOException {
         write("models/crate.gltf", gltf("crate.bin", "crate_albedo.png", "../textures/shared%20wood.png"));
         write("models/crate.bin", "xxxx");
         image("models/crate_albedo.png", 4, 4);
@@ -153,13 +153,14 @@ class AssetToolsTest {
 
         ManifestTool.Result result = ManifestTool.update(dir, false);
 
-        assertThat(result.waiting()).containsExactly("env/sky.hdr (environment)", "models/barrel.glb (model)",
-                "models/crate.gltf (model)");
+        assertThat(result.waiting()).containsExactly("env/sky.hdr (environment)");
         Map<String, JsonValue> m = byPath(dir);
-        assertThat(m.keySet()).as("a .glb embeds its files, so its neighbour is a texture of its own")
-                .containsExactly("models/barrel_albedo.png");
+        assertThat(m.keySet()).as("a .gltf's buffers and images are not entries; a .glb's neighbour is a texture")
+                .containsExactlyInAnyOrder("models/barrel.glb", "models/crate.gltf", "models/barrel_albedo.png");
+        assertEntry(m, "models/crate.gltf", "model.crate", "model");
+        assertEntry(m, "models/barrel.glb", "model.barrel", "model");
         assertEntry(m, "models/barrel_albedo.png", "model.barrel_albedo", "texture");
-        assertThat(Files.readString(dir.resolve("manifest.json"))).doesNotContain("\"model\"", "environment");
+        assertThat(Files.readString(dir.resolve("manifest.json"))).doesNotContain("environment");
     }
 
     @Test
@@ -171,8 +172,8 @@ class AssetToolsTest {
 
         ManifestTool.Result result = ManifestTool.update(dir, false);
 
-        assertThat(result.waiting()).containsExactly("models/cube.gltf (model)");
-        assertThat(byPath(dir).keySet()).containsExactly("gfx/cube.png");
+        assertThat(result.waiting()).isEmpty();
+        assertThat(byPath(dir).keySet()).containsExactlyInAnyOrder("models/cube.gltf", "gfx/cube.png");
     }
 
     @Test
@@ -182,8 +183,8 @@ class AssetToolsTest {
 
         ManifestTool.Result result = ManifestTool.update(dir, false);
 
-        assertThat(result.waiting()).containsExactly("models/broken.gltf (model)");
-        assertThat(byPath(dir).keySet()).containsExactly("models/broken_albedo.png");
+        assertThat(result.waiting()).isEmpty();
+        assertThat(byPath(dir).keySet()).containsExactlyInAnyOrder("models/broken.gltf", "models/broken_albedo.png");
     }
 
     private void write(String path, String content) throws IOException {

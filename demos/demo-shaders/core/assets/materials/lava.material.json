@@ -1,0 +1,3 @@
+{ "version": 1, "shader": "ember.scroll",
+  "params": { "texture": "texture.lava", "speed": [0.06, 0.15], "textureScale": 1.2, "emissionStrength": 1.4,
+    "toon": 1 } }

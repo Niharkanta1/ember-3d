@@ -1,0 +1,17 @@
+package @PACKAGE@;
+
+import dev.ember3d.data.ComponentRegistry;
+import dev.ember3d.data.ComponentSetup;
+
+/**
+ * Every component your prefabs create. Register your own components here (and the kits', for example
+ * {@code CommonKit.register(registry)} from {@code kit-gameplay}); the Android release build keeps exactly these
+ * through R8.
+ */
+public final class @COMPONENTS@ implements ComponentSetup {
+
+    @Override
+    public void register(ComponentRegistry registry) {
+        // registry.register(MyComponent.class, MyComponent::new);
+    }
+}

@@ -20,8 +20,9 @@ import java.util.stream.Stream;
 /**
  * Updates a game's {@code manifest.json} from the files in its assets folder (F3-007; Ember2D F-028): existing entries
  * stay as they are, new files are appended with a type and ID from the folder conventions, missing files are reported
- * (and removed with {@code prune}). glTF models and HDR environments are recognised but only listed as waiting until
- * {@code ember.assets} loads them (Phase 1).
+ * (and removed with {@code prune}). glTF models get {@code model} entries (F3-010); shader files, GLSL files and
+ * materials get {@code shader}, {@code glsl} and {@code material} entries (F3-011); HDR environments are recognised
+ * but only listed as waiting until {@code ember.assets} loads them (Phase 1).
  */
 public final class ManifestTool {
 
@@ -35,11 +36,12 @@ public final class ManifestTool {
     private static final Set<String> MODELS = Set.of("gltf", "glb");
     /** HDR environment images (ADR3-001). */
     private static final Set<String> ENVIRONMENTS = Set.of("hdr");
-    /**
-     * Types the tool recognises but does not add yet, because {@code ember.assets} rejects unknown types. The Phase 1
-     * model and environment specs move them into {@link #entryFor}; the type names are reserved for them (F3-007).
-     */
+    /** glTF models, loaded by {@code ember.assets} since F3-010. */
     static final String MODEL_TYPE = "model";
+    /**
+     * A type the tool recognises but does not add yet, because {@code ember.assets} rejects unknown types. The Phase 1
+     * environment spec moves it into {@link #entryFor}; the type name is reserved for it (F3-007).
+     */
     static final String ENVIRONMENT_TYPE = "environment";
     /** Folders of string tables (F-025): their files get the ID {@code strings.<language>}. */
     private static final Set<String> STRING_FOLDERS = Set.of("i18n", "strings", "lang");
@@ -155,15 +157,12 @@ public final class ManifestTool {
     }
 
     /**
-     * The type a file will get once {@code ember.assets} loads it ({@value #MODEL_TYPE} or
-     * {@value #ENVIRONMENT_TYPE}), or null for every other file. Their IDs will be {@code model.<path>} and
-     * {@code env.<path>}.
+     * The type a file will get once {@code ember.assets} loads it ({@value #ENVIRONMENT_TYPE}), or null for every
+     * other file. Their IDs will be {@code env.<path>}.
      */
     static String waitingType(String path) {
         String ext = extension(path.substring(path.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT));
-        if (MODELS.contains(ext)) {
-            return MODEL_TYPE;
-        } else if (ENVIRONMENTS.contains(ext)) {
+        if (ENVIRONMENTS.contains(ext)) {
             return ENVIRONMENT_TYPE;
         }
         return null;
@@ -183,7 +182,10 @@ public final class ManifestTool {
         String id;
         String group = "global";
         Map<String, Object> extra = new LinkedHashMap<>();
-        if (path.startsWith("prefabs/") && ext.equals("json")) {
+        if (MODELS.contains(ext)) {
+            type = MODEL_TYPE;   // F3-010
+            id = "model." + name(file, "." + ext);
+        } else if (path.startsWith("prefabs/") && ext.equals("json")) {
             type = "prefab";
             id = path.substring("prefabs/".length(), path.length() - ".json".length());
         } else if (lower.endsWith(".clips.json")) {
@@ -193,11 +195,14 @@ public final class ManifestTool {
             type = "asm";
             id = "asm." + name(file, ".asm.json");
         } else if (lower.endsWith(".material.json")) {
-            type = "material";   // F-035
+            type = "material";   // F3-011
             id = "material." + name(file, ".material.json");
+        } else if (lower.endsWith(".shader.json")) {
+            type = "shader";   // F3-011
+            id = "shader." + name(file, ".shader.json");
         } else if (ext.equals("frag") || ext.equals("vert") || ext.equals("glsl")) {
-            type = "shader";
-            id = "shader." + file;
+            type = "glsl";   // F3-011
+            id = "glsl." + file;
         } else if (ext.equals("json") && Files.exists(assetsDir.resolve(withoutExtension(path) + ".atlas"))) {
             type = "skin";
             id = "skin." + name(file, ".json");

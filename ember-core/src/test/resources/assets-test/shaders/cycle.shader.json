@@ -1,0 +1,1 @@
+{ "version": 1, "vertex": "ember/standard.vert", "fragment": "glsl.a.glsl" }

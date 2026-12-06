@@ -1,0 +1,26 @@
+package dev.ember3d.demo.shaders;
+
+import dev.ember3d.app.EngineConfig;
+
+/** The shader demo's setup (ADR3-011), shared by the desktop and Android launchers. */
+public final class ShadersDemo {
+
+    /** The name used for log files and the app-data folder. */
+    public static final String NAME = "demo-shaders";
+
+    private ShadersDemo() {
+    }
+
+    /** The configuration both launchers use; {@code devMode} shows the debug overlay at start. */
+    public static EngineConfig config(boolean devMode) {
+        EngineConfig config = new EngineConfig();
+        config.devMode = devMode;
+        config.backgroundColor.set(0.55f, 0.72f, 0.88f, 1f);
+        config.debugOverlayVisibleAtStart = devMode;
+        config.components = new DemoComponents();
+        config.defaultShader = "ember.toon";   // the cartoon look (ADR3-010); materials pick other shaders
+        config.inputBindings = "input.demo";   // keys 1-6 and space or a tap switch post effects (F3-014)
+        config.firstScene = ModelScene::new;
+        return config;
+    }
+}

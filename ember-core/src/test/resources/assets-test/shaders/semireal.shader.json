@@ -1,0 +1,2 @@
+{ "version": 1, "vertex": "ember/standard.vert", "fragment": "ember/pbr.frag", "tiers": ["SEMIREALISTIC"],
+  "fallback": "ember.toon" }

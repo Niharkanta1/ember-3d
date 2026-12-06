@@ -1,0 +1,30 @@
+plugins {
+    id 'java'
+}
+
+description = 'Project generator (F3-007; Ember2D F-027): creates a new game under games/ from a template.'
+
+// ./gradlew newGame -PgameName=my-game -PgamePackage=com.example.mygame [-PgameTitle="My Game"] [-Ptemplate=blank]
+// Runs from the repository root, so the new game lands in games/<gameName> and is added to settings.gradle.
+tasks.register('newGame', JavaExec) {
+    group = 'ember3d'
+    description = 'Creates a new game project under games/ (F3-007). Needs -PgameName and -PgamePackage.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember3d.tools.newgame.NewGame'
+    workingDir = rootDir
+    def name = providers.gradleProperty('gameName').orElse('')
+    def pkg = providers.gradleProperty('gamePackage').orElse('')
+    def title = providers.gradleProperty('gameTitle').orElse('')
+    def template = providers.gradleProperty('template').orElse('')
+    argumentProviders.add({
+        ["--name=${name.get()}", "--package=${pkg.get()}", "--title=${title.get()}", "--template=${template.get()}"]
+    } as CommandLineArgumentProvider)
+}
+
+// The tests generate games from the real templates and demo-empty's launchers into a temporary folder.
+tasks.named('test', Test) {
+    systemProperty 'ember.repo', rootDir.absolutePath
+    inputs.dir('templates').withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.file('demos/demo-empty/desktop/src')).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.file('demos/demo-empty/android/src')).withPathSensitivity(PathSensitivity.RELATIVE)
+}

@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "vertex": "ember/post.vert",
+  "fragment": "glsl.scanlines.frag",
+  "features": ["post"],
+  "params": {
+    "lineCount": { "type": "float", "default": 180 },
+    "darkness": { "type": "float", "default": 0.3 },
+    "curve": { "type": "float", "default": 0.08 },
+    "flicker": { "type": "float", "default": 0 }
+  }
+}

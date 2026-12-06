@@ -34,7 +34,19 @@
 - **Carried-over tests** keep passing; when a ported package changes behaviour, its tests change in the same task with
   the reason in the report.
 
-## Current state (2026-12-03)
+## Current state (2026-12-06)
+- 705 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-190):
+  `ember-core` 596, `ember-desktop` 9, `ember-devtools` 17, `kit-gameplay` 22, `demo-empty` 9, `demo-shaders` 14,
+  `asset-tools` 7, `new-game` 31. F3-013 added the light tests, F3-014 the post effect tests (`PostEffectsTest`,
+  built-in post shaders in `BuiltInShadersTest`) and F3-015 `OutlineNormalsTest` and the check that every fragment input is a vertex output
+  (`BuiltInShadersTest`, found on the phone). F3-016 added the five effect shaders to the built-in checks, the
+  scene depth and flash header test, and the kit's hit flash on `Model.flash`. F3-019 added the camera tests
+  (`TopDownCameraTest`, `OrbitCameraTest`, `CameraShakeTest`, `CameraAllocationTest`) and `Input.scrolled()`.
+- 615 JVM tests on 2026-12-04 before I3-130 (`gradlew build :ember-android:lint --offline --rerun-tasks`):
+  `ember-core` 512, `demo-shaders` 9, the rest as above. F3-010 and F3-011 added the model, shader and material
+  tests to `ember-core`
+  (shader and material files, GLSL assembly and portability, `Material`, `MaterialLibrary`, material selection,
+  prefab `MaterialParams`). The per-module notes below are from 2026-12-03.
 - 524 tests, all passing (`gradlew build :ember-android:lint --offline --rerun-tasks`, 2026-12-03).
 - `ember-core`: 458 tests: the 294 carried over from Ember2D
   (three adapted to the 3D `Transform` in I3-010, three adapted to pointer rays in I3-020), 34 new ones for F3-001,

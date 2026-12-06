@@ -1,0 +1,10 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Shader demo (F3-010 onwards, ADR3-011): game code shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    testImplementation testFixtures(project(':ember-core'))
+}

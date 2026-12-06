@@ -1,0 +1,28 @@
+// Ember3D shader chunk "ember/output.glsl" (F3-011): writes the fragment colour, fragment stage.
+// Vendored from gdx-gltf 2.3.0 (pbr.fs.glsl, the end of main), Copyright mgsx-dev, Apache License 2.0; see NOTICE in this folder.
+#include "ember/material.glsl"
+#include "ember/env.glsl"
+#include "ember/fog.glsl"
+
+// Writes out_FragColor from a linear colour: the model's flash (Model.flash, F3-016), gamma correction, fog, the
+// material's blending and alpha test (alpha from baseColor), and the clipping plane.
+void ember_writeColor(vec3 color, vec4 baseColor)
+{
+	color = mix(color, u_modelFlash.rgb, u_modelFlash.a);
+#ifdef GAMMA_CORRECTION
+	out_FragColor = vec4(pow(color, vec3(1.0 / GAMMA_CORRECTION)), baseColor.a);
+#else
+	out_FragColor = vec4(color, baseColor.a);
+#endif
+	out_FragColor.rgb = ember_applyFog(out_FragColor.rgb);
+#ifdef blendedFlag
+	out_FragColor.a = baseColor.a * u_opacity;
+#ifdef alphaTestFlag
+	if (out_FragColor.a <= u_alphaTest)
+		discard;
+#endif
+#else
+	out_FragColor.a = 1.0;
+#endif
+	applyClippingPlane();
+}

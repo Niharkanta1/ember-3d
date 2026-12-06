@@ -59,7 +59,7 @@ Package names were changed from `dev.ember2d` to `dev.ember3d`; nothing else was
 | `kit-common` | hit and hurt boxes depend on 2D collision | ported into `kit-gameplay` (`kit.common`) in I3-080, the boxes in Phase 2 |
 | `kit-platformer`, `kit-platformer-box2d` | 2D movement | the feel logic (coyote time, buffering, variable jumps) is the model for the abilities in `kit.character` (Phase 5) |
 | `kit-topdown`, `kit-bullets`, `kit-novel` | 2D genres | ideas only: twin-stick movement, weapons and bullet patterns for `kit.combat` (Phase 2), AI, Ink staging |
-| `tools/*` | depend on the demos' layout | `android-api-check` and `asset-tools` ported in I3-070 (2026-12-03; glTF and HDR recognised, `ClipsTool` left out); `new-game` in I3-095 |
+| `tools/*` | depend on the demos' layout | `android-api-check` and `asset-tools` ported in I3-070 (2026-12-03; glTF and HDR recognised, `ClipsTool` left out); `new-game` ported in I3-095 (2026-12-03; `blank` only, launchers from `demo-empty`, games in `games/`) |
 | demos | 2D games | new 3D demos per phase |
 
 ## Keeping fixes in step

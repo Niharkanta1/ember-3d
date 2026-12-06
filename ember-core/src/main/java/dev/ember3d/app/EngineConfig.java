@@ -39,6 +39,13 @@ public final class EngineConfig {
     /** The visual quality tier (ADR3-004); the launchers pick the GL version from it (I3-050). */
     public QualityTier qualityTier = QualityTier.LOW_POLY;
 
+    /**
+     * The shader of model parts that no material file chooses (F3-011): {@code "ember.pbr"} (default),
+     * {@code "ember.toon"} for a cartoon look, {@code "ember.unlit"}, {@code "ember.emissive"}, or a game's
+     * {@code "shader"} asset ID.
+     */
+    public String defaultShader = "ember.pbr";
+
     /** The colour the screen is cleared to every frame ({@code renderer().setClearColor} changes it later). */
     public final Color backgroundColor = new Color(Color.BLACK);
 
@@ -161,6 +168,9 @@ public final class EngineConfig {
         }
         if (qualityTier == null) {
             problems.add("qualityTier must be set (was null)");
+        }
+        if (defaultShader == null || defaultShader.isBlank()) {
+            problems.add("defaultShader must be a shader ID such as \"ember.pbr\" (was " + quote(defaultShader) + ")");
         }
         if (assetManifest == null || assetManifest.isBlank()) {
             problems.add("assetManifest must be a non-empty path (was " + quote(assetManifest) + ")");

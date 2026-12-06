@@ -11,6 +11,12 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // gdx-gltf is published only on JitPack (spike S3-01, approved by the developer 2026-12-03). The filter lets
+        // JitPack serve that one group and nothing else.
+        exclusiveContent {
+            forRepository { maven { url = 'https://jitpack.io' } }
+            filter { includeGroup 'com.github.mgsx-dev.gdx-gltf' }
+        }
     }
 }
 
@@ -29,8 +35,15 @@ include 'kits:kit-gameplay'        // feature packages dev.ember3d.kit.* (I3-080
 // Build tools (F3-007)
 include 'tools:android-api-check'   // Android API guard (I3-070)
 include 'tools:asset-tools'         // manifest generator (I3-070)
+include 'tools:new-game'            // project generator (I3-095)
 
 // Demos (ROADMAP.md): core, desktop and android each
 include 'demos:demo-empty:core'      // empty 3D scene, the Phase 0 exit check (I3-090, F3-009)
 include 'demos:demo-empty:desktop'
 include 'demos:demo-empty:android'
+include 'demos:demo-shaders:core'    // shader demo, grown through Phase 1 (F3-010, ADR3-011)
+include 'demos:demo-shaders:desktop'
+include 'demos:demo-shaders:android'
+include 'demos:spike-s3-01:core'      // spike S3-01, kept as a demo at the developer's request (2026-12-04)
+include 'demos:spike-s3-01:desktop'
+include 'demos:spike-s3-01:android'

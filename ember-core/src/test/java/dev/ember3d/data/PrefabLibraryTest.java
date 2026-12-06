@@ -15,6 +15,8 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.assets.AsyncLoad;
+import dev.ember3d.camera.CameraShake;
+import dev.ember3d.camera.TopDownCamera;
 import dev.ember3d.data.TestComponents.Health;
 import dev.ember3d.data.TestComponents.Kitchen;
 import dev.ember3d.data.TestComponents.Mode;
@@ -95,7 +97,10 @@ class PrefabLibraryTest {
 
     @Test
     void registryListsComponentsAndTheirSettableFields() {
-        assertThat(registry.names()).containsExactly("Transform", "Kitchen", "Walker", "Mover", "Health", "Coin");
+        assertThat(registry.names())
+                .containsExactly("Transform", "Model", "MaterialParams", "DirectionalLight", "PointLight", "SpotLight",
+                        "Outline", "TopDownCamera", "OrbitCamera", "CameraShake", "Kitchen", "Walker", "Mover", "Health",
+                        "Coin");
         assertThat(registry.types()).contains(Transform.class, Kitchen.class);
         assertThat(registry.fields("Kitchen")).extracting(FieldInfo::name)
                 .containsExactly("i", "l", "f", "d", "b", "s", "mode", "color", "tint", "v", "v3", "aim", "facing",
@@ -224,8 +229,9 @@ class PrefabLibraryTest {
         assertThat(e).hasMessageStartingWith("Invalid prefab \"broken\"");
         assertThat(e.problems()).containsExactly(
                 "prefabs/broken.json: unknown field \"extra\" (expected version, components)",
-                "prefabs/broken.json: unknown component \"Ghost\" (registered: [Transform, Kitchen, Walker, Mover, "
-                        + "Health, Coin])",
+                "prefabs/broken.json: unknown component \"Ghost\" (registered: [Transform, Model, MaterialParams, "
+                        + "DirectionalLight, PointLight, SpotLight, Outline, TopDownCamera, OrbitCamera, CameraShake, "
+                        + "Kitchen, Walker, Mover, Health, Coin])",
                 "prefabs/broken.json: Kitchen.i: expected a whole number for int, got 1.5",
                 "prefabs/broken.json: Kitchen: unknown field \"nope\" of Kitchen (fields: [i, l, f, d, b, s, mode, "
                         + "color, tint, v, v3, aim, facing, turn, r, path, ref])",
@@ -315,5 +321,25 @@ class PrefabLibraryTest {
         assets.generation++;
         int third = prefabs.spawn(world, "hero", 0f, 0f, 0f);
         assertThat(world.get(third, Health.class).max).as("broken: the old one stays").isEqualTo(7);
+    }
+
+    @Test
+    void cameraRigsComeFromJson() {
+        assets.put("camera", """
+                { "version": 1, "components": {
+                  "TopDownCamera": { "distance": 16, "pitch": 60, "lookAhead": 2, "deadZone": [1, 0.5],
+                    "bounds": { "x": -10, "y": -5, "width": 20, "height": 10 } },
+                  "CameraShake": { "maxOffset": 0.25 } } }
+                """);
+
+        int e = prefabs.spawn(world, "camera", 0f, 0f, 0f);
+
+        TopDownCamera rig = world.get(e, TopDownCamera.class);
+        assertThat(rig.distance).isEqualTo(16f);
+        assertThat(rig.pitch).isEqualTo(60f);
+        assertThat(rig.lookAhead).isEqualTo(2f);
+        assertThat(rig.deadZone).isEqualTo(new Vector2(1f, 0.5f));
+        assertThat(rig.bounds).isEqualTo(new Rectangle(-10f, -5f, 20f, 10f));
+        assertThat(world.get(e, CameraShake.class).maxOffset).isEqualTo(0.25f);
     }
 }

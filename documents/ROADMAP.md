@@ -29,6 +29,14 @@ gdx-gltf download.
 - Guide chapter `00-getting-started.md` is approved.
 
 ## Phase 1 — Rendering with the cartoon look
+> Changed 2026-12-04 (ADR3-011, approved by the developer): the shader system comes first in this phase, and the
+> exit gate adds `demo-shaders`.
+
+- **The shader system (ADR3-011):**
+  - shader and material assets, the GLSL chunk library, variants, hot reload;
+  - the built-in shading models `PBR`, `TOON`, `UNLIT` and `EMISSIVE`;
+  - the frame graph and post effects: glow, pixelation, screen-space edges, colour grading;
+  - effects: water, dissolve, hit flash, scrolling UV, rim, and outline normals for hard edges.
 - **Models and scenes:** glTF assets through the manifest, and entities with a `Model` component.
 - **Cartoon shading and outlines** (ADR3-010); directional and point lights; one shadow map; fog.
 - **Decals** (bullet holes, scorch marks) and **instancing** for many identical objects (projectiles).
@@ -38,6 +46,8 @@ gdx-gltf download.
 
 **Exit gate:**
 - `demo-viewer` loads a glTF room with the cartoon look, outlines, a shadow, decals and the top-down camera.
+- `demo-shaders` (ADR3-011) shows each built-in shading model, effect and post effect, and one custom
+  shader written in the demo, on desktop and Android.
 - Desktop and emulator budgets are met (low-poly tier).
 - Guide chapter `01-rendering-and-cameras.md`.
 

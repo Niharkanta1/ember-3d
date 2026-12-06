@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "vertex": "ember/post.vert",
+  "fragment": "ember/glow.frag",
+  "features": [
+    "post"
+  ],
+  "params": {
+    "threshold": {
+      "type": "float",
+      "default": 0.75
+    },
+    "softness": {
+      "type": "float",
+      "default": 0.5
+    },
+    "intensity": {
+      "type": "float",
+      "default": 1
+    },
+    "radius": {
+      "type": "float",
+      "default": 1
+    },
+    "tint": {
+      "type": "color",
+      "default": "#ffffff"
+    }
+  },
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ]
+}

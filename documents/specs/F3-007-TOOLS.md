@@ -1,7 +1,8 @@
 # F3-007 — Build tools
 
-- Status: `android-api-check` and `asset-tools` implemented (I3-070, 2026-12-03); `new-game` waits for I3-095.
-  Approved by the developer 2026-12-03 with the proposed defaults.
+- Status: Implemented: `android-api-check` and `asset-tools` (I3-070, 2026-12-03), `new-game` (I3-095, 2026-12-03).
+  Approved by the developer 2026-12-03 with the proposed defaults; the `new-game` detail and its two questions
+  approved 2026-12-03 as proposed.
 - Phase: 0
 - Module / package: `tools/android-api-check`, `tools/asset-tools` (`dev.ember3d.tools.assets`), `tools/new-game`
   (`dev.ember3d.tools.newgame`)
@@ -57,13 +58,15 @@ Bring Ember2D's three build tools to Ember3D:
     entry of type `model` would stop a Phase 0 game at boot. Instead the tool lists the files as
     `waiting for Phase 1 (model)` or `(environment)`. The Phase 1 model and environment specs switch them on by
     adding the types to the tool's table; the type names `model` and `environment` are reserved for them.
+    **Since I3-100 (F3-010, 2026-12-04):** `.gltf` and `.glb` files get `model` entries with the ID `model.<name>`;
+    only HDR environments still wait.
   - Blender sources (`.blend`, `.blend1`) are ignored, like Aseprite files are.
 - **Not ported:** `ClipsTool` (`makeClips`), which builds 2D sprite clip sets from strips or Aseprite exports.
   Animation clips for 3D come from glTF files (Phase 4).
 
-### `tools/new-game` (ported; proposed to be implemented in I3-095, after F3-009)
+### `tools/new-game` (ported; implemented in I3-095, see "`new-game` in detail")
 - **`gradlew newGame -PgameName=my-game -PgamePackage=com.example.mygame [-PgameTitle="My Game"] [-Ptemplate=blank]`:**
-  - copies a template into `demos/<name>` with `core`, `desktop` and `android` modules;
+  - copies a template into `games/<name>` (ADR3-007; Q1 below) with `core`, `desktop` and `android` modules;
   - renames its package, classes, titles and module names;
   - adds the three modules to `settings.gradle`.
 - **The option rules carry over:**
@@ -82,7 +85,7 @@ Bring Ember2D's three build tools to Ember3D:
     - the assets `manifest.json`, `input.json` and `ART-CREDITS.txt`.
 
     `MainScene` sets a clear colour and points the camera at the origin. It shows the title and a hint
-    ("Esc/Back to quit, v<version>") as a UI label, and quits on the `quit` action. A 3D object comes with the
+    ("Esc/Back to quit"; no version, Q2 below) as a UI label, and quits on the `quit` action. A 3D object comes with the
     Phase 1 template update.
   - **`blank`'s launchers** are copied from the F3-009 demo with renames, as Ember2D copied its shooter demo's:
     - the desktop launcher with `DesktopGraphics.configure`;
@@ -107,9 +110,9 @@ Bring Ember2D's three build tools to Ember3D:
   manifest.json: 1 entry added
 ./gradlew build             # includes :tools:android-api-check:lint
 ./gradlew newGame -PgameName=forest-run -PgamePackage=com.example.forestrun
-  created demos/forest-run (core, desktop, android); run it with:
-  ./gradlew :demos:forest-run:desktop:run
-  ./gradlew :demos:forest-run:android:installDebug
+  created games/forest-run (core, desktop, android); run it with:
+  ./gradlew :games:forest-run:desktop:run
+  ./gradlew :games:forest-run:android:installDebug
 ```
 When the API check finds a call that Android 23 does not have, lint reports the file, the line and the method. It
 also says the call needs API level N.
@@ -199,7 +202,7 @@ Not applicable: these are command-line programs and a lint-only module. The gene
 4. The new manifest-tool cases pass: `.gltf` and `.glb` files and their referenced buffers and images, `.hdr`
    files, `.blend` files ignored, and the "waiting" list.
 5. (`new-game`, when it is implemented) Ember2D's option and safety tests pass. A generated `blank` game builds,
-   passes its own architecture test, and `gradlew :demos:<name>:desktop:run` starts it to the clear colour and the
+   passes its own architecture test, and `gradlew :games:<name>:desktop:run` starts it to the clear colour and the
    hint label.
 6. The module check knows the tool modules.
 
@@ -255,9 +258,9 @@ Not applicable: these are command-line programs and a lint-only module. The gene
 - **A `.glb` model's neighbouring images** are added as textures with the folder's prefix (`model.<name>` for
   `models/`), because a `.glb` names no outside files.
 
-## `new-game` in detail (I3-095; proposed 2026-12-03, awaiting approval)
+## `new-game` in detail (I3-095; approved 2026-12-03)
 This expands "`tools/new-game`" above to template depth, now that F3-009's demo exists. Items marked **(Q1)** and
-**(Q2)** depend on the open questions at the end of this section.
+**(Q2)** follow the two questions at the end of this section, both decided as proposed.
 
 ### Module and task
 - `tools/new-game` (`dev.ember3d.tools.newgame`), plain `java`, no project dependencies (the module check's
@@ -267,7 +270,7 @@ This expands "`tools/new-game`" above to template depth, now that F3-009's demo 
 
 ### What one run writes
 For `-PgameName=forest-run -PgamePackage=com.example.forestrun` (title defaults to "Forest Run"; config class
-`ForestRunGame`, components class `ForestRunComponents`), into `<root>/<name>` where `<root>` is `demos` **(Q1)**:
+`ForestRunGame`, components class `ForestRunComponents`), into `<root>/<name>` where `<root>` is `games` **(Q1)**:
 ```
 core/build.gradle                                    from templates/blank/core (.tmpl)
 core/assets/manifest.json, input.json, ART-CREDITS.txt
@@ -362,7 +365,7 @@ I/O errors.
    log, and Esc quits.
 4. I delete the folder and its settings lines, and `gradlew build --offline` passes again.
 
-### Open questions
+### Questions (decided 2026-12-03)
 - **Q1. Where a new game goes.** The approved text above says `demos/<name>`, as in Ember2D. ADR3-007 and
   `PROJECT_STRUCTURE.md` say games live in `games/<name>` and demos are feature demos.
   - (a) `demos/<name>`: as approved; `assetManifest -Pgame=` and the module check work unchanged.
@@ -370,8 +373,33 @@ I/O errors.
     lines (`:games:([^:]+):core|desktop|android`, same rules as demos), `assetManifest` also looking in `games/`, and
     `PROJECT_STRUCTURE.md`. The API check already scans `games/*/core`.
 
-  **Proposed: (b).**
+  **Decided: (b),** as proposed.
 - **Q2. The version in the hint.** The approved text says "Esc/Back to quit, v<version>". `demo-empty`'s launchers
   call `config(devMode)` and never pass a version to the core (the desktop puts it in the window title; Android has
   none). Showing it needs a `config(devMode, version)` overload in `EmptyDemo` and both its launchers, and an Android
-  version source. **Proposed: drop the version from the hint;** the desktop window title already shows it.
+  version source. **Decided: drop the version from the hint,** as proposed; the desktop window title already shows it.
+
+## Implementation notes (2026-12-03, I3-095)
+- **What was built:** `tools/new-game` with `NewGame`, the `blank` core templates and `NewGameTest` (31 tests). The
+  launchers are copied from `demos/demo-empty` with the renaming table above. `settings.gradle` includes the tool.
+- **`games/` wiring (Q1):** the module check gained `:games:([^:]+):core|desktop|android` with the same rules as
+  demos. `assetManifest -Pgame=<name>` looks in `games/<name>` first, then `demos/<name>`, and fails with both paths
+  when neither exists.
+- **Renames beyond the table:** `Starts the demo.` and `the demo's` / `The demo's` become the game's wording, so no
+  generated file contains the word "demo". A test checks this.
+- **`main` prints** the folder and the three run commands with `:games:<name>`. Refusals exit with code 1 and list
+  every problem; a second `newGame` run for the same name printed both "already exists" and "already includes".
+- **The hand check (criterion 5):**
+  - `newGame -PgameName=zz-scratch-game -PgamePackage=com.example.scratch` wrote 18 files and the settings lines.
+  - `gradlew build --offline` passed with it: 20 projects in the module check, the game's 6 architecture tests,
+    `verifyReleaseClasspath`, the keep-rule task, Android lint, and debug and release APKs.
+  - `:games:zz-scratch-game:desktop:run` logged OpenGL 3.3.0 core and `Entered MainScene`. A capture of the window
+    showed the clear colour, the debug overlay and the label "Zz Scratch Game - Esc to quit".
+  - After Esc was sent to the window, the log showed `Exited MainScene`, `Shut down` and `Exited` 2.4 s after the
+    window gained focus. Closing the window would log the same lines, so this supports, but does not prove, that
+    Esc quits.
+  - The folder and settings lines were then removed, and `gradlew build --offline` passed again (555 tests).
+- **PowerShell needs the `-P` options quoted** (`"-PgamePackage=com.example.mygame"`); unquoted, Gradle reads
+  `.example.mygame` as a task name. The guide chapter should say so.
+- **Not checked:** a generated game on the Android emulator (it builds and lints; F3-009 ran the same launchers on
+  API 23).

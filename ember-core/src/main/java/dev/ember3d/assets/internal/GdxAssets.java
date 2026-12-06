@@ -109,6 +109,8 @@ public final class GdxAssets implements Assets, Disposable {
         m.setLoader(TiledMap.class, ".tmx", new MapLoaders.Tmx(resolver));
         m.setLoader(TiledMap.class, ".tmj", new MapLoaders.Tmj(resolver));
         FontLoading.register(m, resolver);
+        ModelLoading.register(m, resolver);
+        ShaderFileLoader.register(m, resolver);   // F3-011
         return m;
     }
 
@@ -503,8 +505,9 @@ public final class GdxAssets implements Assets, Disposable {
             case FREETYPE -> fallbackFont();
             case SKIN -> new Skin();
             case PARTICLE -> new ParticleEffect();
-            case PREFAB, CLIPS, ASM, MATERIAL -> new JsonValue(JsonValue.ValueType.object);
-            case SHADER -> "";
+            case PREFAB, CLIPS, ASM, SHADER, MATERIAL -> new JsonValue(JsonValue.ValueType.object);
+            case GLSL -> "";
+            case MODEL -> ModelLoading.emptyModel();
         };
     }
 

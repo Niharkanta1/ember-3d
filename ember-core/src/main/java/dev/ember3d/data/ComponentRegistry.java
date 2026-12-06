@@ -2,8 +2,17 @@ package dev.ember3d.data;
 
 import com.badlogic.gdx.utils.reflect.ClassReflection;
 import com.badlogic.gdx.utils.reflect.Field;
+import dev.ember3d.camera.CameraShake;
+import dev.ember3d.camera.OrbitCamera;
+import dev.ember3d.camera.TopDownCamera;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.Transform;
+import dev.ember3d.render.DirectionalLight;
+import dev.ember3d.render.MaterialParams;
+import dev.ember3d.render.Model;
+import dev.ember3d.render.Outline;
+import dev.ember3d.render.PointLight;
+import dev.ember3d.render.SpotLight;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -29,11 +38,14 @@ public final class ComponentRegistry {
         final Supplier<?> factory;
         final Map<String, FieldSetter> fields;
         final Map<String, String> unsupported;   // field name -> type name
+        /** A table of shader parameters set by key ({@link ParamsData}), not by field. */
+        final boolean params;
 
         Type(String name, Class<?> type, Supplier<?> factory) {
             this.name = name;
             this.type = type;
             this.factory = factory;
+            this.params = ParamsData.isParams(type);
             Map<String, FieldSetter> found = new LinkedHashMap<>();
             Map<String, String> skipped = new LinkedHashMap<>();
             for (Field field : ClassReflection.getFields(type)) {
@@ -69,6 +81,15 @@ public final class ComponentRegistry {
     /** A registry with the engine components. */
     public ComponentRegistry() {
         register(Transform.class, Transform::new);
+        register(Model.class, Model::new);   // F3-010
+        register(MaterialParams.class, MaterialParams::new);   // F3-011
+        register(DirectionalLight.class, DirectionalLight::new);   // F3-013
+        register(PointLight.class, PointLight::new);
+        register(SpotLight.class, SpotLight::new);
+        register(Outline.class, Outline::new);
+        register(TopDownCamera.class, TopDownCamera::new);   // F3-019
+        register(OrbitCamera.class, OrbitCamera::new);
+        register(CameraShake.class, CameraShake::new);
     }
 
     /** Registers a component under its simple class name. Returns this. */

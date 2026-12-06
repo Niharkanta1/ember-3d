@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "glsl.water.frag",
+  "features": ["lit", "fog"],
+  "params": {
+    "shallow": { "type": "color", "default": "#5fd3e8" },
+    "deep": { "type": "color", "default": "#1b4f8a" },
+    "foam": { "type": "color", "default": "#f4fbff" },
+    "foamLevel": { "type": "float", "default": 0.38 },
+    "waveSpeed": { "type": "float", "default": 0.35 },
+    "waveScale": { "type": "float", "default": 0.4 },
+    "alpha": { "type": "float", "default": 0.85 }
+  },
+  "fallback": "ember.unlit"
+}

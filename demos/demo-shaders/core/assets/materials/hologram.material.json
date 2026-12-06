@@ -1,0 +1,1 @@
+{ "version": 1, "shader": "ember.hologram", "blend": "alpha", "depthWrite": false, "cull": "none", "queue": 2 }

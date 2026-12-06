@@ -1,0 +1,454 @@
+package dev.ember3d.render.internal;
+
+import com.badlogic.gdx.graphics.Camera;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g3d.Environment;
+import com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.DirectionalLightsAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.PointLightsAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.SpotLightsAttribute;
+import com.badlogic.gdx.graphics.g3d.environment.DirectionalLight;
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.utils.FloatArray;
+import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.IntMap;
+import com.badlogic.gdx.utils.ObjectSet;
+import dev.ember3d.core.Log;
+import dev.ember3d.ecs.Family;
+import dev.ember3d.ecs.Transform;
+import dev.ember3d.ecs.World;
+import dev.ember3d.render.Lighting;
+import dev.ember3d.render.PointLight;
+import dev.ember3d.render.QualityTier;
+import dev.ember3d.render.SpotLight;
+import java.util.function.IntFunction;
+import net.mgsx.gltf.scene3d.attributes.FogAttribute;
+import net.mgsx.gltf.scene3d.attributes.PBRFloatAttribute;
+import net.mgsx.gltf.scene3d.lights.DirectionalLightEx;
+import net.mgsx.gltf.scene3d.lights.DirectionalShadowLight;
+import net.mgsx.gltf.scene3d.lights.PointLightEx;
+import net.mgsx.gltf.scene3d.lights.SpotLightEx;
+
+/**
+ * The world's lights for one frame (F3-013): reads the light components and {@link Lighting}, keeps one gdx-gltf
+ * light object per light entity, fills the frame environment (ambient, fog, directional lights with the shadow caster
+ * first, shadow bias), places the shadow map and chooses each model's point and spot lights (the light budget).
+ * Allocates nothing per frame once every light entity has its object. The shadow light needs OpenGL; everything else
+ * runs headless.
+ */
+public final class SceneLights implements Disposable {
+
+    /** Light slots per shader variant and the shadow map size of a tier. */
+    public static final class Slots {
+        public final int directional;
+        public final int point;
+        public final int spot;
+        public final int shadowMapSize;
+
+        Slots(int directional, int point, int spot, int shadowMapSize) {
+            this.directional = directional;
+            this.point = point;
+            this.spot = spot;
+            this.shadowMapSize = shadowMapSize;
+        }
+    }
+
+    /** The slots of a tier (F3-013 table). */
+    public static Slots slots(QualityTier tier) {
+        return tier == QualityTier.SEMIREALISTIC ? new Slots(4, 8, 4, 2048) : new Slots(2, 4, 2, 1024);
+    }
+
+    /** Direction of the default sun. */
+    static final Vector3 SUN_DIRECTION = new Vector3(-0.5f, -1f, -0.35f).nor();
+    static final float SUN_INTENSITY = 3f;
+    /** Depth beyond the shadow square that still casts into it (tall things, the light's slant), metres. */
+    static final float SHADOW_DEPTH_MARGIN = 60f;
+
+    private static final Log LOG = Log.get("render");
+    private static final Vector3 FORWARD = new Vector3(0f, 0f, 1f);
+
+    private final Slots slots;
+    private final IntFunction<DirectionalShadowLight> shadowFactory;
+    private final IntMap<DirectionalLightEx> directionalObjects = new IntMap<>();
+    private final IntMap<PointLightEx> pointObjects = new IntMap<>();
+    private final IntMap<SpotLightEx> spotObjects = new IntMap<>();
+    private final IntArray stale = new IntArray();
+    private final ObjectSet<String> reported = new ObjectSet<>();
+
+    /** This frame's directional lights, the shadow caster first (it may be the shadow light). */
+    final Array<DirectionalLight> directional = new Array<>(false, 8);
+    final Array<PointLightEx> points = new Array<>(false, 16);
+    final FloatArray pointRanges = new FloatArray(false, 16);
+    final Array<SpotLightEx> spots = new Array<>(false, 16);
+    final FloatArray spotRanges = new FloatArray(false, 16);
+
+    private final DirectionalLightEx sun = new DirectionalLightEx();
+    private final DirectionalLightsAttribute directionalAttribute = new DirectionalLightsAttribute();
+    private final PointLightsAttribute noPoints = new PointLightsAttribute();
+    private final SpotLightsAttribute noSpots = new SpotLightsAttribute();
+    private final ColorAttribute ambient = new ColorAttribute(ColorAttribute.AmbientLight);
+    private final ColorAttribute fogColor = new ColorAttribute(ColorAttribute.Fog);
+    private final FogAttribute fogEquation = new FogAttribute(FogAttribute.FogEquation);
+    private final PBRFloatAttribute shadowBias = new PBRFloatAttribute(PBRFloatAttribute.ShadowBias, 0f);
+    private DirectionalShadowLight shadowLight;
+    private int shadowLightSize;
+    private boolean shadowsBroken;
+    /** Whether the shadow map is drawn this frame. */
+    boolean shadowing;
+    private int otherCasterReported = -1;
+    /** Whether the first directional light casts the shadow map (a caster or the default sun). */
+    private boolean firstCasts;
+
+    private World familiesOf;
+    private Family directionalFamily;
+    private Family pointFamily;
+    private Family spotFamily;
+    private final Matrix4 matrix = new Matrix4();
+    private final Vector3 v = new Vector3();
+    private final Vector3 right = new Vector3();
+    private final Vector3 up = new Vector3();
+    private final int[] bestIndex = new int[16];
+    private final float[] bestScore = new float[16];
+
+    /** Lights for a tier; {@code shadowFactory} makes the shadow light for a map size (needs OpenGL). */
+    public SceneLights(QualityTier tier, IntFunction<DirectionalShadowLight> shadowFactory) {
+        this.slots = slots(tier);
+        this.shadowFactory = shadowFactory;
+        sun.direction.set(SUN_DIRECTION);
+        sun.color.set(1f, 0.97f, 0.92f, 1f);
+        sun.intensity = SUN_INTENSITY;
+    }
+
+    public Slots slots() {
+        return slots;
+    }
+
+    /**
+     * Reads the world's lights and the settings for this frame and fills {@code env}; {@code camera} places the shadow
+     * map; {@code clearColor} is the fog colour when {@code lighting.fogColor} has alpha 0.
+     *
+     * @throws IllegalStateException in dev runs, for an invalid setting or light (the message names it)
+     */
+    public void update(World world, float alpha, Lighting lighting, Camera camera, Color clearColor, boolean devMode,
+            Environment env) {
+        check(lighting, devMode);
+        if (world != familiesOf) {
+            familiesOf = world;
+            directionalFamily = world.family(Transform.class, dev.ember3d.render.DirectionalLight.class);
+            pointFamily = world.family(Transform.class, PointLight.class);
+            spotFamily = world.family(Transform.class, SpotLight.class);
+        }
+        gatherDirectional(world, alpha, devMode);
+        gatherPoints(world, alpha, devMode);
+        gatherSpots(world, alpha, devMode);
+        if (directional.size == 0 && lighting.defaultSun) {
+            directional.add(sun);
+            firstCasts = true;
+        }
+        placeShadow(lighting, camera);
+        while (directional.size > slots.directional) {
+            directional.pop();
+        }
+
+        ambient.color.set(lighting.ambientColor).mul(lighting.ambientIntensity);
+        ambient.color.a = 1f;
+        env.set(ambient);
+        directionalAttribute.lights.clear();
+        directionalAttribute.lights.addAll(directional);
+        env.set(directionalAttribute);
+        env.set(noPoints);
+        env.set(noSpots);
+        if (lighting.fog) {
+            if (lighting.fogColor.a > 0f) {
+                fogColor.color.set(lighting.fogColor);
+            } else {
+                fogColor.color.set(clearColor);
+                fogColor.color.a = 1f;
+            }
+            fogEquation.set(lighting.fogStart, lighting.fogEnd, lighting.fogExponent);
+            env.set(fogColor);
+            env.set(fogEquation);
+        } else {
+            env.remove(ColorAttribute.Fog | FogAttribute.FogEquation);
+        }
+        if (shadowing) {
+            shadowBias.value = lighting.shadowBias;
+            env.set(shadowBias);
+        } else {
+            env.remove(PBRFloatAttribute.ShadowBias);
+        }
+    }
+
+    private void check(Lighting lighting, boolean devMode) {
+        String problem = lighting.problem();
+        if (problem != null) {
+            if (devMode) {
+                throw new IllegalStateException(problem);
+            }
+            if (reported.add(problem)) {
+                LOG.error(problem + "; clamped");
+            }
+            lighting.clamp();
+        }
+    }
+
+    private void gatherDirectional(World world, float alpha, boolean devMode) {
+        directional.clear();
+        IntArray entities = directionalFamily.entities();
+        int caster = -1;
+        firstCasts = false;
+        for (int i = 0; i < entities.size; i++) {
+            int e = entities.get(i);
+            dev.ember3d.render.DirectionalLight c = world.get(e, dev.ember3d.render.DirectionalLight.class);
+            if (!(c.intensity >= 0f) && invalid(world, e, "DirectionalLight", "intensity must be >= 0, got "
+                    + c.intensity, devMode)) {
+                c.intensity = 0f;
+            }
+            DirectionalLightEx light = directionalObjects.get(e);
+            if (light == null) {
+                light = new DirectionalLightEx();
+                directionalObjects.put(e, light);
+            }
+            world.transforms().getInterpolatedWorldMatrix(e, alpha, matrix);
+            light.direction.set(FORWARD).rot(matrix).nor();
+            light.color.set(c.color);
+            light.intensity = c.intensity;
+            if (c.castsShadows && caster < 0) {
+                caster = e;
+                firstCasts = true;
+                directional.insert(0, light);
+            } else {
+                if (c.castsShadows && devMode && otherCasterReported != e) {
+                    otherCasterReported = e;
+                    String name = world.name(e);
+                    LOG.warn("Only one DirectionalLight casts the shadow map; " + (name == null ? "entity " + e
+                            : "'" + name + "' (entity " + e + ")") + " is drawn without shadows");
+                }
+                directional.add(light);
+            }
+        }
+        dropStale(directionalObjects, world, directionalFamily, dev.ember3d.render.DirectionalLight.class);
+    }
+
+    private void gatherPoints(World world, float alpha, boolean devMode) {
+        points.clear();
+        pointRanges.clear();
+        IntArray entities = pointFamily.entities();
+        for (int i = 0; i < entities.size; i++) {
+            int e = entities.get(i);
+            PointLight c = world.get(e, PointLight.class);
+            if (!(c.intensity >= 0f) && invalid(world, e, "PointLight", "intensity must be >= 0, got " + c.intensity,
+                    devMode)) {
+                c.intensity = 0f;
+            }
+            if (!(c.range > 0f) && invalid(world, e, "PointLight", "range must be > 0, got " + c.range, devMode)) {
+                c.range = 0.001f;
+            }
+            PointLightEx light = pointObjects.get(e);
+            if (light == null) {
+                light = new PointLightEx();
+                pointObjects.put(e, light);
+            }
+            world.transforms().getInterpolatedWorldMatrix(e, alpha, matrix);
+            matrix.getTranslation(light.position);
+            light.color.set(c.color);
+            light.intensity = c.intensity;
+            points.add(light);
+            pointRanges.add(c.range);
+        }
+        dropStale(pointObjects, world, pointFamily, PointLight.class);
+    }
+
+    private void gatherSpots(World world, float alpha, boolean devMode) {
+        spots.clear();
+        spotRanges.clear();
+        IntArray entities = spotFamily.entities();
+        for (int i = 0; i < entities.size; i++) {
+            int e = entities.get(i);
+            SpotLight c = world.get(e, SpotLight.class);
+            if (!(c.intensity >= 0f) && invalid(world, e, "SpotLight", "intensity must be >= 0, got " + c.intensity,
+                    devMode)) {
+                c.intensity = 0f;
+            }
+            if (!(c.range > 0f) && invalid(world, e, "SpotLight", "range must be > 0, got " + c.range, devMode)) {
+                c.range = 0.001f;
+            }
+            if (!(c.outerAngle > 0f && c.outerAngle <= 90f) && invalid(world, e, "SpotLight",
+                    "outerAngle must be in (0, 90] degrees, got " + c.outerAngle, devMode)) {
+                c.outerAngle = 30f;
+            }
+            if (!(c.innerAngle >= 0f && c.innerAngle <= c.outerAngle) && invalid(world, e, "SpotLight",
+                    "innerAngle must be from 0 to outerAngle (" + c.outerAngle + "), got " + c.innerAngle, devMode)) {
+                c.innerAngle = c.outerAngle;
+            }
+            SpotLightEx light = spotObjects.get(e);
+            if (light == null) {
+                light = new SpotLightEx();
+                spotObjects.put(e, light);
+            }
+            world.transforms().getInterpolatedWorldMatrix(e, alpha, matrix);
+            matrix.getTranslation(light.position);
+            light.direction.set(FORWARD).rot(matrix).nor();
+            light.color.set(c.color);
+            light.intensity = c.intensity;
+            light.setConeDeg(c.outerAngle, Math.min(c.innerAngle, c.outerAngle * 0.999f));
+            spots.add(light);
+            spotRanges.add(c.range);
+        }
+        dropStale(spotObjects, world, spotFamily, SpotLight.class);
+    }
+
+    /** Reports an invalid light value; true when release builds should clamp it (dev runs throw). */
+    private boolean invalid(World world, int entity, String kind, String problem, boolean devMode) {
+        String name = world.name(entity);
+        String message = kind + " on entity " + entity + (name == null ? "" : " ('" + name + "')") + ": " + problem;
+        if (devMode) {
+            throw new IllegalStateException(message);
+        }
+        if (reported.add(message)) {
+            LOG.error(message + "; clamped");
+        }
+        return true;
+    }
+
+    private <L> void dropStale(IntMap<L> objects, World world, Family family, Class<?> component) {
+        if (objects.size == family.size()) {
+            return;
+        }
+        stale.clear();
+        for (IntMap.Entry<L> entry : objects) {
+            if (!world.isAlive(entry.key) || !world.has(entry.key, component) || !world.has(entry.key,
+                    Transform.class)) {
+                stale.add(entry.key);
+            }
+        }
+        for (int i = 0; i < stale.size; i++) {
+            objects.remove(stale.get(i));
+        }
+    }
+
+    /** Puts the shadow light in place of the caster, or turns shadows off for this frame. */
+    private void placeShadow(Lighting lighting, Camera camera) {
+        shadowing = false;
+        if (!lighting.shadows || shadowsBroken || directional.size == 0 || !firstCasts) {
+            return;
+        }
+        int size = lighting.shadowMapSize != 0 ? lighting.shadowMapSize : slots.shadowMapSize;
+        if (shadowLight == null || shadowLightSize != size) {
+            if (shadowLight != null) {
+                shadowLight.dispose();
+                shadowLight = null;
+            }
+            try {
+                shadowLight = shadowFactory.apply(size);
+                shadowLightSize = size;
+            } catch (RuntimeException e) {
+                shadowsBroken = true;
+                LOG.error("Cannot create the " + size + "² shadow map; shadows are off for this run", e);
+                return;
+            }
+        }
+        DirectionalLight caster = directional.first();
+        shadowLight.direction.set(caster.direction);
+        shadowLight.color.set(caster.color);
+        shadowLight.intensity = caster instanceof DirectionalLightEx ex ? ex.intensity : 1f;
+        float d = lighting.shadowDistance;
+        shadowLight.setViewport(d, d, 0.1f, d + SHADOW_DEPTH_MARGIN);
+        v.set(camera.direction).scl(d * 0.5f).add(camera.position);
+        snap(v, shadowLight.direction, d / size, right, up);
+        shadowLight.setCenter(v);
+        directional.set(0, shadowLight);
+        shadowing = true;
+    }
+
+    /**
+     * Moves {@code center} to the nearest whole texel of a shadow map seen along {@code direction}, so the map does
+     * not shimmer as the camera moves. {@code texel} is metres per texel; {@code right} and {@code up} are scratch.
+     */
+    static void snap(Vector3 center, Vector3 direction, float texel, Vector3 right, Vector3 up) {
+        Vector3 helper = Math.abs(direction.y) > 0.99f ? Vector3.X : Vector3.Y;
+        right.set(helper).crs(direction).nor();
+        up.set(direction).crs(right).nor();
+        float r = center.dot(right);
+        float u = center.dot(up);
+        float along = center.dot(direction);
+        float rs = (float) Math.floor(r / texel) * texel;
+        float us = (float) Math.floor(u / texel) * texel;
+        center.set(direction).scl(along).mulAdd(right, rs).mulAdd(up, us);
+    }
+
+    /**
+     * Chooses the point and spot lights of a model whose bounding sphere is at ({@code x, y, z}) with {@code radius}:
+     * the ones reaching it most strongly, up to the tier's slots, skipping lights farther than their range.
+     */
+    void choose(float x, float y, float z, float radius, PointLightsAttribute outPoints, SpotLightsAttribute outSpots) {
+        outPoints.lights.clear();
+        int n = best(points, pointRanges, x, y, z, radius, slots.point);
+        for (int i = 0; i < n; i++) {
+            outPoints.lights.add(points.get(bestIndex[i]));
+        }
+        outSpots.lights.clear();
+        n = best(spots, spotRanges, x, y, z, radius, slots.spot);
+        for (int i = 0; i < n; i++) {
+            outSpots.lights.add(spots.get(bestIndex[i]));
+        }
+    }
+
+    /** Fills bestIndex with the strongest lights (highest score first, ties by order); returns how many. */
+    private int best(Array<? extends com.badlogic.gdx.graphics.g3d.environment.BaseLight<?>> lights,
+            FloatArray ranges, float x, float y, float z, float radius, int max) {
+        int count = 0;
+        for (int i = 0; i < lights.size; i++) {
+            Vector3 p = lights.get(i) instanceof PointLightEx pl ? pl.position : ((SpotLightEx) lights.get(i)).position;
+            float dx = p.x - x;
+            float dy = p.y - y;
+            float dz = p.z - z;
+            float d = Math.max(0f, (float) Math.sqrt(dx * dx + dy * dy + dz * dz) - radius);
+            if (d > ranges.get(i)) {
+                continue;
+            }
+            Color c = lights.get(i).color;
+            float intensity = lights.get(i) instanceof PointLightEx pl ? pl.intensity : ((SpotLightEx) lights.get(i))
+                    .intensity;
+            float score = intensity * Math.max(c.r, Math.max(c.g, c.b)) / (1f + d * d);
+            if (score <= 0f) {
+                continue;
+            }
+            int at = count;
+            while (at > 0 && bestScore[at - 1] < score) {
+                at--;
+            }
+            if (at >= max) {
+                continue;
+            }
+            int last = Math.min(count, max - 1);
+            for (int k = last; k > at; k--) {
+                bestScore[k] = bestScore[k - 1];
+                bestIndex[k] = bestIndex[k - 1];
+            }
+            bestScore[at] = score;
+            bestIndex[at] = i;
+            count = Math.min(count + 1, max);
+        }
+        return count;
+    }
+
+    /** Number of lights this frame (directional, point and spot). */
+    public int lightCount() {
+        return directional.size + points.size + spots.size;
+    }
+
+    @Override
+    public void dispose() {
+        if (shadowLight != null) {
+            shadowLight.dispose();
+            shadowLight = null;
+        }
+        directionalObjects.clear();
+        pointObjects.clear();
+        spotObjects.clear();
+    }
+}

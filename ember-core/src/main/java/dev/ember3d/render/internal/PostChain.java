@@ -1,0 +1,645 @@
+package dev.ember3d.render.internal;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.GL30;
+import com.badlogic.gdx.graphics.Mesh;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.VertexAttribute;
+import com.badlogic.gdx.graphics.VertexAttributes;
+import com.badlogic.gdx.graphics.glutils.FrameBuffer;
+import com.badlogic.gdx.graphics.glutils.ShaderProgram;
+import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.Disposable;
+import dev.ember3d.assets.internal.ShaderFiles.Param;
+import dev.ember3d.assets.internal.ShaderFiles.ParamType;
+import dev.ember3d.assets.internal.ShaderFiles.ShaderFile;
+import dev.ember3d.core.Log;
+import dev.ember3d.render.PostEffect;
+import dev.ember3d.render.PostEffects;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * The post effect chain (F3-014): the game's list of effects and the GL work that runs it. When at least one effect is
+ * enabled, {@link #begin} binds the scene target for the world pass and {@link #finish} draws the effects in order,
+ * the last one into the window. With none enabled it does nothing and creates nothing. Render thread only.
+ */
+public final class PostChain implements PostEffects, Disposable {
+
+    /** The built-in effect whose bright and blur steps the chain runs before its shader. */
+    static final String GLOW = "ember.glow";
+    /** The built-in effect that makes the world and the effects before it draw at a lower resolution (ADR3-011). */
+    static final String PIXELATE = "ember.pixelate";
+
+    private static final Log LOG = Log.get("render");
+    private static final int UNIT_SOURCE = 0;
+    private static final int UNIT_DEPTH = 1;
+    private static final int UNIT_GLOW = 2;
+    private static final int UNIT_PARAMS = 3;
+
+    /** A compiled post program and its uniform locations; {@code program} is null when compiling failed. */
+    static final class Program {
+        final ShaderEntry entry;
+        final ShaderProgram program;
+        final String problem;
+        final int[] params;
+        final int source;
+        final int depth;
+        final int texelSize;
+        final int time;
+        final int deltaTime;
+        final int screenSize;
+        final int cameraNearFar;
+        final int glow;
+        final int blurStep;
+
+        Program(ShaderEntry entry, ShaderProgram program, String problem) {
+            this.entry = entry;
+            this.program = program;
+            this.problem = problem;
+            List<Param> declared = entry == null ? List.of() : entry.file.params();
+            params = new int[declared.size()];
+            if (program == null) {
+                source = depth = texelSize = time = deltaTime = screenSize = cameraNearFar = glow = blurStep = -1;
+                return;
+            }
+            for (int i = 0; i < params.length; i++) {
+                params[i] = program.fetchUniformLocation("u_" + declared.get(i).name(), false);
+            }
+            source = program.fetchUniformLocation("u_source", false);
+            depth = program.fetchUniformLocation("u_depth", false);
+            texelSize = program.fetchUniformLocation("u_texelSize", false);
+            time = program.fetchUniformLocation("u_time", false);
+            deltaTime = program.fetchUniformLocation("u_deltaTime", false);
+            screenSize = program.fetchUniformLocation("u_screenSize", false);
+            cameraNearFar = program.fetchUniformLocation("u_cameraNearFar", false);
+            glow = program.fetchUniformLocation("u_glow", false);
+            blurStep = program.fetchUniformLocation("u_blurStep", false);
+        }
+    }
+
+    private final MaterialLibrary library;
+    private final Array<PostEffect> effects = new Array<>(true, 8);
+    /** This frame's effects to draw, with their shader entries: filled by {@link #plan()}. */
+    private final Array<PostEffect> planned = new Array<>(true, 8);
+    private final Array<ShaderEntry> plannedEntries = new Array<>(true, 8);
+    private final FrameUniforms frame = new FrameUniforms();
+    private final Map<ShaderEntry, Program> programs = new IdentityHashMap<>();
+    private final Map<ShaderEntry, Program> brightPrograms = new IdentityHashMap<>();
+    private final Map<ShaderEntry, Program> blurPrograms = new IdentityHashMap<>();
+    private RenderTargets targets;
+    private Program errorProgram;
+    private Mesh triangle;
+    private int stamp = Integer.MIN_VALUE;
+    private boolean active;
+    /** This frame's first planned pixelate effect, or -1 (set by {@link #plan()}). */
+    private int pixelIndex = -1;
+    /** The scene target's size this frame: the window's, or smaller under pixelate. */
+    private int sceneWidth = 1;
+    private int sceneHeight = 1;
+    /** This frame's scene depth copy exists (F3-016). */
+    private boolean depthCopied;
+    private int drawsLastFrame;
+
+    public PostChain(MaterialLibrary library) {
+        this.library = Objects.requireNonNull(library, "library");
+    }
+
+    // ---- PostEffects ----
+
+    @Override
+    public PostEffect add(String shaderId) {
+        return insert(effects.size, shaderId);
+    }
+
+    @Override
+    public PostEffect insert(int index, String shaderId) {
+        Objects.requireNonNull(shaderId, "shaderId");
+        if (index < 0 || index > effects.size) {
+            throw new IndexOutOfBoundsException("index " + index + " is outside 0 to " + effects.size);
+        }
+        PostEffect effect = RenderAccess.hooks().newPostEffect(library.postShader(shaderId));
+        effects.insert(index, effect);
+        return effect;
+    }
+
+    @Override
+    public boolean remove(PostEffect effect) {
+        return effects.removeValue(effect, true);
+    }
+
+    @Override
+    public void clear() {
+        effects.clear();
+    }
+
+    @Override
+    public int size() {
+        return effects.size;
+    }
+
+    @Override
+    public PostEffect get(int index) {
+        if (index < 0 || index >= effects.size) {
+            throw new IndexOutOfBoundsException("index " + index + " is outside 0 to " + (effects.size - 1)
+                    + " (the chain has " + effects.size + " effects)");
+        }
+        return effects.get(index);
+    }
+
+    @Override
+    public PostEffect find(String shaderId) {
+        for (int i = 0; i < effects.size; i++) {
+            PostEffect e = effects.get(i);
+            if (e.shader().equals(shaderId)) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    // ---- the frame ----
+
+    /**
+     * Chooses this frame's effects: the enabled ones whose shader supports the tier, in order. Re-points effects at
+     * reloaded shader files first. Returns their number. Needs no GL.
+     */
+    int plan() {
+        int s = library.stamp();
+        if (s != stamp) {
+            stamp = s;
+            reload();
+        }
+        planned.clear();
+        plannedEntries.clear();
+        for (int i = 0; i < effects.size; i++) {
+            PostEffect e = effects.get(i);
+            if (!e.enabled) {
+                continue;
+            }
+            ShaderEntry entry = library.postEntry(e.shader());
+            if (entry != null) {
+                planned.add(e);
+                plannedEntries.add(entry);
+            }
+        }
+        pixelIndex = -1;
+        for (int i = 0; i < plannedEntries.size; i++) {
+            if (plannedEntries.get(i).file.id().equals(PIXELATE)) {
+                pixelIndex = i;
+                break;
+            }
+        }
+        return planned.size;
+    }
+
+    /** The effects {@link #plan()} chose (tests). */
+    Array<PostEffect> planned() {
+        return planned;
+    }
+
+    /**
+     * Start of a frame: when an effect will run, binds the scene target at the window size, clears it and returns
+     * true; otherwise leaves the window bound and returns false.
+     */
+    public boolean begin(int width, int height, Color clearColor) {
+        return begin(width, height, clearColor, false);
+    }
+
+    /**
+     * As above; {@code sceneDepth} (F3-016) asks for the scene target even with no effect on, because a model reads
+     * the scene depth: {@link #finish} then copies the scene to the window.
+     */
+    public boolean begin(int width, int height, Color clearColor, boolean sceneDepth) {
+        active = plan() > 0 || sceneDepth;
+        depthCopied = false;
+        sceneWidth = width;
+        sceneHeight = height;
+        if (!active) {
+            return false;
+        }
+        if (pixelIndex >= 0) {
+            int pixel = pixelSize();
+            sceneWidth = lowSize(width, pixel);
+            sceneHeight = lowSize(height, pixel);
+        }
+        if (targets == null) {
+            targets = new RenderTargets();
+        }
+        targets.use(targets.scene, sceneWidth, sceneHeight).begin();
+        GL20 gl = Gdx.gl;
+        gl.glClearColor(clearColor.r, clearColor.g, clearColor.b, clearColor.a);
+        gl.glDepthMask(true);
+        gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
+        return true;
+    }
+
+    /** Binds the scene target again (after the shadow pass, whose frame buffer binds the window when it ends). */
+    public void rebind() {
+        if (active) {
+            targets.scene.begin();
+        }
+    }
+
+    /**
+     * The scene depth for {@code sceneDepth} shaders (F3-016): at the first call of a frame, copies the scene target's
+     * depth into the depth copy target and binds the scene target again. Null when this frame has no scene target or
+     * the driver gave it no depth texture. Called from inside the world pass's colour draws.
+     */
+    public Texture sceneDepth() {
+        if (!active || targets == null || targets.scene.depthTexture == null) {
+            return null;
+        }
+        RenderTargets.Target copy = targets.depthCopy;
+        if (!depthCopied) {
+            RenderTargets.Target scene = targets.scene;
+            targets.use(copy, scene.width, scene.height);
+            if (copy.depthTexture == null) {
+                return null;   // the driver refused a depth texture for the copy
+            }
+            GL30 gl = Gdx.gl30;
+            gl.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, scene.buffer.getFramebufferHandle());
+            gl.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, copy.buffer.getFramebufferHandle());
+            gl.glBlitFramebuffer(0, 0, scene.width, scene.height, 0, 0, copy.width, copy.height,
+                    GL20.GL_DEPTH_BUFFER_BIT, GL20.GL_NEAREST);
+            gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, scene.buffer.getFramebufferHandle());
+            depthCopied = true;
+        }
+        return copy.depthTexture;
+    }
+
+    /**
+     * The width the world pass draws at this frame: the window's, or the window's divided by the pixel size while
+     * {@code ember.pixelate} is planned (the world is drawn at low resolution and scaled up with hard pixels).
+     */
+    public int sceneWidth() {
+        return sceneWidth;
+    }
+
+    /** The height the world pass draws at this frame; see {@link #sceneWidth()}. */
+    public int sceneHeight() {
+        return sceneHeight;
+    }
+
+    /** This frame's pixelate block size in window pixels (whole, at least 1). */
+    private int pixelSize() {
+        ShaderEntry entry = plannedEntries.get(pixelIndex);
+        return Math.max(1, Math.round(paramFloat(planned.get(pixelIndex), entry.file, "pixelSize", 4f)));
+    }
+
+    /** A window size divided by the pixel size, rounded up (whole blocks cover the window). */
+    static int lowSize(int windowSize, int pixelSize) {
+        return Math.max(1, (windowSize + pixelSize - 1) / pixelSize);
+    }
+
+    /** The planned pixelate effect's index, or -1 (tests). */
+    int pixelIndex() {
+        return pixelIndex;
+    }
+
+    /** Whether this frame draws into the scene target. */
+    public boolean active() {
+        return active;
+    }
+
+    /** Full-screen draws of the last frame (tests, debug). */
+    public int drawsLastFrame() {
+        return drawsLastFrame;
+    }
+
+    /** Render targets that exist (tests, debug). */
+    int targetCount() {
+        return targets == null ? 0 : targets.count();
+    }
+
+    /**
+     * End of the world pass: draws the planned effects, the last into the window, and leaves the window bound with
+     * its viewport. Does nothing when {@link #begin} returned false.
+     */
+    public void finish(float delta, float near, float far, int width, int height) {
+        drawsLastFrame = 0;
+        if (!active) {
+            if (targets != null) {
+                targets.endFrame();
+            }
+            return;
+        }
+        active = false;
+        frame.advance(delta, width, height, near, far);
+        GL20 gl = Gdx.gl;
+        gl.glDisable(GL20.GL_DEPTH_TEST);
+        gl.glDisable(GL20.GL_BLEND);
+        gl.glDisable(GL20.GL_CULL_FACE);
+        gl.glDepthMask(false);
+        if (triangle == null) {
+            triangle = new Mesh(true, 3, 0, new VertexAttribute(VertexAttributes.Usage.Position, 2, "a_position"));
+            triangle.setVertices(new float[] {-1f, -1f, 3f, -1f, -1f, 3f});
+        }
+        RenderTargets.Target scene = targets.scene;
+        Texture depth = scene.depthTexture != null ? scene.depthTexture : targets.white();
+        Texture input = scene.color;
+        int last = -1;
+        Program[] chosen = chosen();
+        for (int i = 0; i < planned.size; i++) {
+            if (chosen[i] != null) {
+                last = i;
+            }
+        }
+        if (last < 0) {
+            blitToWindow(scene, width, height);   // every effect failed in a release build: show the scene as it is
+        }
+        int pass = 0;
+        int inputWidth = scene.width;
+        int inputHeight = scene.height;
+        for (int i = 0; i <= last; i++) {
+            Program p = chosen[i];
+            if (p == null) {
+                continue;
+            }
+            PostEffect effect = planned.get(i);
+            ShaderEntry entry = plannedEntries.get(i);
+            // effects before pixelate run at the scene's low resolution; pixelate scales up to the window
+            boolean low = i < pixelIndex;
+            int outWidth = low ? scene.width : width;
+            int outHeight = low ? scene.height : height;
+            Texture glow = null;
+            if (p != errorProgram && entry.file.id().equals(GLOW)) {
+                glow = glow(effect, entry, input, inputWidth, inputHeight);
+            }
+            RenderTargets.Target out = null;
+            if (i == last) {
+                FrameBuffer.unbind();
+                gl.glViewport(0, 0, width, height);
+            } else {
+                out = low ? (pass % 2 == 0 ? targets.lowA : targets.lowB)
+                        : (pass % 2 == 0 ? targets.pingA : targets.pingB);
+                targets.use(out, outWidth, outHeight).begin();
+            }
+            boolean upscale = i == pixelIndex && p != errorProgram;
+            if (upscale) {
+                input.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);   // hard pixels
+            }
+            draw(p, p == errorProgram ? null : effect, input, depth, glow, 1f / inputWidth, 1f / inputHeight, 0f,
+                    0f);
+            if (upscale) {
+                input.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+            }
+            if (out != null) {
+                input = out.color;
+                inputWidth = outWidth;
+                inputHeight = outHeight;
+            }
+            pass++;
+        }
+        gl.glActiveTexture(GL20.GL_TEXTURE0);   // SpriteBatch binds to the active unit
+        gl.glDepthMask(true);
+        targets.endFrame();
+    }
+
+    @Override
+    public void dispose() {
+        disposePrograms();
+        if (targets != null) {
+            targets.dispose();
+            targets = null;
+        }
+        if (triangle != null) {
+            triangle.dispose();
+            triangle = null;
+        }
+    }
+
+    // ---- internals ----
+
+    private Program[] chosenPrograms = new Program[8];
+
+    /** The program of each planned effect: its own, the error program (dev runs) or null (skipped). */
+    private Program[] chosen() {
+        if (chosenPrograms.length < planned.size) {
+            chosenPrograms = new Program[planned.size * 2];
+        }
+        for (int i = 0; i < planned.size; i++) {
+            ShaderEntry entry = plannedEntries.get(i);
+            Program p = program(programs, entry, entry.vertex, entry.fragment, entry.problem, entry.file.id());
+            if (p.program == null) {
+                p = library.devMode() ? error() : null;
+            }
+            chosenPrograms[i] = p;
+        }
+        return chosenPrograms;
+    }
+
+    /** Runs glow's bright and blur steps into its small targets; returns the blurred texture. */
+    private Texture glow(PostEffect effect, ShaderEntry entry, Texture input, int width, int height) {
+        Program bright = internal(brightPrograms, entry, "ember/glow_bright.frag");
+        Program blur = internal(blurPrograms, entry, "ember/blur.frag");
+        if (bright.program == null || blur.program == null) {
+            return targets.white();
+        }
+        int w = RenderTargets.glowSize(library.tier(), width);
+        int h = RenderTargets.glowSize(library.tier(), height);
+        RenderTargets.Target a = targets.use(targets.glowA, w, h);
+        RenderTargets.Target b = targets.use(targets.glowB, w, h);
+        float radius = paramFloat(effect, entry.file, "radius", 1f);
+        a.begin();
+        draw(bright, effect, input, null, null, 1f / width, 1f / height, 0f, 0f);
+        for (int pass = 1; pass <= 2; pass++) {
+            float r = radius * pass;
+            b.begin();
+            draw(blur, effect, a.color, null, null, 1f / w, 1f / h, r / w, 0f);
+            a.begin();
+            draw(blur, effect, b.color, null, null, 1f / w, 1f / h, 0f, r / h);
+        }
+        return a.color;
+    }
+
+    private void draw(Program p, PostEffect effect, Texture source, Texture depth, Texture glow, float texelX,
+            float texelY, float blurX, float blurY) {
+        ShaderProgram s = p.program;
+        s.bind();
+        source.bind(UNIT_SOURCE);
+        s.setUniformi(p.source, UNIT_SOURCE);
+        if (p.depth >= 0) {
+            (depth != null ? depth : targets.white()).bind(UNIT_DEPTH);
+            s.setUniformi(p.depth, UNIT_DEPTH);
+        }
+        if (p.glow >= 0) {
+            (glow != null ? glow : targets.white()).bind(UNIT_GLOW);
+            s.setUniformi(p.glow, UNIT_GLOW);
+        }
+        s.setUniformf(p.texelSize, texelX, texelY);
+        s.setUniformf(p.blurStep, blurX, blurY);
+        s.setUniformf(p.time, frame.time);
+        s.setUniformf(p.deltaTime, frame.delta);
+        s.setUniformf(p.screenSize, frame.screenWidth, frame.screenHeight);
+        s.setUniformf(p.cameraNearFar, frame.near, frame.far);
+        if (effect != null && p.entry != null) {
+            setParams(p, effect);
+        }
+        triangle.render(s, GL20.GL_TRIANGLES);
+        drawsLastFrame++;
+    }
+
+    private void setParams(Program p, PostEffect effect) {
+        ParamTable table = RenderAccess.hooks().table(effect);
+        List<Param> params = p.entry.file.params();
+        int unit = UNIT_PARAMS;
+        for (int i = 0; i < params.size(); i++) {
+            int location = p.params[i];
+            if (location < 0) {
+                continue;   // declared but unused: the driver removed it
+            }
+            Param param = params.get(i);
+            int slot = table.find(param.name());
+            if (slot >= 0 && !table.fits(slot, param.type())) {
+                slot = -1;   // PostEffect.set checks types; a reloaded shader may have changed one
+            }
+            if (param.type() == ParamType.TEXTURE) {
+                String id = slot >= 0 ? table.texture(slot) : param.texture();
+                Texture texture = id == null ? null : library.texture(id);
+                (texture != null ? texture : targets.white()).bind(unit);
+                p.program.setUniformi(location, unit);
+                unit++;
+                continue;
+            }
+            float x;
+            float y;
+            float z;
+            float w;
+            if (slot >= 0) {
+                x = table.value(slot, 0);
+                y = table.value(slot, 1);
+                z = table.value(slot, 2);
+                w = param.type() == ParamType.COLOR && table.count(slot) == 3 ? 1f : table.value(slot, 3);
+            } else {
+                float[] v = param.value();
+                x = v[0];
+                y = v[1];
+                z = v[2];
+                w = v[3];
+            }
+            switch (param.type()) {
+                case FLOAT -> p.program.setUniformf(location, x);
+                case VEC2 -> p.program.setUniformf(location, x, y);
+                case VEC3 -> p.program.setUniformf(location, x, y, z);
+                case VEC4, COLOR -> p.program.setUniformf(location, x, y, z, w);
+                case INT, BOOL -> p.program.setUniformi(location, Math.round(x));
+                case TEXTURE -> { }
+            }
+        }
+    }
+
+    private static float paramFloat(PostEffect effect, ShaderFile file, String name, float fallback) {
+        ParamTable table = RenderAccess.hooks().table(effect);
+        int slot = table.find(name);
+        if (slot >= 0) {
+            return table.value(slot, 0);
+        }
+        Param p = file.param(name);
+        return p != null ? p.value()[0] : fallback;
+    }
+
+    /** Glow's bright or blur step, assembled with glow's parameters so it can read them. */
+    private Program internal(Map<ShaderEntry, Program> cache, ShaderEntry entry, String fragmentId) {
+        Program p = cache.get(entry);
+        if (p != null) {
+            return p;
+        }
+        GlslAssembler.Result vs = null;
+        GlslAssembler.Result fs = null;
+        String problem = null;
+        try {
+            vs = GlslAssembler.assemble(GlslAssembler.header(true, entry.file.params(), true), "ember/post.vert",
+                    library::glsl);
+            fs = GlslAssembler.assemble(GlslAssembler.header(false, entry.file.params(), true), fragmentId,
+                    library::glsl);
+        } catch (GlslAssembler.AssemblyException e) {
+            problem = e.getMessage();
+        }
+        p = compile(entry, vs, fs, problem, fragmentId);
+        cache.put(entry, p);
+        return p;
+    }
+
+    private Program error() {
+        if (errorProgram == null) {
+            GlslAssembler.Result vs = GlslAssembler.assemble(GlslAssembler.header(true, List.of(), true),
+                    "ember/post.vert", library::glsl);
+            GlslAssembler.Result fs = GlslAssembler.assemble(GlslAssembler.header(false, List.of(), true),
+                    "ember/post_error.frag", library::glsl);
+            errorProgram = compile(null, vs, fs, null, "ember/post_error.frag");
+            if (errorProgram.program == null) {
+                throw new IllegalStateException("The post error shader does not compile: " + errorProgram.problem);
+            }
+        }
+        return errorProgram;
+    }
+
+    private Program program(Map<ShaderEntry, Program> cache, ShaderEntry entry, GlslAssembler.Result vs,
+            GlslAssembler.Result fs, String problem, String name) {
+        Program p = cache.get(entry);
+        if (p == null) {
+            p = compile(entry, vs, fs, problem, name);
+            cache.put(entry, p);
+        }
+        return p;
+    }
+
+    private Program compile(ShaderEntry entry, GlslAssembler.Result vs, GlslAssembler.Result fs, String problem,
+            String name) {
+        if (problem == null) {
+            String prefix = Glsl.versionPrefix();
+            ShaderProgram program = new ShaderProgram(prefix + vs.text, prefix + fs.text);
+            if (program.isCompiled()) {
+                if (library.devMode()) {
+                    LOG.info("Compiled post shader '" + name + "'");
+                }
+                return new Program(entry, program, null);
+            }
+            problem = GlslAssembler.mapLog(program.getLog(), GlslAssembler.lineCount(prefix), vs, fs);
+            program.dispose();
+        }
+        String message = "Post shader '" + name + "' failed: " + problem + (library.devMode()
+                ? " (drawn with the error look)" : " (skipped)");
+        library.report("post-compile:" + name + ":" + System.identityHashCode(entry), message);
+        return new Program(entry, null, problem);
+    }
+
+    private void blitToWindow(RenderTargets.Target scene, int width, int height) {
+        GL30 gl = Gdx.gl30;
+        FrameBuffer.unbind();
+        gl.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, scene.buffer.getFramebufferHandle());
+        gl.glBlitFramebuffer(0, 0, scene.width, scene.height, 0, 0, width, height, GL20.GL_COLOR_BUFFER_BIT,
+                GL20.GL_NEAREST);
+        FrameBuffer.unbind();
+        gl.glViewport(0, 0, width, height);
+    }
+
+    /** After a hot reload: points effects at their new shader files and drops the compiled programs. */
+    private void reload() {
+        disposePrograms();
+        for (int i = 0; i < effects.size; i++) {
+            PostEffect e = effects.get(i);
+            try {
+                RenderAccess.hooks().setShader(e, library.postShader(e.shader()));
+            } catch (RuntimeException ex) {
+                LOG.error("Post effect keeps its old shader '" + e.shader() + "': " + ex.getMessage());
+            }
+        }
+    }
+
+    private void disposePrograms() {
+        for (Map<ShaderEntry, Program> cache : List.of(programs, brightPrograms, blurPrograms)) {
+            for (Program p : cache.values()) {
+                if (p.program != null) {
+                    p.program.dispose();
+                }
+            }
+            cache.clear();
+        }
+    }
+}

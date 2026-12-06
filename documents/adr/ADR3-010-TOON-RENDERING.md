@@ -1,6 +1,8 @@
 # ADR3-010: Cartoon shading and outlines
 
 - Status: Accepted (the developer, 2026-11-30)
+- Amended by ADR3-011 (accepted by the developer, 2026-12-04): `TOON` becomes one shading model of the shader system, and
+  screen-space edges become a post effect on both tiers.
 - Date: 2026-11-30
 
 ## Context

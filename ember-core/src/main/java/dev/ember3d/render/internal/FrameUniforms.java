@@ -1,0 +1,32 @@
+package dev.ember3d.render.internal;
+
+/**
+ * The built-in uniforms of a frame (F3-011): time, delta, screen size and the camera's near and far planes; and where
+ * the scene depth comes from (F3-016).
+ */
+final class FrameUniforms {
+
+    /** {@code u_time} wraps after an hour, so its float keeps millisecond precision. */
+    static final float TIME_WRAP = 3600f;
+
+    float time;
+    float delta;
+    float screenWidth = 1f;
+    float screenHeight = 1f;
+    float near = 0.1f;
+    float far = 1000f;
+    /** The scene depth copy for {@code sceneDepth} shaders (F3-016): returns null when there is none. */
+    java.util.function.Supplier<com.badlogic.gdx.graphics.Texture> sceneDepth = () -> null;
+
+    void advance(float delta, int width, int height, float near, float far) {
+        this.delta = delta;
+        time += delta;
+        if (time >= TIME_WRAP) {
+            time -= TIME_WRAP;
+        }
+        screenWidth = Math.max(1, width);
+        screenHeight = Math.max(1, height);
+        this.near = near;
+        this.far = far;
+    }
+}

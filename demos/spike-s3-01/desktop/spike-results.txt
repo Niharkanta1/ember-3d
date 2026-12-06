@@ -1,0 +1,4 @@
+GL 3.3.0 NVIDIA 617.42 / NVIDIA GeForce RTX 4070/PCIe/SSE2
+loaded 4 models in 29 ms, set up 51 scenes in 53 ms
+RESULT full: 5.6 ms avg (180 fps), 154 draw calls
+RESULT no outlines: 5.7 ms avg (176 fps), 104 draw calls

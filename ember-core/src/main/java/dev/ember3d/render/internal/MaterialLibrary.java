@@ -1,0 +1,485 @@
+package dev.ember3d.render.internal;
+
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.ObjectMap;
+import com.badlogic.gdx.utils.ObjectSet;
+import dev.ember3d.assets.Assets;
+import dev.ember3d.assets.internal.ShaderFiles;
+import dev.ember3d.assets.internal.ShaderFiles.MaterialFile;
+import dev.ember3d.assets.internal.ShaderFiles.Param;
+import dev.ember3d.assets.internal.ShaderFiles.ParamType;
+import dev.ember3d.assets.internal.ShaderFiles.ShaderFile;
+import dev.ember3d.core.Log;
+import dev.ember3d.ecs.World;
+import dev.ember3d.render.Material;
+import dev.ember3d.render.Materials;
+import dev.ember3d.render.QualityTier;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Shaders and materials (F3-011): the built-in shaders, {@code shader}, {@code glsl} and {@code material} assets,
+ * and materials made in code. Caches are dropped when the assets' generation changes (hot reload). Render thread only.
+ */
+public final class MaterialLibrary implements Materials {
+
+    /** The built-in shaders, by ID; their files are {@code ember/shaders/<name>.shader.json} on the classpath. */
+    public static final List<String> BUILT_IN = List.of("ember.pbr", "ember.toon", "ember.unlit", "ember.emissive",
+            "ember.water", "ember.dissolve", "ember.scroll", "ember.rim", "ember.hologram");
+    /** The built-in post effect shaders (F3-014), files as the material shaders'. */
+    public static final List<String> BUILT_IN_POST = List.of("ember.glow", "ember.pixelate", "ember.grade",
+            "ember.vignette", "ember.fade", "ember.edges");
+    /** The shader drawn in dev runs where a shader failed. */
+    static final String ERROR_SHADER = "ember.error";
+    /** The internal shader of the outline pass (F3-015). */
+    static final String OUTLINE_SHADER = "ember.outline";
+    /** The last fallback of every shader. */
+    static final String LAST_FALLBACK = "ember.unlit";
+
+    private static final Log LOG = Log.get("render");
+
+    /** Compiles the variants a world needs (the world pass). */
+    interface WarmUp {
+        void warmUp(World world);
+    }
+
+    private final QualityTier tier;
+    private boolean devMode;
+    /** The GPU reads the depth buffer in the shader (F3-016): {@code GL_ARM_shader_framebuffer_fetch_depth_stencil}. */
+    private boolean depthFetch;
+    private String defaultShader = "ember.pbr";
+    private Assets assets;
+    private WarmUp warmUp;
+    private int generation = Integer.MIN_VALUE;
+    private int stamp;
+    private final Map<String, ShaderFile> builtIns = new java.util.HashMap<>();
+    private final ObjectMap<String, ShaderFile> shaderFiles = new ObjectMap<>();
+    private final ObjectMap<String, ShaderEntry> entries = new ObjectMap<>();
+    private final ObjectMap<String, ShaderEntry> postEntries = new ObjectMap<>();
+    private final ObjectMap<String, Material> assetMaterials = new ObjectMap<>();
+    private final ObjectMap<String, Texture> textures = new ObjectMap<>();
+    private final Map<Object, ObjectMap<String, String>> extras = new IdentityHashMap<>();
+    private final Array<Material> created = new Array<>(false, 8);
+    private final ObjectSet<String> reported = new ObjectSet<>();
+
+    public MaterialLibrary(QualityTier tier, boolean devMode) {
+        this.tier = Objects.requireNonNull(tier, "tier");
+        this.devMode = devMode;
+    }
+
+    /** The quality tier shaders are chosen for. */
+    public QualityTier tier() {
+        return tier;
+    }
+
+    /** The assets materials, shaders and textures come from. */
+    public void bind(Assets assets) {
+        this.assets = assets;
+        sync();
+    }
+
+    public void setDefaultShader(String shaderId) {
+        if (shaderId == null || shaderId.isBlank()) {
+            throw new IllegalArgumentException("defaultShader must be a shader ID, e.g. \"ember.pbr\"");
+        }
+        this.defaultShader = shaderId;
+        stamp++;
+    }
+
+    public String defaultShader() {
+        return defaultShader;
+    }
+
+    void setWarmUp(WarmUp warmUp) {
+        this.warmUp = warmUp;
+    }
+
+    public boolean devMode() {
+        return devMode;
+    }
+
+    /** Dev runs: misuse throws and failed shaders draw the error shader; release builds log once and fall back. */
+    public void setDevMode(boolean devMode) {
+        this.devMode = devMode;
+    }
+
+    /**
+     * Whether {@code sceneDepth} shaders read the depth buffer directly ({@code gl_LastFragDepthARM}, F3-016) instead
+     * of a copy. Set once from the GL extensions before the first shader is assembled.
+     */
+    public void setDepthFetch(boolean depthFetch) {
+        this.depthFetch = depthFetch;
+    }
+
+    public boolean depthFetch() {
+        return depthFetch;
+    }
+
+    /** The bound assets, or null. */
+    Assets assets() {
+        return assets;
+    }
+
+    /** Increases whenever resolved shaders and materials may have changed; holders re-resolve when it does. */
+    public int stamp() {
+        sync();
+        return stamp;
+    }
+
+    /** Drops the caches after a hot reload. Cheap when nothing changed. */
+    void sync() {
+        int g = assets == null ? 0 : assets.generation();
+        if (g == generation) {
+            return;
+        }
+        generation = g;
+        stamp++;
+        shaderFiles.clear();
+        entries.clear();
+        postEntries.clear();
+        assetMaterials.clear();
+        textures.clear();
+        extras.clear();
+        reported.clear();
+        for (Material m : created) {
+            try {
+                RenderAccess.hooks().setShader(m, shaderFile(m.shader()));
+            } catch (RuntimeException e) {
+                LOG.error("Material made in code keeps its old shader '" + m.shader() + "': " + e.getMessage());
+            }
+        }
+    }
+
+    // ---- Materials ----
+
+    @Override
+    public Material get(String materialId) {
+        sync();
+        Material m = assetMaterials.get(materialId);
+        if (m != null) {
+            return m;
+        }
+        JsonValue json = require(materialId, "material");
+        List<String> problems = new ArrayList<>();
+        String where = assets.path(materialId);
+        MaterialFile file = ShaderFiles.material(materialId, json, where, problems);
+        if (file == null) {
+            throw new IllegalArgumentException("Invalid material '" + materialId + "':\n  " + String.join("\n  ", problems));
+        }
+        ShaderFile shader = materialShader(file.shader());
+        m = RenderAccess.hooks().newMaterial(materialId, shader);
+        ParamTable table = RenderAccess.hooks().table(m);
+        float[] v = new float[4];
+        for (Map.Entry<String, JsonValue> e : file.params().entrySet()) {
+            Param p = shader.param(e.getKey());
+            if (p == null) {
+                problems.add(where + ": params." + e.getKey() + ": shader '" + shader.id() + "' has no parameter '"
+                        + e.getKey() + "'; parameters: " + shader.paramNames());
+                continue;
+            }
+            String problem = ShaderFiles.value(p.type(), e.getValue(), v);
+            if (problem != null) {
+                problems.add(where + ": params." + e.getKey() + ": " + problem);
+            } else if (p.type() == ParamType.TEXTURE) {
+                table.setTexture(p.name(), e.getValue().asString());
+            } else {
+                table.set(p.name(), p.type().size, p.type() == ParamType.COLOR, v[0], v[1], v[2], v[3]);
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw new IllegalArgumentException("Invalid material '" + materialId + "':\n  " + String.join("\n  ", problems));
+        }
+        m.setBlend(Material.Blend.valueOf(file.blend().toUpperCase(java.util.Locale.ROOT)))
+                .setCull(Material.Cull.valueOf(file.cull().toUpperCase(java.util.Locale.ROOT)))
+                .setDepthTest(file.depthTest()).setDepthWrite(file.depthWrite()).setQueue(file.queue());
+        assetMaterials.put(materialId, m);
+        return m;
+    }
+
+    @Override
+    public Material create(String shaderId) {
+        sync();
+        Material m = RenderAccess.hooks().newMaterial(null, materialShader(shaderId));
+        created.add(m);
+        return m;
+    }
+
+    @Override
+    public void destroy(Material material) {
+        Objects.requireNonNull(material, "material");
+        if (material.id() != null) {
+            throw new IllegalArgumentException(material.id() + " is an asset material; only materials from create() "
+                    + "are destroyed");
+        }
+        if (created.removeValue(material, true)) {
+            RenderAccess.hooks().destroy(material);
+        }
+    }
+
+    @Override
+    public void warmUp(World world) {
+        Objects.requireNonNull(world, "world");
+        if (warmUp != null) {
+            warmUp.warmUp(world);
+        }
+    }
+
+    /** Materials made in code and not destroyed (tests, dev tools). */
+    public int createdCount() {
+        return created.size;
+    }
+
+    // ---- shaders ----
+
+    /**
+     * The parsed file of a shader: a built-in or a {@code shader} asset.
+     *
+     * @throws IllegalArgumentException for an unknown ID or an invalid file
+     */
+    public ShaderFile shaderFile(String shaderId) {
+        Objects.requireNonNull(shaderId, "shaderId");
+        if (shaderId.startsWith("ember.")) {
+            ShaderFile builtIn = builtIn(shaderId);
+            if (builtIn == null) {
+                throw new IllegalArgumentException("Unknown built-in shader '" + shaderId + "'; built-in shaders: "
+                        + String.join(", ", BUILT_IN) + "; built-in post effects: " + String.join(", ", BUILT_IN_POST));
+            }
+            return builtIn;
+        }
+        ShaderFile file = shaderFiles.get(shaderId);
+        if (file != null) {
+            return file;
+        }
+        JsonValue json = require(shaderId, "shader");
+        List<String> problems = new ArrayList<>();
+        file = ShaderFiles.shader(shaderId, json, assets.path(shaderId), problems);
+        if (file == null) {
+            throw new IllegalArgumentException("Invalid shader '" + shaderId + "':\n  " + String.join("\n  ", problems));
+        }
+        shaderFiles.put(shaderId, file);
+        return file;
+    }
+
+    /**
+     * The shader drawn for an ID: the shader itself, or its fallback chain when it does not support the quality tier
+     * (logged once). Its stages are assembled; a problem there is kept in the entry and reported when it compiles.
+     *
+     * @throws IllegalArgumentException for an unknown ID or an invalid file
+     */
+    ShaderEntry entry(String shaderId) {
+        sync();
+        ShaderEntry entry = entries.get(shaderId);
+        if (entry != null) {
+            return entry;
+        }
+        ShaderFile file = materialShader(shaderId);
+        int hops = 0;
+        while (!file.tiers().contains(tier.name())) {
+            String next = file.fallback() != null ? file.fallback() : LAST_FALLBACK;
+            if (next.equals(file.id()) || ++hops > 8) {
+                throw new IllegalArgumentException("Shader '" + shaderId + "' and its fallbacks do not support "
+                        + tier.name());
+            }
+            LOG.info("Shader '" + file.id() + "' does not support " + tier.name() + "; using its fallback '" + next
+                    + "'");
+            file = shaderFile(next);
+        }
+        String compileFallback = file.fallback() != null ? file.fallback() : LAST_FALLBACK;
+        GlslAssembler.Result vs = null;
+        GlslAssembler.Result fs = null;
+        String problem = null;
+        try {
+            vs = GlslAssembler.assemble(GlslAssembler.header(true, file.params()), file.vertex(), this::glsl);
+            fs = GlslAssembler.assemble(GlslAssembler.header(false, file.params(), false, file.readsSceneDepth(),
+                    depthFetch), file.fragment(), this::glsl);
+        } catch (GlslAssembler.AssemblyException e) {
+            problem = e.getMessage();
+        }
+        entry = new ShaderEntry(shaderId, file, compileFallback, vs, fs, problem);
+        entries.put(shaderId, entry);
+        return entry;
+    }
+
+    /** A shader file that materials may use: not a post effect. */
+    ShaderFile materialShader(String shaderId) {
+        ShaderFile file = shaderFile(shaderId);
+        if (file.isPost()) {
+            throw new IllegalArgumentException("Shader '" + shaderId + "' is a post effect; add it with "
+                    + "renderer.postEffects().add(\"" + shaderId + "\")");
+        }
+        return file;
+    }
+
+    /** A shader file that the post effect chain may use (F3-014). */
+    public ShaderFile postShader(String shaderId) {
+        sync();
+        ShaderFile file = shaderFile(shaderId);
+        if (!file.isPost()) {
+            throw new IllegalArgumentException("Shader '" + shaderId + "' is not a post effect (its features lack "
+                    + "\"post\"); use it in a material");
+        }
+        return file;
+    }
+
+    /**
+     * The post shader drawn for an ID (F3-014): the shader, or its fallback chain when it does not support the tier;
+     * null when no post shader of the chain does (logged once). Stages use the post header.
+     */
+    ShaderEntry postEntry(String shaderId) {
+        sync();
+        if (postEntries.containsKey(shaderId)) {
+            return postEntries.get(shaderId);
+        }
+        ShaderFile file = postShader(shaderId);
+        int hops = 0;
+        while (file != null && !file.tiers().contains(tier.name())) {
+            String next = file.fallback();
+            if (next == null || ++hops > 8) {
+                report("post:" + shaderId, "Post effect '" + shaderId + "' does not support " + tier.name()
+                        + " and has no post fallback; it is skipped");
+                file = null;
+            } else {
+                ShaderFile f = shaderFile(next);
+                if (!f.isPost()) {
+                    report("post:" + shaderId, "Post effect '" + file.id() + "' falls back to '" + next
+                            + "', which is not a post effect; it is skipped");
+                    file = null;
+                } else {
+                    LOG.info("Post effect '" + file.id() + "' does not support " + tier.name() + "; using '" + next
+                            + "'");
+                    file = f;
+                }
+            }
+        }
+        ShaderEntry entry = null;
+        if (file != null) {
+            GlslAssembler.Result vs = null;
+            GlslAssembler.Result fs = null;
+            String problem = null;
+            try {
+                vs = GlslAssembler.assemble(GlslAssembler.header(true, file.params(), true), file.vertex(),
+                        this::glsl);
+                fs = GlslAssembler.assemble(GlslAssembler.header(false, file.params(), true), file.fragment(),
+                        this::glsl);
+            } catch (GlslAssembler.AssemblyException e) {
+                problem = e.getMessage();
+            }
+            entry = new ShaderEntry(shaderId, file, null, vs, fs, problem);
+        }
+        postEntries.put(shaderId, entry);
+        return entry;
+    }
+
+    /** Binds {@code assets} and returns {@link #entry} (tests). */
+    ShaderEntry entryFor(Assets assets, String shaderId) {
+        bind(assets);
+        return entry(shaderId);
+    }
+
+    /** The entry of the error shader. */
+    ShaderEntry errorEntry() {
+        return entry(ERROR_SHADER);
+    }
+
+    /** GLSL text: an engine chunk ({@code ember/...}) or a {@code glsl} asset; null when there is none. */
+    String glsl(String id) {
+        if (id.startsWith(GlslAssembler.CHUNK_PREFIX)) {
+            return GlslAssembler.chunk(id);
+        }
+        if (assets == null || !assets.contains(id)) {
+            return null;
+        }
+        return assets.get(id, String.class);
+    }
+
+    /** A texture asset for a texture parameter; null (and logged once) when it cannot be had. */
+    Texture texture(String id) {
+        Texture t = textures.get(id);
+        if (t != null) {
+            return t;
+        }
+        try {
+            t = assets.get(id, Texture.class);
+            textures.put(id, t);
+            return t;
+        } catch (RuntimeException e) {
+            if (devMode) {
+                throw new IllegalStateException("Texture parameter names '" + id + "': " + e.getMessage(), e);
+            }
+            report(id, "Texture parameter names '" + id + "': " + e.getMessage() + "; drawn white");
+            return null;
+        }
+    }
+
+    /** Logs a problem once per key (release builds). */
+    void report(String key, String message) {
+        if (reported.add(key)) {
+            LOG.error(message);
+        }
+    }
+
+    /** The material IDs that glTF materials name in their extras, by glTF material name; cached per model asset. */
+    ObjectMap<String, String> extrasMaterials(Object asset, ExtrasReader reader) {
+        ObjectMap<String, String> map = extras.get(asset);
+        if (map == null) {
+            map = reader.read(asset);
+            extras.put(asset, map);
+        }
+        return map;
+    }
+
+    /** Reads {@code extras.ember.material} of a model asset's glTF materials (gdx-gltf types stay in the world pass). */
+    interface ExtrasReader {
+        ObjectMap<String, String> read(Object asset);
+    }
+
+    /** Whether the manifest lists a {@code material} asset of this ID whose group is loaded. */
+    boolean hasMaterialAsset(String id) {
+        return assets != null && assets.contains(id) && assets.isLoaded(id);
+    }
+
+    private JsonValue require(String id, String type) {
+        if (assets == null) {
+            throw new IllegalStateException("No assets bound to the renderer");
+        }
+        if (!assets.contains(id)) {
+            String hint = type.equals("shader") ? "; built-in shaders: " + String.join(", ", BUILT_IN) : "";
+            try {
+                assets.get(id, JsonValue.class);   // throws with the closest IDs
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException(e.getMessage() + hint, e);
+            }
+            throw new IllegalArgumentException("Unknown " + type + " '" + id + "'" + hint);
+        }
+        return assets.get(id, JsonValue.class);
+    }
+
+    private ShaderFile builtIn(String id) {
+        ShaderFile file = builtIns.get(id);
+        if (file != null) {
+            return file;
+        }
+        if (!BUILT_IN.contains(id) && !BUILT_IN_POST.contains(id) && !id.equals(ERROR_SHADER)
+                && !id.equals(OUTLINE_SHADER)) {
+            return null;
+        }
+        String path = GlslAssembler.CHUNK_PREFIX + id.substring("ember.".length()) + ".shader.json";
+        String text = GlslAssembler.chunk(path);
+        if (text == null) {
+            throw new IllegalStateException("Built-in shader file missing from the classpath: " + path);
+        }
+        List<String> problems = new ArrayList<>();
+        file = ShaderFiles.shader(id, new JsonReader().parse(text), path, problems);
+        if (file == null) {
+            throw new IllegalStateException("Invalid built-in shader " + path + ": " + problems);
+        }
+        builtIns.put(id, file);
+        return file;
+    }
+}

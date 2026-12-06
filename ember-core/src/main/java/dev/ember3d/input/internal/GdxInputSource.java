@@ -10,7 +10,8 @@ import com.badlogic.gdx.utils.IntArray;
  *   <li>key and mouse-button changes as {@code (code << 1) | down};</li>
  *   <li>finger events for pointers {@code 0..MAX_POINTERS-1} as {@code type, pointer, x, y} (only the primary button;
  *       on desktop that is the left mouse button acting as pointer 0);</li>
- *   <li>the latest mouse position.</li>
+ *   <li>the latest mouse position;</li>
+ *   <li>mouse-wheel steps, summed (F3-019).</li>
  * </ul>
  * {@link DefaultInput} applies the events once per frame. Returns false from every callback so other processors still
  * see the events. Tests feed events through the same methods ({@code keyDown(Keys.SPACE)}).
@@ -28,6 +29,7 @@ public final class GdxInputSource extends InputAdapter {
     private boolean mouseButtons = true;
     private int pointerX;
     private int pointerY;
+    private float scrolled;
 
     /**
      * Whether pointer 0 presses drive the {@code MOUSE_*} bindings. True on desktop; false on Android, where libGDX
@@ -95,6 +97,19 @@ public final class GdxInputSource extends InputAdapter {
     public boolean mouseMoved(int screenX, int screenY) {
         moved(screenX, screenY);
         return false;
+    }
+
+    @Override
+    public boolean scrolled(float amountX, float amountY) {
+        scrolled += amountY;
+        return false;
+    }
+
+    /** Mouse-wheel steps since the last call (F3-019), then zero. */
+    float takeScrolled() {
+        float amount = scrolled;
+        scrolled = 0f;
+        return amount;
     }
 
     int pointerX() {

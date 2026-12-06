@@ -7,7 +7,7 @@
 ## Spikes
 | ID | Question | Time box | When |
 |---|---|---|---|
-| S3-01 | Which gdx-gltf version works with libGDX 1.14.x? Can its shader provider host the cartoon shading and inverted-hull outlines of ADR3-010, with shadows and skinning? What do they cost for a low-poly scene (50 outlined models, 4 lights, one shadow map) on desktop and the API 23 emulator (OpenGL ES 3.0)? Does it survive an Android context loss? | 3 days | alongside Phase 0, after the gdx-gltf download is approved |
+| S3-01 | Which gdx-gltf version works with libGDX 1.14.x? Can its shader provider host the cartoon shading and inverted-hull outlines of ADR3-010, with shadows and skinning? What do they cost for a low-poly scene (50 outlined models, 4 lights, one shadow map) on desktop and the API 23 emulator (OpenGL ES 3.0)? Does it survive an Android context loss? | 3 days | run 2026-12-03/04, on the developer's phone 2026-12-04; finding in `spikes/S3-01-GDX-GLTF-TOON.md`, accepted by the developer 2026-12-04; the developer asked for a shader system instead of further spiking (ADR3-011) |
 | S3-07 | The first game's combat budget on the emulator: 300 projectiles (instanced), 60 enemies with flow-field movement on a 64×64 grid, 100 decals, planar collision at a 60 Hz fixed step | 2 days | start of Phase 2 |
 | S3-08 | Generation and persistence: time to generate and load a sector of 20 rooms on the emulator; save size after 50 explored rooms; layout determinism across desktop and Android | 1 day | start of Phase 3 |
 | S3-02 | Do gdx-bullet's natives work on desktop and the API 23 emulator (debug and R8 release)? What do a kinematic capsule character and 200 bodies cost? | 2 days | start of Phase 5 |
@@ -51,12 +51,44 @@
   in Phase 2. The Ink `DialogueRunner` moves to Phase 7 (`kit.dialogue`).
 - **I3-090 Empty 3D scene** (F3-009) — done 2026-12-03: a camera and a clear colour on desktop and the emulator. This is the Phase 0
   exit check.
-- **I3-095 Project generator** (F3-007, `new-game` part): port `tools/new-game` with the `blank` template, whose
+- **I3-095 Project generator** (F3-007, `new-game` part) — done 2026-12-03, new games go to `games/<name>`: port `tools/new-game` with the `blank` template, whose
   launchers come from the F3-009 demo. Genre templates (ADR3-007) arrive with the games and demos. Moved here from
   I3-070 (developer, 2026-12-03), because the template needs the first demo.
-- **G3-0 Guide chapter** `00-getting-started.md`.
+- **G3-0 Guide chapter** `00-getting-started.md` — approved by the developer 2026-12-03. With it the Phase 0 exit gate is met.
 
-## Phase 1 onwards
+## Phase 1 — Rendering (approved by the developer, 2026-12-04)
+Specs F3-010 onwards are written just in time. The order puts the shader system (ADR3-011) first, because every
+later rendering task draws through it.
+- **I3-100 gdx-gltf and models** (F3-010) — done 2026-12-04: gdx-gltf 2.3.0 in the register (S3-01); glTF model
+  assets through the manifest, one `GLTFLoader` per file; a `Model` component and its render system; the GLSL version
+  per platform; `demo-shaders` started.
+- **I3-110 Shader system core** (F3-011) — done 2026-12-04 (desktop and phone): shader assets, the GLSL
+  chunk library (gdx-gltf's shaders vendored and split), `#include`, variants and their cache, built-in uniforms,
+  compile errors and the error shader, hot reload, context loss.
+- **I3-120 Materials and shading models** (F3-011, one spec with I3-110) — done 2026-12-04 (desktop and phone;
+  toon has bands, not a ramp texture): material assets and glTF `extras`, parameters, render state,
+  per-entity overrides; `PBR`, `TOON` (ramp, highlight, rim, stepped shadow), `UNLIT`, `EMISSIVE`.
+- **I3-130 Lights, shadow map and fog** (F3-013) — done 2026-12-04 (desktop and phone): directional, point and
+  spot lights with a light budget per object, one shadow map with bias settings, fog.
+- **I3-140 Frame graph and post effects** (F3-014) — done 2026-12-04 (desktop and phone): named
+  passes, render targets on demand, the post effect chain; glow (bloom), pixelation, colour grading, vignette and
+  fade.
+- **I3-150 Outlines** (F3-015) — done 2026-12-04 (desktop and phone): inverted hulls with averaged
+  outline normals; screen-space edges from depth and normals as a post effect; phone budgets for both.
+- **I3-160 Effects library** (F3-016) — done 2026-12-04 (desktop and phone): water (scrolling normals, depth fade,
+  foam), dissolve, hit flash, scrolling UV, rim and hologram.
+- **I3-170 demo-shaders** (F3-017) — done 2026-12-04 (desktop, API 23 emulator, phone): each shading model, effect and post effect, and one custom shader written in
+  the demo; measured on desktop, the API 23 emulator and the developer's phone.
+- **I3-180 Decals and instancing** (F3-018) — done 2026-12-04 (desktop, API 23 emulator and phone): `renderer.decals()` with pooled quads in one draw per texture, `Model.instanced` with one instanced draw
+  per model part.
+- **I3-190 Cameras** (F3-019) — done 2026-12-06 (desktop, API 23 emulator, phone): the top-down rig (follow, dead
+  zone, look-ahead, bounds, pixel snap), orbit (drag, wheel, pinch, auto-rotate) and shake, in `ember.camera`.
+- **I3-200 Picking, 3D debug drawing and render panels** (F3-020), including the shader panel.
+- **I3-210 Level loading from glTF nodes** (F3-021, `ember.scene3d`, ADR3-006).
+- **I3-220 demo-viewer** (F3-022): the Phase 1 exit demo.
+- **G3-1 Guide chapter** `01-rendering-and-cameras.md`, with a section on writing shaders.
+
+## Phase 2 onwards
 Tasks are listed when the phase starts, after its spike, as Ember2D did. The scope of each phase is in `ROADMAP.md`.
 The first game's design spec (`GD3-001`) is written at the start of Phase 2 and decides the game-side tasks of
 Phases 2–4.

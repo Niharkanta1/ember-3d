@@ -1,0 +1,63 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "ember/water.frag",
+  "features": [
+    "lit",
+    "instanced",
+    "fog",
+    "transparent",
+    "sceneDepth"
+  ],
+  "params": {
+    "shallow": {
+      "type": "color",
+      "default": "#4fc8d8"
+    },
+    "deep": {
+      "type": "color",
+      "default": "#14466e"
+    },
+    "foam": {
+      "type": "color",
+      "default": "#f4fbff"
+    },
+    "depthFade": {
+      "type": "float",
+      "default": 2.5
+    },
+    "foamWidth": {
+      "type": "float",
+      "default": 0.35
+    },
+    "crestFoam": {
+      "type": "float",
+      "default": 0.86
+    },
+    "waveScale": {
+      "type": "float",
+      "default": 0.35
+    },
+    "waveSpeed": {
+      "type": "float",
+      "default": 0.4
+    },
+    "waveStrength": {
+      "type": "float",
+      "default": 0.6
+    },
+    "clarity": {
+      "type": "float",
+      "default": 0.9
+    },
+    "toon": {
+      "type": "float",
+      "default": 1
+    }
+  },
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ],
+  "fallback": "ember.unlit"
+}

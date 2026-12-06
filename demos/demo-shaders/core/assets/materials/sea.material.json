@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.water", "blend": "alpha", "depthWrite": false, "queue": 1,
+  "params": { "deep": "#0b2f52", "foamWidth": 0.45, "depthFade": 2.2 } }

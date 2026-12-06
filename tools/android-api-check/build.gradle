@@ -47,6 +47,7 @@ dependencies {
     implementation libs.gdx.core
     implementation libs.gdx.freetype
     implementation libs.gdx.controllers.core
+    implementation libs.gdx.gltf   // ember-core (render.internal, assets.internal; F3-010) and demos/spike-s3-01
     coreLibraryDesugaring libs.android.desugar
 }
 

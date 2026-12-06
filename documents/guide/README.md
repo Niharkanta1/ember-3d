@@ -1,3 +1,7 @@
 # User guide
 
-One chapter per phase gate, written from the delivered code and demos and approved by the developer (`../ROADMAP.md`). None yet.
+One chapter per phase gate, written from the delivered code and demos and approved by the developer (`../ROADMAP.md`).
+
+| Chapter | Phase | Status |
+|---|---|---|
+| [`00-getting-started.md`](00-getting-started.md) | 0 | Approved (G3-0, 2026-12-03) |

@@ -67,7 +67,7 @@ class GdxRendererTest {
     @Test
     void everyFrameSetsTheViewportAndClearsColourAndDepth() {
         renderer.beginFrame();
-        renderer.endFrame();
+        renderer.endFrame(0f);
         renderer.beginFrame();
 
         String clear = "glClear[" + (GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT) + "]";

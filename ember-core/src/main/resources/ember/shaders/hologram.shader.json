@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "ember/hologram.frag",
+  "features": [
+    "skinned",
+    "instanced",
+    "fog",
+    "transparent"
+  ],
+  "params": {
+    "color": {
+      "type": "color",
+      "default": "#46e6ff"
+    },
+    "lineDensity": {
+      "type": "float",
+      "default": 14
+    },
+    "lineSpeed": {
+      "type": "float",
+      "default": 1.2
+    },
+    "lineStrength": {
+      "type": "float",
+      "default": 0.5
+    },
+    "rimPower": {
+      "type": "float",
+      "default": 2
+    },
+    "flicker": {
+      "type": "float",
+      "default": 0.15
+    },
+    "alpha": {
+      "type": "float",
+      "default": 0.7
+    }
+  },
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ],
+  "fallback": "ember.unlit"
+}

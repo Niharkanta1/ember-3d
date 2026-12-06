@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "vertex": "ember/post.vert",
+  "fragment": "ember/vignette.frag",
+  "features": [
+    "post"
+  ],
+  "params": {
+    "color": {
+      "type": "color",
+      "default": "#000000"
+    },
+    "strength": {
+      "type": "float",
+      "default": 0.35
+    },
+    "radius": {
+      "type": "float",
+      "default": 0.6
+    },
+    "softness": {
+      "type": "float",
+      "default": 0.45
+    }
+  },
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ]
+}

@@ -74,6 +74,80 @@ class ComponentSchemaTest {
                       "rotation": { "kind": "rotation", "default": [0, 0, 0] },
                       "scale": { "kind": "vector3", "default": [1, 1, 1] }
                     },
+                    "Model": {
+                      "asset": { "kind": "string", "default": null },
+                      "material": { "kind": "string", "default": null },
+                      "visible": { "kind": "boolean", "default": true },
+                      "flash": { "kind": "color", "default": "#ffffff00" },
+                      "instanced": { "kind": "boolean", "default": false }
+                    },
+                    "MaterialParams": {
+                      "*": { "kind": "params", "default": {} }
+                    },
+                    "DirectionalLight": {
+                      "color": { "kind": "color", "default": "#ffffffff" },
+                      "intensity": { "kind": "float", "default": 3 },
+                      "castsShadows": { "kind": "boolean", "default": true }
+                    },
+                    "PointLight": {
+                      "color": { "kind": "color", "default": "#ffffffff" },
+                      "intensity": { "kind": "float", "default": 10 },
+                      "range": { "kind": "float", "default": 10 }
+                    },
+                    "SpotLight": {
+                      "color": { "kind": "color", "default": "#ffffffff" },
+                      "intensity": { "kind": "float", "default": 20 },
+                      "range": { "kind": "float", "default": 15 },
+                      "outerAngle": { "kind": "float", "default": 30 },
+                      "innerAngle": { "kind": "float", "default": 20 }
+                    },
+                    "Outline": {
+                      "color": { "kind": "color", "default": "#1a1420ff" },
+                      "width": { "kind": "float", "default": 2 }
+                    },
+                    "TopDownCamera": {
+                      "focusOffset": { "kind": "vector3", "default": [0, 0, 0] },
+                      "distance": { "kind": "float", "default": 14 },
+                      "pitch": { "kind": "float", "default": 55 },
+                      "yaw": { "kind": "float", "default": 0 },
+                      "fieldOfView": { "kind": "float", "default": 50 },
+                      "deadZone": { "kind": "vector2", "default": [0, 0] },
+                      "smoothing": { "kind": "float", "default": 8 },
+                      "lookAhead": { "kind": "float", "default": 0 },
+                      "lookAheadSpeed": { "kind": "float", "default": 6 },
+                      "lookAheadSmoothing": { "kind": "float", "default": 3 },
+                      "aim": { "kind": "vector3", "default": [0, 0, 0] },
+                      "bounds": { "kind": "rectangle", "default": null },
+                      "pixelSnap": { "kind": "float", "default": 0 },
+                      "enabled": { "kind": "boolean", "default": true },
+                      "focus": { "kind": "vector3", "default": [0, 0, 0] }
+                    },
+                    "OrbitCamera": {
+                      "focusOffset": { "kind": "vector3", "default": [0, 0, 0] },
+                      "focus": { "kind": "vector3", "default": [0, 0, 0] },
+                      "yaw": { "kind": "float", "default": 0 },
+                      "pitch": { "kind": "float", "default": 30 },
+                      "distance": { "kind": "float", "default": 12 },
+                      "minPitch": { "kind": "float", "default": 5 },
+                      "maxPitch": { "kind": "float", "default": 85 },
+                      "minDistance": { "kind": "float", "default": 2 },
+                      "maxDistance": { "kind": "float", "default": 60 },
+                      "fieldOfView": { "kind": "float", "default": 50 },
+                      "smoothing": { "kind": "float", "default": 12 },
+                      "pointerInput": { "kind": "boolean", "default": true },
+                      "dragDegreesPerPixel": { "kind": "float", "default": 0.3 },
+                      "wheelZoom": { "kind": "float", "default": 1.15 },
+                      "autoRotate": { "kind": "float", "default": 0 },
+                      "autoRotatePause": { "kind": "float", "default": 3 },
+                      "pixelSnap": { "kind": "float", "default": 0 },
+                      "enabled": { "kind": "boolean", "default": true }
+                    },
+                    "CameraShake": {
+                      "maxOffset": { "kind": "float", "default": 0.3 },
+                      "maxRoll": { "kind": "float", "default": 2 },
+                      "frequency": { "kind": "float", "default": 12 },
+                      "decay": { "kind": "float", "default": 1.5 }
+                    },
                     "Sample": {
                       "count": { "kind": "int", "default": 3 },
                       "big": { "kind": "long", "default": 5000000000 },

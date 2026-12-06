@@ -119,6 +119,7 @@ public class EmberGame implements ApplicationListener {
             builder.assets(assets);
             renderer = rendererFactory.apply(config);
             if (renderer != null) {
+                renderer.configureMaterials(assets, config.defaultShader, config.devMode);   // F3-011
                 builder.renderer(renderer);
             }
             builder.saves(createSaveStore());   // a game may replace it in configureContext
@@ -385,7 +386,12 @@ public class EmberGame implements ApplicationListener {
         if (debug.isVisible() && debugCanvas == null) {
             debugCanvas = new GdxDebugCanvas(renderer.batch());   // created on first use: zero cost until shown
         }
-        renderer.endFrame();   // the debug overlay's world lines are 2D; 3D debug drawing comes in Phase 1
+        Scene scene = context.scenes().current();
+        if (scene != null) {
+            renderer.drawWorld(scene.worldInternal(), context.assets(), context.time().alpha(), context.time().delta(),
+                    config.devMode);   // F3-010: after the game's RENDER systems
+        }
+        renderer.endFrame(context.time().delta());   // post effects (F3-014); the UI and overlays draw after
         drawUi();
         drawTransition();
         if (debug.isVisible()) {

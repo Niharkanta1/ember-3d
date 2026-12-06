@@ -1,5 +1,6 @@
 package dev.ember3d.assets.internal;
 
+import net.mgsx.gltf.scene3d.scene.SceneAsset;
 import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.graphics.Texture;
@@ -49,10 +50,14 @@ public final class AssetManifest {
         SKIN("skin", Skin.class),
         /** A libGDX particle effect file ({@code .p}) with its images next to it (F-014, I-510). */
         PARTICLE("particle", ParticleEffect.class),
-        /** GLSL source text, for materials (F-035). */
-        SHADER("shader", String.class),
-        /** A sprite material JSON file: shaders, uniforms and textures by asset ID (F-035). */
-        MATERIAL("material", JsonValue.class);
+        /** GLSL source text, {@code .glsl}, {@code .vert} or {@code .frag}, used by shader files (F3-011). */
+        GLSL("glsl", String.class),
+        /** A shader file, {@code *.shader.json}: GLSL files, parameters, features, tiers and fallback (F3-011). */
+        SHADER("shader", JsonValue.class),
+        /** A material file, {@code *.material.json}: a shader, parameter values and render state (F3-011). */
+        MATERIAL("material", JsonValue.class),
+        /** A glTF 2.0 model, {@code .gltf} (with its buffers and images) or {@code .glb} (F3-010). */
+        MODEL("model", SceneAsset.class);
 
         final String manifestName;
         final Class<?> assetClass;
@@ -223,6 +228,19 @@ public final class AssetManifest {
             } else {
                 maxInstances = max.asInt();
             }
+        }
+        if (type == Type.GLSL && path != null && !path.endsWith(".glsl") && !path.endsWith(".vert")
+                && !path.endsWith(".frag")) {
+            problems.add(where + ": a glsl file must be a .glsl, .vert or .frag file (was " + path + ")");
+        }
+        if (type == Type.SHADER && path != null && !path.endsWith(".shader.json")) {
+            problems.add(where + ": a shader must be a .shader.json file (was " + path + ")");
+        }
+        if (type == Type.MATERIAL && path != null && !path.endsWith(".material.json")) {
+            problems.add(where + ": a material must be a .material.json file (was " + path + ")");
+        }
+        if (type == Type.MODEL && path != null && !path.endsWith(".gltf") && !path.endsWith(".glb")) {
+            problems.add(where + ": a model must be a .gltf or .glb file (was " + path + ")");
         }
         if (type == Type.MAP && path != null && !path.endsWith(".tmx") && !path.endsWith(".tmj")) {
             problems.add(where + ": a map must be a .tmx or .tmj file (was " + path + ")");

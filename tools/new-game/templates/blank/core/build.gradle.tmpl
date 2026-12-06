@@ -1,0 +1,12 @@
+plugins {
+    id 'java-library'
+}
+
+description = '@TITLE@: game code shared by the desktop and Android launchers.'
+
+dependencies {
+    api project(':ember-core')
+    testImplementation testFixtures(project(':ember-core'))
+    // Add the kits your game uses, for example:
+    // api project(':kits:kit-gameplay')
+}

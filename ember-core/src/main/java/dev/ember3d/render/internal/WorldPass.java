@@ -1,0 +1,839 @@
+package dev.ember3d.render.internal;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Camera;
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.PerspectiveCamera;
+import com.badlogic.gdx.graphics.g3d.ModelBatch;
+import com.badlogic.gdx.graphics.g3d.Renderable;
+import com.badlogic.gdx.graphics.g3d.RenderableProvider;
+import com.badlogic.gdx.graphics.g3d.attributes.BlendingAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.DepthTestAttribute;
+import com.badlogic.gdx.graphics.g3d.attributes.IntAttribute;
+import com.badlogic.gdx.graphics.g3d.model.Node;
+import com.badlogic.gdx.graphics.g3d.model.NodePart;
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.math.collision.BoundingBox;
+import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.ObjectMap;
+import com.badlogic.gdx.utils.ObjectSet;
+import com.badlogic.gdx.utils.Pool;
+import dev.ember3d.assets.Assets;
+import dev.ember3d.core.Log;
+import dev.ember3d.ecs.Family;
+import dev.ember3d.ecs.Transform;
+import dev.ember3d.ecs.World;
+import dev.ember3d.render.Material;
+import dev.ember3d.render.MaterialParams;
+import dev.ember3d.render.Lighting;
+import dev.ember3d.render.Model;
+import dev.ember3d.render.Outline;
+import java.util.Objects;
+import net.mgsx.gltf.data.GLTF;
+import net.mgsx.gltf.data.material.GLTFMaterial;
+import net.mgsx.gltf.scene3d.lights.DirectionalShadowLight;
+import net.mgsx.gltf.scene3d.shaders.PBRCommon;
+import net.mgsx.gltf.scene3d.scene.Scene;
+import net.mgsx.gltf.scene3d.scene.SceneAsset;
+import net.mgsx.gltf.scene3d.scene.SceneManager;
+import net.mgsx.gltf.scene3d.scene.SceneRenderableSorter;
+import net.mgsx.gltf.scene3d.shaders.PBRShaderConfig;
+import net.mgsx.gltf.scene3d.shaders.PBRShaderProvider;
+
+/**
+ * The world pass (F3-010, F3-011): draws every entity with {@link Transform} and {@link Model} of the current scene's
+ * world through gdx-gltf, one scene instance per entity, at the entity's world matrix blended between fixed steps.
+ * Each model part is drawn with an Ember3D shader and material, chosen when the instance is made (see {@link Model})
+ * and again after a hot reload; the entity's {@link MaterialParams} are read every frame.
+ *
+ * <p>Lights come from the world's light components and {@link Lighting} (F3-013, {@link SceneLights}); each model gets
+ * its own point and spot lights through its {@link ModelLights}, given to its renderables by the sorter. Created on
+ * the first draw; needs a GL context.
+ */
+public final class WorldPass implements Disposable, ModelInstances.Resolver {
+
+    private static final Log LOG = Log.get("render");
+
+    /** One model instance and how its parts are drawn. */
+    static final class Drawn {
+        final SceneAsset asset;
+        Scene scene;
+        /** {@code Model.material} when the parts were resolved. */
+        String material;
+        /** The library stamp when the parts were resolved; MIN_VALUE before the first time. */
+        int stamp = Integer.MIN_VALUE;
+        /** A material or shader could not be resolved (release builds): not drawn until something changes. */
+        boolean broken;
+        /** A part's shader reads the scene depth (F3-016). */
+        boolean readsSceneDepth;
+        final Array<EmberMaterialAttribute> parts = new Array<>(false, 4);
+        final Array<com.badlogic.gdx.graphics.g3d.Material> partMaterials = new Array<>(false, 4);
+        /** The model's own point and spot lights, and its bounding sphere. */
+        final ModelLights lights = new ModelLights();
+        /** The outline pass's material (F3-015): made at the first outline, re-resolved when the library changes. */
+        com.badlogic.gdx.graphics.g3d.Material outlineMaterial;
+        Material outline;
+        int outlineStamp = Integer.MIN_VALUE;
+
+        Drawn(SceneAsset asset) {
+            this.asset = asset;
+            this.scene = new Scene(asset.scene);
+            BoundingBox box = scene.modelInstance.calculateBoundingBox(new BoundingBox());
+            Vector3 c = box.getCenter(new Vector3());
+            lights.localX = c.x;
+            lights.localY = c.y;
+            lights.localZ = c.z;
+            lights.localRadius = box.isValid() ? box.getDimensions(new Vector3()).len() * 0.5f : 0f;
+        }
+    }
+
+    /** Counts the renderables of the colour pass (one draw call each) and orders by material queue. */
+    private static final class Sorter extends SceneRenderableSorter {
+        int count;
+
+        @Override
+        public void sort(Camera camera, Array<Renderable> renderables) {
+            count += renderables.size;
+            for (int i = 0; i < renderables.size; i++) {
+                Renderable r = renderables.get(i);
+                EmberMaterialAttribute a = r.material == null ? null
+                        : (EmberMaterialAttribute) r.material.get(EmberMaterialAttribute.TYPE);
+                if (a != null && a.lights != null && r.environment != null) {
+                    a.lights.sync(r.environment);   // shaders were chosen with r.environment; same attribute types
+                    r.environment = a.lights.environment;
+                }
+            }
+            super.sort(camera, renderables);
+        }
+
+        @Override
+        public int compare(Renderable a, Renderable b) {
+            if (blended(a) == blended(b)) {
+                int qa = queue(a);
+                int qb = queue(b);
+                if (qa != qb) {
+                    return qa < qb ? -1 : 1;
+                }
+            }
+            return super.compare(a, b);
+        }
+
+        private static boolean blended(Renderable r) {
+            BlendingAttribute b = (BlendingAttribute) r.material.get(BlendingAttribute.Type);
+            return b != null && b.blended;
+        }
+
+        private static int queue(Renderable r) {
+            EmberMaterialAttribute a = (EmberMaterialAttribute) r.material.get(EmberMaterialAttribute.TYPE);
+            return a == null ? 0 : a.queue;
+        }
+    }
+
+    /** Draws the instanced groups (F3-018) in the colour pass, after the shadow pass, so they cast no shadow. */
+    private final class Instanced implements RenderableProvider {
+        @Override
+        public void getRenderables(Array<Renderable> renderables, Pool<Renderable> pool) {
+            for (int i = 0; i < activeGroups.size; i++) {
+                InstancedGroup group = activeGroups.get(i);
+                com.badlogic.gdx.graphics.g3d.ModelInstance instance = group.template.scene.modelInstance;
+                instance.transform.idt();
+                int start = renderables.size;
+                instance.getRenderables(renderables, pool);
+                for (int j = start; j < renderables.size; j++) {
+                    Renderable r = renderables.get(j);
+                    r.meshPart.mesh = group.mesh(r.meshPart.mesh);
+                }
+            }
+        }
+    }
+
+    private final MaterialLibrary library;
+    private final SceneLights lights;
+    /** Instanced groups by asset, then by material ("" for none) (F3-018). */
+    private final ObjectMap<String, ObjectMap<String, InstancedGroup>> groups = new ObjectMap<>();
+    private final Array<InstancedGroup> activeGroups = new Array<>(false, 8);
+    private final Instanced instanced = new Instanced();
+    private DecalPool decalPool = new DecalPool();
+    private DecalDraw decals;
+    private final Matrix4 scratch = new Matrix4();
+    private final Vector3 scale = new Vector3();
+    private final FrameUniforms frame = new FrameUniforms();
+    private final ModelInstances<Drawn> instances = new ModelInstances<>(asset -> new Drawn((SceneAsset) asset));
+    private final ObjectSet<String> reported = new ObjectSet<>();
+    private final Array<Node> nodes = new Array<>(false, 16);
+    private final OutlineMeshes outlineMeshes = new OutlineMeshes();
+    private final Array<Drawn> outlined = new Array<>(false, 16);
+    private final Array<Renderable> outlineRenderables = new Array<>(false, 64);
+    private final Pool<Renderable> outlinePool = new Pool<>() {
+        @Override
+        protected Renderable newObject() {
+            return new Renderable();
+        }
+    };
+    private ModelBatch outlineBatch;
+    private int outlineDraws;
+    private SceneManager scenes;
+    private EmberShaderProvider shaders;
+    private Sorter sorter;
+    private PerspectiveCamera camera;
+    private World world;
+    private Family family;
+    private Assets assets;
+    private int drawCalls;
+    private int libraryStamp = Integer.MIN_VALUE;
+    /** The last frame drew a model whose shader reads the scene depth (F3-016). */
+    private boolean drewSceneDepth;
+
+    /** A world pass drawing with the library's shaders and materials. */
+    public WorldPass(MaterialLibrary library) {
+        this.library = Objects.requireNonNull(library, "library");
+        this.lights = new SceneLights(library.tier(), size -> new DirectionalShadowLight(size, size));
+        library.setWarmUp(this::warmUp);
+    }
+
+    /** For tests of the resolver: a library for the LOW_POLY tier. */
+    WorldPass(boolean devMode) {
+        this(new MaterialLibrary(dev.ember3d.render.QualityTier.LOW_POLY, devMode));
+    }
+
+    /**
+     * Draws the world's models with {@code camera}, lit by the world's lights and {@code lighting}; {@code alpha} blends
+     * transforms between fixed steps. The screen size feeds {@code u_screenSize}; {@code clearColor} is the default fog
+     * colour.
+     */
+    public void draw(World world, Assets assets, PerspectiveCamera camera, Lighting lighting, Color clearColor,
+            float alpha, float delta, int screenWidth, int screenHeight) {
+        draw(world, assets, camera, lighting, clearColor, alpha, delta, screenWidth, screenHeight, null);
+    }
+
+    /**
+     * As above; {@code beforeColors} runs between the shadow pass and the colour pass (F3-014: it binds the scene
+     * target again, since the shadow map's frame buffer binds the window when it ends). May be null.
+     */
+    public void draw(World world, Assets assets, PerspectiveCamera camera, Lighting lighting, Color clearColor,
+            float alpha, float delta, int screenWidth, int screenHeight, Runnable beforeColors) {
+        this.camera = camera;
+        frame.advance(delta, screenWidth, screenHeight, camera.near, camera.far);
+        if (!prepare(world, assets)) {
+            drawCalls = 0;
+            drewSceneDepth = false;
+            return;
+        }
+        boolean sceneDepth = false;
+        lights.update(world, alpha, lighting, camera, clearColor, library.devMode(), scenes.environment);
+        Array<RenderableProvider> providers = scenes.getRenderableProviders();
+        providers.clear();
+        outlined.clear();
+        int stamp = libraryStamp;
+        for (int i = 0; i < activeGroups.size; i++) {
+            activeGroups.get(i).count = 0;
+        }
+        activeGroups.clear();
+        instances.beginFrame(assets.generation());
+        IntArray entities = family.entities();
+        for (int i = 0; i < entities.size; i++) {
+            int entity = entities.get(i);
+            Model model = world.get(entity, Model.class);
+            if (model.instanced && addInstance(entity, model, assets.generation(), stamp, alpha)) {
+                continue;
+            }
+            Drawn drawn = instances.update(entity, model, this);
+            if (drawn == null || !parts(entity, drawn, model, stamp) || !model.visible) {
+                continue;
+            }
+            Matrix4 m = drawn.scene.modelInstance.transform;
+            world.transforms().getInterpolatedWorldMatrix(entity, alpha, m);
+            ModelLights ml = drawn.lights;
+            scale.set(ml.localX, ml.localY, ml.localZ).mul(m);
+            ml.x = scale.x;
+            ml.y = scale.y;
+            ml.z = scale.z;
+            m.getScale(scale);
+            ml.radius = ml.localRadius * Math.max(Math.abs(scale.x), Math.max(Math.abs(scale.y), Math.abs(scale.z)));
+            lights.choose(ml.x, ml.y, ml.z, ml.radius, ml.points, ml.spots);
+            providers.add(drawn.scene);
+            sceneDepth |= drawn.readsSceneDepth;
+            Outline outline = world.get(entity, Outline.class);
+            if (outline != null && outlineWidth(entity, outline) > 0f && outlineMaterial(entity, drawn, outline)) {
+                outlined.add(drawn);
+            }
+        }
+        instances.endFrame();
+        sorter.count = 0;
+        scenes.update(delta);
+        PBRCommon.enableSeamlessCubemaps();   // what SceneManager.render() does, with the passes split
+        scenes.renderShadows();
+        if (beforeColors != null) {
+            beforeColors.run();
+        }
+        // after the shadow pass: instanced models and decals cast no shadow (F3-018)
+        if (activeGroups.size > 0) {
+            providers.add(instanced);
+        }
+        if (decals == null) {
+            decals = new DecalDraw(library, decalPool);
+        }
+        if (decals.prepare(delta, libraryStamp, assets.generation())) {
+            providers.add(decals);
+        }
+        scenes.renderColors();
+        drawOutlines(assets.generation());
+        drawCalls = sorter.count + outlineDraws;
+        drewSceneDepth = sceneDepth;
+        this.assets = null;
+    }
+
+    /**
+     * Adds an instanced entity to its group (F3-018). False when the entity is drawn on its own instead (the group
+     * draws per entity) or not at all (hidden, or the asset cannot be had: then it is skipped, true).
+     */
+    private boolean addInstance(int entity, Model model, int generation, int stamp, float alpha) {
+        if (model.asset == null) {
+            return false;   // the usual path reports it
+        }
+        ObjectMap<String, InstancedGroup> byMaterial = groups.get(model.asset);
+        if (byMaterial == null) {
+            byMaterial = new ObjectMap<>();
+            groups.put(model.asset, byMaterial);
+        }
+        String materialKey = model.material == null ? "" : model.material;
+        InstancedGroup group = byMaterial.get(materialKey);
+        if (group == null) {
+            group = new InstancedGroup(model.asset, model.material);
+            byMaterial.put(materialKey, group);
+        }
+        if (group.generation != generation) {
+            group.reset();
+            group.generation = generation;
+        }
+        if (group.template == null) {
+            Object asset = resolve(entity, model.asset);
+            if (asset == null) {
+                return true;   // release build: logged, not drawn
+            }
+            group.template = new Drawn((SceneAsset) asset);
+        }
+        if (group.checkedStamp != stamp || !Objects.equals(group.template.material, model.material)) {
+            if (!parts(entity, group.template, model, stamp)) {
+                return true;
+            }
+            group.checkedStamp = stamp;
+            group.perEntity = !instanceable(entity, group);
+        } else if (group.template.broken) {
+            return true;
+        }
+        if (group.perEntity) {
+            return false;
+        }
+        if (library.devMode()) {
+            checkInstanceLimits(entity, model);
+        }
+        if (!model.visible) {
+            return true;
+        }
+        world.transforms().getInterpolatedWorldMatrix(entity, alpha, scratch);
+        if (group.count == 0) {
+            activeGroups.add(group);
+        }
+        group.add(scratch);
+        return true;
+    }
+
+    /** Whether the group can be drawn instanced: no skinning, and every part's shader lists "instanced". */
+    private boolean instanceable(int entity, InstancedGroup group) {
+        Drawn template = group.template;
+        for (int i = 0; i < template.parts.size; i++) {
+            EmberMaterialAttribute a = template.parts.get(i);
+            a.overrides = null;
+            a.flash = null;
+            a.lights = null;   // the sun, ambient light and fog only
+            if (!a.entry.file.features().contains("instanced")) {
+                library.report("instanced-shader:" + group.asset + ":" + a.entry.id, "Model '" + group.asset
+                        + "' is instanced, but its shader '" + a.entry.id + "' does not list the feature \"instanced\";"
+                        + " drawing it one entity at a time");
+                return false;
+            }
+        }
+        com.badlogic.gdx.graphics.g3d.Model model = template.scene.modelInstance.model;
+        for (Node node : model.nodes) {
+            if (skinned(node)) {
+                library.report("instanced-skinned:" + group.asset, "Model '" + group.asset + "' is instanced, but it "
+                        + "is skinned; drawing it one entity at a time");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean skinned(Node node) {
+        for (NodePart part : node.parts) {
+            if (part.bones != null || part.invBoneBindTransforms != null) {
+                return true;
+            }
+        }
+        for (Node child : node.getChildren()) {
+            if (skinned(child)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Dev runs: says once per model asset what an instanced model ignores, when the entity sets it anyway. */
+    private void checkInstanceLimits(int entity, Model model) {
+        String ignored = world.get(entity, MaterialParams.class) != null ? "MaterialParams"
+                : world.get(entity, Outline.class) != null ? "an Outline"
+                : model.flash.a > 0f ? "Model.flash" : null;
+        if (ignored != null) {
+            String name = world.name(entity);
+            library.report("instanced-limits:" + model.asset + ":" + ignored, "Model on entity " + entity
+                    + (name == null ? "" : " ('" + name + "')") + " is instanced, which ignores its " + ignored
+                    + " (see Model.instanced)");
+        }
+    }
+
+    /** Where decals come from (F3-018); the renderer's, so they outlive the world pass's GL objects. */
+    public void setDecals(DecalPool pool) {
+        this.decalPool = Objects.requireNonNull(pool, "pool");
+        if (decals != null) {
+            decals.dispose();
+            decals = null;
+        }
+    }
+
+    /** Instanced groups drawn in the last frame (tests, debug). */
+    int instancedGroupCount() {
+        return activeGroups.size;
+    }
+
+    private void clearGroups() {
+        for (ObjectMap<String, InstancedGroup> byMaterial : groups.values()) {
+            for (InstancedGroup g : byMaterial.values()) {
+                g.dispose();
+            }
+        }
+        groups.clear();
+        activeGroups.clear();
+    }
+
+    /**
+     * Whether the last {@link #draw} drew a model whose shader reads the scene depth (F3-016); the renderer then
+     * draws the next frame into the scene target.
+     */
+    public boolean drewSceneDepth() {
+        return drewSceneDepth;
+    }
+
+    /** Where {@code sceneDepth} shaders get the scene depth from (F3-016); the supplier returns null for none. */
+    public void setSceneDepth(java.util.function.Supplier<com.badlogic.gdx.graphics.Texture> sceneDepth) {
+        frame.sceneDepth = Objects.requireNonNull(sceneDepth, "sceneDepth");
+    }
+
+    /**
+     * The outline pass (F3-015): the outlined models again with the outline shader, front faces culled, on their
+     * outline meshes (averaged normals).
+     */
+    private void drawOutlines(int generation) {
+        outlineDraws = 0;
+        if (outlined.size == 0) {
+            return;
+        }
+        if (outlineBatch == null) {
+            outlineBatch = new ModelBatch(shaders);
+        }
+        outlineBatch.begin(camera);
+        for (int i = 0; i < outlined.size; i++) {
+            Drawn drawn = outlined.get(i);
+            int start = outlineRenderables.size;
+            drawn.scene.modelInstance.getRenderables(outlineRenderables, outlinePool);
+            for (int j = start; j < outlineRenderables.size; j++) {
+                Renderable r = outlineRenderables.get(j);
+                r.meshPart.mesh = outlineMeshes.get(r.meshPart.mesh, generation);
+                r.material = drawn.outlineMaterial;
+                r.environment = scenes.environment;
+                r.shader = null;
+                outlineBatch.render(r);
+            }
+        }
+        outlineBatch.end();
+        outlineDraws = outlineRenderables.size;
+        outlinePool.freeAll(outlineRenderables);
+        outlineRenderables.clear();
+    }
+
+    /** The outline's width, checked: dev runs throw on a negative or NaN width; release builds treat it as 0. */
+    private float outlineWidth(int entity, Outline outline) {
+        if (outline.width >= 0f) {
+            return outline.width;
+        }
+        String name = world.name(entity);
+        String message = "Outline on entity " + entity + (name == null ? "" : " ('" + name + "')")
+                + ": width must be >= 0, got " + outline.width;
+        if (library.devMode()) {
+            throw new IllegalStateException(message);
+        }
+        library.report("outline:" + entity, message + " (not drawn)");
+        return 0f;
+    }
+
+    /** Sets up the drawn model's outline material and this frame's colour and width; false if it cannot be made. */
+    private boolean outlineMaterial(int entity, Drawn drawn, Outline outline) {
+        if (drawn.outlineStamp != libraryStamp) {
+            ShaderEntry entry = entry(entity, MaterialLibrary.OUTLINE_SHADER, "Outline");
+            if (entry == null) {
+                return false;
+            }
+            drawn.outline = RenderAccess.hooks().newMaterial(null, entry.file);
+            EmberMaterialAttribute a = new EmberMaterialAttribute();
+            a.entity = entity;
+            a.entry = entry;
+            a.material = drawn.outline;
+            drawn.outlineMaterial = new com.badlogic.gdx.graphics.g3d.Material(a,
+                    IntAttribute.createCullFace(GL20.GL_FRONT), new DepthTestAttribute(GL20.GL_LEQUAL, true));
+            drawn.outlineStamp = libraryStamp;
+        }
+        ParamTable table = RenderAccess.hooks().table(drawn.outline);
+        Color c = outline.color;
+        table.set("outlineColor", 4, true, c.r, c.g, c.b, 1f);
+        table.set("outlineWidth", 1, false, outline.width, 0f, 0f, 0f);
+        return true;
+    }
+
+    /** Outline meshes made (tests, debug). */
+    int outlineMeshCount() {
+        return outlineMeshes.count();
+    }
+
+    /** Sets up the frame; false when there is nothing to draw (then no GL objects are made). */
+    private boolean prepare(World world, Assets assets) {
+        if (world != this.world) {
+            instances.clear();
+            clearGroups();
+            decalPool.clear();   // decals belong to the world they were placed in (F3-018)
+            this.world = world;
+            this.family = world.family(Transform.class, Model.class);
+        }
+        if (family.size() == 0) {
+            instances.clear();   // nothing to draw: no GL work, and no GL objects until the first model
+            return false;
+        }
+        bind(world, assets);
+        library.bind(assets);
+        if (scenes == null) {
+            create();
+        }
+        int stamp = library.stamp();
+        if (stamp != libraryStamp) {
+            shaders.invalidate();   // hot reload or a new default shader: compile again from the new sources
+            libraryStamp = stamp;
+        }
+        return true;
+    }
+
+    /**
+     * Compiles the shader variants the world's models need now ({@code Materials.warmUp}). Needs a GL context and a
+     * first {@link #draw} (for the camera); does nothing otherwise.
+     */
+    void warmUp(World world) {
+        if (Gdx.gl == null || camera == null || library.assets() == null) {
+            return;
+        }
+        Assets a = library.assets();
+        if (!prepare(world, a)) {
+            return;
+        }
+        Array<Renderable> renderables = new Array<>();
+        Pool<Renderable> pool = new Pool<>() {
+            @Override
+            protected Renderable newObject() {
+                return new Renderable();
+            }
+        };
+        int before = shaders.compiledCount();
+        instances.beginFrame(a.generation());
+        IntArray entities = family.entities();
+        for (int i = 0; i < entities.size; i++) {
+            int entity = entities.get(i);
+            Model model = world.get(entity, Model.class);
+            Drawn drawn = instances.update(entity, model, this);
+            if (drawn == null || !parts(entity, drawn, model, libraryStamp)) {
+                continue;
+            }
+            drawn.scene.modelInstance.getRenderables(renderables, pool);
+        }
+        instances.endFrame();
+        for (Renderable r : renderables) {
+            r.environment = scenes.environment;
+            shaders.getShader(r);
+        }
+        pool.freeAll(renderables);
+        LOG.info("Warmed up " + (shaders.compiledCount() - before) + " shader variants (" + shaders.variantCount()
+                + " compiled)");
+        this.assets = null;
+    }
+
+    /**
+     * Resolves the parts' shaders and materials when needed and sets this frame's overrides. False when the entity
+     * cannot be drawn (release builds, after logging).
+     */
+    boolean parts(int entity, Drawn drawn, Model model, int stamp) {
+        if (drawn.stamp != stamp || !Objects.equals(drawn.material, model.material)) {
+            if (drawn.stamp != Integer.MIN_VALUE) {
+                drawn.scene = new Scene(drawn.asset.scene);   // fresh copies of the glTF materials
+            }
+            drawn.stamp = stamp;
+            drawn.material = model.material;
+            drawn.parts.clear();
+            drawn.partMaterials.clear();
+            drawn.readsSceneDepth = false;
+            drawn.broken = !resolve(entity, drawn, model);
+        }
+        if (drawn.broken) {
+            return false;
+        }
+        MaterialParams overrides = world.get(entity, MaterialParams.class);
+        for (int i = 0; i < drawn.parts.size; i++) {
+            EmberMaterialAttribute a = drawn.parts.get(i);
+            a.overrides = overrides;
+            a.flash = model.flash;
+            if (a.material != null && RenderAccess.hooks().stateVersion(a.material) != a.stateVersion) {
+                applyState(drawn.partMaterials.get(i), a);
+            }
+        }
+        return true;
+    }
+
+    /** Chooses each part's material and shader (see {@link Model}); false if one is missing in a release build. */
+    private boolean resolve(int entity, Drawn drawn, Model model) {
+        Material forAll = null;
+        ShaderEntry forAllEntry = null;
+        if (model.material != null) {
+            forAll = material(entity, model.material);
+            forAllEntry = forAll == null ? null : entry(entity, forAll.shader(), model.material);
+            if (forAllEntry == null) {
+                return false;
+            }
+        }
+        ObjectMap<String, String> extras = library.extrasMaterials(drawn.asset, WorldPass::readExtras);
+        nodes.clear();
+        nodes.addAll(drawn.scene.modelInstance.nodes);
+        while (nodes.size > 0) {
+            Node node = nodes.pop();
+            for (Node child : node.getChildren()) {
+                nodes.add(child);
+            }
+            for (NodePart part : node.parts) {
+                com.badlogic.gdx.graphics.g3d.Material m = part.material;
+                if (m == null || m.has(EmberMaterialAttribute.TYPE)) {
+                    continue;   // a material shared by several parts is resolved once
+                }
+                Material material = forAll;
+                ShaderEntry entry = forAllEntry;
+                if (material == null) {
+                    String named = m.id == null ? null : extras.get(m.id);
+                    if (named == null && m.id != null && library.hasMaterialAsset("material." + m.id)) {
+                        named = "material." + m.id;
+                    }
+                    if (named != null) {
+                        material = material(entity, named);
+                        entry = material == null ? null : entry(entity, material.shader(), named);
+                        if (entry == null) {
+                            return false;
+                        }
+                    }
+                }
+                if (entry == null) {
+                    entry = entry(entity, library.defaultShader(), "EngineConfig.defaultShader");
+                    if (entry == null) {
+                        return false;
+                    }
+                }
+                EmberMaterialAttribute a = new EmberMaterialAttribute();
+                a.entity = entity;
+                a.entry = entry;
+                a.material = material;
+                a.lights = drawn.lights;
+                m.set(a);
+                drawn.parts.add(a);
+                drawn.partMaterials.add(m);
+                if (material != null) {
+                    applyState(m, a);
+                }
+                if (entry.file.readsSceneDepth()) {
+                    drawn.readsSceneDepth = true;
+                    if (library.devMode() && (material == null || material.blend() == Material.Blend.OPAQUE)) {
+                        String what = material == null ? "The default shader '" + entry.file.id() + "'"
+                                : "Material " + (material.id() == null ? "(made in code)" : "'" + material.id() + "'")
+                                        + " uses shader '" + entry.file.id() + "', which";
+                        library.report("scene-depth-opaque:" + entry.file.id() + ":" + material,
+                                what + " reads the scene depth: make it transparent (blend alpha, depthWrite false),"
+                                        + " or it sees only part of the scene");
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /** The material's render state as libGDX attributes on the part's material. */
+    private static void applyState(com.badlogic.gdx.graphics.g3d.Material m, EmberMaterialAttribute a) {
+        Material material = a.material;
+        switch (material.blend()) {
+            case OPAQUE -> m.remove(BlendingAttribute.Type);
+            case ALPHA -> m.set(new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA, 1f));
+            case ADDITIVE -> m.set(new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE, 1f));
+            case MULTIPLY -> m.set(new BlendingAttribute(GL20.GL_DST_COLOR, GL20.GL_ZERO, 1f));
+        }
+        int cull = switch (material.cull()) {
+            case BACK -> GL20.GL_BACK;
+            case FRONT -> GL20.GL_FRONT;
+            case NONE -> 0;
+        };
+        m.set(IntAttribute.createCullFace(cull));
+        m.set(new DepthTestAttribute(material.depthTest() ? GL20.GL_LEQUAL : 0, material.depthWrite()));
+        a.queue = material.queue();
+        a.stateVersion = RenderAccess.hooks().stateVersion(material);
+    }
+
+    private Material material(int entity, String materialId) {
+        try {
+            return library.get(materialId);
+        } catch (RuntimeException e) {
+            fail(entity, "material:" + materialId, "uses material '" + materialId + "': " + e.getMessage(), e);
+            return null;
+        }
+    }
+
+    private ShaderEntry entry(int entity, String shaderId, String from) {
+        try {
+            return library.entry(shaderId);
+        } catch (RuntimeException e) {
+            fail(entity, "shader:" + shaderId, "uses shader '" + shaderId + "' (from " + from + "): " + e.getMessage(),
+                    e);
+            return null;
+        }
+    }
+
+    /** {@code extras.ember.material} of the asset's glTF materials, by glTF material name. */
+    private static ObjectMap<String, String> readExtras(Object asset) {
+        ObjectMap<String, String> map = new ObjectMap<>();
+        GLTF data = ((SceneAsset) asset).data;
+        if (data == null || data.materials == null) {
+            return map;
+        }
+        for (GLTFMaterial m : data.materials) {
+            if (m.name == null || m.extras == null || m.extras.value == null) {
+                continue;
+            }
+            JsonValue ember = m.extras.value.get("ember");
+            if (ember != null && ember.isObject()) {
+                String id = ember.getString("material", null);
+                if (id != null) {
+                    map.put(m.name, id);
+                }
+            }
+        }
+        return map;
+    }
+
+    /** Sets the world and assets that {@link #resolve} reports against; tests call it directly. */
+    void bind(World world, Assets assets) {
+        this.world = world;
+        this.assets = assets;
+        library.bind(assets);
+    }
+
+    /** Draw calls of the last {@link #draw}. */
+    public int drawCalls() {
+        return drawCalls;
+    }
+
+    /** Live model instances (dev tools, tests). */
+    public int instanceCount() {
+        return instances.size();
+    }
+
+    /** Compiled shader variants alive now (dev tools, tests). */
+    public int shaderVariants() {
+        return shaders == null ? 0 : shaders.variantCount();
+    }
+
+    @Override
+    public Object resolve(int entity, String assetId) {
+        if (assetId == null) {
+            return fail(entity, "", "has no asset ID", null);
+        }
+        if (library.devMode()) {
+            try {
+                return assets.get(assetId, SceneAsset.class);
+            } catch (RuntimeException e) {
+                return fail(entity, assetId, "names '" + assetId + "': " + e.getMessage(), e);
+            }
+        }
+        if (!assets.contains(assetId) || !assets.isLoaded(assetId)) {
+            String why = assets.contains(assetId) ? "not loaded (its group is not loaded)" : "not in the manifest";
+            return fail(entity, assetId, "names '" + assetId + "', which is " + why, null);
+        }
+        try {
+            return assets.get(assetId, SceneAsset.class);
+        } catch (RuntimeException e) {
+            return fail(entity, assetId, "names '" + assetId + "': " + e.getMessage(), e);
+        }
+    }
+
+    private Object fail(int entity, String key, String problem, RuntimeException cause) {
+        String name = world.name(entity);
+        String message = "Model on entity " + entity + (name == null ? "" : " ('" + name + "')") + " " + problem;
+        if (library.devMode()) {
+            throw new IllegalStateException(message, cause);
+        }
+        if (reported.add(key)) {
+            LOG.error(message + "; the entity is not drawn");
+        }
+        return null;
+    }
+
+    private void create() {
+        PBRShaderConfig config = PBRShaderProvider.createDefaultConfig();
+        config.glslVersion = Glsl.versionPrefix();
+        SceneLights.Slots slots = lights.slots();
+        config.numDirectionalLights = slots.directional;
+        config.numPointLights = slots.point;
+        config.numSpotLights = slots.spot;
+        sorter = new Sorter();
+        shaders = new EmberShaderProvider(config, library, frame);
+        scenes = new SceneManager(shaders, PBRShaderProvider.createDefaultDepth(config.numBones), sorter);
+        scenes.setCamera(camera);
+    }
+
+    @Override
+    public void dispose() {
+        instances.clear();
+        clearGroups();
+        if (decals != null) {
+            decals.dispose();
+            decals = null;
+        }
+        if (scenes != null) {
+            scenes.environment.clear();   // the shadow light is the lights' to dispose
+        }
+        lights.dispose();
+        outlineMeshes.dispose();
+        if (outlineBatch != null) {
+            outlineBatch.dispose();
+            outlineBatch = null;
+        }
+        if (scenes != null) {
+            scenes.dispose();   // disposes the shader providers too
+            scenes = null;
+            shaders = null;
+        }
+        world = null;
+        family = null;
+    }
+}

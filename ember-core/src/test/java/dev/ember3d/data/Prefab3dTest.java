@@ -10,6 +10,7 @@ import dev.ember3d.data.TestComponents.Kitchen;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.internal.DefaultEventBus;
+import dev.ember3d.render.Model;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -96,6 +97,23 @@ class Prefab3dTest {
         assertThat(zero.problems()).containsExactly(
                 "override \"turn\": Kitchen.turn: a rotation must not be the zero quaternion");
         assertThat(world.entityCount()).isZero();
+    }
+
+    @Test
+    void aPrefabCanShowAModel() {
+        assets.put("crate", """
+                { "version": 1, "components": { "Model": { "asset": "model.crate" } } }
+                """);
+        assets.put("hidden", """
+                { "version": 1, "components": { "Model": { "asset": "model.crate", "visible": false } } }
+                """);
+
+        Model shown = world.get(prefabs.spawn(world, "crate", 0f, 0f, 0f), Model.class);
+        Model hidden = world.get(prefabs.spawn(world, "hidden", 0f, 0f, 0f), Model.class);
+
+        assertThat(shown.asset).isEqualTo("model.crate");
+        assertThat(shown.visible).isTrue();
+        assertThat(hidden.visible).isFalse();
     }
 
     @Test

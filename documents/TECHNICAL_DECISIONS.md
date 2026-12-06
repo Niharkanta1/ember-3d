@@ -12,7 +12,8 @@
 | D3-007 | Module structure; kits split by feature, not by genre | Accepted (developer, 2026-11-30) | `adr/ADR3-007-MODULES.md` |
 | D3-008 | Grid navigation and flow fields first; navmeshes through recast4j from Phase 6 | Accepted (developer, 2026-11-30) | `adr/ADR3-008-NAVIGATION.md` |
 | D3-009 | The first game (an original top-down roguelike shooter) drives the roadmap | Accepted (developer, 2026-11-30) | `adr/ADR3-009-FIRST-GAME.md` |
-| D3-010 | Cartoon shading and inverted-hull outlines | Accepted (developer, 2026-11-30) | `adr/ADR3-010-TOON-RENDERING.md` |
+| D3-010 | Cartoon shading and inverted-hull outlines | Accepted (developer, 2026-11-30); amended by ADR3-011 (accepted 2026-12-04) | `adr/ADR3-010-TOON-RENDERING.md` |
+| D3-011 | A shader and material system for any game shader (shader assets, chunks, materials, frame graph, post effects, effects library) | Accepted (developer, 2026-12-04) | `adr/ADR3-011-SHADER-SYSTEM.md` |
 
 ## Dependency register
 Only these may appear in `gradle/libs.versions.toml`. Anything else needs an ADR and the developer's approval.
@@ -26,7 +27,7 @@ Only these may appear in `gradle/libs.versions.toml`. Anything else needs an ADR
 | blade-ink | `kit-gameplay` (`kit.dialogue`) | Ink dialogue | carried over in the plan (Phase 7) |
 | gdx-ai | `kit-gameplay` (`kit.ai`) | state machines, steering | carried over in the plan, if a feature needs it |
 | Construo, Android Gradle plugin, desugaring | launchers | packaging, Android | Android Gradle plugin and desugaring in use (I3-050); Construo with the first demo packaged for players (Phase 2; F3-009) |
-| **gdx-gltf** | `ember-core` (`ember.render`) | glTF, PBR, cartoon shading hooks, IBL, shadows, skeletal animation | ADR accepted, not downloaded yet (ADR3-001; version fixed by spike S3-01, which may run alongside Phase 0) |
+| gdx-gltf 2.3.0, from JitPack (`com.github.mgsx-dev.gdx-gltf:gltf`) through an exclusive repository filter in `settings.gradle` | `ember-core` (`ember.render`); `demos/spike-s3-01` | glTF, PBR, shadows, skeletal animation; its GLSL is vendored as chunks (ADR3-011) | accepted (S3-01 finding, developer 2026-12-04); in the build since S3-01, in `ember-core` since I3-100 (2026-12-04) |
 | **gdx-bullet** (libGDX extension) | `ember-bullet` | physics | ADR accepted, not downloaded yet (ADR3-005; Phase 5, spike S3-02) |
 | **recast4j** | `ember-nav` | navigation meshes | ADR accepted, not downloaded yet (ADR3-008; Phase 6, licence and spike S3-04) |
 

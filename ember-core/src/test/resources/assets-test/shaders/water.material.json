@@ -1,0 +1,3 @@
+{ "version": 1, "shader": "shader.water",
+  "params": { "waveSpeed": 0.8, "deep": "#000080" },
+  "blend": "alpha", "cull": "none", "depthWrite": false, "queue": 2 }

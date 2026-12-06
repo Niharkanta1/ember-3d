@@ -1,0 +1,1 @@
+{ "version": 1, "shader": "ember.rim", "params": { "rimColor": "#ffd27a", "rimStrength": 2, "toon": 1 } }

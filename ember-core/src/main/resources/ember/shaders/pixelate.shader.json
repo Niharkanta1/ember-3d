@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "vertex": "ember/post.vert",
+  "fragment": "ember/pixelate.frag",
+  "features": [
+    "post"
+  ],
+  "params": {
+    "pixelSize": {
+      "type": "float",
+      "default": 4
+    },
+    "colorLevels": {
+      "type": "float",
+      "default": 0
+    },
+    "palette": {
+      "type": "texture",
+      "default": null
+    },
+    "paletteSize": {
+      "type": "float",
+      "default": 0
+    }
+  },
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ]
+}

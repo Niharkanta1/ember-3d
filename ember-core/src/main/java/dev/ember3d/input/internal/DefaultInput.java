@@ -48,6 +48,7 @@ public final class DefaultInput implements Input {
     private final Time time;
     private final EventBus events;
     private final GdxInputSource source = new GdxInputSource();
+    private float frameScrolled;
     private final TouchTracker touch = new TouchTracker();
     private final TouchControls controls = new TouchControls();
     private int stickAxis = -1;
@@ -432,6 +433,8 @@ public final class DefaultInput implements Input {
             apply(code, down, keyboardCaptured, pointerCaptured);
         }
         recorded.clear();
+        float wheel = source.takeScrolled();
+        frameScrolled = pointerCaptured ? 0f : wheel;
         pollGamepad();
         if (controls.autoHidden() && hasTouchDown(source.touches())) {
             controls.setAutoHidden(false);   // a touch brings them back; the touch itself acts normally
@@ -567,6 +570,11 @@ public final class DefaultInput implements Input {
         int p = pointer(pointer);
         ray(touch.x(p), touch.y(p), planeRay, "pointerOnPlane");
         return intersectHorizontalPlane(planeRay, planeY, out);
+    }
+
+    @Override
+    public float scrolled() {
+        return frameScrolled;
     }
 
     @Override

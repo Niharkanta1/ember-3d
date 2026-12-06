@@ -109,6 +109,12 @@ public interface Input {
      */
     Vector2 dragDelta(Vector2 out);
 
+    /**
+     * Mouse-wheel steps this frame (F3-019): positive towards the user (libGDX's {@code amountY}), summed over the
+     * frame; 0 on touch screens and while the UI captures the pointer.
+     */
+    float scrolled();
+
     /** True while the on-screen controls (F-022, I-122) are configured and shown. */
     boolean touchControlsActive();
 

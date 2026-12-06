@@ -1,0 +1,184 @@
+package dev.ember3d.render.internal;
+
+import com.badlogic.gdx.graphics.Camera;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g3d.Attributes;
+import com.badlogic.gdx.graphics.g3d.Renderable;
+import com.badlogic.gdx.graphics.g3d.utils.RenderContext;
+import dev.ember3d.assets.internal.ShaderFiles.Param;
+import dev.ember3d.assets.internal.ShaderFiles.ParamType;
+import dev.ember3d.render.MaterialParams;
+import java.util.List;
+import net.mgsx.gltf.scene3d.shaders.PBRShader;
+import net.mgsx.gltf.scene3d.shaders.PBRShaderConfig;
+
+/**
+ * One compiled variant of an Ember3D shader (F3-011). gdx-gltf's {@link PBRShader} sets the standard uniforms
+ * (matrices, bones, lights, shadow map, fog, glTF material values); this class adds the built-ins ({@code u_time},
+ * {@code u_deltaTime}, {@code u_screenSize}, {@code u_cameraNearFar}), the model's flash and the scene depth
+ * (F3-016), and the shader's parameters, from the entity's overrides, else the material, else the shader's defaults.
+ * Setting parameters does not allocate.
+ */
+final class EmberShader extends PBRShader {
+
+    /** The entry renderables name; a fallback variant draws them with another entry's program. */
+    final ShaderEntry key;
+    /** The entry whose GLSL this program was compiled from. */
+    final ShaderEntry source;
+    private final EmberShaderProvider provider;
+    /** Compiled for instanced draws (F3-018); a variant draws only meshes of its own kind. */
+    private final boolean instanced;
+    private final List<Param> params;
+    private int[] paramLocations;
+    private int uTime;
+    private int uDeltaTime;
+    private int uScreenSize;
+    private int uCameraNearFar;
+    private int uModelFlash;
+    private int uSceneDepth;
+
+    EmberShader(Renderable renderable, PBRShaderConfig config, String prefix, ShaderEntry key, ShaderEntry source,
+            EmberShaderProvider provider) {
+        super(renderable, config, prefix);
+        this.key = key;
+        this.source = source;
+        this.provider = provider;
+        this.params = source.file.params();
+        this.instanced = EmberShaderProvider.instanced(renderable);
+    }
+
+    @Override
+    public void init() {
+        super.init();
+        uTime = program.fetchUniformLocation("u_time", false);
+        uDeltaTime = program.fetchUniformLocation("u_deltaTime", false);
+        uScreenSize = program.fetchUniformLocation("u_screenSize", false);
+        uCameraNearFar = program.fetchUniformLocation("u_cameraNearFar", false);
+        uModelFlash = program.fetchUniformLocation("u_modelFlash", false);
+        uSceneDepth = program.fetchUniformLocation("u_sceneDepth", false);
+        paramLocations = new int[params.size()];
+        for (int i = 0; i < paramLocations.length; i++) {
+            paramLocations[i] = program.fetchUniformLocation("u_" + params.get(i).name(), false);
+        }
+    }
+
+    @Override
+    public boolean canRender(Renderable renderable) {
+        EmberMaterialAttribute a = (EmberMaterialAttribute) renderable.material.get(EmberMaterialAttribute.TYPE);
+        return a != null && a.entry == key && instanced == EmberShaderProvider.instanced(renderable)
+                && super.canRender(renderable);
+    }
+
+    @Override
+    public void begin(Camera camera, RenderContext context) {
+        super.begin(camera, context);
+        FrameUniforms f = provider.frame;
+        if (uTime >= 0) {
+            program.setUniformf(uTime, f.time);
+        }
+        if (uDeltaTime >= 0) {
+            program.setUniformf(uDeltaTime, f.delta);
+        }
+        if (uScreenSize >= 0) {
+            program.setUniformf(uScreenSize, f.screenWidth, f.screenHeight);
+        }
+        if (uCameraNearFar >= 0) {
+            program.setUniformf(uCameraNearFar, f.near, f.far);
+        }
+    }
+
+    @Override
+    public void render(Renderable renderable, Attributes combinedAttributes) {
+        EmberMaterialAttribute a = (EmberMaterialAttribute) renderable.material.get(EmberMaterialAttribute.TYPE);
+        if (a != null && !params.isEmpty()) {
+            setParams(a);
+        }
+        if (uModelFlash >= 0) {
+            com.badlogic.gdx.graphics.Color f = a == null ? null : a.flash;
+            if (f == null) {
+                program.setUniformf(uModelFlash, 0f, 0f, 0f, 0f);
+            } else {
+                program.setUniformf(uModelFlash, f.r, f.g, f.b, Math.max(0f, Math.min(1f, f.a)));
+            }
+        }
+        if (uSceneDepth >= 0) {
+            // bound per draw: the texture binder may hand the unit to another texture between draws
+            Texture depth = provider.frame.sceneDepth.get();
+            program.setUniformi(uSceneDepth, context.textureBinder.bind(depth != null ? depth : provider.white()));
+        }
+        super.render(renderable, combinedAttributes);
+    }
+
+    private void setParams(EmberMaterialAttribute a) {
+        ParamTable overrides = a.overrides == null ? null : RenderAccess.hooks().table(a.overrides);
+        ParamTable material = a.material == null ? null : RenderAccess.hooks().table(a.material);
+        for (int i = 0; i < params.size(); i++) {
+            int location = paramLocations[i];
+            if (location < 0) {
+                continue;   // declared but unused: the driver removed it
+            }
+            Param p = params.get(i);
+            ParamTable table = null;
+            int slot = -1;
+            if (overrides != null) {
+                slot = overrides.find(p.name());
+                if (slot >= 0) {
+                    if (overrides.fits(slot, p.type())) {
+                        table = overrides;
+                    } else {
+                        misuse(a, p);
+                    }
+                }
+            }
+            if (table == null && material != null) {
+                slot = material.find(p.name());
+                if (slot >= 0) {
+                    table = material;
+                }
+            }
+            if (p.type() == ParamType.TEXTURE) {
+                String id = table != null ? table.texture(slot) : p.texture();
+                Texture texture = id == null ? null : provider.library.texture(id);
+                program.setUniformi(location, context.textureBinder.bind(texture != null ? texture : provider.white()));
+                continue;
+            }
+            float x;
+            float y;
+            float z;
+            float w;
+            if (table != null) {
+                x = table.value(slot, 0);
+                y = table.value(slot, 1);
+                z = table.value(slot, 2);
+                w = table.value(slot, 3);
+                if (p.type() == ParamType.COLOR && table.count(slot) == 3) {
+                    w = 1f;
+                }
+            } else {
+                float[] v = p.value();
+                x = v[0];
+                y = v[1];
+                z = v[2];
+                w = v[3];
+            }
+            switch (p.type()) {
+                case FLOAT -> program.setUniformf(location, x);
+                case VEC2 -> program.setUniformf(location, x, y);
+                case VEC3 -> program.setUniformf(location, x, y, z);
+                case VEC4, COLOR -> program.setUniformf(location, x, y, z, w);
+                case INT, BOOL -> program.setUniformi(location, Math.round(x));
+                case TEXTURE -> { }
+            }
+        }
+    }
+
+    private void misuse(EmberMaterialAttribute a, Param p) {
+        String message = MaterialParams.class.getSimpleName() + " on entity " + a.entity + ": parameter '" + p.name()
+                + "' of shader '" + source.file.id() + "' is a " + p.type().fileName() + "; "
+                + ParamTable.howToSet(p.type());
+        if (provider.library.devMode()) {
+            throw new IllegalStateException(message);
+        }
+        provider.library.report("params:" + source.file.id() + ":" + p.name(), message + " (ignored)");
+    }
+}

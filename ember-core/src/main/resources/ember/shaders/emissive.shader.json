@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "ember/emissive.frag",
+  "features": [
+    "lit",
+    "instanced",
+    "skinned",
+    "shadowed",
+    "fog"
+  ],
+  "params": {
+    "emission": {
+      "type": "color",
+      "default": "#ffffff"
+    },
+    "emissionStrength": {
+      "type": "float",
+      "default": 1
+    },
+    "emissionTexture": {
+      "type": "texture",
+      "default": null
+    },
+    "toon": {
+      "type": "float",
+      "default": 0
+    }
+  },
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ],
+  "fallback": "ember.unlit"
+}

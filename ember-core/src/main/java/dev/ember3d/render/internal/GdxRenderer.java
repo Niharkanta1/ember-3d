@@ -8,7 +8,12 @@ import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Disposable;
+import dev.ember3d.assets.Assets;
 import dev.ember3d.core.Log;
+import dev.ember3d.ecs.World;
+import dev.ember3d.render.Lighting;
+import dev.ember3d.render.Materials;
+import dev.ember3d.render.PostEffects;
 import dev.ember3d.render.QualityTier;
 import dev.ember3d.render.Renderer;
 import java.util.Objects;
@@ -16,7 +21,7 @@ import java.util.Objects;
 /**
  * The Phase 0 renderer (F3-004): updates the world camera, sets the viewport and clears colour and depth every frame.
  * It also owns the screen-space batch that the UI, transitions, touch controls and the debug panel draw with. Phase 1
- * draws the world between {@link #beginFrame()} and {@link #endFrame()}.
+ * draws the world between {@link #beginFrame()} and {@link #endFrame(float)}.
  */
 public final class GdxRenderer implements Renderer, Disposable {
 
@@ -28,11 +33,19 @@ public final class GdxRenderer implements Renderer, Disposable {
     public static final float FAR = 1000f;
 
     private static final Log LOG = Log.get("render");
+    /** Lets {@code sceneDepth} shaders read the depth buffer without a copy (F3-016); most phone GPUs have it. */
+    static final String DEPTH_FETCH = "GL_ARM_shader_framebuffer_fetch_depth_stencil";
 
     private final QualityTier tier;
     private final Color clearColor;
+    private final Lighting lighting = new Lighting();
     private final PerspectiveCamera camera;
     private final Batch batch;
+    private final MaterialLibrary materials;
+    private final PostChain post;
+    private final Runnable rebindScene;
+    private WorldPass worldPass;
+    private final DecalPool decals = new DecalPool();
     private int screenWidth = 1;
     private int screenHeight = 1;
     private int insetLeft;
@@ -48,6 +61,9 @@ public final class GdxRenderer implements Renderer, Disposable {
         this.tier = Objects.requireNonNull(tier, "tier");
         this.clearColor = new Color(Objects.requireNonNull(background, "background"));
         this.batch = Objects.requireNonNull(batch, "batch");
+        this.materials = new MaterialLibrary(tier, false);
+        this.post = new PostChain(materials);
+        this.rebindScene = post::rebind;
         this.camera = new PerspectiveCamera(FIELD_OF_VIEW, 1f, 1f);
         camera.near = NEAR;
         camera.far = FAR;
@@ -67,6 +83,9 @@ public final class GdxRenderer implements Renderer, Disposable {
         }
         checkOpenGl();
         GdxRenderer renderer = new GdxRenderer(tier, background, new SpriteBatch());
+        renderer.materials.setDepthFetch(Gdx.graphics.supportsExtension(DEPTH_FETCH));
+        LOG.info("Scene depth for materials: " + (renderer.materials.depthFetch() ? "read in place (" + DEPTH_FETCH
+                + ")" : "copied before transparent draws"));
         renderer.resize(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         return renderer;
     }
@@ -98,9 +117,17 @@ public final class GdxRenderer implements Renderer, Disposable {
         camera.update();
     }
 
-    /** Start of {@code RENDER}: updates the camera, sets the viewport and clears colour and depth. */
+    /**
+     * Start of {@code RENDER}: updates the camera, then clears colour and depth of the window, or of the scene target
+     * when a post effect is enabled (F3-014) or the last frame drew a model that reads the scene depth and the GPU
+     * cannot read the depth buffer in the shader (F3-016).
+     */
     public void beginFrame() {
         camera.update();
+        boolean sceneDepth = worldPass != null && worldPass.drewSceneDepth() && !materials.depthFetch();
+        if (post.begin(screenWidth, screenHeight, clearColor, sceneDepth)) {
+            return;
+        }
         GL20 gl = Gdx.gl;
         gl.glViewport(0, 0, screenWidth, screenHeight);
         gl.glClearColor(clearColor.r, clearColor.g, clearColor.b, clearColor.a);
@@ -108,8 +135,58 @@ public final class GdxRenderer implements Renderer, Disposable {
         gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
     }
 
-    /** End of the world pass: restores the whole-window viewport for the UI and overlays. */
-    public void endFrame() {
+    /**
+     * The world pass (F3-010): draws the models of {@code world}, the current scene's, with the world camera.
+     * {@code alpha} blends transforms between fixed steps; {@code devMode} makes misuse throw.
+     */
+    public void drawWorld(World world, Assets assets, float alpha, float delta, boolean devMode) {
+        materials.setDevMode(devMode);
+        if (worldPass == null) {
+            worldPass = new WorldPass(materials);
+            worldPass.setSceneDepth(post::sceneDepth);
+            worldPass.setDecals(decals);
+        }
+        // the scene target's size: smaller than the window while ember.pixelate is on
+        worldPass.draw(world, assets, camera, lighting, clearColor, alpha, delta, post.sceneWidth(),
+                post.sceneHeight(), rebindScene);
+    }
+
+    /**
+     * Sets what materials come from (F3-011): the game's assets, its default shader ({@code EngineConfig
+     * .defaultShader}) and dev mode. The engine calls it at boot.
+     */
+    public void configureMaterials(Assets assets, String defaultShader, boolean devMode) {
+        materials.setDevMode(devMode);
+        materials.setDefaultShader(defaultShader);
+        materials.bind(assets);
+    }
+
+    @Override
+    public Materials materials() {
+        return materials;
+    }
+
+    @Override
+    public Lighting lighting() {
+        return lighting;
+    }
+
+    @Override
+    public dev.ember3d.render.Decals decals() {
+        return decals;
+    }
+
+    @Override
+    public PostEffects postEffects() {
+        return post;
+    }
+
+    /**
+     * End of the world pass: runs the post effect chain into the window (F3-014), then restores the whole-window
+     * viewport for the UI and overlays. {@code delta} feeds the effects' {@code u_time}.
+     */
+    public void endFrame(float delta) {
+        post.finish(delta, camera.near, camera.far, screenWidth, screenHeight);
         Gdx.gl.glViewport(0, 0, screenWidth, screenHeight);
     }
 
@@ -164,11 +241,16 @@ public final class GdxRenderer implements Renderer, Disposable {
 
     @Override
     public int renderCallsLastFrame() {
-        return 0;   // Phase 0 draws nothing in the world pass
+        return worldPass == null ? 0 : worldPass.drawCalls();
     }
 
     @Override
     public void dispose() {
+        if (worldPass != null) {
+            worldPass.dispose();
+            worldPass = null;
+        }
+        post.dispose();
         batch.dispose();
     }
 }

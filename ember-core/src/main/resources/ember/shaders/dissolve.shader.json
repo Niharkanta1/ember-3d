@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "vertex": "ember/dissolve.vert",
+  "fragment": "ember/dissolve.frag",
+  "features": [
+    "lit",
+    "instanced",
+    "skinned",
+    "shadowed",
+    "fog"
+  ],
+  "params": {
+    "amount": {
+      "type": "float",
+      "default": 0
+    },
+    "edgeColor": {
+      "type": "color",
+      "default": "#ff8a2a"
+    },
+    "edgeWidth": {
+      "type": "float",
+      "default": 0.06
+    },
+    "edgeStrength": {
+      "type": "float",
+      "default": 3
+    },
+    "noiseScale": {
+      "type": "float",
+      "default": 3
+    },
+    "toon": {
+      "type": "float",
+      "default": 0
+    }
+  },
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ],
+  "fallback": "ember.unlit"
+}

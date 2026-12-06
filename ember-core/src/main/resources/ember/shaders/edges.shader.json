@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "vertex": "ember/post.vert",
+  "fragment": "ember/edges.frag",
+  "features": [
+    "post"
+  ],
+  "params": {
+    "color": {
+      "type": "color",
+      "default": "#1a1420"
+    },
+    "width": {
+      "type": "float",
+      "default": 1.5
+    },
+    "depthThreshold": {
+      "type": "float",
+      "default": 0.08
+    },
+    "creaseThreshold": {
+      "type": "float",
+      "default": 0.25
+    },
+    "fadeStart": {
+      "type": "float",
+      "default": 30
+    },
+    "fadeEnd": {
+      "type": "float",
+      "default": 70
+    }
+  },
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ]
+}

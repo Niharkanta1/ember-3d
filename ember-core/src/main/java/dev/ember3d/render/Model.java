@@ -1,0 +1,63 @@
+package dev.ember3d.render;
+
+import com.badlogic.gdx.graphics.Color;
+import dev.ember3d.core.PublicApi;
+
+/**
+ * Shows a glTF model, a manifest asset of type {@code "model"}, at the entity's {@code Transform} (F3-010). Plain
+ * data: the engine's world pass draws every entity that has both a {@code Transform} and a {@code Model}, at its world
+ * matrix blended between fixed steps.
+ *
+ * <pre>{@code
+ * int crate = world.create();
+ * world.add(crate, new Transform());
+ * world.add(crate, new Model("model.crate"));
+ * }</pre>
+ *
+ * <p>The model's asset group must be loaded when the entity is drawn. In dev runs a wrong ID fails on the first frame
+ * that draws it, naming the entity; release builds log it once and skip the entity. Registered with the engine's
+ * component registry, so prefabs can use it: {@code "Model": { "asset": "model.crate" }}.
+ *
+ * <p>Each part of the model is drawn with a material (F3-011): {@link #material} if set, else the one its glTF
+ * material names in {@code extras} ({@code {"ember": {"material": "material.crate"}}}), else a manifest material
+ * named {@code material.<glTF material name>}, else the glTF material's own values with the game's default shader
+ * ({@code EngineConfig.defaultShader}).
+ */
+@PublicApi
+public final class Model {
+
+    /** The manifest ID of a {@code "model"} asset. Changing it swaps the model on the next frame. */
+    public String asset;
+    /**
+     * Optional: the manifest ID of a {@code "material"} asset used for every part of the model, instead of the
+     * materials its glTF file chooses. Changing it takes effect on the next frame.
+     */
+    public String material;
+    /** Whether the model is drawn. Hidden models keep their instance, so showing them again is cheap. */
+    public boolean visible = true;
+    /**
+     * A colour the model is mixed towards after lighting, for hit flashes (F3-016): alpha is the strength, from 0 (off,
+     * the default) to 1 (only the flash colour). Every shader that writes its colour through {@code ember_writeColor}
+     * shows it, the built-in ones included; outlines do not. {@code kit.common.HitFlashSystem} sets it from
+     * {@code HitFlash}. Read every frame; changing it does not allocate.
+     */
+    public final Color flash = new Color(1f, 1f, 1f, 0f);
+    /**
+     * Draws this model together with every other instanced model of the same {@link #asset} and {@link #material}, in
+     * one instanced draw per model part (F3-018): for many identical objects such as projectiles. Instanced models do
+     * not get their entity's {@code MaterialParams} or {@link #flash}, an {@code Outline}, their own point and spot
+     * lights (they get the sun, ambient light and fog), or cast shadows (they receive them); dev runs log once when
+     * one is set anyway. A skinned model, or a material whose shader does not list the feature {@code "instanced"},
+     * is drawn one entity at a time. Changing it takes effect on the next frame.
+     */
+    public boolean instanced;
+
+    /** A model with no asset yet; for the component registry and prefabs. */
+    public Model() {
+    }
+
+    /** A visible model showing the asset with this manifest ID. */
+    public Model(String asset) {
+        this.asset = asset;
+    }
+}

@@ -1,0 +1,40 @@
+package @PACKAGE@;
+
+import com.badlogic.gdx.Application;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.PerspectiveCamera;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import dev.ember3d.app.EngineContext;
+import dev.ember3d.app.Scene;
+import dev.ember3d.input.Input;
+import dev.ember3d.ui.Ui;
+
+/** The first scene: the clear colour seen from above the origin, and a hint. Escape (Back on Android) quits. */
+final class MainScene extends Scene {
+
+    private Input input;
+
+    @Override
+    protected void enter(EngineContext context) {
+        input = context.input();
+
+        PerspectiveCamera camera = context.renderer().camera();
+        camera.position.set(0f, 6f, 12f);
+        camera.up.set(Vector3.Y);
+        camera.lookAt(0f, 0f, 0f);
+
+        Ui ui = ui();
+        ui.root().bottom();
+        boolean android = Gdx.app.getType() == Application.ApplicationType.Android;
+        String hint = "@TITLE@ - " + (android ? "Back" : "Esc") + " to quit";
+        ui.root().add(new Label(hint, ui.skin())).padBottom(8f);
+    }
+
+    @Override
+    protected void update(float delta) {
+        if (input.justPressed("quit")) {
+            Gdx.app.exit();
+        }
+    }
+}

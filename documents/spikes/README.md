@@ -1,3 +1,7 @@
 # Spike reports
 
 One report per spike (`S3-xx`), from `../templates/SPIKE_TEMPLATE.md`. The planned spikes are listed in `../IMPLEMENTATION_PLAN.md`.
+
+| Spike | Report | Status |
+|---|---|---|
+| S3-01 | [`S3-01-GDX-GLTF-TOON.md`](S3-01-GDX-GLTF-TOON.md) | Run 2026-12-03/04; finding accepted 2026-12-04 |

@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "vertex": "ember/post.vert",
+  "fragment": "ember/grade.frag",
+  "features": [
+    "post"
+  ],
+  "params": {
+    "exposure": {
+      "type": "float",
+      "default": 1
+    },
+    "contrast": {
+      "type": "float",
+      "default": 1
+    },
+    "saturation": {
+      "type": "float",
+      "default": 1
+    },
+    "tint": {
+      "type": "color",
+      "default": "#ffffff"
+    },
+    "lut": {
+      "type": "texture",
+      "default": null
+    },
+    "lutStrength": {
+      "type": "float",
+      "default": 0
+    }
+  },
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ]
+}

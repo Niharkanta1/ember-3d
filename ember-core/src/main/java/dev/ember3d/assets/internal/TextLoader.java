@@ -8,7 +8,7 @@ import com.badlogic.gdx.assets.loaders.SynchronousAssetLoader;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.utils.Array;
 
-/** Loads {@code shader} manifest entries as UTF-8 text (F-035). */
+/** Loads {@code glsl} manifest entries as UTF-8 text (F3-011). */
 final class TextLoader extends SynchronousAssetLoader<String, TextLoader.Parameters> {
 
     static final class Parameters extends AssetLoaderParameters<String> {

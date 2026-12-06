@@ -1,0 +1,9 @@
+{ "version": 1,
+  "vertex": "ember/standard.vert", "fragment": "glsl.water.frag",
+  "features": ["lit", "fog"],
+  "params": {
+    "shallow": { "type": "color", "default": "#5fd3e8" },
+    "deep": { "type": "color", "default": "#1b4f8a" },
+    "waveSpeed": { "type": "float", "default": 0.6 },
+    "normals": { "type": "texture", "default": null } },
+  "fallback": "ember.unlit" }

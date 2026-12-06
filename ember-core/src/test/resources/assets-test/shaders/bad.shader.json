@@ -1,0 +1,4 @@
+{ "version": 2, "vertex": "", "features": ["lit", "glowing"], "tiers": ["ULTRA"],
+  "params": { "a": { "type": "matrix" }, "b": { "type": "float", "default": "x" }, "2c": { "type": "float" },
+    "opacity": { "type": "float" } },
+  "colour": 1 }

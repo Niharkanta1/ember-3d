@@ -1,0 +1,42 @@
+package dev.ember3d.render;
+
+import dev.ember3d.core.PublicApi;
+import dev.ember3d.ecs.World;
+
+/**
+ * Materials and shaders (F3-011), from {@code renderer.materials()}. Built-in shaders need no manifest entry:
+ * {@code ember.pbr}, {@code ember.toon}, {@code ember.unlit} and {@code ember.emissive}.
+ */
+@PublicApi
+public interface Materials {
+
+    /**
+     * The shared material of a {@code material} asset; its group must be loaded. Changes affect every model that uses
+     * it. Looked up once per call; keep the result rather than calling this every frame.
+     *
+     * @throws IllegalArgumentException for an unknown ID or an invalid file (with every problem)
+     */
+    Material get(String materialId);
+
+    /**
+     * A new material of a shader with the shader's defaults. The caller owns it and calls {@link #destroy}. It holds
+     * no GL objects. ({@code Model.material} takes asset IDs, so models cannot use it yet.)
+     *
+     * @throws IllegalArgumentException for an unknown shader ID (with the closest IDs)
+     */
+    Material create(String shaderId);
+
+    /**
+     * Destroys a material from {@link #create}.
+     *
+     * @throws IllegalArgumentException for an asset material
+     */
+    void destroy(Material material);
+
+    /**
+     * Compiles the shader variants the world's models need now, instead of on their first frame: one compile per
+     * variant not compiled yet (milliseconds each). Call it behind a loading screen. Needs OpenGL; does nothing
+     * without it.
+     */
+    void warmUp(World world);
+}

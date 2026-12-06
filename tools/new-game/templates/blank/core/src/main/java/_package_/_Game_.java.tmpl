@@ -1,0 +1,26 @@
+package @PACKAGE@;
+
+import dev.ember3d.app.EngineConfig;
+
+/** @TITLE@: the engine configuration, shared by the desktop and Android launchers. */
+public final class @GAME@ {
+
+    /** The name used for log files, the app-data folder and save files. */
+    public static final String NAME = "@NAME@";
+
+    private @GAME@() {
+    }
+
+    /** The configuration both launchers use; {@code devMode} shows the debug overlay at start. */
+    public static EngineConfig config(boolean devMode) {
+        EngineConfig config = new EngineConfig();
+        config.devMode = devMode;
+        config.backgroundColor.set(0.16f, 0.20f, 0.26f, 1f);
+        config.debugOverlayVisibleAtStart = devMode;
+        config.firstScene = MainScene::new;
+        config.inputBindings = "input";
+        config.saveFolder = NAME;
+        config.components = new @COMPONENTS@();
+        return config;
+    }
+}

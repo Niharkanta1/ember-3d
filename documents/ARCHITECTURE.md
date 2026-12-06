@@ -56,8 +56,8 @@ Base package `dev.ember3d`; short form `ember.core` and so on.
 | `ember.debug` | Debug overlay (F3); 3D debug drawing added in Phase 1 | carried over |
 | `ember.data` | Component registry, prefabs, Vector3/Quaternion field kinds, keep rules, component schema | ported (I3-030, done) |
 | `ember.app` | Composition root: `EmberGame`, `EngineContext`, `EngineConfig`, scenes, engine settings | ported (I3-040, done) |
-| `ember.render` | Models and scenes (gdx-gltf), materials (PBR and `TOON`, ADR3-010), outlines, lights, shadows, decals, instancing, environment (sky, IBL, fog), LOD, culling, render passes, post-processing | minimal `Renderer` (camera, clear, screen, tier) since I3-040; the rest planned (Phase 1, 10) |
-| `ember.camera` | Camera rigs: top-down, orbit, follow, first person, side view, RTS; shake; collision through a probe interface | planned (Phase 1 onwards) |
+| `ember.render` | The shader and material system (ADR3-011): shader assets, GLSL chunks, materials, frame graph, post effects, effects library; models and scenes (gdx-gltf), shading models (PBR and `TOON`, ADR3-010), outlines, lights, shadows, decals, instancing, environment (sky, IBL, fog), LOD, culling, render passes, post-processing | minimal `Renderer` (camera, clear, screen, tier) since I3-040; `Model` and the world pass since I3-100 (F3-010); the rest planned (Phase 1, 10) |
+| `ember.camera` | Camera rigs: top-down, orbit, follow, first person, side view, RTS; shake; collision through a probe interface | top-down, orbit and shake since I3-190 (F3-019); the other rigs and the probe planned (Phase 1 onwards) |
 | `ember.collision` | Planar collision on the XZ plane: shapes with height ranges, spatial grid, layers, triggers, kinematic movement, casts (ADR3-005) | planned (Phase 2) |
 | `ember.navgrid` | Walkability grids, A\* paths, flow fields (ADR3-008) | planned (Phase 2) |
 | `ember.animation` | Skeletal animation playback and cross-fades (Phase 2); layers, state machines, root motion, events (Phase 5) | planned |
@@ -112,9 +112,13 @@ fixed step), `UPDATE`, `LATE` (cameras), `RENDER`. Rendering then does:
 1. **Render passes:** shadow maps, reflection probes, the ones a game adds.
 2. **The world pass:** opaque objects (with their outline pass, ADR3-010), then sky, then decals, then transparent
    objects and instanced projectiles. gdx-gltf's shaders render it (PBR or `TOON`), with forward lighting and a light
-   budget per object.
-3. **Post-processing:** tone mapping, bloom, colour grading, anti-aliasing; SSAO on the semirealistic tier.
-4. **The UI:** Scene2D, on top.
+   budget per object. Transparent materials whose shader reads the scene depth (feature `sceneDepth`, F3-016: water)
+   read the depth buffer in place where the GPU allows it, else a copy blitted before their first draw.
+3. **Post-processing:** the game's chain of post effects (`renderer.postEffects()`, F3-014): built-in glow,
+   pixelation, colour grading, vignette and fade, and the game's own post shaders. While an effect is on, the world
+   pass draws into a scene target (colour and depth) made on demand; the last effect writes the window. Later:
+   screen-space edges (F3-015), anti-aliasing, SSAO on the semirealistic tier.
+4. **The UI:** Scene2D, the transition and the debug overlay, on top and never post-processed.
 
 The semirealistic tier may later move to clustered forward or deferred lighting (spike S3-06).
 

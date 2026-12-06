@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "ember/error.frag",
+  "features": [
+    "skinned",
+    "instanced"
+  ],
+  "params": {},
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ]
+}

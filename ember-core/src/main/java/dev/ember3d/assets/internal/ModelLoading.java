@@ -1,0 +1,100 @@
+package dev.ember3d.assets.internal;
+
+import com.badlogic.gdx.assets.AssetManager;
+import com.badlogic.gdx.assets.loaders.FileHandleResolver;
+import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.graphics.g3d.Model;
+import com.badlogic.gdx.utils.Array;
+import net.mgsx.gltf.data.GLTF;
+import net.mgsx.gltf.loaders.glb.GLBAssetLoader;
+import net.mgsx.gltf.loaders.gltf.GLTFAssetLoader;
+import net.mgsx.gltf.loaders.shared.SceneAssetLoaderParameters;
+import net.mgsx.gltf.scene3d.scene.SceneAsset;
+import net.mgsx.gltf.scene3d.scene.SceneModel;
+
+/**
+ * glTF models in the asset manager (F3-010). gdx-gltf's loaders create a new glTF parser for every file and load a
+ * {@code .gltf} file's images as managed textures through the manager, so models survive a GL context loss like other
+ * textures. (S3-01 found that one reused {@code GLTFLoader} corrupts earlier models; these loaders do not reuse one.)
+ *
+ * <p>Models keep the glTF description of their materials in {@link SceneAsset#data} (and nothing else of it), so the
+ * renderer can read their {@code extras} (F3-011).
+ */
+final class ModelLoading {
+
+    private ModelLoading() {
+    }
+
+    /** Loads with the glTF description, which {@link #keepMaterials} trims. */
+    private static final SceneAssetLoaderParameters WITH_DATA = new SceneAssetLoaderParameters();
+
+    static {
+        WITH_DATA.withData = true;
+    }
+
+    static void register(AssetManager manager, FileHandleResolver resolver) {
+        manager.setLoader(SceneAsset.class, ".gltf", new Gltf(resolver));
+        manager.setLoader(SceneAsset.class, ".glb", new Glb(resolver));
+    }
+
+    /** Keeps only the materials of the glTF description (embedded buffers would double the memory of a model). */
+    static SceneAsset keepMaterials(SceneAsset asset) {
+        if (asset != null && asset.data != null) {
+            GLTF kept = new GLTF();
+            kept.materials = asset.data.materials;
+            asset.data = kept;
+        }
+        return asset;
+    }
+
+    private static final class Gltf extends GLTFAssetLoader {
+        Gltf(FileHandleResolver resolver) {
+            super(resolver);
+        }
+
+        @Override
+        public void loadAsync(AssetManager manager, String fileName, FileHandle file,
+                SceneAssetLoaderParameters parameter) {
+            super.loadAsync(manager, fileName, file, parameter == null ? WITH_DATA : parameter);
+        }
+
+        @Override
+        public SceneAsset loadSync(AssetManager manager, String fileName, FileHandle file,
+                SceneAssetLoaderParameters parameter) {
+            return keepMaterials(super.loadSync(manager, fileName, file, parameter == null ? WITH_DATA : parameter));
+        }
+    }
+
+    private static final class Glb extends GLBAssetLoader {
+        Glb(FileHandleResolver resolver) {
+            super(resolver);
+        }
+
+        @Override
+        public void loadAsync(AssetManager manager, String fileName, FileHandle file,
+                SceneAssetLoaderParameters parameter) {
+            super.loadAsync(manager, fileName, file, parameter == null ? WITH_DATA : parameter);
+        }
+
+        @Override
+        public SceneAsset loadSync(AssetManager manager, String fileName, FileHandle file,
+                SceneAssetLoaderParameters parameter) {
+            return keepMaterials(super.loadSync(manager, fileName, file, parameter == null ? WITH_DATA : parameter));
+        }
+    }
+
+    /** The fallback for a missing optional model: no nodes, draws nothing. */
+    static SceneAsset emptyModel() {
+        SceneModel scene = new SceneModel();
+        scene.name = "empty";
+        scene.model = new Model();
+        SceneAsset asset = new SceneAsset();
+        asset.scene = scene;
+        asset.scenes = Array.with(scene);
+        asset.animations = new Array<>();
+        asset.textures = new Array<>();
+        asset.pixmaps = new Array<>();
+        asset.meshes = new Array<>();
+        return asset;
+    }
+}

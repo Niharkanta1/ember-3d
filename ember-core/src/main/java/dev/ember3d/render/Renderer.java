@@ -42,6 +42,28 @@ public interface Renderer {
     /** The quality tier the game runs with ({@code EngineConfig.qualityTier}). */
     QualityTier qualityTier();
 
+    /** Materials and shaders (F3-011): asset materials, materials made in code, and shader warm-up. */
+    Materials materials();
+
+    /**
+     * Scene-wide light settings (F3-013): ambient light, the default sun, the shadow map and fog, read every frame.
+     * The lights themselves are components: {@link DirectionalLight}, {@link PointLight}, {@link SpotLight}.
+     */
+    Lighting lighting();
+
+    /**
+     * The post effect chain (F3-014): full-screen effects drawn after the world and before the UI, such as
+     * {@code ember.glow}, {@code ember.vignette} or a game's own post shader. Empty at start; with no enabled effect
+     * the world draws straight to the window.
+     */
+    PostEffects postEffects();
+
+    /**
+     * Decals (F3-018): flat marks on walls and floors, such as bullet holes and scorch marks, drawn in one draw call
+     * per texture and cleared when the scene's world changes.
+     */
+    Decals decals();
+
     /** Draw calls of the world pass in the last frame, not counting the UI and overlays; 0 in Phase 0. */
     int renderCallsLastFrame();
 }

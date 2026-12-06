@@ -1,0 +1,148 @@
+package dev.ember3d.demo.shaders;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.app.EngineConfig;
+import dev.ember3d.render.internal.MaterialLibrary;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import org.junit.jupiter.api.Test;
+
+class ShadersDemoTest {
+
+    @Test
+    void configStartsTheModelSceneWithTheDemoComponents() {
+        EngineConfig config = ShadersDemo.config(false);
+
+        assertThat(config.firstScene).isNotNull();
+        assertThat(config.firstScene.get()).isInstanceOf(ModelScene.class);
+        assertThat(config.components).isInstanceOf(DemoComponents.class);
+        config.validate();
+    }
+
+    @Test
+    void everyModelTheSceneUsesIsAModelInTheManifest() throws IOException {
+        JsonValue manifest = new JsonReader().parse(Files.readString(Path.of("assets/manifest.json")));
+        List<String> models = new ArrayList<>();
+        for (JsonValue entry : manifest.get("assets")) {
+            if ("model".equals(entry.getString("type"))) {
+                models.add(entry.getString("id"));
+                assertThat(Path.of("assets", entry.getString("path"))).exists();
+            }
+        }
+
+        assertThat(models).contains(ModelScene.PROPS).contains("model.column");
+    }
+
+    @Test
+    void everyMaterialAndShaderTheSceneUsesIsInTheManifestWithItsFile() throws IOException {
+        JsonValue manifest = new JsonReader().parse(Files.readString(Path.of("assets/manifest.json")));
+        List<String> ids = new ArrayList<>();
+        for (JsonValue entry : manifest.get("assets")) {
+            ids.add(entry.getString("id"));
+            assertThat(Path.of("assets", entry.getString("path"))).exists();
+        }
+
+        for (String material : ModelScene.RING_MATERIALS) {
+            if (material != null) {
+                assertThat(ids).contains(material);
+            }
+        }
+        assertThat(ids).contains(ModelScene.COLUMN_MATERIAL, ModelScene.WATER_MATERIAL, "shader.water",
+                "glsl.water.frag", "glsl.waves.glsl");
+        assertThat(ShadersDemo.config(false).defaultShader).isEqualTo("ember.toon");
+    }
+
+    @Test
+    void theDemosOwnPostEffectAndItsKeysAreInTheManifest() throws IOException {
+        JsonValue manifest = new JsonReader().parse(Files.readString(Path.of("assets/manifest.json")));
+        List<String> ids = new ArrayList<>();
+        for (JsonValue entry : manifest.get("assets")) {
+            ids.add(entry.getString("id"));
+        }
+        assertThat(ids).contains("shader.scanlines", "glsl.scanlines.frag", ShadersDemo.config(false).inputBindings);
+        JsonValue post = new JsonReader().parse(Files.readString(Path.of("assets/shaders/scanlines.shader.json")));
+        assertThat(post.get("features").asStringArray()).containsExactly("post");
+
+        JsonValue actions = new JsonReader().parse(Files.readString(Path.of("assets/input.json")))
+                .get("contexts").get("gameplay").get("actions");
+        assertThat(PostShowcase.TOGGLES).allMatch(actions::has);
+        assertThat(actions.has("next_preset")).isTrue();
+        assertThat(java.util.Arrays.asList(PostShowcase.PRESETS)).allMatch(p -> p.length == PostShowcase.SHADERS.length);
+        assertThat(java.util.Arrays.asList(PostShowcase.PRESETS)).as("the CRT scanlines only come on with key 6")
+                .noneMatch(p -> p[5]);
+        assertThat(post.get("params").get("flicker").getFloat("default")).as("no flicker unless asked").isZero();
+    }
+
+    @Test
+    void theDemoShowsEveryBuiltInShaderAndPostEffectAndOneOfEachOfItsOwn() throws IOException {
+        // F3-017: fails when the engine gains a built-in that the demo does not show
+        JsonValue manifest = new JsonReader().parse(Files.readString(Path.of("assets/manifest.json")));
+        List<String> materials = new ArrayList<>(List.of(ModelScene.COLUMN_MATERIAL, ModelScene.WATER_MATERIAL,
+                ModelScene.SEA_MATERIAL));
+        for (String material : ModelScene.RING_MATERIALS) {
+            if (material != null) {
+                materials.add(material);
+            }
+        }
+        for (String[] effect : ModelScene.EFFECTS) {
+            materials.add(effect[1]);
+        }
+        Set<String> shaders = new TreeSet<>();
+        shaders.add(ShadersDemo.config(false).defaultShader);
+        for (JsonValue entry : manifest.get("assets")) {
+            if (materials.contains(entry.getString("id"))) {
+                JsonValue material = new JsonReader().parse(Files.readString(Path.of("assets",
+                        entry.getString("path"))));
+                shaders.add(material.getString("shader"));
+            }
+        }
+
+        assertThat(shaders).containsAll(MaterialLibrary.BUILT_IN).contains("shader.water");
+        assertThat(PostShowcase.SHADERS).contains(MaterialLibrary.BUILT_IN_POST.toArray(new String[0]))
+                .contains("shader.scanlines");
+        assertThat(PostShowcase.LABELS).hasSameSizeAs(PostShowcase.SHADERS);
+    }
+
+    @Test
+    void theCaptionNamesThePresetsEffectsOrTheKeyedOnes() {
+        assertThat(PostShowcase.caption(1, PostShowcase.PRESETS[1]))
+                .isEqualTo("Preset 2/5: pixelate, vignette - tap or space for the next preset");
+        assertThat(PostShowcase.caption(2, PostShowcase.PRESETS[2])).startsWith("Preset 3/5: no post effects");
+        boolean[] keyed = new boolean[PostShowcase.SHADERS.length];
+        keyed[5] = true;
+        assertThat(PostShowcase.caption(-1, keyed)).startsWith("Keys: CRT scanlines -");
+    }
+
+    @Test
+    void theProjectilesAreInstancedAndTheirMaterialAndScorchTextureAreInTheManifest() throws IOException {
+        JsonValue manifest = new JsonReader().parse(Files.readString(Path.of("assets/manifest.json")));
+        List<String> ids = new ArrayList<>();
+        for (JsonValue entry : manifest.get("assets")) {
+            ids.add(entry.getString("id"));
+        }
+
+        assertThat(ids).contains(Projectiles.MODEL, Projectiles.MATERIAL, Projectiles.SCORCH);
+        assertThat(Projectiles.COUNT).as("spike S3-07's projectile budget").isEqualTo(300);
+        JsonValue actions = new JsonReader().parse(Files.readString(Path.of("assets/input.json")))
+                .get("contexts").get("gameplay").get("actions");
+        assertThat(actions.has("toggle_projectiles")).isTrue();
+    }
+
+    @Test
+    void cameraKeysAreBoundAndPixelSnapFollowsPixelate() throws Exception {
+        JsonValue actions = new JsonReader().parse(Files.readString(Path.of("assets/input.json")))
+                .get("contexts").get("gameplay").get("actions");
+        assertThat(actions.has("next_camera")).isTrue();
+        assertThat(actions.has("shake")).isTrue();
+        assertThat(PostShowcase.PRESETS[1][1]).as("preset 2 turns pixelate on").isTrue();
+        assertThat(new PostShowcase().pixelSnap()).as("no chain yet: no snap").isZero();
+    }
+}

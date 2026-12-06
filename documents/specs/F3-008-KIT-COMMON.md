@@ -68,6 +68,7 @@ Changed for 3D:
   - Here `HitFlash` gains a runtime `strength` (1 while flashing, 0 otherwise) next to `color`, `seconds` and `left`,
     and the system family is `HitFlash` alone.
   - The Phase 1 model spec adds a tint or flash field to its render component; `HitFlashSystem` then writes it.
+    (Done in F3-016: `Model.flash`.)
   - The engine never reads kit components (rule 7), so the link has to go in that direction.
 - **Package documentation** names the ADR3-007 rule: feature packages talk through `kit.common`'s events and small
   component interfaces.

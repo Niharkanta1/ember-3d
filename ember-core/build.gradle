@@ -11,6 +11,8 @@ dependencies {
     implementation libs.gdx.freetype
     // Gamepads (F-005, I-530): the controller API; the desktop and Android backends come from the platform modules.
     implementation libs.gdx.controllers.core
+    // glTF models and their shaders (ADR3-001, S3-01, F3-010); used only from render.internal and assets.internal.
+    implementation libs.gdx.gltf
 
     // Shared architecture rules (EmberArchitectureRules), reused by the kits' and demos' architecture tests.
     testFixturesApi libs.archunit

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "vertex": "ember/outline.vert",
+  "fragment": "ember/outline.frag",
+  "features": ["skinned", "fog"],
+  "params": {
+    "outlineColor": { "type": "color", "default": "#1a1420" },
+    "outlineWidth": { "type": "float", "default": 2 }
+  },
+  "tiers": ["LOW_POLY", "SEMIREALISTIC"]
+}

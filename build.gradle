@@ -59,6 +59,10 @@ def allowedModuleDependencies = [
         (':demos:([^:]+):core')     : [':ember-core', ':kits:[^:]+'],
         (':demos:([^:]+):desktop')  : [':demos:$1:core', ':ember-desktop', ':ember-devtools'],
         (':demos:([^:]+):android')  : [':demos:$1:core', ':ember-android'],
+        // Games (rule 9, ADR3-007): the same rules as demos; `newGame` writes them (F3-007).
+        (':games:([^:]+):core')     : [':ember-core', ':kits:[^:]+'],
+        (':games:([^:]+):desktop')  : [':games:$1:core', ':ember-desktop', ':ember-devtools'],
+        (':games:([^:]+):android')  : [':games:$1:core', ':ember-android'],
         // Planned modules (documents/ARCHITECTURE.md) get their entries when they are created.
 ]
 

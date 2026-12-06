@@ -1,0 +1,1 @@
+{ "version": 1, "shader": "shader.water", "blend": "alpha", "depthWrite": false, "queue": 1 }

@@ -1,0 +1,23 @@
+Ember3D engine shaders (F3-011)
+
+Parts of the GLSL files in this folder are vendored from gdx-gltf 2.3.0
+(https://github.com/mgsx-dev/gdx-gltf), Copyright mgsx-dev, licensed under the
+Apache License, Version 2.0. Each such file says in its first lines which gdx-gltf
+file it came from and what was changed:
+
+  env.glsl, fog.glsl, functions.glsl, ibl.glsl, iridescence.glsl, lights.glsl,
+  material.glsl, morph.glsl, output.glsl, pbr.glsl, shadows.glsl, skinning.glsl,
+  standard.vert, transform.glsl
+
+You may obtain a copy of the License at
+
+    http://www.apache.org/licenses/LICENSE-2.0
+
+Unless required by applicable law or agreed to in writing, software distributed
+under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR
+CONDITIONS OF ANY KIND, either express or implied. See the License for the
+specific language governing permissions and limitations under the License.
+
+The other files in this folder (common.glsl, instancing.glsl, noise.glsl,
+post.glsl, post.vert, screen.glsl, toon.glsl, uv.glsl, the *.frag files other
+than those listed above, and the *.shader.json files) are Ember3D's own.

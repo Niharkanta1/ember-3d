@@ -30,13 +30,47 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
 - **The engine-generic part of Ember2D is in** (`ember-core`), with its 294 carried-over tests passing (run 2026-11-29).
 - **Accepted by the developer:** ADR3-001 to ADR3-010 (ADR3-003 with amendment 1), the roadmap, the Phase 0 plan,
   the architecture, the API design rules and the test plan (2026-11-29 and 2026-11-30).
-- **Not yet approved:** downloading gdx-gltf (for spike S3-01) or any other new library.
+- **Approved downloads:** gdx-gltf 2.3.0 from JitPack for spike S3-01 (2026-12-03). Any other new library still needs
+  approval.
 - **Done:** I3-010 (3D `Transform`, F3-001) and I3-020 (pointer rays, F3-002), both 2026-11-30; I3-030 (data layer,
   F3-003), I3-040 (composition root, F3-004), I3-050 (launchers, F3-005), I3-060 (dev tools, F3-006), I3-070 (API check and asset tool,
-  F3-007), I3-080 (`kit-gameplay` with `kit.common`, F3-008) and I3-090 (empty 3D scene `demo-empty`, F3-009), all
-  2026-12-03; 524 tests pass. The empty scene runs on desktop and on the API 23 emulator (started with
+  F3-007), I3-080 (`kit-gameplay` with `kit.common`, F3-008) and I3-090 (empty 3D scene `demo-empty`, F3-009) and I3-095 (`new-game`, the rest of F3-007), all
+  2026-12-03; 555 tests pass. The empty scene runs on desktop and on the API 23 emulator (started with
   `-gpu host -feature GLESDynamicVersion`, see F3-009).
-- **Next task:** I3-095 (`new-game`, the rest of F3-007), then guide chapter G3-0 for the Phase 0 gate.
+- **Phase 0 is complete** (2026-12-03): the empty scene runs on desktop and the API 23 emulator, all tests and checks
+  pass, and guide chapter `guide/00-getting-started.md` is approved.
+- **Spike S3-01 has run** (2026-12-03/04): gdx-gltf 2.3.0 (from JitPack, approved) works on libGDX 1.14.2 with
+  cartoon bands, outlines, a shadow map and skinning on desktop, the emulators and the developer's phone (60 fps,
+  2026-12-04). The spike is kept as `demos/spike-s3-01`. The finding
+  (`spikes/S3-01-GDX-GLTF-TOON.md`) is accepted.
+- **Shader system requirement** (the developer, 2026-12-04): any game shader (cartoon, pixelation, water, emission,
+  glow, custom). ADR3-011, the Phase 1 task list and the S3-01 finding were accepted by the developer 2026-12-04;
+  gdx-gltf 2.3.0 is in the register.
+- **Done:** I3-100 (glTF models and the world pass, F3-010), 2026-12-04; `demo-shaders` runs on desktop and the
+  developer's phone.
+- **Done:** I3-110 and I3-120 (shaders and materials, F3-011), 2026-12-04: built-in `ember.pbr`, `ember.toon`,
+  `ember.unlit` and `ember.emissive`, game-written shaders from GLSL files with `#include`, material assets and
+  per-entity `MaterialParams`. Checked on desktop and the developer's phone (60 fps).
+- **Done:** I3-130 (lights, shadow map and fog, F3-013), 2026-12-04: light components, a per-model light budget,
+  one shadow map following the camera, fog; desktop and phone (60 fps).
+- **Done:** I3-140 (frame passes and post effects, F3-014), 2026-12-04: `renderer.postEffects()` with built-in
+  glow, pixelate, grade, vignette and fade, and game-written post shaders; render targets only while an effect is on.
+  Checked on desktop and the phone (60 fps).
+- **Done:** I3-150 (outlines, F3-015), 2026-12-04: the `Outline` component (inverted hulls with averaged normals,
+  skinning supported) and the `ember.edges` post effect. Checked on desktop and the phone (60 fps).
+- **Done:** I3-160 (effects library, F3-016), 2026-12-04: built-in `ember.water`, `ember.dissolve`, `ember.scroll`,
+  `ember.rim` and `ember.hologram`; scene depth for materials (`sceneDepth`); `Model.flash`, written by the kit's
+  `HitFlashSystem`. Checked on desktop and the phone (57-60 fps; 52-56 with glow over the water, see the spec).
+- **Done:** I3-170 (demo-shaders, F3-017), 2026-12-04: a test checks that the demo shows every built-in shader and
+  post effect plus its own two; a caption names the post preset; measured on desktop, the API 23 emulator (56-57 fps)
+  and the phone (52-58 fps).
+- **Done:** I3-180 (decals and instancing, F3-018), 2026-12-04: `renderer.decals()` and `Model.instanced`; 300
+  instanced bolts draw in one call (123 draw calls against 422). Checked on desktop, the emulator and the phone (at most 1.2 ms more per
+  frame on the phone with the bolts and decals).
+- **Done:** I3-190 (cameras, F3-019), 2026-12-06: `ember.camera` with the top-down and orbit rigs and shake as
+  components and `LATE` systems, and `Input.scrolled()`; `demo-shaders` switches rigs with C and shakes with X.
+  Checked on desktop, the API 23 emulator and the phone.
+- **Next:** I3-200 (picking, 3D debug drawing and render panels), spec F3-020 first.
 
 ## Numbering
 Ember3D's IDs carry a 3: `ADR3-xxx`, `F3-xxx` (specs), `GD3-xxx` (game design specs), `I3-xxx` (tasks), `S3-xx`

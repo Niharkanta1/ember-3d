@@ -24,6 +24,9 @@ Java on libGDX. Reusing it needs the same stack.
 - **Desktop GL:** semirealistic features need GL 3.3+ on desktop (gdx-gltf supports it).
 - **Android:** phones use OpenGL ES 3.0.
 - **Version check:** gdx-gltf's version must match libGDX 1.14; spike S3-01 checks it before it enters the register.
+- **Source (S3-01, accepted 2026-12-04):** gdx-gltf 2.3.0 is not on Maven Central. It comes from JitPack, through an
+  exclusive repository filter in `settings.gradle` that lets JitPack serve `com.github.mgsx-dev.gdx-gltf` and nothing
+  else. Its shaders are vendored as chunks (ADR3-011).
 
 ## Risks
 - **gdx-gltf is a community library:** if it lags libGDX, Ember3D pins or vendors it, and an ADR records that.

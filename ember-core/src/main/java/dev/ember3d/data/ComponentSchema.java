@@ -26,7 +26,8 @@ import java.util.List;
  *
  * Kinds: {@code int}, {@code long}, {@code float}, {@code double}, {@code boolean}, {@code string}, {@code enum},
  * {@code color} ({@code "#RRGGBBAA"}), {@code vector2}, {@code vector3}, {@code rotation} (Euler degrees
- * {@code [yaw, pitch, roll]}), {@code rectangle}, {@code floats}, {@code stringMap}. Components and fields keep
+ * {@code [yaw, pitch, roll]}), {@code rectangle}, {@code floats}, {@code stringMap}, and {@code params} for a component
+ * that is a table of shader parameters ({@code MaterialParams}, F3-011), listed as one {@code "*"} entry. Components and fields keep
  * registration and declaration order. {@code EntityRef} fields are left out: only code sets them.
  */
 @PublicApi
@@ -59,6 +60,10 @@ public final class ComponentSchema {
             string(b, name);
             b.append(": {");
             firstComponent = false;
+            if (type.params) {
+                b.append("\n      \"*\": { \"kind\": \"params\", \"default\": {} }\n    }");
+                continue;   // any key is a shader parameter (F3-011)
+            }
             boolean firstField = true;
             for (FieldSetter field : type.fields.values()) {
                 if (field.kind == FieldSetter.Kind.ENTITY_REF) {

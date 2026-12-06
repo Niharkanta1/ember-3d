@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "ember/scroll.frag",
+  "features": [
+    "lit",
+    "instanced",
+    "skinned",
+    "shadowed",
+    "fog"
+  ],
+  "params": {
+    "texture": {
+      "type": "texture",
+      "default": null
+    },
+    "speed": {
+      "type": "vec2",
+      "default": [0, 0.25]
+    },
+    "textureScale": {
+      "type": "float",
+      "default": 1
+    },
+    "emissionStrength": {
+      "type": "float",
+      "default": 0
+    },
+    "toon": {
+      "type": "float",
+      "default": 0
+    }
+  },
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ],
+  "fallback": "ember.unlit"
+}

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "ember/rim.frag",
+  "features": [
+    "lit",
+    "instanced",
+    "skinned",
+    "shadowed",
+    "fog"
+  ],
+  "params": {
+    "rimColor": {
+      "type": "color",
+      "default": "#8fd8ff"
+    },
+    "rimPower": {
+      "type": "float",
+      "default": 3
+    },
+    "rimStrength": {
+      "type": "float",
+      "default": 1.5
+    },
+    "toon": {
+      "type": "float",
+      "default": 0
+    }
+  },
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ],
+  "fallback": "ember.unlit"
+}

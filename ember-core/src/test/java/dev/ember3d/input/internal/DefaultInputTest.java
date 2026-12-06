@@ -86,6 +86,17 @@ class DefaultInputTest {
     }
 
     @Test
+    void scrolledSumsTheWheelStepsOfOneFrame() {
+        keys.scrolled(0f, 1f);
+        keys.scrolled(0f, 2f);
+        frame(STEP);
+        assertThat(input.scrolled()).isEqualTo(3f);
+
+        frame(STEP);
+        assertThat(input.scrolled()).isZero();
+    }
+
+    @Test
     void pressIsSeenByTheFixedStepAndTheFrame() {
         keys.keyDown(Keys.SPACE);
 

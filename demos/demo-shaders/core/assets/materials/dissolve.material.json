@@ -1,0 +1,1 @@
+{ "version": 1, "shader": "ember.dissolve", "params": { "toon": 1, "noiseScale": 4 } }

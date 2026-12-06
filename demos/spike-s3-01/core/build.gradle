@@ -1,0 +1,10 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Spike S3-01 (throwaway, not merged): gdx-gltf with cartoon shading and outlines.'
+
+dependencies {
+    api project(':ember-core')
+    api libs.gdx.gltf
+}

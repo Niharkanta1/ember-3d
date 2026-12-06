@@ -10,9 +10,15 @@ dependencies {
 
 def assetsOf = { String game ->
     if (game == null || game.isBlank()) {
-        throw new GradleException('Pass -Pgame=<folder under demos/>, for example -Pgame=my-game')
+        throw new GradleException('Pass -Pgame=<folder under games/ or demos/>, for example -Pgame=my-game')
     }
-    rootProject.file("demos/${game}/core/assets").absolutePath
+    // Games (ADR3-007) first, then demos; a name in neither folder fails with both paths.
+    def candidates = ["games/${game}/core/assets", "demos/${game}/core/assets"].collect { rootProject.file(it) }
+    def found = candidates.find { it.isDirectory() }
+    if (found == null) {
+        throw new GradleException("No assets folder for '${game}': looked in ${candidates*.path.join(' and ')}")
+    }
+    found.absolutePath
 }
 
 // ./gradlew assetManifest -Pgame=my-game [-Pprune=true]

@@ -8,9 +8,18 @@
 | F3-004 | Composition root port (`F3-004-APP.md`) | 0 | `ember-core` (`ember.app`, minimal `ember.render`) | Implemented (I3-040, 2026-12-03) |
 | F3-005 | Launchers (`F3-005-LAUNCHERS.md`) | 0 | `ember-desktop`, `ember-android` | Implemented (I3-050, 2026-12-03) |
 | F3-006 | Dev tools (`F3-006-DEVTOOLS.md`) | 0 | `ember-devtools` | Implemented (I3-060, 2026-12-03) |
-| F3-007 | Build tools (`F3-007-TOOLS.md`) | 0 | `tools/*` | Partly implemented: API check and asset tool (I3-070, 2026-12-03); `new-game` in I3-095 |
+| F3-007 | Build tools (`F3-007-TOOLS.md`) | 0 | `tools/*` | Implemented: API check and asset tool (I3-070), `new-game` (I3-095), 2026-12-03 |
 | F3-008 | `kit-gameplay` and `kit.common` (`F3-008-KIT-COMMON.md`) | 0 | `kits/kit-gameplay` (`kit.common`) | Implemented (I3-080, 2026-12-03) |
 | F3-009 | Empty 3D scene (`F3-009-EMPTY-SCENE.md`) | 0 | `demos/demo-empty`, `gradle/ember-android-app.gradle` | Implemented (I3-090, 2026-12-03) |
+| F3-010 | glTF models and the world pass (`F3-010-MODELS.md`) | 1 | `ember-core` (`ember.render`, `ember.assets`) | Implemented (I3-100, 2026-12-04) |
+| F3-011 | Shaders and materials (`F3-011-SHADERS-MATERIALS.md`) | 1 | `ember-core` (`ember.render`, `ember.assets`, `ember.data`) | Implemented (I3-110, I3-120, 2026-12-04) |
+| F3-013 | Lights, shadow map and fog (`F3-013-LIGHTS-SHADOWS-FOG.md`) | 1 | `ember-core` (`ember.render`, `ember.data`) | Implemented (I3-130, 2026-12-04) |
+| F3-014 | Frame passes, render targets and post effects (`F3-014-FRAME-GRAPH-POST.md`) | 1 | `ember-core` (`ember.render`, `ember.assets`) | Implemented (I3-140, 2026-12-04) |
+| F3-015 | Outlines: inverted hulls and screen-space edges (`F3-015-OUTLINES.md`) | 1 | `ember-core` (`ember.render`, `ember.data`) | Implemented (I3-150, 2026-12-04) |
+| F3-016 | Effects library: water, dissolve, hit flash, scrolling UV, rim and hologram (`F3-016-EFFECTS-LIBRARY.md`) | 1 | `ember-core` (`ember.render`, `ember.assets`), `kit-gameplay` | Implemented (I3-160, 2026-12-04) |
+| F3-017 | demo-shaders: every shader, effect and post effect (`F3-017-DEMO-SHADERS.md`) | 1 | `demos/demo-shaders` | Implemented (I3-170, 2026-12-04) |
+| F3-018 | Decals and instancing (`F3-018-DECALS-INSTANCING.md`) | 1 | `ember-core` (`ember.render`) | Implemented (I3-180, 2026-12-04) |
+| F3-019 | Cameras (`F3-019-CAMERAS.md`) | 1 | `ember-core` (`ember.camera`), `demo-shaders` | Implemented (I3-190) |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

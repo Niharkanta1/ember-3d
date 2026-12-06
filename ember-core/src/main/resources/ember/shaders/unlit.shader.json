@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "ember/unlit.frag",
+  "features": [
+    "skinned",
+    "instanced",
+    "fog"
+  ],
+  "params": {},
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ]
+}
