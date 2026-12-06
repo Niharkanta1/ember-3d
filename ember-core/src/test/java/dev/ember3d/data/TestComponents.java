@@ -47,7 +47,7 @@ final class TestComponents {
         public Rectangle zone;
     }
 
-    public static final class Mover {
+    public static final class Glider {
         public float speed;
     }
 
@@ -63,7 +63,7 @@ final class TestComponents {
     public static final class Setup implements ComponentSetup {
         @Override
         public void register(ComponentRegistry r) {
-            r.register(Kitchen.class, Kitchen::new).register(Walker.class, Walker::new).register(Mover.class, Mover::new)
+            r.register(Kitchen.class, Kitchen::new).register(Walker.class, Walker::new).register(Glider.class, Glider::new)
                     .register(Health.class, Health::new).register(Coin.class, Coin::new);
         }
     }

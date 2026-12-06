@@ -35,6 +35,7 @@ public final class DevState {
     final ImBoolean selectionBounds = new ImBoolean(true);
     final ImBoolean allBounds = new ImBoolean(false);
     final ImBoolean lightRanges = new ImBoolean(false);
+    final ImBoolean colliders = new ImBoolean(false);
     final ImBoolean originAxes = new ImBoolean(false);
 
     /** The game's renderer, or null without one (F3-004); read once when the tools attach. */

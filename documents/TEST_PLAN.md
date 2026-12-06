@@ -35,6 +35,12 @@
   the reason in the report.
 
 ## Current state (2026-12-06)
+- 774 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-300):
+  `ember-core` 649, the other modules as below. F3-023 added `CollisionMoveTest` (6), `CollisionQueryTest` (6),
+  `CollisionTriggerTest` (5), `CollisionBenchmarkTest` (2) and the `collider` node test in `LevelLoaderTest`, and
+  the component listings gained `Collider` and `Mover` (the test component `Mover` is now `Glider`). Timing checks
+  (`PickingTest`, `CollisionBenchmarkTest`) take the best of five batches, so one slow batch in a loaded build no
+  longer fails them; `PickingTest` still measured 0.083 ms of its 0.1 ms limit in the full build.
 - 754 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-220):
   `ember-core` 629, `ember-desktop` 9, `ember-devtools` 17, `kit-gameplay` 22, `demo-empty` 11, `demo-shaders` 15,
   `demo-viewer` 13,

@@ -31,7 +31,7 @@ class PrefabJsonTest {
     enum Mode { WALK, RUN }
 
     /** A game component with one field of each kind the prefab format holds. */
-    public static final class Mover {
+    public static final class Glider {
         public float speed = 1f;
         public int lives = 3;
         public boolean flying;
@@ -46,7 +46,7 @@ class PrefabJsonTest {
     }
 
     private final Map<String, JsonValue> files = new HashMap<>();
-    private final ComponentRegistry registry = new ComponentRegistry().register(Mover.class, Mover::new);
+    private final ComponentRegistry registry = new ComponentRegistry().register(Glider.class, Glider::new);
     private final PrefabLibrary prefabs = new PrefabLibrary(registry, new Assets() {
         @Override
         public <T> T get(String id, Class<T> type) {
@@ -96,7 +96,7 @@ class PrefabJsonTest {
         t.position.set(5f, 6f, 7f);
         t.setRotation(30f, 0f, 0f);
         t.scale.set(2f, 3f, 4f);
-        Mover m = world.add(e, new Mover());
+        Glider m = world.add(e, new Glider());
         m.speed = 6.5f;
         m.flying = true;
         m.label = "hero";
@@ -114,7 +114,7 @@ class PrefabJsonTest {
         assertThat(ct.position).as("the spawn position, not the copied one").isEqualTo(new Vector3());
         assertThat(sameRotation(ct.rotation, t.rotation)).isTrue();
         assertThat(ct.scale).isEqualTo(t.scale);
-        Mover cm = world.get(copy, Mover.class);
+        Glider cm = world.get(copy, Glider.class);
         assertThat(cm.speed).isEqualTo(6.5f);
         assertThat(cm.lives).isEqualTo(3);
         assertThat(cm.flying).isTrue();
@@ -145,15 +145,15 @@ class PrefabJsonTest {
         World world = new World(false);
         int e = world.create();
         world.add(e, Transform.class).setRotation(90f, 0f, 0f);
-        world.add(e, new Mover()).aim.setEulerAngles(-45f, 30f, 10f);
+        world.add(e, new Glider()).aim.setEulerAngles(-45f, 30f, 10f);
 
         String json = PrefabJson.of(world, e, registry);
         JsonValue components = new JsonReader().parse(json).get("components");
         int copy = copy(world, e);
 
         assertThat(components.get("Transform").get("rotation").asFloatArray()).containsExactly(90f, 0f, 0f);
-        assertThat(components.get("Mover").get("aim").asFloatArray()).containsExactly(-45f, 30f, 10f);
-        assertThat(sameRotation(world.get(copy, Mover.class).aim, new Quaternion().setEulerAngles(-45f, 30f, 10f)))
+        assertThat(components.get("Glider").get("aim").asFloatArray()).containsExactly(-45f, 30f, 10f);
+        assertThat(sameRotation(world.get(copy, Glider.class).aim, new Quaternion().setEulerAngles(-45f, 30f, 10f)))
                 .isTrue();
     }
 
@@ -162,16 +162,16 @@ class PrefabJsonTest {
         World world = new World(false);
         int e = world.create();
         world.add(e, Transform.class);
-        Mover m = world.add(e, new Mover());
+        Glider m = world.add(e, new Glider());
         m.tags.put("team", "red");
         m.tags.put("role", "scout");
 
         String json = PrefabJson.of(world, e, registry);
         int copy = copy(world, e);
 
-        JsonValue tags = new JsonReader().parse(json).get("components").get("Mover").get("tags");
+        JsonValue tags = new JsonReader().parse(json).get("components").get("Glider").get("tags");
         assertThat(tags.isObject()).isTrue();
         assertThat(tags.getString("team")).isEqualTo("red");
-        assertThat(world.get(copy, Mover.class).tags).isEqualTo(m.tags);
+        assertThat(world.get(copy, Glider.class).tags).isEqualTo(m.tags);
     }
 }

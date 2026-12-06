@@ -14,6 +14,9 @@ import dev.ember3d.camera.TopDownCamera;
 import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import com.badlogic.gdx.utils.FloatArray;
+import dev.ember3d.collision.Collision;
+import dev.ember3d.collision.Collider;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.Lighting;
 import dev.ember3d.render.Material;
@@ -40,6 +43,10 @@ final class RenderPanels {
     private static final Color SELECTION = new Color(1f, 0.9f, 0.1f, 1f);
     private static final Color BOUNDS = new Color(0.4f, 0.9f, 1f, 1f);
     private static final Color LIGHT = new Color(1f, 0.8f, 0.4f, 1f);
+    private static final Color COLLIDER = new Color(0.3f, 1f, 0.4f, 1f);
+    private static final Color TRIGGER = new Color(1f, 0.8f, 0.2f, 1f);
+    private final FloatArray outline = new FloatArray();
+    private final float[] heights = new float[2];
     /** Width of edit fields, so their labels fit beside them. */
     private static final float FIELD_WIDTH = 170f;
 
@@ -102,6 +109,9 @@ final class RenderPanels {
         if (state.lightRanges.get()) {
             lights(world, debug);
         }
+        if (state.colliders.get()) {
+            colliders(world, debug);
+        }
         int selected = state.selection();
         if (state.selectionBounds.get() && selected != World.NONE) {
             if (renderer.picking().localBounds(world, selected, box, matrix)) {
@@ -110,6 +120,28 @@ final class RenderPanels {
             if (world.get(selected, Transform.class) != null) {
                 world.transforms().getWorldPosition(selected, position);
                 debug.axes(position.x, position.y, position.z, 0.75f);
+            }
+        }
+    }
+
+    /** Every collider's outline at its bottom and top height (F3-023); triggers in another colour. */
+    private void colliders(World world, DebugOverlay debug) {
+        ids.clear();
+        world.entities(ids);
+        for (int i = 0; i < ids.size; i++) {
+            int e = ids.get(i);
+            Collider c = world.get(e, Collider.class);
+            if (c == null || Collision.outline(world, e, outline).size < 6) {
+                continue;
+            }
+            Collision.heights(world, e, heights);
+            Color color = c.trigger ? TRIGGER : COLLIDER;
+            float[] p = outline.items;
+            int n = outline.size / 2;
+            for (int k = 0; k < n; k++) {
+                int j = (k + 1) % n;
+                debug.line(p[k * 2], heights[0], p[k * 2 + 1], p[j * 2], heights[0], p[j * 2 + 1], color);
+                debug.line(p[k * 2], heights[1], p[k * 2 + 1], p[j * 2], heights[1], p[j * 2 + 1], color);
             }
         }
     }
@@ -186,6 +218,7 @@ final class RenderPanels {
                 boolean changed = ImGui.checkbox("Selection bounds", state.selectionBounds);
                 changed |= ImGui.checkbox("All model bounds", state.allBounds);
                 changed |= ImGui.checkbox("Light ranges", state.lightRanges);
+                changed |= ImGui.checkbox("Colliders", state.colliders);
                 changed |= ImGui.checkbox("Origin axes", state.originAxes);
                 if (changed) {
                     debug.setVisible(true);   // the shapes draw through the overlay

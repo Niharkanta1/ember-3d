@@ -99,7 +99,7 @@ class PrefabLibraryTest {
     void registryListsComponentsAndTheirSettableFields() {
         assertThat(registry.names())
                 .containsExactly("Transform", "Model", "MaterialParams", "DirectionalLight", "PointLight", "SpotLight",
-                        "Outline", "TopDownCamera", "OrbitCamera", "CameraShake", "Kitchen", "Walker", "Mover", "Health",
+                        "Outline", "TopDownCamera", "OrbitCamera", "CameraShake", "Collider", "Mover", "Kitchen", "Walker", "Glider", "Health",
                         "Coin");
         assertThat(registry.types()).contains(Transform.class, Kitchen.class);
         assertThat(registry.fields("Kitchen")).extracting(FieldInfo::name)
@@ -192,20 +192,20 @@ class PrefabLibraryTest {
 
     @Test
     void badOverridesFailWithoutLeavingAnEntity() {
-        assets.put("double", "{ \"version\": 1, \"components\": { \"Walker\": {}, \"Mover\": {} } }");
+        assets.put("double", "{ \"version\": 1, \"components\": { \"Walker\": {}, \"Glider\": {} } }");
         Map<String, Object> overrides = new LinkedHashMap<>();
         overrides.put("speed", 1f);
         overrides.put("Health.max", 1);
         overrides.put("Walker.speeed", 1f);
         overrides.put("Walker.speed", "fast");
-        overrides.put("Mover.speed", 0.5);
+        overrides.put("Glider.speed", 0.5);
 
         PrefabException e = catchThrowableOfType(PrefabException.class,
                 () -> prefabs.spawn(world, "double", 0f, 0f, 0f, overrides));
 
         assertThat(e.problems()).containsExactly(
-                "override \"speed\": field \"speed\" is ambiguous; write one of [Walker.speed, Mover.speed]",
-                "override \"Health.max\": prefab \"double\" has no component \"Health\" (it has [Walker, Mover, "
+                "override \"speed\": field \"speed\" is ambiguous; write one of [Walker.speed, Glider.speed]",
+                "override \"Health.max\": prefab \"double\" has no component \"Health\" (it has [Walker, Glider, "
                         + "Transform])",
                 "override \"Walker.speeed\": unknown field \"speeed\" of Walker (fields: [speed, target, path, home, "
                         + "zone])",
@@ -230,8 +230,8 @@ class PrefabLibraryTest {
         assertThat(e.problems()).containsExactly(
                 "prefabs/broken.json: unknown field \"extra\" (expected version, components)",
                 "prefabs/broken.json: unknown component \"Ghost\" (registered: [Transform, Model, MaterialParams, "
-                        + "DirectionalLight, PointLight, SpotLight, Outline, TopDownCamera, OrbitCamera, CameraShake, "
-                        + "Kitchen, Walker, Mover, Health, Coin])",
+                        + "DirectionalLight, PointLight, SpotLight, Outline, TopDownCamera, OrbitCamera, CameraShake, Collider, Mover, "
+                        + "Kitchen, Walker, Glider, Health, Coin])",
                 "prefabs/broken.json: Kitchen.i: expected a whole number for int, got 1.5",
                 "prefabs/broken.json: Kitchen: unknown field \"nope\" of Kitchen (fields: [i, l, f, d, b, s, mode, "
                         + "color, tint, v, v3, aim, facing, turn, r, path, ref])",

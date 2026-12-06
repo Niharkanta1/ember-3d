@@ -3,12 +3,14 @@ package dev.ember3d.scene3d;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.math.collision.BoundingBox;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter;
 import com.badlogic.gdx.utils.ObjectIntMap;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.assets.internal.ModelNodes;
+import dev.ember3d.collision.Collider;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.data.PrefabException;
@@ -37,8 +39,10 @@ import java.util.Set;
  *   <li>a punctual light: a {@link DirectionalLight}, {@link PointLight} or {@link SpotLight};</li>
  *   <li>a mesh: an entity drawing the node ({@link Model#node}), unless {@code hidden} is true;
  *       {@code Component.field} properties add and set components, for example {@code "Outline.width": 0.03};</li>
- *   <li>any other node with properties ({@code collider}, {@code trigger}, {@code socket}, ...): an entity with
- *       a {@code Transform} only;</li>
+ *   <li>any other node with properties ({@code trigger}, {@code socket}, ...): an entity with a {@code Transform}
+ *       only;</li>
+ *   <li>{@code collider} ({@code "box"} or {@code "circle"}, not on prefab nodes): a {@link Collider} from the
+ *       node's mesh bounds (F3-023), with {@code Collider.field} properties as overrides;</li>
  *   <li>an empty node without properties: nothing (its children are still read).</li>
  * </ul>
  * Every entity gets a world {@code Transform} (no parenting), a {@link LevelNode} with the node's properties, and the
@@ -138,6 +142,9 @@ public final class LevelLoader {
             if (entity == World.NONE) {
                 continue;
             }
+            if (props.collider != null && props.prefab == null) {
+                addCollider(world, entity, props.collider, node.bounds, scale, where, problems);
+            }
             if (props.prefab == null && !props.fields.isEmpty()) {
                 try {
                     prefabs.set(world, entity, props.fields);
@@ -212,6 +219,34 @@ public final class LevelLoader {
         return entity;
     }
 
+    /**
+     * The {@code collider} property (F3-023): a box of the node's mesh bounds on X and Z, or a circle of their larger
+     * half, reaching over the bounds' height; a 1 m box for nodes without a mesh. The entity's scale scales the shape
+     * on X and Z; the height range is scaled here.
+     */
+    private static void addCollider(World world, int entity, String kind, BoundingBox bounds, Vector3 scale,
+            String where, List<String> problems) {
+        Collider c = new Collider();
+        switch (kind) {
+            case "box" -> c.shape = Collider.Shape.BOX;
+            case "circle" -> c.shape = Collider.Shape.CIRCLE;
+            default -> {
+                problems.add(where + ": collider must be \"box\" or \"circle\" (was \"" + kind + "\")");
+                return;
+            }
+        }
+        if (bounds != null && bounds.isValid()) {
+            c.halfX = (bounds.max.x - bounds.min.x) / 2f;
+            c.halfZ = (bounds.max.z - bounds.min.z) / 2f;
+            c.radius = Math.max(c.halfX, c.halfZ);
+            c.offsetX = (bounds.max.x + bounds.min.x) / 2f;
+            c.offsetZ = (bounds.max.z + bounds.min.z) / 2f;
+            c.minY = bounds.min.y * scale.y;
+            c.maxY = bounds.max.y * scale.y;
+        }
+        world.add(entity, c);
+    }
+
     private static void addLight(World world, int entity, ModelNodes.LightData light, String where,
             List<String> problems) {
         switch (light.type == null ? "" : light.type) {
@@ -249,6 +284,7 @@ public final class LevelLoader {
     private static final class Properties {
         String prefab;
         String spawn;
+        String collider;
         boolean hidden;
         /** Whether the node has any property. */
         boolean any;
@@ -267,6 +303,7 @@ public final class LevelLoader {
                 switch (key) {
                     case "prefab" -> p.prefab = v.asString();
                     case "spawn" -> p.spawn = v.asString();
+                    case "collider" -> p.collider = v.asString();
                     case "hidden" -> p.hidden = v.isBoolean() ? v.asBoolean() : v.isNumber() && v.asFloat() != 0f;
                     default -> {
                         int dot = key.indexOf('.');

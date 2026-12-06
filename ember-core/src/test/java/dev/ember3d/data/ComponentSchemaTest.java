@@ -149,6 +149,26 @@ class ComponentSchemaTest {
                       "frequency": { "kind": "float", "default": 12 },
                       "decay": { "kind": "float", "default": 1.5 }
                     },
+                    "Collider": {
+                      "shape": { "kind": "enum", "values": ["CIRCLE", "BOX", "POLYGON"], "default": "CIRCLE" },
+                      "radius": { "kind": "float", "default": 0.5 },
+                      "halfX": { "kind": "float", "default": 0.5 },
+                      "halfZ": { "kind": "float", "default": 0.5 },
+                      "points": { "kind": "floats", "default": null },
+                      "offsetX": { "kind": "float", "default": 0 },
+                      "offsetZ": { "kind": "float", "default": 0 },
+                      "minY": { "kind": "float", "default": 0 },
+                      "maxY": { "kind": "float", "default": 2 },
+                      "layer": { "kind": "int", "default": 0 },
+                      "mask": { "kind": "int", "default": -1 },
+                      "trigger": { "kind": "boolean", "default": false }
+                    },
+                    "Mover": {
+                      "hit": { "kind": "boolean", "default": false },
+                      "hitEntity": { "kind": "int", "default": -1 },
+                      "normalX": { "kind": "float", "default": 0 },
+                      "normalZ": { "kind": "float", "default": 0 }
+                    },
                     "Sample": {
                       "count": { "kind": "int", "default": 3 },
                       "big": { "kind": "long", "default": 5000000000 },

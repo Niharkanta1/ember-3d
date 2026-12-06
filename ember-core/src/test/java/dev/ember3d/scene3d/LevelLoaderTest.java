@@ -1,5 +1,7 @@
 package dev.ember3d.scene3d;
 
+import dev.ember3d.collision.Collision;
+import dev.ember3d.collision.Collider;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
@@ -249,6 +251,30 @@ class LevelLoaderTest {
     }
 
     // ---- criterion 8: find, names, unload ----
+
+    @Test
+    void colliderNodesGetCollidersFromTheirMeshBounds() {
+        Level level = loader.load(world, "level.test");
+        int wall = level.find("wall");          // unit box mesh (x, z -0.5 .. 0.5, y 0 .. 1), scale (10, 2, 0.5)
+        int blocker = level.find("blocker");    // hidden, still collides
+
+        Collider c = world.get(wall, Collider.class);
+        assertThat(c.shape).isEqualTo(Collider.Shape.BOX);
+        assertThat(c.halfX).isCloseTo(0.5f, within(1e-5f));
+        assertThat(c.halfZ).isCloseTo(0.5f, within(1e-5f));
+        assertThat(c.minY).isCloseTo(0f, within(1e-5f));
+        assertThat(c.maxY).isCloseTo(2f, within(1e-5f));
+        assertThat(world.get(blocker, Collider.class)).isNotNull();
+        assertThat(world.get(level.find("floor"), Collider.class)).isNull();
+
+        Collision collision = new Collision(world, new DefaultEventBus(false));
+        collision.step();
+        IntArray out = new IntArray();
+        assertThat(collision.overlapPoint(4.9f, 5.2f, 1f, ~0, out)).isEqualTo(1);   // the wall spans x -5 .. 5
+        assertThat(out.first()).isEqualTo(wall);
+        assertThat(collision.overlapPoint(4.9f, 5.3f, 1f, ~0, out)).isZero();       // and z 4.75 .. 5.25
+        assertThat(collision.overlapPoint(0f, 5f, 2.5f, ~0, out)).isZero();         // and y 0 .. 2
+    }
 
     @Test
     void entitiesAreNamedAfterTheirNodesAndUnloadDestroysThem() {

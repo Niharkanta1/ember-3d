@@ -1,7 +1,9 @@
 package dev.ember3d.assets.internal;
 
 import com.badlogic.gdx.graphics.g3d.model.Node;
+import com.badlogic.gdx.graphics.g3d.model.NodePart;
 import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.collision.BoundingBox;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
@@ -36,14 +38,18 @@ public final class ModelNodes {
         public final JsonValue extras;
         /** The node's punctual light, or null. */
         public final LightData light;
+        /** The bounds of the node's own meshes in its local frame (children not included), or null without meshes. */
+        public final BoundingBox bounds;
 
-        NodeData(String name, int parent, Matrix4 local, boolean mesh, JsonValue extras, LightData light) {
+        NodeData(String name, int parent, Matrix4 local, boolean mesh, JsonValue extras, LightData light,
+                BoundingBox bounds) {
             this.name = name;
             this.parent = parent;
             this.local = local;
             this.mesh = mesh;
             this.extras = extras;
             this.light = light;
+            this.bounds = bounds;
         }
     }
 
@@ -143,7 +149,14 @@ public final class ModelNodes {
         }
         Matrix4 local = new Matrix4().set(node.translation, node.rotation, node.scale);
         int index = out.size();
-        out.add(new NodeData(node.id, parent, local, node.parts.size > 0, extras, light));
+        BoundingBox bounds = null;
+        if (node.parts.size > 0) {
+            bounds = new BoundingBox().inf();
+            for (NodePart part : node.parts) {
+                part.meshPart.mesh.extendBoundingBox(bounds, part.meshPart.offset, part.meshPart.size);
+            }
+        }
+        out.add(new NodeData(node.id, parent, local, node.parts.size > 0, extras, light, bounds));
         for (Node child : node.getChildren()) {
             add(child, index, byName, lights, out);
         }

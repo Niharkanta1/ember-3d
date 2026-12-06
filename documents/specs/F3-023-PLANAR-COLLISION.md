@@ -1,6 +1,7 @@
 # F3-023 — Planar collision
 
-- Status: Ready (approved under the developer's standing approval of 2026-12-04, open questions taken as proposed)
+- Status: Implemented (I3-300, 2026-12-06; approved under the developer's standing approval of 2026-12-04, open
+  questions taken as proposed)
 - Phase: 2
 - Module / package: `ember-core`, `dev.ember3d.collision` (new); `ember.data` (registration), `ember.scene3d`
   (level `collider` property), `ember-devtools` (debug drawing)
@@ -151,7 +152,8 @@ if (collision.raycast(x, z, dirX, dirZ, 30f, 1f, Layers.WALLS | Layers.ENEMIES, 
   - `move` on a non-circle mover throws with the shape.
   - A polygon with fewer than 3 points, or one that is not convex, is reported once per entity by `step` and
     ignored.
-  - A layer outside 0–31 throws when the entity is first indexed.
+  - A layer outside 0–31, a negative size, or `maxY` below `minY` is reported the same way (logged once, the
+    collider ignored); nothing throws inside `step`.
 
 ## Data model
 - `Collider`: shape enum by name, floats, `float[]` points, layer, mask, trigger. `Mover`: no data fields read from
@@ -214,3 +216,36 @@ fly over the cover. A door is a trigger box; walking in queues `TriggerEntered(d
    kits push movers apart (F3-028, F3-030), as S3-07's prototype did.
 3. **Yaw only:** a collider on an entity pitched or rolled uses only its yaw. **Proposed: accept** (planar
    collision).
+
+## Implementation notes (2026-12-06, I3-300)
+- **Package `ember.collision`:**
+  - components `Collider` and `Mover`, both registered in `ComponentRegistry`;
+  - the service `Collision` and its `CollisionSystem`;
+  - results `MoveResult` and `RayHit`;
+  - events `TriggerEntered` and `TriggerExited`;
+  - the package-private `Body`, a collider's world shape. Boxes become 4-corner polygons, so every shape is a circle
+    or a convex polygon wound counter-clockwise with outward normals.
+- **Placement** reads the entity's world matrix: its X and Z columns map local points. Yaw, mirroring and uneven
+  scale are handled; pitch and roll are flattened (open question 3).
+- **The grid** is a hash of cells (a `LongMap` of `IntArray`s, pooled). `step` rebuilds every collider's shape and
+  re-indexes it only when its cell range changes.
+- **Moves** are cut into pieces of half the radius (at most 256). Each piece pushes the circle out of the deepest
+  blocker, up to 4 passes, and drops the part of the remaining motion that goes into the surface (sliding).
+- **Casts** walk the ray one cell length at a time and stop once the best hit lies before the piece just searched.
+  Circles are tested against the radius sum; polygons against their edges moved out by the radius and circles at
+  their corners.
+- **Levels:** `ModelNodes.NodeData.bounds` (new) gives a node's local mesh bounds. `LevelLoader` turns
+  `collider: "box" | "circle"` into a `Collider` before the `Collider.field` overrides apply. Prefab nodes are
+  skipped: a prefab brings its own collider. Unknown values are node problems, as in F3-021.
+- **Dev tools:** Debug draw → "Colliders" draws every outline at its bottom and top height, with triggers in amber.
+- **Tests** (+21): `CollisionMoveTest` 6, `CollisionQueryTest` 6, `CollisionTriggerTest` 5 (sync and invalid
+  colliders included), `CollisionBenchmarkTest` 2, `LevelLoaderTest` +1. `ComponentSchemaTest`, `EngineContextTest`
+  and `PrefabLibraryTest` list the new components.
+- **Measured:** the S3-07 load (60 movers, 300 circle casts, 100 colliders, 10 triggers) costs 0.043 ms per step on
+  the desktop JVM (limit 0.2 ms) and allocates nothing over 500 steps.
+- **Deviations:**
+  - The `QueryFlags` named in "Scope" became `setQueryTriggers` (stated in the API sketch).
+  - Invalid layers are logged, not thrown, so `step` never throws.
+  - The test-only component `Mover` in the data and dev-tools tests was renamed `Glider`, because the engine now
+    registers `Mover`. A game with its own `Mover` must register it under another name.
+  - `Mover`'s result fields appear in the component schema output.

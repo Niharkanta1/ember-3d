@@ -80,7 +80,13 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
 - **Done:** I3-220 (demo-viewer, F3-022), 2026-12-06: the Phase 1 exit demo, a glTF room with the cartoon look,
   outlines, a shadow, decals and the top-down camera. Desktop 5.5 ms, API 23 emulator 17.5 ms, phone 60 fps.
 - **Written:** G3-1, the guide chapter `guide/01-rendering-and-cameras.md`, 2026-12-06, for the developer's review.
-- **Next:** the developer's review of the Phase 1 chapter (the Phase 1 gate), then Phase 2.
+- **Phase 2 started** 2026-12-06 under the developer's standing approval: spike S3-07 (combat budget), the Phase 2
+  task list, the draft GD3-001.
+- **Done:** I3-300 (planar collision, F3-023), 2026-12-06: `ember.collision` with circle, box and polygon colliders,
+  height ranges, layers, sliding moves, rays, circle casts, overlaps and triggers; level `collider` nodes; collider
+  drawing in the dev tools.
+- **Next:** I3-305 (model part merging, F3-024). Waiting on the developer: the review of the Phase 1 chapter (the
+  Phase 1 gate) and GD3-001's two open decisions.
 
 ## Numbering
 Ember3D's IDs carry a 3: `ADR3-xxx`, `F3-xxx` (specs), `GD3-xxx` (game design specs), `I3-xxx` (tasks), `S3-xx`

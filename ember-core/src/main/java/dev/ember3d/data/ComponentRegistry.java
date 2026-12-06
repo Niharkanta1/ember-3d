@@ -3,6 +3,8 @@ package dev.ember3d.data;
 import com.badlogic.gdx.utils.reflect.ClassReflection;
 import com.badlogic.gdx.utils.reflect.Field;
 import dev.ember3d.camera.CameraShake;
+import dev.ember3d.collision.Collider;
+import dev.ember3d.collision.Mover;
 import dev.ember3d.camera.OrbitCamera;
 import dev.ember3d.camera.TopDownCamera;
 import dev.ember3d.core.PublicApi;
@@ -90,6 +92,8 @@ public final class ComponentRegistry {
         register(TopDownCamera.class, TopDownCamera::new);   // F3-019
         register(OrbitCamera.class, OrbitCamera::new);
         register(CameraShake.class, CameraShake::new);
+        register(Collider.class, Collider::new);   // F3-023
+        register(Mover.class, Mover::new);
     }
 
     /** Registers a component under its simple class name. Returns this. */
