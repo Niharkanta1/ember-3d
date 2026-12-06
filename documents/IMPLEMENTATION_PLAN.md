@@ -123,7 +123,8 @@ the first game's own rules wait for its module in Phase 4. Art: the developer's 
   `CharacterMotor`, `TwinStickControl`, knockback from `Damaged`.
 - **I3-350 `kit.combat`** (F3-029) — done 2026-12-06: weapons, pooled instanced projectiles, fire patterns, hit and
   hurt shapes, damage, knockback, impact decals; `kit.common`'s health and hit flash on planar colliders.
-- **I3-360 `kit.ai`** (F3-030): perception (sight on the plane), small state machines, swarm movement on flow fields.
+- **I3-360 `kit.ai`** (F3-030) — done 2026-12-06: perception (sight on the plane), small state machines, swarm
+  movement on flow fields; `kit.common.Intent` drives motors and weapons.
 - **I3-370 3D particles** (F3-031): pooled, instanced particle emitters for hits, muzzle flashes and deaths.
 - **I3-380 Positional sound** (F3-032): sounds placed in the world, heard from the camera's listener.
 - **I3-390 demo-arena** (F3-033): the Phase 2 exit demo; one hand-made arena, the player against waves of enemies,

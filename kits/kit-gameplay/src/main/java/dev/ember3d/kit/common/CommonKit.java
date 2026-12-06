@@ -10,7 +10,7 @@ public final class CommonKit {
     private CommonKit() {
     }
 
-    /** Health, Team, Lifetime, Spawner, HitFlash, and (F3-029) Hitbox, Hurtbox and TriggerZone. */
+    /** Health, Team, Lifetime, Spawner, HitFlash, and (F3-029) Hitbox, Hurtbox and TriggerZone, and (F3-030) Intent. */
     public static void register(ComponentRegistry registry) {
         registry.register(Health.class, Health::new)
                 .register(Team.class, Team::new)
@@ -19,6 +19,7 @@ public final class CommonKit {
                 .register(HitFlash.class, HitFlash::new)
                 .register(Hitbox.class, Hitbox::new)
                 .register(Hurtbox.class, Hurtbox::new)
-                .register(TriggerZone.class, TriggerZone::new);
+                .register(TriggerZone.class, TriggerZone::new)
+                .register(Intent.class, Intent::new);
     }
 }

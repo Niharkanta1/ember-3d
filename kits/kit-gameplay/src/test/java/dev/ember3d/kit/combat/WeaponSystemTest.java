@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.within;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.ecs.Family;
 import dev.ember3d.ecs.Transform;
+import dev.ember3d.kit.common.Intent;
 import dev.ember3d.kit.common.Pooled;
 import java.util.ArrayList;
 import java.util.List;
@@ -112,5 +113,23 @@ class WeaponSystemTest extends CombatTestBase {
         frames(1);
         assertThat(angles(0f, 0f)).containsExactly(90f, 105f);
         assertThat(w.cooldownLeft).isCloseTo(1f / 60f, within(1e-4f));
+    }
+
+    @Test
+    void anIntentAimsAndFiresTheWeapon() {   // F3-030, criterion 1
+        int e = shooter(0f, 0f, 1);
+        Weapon w = weapon(e);
+        w.muzzleDistance = 0f;
+        Intent in = world.add(e, new Intent());
+        in.aimX = 1f;
+        in.firing = true;
+        frames(1);
+        assertThat(w.firing).isTrue();
+        assertThat(w.shots).isEqualTo(1);
+        assertThat(angles(0f, 0f)).containsExactly(90f);
+        in.firing = false;
+        frames(20);
+        assertThat(w.firing).isFalse();
+        assertThat(w.shots).isEqualTo(1);
     }
 }

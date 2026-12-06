@@ -13,12 +13,15 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.input.Input;
 import dev.ember3d.input.TwinStick;
 import dev.ember3d.kit.common.Health;
+import dev.ember3d.kit.common.Intent;
 import dev.ember3d.kit.common.Team;
 import java.util.Objects;
 
 /**
  * Drives {@link CharacterMotor}s from {@link TwinStickControl}s (F3-028) in the {@code INPUT} phase, so the fixed
- * steps of the same frame use this frame's input. Keeps one {@link TwinStick} per controlled entity.
+ * steps of the same frame use this frame's input. Keeps one {@link TwinStick} per controlled entity. With an
+ * {@code Intent} (kit.common) on the entity, it writes the intent (move, face, aim, firing, dodge), which the motor
+ * and a weapon read; otherwise it writes the motor.
  */
 @PublicApi
 public final class TwinStickControlSystem extends EntitySystem {
@@ -72,9 +75,6 @@ public final class TwinStickControlSystem extends EntitySystem {
             stick.snapAim(targets.items, count, c.snapCone, c.snapRange, c.snapStrength);
         }
 
-        stick.move(v);
-        m.moveX = v.x;
-        m.moveZ = v.y;
         stick.aim(v);
         c.aimX = v.x;
         c.aimZ = v.y;
@@ -82,14 +82,26 @@ public final class TwinStickControlSystem extends EntitySystem {
         c.aiming = stick.aiming();
         c.firing = stick.firing();
         c.aimSource = stick.aimSource();
-        if (c.aiming || c.firing) {
-            m.faceX = c.aimX;
-            m.faceZ = c.aimZ;
-        } else {
-            m.faceX = 0f;
-            m.faceZ = 0f;
+        boolean faceAim = c.aiming || c.firing;
+        boolean dodge = input.justPressed(c.dodgeAction);
+        stick.move(v);
+        Intent intent = world().get(entity, Intent.class);
+        if (intent != null) {   // the motor and a weapon read it (F3-030)
+            intent.moveX = v.x;
+            intent.moveZ = v.y;
+            intent.faceX = faceAim ? c.aimX : 0f;
+            intent.faceZ = faceAim ? c.aimZ : 0f;
+            intent.aimX = c.aimX;
+            intent.aimZ = c.aimZ;
+            intent.firing = c.firing;
+            intent.dodge |= dodge;
+            return;
         }
-        if (input.justPressed(c.dodgeAction)) {
+        m.moveX = v.x;
+        m.moveZ = v.y;
+        m.faceX = faceAim ? c.aimX : 0f;
+        m.faceZ = faceAim ? c.aimZ : 0f;
+        if (dodge) {
             m.dodge();
         }
     }

@@ -18,6 +18,7 @@ import dev.ember3d.input.internal.GamepadSource;
 import dev.ember3d.input.internal.GdxInputSource;
 import dev.ember3d.input.internal.InputNames;
 import dev.ember3d.kit.common.Health;
+import dev.ember3d.kit.common.Intent;
 import dev.ember3d.kit.common.Team;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -161,6 +162,24 @@ class TwinStickControlTest extends CharacterTestBase {
         control.snapStrength = 0f;
         frames(1);
         assertThat(control.aimX).isCloseTo(0f, within(EPS));
+    }
+
+    @Test
+    void withAnIntentTheControlWritesItInstead() {   // F3-030, criterion 1
+        Intent in = world.add(player, new Intent());
+        src.keyDown(Keys.D);
+        pad.rightStick(1f, 0f);
+        pad.set("PAD_R2", 1f);
+        frames(1);
+        assertThat(in.moveX).isCloseTo(-1f, within(EPS));   // D is -X at yaw 0
+        assertThat(in.aimX).isCloseTo(-1f, within(EPS));
+        assertThat(in.faceX).isCloseTo(-1f, within(EPS));
+        assertThat(in.firing).isTrue();
+        assertThat(transform(player).position.x).isLessThan(0f);   // the motor follows the intent
+        src.keyDown(Keys.SPACE);
+        frames(1);
+        assertThat(motor.dodges).isEqualTo(1);
+        assertThat(in.dodge).isFalse();
     }
 
     int target(float x, float z, int team) {

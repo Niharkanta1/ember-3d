@@ -35,6 +35,11 @@
   the reason in the report.
 
 ## Current state (2026-12-06)
+- 873 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-360):
+  `kit-gameplay` 73 (F3-030 added `PerceptionSystemTest` 6, `BrainSystemTest` 4, `SwarmSystemTest` 5,
+  `AiAllocationTest` 1, `AiBenchmarkTest` 1 at 0.077 ms per step for 60 swarmers, best of five batches,
+  `AiKitTest` 1, `AiWorkedExampleTest` 3, `IntentTest` 1, and one test each in `WeaponSystemTest` and
+  `TwinStickControlTest`), the other modules as below.
 - 849 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-350):
   `kit-gameplay` 49 (F3-029 added `HitSystemTest` 3, `TriggerZoneSystemTest` 2, `WeaponSystemTest` 4,
   `ProjectileSystemTest` 5, `CombatAllocationTest` 1, `ProjectileBenchmarkTest` 1 at 0.041 ms per step for 300

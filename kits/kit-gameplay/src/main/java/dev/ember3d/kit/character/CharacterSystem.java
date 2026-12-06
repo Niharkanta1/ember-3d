@@ -13,13 +13,15 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.event.EventBus;
 import dev.ember3d.kit.common.Damaged;
 import dev.ember3d.kit.common.Health;
+import dev.ember3d.kit.common.Intent;
 import java.util.Objects;
 
 /**
  * Moves every {@link CharacterMotor} at the fixed step (F3-028): walking with acceleration, dodges, knockback pushes
  * and turning. Moves go through {@link Collision#move} when the entity has a {@link Mover} and a {@link Collider} (it
  * slides along walls), otherwise the {@link Transform} moves directly. Add it before the {@code CollisionSystem}.
- * {@code Damaged} events (kit.common) push their target by their knockback x and z, in metres.
+ * {@code Damaged} events (kit.common) push their target by their knockback x and z, in metres. An entity with an
+ * {@code Intent} (kit.common) is steered by it: its move, face and dodge are copied into the motor every step.
  */
 @PublicApi
 public final class CharacterSystem extends EntitySystem {
@@ -58,6 +60,17 @@ public final class CharacterSystem extends EntitySystem {
             t.getForward(forward);
             if (forward.x != 0f || forward.z != 0f) {
                 m.yaw = MathUtils.atan2(forward.x, forward.z) * MathUtils.radiansToDegrees;
+            }
+        }
+        Intent intent = world().get(entity, Intent.class);
+        if (intent != null) {   // AI or input hands its wishes over through kit.common (F3-030)
+            m.moveX = intent.moveX;
+            m.moveZ = intent.moveZ;
+            m.faceX = intent.faceX;
+            m.faceZ = intent.faceZ;
+            if (intent.dodge) {
+                intent.dodge = false;
+                m.dodge();
             }
         }
         float mx = m.moveX;

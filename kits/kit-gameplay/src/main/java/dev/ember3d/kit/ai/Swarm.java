@@ -1,0 +1,22 @@
+package dev.ember3d.kit.ai;
+
+import dev.ember3d.core.PublicApi;
+
+/**
+ * Swarm steering towards what the entity's {@link Senses} are aware of (F3-030): {@link SwarmSystem} follows a flow
+ * field shared by every swarmer hunting the same target, keeps apart from other swarmers and writes the entity's
+ * {@code Intent} move and face.
+ */
+@PublicApi
+public final class Swarm {
+    /** Steers while true; brains switch it. */
+    public boolean active = true;
+    /** Stops moving when this close to the target, metres (a shooter keeps its distance with it). */
+    public float stopDistance = 0.8f;
+    /** Radius to keep from other swarmers, metres. */
+    public float separation = 1f;
+    /** How strongly separation pushes against the way to the target. */
+    public float separationWeight = 1.5f;
+    /** Closer than this and in sight, it goes straight at the target instead of following the field, metres. */
+    public float directDistance = 3f;
+}

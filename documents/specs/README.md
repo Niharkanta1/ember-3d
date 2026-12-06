@@ -30,6 +30,7 @@
 | F3-027 | Twin-stick controls (`F3-027-TWIN-STICK-CONTROLS.md`) | 2 | `ember-core` (`ember.input`) | Implemented (I3-330, 2026-12-06) |
 | F3-028 | `kit.character`: top-down movement and dodge (`F3-028-KIT-CHARACTER.md`) | 2 | `kit-gameplay` (`kit.character`) | Implemented (I3-340, 2026-12-06) |
 | F3-029 | `kit.combat`: weapons, projectiles and hits (`F3-029-KIT-COMBAT.md`) | 2 | `kit-gameplay` (`kit.combat`, `kit.common`) | Implemented (I3-350, 2026-12-06) |
+| F3-030 | `kit.ai`: perception, state machines and swarm movement (`F3-030-KIT-AI.md`) | 2 | `kit-gameplay` (`kit.ai`, `kit.common`) | Implemented (I3-360, 2026-12-06) |
 | F3-034 | Windows launch scripts (`F3-034-WINDOWS-LAUNCH-SCRIPTS.md`) | 1 | repository-root development scripts | Implemented (I3-225, 2026-12-06) |
 
 ## Game design specs

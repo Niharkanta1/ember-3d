@@ -7,13 +7,15 @@ import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.EntitySystem;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.kit.common.Intent;
 import java.util.Objects;
 
 /**
  * Fires {@link Weapon}s at the fixed step (F3-029). While {@code firing} and the cooldown is over, a volley starts
  * ({@code 1 / rate} of cooldown); it fires {@code burst} shots {@code burstInterval} apart, even if {@code firing}
  * is released. Each shot fires {@code count} projectiles over {@code arc} from the muzzle through the
- * {@link ProjectileSystem}; the aim is read per shot. Add it before the {@code ProjectileSystem}.
+ * {@link ProjectileSystem}; the aim is read per shot. An entity with an {@code Intent} (kit.common) fires and aims
+ * from it. Add it before the {@code ProjectileSystem}.
  */
 @PublicApi
 public final class WeaponSystem extends EntitySystem {
@@ -30,6 +32,12 @@ public final class WeaponSystem extends EntitySystem {
     @Override
     protected void process(int entity, float delta) {
         Weapon w = world().get(entity, Weapon.class);
+        Intent intent = world().get(entity, Intent.class);
+        if (intent != null) {   // AI or input hands its aim over through kit.common (F3-030)
+            w.firing = intent.firing;
+            w.aimX = intent.aimX;
+            w.aimZ = intent.aimZ;
+        }
         if (w.cooldownLeft > 0f) {
             w.cooldownLeft = Math.max(0f, w.cooldownLeft - delta);
         }
