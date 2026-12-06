@@ -44,6 +44,9 @@ include 'demos:demo-empty:android'
 include 'demos:demo-shaders:core'    // shader demo, grown through Phase 1 (F3-010, ADR3-011)
 include 'demos:demo-shaders:desktop'
 include 'demos:demo-shaders:android'
+include 'demos:demo-viewer:core'    // Phase 1 exit demo: a glTF room, top-down camera, decals (I3-220, F3-022)
+include 'demos:demo-viewer:desktop'
+include 'demos:demo-viewer:android'
 include 'demos:spike-s3-01:core'      // spike S3-01, kept as a demo at the developer's request (2026-12-04)
 include 'demos:spike-s3-01:desktop'
 include 'demos:spike-s3-01:android'

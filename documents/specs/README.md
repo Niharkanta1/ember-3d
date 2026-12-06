@@ -22,6 +22,7 @@
 | F3-019 | Cameras (`F3-019-CAMERAS.md`) | 1 | `ember-core` (`ember.camera`), `demo-shaders` | Implemented (I3-190) |
 | F3-020 | Picking, 3D debug drawing and render panels (`F3-020-PICKING-DEBUG-PANELS.md`) | 1 | `ember-core` (`ember.render`, `ember.debug`), `ember-devtools`, `demo-shaders` | Implemented (I3-200) |
 | F3-021 | Level loading from glTF nodes (`F3-021-LEVEL-LOADING.md`) | 1 | `ember-core` (`ember.scene3d`, `Model.node`), `demo-empty` | Implemented (I3-210) |
+| F3-022 | demo-viewer, the Phase 1 exit demo (`F3-022-DEMO-VIEWER.md`) | 1 | `demos/demo-viewer` | Implemented (I3-220) |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

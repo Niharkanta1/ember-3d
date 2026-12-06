@@ -35,8 +35,9 @@
   the reason in the report.
 
 ## Current state (2026-12-06)
-- 741 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-210):
+- 754 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-220):
   `ember-core` 629, `ember-desktop` 9, `ember-devtools` 17, `kit-gameplay` 22, `demo-empty` 11, `demo-shaders` 15,
+  `demo-viewer` 13,
   `asset-tools` 7, `new-game` 31. F3-013 added the light tests, F3-014 the post effect tests (`PostEffectsTest`,
   built-in post shaders in `BuiltInShadersTest`) and F3-015 `OutlineNormalsTest` and the check that every fragment input is a vertex output
   (`BuiltInShadersTest`, found on the phone). F3-016 added the five effect shaders to the built-in checks, the
@@ -65,6 +66,9 @@
   new: knockback, pool and spawner in xyz, flash restart, health limits), `ArchitectureTest` (8).
 - `demos/demo-empty/core`: 9 tests: `EmptyDemoTest` (3) and `ArchitectureTest` (6 rules). The scene itself is
   checked by running it on desktop and the emulator (F3-009, implementation notes).
+- `demos/demo-viewer/core`: 13 tests: `ViewerDemoTest` (3: config, room content, manifest and bindings),
+  `PatrolTest` (4) and `ArchitectureTest` (6 rules). The scene and its budgets are checked by running it on
+  desktop, the API 23 emulator and the phone (F3-022, implementation notes).
 - `tools/asset-tools`: 7 tests: Ember2D's 4 manifest cases and 3 new ones for glTF, HDR and Blender files.
 - `tools/android-api-check`: Android Lint `NewApi` over `ember-core`, `kit-gameplay` and `demo-empty` (and later games): no issues.
 - `ember-android`: 3 local JVM unit tests (`AndroidLauncherConfigTest`); Android lint reports no issues.

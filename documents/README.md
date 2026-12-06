@@ -77,7 +77,9 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
 - **Done:** I3-210 (level loading, F3-021), 2026-12-06: `ember.scene3d` with `LevelLoader`, `Level`, `LevelNode`
   and `SpawnPoint`; glTF mesh nodes are drawn with the new `Model.node`, `prefab` and `spawn` properties and punctual
   lights become entities. `demo-empty` loads a test room. Checked on desktop and the phone.
-- **Next:** I3-220 (demo-viewer, the Phase 1 exit demo), spec F3-022 first.
+- **Done:** I3-220 (demo-viewer, F3-022), 2026-12-06: the Phase 1 exit demo, a glTF room with the cartoon look,
+  outlines, a shadow, decals and the top-down camera. Desktop 5.5 ms, API 23 emulator 17.5 ms, phone 60 fps.
+- **Next:** G3-1, the guide chapter `guide/01-rendering-and-cameras.md`, then the developer's review of Phase 1.
 
 ## Numbering
 Ember3D's IDs carry a 3: `ADR3-xxx`, `F3-xxx` (specs), `GD3-xxx` (game design specs), `I3-xxx` (tasks), `S3-xx`

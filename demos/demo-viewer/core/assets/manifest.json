@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "level.viewer-room", "path": "levels/viewer-room.gltf", "type": "model", "group": "global" },
+    { "id": "model.crate", "path": "models/crate.gltf", "type": "model", "group": "global" },
+    { "id": "model.barrel", "path": "models/barrel.gltf", "type": "model", "group": "global" },
+    { "id": "model.pawn", "path": "models/pawn.gltf", "type": "model", "group": "global" },
+    { "id": "prefab.crate", "path": "prefabs/crate.json", "type": "json", "group": "global" },
+    { "id": "prefab.barrel", "path": "prefabs/barrel.json", "type": "json", "group": "global" },
+    { "id": "prefab.pawn", "path": "prefabs/pawn.json", "type": "json", "group": "global" },
+    { "id": "material.lamp", "path": "materials/lamp.material.json", "type": "material", "group": "global" },
+    { "id": "texture.scorch", "path": "textures/scorch.png", "type": "texture", "group": "global" },
+    { "id": "input.viewer", "path": "input.json", "type": "json", "group": "global" }
+  ]
+}

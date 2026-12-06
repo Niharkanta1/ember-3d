@@ -89,7 +89,9 @@ later rendering task draws through it.
 - **I3-210 Level loading from glTF nodes** (F3-021, `ember.scene3d`, ADR3-006) — done 2026-12-06 (desktop, phone):
   `LevelLoader` turns glTF nodes into entities by custom properties (meshes, prefabs, spawn points, lights) and
   `Model.node` draws one node of a model; `demo-empty` loads a test room.
-- **I3-220 demo-viewer** (F3-022): the Phase 1 exit demo.
+- **I3-220 demo-viewer** (F3-022): the Phase 1 exit demo — done 2026-12-06 (desktop, API 23 emulator, phone): a
+  glTF room loaded with `LevelLoader`, the toon look with outlines, the sun's shadow, scorch decals on click or tap,
+  and the top-down camera following a pawn; budgets measured (emulator 0.8 ms over its recorded target).
 - **G3-1 Guide chapter** `01-rendering-and-cameras.md`, with a section on writing shaders.
 
 ## Phase 2 onwards

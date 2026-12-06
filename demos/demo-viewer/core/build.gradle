@@ -1,0 +1,10 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Phase 1 viewer demo (F3-022): game code shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    testImplementation testFixtures(project(':ember-core'))
+}

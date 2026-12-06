@@ -1,0 +1,7 @@
+{
+ "version": 1,
+ "components": {
+  "Model": { "asset": "model.barrel" },
+  "Outline": { "width": 2.5 }
+ }
+}

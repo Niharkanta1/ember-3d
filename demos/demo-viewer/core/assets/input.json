@@ -1,0 +1,5 @@
+{ "version": 1,
+  "contexts": {
+    "gameplay": {
+      "actions": {
+        "scorch": ["TAP"], "shake": ["X", "DOUBLE_TAP"] } } } }
