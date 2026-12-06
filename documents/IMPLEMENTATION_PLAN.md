@@ -92,10 +92,38 @@ later rendering task draws through it.
 - **I3-220 demo-viewer** (F3-022): the Phase 1 exit demo — done 2026-12-06 (desktop, API 23 emulator, phone): a
   glTF room loaded with `LevelLoader`, the toon look with outlines, the sun's shadow, scorch decals on click or tap,
   and the top-down camera following a pawn; budgets measured (emulator 0.8 ms over its recorded target).
+- **I3-225 Windows launch scripts** (F3-034) — done 2026-12-06: root `.bat` scripts launch desktop, the API 23
+  emulator and an adb-connected phone for `demo-empty`, `demo-shaders` and `demo-viewer`; usage is in the root
+  `README.md`. Device launches remain unverified in this session.
 - **G3-1 Guide chapter** `01-rendering-and-cameras.md`, with a section on writing shaders — written 2026-12-06,
   waiting for the developer's review (the Phase 1 gate closes when it is approved).
 
-## Phase 2 onwards
-Tasks are listed when the phase starts, after its spike, as Ember2D did. The scope of each phase is in `ROADMAP.md`.
-The first game's design spec (`GD3-001`) is written at the start of Phase 2 and decides the game-side tasks of
-Phases 2–4.
+## Phase 2 — Shooter core (started 2026-12-06 under the developer's standing approval of 2026-12-04)
+Listed after spike S3-07 (`spikes/S3-07-COMBAT-BUDGET.md`, run 2026-12-06): the simulation is cheap; draw calls set
+the budget (at most 250 render calls in the arena on the phone). Engine and kit features stay genre-free (ADR3-009);
+the first game's own rules wait for its module in Phase 4. Art: the developer's KayKit "Prototype Bits" pack (CC0,
+`assests/`), copied into each demo that uses it.
+- **S3-07 Combat budget** — run 2026-12-06 (desktop, API 23 emulator, phone): logic about 0.15 ms per fixed step on
+  the emulator; 8-part characters cost 24 draws each; skinning cap raised from 12 to 48 bones.
+- **GD3-001 The first game's design spec** (`specs/GD3-001-FIRST-GAME.md`): the core loop, controls, camera, combat
+  feel and the vertical-slice scope; its open questions (death in a persistent world, the working title) are the
+  developer's.
+- **I3-300 Planar collision** (F3-023, `ember.collision`, ADR3-005): circles, boxes, rotated boxes and convex
+  polygons on XZ with height ranges; a uniform grid; layers and masks; triggers with enter and exit events;
+  kinematic movement with sliding; ray, circle and point queries; debug drawing.
+- **I3-305 Model part merging** (F3-024, from S3-07): parts of a model that share a material and a skin become one
+  mesh at load time.
+- **I3-310 Grid navigation** (F3-025, `ember.navgrid`, ADR3-008): walk grids built from collision, A\* paths and flow
+  fields shared per goal.
+- **I3-320 Skeletal animation playback** (F3-026): an `Animator` component (play, cross-fade, speed, loop, clip end
+  events) through gdx-gltf; the 48-bone cap; warm-up of skinned variants.
+- **I3-330 Twin-stick controls** (F3-027): keyboard and mouse (aim on the ground plane), gamepad, two touch sticks.
+- **I3-340 `kit.character`** (F3-028): top-down twin-stick movement and dodge on planar collision.
+- **I3-350 `kit.combat`** (F3-029): weapons, pooled instanced projectiles, fire patterns, hit and hurt shapes,
+  damage, knockback, impact decals; `kit.common`'s health and hit flash on planar colliders.
+- **I3-360 `kit.ai`** (F3-030): perception (sight on the plane), small state machines, swarm movement on flow fields.
+- **I3-370 3D particles** (F3-031): pooled, instanced particle emitters for hits, muzzle flashes and deaths.
+- **I3-380 Positional sound** (F3-032): sounds placed in the world, heard from the camera's listener.
+- **I3-390 demo-arena** (F3-033): the Phase 2 exit demo; one hand-made arena, the player against waves of enemies,
+  on desktop and Android; budgets from S3-07.
+- **G3-2 Guide chapter** `02-collision-combat-and-ai.md`.

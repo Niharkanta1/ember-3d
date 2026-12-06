@@ -5,3 +5,4 @@ One report per spike (`S3-xx`), from `../templates/SPIKE_TEMPLATE.md`. The plann
 | Spike | Report | Status |
 |---|---|---|
 | S3-01 | [`S3-01-GDX-GLTF-TOON.md`](S3-01-GDX-GLTF-TOON.md) | Run 2026-12-03/04; finding accepted 2026-12-04 |
+| S3-07 | [`S3-07-COMBAT-BUDGET.md`](S3-07-COMBAT-BUDGET.md) | Run 2026-12-06; finding taken as proposed (standing approval), for review |

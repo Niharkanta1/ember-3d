@@ -1,0 +1,15 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+description = 'Spike S3-07 (combat budget, throwaway): Android launcher.'
+
+ext.emberApp = [
+        namespace    : 'dev.ember3d.spike.s307.android',
+        applicationId: 'dev.ember3d.spike.s307',
+        core         : ':demos:spike-s3-07:core',
+        components   : 'dev.ember3d.spike.s307.SpikeComponents',
+        assets       : 'demos/spike-s3-07/core/assets',
+        extraNatives : [],
+]
+apply from: rootProject.file('gradle/ember-android-app.gradle')

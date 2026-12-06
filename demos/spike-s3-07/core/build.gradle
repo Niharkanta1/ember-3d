@@ -1,0 +1,10 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Spike S3-07 (combat budget, throwaway): game code shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    testImplementation testFixtures(project(':ember-core'))
+}

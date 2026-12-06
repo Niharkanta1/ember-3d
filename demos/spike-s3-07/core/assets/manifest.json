@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "model.floor", "path": "models/Floor_Prototype.gltf", "type": "model", "group": "global" },
+    { "id": "model.wall", "path": "models/Primitive_Wall.gltf", "type": "model", "group": "global" },
+    { "id": "model.block", "path": "models/Cube_Prototype_Large_A.gltf", "type": "model", "group": "global" },
+    { "id": "model.barrel", "path": "models/Barrel_A.gltf", "type": "model", "group": "global" },
+    { "id": "model.bullet", "path": "models/Bullet.gltf", "type": "model", "group": "global" },
+    { "id": "model.dummy", "path": "models/dummy.glb", "type": "model", "group": "global" },
+    { "id": "input.spike", "path": "input.json", "type": "json", "group": "global" },
+    { "id": "texture.scorch", "path": "textures/scorch.png", "type": "texture", "group": "global" }
+  ]
+}

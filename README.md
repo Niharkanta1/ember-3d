@@ -1,1 +1,27 @@
 # Ember 3D
+
+## Run a demo on Windows
+
+The launch scripts in the repository root default to `demo-viewer` and also support `demo-empty` and
+`demo-shaders`. They build the selected demo as needed.
+
+Prerequisites:
+- JDK and Android SDK configured for this project.
+- For Android, `adb` and (for the emulator script) `emulator` on `PATH`, or the SDK configured with
+  `ANDROID_HOME` or `ANDROID_SDK_ROOT`.
+- For the emulator, an AVD named `ember-api23` using an API 23 x86_64 image.
+- For a phone, USB debugging enabled and the device authorized in `adb devices`.
+
+Examples from the repository root:
+
+```bat
+run-desktop.bat
+run-desktop.bat demo-empty
+run-emulator.bat demo-shaders
+run-phone.bat demo-viewer
+run-phone.bat demo-viewer R58M123456A
+```
+
+`run-emulator.bat` starts `ember-api23` with host GPU rendering and GLES 3 support, then installs and opens the demo.
+`run-phone.bat` installs and opens the demo on the only connected phone, or on the specified adb serial when more
+than one device is connected.

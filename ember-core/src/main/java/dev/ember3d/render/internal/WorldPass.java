@@ -833,9 +833,15 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         return null;
     }
 
+    /** The most joints a skinned model may have (spike S3-07). */
+    static final int MAX_BONES = 48;
+
     private void create() {
         PBRShaderConfig config = PBRShaderProvider.createDefaultConfig();
         config.glslVersion = Glsl.versionPrefix();
+        // gdx-gltf's default is 12 bones; game characters have 30-45 (KayKit's 41, spike S3-07). 48 bones are 192 vertex
+        // uniform vectors, inside the 256 every OpenGL ES 3.0 device has.
+        config.numBones = MAX_BONES;
         SceneLights.Slots slots = lights.slots();
         config.numDirectionalLights = slots.directional;
         config.numPointLights = slots.point;

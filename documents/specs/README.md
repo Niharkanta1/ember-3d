@@ -23,10 +23,11 @@
 | F3-020 | Picking, 3D debug drawing and render panels (`F3-020-PICKING-DEBUG-PANELS.md`) | 1 | `ember-core` (`ember.render`, `ember.debug`), `ember-devtools`, `demo-shaders` | Implemented (I3-200) |
 | F3-021 | Level loading from glTF nodes (`F3-021-LEVEL-LOADING.md`) | 1 | `ember-core` (`ember.scene3d`, `Model.node`), `demo-empty` | Implemented (I3-210) |
 | F3-022 | demo-viewer, the Phase 1 exit demo (`F3-022-DEMO-VIEWER.md`) | 1 | `demos/demo-viewer` | Implemented (I3-220) |
+| F3-034 | Windows launch scripts (`F3-034-WINDOWS-LAUNCH-SCRIPTS.md`) | 1 | repository-root development scripts | Implemented (I3-225, 2026-12-06) |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |
 |---|---|---|---|---|
-| GD3-001 | The first game: an original top-down roguelike shooter (ADR3-009) | 2–4 | `games/<name>` | Not written (start of Phase 2) |
+| GD3-001 | The first game: an original top-down roguelike shooter (ADR3-009) (`GD3-001-FIRST-GAME.md`) | 2–4 | `games/<name>` | Draft 2026-12-06; two decisions are the developer's |
 
 Specs are written just in time, when their task starts (`../SPEC_DRIVEN_WORKFLOW.md`), from `../templates/FEATURE_SPEC_TEMPLATE.md`.

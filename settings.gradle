@@ -50,3 +50,6 @@ include 'demos:demo-viewer:android'
 include 'demos:spike-s3-01:core'      // spike S3-01, kept as a demo at the developer's request (2026-12-04)
 include 'demos:spike-s3-01:desktop'
 include 'demos:spike-s3-01:android'
+include 'demos:spike-s3-07:core'      // spike S3-07, the Phase 2 combat budget (throwaway)
+include 'demos:spike-s3-07:desktop'
+include 'demos:spike-s3-07:android'
