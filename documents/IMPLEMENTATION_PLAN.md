@@ -131,4 +131,5 @@ the first game's own rules wait for its module in Phase 4. Art: the developer's 
   listener; loops that follow entities, emitters, weapon sounds.
 - **I3-390 demo-arena** (F3-033) — done 2026-12-06: the Phase 2 exit demo; one hand-made arena, the player against
   waves of enemies, on desktop and Android; budgets from S3-07.
-- **G3-2 Guide chapter** `02-collision-combat-and-ai.md`.
+- **G3-2 Guide chapter** `02-collision-combat-and-ai.md` — written 2026-12-06, waiting for the developer's review
+  (the Phase 2 gate closes when it is approved).

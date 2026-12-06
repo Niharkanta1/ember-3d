@@ -117,9 +117,11 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   (`run-desktop.bat demo-arena`). A full wave of 24 enemies is 91 render calls on the phone and the API 23 emulator
   (S3-07's budget: 250). The demo found and fixed a flow-field bug: a target pressed against cover stopped every
   enemy.
-- **Next:** G3-2, the Phase 2 guide chapter `guide/02-collision-combat-and-ai.md` (the Phase 2 gate). Waiting on the
-  developer: the review of the Phase 1 chapter (the Phase 1 gate), GD3-001's two open decisions and whether
-  `demos/spike-s3-07` is removed now that `demo-arena` replaces it.
+- **Done:** G3-2 written, 2026-12-06: the Phase 2 guide chapter `guide/02-collision-combat-and-ai.md`, from the
+  delivered code and `demo-arena`, waiting for the developer's review.
+- **Next:** waiting on the developer: the reviews of the Phase 1 and Phase 2 chapters (the Phase 1 and 2 gates),
+  GD3-001's two open decisions and whether `demos/spike-s3-07` is removed now that `demo-arena` replaces it. Phase 3
+  starts after the Phase 2 gate is approved.
 
 ## Numbering
 Ember3D's IDs carry a 3: `ADR3-xxx`, `F3-xxx` (specs), `GD3-xxx` (game design specs), `I3-xxx` (tasks), `S3-xx`
