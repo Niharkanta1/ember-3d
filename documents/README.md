@@ -108,7 +108,11 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
 - **Done:** I3-370 (3D particles, F3-031), 2026-12-06: effects defined once, bursts by name, emitters on
   entities; camera-facing quads (round or stretched along their motion), additive or alpha blended, one draw call per
   texture and blend; weapons burst muzzle and impact effects. 2 048 particles cost 0.03 ms a frame on desktop.
-- **Next:** I3-380 (positional sound, F3-032). Waiting on the developer: the review of the Phase 1 chapter (the
+- **Done:** I3-380 (positional sound, F3-032), 2026-12-06: sounds played and looped at world positions, louder
+  when near and panned by side, heard from a listener that follows the camera (the ground point it looks at);
+  `SoundEmitter` loops on entities stop by themselves when the entity or its scene goes; weapons play fire and impact
+  sounds. 96 loops cost 0.006 ms a frame on desktop.
+- **Next:** I3-390 (demo-arena, F3-033). Waiting on the developer: the review of the Phase 1 chapter (the
   Phase 1 gate) and GD3-001's two open decisions.
 
 ## Numbering

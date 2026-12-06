@@ -32,6 +32,7 @@
 | F3-029 | `kit.combat`: weapons, projectiles and hits (`F3-029-KIT-COMBAT.md`) | 2 | `kit-gameplay` (`kit.combat`, `kit.common`) | Implemented (I3-350, 2026-12-06) |
 | F3-030 | `kit.ai`: perception, state machines and swarm movement (`F3-030-KIT-AI.md`) | 2 | `kit-gameplay` (`kit.ai`, `kit.common`) | Implemented (I3-360, 2026-12-06) |
 | F3-031 | 3D particles (`F3-031-PARTICLES.md`) | 2 | `ember-core` (`ember.particles`, `ember.render`), `kit-gameplay` (`kit.combat`) | Implemented (I3-370, 2026-12-06) |
+| F3-032 | Positional sound (`F3-032-POSITIONAL-SOUND.md`) | 2 | `ember-core` (`ember.audio`), `kit-gameplay` (`kit.combat`) | Implemented (I3-380, 2026-12-06) |
 | F3-034 | Windows launch scripts (`F3-034-WINDOWS-LAUNCH-SCRIPTS.md`) | 1 | repository-root development scripts | Implemented (I3-225, 2026-12-06) |
 
 ## Game design specs

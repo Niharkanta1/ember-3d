@@ -363,7 +363,10 @@ public class EmberGame implements ApplicationListener {
     private void updateAssets() {
         assets.update();
         if (audio != null) {
-            audio.update(context.time().unscaledDelta());   // fades run on real time; positional sound is Phase 2
+            if (renderer != null) {
+                audio.setCamera(renderer.camera());   // F3-032: the listener, from last frame's camera
+            }
+            audio.update(context.time().unscaledDelta());   // fades run on real time
         }
         if (hotReload == null) {
             return;

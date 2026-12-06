@@ -2,8 +2,12 @@ package dev.ember3d.audio.internal;
 
 import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.audio.Sound;
+import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.LongArray;
+import com.badlogic.gdx.utils.Pool;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.audio.Audio;
 import dev.ember3d.audio.AudioCategory;
@@ -18,10 +22,13 @@ import java.util.Random;
 import java.util.Set;
 
 /**
- * The engine's {@link Audio} over libGDX {@link Sound} and {@link Music} from the asset service (F-011, I-210). The
- * engine calls {@link #update(float)} every frame with the real (unscaled) delta, sets the listener from the camera,
- * calls {@link #suspend()} / {@link #resume()} with the app, {@link #release(String)} before an asset is unloaded and
- * {@link #stopAll()} at shutdown.
+ * The engine's {@link Audio} over libGDX {@link Sound} and {@link Music} from the asset service (F-011, I-210), with
+ * sounds placed in the world (F3-032). Every frame the engine calls {@link #setCamera(Camera)} and then
+ * {@link #update(float)} with the real (unscaled) delta; it calls {@link #suspend()} / {@link #resume()} with the app,
+ * {@link #release(String)} before an asset is unloaded and {@link #stopAll()} at shutdown.
+ *
+ * <p>Instance IDs are global in libGDX's backends (OpenAL sources on desktop, one {@code SoundPool} on Android), so
+ * {@link #stop(long)} of a one-shot asks every sound used so far.
  */
 public final class GdxAudio implements Audio {
 
@@ -40,6 +47,25 @@ public final class GdxAudio implements Audio {
         }
     }
 
+    /** A loop started with {@link #loopAt}. */
+    private static final class Loop {
+        String id;
+        Sound sound;
+        long instance;
+        float x;
+        float y;
+        float z;
+        float volume;
+        float pitch;
+        boolean tethered;
+        boolean moved;
+    }
+
+    /** Beyond this the camera's ground point is not used as the listener. */
+    private static final float MAX_GROUND_DISTANCE = 100f;
+    /** A camera looking down at least this steeply (direction y below minus this) hears from its ground point. */
+    private static final float LOOKING_DOWN = 0.25f;
+
     private final Assets assets;
     private final Random random;
     private final float[] volumes = {1f, 1f, 1f};
@@ -51,11 +77,26 @@ public final class GdxAudio implements Audio {
     private Track fadingOut;
     private boolean pausedByGame;
     private boolean suspended;
-    private boolean hasListener;
+    private final Array<Loop> loops = new Array<>(false, 16);
+    private final Pool<Loop> loopPool = new Pool<>() {
+        @Override
+        protected Loop newObject() {
+            return new Loop();
+        }
+    };
+    private final Map<String, float[]> distances = new HashMap<>();
+    private float defaultNear = 4f;
+    private float defaultFar = 30f;
+    private boolean manualListener;
     private float listenerX;
     private float listenerY;
-    private float halfWidth;
-    private float halfHeight;
+    private float listenerZ;
+    private float rightX = 1f;
+    private float rightY;
+    private float rightZ;
+    /** The last {@link #place} result. */
+    private float placedGain;
+    private float placedPan;
 
     public GdxAudio(Assets assets) {
         this(assets, new Random());
@@ -90,7 +131,11 @@ public final class GdxAudio implements Audio {
         }
         int limit = limits.getOrDefault(soundId, 0);
         if (limit > 0) {
-            LongArray list = instances.computeIfAbsent(soundId, k -> new LongArray(true, limit + 1));
+            LongArray list = instances.get(soundId);   // no capturing lambda: positional sounds play every frame
+            if (list == null) {
+                list = new LongArray(true, limit + 1);
+                instances.put(soundId, list);
+            }
             list.add(id);
             while (list.size > limit) {
                 sound.stop(list.removeIndex(0));   // the oldest instance makes room
@@ -108,21 +153,194 @@ public final class GdxAudio implements Audio {
     }
 
     @Override
-    public long playAt(String soundId, float worldX, float worldY) {
-        if (!hasListener) {
-            return play(soundId);
+    public long playAt(String soundId, float x, float y, float z) {
+        return playAt(soundId, x, y, z, 1f, 1f);
+    }
+
+    @Override
+    public long playAt(String soundId, float x, float y, float z, float volume, float pitch) {
+        float v = clamp("volume", volume, 0f, 1f);
+        place(soundId, x, y, z);
+        if (placedGain <= 0f) {
+            return -1;   // beyond far: not played
         }
-        float dx = worldX - listenerX;
-        float dy = worldY - listenerY;
-        if (Math.abs(dx) > halfWidth * 3f || Math.abs(dy) > halfHeight * 3f) {
-            return -1;   // more than one view away from the view
+        return play(soundId, v * placedGain, pitch, placedPan);
+    }
+
+    @Override
+    public long loopAt(String soundId, float x, float y, float z, float volume, float pitch) {
+        Sound sound = assets.get(soundId, Sound.class);
+        float v = clamp("volume", volume, 0f, 1f);
+        float p = clamp("pitch", pitch, 0.5f, 2f);
+        if (suspended) {
+            return -1;
         }
-        return play(soundId, 1f, 1f, MathUtils.clamp(dx / halfWidth, -1f, 1f));
+        place(soundId, x, y, z);
+        long id = sound.loop(v * placedGain * volumes[0] * volumes[2], p, placedPan);
+        used.put(soundId, sound);
+        if (id == -1) {
+            return -1;
+        }
+        Loop loop = loopPool.obtain();
+        loop.id = soundId;
+        loop.sound = sound;
+        loop.instance = id;
+        loop.x = x;
+        loop.y = y;
+        loop.z = z;
+        loop.volume = v;
+        loop.pitch = p;
+        loop.tethered = false;
+        loop.moved = false;
+        loops.add(loop);
+        return id;
+    }
+
+    @Override
+    public void setSoundPosition(long instance, float x, float y, float z) {
+        Loop loop = loop(instance);
+        if (loop != null) {
+            loop.x = x;
+            loop.y = y;
+            loop.z = z;
+            loop.moved = true;
+        }
+    }
+
+    @Override
+    public void stop(long instance) {
+        if (instance == -1) {
+            return;
+        }
+        Loop loop = loop(instance);
+        if (loop != null) {
+            loop.sound.stop(instance);
+            loops.removeValue(loop, true);
+            loopPool.free(loop);
+            return;
+        }
+        for (Sound sound : used.values()) {
+            sound.stop(instance);   // a one-shot: instance IDs are global in the backends
+        }
+    }
+
+    @Override
+    public boolean isLooping(long instance) {
+        return loop(instance) != null;
+    }
+
+    @Override
+    public void tether(long instance) {
+        Loop loop = loop(instance);
+        if (loop != null) {
+            loop.tethered = true;
+            loop.moved = true;   // the frame it was started in counts as moved
+        }
+    }
+
+    @Override
+    public void setDefaultDistances(float near, float far) {
+        checkDistances(near, far);
+        defaultNear = near;
+        defaultFar = far;
+    }
+
+    @Override
+    public void setDistances(String soundId, float near, float far) {
+        Objects.requireNonNull(soundId, "soundId");
+        checkDistances(near, far);
+        distances.put(soundId, new float[] {near, far});
+    }
+
+    private static void checkDistances(float near, float far) {
+        if (!(near >= 0f) || !(far > near) || Float.isInfinite(far)) {
+            throw new IllegalArgumentException("Sound distances need 0 <= near < far (were near " + near + ", far "
+                    + far + ")");
+        }
+    }
+
+    @Override
+    public void setListener(float x, float y, float z, float rightX, float rightY, float rightZ) {
+        manualListener = true;
+        listenerX = x;
+        listenerY = y;
+        listenerZ = z;
+        setRight(rightX, rightY, rightZ);
+    }
+
+    @Override
+    public void listenFromCamera() {
+        manualListener = false;
+    }
+
+    private void setRight(float x, float y, float z) {
+        float length = (float) Math.sqrt(x * x + y * y + z * z);
+        if (length > 1e-6f) {
+            rightX = x / length;
+            rightY = y / length;
+            rightZ = z / length;
+        } else {
+            rightX = 1f;
+            rightY = 0f;
+            rightZ = 0f;
+        }
+    }
+
+    /** Gain (0..1) and pan of a sound at a point, from the listener, into {@link #placedGain} / {@link #placedPan}. */
+    private void place(String soundId, float x, float y, float z) {
+        float near = defaultNear;
+        float far = defaultFar;
+        float[] d = distances.get(soundId);
+        if (d != null) {
+            near = d[0];
+            far = d[1];
+        }
+        float dx = x - listenerX;
+        float dy = y - listenerY;
+        float dz = z - listenerZ;
+        float distance = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (!(distance < far)) {   // beyond far, or NaN
+            placedGain = 0f;
+            placedPan = 0f;
+            return;
+        }
+        placedGain = distance <= near ? 1f : (far - distance) / (far - near);
+        if (distance < 1e-4f) {
+            placedPan = 0f;
+            return;
+        }
+        float side = (dx * rightX + dy * rightY + dz * rightZ) / distance;
+        float closeness = near > 0f ? Math.min(1f, distance / near) : 1f;
+        placedPan = MathUtils.clamp(side * closeness, -1f, 1f);
+    }
+
+    private Loop loop(long instance) {
+        if (instance == -1) {
+            return null;
+        }
+        for (int i = 0; i < loops.size; i++) {
+            Loop loop = loops.get(i);
+            if (loop.instance == instance) {
+                return loop;
+            }
+        }
+        return null;
+    }
+
+    private void removeLoops(String soundId) {
+        for (int i = loops.size - 1; i >= 0; i--) {
+            Loop loop = loops.get(i);
+            if (soundId == null || loop.id.equals(soundId)) {
+                loops.removeIndex(i);
+                loopPool.free(loop);
+            }
+        }
     }
 
     @Override
     public void stop(String soundId) {
         assets.get(soundId, Sound.class).stop();
+        removeLoops(soundId);
         LongArray list = instances.get(soundId);
         if (list != null) {
             list.clear();
@@ -235,11 +453,22 @@ public final class GdxAudio implements Audio {
 
     // ---- engine hooks ----
 
-    /** Advances fades by the real (unscaled) frame delta. Frozen while suspended or paused by the game. */
+    /**
+     * Advances fades by the real (unscaled) frame delta (frozen while the game paused the music), then the loops: a
+     * tethered loop not moved since the last update stops; the others get their gain and pan from the listener. Does
+     * nothing while suspended.
+     */
     public void update(float realDelta) {
-        if (suspended || pausedByGame) {
+        if (suspended) {
             return;
         }
+        if (!pausedByGame) {
+            updateFades(realDelta);
+        }
+        updateLoops();
+    }
+
+    private void updateFades(float realDelta) {
         if (current != null && current.fadeSpeed != 0f) {
             current.fade = Math.min(1f, current.fade + current.fadeSpeed * realDelta);
             if (current.fade >= 1f) {
@@ -256,13 +485,51 @@ public final class GdxAudio implements Audio {
         applyMusicVolume();
     }
 
-    /** The camera's centre and half view size in world units, for {@link #playAt}. */
-    public void setListener(float x, float y, float halfViewWidth, float halfViewHeight) {
-        hasListener = halfViewWidth > 0f && halfViewHeight > 0f;
-        listenerX = x;
-        listenerY = y;
-        halfWidth = halfViewWidth;
-        halfHeight = halfViewHeight;
+    private void updateLoops() {
+        float base = volumes[0] * volumes[2];
+        for (int i = loops.size - 1; i >= 0; i--) {
+            Loop loop = loops.get(i);
+            if (loop.tethered && !loop.moved) {
+                loop.sound.stop(loop.instance);   // its owner is gone
+                loops.removeIndex(i);
+                loopPool.free(loop);
+                continue;
+            }
+            loop.moved = false;
+            place(loop.id, loop.x, loop.y, loop.z);
+            loop.sound.setPan(loop.instance, placedPan, loop.volume * placedGain * base);
+        }
+    }
+
+    /**
+     * The listener from the renderer's camera, each frame before {@link #update(float)}; ignored while a game set
+     * the listener. A camera looking down hears from the point on the ground (y = 0) it looks at, up to 100 m away;
+     * otherwise from its position. Right is direction × up.
+     */
+    public void setCamera(Camera camera) {
+        if (manualListener || camera == null) {
+            return;
+        }
+        Vector3 p = camera.position;
+        Vector3 d = camera.direction;
+        listenerX = p.x;
+        listenerY = p.y;
+        listenerZ = p.z;
+        if (d.y < -LOOKING_DOWN) {
+            float t = -p.y / d.y;
+            if (t >= 0f && t <= MAX_GROUND_DISTANCE) {
+                listenerX = p.x + d.x * t;
+                listenerY = 0f;
+                listenerZ = p.z + d.z * t;
+            }
+        }
+        Vector3 u = camera.up;
+        setRight(d.y * u.z - d.z * u.y, d.z * u.x - d.x * u.z, d.x * u.y - d.y * u.x);
+    }
+
+    /** The listener's position and right, for tests: {x, y, z, rightX, rightY, rightZ}. */
+    public float[] listener() {
+        return new float[] {listenerX, listenerY, listenerZ, rightX, rightY, rightZ};
     }
 
     /** App suspended: pause every sound and the music. */
@@ -305,6 +572,7 @@ public final class GdxAudio implements Audio {
         if (sound != null) {
             sound.stop();
             instances.remove(assetId);
+            removeLoops(assetId);
         }
     }
 
@@ -315,6 +583,7 @@ public final class GdxAudio implements Audio {
         }
         used.clear();
         instances.clear();
+        removeLoops(null);
         finishFadeOut();
         if (current != null) {
             current.music.stop();

@@ -191,6 +191,12 @@ class ComponentSchemaTest {
                       "directionY": { "kind": "float", "default": 1 },
                       "directionZ": { "kind": "float", "default": 0 }
                     },
+                    "SoundEmitter": {
+                      "sound": { "kind": "string", "default": null },
+                      "volume": { "kind": "float", "default": 1 },
+                      "pitch": { "kind": "float", "default": 1 },
+                      "playing": { "kind": "boolean", "default": true }
+                    },
                     "Sample": {
                       "count": { "kind": "int", "default": 3 },
                       "big": { "kind": "long", "default": 5000000000 },

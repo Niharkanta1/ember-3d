@@ -35,6 +35,11 @@
   the reason in the report.
 
 ## Current state (2026-12-06)
+- 903 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-380):
+  `ember-core` 725 (F3-032 rewrote the positional test in `GdxAudioTest`, now 16, and added
+  `SoundEmitterSystemTest` 5, `AudioAllocationTest` 1 and `AudioBenchmarkTest` 1 at 0.006 ms per frame for 96 loops,
+  best of five batches; the component listings include `SoundEmitter`), `kit-gameplay` 75 (one sound test in
+  `WeaponSystemTest`), demo-shaders 15 (its sounds are in the manifest and mono), the other modules as below.
 - 889 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-370):
   `ember-core` 712 (F3-031 added `ParticlePoolTest` 7, `ParticleVerticesTest` 4, `ParticleEmitterSystemTest` 2,
   `ParticlesAllocationTest` 1 and `ParticlesBenchmarkTest` 1 at 0.031 ms per frame for 2 048 particles, best of five

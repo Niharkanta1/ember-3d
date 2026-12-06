@@ -4,6 +4,8 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.MathUtils;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.audio.Audio;
+import dev.ember3d.audio.SoundEmitter;
 import dev.ember3d.particles.ParticleEffect;
 import dev.ember3d.particles.ParticleEmitter;
 import dev.ember3d.particles.Particles;
@@ -15,8 +17,9 @@ import dev.ember3d.render.Model;
  * Instancing and decals (F3-018): {@link #COUNT} glowing bolts, all {@link Model#instanced}, fly in arcs from the sea
  * onto the island; where one in {@link #SCORCH_EVERY} lands it leaves a scorch decal that fades after {@link #SCORCH_SECONDS} and flies again.
  * Particles (F3-031): every landing throws stretched sparks, one in {@link #SMOKE_EVERY} a puff of smoke, and a
- * smouldering crater ({@link ParticleEmitter}) smokes steadily. Key 9 hides them (and stops new scorch marks and
- * particles).
+ * smouldering crater ({@link ParticleEmitter}) smokes steadily. Positional sound (F3-032): each landing is heard
+ * where it lands, and the crater crackles ({@link SoundEmitter}). Key 9 hides them (and stops new scorch marks,
+ * particles and sounds).
  */
 final class Projectiles {
 
@@ -38,6 +41,11 @@ final class Projectiles {
     /** Particle effects (F3-031), defined in {@link #enter}. */
     static final String SPARKS = "sparks";
     static final String SMOKE = "smoke";
+    /** Mono sounds (F3-032): a landing, and the crater's crackle. */
+    static final String IMPACT_SOUND = "sfx.impact";
+    static final String FIRE_SOUND = "sfx.fire";
+    /** One landing in this many is heard (300 bolts land about a hundred times a second). */
+    static final int SOUND_EVERY = 20;
     /** One landing in this many also puffs smoke. */
     static final int SMOKE_EVERY = 3;
 
@@ -48,8 +56,9 @@ final class Projectiles {
     private final DecalStyle scorch = new DecalStyle(SCORCH).setSize(1.1f).setLifetime(SCORCH_SECONDS, SCORCH_FADE);
     private boolean visible = true;
     private ParticleEmitter crater;
+    private SoundEmitter crackle;
 
-    void enter(World world, Particles particles) {
+    void enter(World world, Particles particles, Audio audio) {
         ParticleEffect sparks = new ParticleEffect()
                 .setColors(new Color(1f, 0.85f, 0.4f, 1f), new Color(1f, 0.25f, 0.05f, 0f))
                 .setSizes(0.12f, 0.04f).setSpeed(3f, 8f).setLifetime(0.25f, 0.5f);
@@ -75,6 +84,11 @@ final class Projectiles {
         crater.effect = SMOKE;
         crater.rate = 8f;
         crater.offsetY = 0.2f;
+        crackle = world.add(smoulder, new SoundEmitter());   // F3-032: heard from where it burns
+        crackle.sound = FIRE_SOUND;
+        crackle.volume = 0.7f;
+        audio.setDistances(FIRE_SOUND, 2f, 16f);
+        audio.setDistances(IMPACT_SOUND, 3f, 28f);
 
         for (int i = 0; i < COUNT; i++) {
             int bolt = world.create();
@@ -91,10 +105,11 @@ final class Projectiles {
         }
     }
 
-    void update(float delta, Decals decals, Particles particles, boolean toggle) {
+    void update(float delta, Decals decals, Particles particles, Audio audio, boolean toggle) {
         if (toggle) {
             visible = !visible;
             crater.active = visible;
+            crackle.playing = visible;
             for (Model m : models) {
                 m.visible = visible;
             }
@@ -111,6 +126,10 @@ final class Projectiles {
                     particles.burst(SPARKS, flights[f + 2], 0.05f, flights[f + 3], 0f, 1f, 0f);
                     if (i % SMOKE_EVERY == 0) {
                         particles.burst(SMOKE, flights[f + 2], 0.2f, flights[f + 3], 0f, 1f, 0f);
+                    }
+                    if (i % SOUND_EVERY == 0) {
+                        audio.playAt(IMPACT_SOUND, flights[f + 2], 0f, flights[f + 3], 0.5f,
+                                MathUtils.random(0.85f, 1.15f));
                     }
                 }
                 launch(i);

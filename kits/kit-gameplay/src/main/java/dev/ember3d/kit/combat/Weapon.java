@@ -33,6 +33,12 @@ public final class Weapon {
      */
     public String muzzleEffect;
     public String impactEffect;
+    /**
+     * Sounds (F3-032) played at a world position once the {@link ProjectileSystem} has the audio
+     * ({@link ProjectileSystem#audio}): at the muzzle once a volley, and where a projectile hits. Null or empty for none.
+     */
+    public String fireSound;
+    public String impactSound;
     /** The collision layers the projectile meets. */
     public int mask = ~0;
 

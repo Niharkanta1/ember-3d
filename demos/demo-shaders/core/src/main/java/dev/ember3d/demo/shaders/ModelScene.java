@@ -11,6 +11,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.utils.Align;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
+import dev.ember3d.audio.SoundEmitterSystem;
 import dev.ember3d.camera.CameraShake;
 import dev.ember3d.camera.OrbitCamera;
 import dev.ember3d.camera.OrbitCameraSystem;
@@ -159,8 +160,9 @@ final class ModelScene extends Scene {
             outline(world().findByName("column-" + i));
         }
         addLights(context);
-        projectiles.enter(world(), context.particles());
+        projectiles.enter(world(), context.particles(), context.audio());
         world().addSystem(new ParticleEmitterSystem(world(), context.particles()));   // F3-031
+        world().addSystem(new SoundEmitterSystem(world(), context.audio()));   // F3-032
         post.enter(context.renderer().postEffects());
         addCameras(context);
         addCaption();
@@ -317,7 +319,7 @@ final class ModelScene extends Scene {
                 o.width = o.width > 0f ? 0f : OUTLINE_WIDTH;
             }
         }
-        projectiles.update(delta, context().renderer().decals(), context().particles(),
+        projectiles.update(delta, context().renderer().decals(), context().particles(), context().audio(),
                 context().input().justPressed("toggle_projectiles"));
         placeLamps();
         if (time >= nextHit) {

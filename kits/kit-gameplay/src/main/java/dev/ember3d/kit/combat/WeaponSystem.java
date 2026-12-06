@@ -91,6 +91,7 @@ public final class WeaponSystem extends EntitySystem {
             }
             projectiles.fire(w, entity, mx, y, mz, MathUtils.sinDeg(angle), MathUtils.cosDeg(angle));
         }
+        projectiles.fireSound(w, mx, y, mz);
         w.spinAngle = (w.spinAngle + w.spin) % 360f;
         w.shots++;
     }

@@ -2,6 +2,7 @@ package dev.ember3d.kit.combat;
 
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.IntArray;
+import dev.ember3d.audio.Audio;
 import dev.ember3d.collision.Collider;
 import dev.ember3d.collision.Collision;
 import dev.ember3d.collision.Mover;
@@ -92,6 +93,8 @@ public final class ProjectileSystem extends EntitySystem {
     private DecalStyle[] decal = new DecalStyle[0];
     private String[] effect = new String[0];
     private Particles particles;
+    private String[] sound = new String[0];
+    private Audio audio;
     private IntArray[] hits = new IntArray[0];
 
     /**
@@ -122,6 +125,22 @@ public final class ProjectileSystem extends EntitySystem {
     public ProjectileSystem particles(Particles particles) {
         this.particles = particles;
         return this;
+    }
+
+    /**
+     * Gives the audio ({@code context.audio()}, F3-032) for {@link Weapon#fireSound} and {@link Weapon#impactSound},
+     * played where they happen; null for none. Returns this.
+     */
+    public ProjectileSystem audio(Audio audio) {
+        this.audio = audio;
+        return this;
+    }
+
+    /** Plays a weapon's fire sound at its muzzle, once a volley (called by {@link WeaponSystem}). */
+    void fireSound(Weapon weapon, float x, float y, float z) {
+        if (audio != null && weapon.fireSound != null && !weapon.fireSound.isEmpty()) {
+            audio.playAt(weapon.fireSound, x, y, z);
+        }
     }
 
     /** Creates pooled entities of a projectile prefab ahead of play, so firing creates none. */
@@ -179,6 +198,8 @@ public final class ProjectileSystem extends EntitySystem {
         decal[i] = style(weapon.impactDecal);
         effect[i] = particles == null || weapon.impactEffect == null || weapon.impactEffect.isEmpty() ? null
                 : weapon.impactEffect;
+        sound[i] = audio == null || weapon.impactSound == null || weapon.impactSound.isEmpty() ? null
+                : weapon.impactSound;
         hits[i].clear();
         if (particles != null && weapon.muzzleEffect != null && !weapon.muzzleEffect.isEmpty()) {
             particles.burst(weapon.muzzleEffect, x, y, z, this.dirX[i], 0f, this.dirZ[i]);
@@ -234,6 +255,9 @@ public final class ProjectileSystem extends EntitySystem {
                     events.queue(new ProjectileImpact(entity[i], e, nx, py[i], nz, -ux, -uz));
                     if (effect[i] != null) {
                         particles.burst(effect[i], nx, py[i], nz, -ux, 0f, -uz);
+                    }
+                    if (sound[i] != null) {
+                        audio.playAt(sound[i], nx, py[i], nz);
                     }
                     if (pierce[i] == 0) {
                         px[i] = nx;
@@ -298,6 +322,9 @@ public final class ProjectileSystem extends EntitySystem {
         if (effect[i] != null) {
             particles.burst(effect[i], sx, py[i], sz, nx, 0f, nz);
         }
+        if (sound[i] != null) {
+            audio.playAt(sound[i], sx, py[i], sz);
+        }
     }
 
     private boolean isTrigger(int e) {
@@ -352,10 +379,12 @@ public final class ProjectileSystem extends EntitySystem {
         fresh[i] = fresh[last];
         decal[i] = decal[last];
         effect[i] = effect[last];
+        sound[i] = sound[last];
         hits[i] = hits[last];
         hits[last] = spare;
         decal[last] = null;
         effect[last] = null;
+        sound[last] = null;
     }
 
     private void grow() {
@@ -378,6 +407,7 @@ public final class ProjectileSystem extends EntitySystem {
         fresh = Arrays.copyOf(fresh, n);
         decal = Arrays.copyOf(decal, n);
         effect = Arrays.copyOf(effect, n);
+        sound = Arrays.copyOf(sound, n);
         int old = hits.length;
         hits = Arrays.copyOf(hits, n);
         for (int k = old; k < n; k++) {

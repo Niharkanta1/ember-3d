@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import com.badlogic.gdx.utils.IntArray;
+import dev.ember3d.audio.Audio;
 import dev.ember3d.ecs.Family;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.kit.common.Intent;
 import dev.ember3d.kit.common.Pooled;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -131,5 +133,45 @@ class WeaponSystemTest extends CombatTestBase {
         frames(20);
         assertThat(w.firing).isFalse();
         assertThat(w.shots).isEqualTo(1);
+    }
+
+    @Test
+    void fireAndImpactSoundsPlayWhereTheyHappen() {   // F3-032, criterion 8
+        List<String> played = new ArrayList<>();
+        Audio audio = (Audio) Proxy.newProxyInstance(Audio.class.getClassLoader(), new Class<?>[] {Audio.class},
+                (proxy, method, args) -> {
+                    if (method.getName().equals("playAt")) {
+                        played.add(String.format(java.util.Locale.ROOT, "%s %.1f %.1f %.1f", args[0], args[1],
+                                args[2], args[3]));
+                    }
+                    return method.getReturnType() == long.class ? 1L : null;
+                });
+        projectiles.audio(audio);
+        wall(0f, 5f, 3f, 0.5f);   // near face at z = 4.5
+        Weapon w = weapon(shooter(0f, 0f, 1));
+        w.aimZ = 1f;
+        w.count = 3;
+        w.arc = 20f;
+        w.fireSound = "sfx.shot";
+        w.impactSound = "sfx.hit";
+        w.firing = true;
+        frames(1);
+        w.firing = false;
+        assertThat(played).containsExactly("sfx.shot 0.0 1.0 0.6");   // once a volley, at the muzzle
+        frames(60);
+        assertThat(played).hasSize(4);
+        for (String hit : played.subList(1, 4)) {
+            String[] p = hit.split(" ");
+            assertThat(p[0]).isEqualTo("sfx.hit");
+            assertThat(Float.parseFloat(p[3])).isBetween(4.3f, 4.6f);
+        }
+
+        w.fireSound = "";
+        w.impactSound = null;
+        w.firing = true;
+        frames(1);
+        w.firing = false;
+        frames(60);
+        assertThat(played).hasSize(4);
     }
 }

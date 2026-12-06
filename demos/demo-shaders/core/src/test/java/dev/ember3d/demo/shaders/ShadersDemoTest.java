@@ -129,7 +129,12 @@ class ShadersDemoTest {
             ids.add(entry.getString("id"));
         }
 
-        assertThat(ids).contains(Projectiles.MODEL, Projectiles.MATERIAL, Projectiles.SCORCH);
+        assertThat(ids).contains(Projectiles.MODEL, Projectiles.MATERIAL, Projectiles.SCORCH,
+                Projectiles.IMPACT_SOUND, Projectiles.FIRE_SOUND);
+        for (String wav : new String[] {"assets/sounds/impact.wav", "assets/sounds/fire.wav"}) {
+            byte[] header = Files.readAllBytes(Path.of(wav));
+            assertThat(header[22]).as("%s is mono, so it can be panned (F3-032)", wav).isEqualTo((byte) 1);
+        }
         assertThat(Projectiles.COUNT).as("spike S3-07's projectile budget").isEqualTo(300);
         JsonValue actions = new JsonReader().parse(Files.readString(Path.of("assets/input.json")))
                 .get("contexts").get("gameplay").get("actions");
