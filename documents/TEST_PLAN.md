@@ -35,14 +35,17 @@
   the reason in the report.
 
 ## Current state (2026-12-06)
-- 722 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-200):
-  `ember-core` 612, `ember-desktop` 9, `ember-devtools` 17, `kit-gameplay` 22, `demo-empty` 9, `demo-shaders` 15,
+- 741 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-210):
+  `ember-core` 629, `ember-desktop` 9, `ember-devtools` 17, `kit-gameplay` 22, `demo-empty` 11, `demo-shaders` 15,
   `asset-tools` 7, `new-game` 31. F3-013 added the light tests, F3-014 the post effect tests (`PostEffectsTest`,
   built-in post shaders in `BuiltInShadersTest`) and F3-015 `OutlineNormalsTest` and the check that every fragment input is a vertex output
   (`BuiltInShadersTest`, found on the phone). F3-016 added the five effect shaders to the built-in checks, the
   scene depth and flash header test, and the kit's hit flash on `Model.flash`. F3-019 added the camera tests
   (`TopDownCameraTest`, `OrbitCameraTest`, `CameraShakeTest`, `CameraAllocationTest`) and `Input.scrolled()`;
-  F3-020 `PickingTest` and the 3D shapes in `DebugOverlayTest`.
+  F3-020 `PickingTest` and the 3D shapes in `DebugOverlayTest`; F3-021 `LevelLoaderTest` (with the generated
+  `levels/level-test.gltf` and `level-bad.gltf`), node boxes in `PickingTest` and node keys in
+  `ModelInstancesTest`. `PickingTest`'s 0.1 ms timing check measures 0.035 ms alone but went over once (0.17 ms)
+  in a loaded full build.
 - 615 JVM tests on 2026-12-04 before I3-130 (`gradlew build :ember-android:lint --offline --rerun-tasks`):
   `ember-core` 512, `demo-shaders` 9, the rest as above. F3-010 and F3-011 added the model, shader and material
   tests to `ember-core`

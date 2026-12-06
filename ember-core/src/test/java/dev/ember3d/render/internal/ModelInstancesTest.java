@@ -51,6 +51,26 @@ class ModelInstancesTest {
     }
 
     @Test
+    void changingTheNodeSwapsTheInstanceAndTheFactorySeesIt() {
+        ModelInstances<String> byNode = new ModelInstances<>((asset, node) -> asset + "/" + node);
+        Model model = new Model("model.crate");
+        byNode.beginFrame(0);
+        String whole = byNode.update(1, model, resolver);
+        byNode.endFrame();
+
+        model.node = "lid";   // F3-021
+        byNode.beginFrame(0);
+        String lid = byNode.update(1, model, resolver);
+        String again = byNode.update(1, model, resolver);
+        byNode.endFrame();
+
+        assertThat(whole).isEqualTo("crate-v1/null");
+        assertThat(lid).isEqualTo("crate-v1/lid");
+        assertThat(again).isSameAs(lid);
+        assertThat(byNode.createdCount()).isEqualTo(2);
+    }
+
+    @Test
     void changingTheAssetIdSwapsTheInstance() {
         Model model = new Model("model.crate");
         Instance crate = frame(1, model);

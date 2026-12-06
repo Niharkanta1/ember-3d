@@ -86,7 +86,9 @@ later rendering task draws through it.
 - **I3-200 Picking, 3D debug drawing and render panels** (F3-020) — done 2026-12-06 (desktop, API 23 emulator,
   phone): `renderer.picking()`, 3D shapes in the debug overlay, Ctrl + click selection and the Camera, Lighting and
   Shaders panels in the dev tools.
-- **I3-210 Level loading from glTF nodes** (F3-021, `ember.scene3d`, ADR3-006).
+- **I3-210 Level loading from glTF nodes** (F3-021, `ember.scene3d`, ADR3-006) — done 2026-12-06 (desktop, phone):
+  `LevelLoader` turns glTF nodes into entities by custom properties (meshes, prefabs, spawn points, lights) and
+  `Model.node` draws one node of a model; `demo-empty` loads a test room.
 - **I3-220 demo-viewer** (F3-022): the Phase 1 exit demo.
 - **G3-1 Guide chapter** `01-rendering-and-cameras.md`, with a section on writing shaders.
 

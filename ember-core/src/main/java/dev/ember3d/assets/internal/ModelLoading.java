@@ -17,8 +17,9 @@ import net.mgsx.gltf.scene3d.scene.SceneModel;
  * {@code .gltf} file's images as managed textures through the manager, so models survive a GL context loss like other
  * textures. (S3-01 found that one reused {@code GLTFLoader} corrupts earlier models; these loaders do not reuse one.)
  *
- * <p>Models keep the glTF description of their materials in {@link SceneAsset#data} (and nothing else of it), so the
- * renderer can read their {@code extras} (F3-011).
+ * <p>Models keep the glTF description of their materials, scenes and nodes, and the file's extensions, in
+ * {@link SceneAsset#data} (not its buffers, meshes or accessors), so the renderer can read material {@code extras}
+ * (F3-011) and level loading can read node {@code extras} and punctual lights (F3-021, {@link ModelNodes}).
  */
 final class ModelLoading {
 
@@ -37,11 +38,18 @@ final class ModelLoading {
         manager.setLoader(SceneAsset.class, ".glb", new Glb(resolver));
     }
 
-    /** Keeps only the materials of the glTF description (embedded buffers would double the memory of a model). */
+    /**
+     * Keeps only the materials, scenes, nodes and extensions of the glTF description (embedded buffers would double
+     * the memory of a model).
+     */
     static SceneAsset keepMaterials(SceneAsset asset) {
         if (asset != null && asset.data != null) {
             GLTF kept = new GLTF();
             kept.materials = asset.data.materials;
+            kept.scene = asset.data.scene;
+            kept.scenes = asset.data.scenes;
+            kept.nodes = asset.data.nodes;
+            kept.extensions = asset.data.extensions;
             asset.data = kept;
         }
         return asset;

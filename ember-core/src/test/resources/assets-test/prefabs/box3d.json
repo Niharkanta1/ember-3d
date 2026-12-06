@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Model": { "asset": "model.crate" },
+  "Outline": { "width": 1 },
+  "Transform": { "scale": [2, 2, 2] }
+ }
+}

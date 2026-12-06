@@ -286,7 +286,9 @@ class PrefabLibraryTest {
                 .contains("-keep enum dev.ember3d.data.TestComponents$Mode { *; }")
                 .contains("-keepnames class * extends dev.ember3d.ecs.EntitySystem\n")
                 .contains("-keepnames class * extends dev.ember3d.app.Scene\n");
-        assertThat(rules.split("-keep class", -1)).hasSize(registry.names().size() + 1);
+        // plus ember.scene3d's LevelNode and SpawnPoint, which the engine registers itself (F3-021)
+        assertThat(rules.split("-keep class", -1)).hasSize(registry.names().size() + 3);
+        assertThat(rules).contains("-keep class dev.ember3d.scene3d.SpawnPoint {\n    <init>();\n    <fields>;\n}");
     }
 
     @Test

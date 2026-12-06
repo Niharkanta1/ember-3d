@@ -33,7 +33,8 @@ class PickingTest {
     private static final String MANIFEST = """
             { "version": 1, "assets": [
               { "id": "model.crate", "path": "models/crate.gltf", "type": "model", "group": "models" },
-              { "id": "model.later", "path": "models/column.gltf", "type": "model", "group": "later" }
+              { "id": "model.later", "path": "models/column.gltf", "type": "model", "group": "later" },
+              { "id": "level.test", "path": "levels/level-test.gltf", "type": "model", "group": "models" }
             ] }
             """;
 
@@ -168,6 +169,29 @@ class PickingTest {
         assertThat(picker.localBounds(world, crate, local, transform)).isTrue();
         assertThat(local.max).isEqualTo(new Vector3(0.5f, 1f, 0.5f));
         assertThat(transform.getTranslation(new Vector3())).isEqualTo(new Vector3(10f, 2f, -3f));
+    }
+
+    @Test
+    void aModelNodeUsesOnlyThatNodesBoxWithoutItsTransformOrChildren() {
+        int pillar = world.create();
+        world.add(pillar, new Transform()).teleport(5f, 0f, 0f);
+        Model model = world.add(pillar, new Model("level.test"));
+        model.node = "pillar";   // F3-021: the unit box, its node scale (1, 3, 2) not applied
+        BoundingBox box = new BoundingBox();
+
+        assertThat(picker.bounds(world, pillar, box)).isTrue();
+        assertThat(box.min).isEqualTo(new Vector3(4.5f, 0f, -0.5f));
+        assertThat(box.max).isEqualTo(new Vector3(5.5f, 1f, 0.5f));
+
+        model.node = "group";   // an empty node: its child "pillar" is not part of it
+        assertThat(picker.bounds(world, pillar, box)).isFalse();
+        model.node = null;      // the whole level: much bigger
+        assertThat(picker.bounds(world, pillar, box)).isTrue();
+        assertThat(box.getWidth()).isGreaterThan(9f);
+        ray.set(5f, 0.5f, -10f, 0f, 0f, 1f);
+        model.node = "pillar";
+        assertThat(picker.pick(world, ray, hit)).isTrue();
+        assertThat(hit.distance).isCloseTo(9.5f, within(0.001f));
     }
 
     @Test

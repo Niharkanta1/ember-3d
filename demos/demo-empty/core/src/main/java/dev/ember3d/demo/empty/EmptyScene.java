@@ -5,11 +5,18 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
+import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.ecs.Transform;
+import dev.ember3d.scene3d.Level;
+import dev.ember3d.scene3d.LevelLoader;
 
 /**
  * The empty 3D scene (F3-009): a reference grid at the origin, seen by the engine's world camera circling it once
  * every {@link #ORBIT_SECONDS} seconds. In dev mode the average frame time is logged every 5 seconds.
+ *
+ * <p>Since F3-021 it also loads a test room, {@code levels/room.gltf} (made by {@code make_room.py}): floor, walls and a
+ * column drawn from the level's nodes, a crate from a {@code prefab} node, a lamp from a glTF light, and a pawn spawned
+ * at the room's {@code player} spawn point.
  */
 final class EmptyScene extends Scene {
 
@@ -17,7 +24,10 @@ final class EmptyScene extends Scene {
     static final float ORBIT_RADIUS = 12f;
     static final float CAMERA_HEIGHT = 6f;
 
+    static final String LEVEL = "level.room";
+
     private GridRenderSystem gridRenderer;
+    private Level level;
     private float angle;
 
     @Override
@@ -29,6 +39,14 @@ final class EmptyScene extends Scene {
         gridRenderer = new GridRenderSystem(world().family(Transform.class, ReferenceGrid.class),
                 context.renderer().camera(), context.config().devMode);
         world().addSystem(gridRenderer);
+        level = new LevelLoader(context.assets(), context.prefabs()).setStrict(context.config().devMode)
+                .load(world(), LEVEL);
+        IntArray spawns = level.spawnPoints("player", new IntArray());
+        if (spawns.size > 0) {
+            Vector3 at = world().transforms().getWorldPosition(spawns.first(), new Vector3());
+            int pawn = context.prefabs().spawn(world(), "prefab.pawn", at.x, at.y, at.z);
+            world().setName(pawn, "pawn");
+        }
         aimCamera();
     }
 

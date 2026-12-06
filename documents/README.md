@@ -74,7 +74,10 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   boxes, 3D lines, boxes, spheres, axes and rays in the F3 overlay, and Camera, Lighting and Shaders panels with
   Ctrl + click selection in the dev tools; `demo-shaders` has a pick mode (P). Checked on desktop, the API 23
   emulator and the phone.
-- **Next:** I3-210 (level loading from glTF nodes), spec F3-021 first.
+- **Done:** I3-210 (level loading, F3-021), 2026-12-06: `ember.scene3d` with `LevelLoader`, `Level`, `LevelNode`
+  and `SpawnPoint`; glTF mesh nodes are drawn with the new `Model.node`, `prefab` and `spawn` properties and punctual
+  lights become entities. `demo-empty` loads a test room. Checked on desktop and the phone.
+- **Next:** I3-220 (demo-viewer, the Phase 1 exit demo), spec F3-022 first.
 
 ## Numbering
 Ember3D's IDs carry a 3: `ADR3-xxx`, `F3-xxx` (specs), `GD3-xxx` (game design specs), `I3-xxx` (tasks), `S3-xx`

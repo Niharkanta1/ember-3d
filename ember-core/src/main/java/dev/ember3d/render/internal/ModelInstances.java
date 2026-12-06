@@ -4,12 +4,14 @@ import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.IntMap;
 import dev.ember3d.render.Model;
 import java.util.Objects;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
  * The world pass's bookkeeping (F3-010): one instance per entity with a {@link Model}, kept while the entity is drawn
  * and dropped when it is not seen in a frame (entity destroyed, component removed). An instance is replaced when the
- * entity's component object, its asset ID or the asset itself changes (hot reload). GL-free, so it is tested headless.
+ * entity's component object, its asset ID, its node ({@code Model.node}, F3-021) or the asset itself changes (hot
+ * reload). GL-free, so it is tested headless.
  *
  * <p>Per frame: {@link #beginFrame(int)}, {@link #update} for every entity, {@link #endFrame()}. Allocates only when an
  * instance is created.
@@ -27,13 +29,14 @@ public final class ModelInstances<I> {
         int entity;
         Model component;
         String assetId;
+        String node;
         Object asset;
         int generation;
         I instance;
         int seenFrame;
     }
 
-    private final Function<Object, I> factory;
+    private final BiFunction<Object, String, I> factory;
     private final IntMap<Slot<I>> byEntity = new IntMap<>();
     private final Array<Slot<I>> slots = new Array<>(false, 64);
     private int frame;
@@ -42,6 +45,12 @@ public final class ModelInstances<I> {
 
     /** {@code factory} makes an instance from a resolved asset. */
     public ModelInstances(Function<Object, I> factory) {
+        Objects.requireNonNull(factory, "factory");
+        this.factory = (asset, node) -> factory.apply(asset);
+    }
+
+    /** {@code factory} makes an instance from a resolved asset and {@code Model.node} (null: the whole asset). */
+    public ModelInstances(BiFunction<Object, String, I> factory) {
         this.factory = Objects.requireNonNull(factory, "factory");
     }
 
@@ -58,7 +67,7 @@ public final class ModelInstances<I> {
     public I update(int entity, Model model, Resolver resolver) {
         Slot<I> slot = byEntity.get(entity);
         if (slot != null && slot.component == model && slot.generation == generation
-                && Objects.equals(slot.assetId, model.asset)) {
+                && Objects.equals(slot.assetId, model.asset) && Objects.equals(slot.node, model.node)) {
             slot.seenFrame = frame;
             return slot.instance;
         }
@@ -75,12 +84,13 @@ public final class ModelInstances<I> {
             byEntity.put(entity, slot);
             slots.add(slot);
         }
-        if (slot.asset != asset || slot.instance == null) {
-            slot.instance = factory.apply(asset);
+        if (slot.asset != asset || slot.instance == null || !Objects.equals(slot.node, model.node)) {
+            slot.instance = factory.apply(asset, model.node);
             created++;
         }
         slot.component = model;
         slot.assetId = model.asset;
+        slot.node = model.node;
         slot.asset = asset;
         slot.generation = generation;
         slot.seenFrame = frame;

@@ -57,7 +57,11 @@ public final class KeepRules {
         b.append("# two systems of one class) and engine log lines stay readable (Ember2D I-120).\n");
         b.append("-keepnames class * extends dev.ember3d.ecs.EntitySystem\n");
         b.append("-keepnames class * extends dev.ember3d.app.Scene\n");
-        b.append("# Registered components keep their constructor and field names (F3-003).\n");
+        b.append("# Registered components keep their constructor and field names (F3-003); the engine registers\n");
+        b.append("# ember.scene3d's components itself (F3-021).\n");
+        for (String level : new String[] {"LevelNode", "SpawnPoint"}) {
+            b.append("-keep class dev.ember3d.scene3d.").append(level).append(" {\n    <init>();\n    <fields>;\n}\n");
+        }
         Set<Class<?>> enums = new LinkedHashSet<>();
         for (String name : registry.names()) {
             ComponentRegistry.Type type = registry.type(name);

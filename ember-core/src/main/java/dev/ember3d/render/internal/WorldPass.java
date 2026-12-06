@@ -80,15 +80,34 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         Material outline;
         int outlineStamp = Integer.MIN_VALUE;
 
+        /** {@code Model.node} (F3-021), or null for the whole asset. */
+        final String node;
+
         Drawn(SceneAsset asset) {
+            this(asset, null);
+        }
+
+        Drawn(SceneAsset asset, String node) {
             this.asset = asset;
-            this.scene = new Scene(asset.scene);
+            this.node = node;
+            this.scene = newScene();
             BoundingBox box = scene.modelInstance.calculateBoundingBox(new BoundingBox());
             Vector3 c = box.getCenter(new Vector3());
             lights.localX = c.x;
             lights.localY = c.y;
             lights.localZ = c.z;
             lights.localRadius = box.isValid() ? box.getDimensions(new Vector3()).len() * 0.5f : 0f;
+        }
+
+        /** A new scene of the asset, or of only its node (an empty one when the asset has no such node). */
+        Scene newScene() {
+            if (node == null) {
+                return new Scene(asset.scene);
+            }
+            com.badlogic.gdx.graphics.g3d.ModelInstance instance = NodeModels.instance(asset.scene.model, node);
+            return new Scene(instance == null
+                    ? new com.badlogic.gdx.graphics.g3d.ModelInstance(new com.badlogic.gdx.graphics.g3d.Model())
+                    : instance);
         }
     }
 
@@ -163,7 +182,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     private final Matrix4 scratch = new Matrix4();
     private final Vector3 scale = new Vector3();
     private final FrameUniforms frame = new FrameUniforms();
-    private final ModelInstances<Drawn> instances = new ModelInstances<>(asset -> new Drawn((SceneAsset) asset));
+    private final ModelInstances<Drawn> instances = new ModelInstances<>(this::drawn);
     private final ObjectSet<String> reported = new ObjectSet<>();
     private final Array<Node> nodes = new Array<>(false, 16);
     private final OutlineMeshes outlineMeshes = new OutlineMeshes();
@@ -239,7 +258,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         for (int i = 0; i < entities.size; i++) {
             int entity = entities.get(i);
             Model model = world.get(entity, Model.class);
-            if (model.instanced && addInstance(entity, model, assets.generation(), stamp, alpha)) {
+            if (model.instanced && model.node == null
+                    && addInstance(entity, model, assets.generation(), stamp, alpha)) {
                 continue;
             }
             Drawn drawn = instances.update(entity, model, this);
@@ -584,7 +604,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     boolean parts(int entity, Drawn drawn, Model model, int stamp) {
         if (drawn.stamp != stamp || !Objects.equals(drawn.material, model.material)) {
             if (drawn.stamp != Integer.MIN_VALUE) {
-                drawn.scene = new Scene(drawn.asset.scene);   // fresh copies of the glTF materials
+                drawn.scene = drawn.newScene();   // fresh copies of the glTF materials
             }
             drawn.stamp = stamp;
             drawn.material = model.material;
@@ -761,6 +781,21 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     /** Compiled shader variants alive now (dev tools, tests). */
     public int shaderVariants() {
         return shaders == null ? 0 : shaders.variantCount();
+    }
+
+    /** A model instance for the world pass (F3-021: one node when {@code node} is set; a missing node is reported). */
+    private Drawn drawn(Object asset, String node) {
+        SceneAsset scene = (SceneAsset) asset;
+        if (node != null && scene.scene.model.getNode(node, true) == null) {
+            String message = "Model node '" + node + "' is not in its asset";
+            if (library.devMode()) {
+                throw new IllegalStateException(message);
+            }
+            if (reported.add("node:" + node)) {
+                LOG.error(message + "; the entity is not drawn");
+            }
+        }
+        return new Drawn(scene, node);
     }
 
     @Override

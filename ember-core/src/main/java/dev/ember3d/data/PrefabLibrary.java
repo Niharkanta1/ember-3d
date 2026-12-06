@@ -143,6 +143,62 @@ public final class PrefabLibrary {
     }
 
     /**
+     * Sets component fields on an existing entity from data keyed {@code Component.field} (F3-021, level node
+     * properties): a registered component the entity lacks is created and added; values are as for
+     * {@link #spawn(World, String, float, float, float, Map) overrides}, or JSON values. Nothing is added when a key
+     * is invalid; fields of components the entity already had may have been set by then.
+     *
+     * @throws PrefabException listing every invalid key (unknown component or field, a value of the wrong type)
+     */
+    public void set(World world, int entity, Map<String, Object> values) {
+        Objects.requireNonNull(world, "world");
+        Objects.requireNonNull(values, "values");
+        if (!world.isAlive(entity)) {
+            throw new IllegalArgumentException("Entity " + entity + " is not alive");
+        }
+        Instance instance = new Instance(entity, null);
+        Map<String, Object> added = new LinkedHashMap<>();
+        List<String> problems = new ArrayList<>();
+        for (String key : values.keySet()) {
+            int dot = key.indexOf('.');
+            if (dot <= 0) {
+                problems.add("\"" + key + "\": write Component.field");
+                continue;
+            }
+            String name = key.substring(0, dot);
+            if (instance.components.containsKey(name)) {
+                continue;
+            }
+            ComponentRegistry.Type type = registry.find(name);
+            if (type == null) {
+                problems.add("\"" + key + "\": unknown component \"" + name + "\"");
+                continue;
+            }
+            Object component = world.get(entity, type.type);
+            if (component == null) {
+                component = type.create();
+                added.put(name, component);
+            }
+            instance.components.put(name, component);
+            instance.types.put(name, type);
+        }
+        for (Map.Entry<String, Object> e : values.entrySet()) {
+            String name = e.getKey().indexOf('.') > 0 ? e.getKey().substring(0, e.getKey().indexOf('.')) : null;
+            if (name != null && instance.components.containsKey(name)) {
+                override(instance, e.getKey(), e.getValue(), problems, "\"" + e.getKey() + "\"");
+            }
+        }
+        if (!problems.isEmpty()) {
+            String who = world.name(entity);
+            throw new PrefabException("Cannot set fields on entity " + entity + (who == null ? "" : " ('" + who + "')"),
+                    problems);
+        }
+        for (Object component : added.values()) {
+            world.add(entity, component);
+        }
+    }
+
+    /**
      * Puts component instances back to a prefab's values (pools, {@code kit.common}, I3-080): for each instance
      * whose type is one of the prefab's components, every settable field is copied from a clean copy (a new instance with the prefab's values,
      * made once per prefab). Instances of other types, and {@code Transform}, are left as they are. Works on instances

@@ -31,6 +31,8 @@ public final class ModelPicker implements Picking {
 
     private Assets assets;
     private final ObjectMap<String, BoundingBox> boxes = new ObjectMap<>();
+    /** Boxes of single nodes ({@code Model.node}, F3-021), by asset, then node. */
+    private final ObjectMap<String, ObjectMap<String, BoundingBox>> nodeBoxes = new ObjectMap<>();
     private int generation = Integer.MIN_VALUE;
     private World familyWorld;
     private Family family;
@@ -44,6 +46,7 @@ public final class ModelPicker implements Picking {
     public void bind(Assets assets) {
         this.assets = assets;
         boxes.clear();
+        nodeBoxes.clear();
     }
 
     @Override
@@ -71,7 +74,7 @@ public final class ModelPicker implements Picking {
             if (!model.visible || !filter.test(entity)) {
                 continue;
             }
-            BoundingBox box = box(model.asset);
+            BoundingBox box = box(model.asset, model.node);
             if (box == null) {
                 continue;
             }
@@ -127,7 +130,7 @@ public final class ModelPicker implements Picking {
             return null;
         }
         sync();
-        return box(model.asset);
+        return box(model.asset, model.node);
     }
 
     /**
@@ -186,28 +189,42 @@ public final class ModelPicker implements Picking {
         if (g != generation) {
             generation = g;
             boxes.clear();
+            nodeBoxes.clear();
         }
     }
 
-    /** The local box of a model asset, or null when it is not loaded or has no geometry. */
-    private BoundingBox box(String assetId) {
+    /** The local box of a model asset (or of one node of it), or null when it is not loaded or has no geometry. */
+    private BoundingBox box(String assetId, String node) {
         if (assetId == null) {
             return null;
         }
-        BoundingBox box = boxes.get(assetId);
+        ObjectMap<String, BoundingBox> cache = boxes;
+        String key = assetId;
+        if (node != null) {
+            cache = nodeBoxes.get(assetId);
+            if (cache == null) {
+                cache = new ObjectMap<>();
+                nodeBoxes.put(assetId, cache);
+            }
+            key = node;
+        }
+        BoundingBox box = cache.get(key);
         if (box == null) {
             box = NO_BOX;
             if (assets.contains(assetId) && assets.isLoaded(assetId)) {
                 try {
                     SceneAsset asset = assets.get(assetId, SceneAsset.class);
-                    BoundingBox computed = new ModelInstance(asset.scene.model).calculateBoundingBox(new BoundingBox());
+                    ModelInstance instance = node == null ? new ModelInstance(asset.scene.model)
+                            : NodeModels.instance(asset.scene.model, node);
+                    BoundingBox computed = instance == null ? new BoundingBox()
+                            : instance.calculateBoundingBox(new BoundingBox());
                     if (computed.isValid()) {
                         box = computed;
                     }
                 } catch (RuntimeException e) {
                     box = NO_BOX;   // the world pass reports broken models
                 }
-                boxes.put(assetId, box);
+                cache.put(key, box);
             } else {
                 return null;   // not loaded yet: try again later
             }

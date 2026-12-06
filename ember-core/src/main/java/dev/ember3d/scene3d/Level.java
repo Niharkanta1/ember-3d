@@ -1,0 +1,96 @@
+package dev.ember3d.scene3d;
+
+import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.ObjectIntMap;
+import dev.ember3d.core.PublicApi;
+import dev.ember3d.ecs.World;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * The entities one {@link LevelLoader#load} call created (F3-021). Entities belong to the world: destroying the world
+ * destroys them; {@link #unload()} destroys only this level's.
+ */
+@PublicApi
+public final class Level {
+
+    private final World world;
+    private final String asset;
+    private final IntArray entities;
+    private final LevelNode[] markers;
+    private final ObjectIntMap<String> byNode;
+    private final List<String> problems;
+
+    Level(World world, String asset, IntArray entities, LevelNode[] markers, ObjectIntMap<String> byNode,
+            List<String> problems) {
+        this.world = world;
+        this.asset = asset;
+        this.entities = entities;
+        this.markers = markers;
+        this.byNode = byNode;
+        this.problems = List.copyOf(problems);
+    }
+
+    /** The manifest ID of the level's model asset. */
+    public String asset() {
+        return asset;
+    }
+
+    /** The created entities in creation order (parents before children). Do not change the array. */
+    public IntArray entities() {
+        return entities;
+    }
+
+    /** The entity made from the node with this name, or {@link World#NONE}; destroyed entities are NONE. */
+    public int find(String nodeName) {
+        int entity = byNode.get(Objects.requireNonNull(nodeName, "nodeName"), World.NONE);
+        if (entity == World.NONE) {
+            return World.NONE;
+        }
+        return mine(indexOf(entity)) ? entity : World.NONE;
+    }
+
+    /** Adds the level's live spawn points with this tag to {@code out}, in node order, and returns it. */
+    public IntArray spawnPoints(String tag, IntArray out) {
+        Objects.requireNonNull(out, "out");
+        for (int i = 0; i < entities.size; i++) {
+            if (!mine(i)) {
+                continue;
+            }
+            SpawnPoint point = world.get(entities.get(i), SpawnPoint.class);
+            if (point != null && Objects.equals(point.tag, tag)) {
+                out.add(entities.get(i));
+            }
+        }
+        return out;
+    }
+
+    /** Problems with nodes that were skipped when the loader was not strict; empty otherwise. */
+    public List<String> problems() {
+        return problems;
+    }
+
+    /** Destroys the level's entities that are still alive. */
+    public void unload() {
+        for (int i = 0; i < entities.size; i++) {
+            if (mine(i)) {
+                world.destroy(entities.get(i));
+            }
+        }
+        entities.clear();
+        byNode.clear();
+    }
+
+    private int indexOf(int entity) {
+        return entities.indexOf(entity);
+    }
+
+    /** Whether the entity at index i is alive and still the one this level made (IDs are reused). */
+    private boolean mine(int i) {
+        if (i < 0 || i >= entities.size) {
+            return false;
+        }
+        int entity = entities.get(i);
+        return world.isAlive(entity) && world.get(entity, LevelNode.class) == markers[i];
+    }
+}

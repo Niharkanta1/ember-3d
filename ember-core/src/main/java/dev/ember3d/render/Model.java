@@ -51,6 +51,13 @@ public final class Model {
      * is drawn one entity at a time. Changing it takes effect on the next frame.
      */
     public boolean instanced;
+    /**
+     * Optional: the name of one node of the asset (F3-021). Only that node's own meshes are drawn, without its
+     * children, at the entity's transform (the node's own transform in the file is not used). Level loading sets it
+     * for every mesh node of a level. Models with a node are drawn one by one, never {@link #instanced}; picking uses
+     * the node's box. Null (the default) draws the whole asset. Changing it swaps the model on the next frame.
+     */
+    public String node;
 
     /** A model with no asset yet; for the component registry and prefabs. */
     public Model() {

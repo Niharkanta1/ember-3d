@@ -1,1 +1,10 @@
-{ "version": 1, "assets": [] }
+{
+  "version": 1,
+  "assets": [
+    { "id": "level.room", "path": "levels/room.gltf", "type": "model", "group": "global" },
+    { "id": "model.crate", "path": "models/crate.gltf", "type": "model", "group": "global" },
+    { "id": "model.pawn", "path": "models/pawn.gltf", "type": "model", "group": "global" },
+    { "id": "prefab.crate", "path": "prefabs/crate.json", "type": "json", "group": "global" },
+    { "id": "prefab.pawn", "path": "prefabs/pawn.json", "type": "json", "group": "global" }
+  ]
+}

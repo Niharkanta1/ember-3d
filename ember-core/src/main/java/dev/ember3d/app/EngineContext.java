@@ -22,6 +22,8 @@ import dev.ember3d.core.internal.TimeState;
 import dev.ember3d.event.EventBus;
 import dev.ember3d.event.internal.DefaultEventBus;
 import dev.ember3d.data.ComponentRegistry;
+import dev.ember3d.scene3d.LevelNode;
+import dev.ember3d.scene3d.SpawnPoint;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.input.Input;
 import dev.ember3d.input.InputBindings;
@@ -305,6 +307,9 @@ public final class EngineContext {
             this.events = new DefaultEventBus(config.devMode);
             this.flags = new WorldFlags(events);
             this.input = new DefaultInput(time, events);
+            // F3-021: ember.scene3d's components (data cannot name them: scene3d uses data, no package cycles)
+            components.register(LevelNode.class, LevelNode::new);
+            components.register(SpawnPoint.class, SpawnPoint::new);
             if (config.components != null) {
                 config.components.register(components);
             }

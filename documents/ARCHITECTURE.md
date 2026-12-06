@@ -61,7 +61,7 @@ Base package `dev.ember3d`; short form `ember.core` and so on.
 | `ember.collision` | Planar collision on the XZ plane: shapes with height ranges, spatial grid, layers, triggers, kinematic movement, casts (ADR3-005) | planned (Phase 2) |
 | `ember.navgrid` | Walkability grids, A\* paths, flow fields (ADR3-008) | planned (Phase 2) |
 | `ember.animation` | Skeletal animation playback and cross-fades (Phase 2); layers, state machines, root motion, events (Phase 5) | planned |
-| `ember.scene3d` | Level and room loading: glTF scene nodes to entities by custom properties, prefabs, colliders, sockets | planned (Phase 1–3, ADR3-006) |
+| `ember.scene3d` | Level and room loading: glTF scene nodes to entities by custom properties, prefabs, colliders, sockets | level loading since I3-210 (F3-021); colliders (Phase 2) and room sockets (Phase 3) planned (ADR3-006) |
 | `ember.particles` | 3D particles (libGDX particle system, billboards) | planned (Phase 2) |
 
 ## Feature packages in `kit-gameplay`

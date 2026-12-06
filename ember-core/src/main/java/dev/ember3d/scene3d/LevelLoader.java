@@ -1,0 +1,282 @@
+package dev.ember3d.scene3d;
+
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Quaternion;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.JsonWriter;
+import com.badlogic.gdx.utils.ObjectIntMap;
+import dev.ember3d.assets.Assets;
+import dev.ember3d.assets.internal.ModelNodes;
+import dev.ember3d.core.Log;
+import dev.ember3d.core.PublicApi;
+import dev.ember3d.data.PrefabException;
+import dev.ember3d.data.PrefabLibrary;
+import dev.ember3d.ecs.Transform;
+import dev.ember3d.ecs.World;
+import dev.ember3d.render.DirectionalLight;
+import dev.ember3d.render.Model;
+import dev.ember3d.render.PointLight;
+import dev.ember3d.render.SpotLight;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * Turns a level, a glTF {@code "model"} asset authored in Blender, into entities (F3-021, ADR3-006). Each node of the
+ * file's default scene, by its custom properties (glTF {@code extras}):
+ * <ul>
+ *   <li>{@code prefab}: the prefab spawns at the node's pose (its rotation and scale combined with the prefab's);
+ *       {@code Component.field} properties are prefab overrides; the node's mesh is a placeholder, not drawn;</li>
+ *   <li>{@code spawn}: a marker entity with {@link SpawnPoint} (its mesh, if any, is not drawn);</li>
+ *   <li>a punctual light: a {@link DirectionalLight}, {@link PointLight} or {@link SpotLight};</li>
+ *   <li>a mesh: an entity drawing the node ({@link Model#node}), unless {@code hidden} is true;
+ *       {@code Component.field} properties add and set components, for example {@code "Outline.width": 0.03};</li>
+ *   <li>any other node with properties ({@code collider}, {@code trigger}, {@code socket}, ...): an entity with
+ *       a {@code Transform} only;</li>
+ *   <li>an empty node without properties: nothing (its children are still read).</li>
+ * </ul>
+ * Every entity gets a world {@code Transform} (no parenting), a {@link LevelNode} with the node's properties, and the
+ * node's name ({@code World.setName}).
+ *
+ * <pre>{@code
+ * Level level = new LevelLoader(context.assets(), context.prefabs()).load(world(), "level.room");
+ * int spawn = level.spawnPoints("player", new IntArray()).first();
+ * }</pre>
+ *
+ * <p>Problems with nodes (unknown prefab, component or field, a value of the wrong type, two nodes with one name) are
+ * collected with the node's name. Strict loaders (the default; use it in dev runs) destroy what they made and throw
+ * them all in one {@link LevelException}; others log them, skip those properties and report them in
+ * {@link Level#problems()}. Loading allocates; call it when a scene starts, not every frame.
+ */
+@PublicApi
+public final class LevelLoader {
+
+    private static final Log LOG = Log.get("scene3d");
+    /** Turns Ember's light forward (+Z) to glTF's (-Z). */
+    private static final Quaternion LIGHT_TURN = new Quaternion(Vector3.Y, 180f);
+
+    private final Assets assets;
+    private final PrefabLibrary prefabs;
+    private boolean strict = true;
+
+    public LevelLoader(Assets assets, PrefabLibrary prefabs) {
+        this.assets = Objects.requireNonNull(assets, "assets");
+        this.prefabs = Objects.requireNonNull(prefabs, "prefabs");
+    }
+
+    /** Strict loaders (the default) throw node problems; others log them and load the rest. Returns this. */
+    public LevelLoader setStrict(boolean strict) {
+        this.strict = strict;
+        return this;
+    }
+
+    public boolean isStrict() {
+        return strict;
+    }
+
+    /** Loads the level where the file puts it. See {@link #load(World, String, Matrix4)}. */
+    public Level load(World world, String modelAssetId) {
+        return load(world, modelAssetId, null);
+    }
+
+    /**
+     * Creates the level's entities, every one moved by {@code placement} (null: as in the file), for example a room
+     * placed and turned on a grid.
+     *
+     * @throws IllegalArgumentException if the asset is not a loaded model
+     * @throws LevelException when strict and a node has problems (nothing is left in the world)
+     */
+    public Level load(World world, String modelAssetId, Matrix4 placement) {
+        Objects.requireNonNull(world, "world");
+        Objects.requireNonNull(modelAssetId, "modelAssetId");
+        List<ModelNodes.NodeData> nodes = ModelNodes.read(assets, modelAssetId);
+        Matrix4[] pose = new Matrix4[nodes.size()];
+        IntArray entities = new IntArray();
+        List<LevelNode> markers = new ArrayList<>();
+        ObjectIntMap<String> byNode = new ObjectIntMap<>();
+        List<String> problems = new ArrayList<>();
+        Set<String> names = new HashSet<>();
+        Vector3 position = new Vector3();
+        Quaternion rotation = new Quaternion();
+        Vector3 scale = new Vector3();
+        for (int i = 0; i < nodes.size(); i++) {
+            ModelNodes.NodeData node = nodes.get(i);
+            Matrix4 parent = node.parent >= 0 ? pose[node.parent] : placement;
+            pose[i] = parent == null ? new Matrix4(node.local) : new Matrix4(parent).mul(node.local);
+            String where = modelAssetId + ", node \"" + node.name + "\"";
+            if (!names.add(node.name)) {
+                problems.add(where + ": another node has the same name");
+                continue;
+            }
+            Properties props = Properties.of(node.extras);
+            pose[i].getTranslation(position);
+            pose[i].getRotation(rotation, true);
+            scaleOf(pose[i], scale);
+            int entity = World.NONE;
+            if (props.prefab != null) {
+                entity = spawnPrefab(world, props, position, rotation, scale, where, problems);
+            } else if (props.spawn != null) {
+                entity = create(world, position, rotation, scale);
+                world.add(entity, new SpawnPoint(props.spawn));
+            } else if (node.light != null) {
+                entity = create(world, position, rotation.mul(LIGHT_TURN), scale);
+                addLight(world, entity, node.light, where, problems);
+            } else if (node.mesh && !props.hidden) {
+                entity = create(world, position, rotation, scale);
+                Model model = new Model(modelAssetId);
+                model.node = node.name;
+                world.add(entity, model);
+            } else if (props.any) {
+                entity = create(world, position, rotation, scale);
+            }
+            if (entity == World.NONE) {
+                continue;
+            }
+            if (props.prefab == null && !props.fields.isEmpty()) {
+                try {
+                    prefabs.set(world, entity, props.fields);
+                } catch (PrefabException e) {
+                    for (String p : e.problems()) {
+                        problems.add(where + ": " + p);
+                    }
+                }
+            }
+            LevelNode marker = new LevelNode(modelAssetId, node.name, props.json);
+            world.add(entity, marker);
+            world.setName(entity, node.name);
+            entities.add(entity);
+            markers.add(marker);
+            byNode.put(node.name, entity);
+        }
+        if (!problems.isEmpty()) {
+            if (strict) {
+                for (int i = 0; i < entities.size; i++) {
+                    world.destroy(entities.get(i));
+                }
+                throw new LevelException("Level '" + modelAssetId + "' has invalid nodes", problems);
+            }
+            for (String p : problems) {
+                LOG.error(p + " (skipped)");
+            }
+        }
+        return new Level(world, modelAssetId, entities, markers.toArray(new LevelNode[0]), byNode, problems);
+    }
+
+    private int spawnPrefab(World world, Properties props, Vector3 position, Quaternion rotation, Vector3 scale,
+            String where, List<String> problems) {
+        int entity;
+        try {
+            entity = prefabs.spawn(world, props.prefab, position.x, position.y, position.z, props.fields);
+        } catch (PrefabException e) {
+            for (String p : e.problems()) {
+                problems.add(where + ": " + p);
+            }
+            return World.NONE;
+        } catch (IllegalArgumentException e) {
+            problems.add(where + ": " + e.getMessage());
+            return World.NONE;
+        }
+        Transform t = world.get(entity, Transform.class);
+        Quaternion own = new Quaternion(t.rotation);
+        t.rotation.set(rotation).mul(own);   // the node's turn, then the prefab's
+        t.scale.scl(scale);
+        t.skipInterpolation();
+        return entity;
+    }
+
+    /**
+     * The scale of a translate-rotate-scale matrix: its column lengths. ({@code Matrix4.getScale} measures rows,
+     * which swaps the axes of a turned, unevenly scaled node.)
+     */
+    static Vector3 scaleOf(Matrix4 m, Vector3 out) {
+        float[] v = m.val;
+        return out.set(Vector3.len(v[Matrix4.M00], v[Matrix4.M10], v[Matrix4.M20]),
+                Vector3.len(v[Matrix4.M01], v[Matrix4.M11], v[Matrix4.M21]),
+                Vector3.len(v[Matrix4.M02], v[Matrix4.M12], v[Matrix4.M22]));
+    }
+
+    private static int create(World world, Vector3 position, Quaternion rotation, Vector3 scale) {
+        int entity = world.create();
+        Transform t = new Transform();
+        t.teleport(position);
+        t.rotation.set(rotation);
+        t.scale.set(scale);
+        t.skipInterpolation();
+        world.add(entity, t);
+        return entity;
+    }
+
+    private static void addLight(World world, int entity, ModelNodes.LightData light, String where,
+            List<String> problems) {
+        switch (light.type == null ? "" : light.type) {
+            case "directional" -> {
+                DirectionalLight c = new DirectionalLight();
+                c.color.set(light.r, light.g, light.b, 1f);
+                c.intensity = light.intensity;
+                world.add(entity, c);
+            }
+            case "point" -> {
+                PointLight c = new PointLight();
+                c.color.set(light.r, light.g, light.b, 1f);
+                c.intensity = light.intensity;
+                if (!Float.isNaN(light.range)) {
+                    c.range = light.range;
+                }
+                world.add(entity, c);
+            }
+            case "spot" -> {
+                SpotLight c = new SpotLight();
+                c.color.set(light.r, light.g, light.b, 1f);
+                c.intensity = light.intensity;
+                if (!Float.isNaN(light.range)) {
+                    c.range = light.range;
+                }
+                c.innerAngle = light.innerAngle;
+                c.outerAngle = light.outerAngle;
+                world.add(entity, c);
+            }
+            default -> problems.add(where + ": unknown light type \"" + light.type + "\"");
+        }
+    }
+
+    /** A node's custom properties, sorted by use. */
+    private static final class Properties {
+        String prefab;
+        String spawn;
+        boolean hidden;
+        /** Whether the node has any property. */
+        boolean any;
+        final Map<String, Object> fields = new LinkedHashMap<>();
+        String json = "{}";
+
+        static Properties of(JsonValue extras) {
+            Properties p = new Properties();
+            if (extras == null || !extras.isObject() || extras.child == null) {
+                return p;
+            }
+            p.any = true;
+            p.json = extras.toJson(JsonWriter.OutputType.json);
+            for (JsonValue v = extras.child; v != null; v = v.next) {
+                String key = v.name;
+                switch (key) {
+                    case "prefab" -> p.prefab = v.asString();
+                    case "spawn" -> p.spawn = v.asString();
+                    case "hidden" -> p.hidden = v.isBoolean() ? v.asBoolean() : v.isNumber() && v.asFloat() != 0f;
+                    default -> {
+                        int dot = key.indexOf('.');
+                        if (dot > 0 && Character.isUpperCase(key.charAt(0))) {
+                            p.fields.put(key, v);
+                        }
+                    }
+                }
+            }
+            return p;
+        }
+    }
+}
