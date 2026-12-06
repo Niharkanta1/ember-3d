@@ -2,8 +2,8 @@
 
 ## Run a demo on Windows
 
-The launch scripts in the repository root default to `demo-viewer` and also support `demo-empty` and
-`demo-shaders`. They build the selected demo as needed.
+The launch scripts in the repository root default to `demo-viewer` and also support `demo-empty`, `demo-shaders`
+and `demo-arena` (the Phase 2 exit demo). They build the selected demo as needed.
 
 Prerequisites:
 - JDK and Android SDK configured for this project.
@@ -18,6 +18,7 @@ Examples from the repository root:
 run-desktop.bat
 run-desktop.bat demo-empty
 run-emulator.bat demo-shaders
+run-desktop.bat demo-arena
 run-phone.bat demo-viewer
 run-phone.bat demo-viewer R58M123456A
 ```

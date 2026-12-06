@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "model.floor", "path": "models/Floor_Prototype.gltf", "type": "model", "group": "global" },
+    { "id": "model.wall", "path": "models/Primitive_Wall.gltf", "type": "model", "group": "global" },
+    { "id": "model.block", "path": "models/Cube_Prototype_Large_A.gltf", "type": "model", "group": "global" },
+    { "id": "model.block.b", "path": "models/Cube_Prototype_Large_B.gltf", "type": "model", "group": "global" },
+    { "id": "model.pillar", "path": "models/Primitive_Pillar.gltf", "type": "model", "group": "global" },
+    { "id": "model.barrel", "path": "models/Barrel_A.gltf", "type": "model", "group": "global" },
+    { "id": "model.bullet", "path": "models/Bullet.gltf", "type": "model", "group": "global" },
+    { "id": "model.dummy", "path": "models/dummy.glb", "type": "model", "group": "global" },
+    { "id": "texture.scorch", "path": "textures/scorch.png", "type": "texture", "group": "global" },
+    { "id": "material.bolt.player", "path": "materials/bolt-player.material.json", "type": "material", "group": "global" },
+    { "id": "material.bolt.enemy", "path": "materials/bolt-enemy.material.json", "type": "material", "group": "global" },
+    { "id": "prefab.player", "path": "prefabs/player.json", "type": "json", "group": "global" },
+    { "id": "prefab.chaser", "path": "prefabs/chaser.json", "type": "json", "group": "global" },
+    { "id": "prefab.shooter", "path": "prefabs/shooter.json", "type": "json", "group": "global" },
+    { "id": "prefab.spreader", "path": "prefabs/spreader.json", "type": "json", "group": "global" },
+    { "id": "prefab.bolt.player", "path": "prefabs/bolt-player.json", "type": "json", "group": "global" },
+    { "id": "prefab.bolt.enemy", "path": "prefabs/bolt-enemy.json", "type": "json", "group": "global" },
+    { "id": "sfx.shot", "path": "sounds/shot.wav", "type": "sound", "group": "global", "maxInstances": 4 },
+    { "id": "sfx.enemy-shot", "path": "sounds/enemy-shot.wav", "type": "sound", "group": "global", "maxInstances": 6 },
+    { "id": "sfx.hit", "path": "sounds/hit.wav", "type": "sound", "group": "global", "maxInstances": 6 },
+    { "id": "sfx.death", "path": "sounds/death.wav", "type": "sound", "group": "global", "maxInstances": 4 },
+    { "id": "sfx.hurt", "path": "sounds/hurt.wav", "type": "sound", "group": "global", "maxInstances": 2 },
+    { "id": "input.arena", "path": "input.json", "type": "json", "group": "global" }
+  ]
+}

@@ -19,6 +19,9 @@ import java.util.Objects;
 @PublicApi
 public final class FlowField {
 
+    /** How many cells around a blocked goal cell are searched for open cells to stand in for it. */
+    static final int GOAL_SEARCH = 4;
+
     private final NavGrid grid;
     private final int[] distance;
     private final IntHeap heap;
@@ -39,7 +42,12 @@ public final class FlowField {
         return grid;
     }
 
-    /** Sets the goal to the cell containing (x, z); a point outside the grid makes every cell unreachable. */
+    /**
+     * Sets the goal to the cell containing (x, z); a point outside the grid makes every cell unreachable. A blocked goal
+     * cell (a target standing against a wall, inside the agents' clearance) is replaced by the nearest open cells
+     * within four cells of it (F3-033), which all count as the goal; a goal farther from open ground than that makes
+     * every cell unreachable.
+     */
     public void setGoal(float x, float z) {
         int cx = grid.cellX(x);
         int cz = grid.cellZ(z);
@@ -72,13 +80,17 @@ public final class FlowField {
         builtVersion = grid.version();
         rebuilds++;
         java.util.Arrays.fill(distance, Neighbours.UNREACHED);
-        if (goal < 0 || !grid.open(goal)) {
+        if (goal < 0) {
             return;
         }
         int w = grid.width();
         heap.clear();
-        distance[goal] = 0;
-        heap.push(goal, 0);
+        if (grid.open(goal)) {
+            distance[goal] = 0;
+            heap.push(goal, 0);
+        } else {
+            seedAround(goal % w, goal / w);
+        }
         while (!heap.isEmpty()) {
             int c = heap.pop();
             int d = heap.poppedKey;
@@ -98,6 +110,30 @@ public final class FlowField {
                     distance[n] = nd;
                     heap.push(n, nd);
                 }
+            }
+        }
+    }
+
+    /** Seeds the open cells of the nearest ring around a blocked goal cell that has any, up to GOAL_SEARCH. */
+    private void seedAround(int gx, int gz) {
+        int w = grid.width();
+        for (int r = 1; r <= GOAL_SEARCH; r++) {
+            boolean found = false;
+            for (int z = gz - r; z <= gz + r; z++) {
+                for (int x = gx - r; x <= gx + r; x++) {
+                    if (Math.max(Math.abs(x - gx), Math.abs(z - gz)) != r || !grid.inside(x, z)) {
+                        continue;   // only the ring's edge
+                    }
+                    int c = z * w + x;
+                    if (grid.open(c)) {
+                        distance[c] = 0;
+                        heap.push(c, 0);
+                        found = true;
+                    }
+                }
+            }
+            if (found) {
+                return;
             }
         }
     }

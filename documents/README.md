@@ -112,8 +112,14 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   when near and panned by side, heard from a listener that follows the camera (the ground point it looks at);
   `SoundEmitter` loops on entities stop by themselves when the entity or its scene goes; weapons play fire and impact
   sounds. 96 loops cost 0.006 ms a frame on desktop.
-- **Next:** I3-390 (demo-arena, F3-033). Waiting on the developer: the review of the Phase 1 chapter (the
-  Phase 1 gate) and GD3-001's two open decisions.
+- **Done:** I3-390 (demo-arena, F3-033), 2026-12-06: the Phase 2 exit demo. A hand-made KayKit arena where the
+  player fights endless waves of chasers, shooters and spreaders with twin-stick controls, on desktop and Android
+  (`run-desktop.bat demo-arena`). A full wave of 24 enemies is 91 render calls on the phone and the API 23 emulator
+  (S3-07's budget: 250). The demo found and fixed a flow-field bug: a target pressed against cover stopped every
+  enemy.
+- **Next:** G3-2, the Phase 2 guide chapter `guide/02-collision-combat-and-ai.md` (the Phase 2 gate). Waiting on the
+  developer: the review of the Phase 1 chapter (the Phase 1 gate), GD3-001's two open decisions and whether
+  `demos/spike-s3-07` is removed now that `demo-arena` replaces it.
 
 ## Numbering
 Ember3D's IDs carry a 3: `ADR3-xxx`, `F3-xxx` (specs), `GD3-xxx` (game design specs), `I3-xxx` (tasks), `S3-xx`

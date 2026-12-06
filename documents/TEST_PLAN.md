@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-06)
+- 930 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-390):
+  demo-arena 25 (F3-033: `WavesTest` 6, `ArenaLayoutTest` 2, `ArenaDemoTest` 5, `EnemyStatesTest` 6 on the demo's
+  own prefabs and systems without rendering, `ArchitectureTest` 6), `ember-core` 727 (two blocked-goal tests in
+  `FlowFieldTest`), the other modules as below. Manual: desktop, phone and API 23 emulator runs, `F3-033-*.png`.
 - 903 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-380):
   `ember-core` 725 (F3-032 rewrote the positional test in `GdxAudioTest`, now 16, and added
   `SoundEmitterSystemTest` 5, `AudioAllocationTest` 1 and `AudioBenchmarkTest` 1 at 0.006 ms per frame for 96 loops,

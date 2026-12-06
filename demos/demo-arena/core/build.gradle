@@ -1,0 +1,11 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Phase 2 arena demo (F3-033): game code shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    implementation project(':kits:kit-gameplay')
+    testImplementation testFixtures(project(':ember-core'))
+}

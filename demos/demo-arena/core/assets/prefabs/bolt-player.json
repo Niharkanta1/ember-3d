@@ -1,0 +1,7 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [2, 2, 2] },
+  "Model": { "asset": "model.bullet", "material": "material.bolt.player", "instanced": true }
+ }
+}

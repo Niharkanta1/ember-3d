@@ -216,3 +216,9 @@ A 32 x 32 m arena on a grid of 0.5 m cells (64 x 64). It has blocks of 2 x 2 m, 
   - S3-07's breadth-first rebuild was 0.025-0.2 ms on desktop. The emulator is not measured until `demo-arena`
     uses the field.
 - **Deviations:** none beyond `NavPath.length()`.
+
+## Changed by F3-033 (2026-12-06, I3-390)
+- `FlowField`: a blocked goal cell no longer makes every cell unreachable. The nearest open cells within four cells of
+  it stand in for it (distance 0); a goal farther from open ground still reaches nothing. `demo-arena` found it: a
+  target pressed against cover stands inside the agents' clearance, and every swarming enemy stopped. Tests:
+  `FlowFieldTest.aBlockedGoalCellIsReplacedByTheNearestOpenCells`, `aGoalDeepInsideABlockReachesNothing`.

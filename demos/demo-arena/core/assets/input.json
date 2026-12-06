@@ -1,0 +1,19 @@
+{ "version": 1,
+  "contexts": {
+    "gameplay": {
+      "actions": {
+        "fire": ["MOUSE_LEFT", "PAD_R2"],
+        "dodge": ["SPACE", "PAD_L2", "PAD_A"],
+        "pause": ["ESCAPE", "P", "PAD_START"],
+        "restart": ["R"],
+        "grid": ["G"] },
+      "axes": {
+        "move": { "left": ["A", "PAD_LSTICK_LEFT"], "right": ["D", "PAD_LSTICK_RIGHT"],
+                  "up": ["W", "PAD_LSTICK_UP"], "down": ["S", "PAD_LSTICK_DOWN"] },
+        "aim": { "left": ["LEFT", "PAD_RSTICK_LEFT"], "right": ["RIGHT", "PAD_RSTICK_RIGHT"],
+                 "up": ["UP", "PAD_RSTICK_UP"], "down": ["DOWN", "PAD_RSTICK_DOWN"] } } } },
+  "touchControls": {
+    "joystick": { "axis": "move", "mode": "floating" },
+    "aimStick": { "axis": "aim", "radius": 60, "deadZone": 0.2, "fire": "fire", "fireAt": 0.5 },
+    "buttons": [ { "action": "dodge", "label": "Dodge", "x": 72, "y": 210, "radius": 36 },
+                 { "action": "pause", "label": "II", "x": 40, "y": -40, "radius": 24 } ] } }

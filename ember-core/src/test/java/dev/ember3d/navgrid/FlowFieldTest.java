@@ -88,6 +88,51 @@ class FlowFieldTest {
     }
 
     @Test
+    void aBlockedGoalCellIsReplacedByTheNearestOpenCells() {
+        // a 2 x 2 block at cells (5..6, 4..5); the goal stands in its corner cell (6, 5), as a target touching cover
+        for (int z = 4; z <= 5; z++) {
+            for (int x = 5; x <= 6; x++) {
+                grid.setWalkable(x, z, false);
+            }
+        }
+        field.setGoal(grid.centerX(6), grid.centerZ(5));
+        field.update();
+
+        assertThat(field.isGoal(grid.centerX(6), grid.centerZ(5))).isTrue();
+        for (int[] c : new int[][] {{7, 5}, {7, 6}, {6, 6}, {5, 6}, {7, 4}}) {   // the open ring around the goal
+            assertThat(field.distance(grid.centerX(c[0]), grid.centerZ(c[1]))).as("cell %d, %d", c[0], c[1])
+                    .isZero();
+        }
+        assertThat(field.distance(grid.centerX(4), grid.centerZ(4))).as("one ring farther").isPositive();
+        // every open cell has a way, and following it ends next to the goal
+        for (int z = 0; z < grid.depth(); z++) {
+            for (int x = 0; x < grid.width(); x++) {
+                if (grid.isWalkable(x, z)) {
+                    assertThat(field.reachable(grid.centerX(x), grid.centerZ(z))).as("cell %d, %d", x, z).isTrue();
+                }
+            }
+        }
+        assertThat(field.direction(grid.centerX(1), grid.centerZ(5), dir)).isTrue();
+        assertThat(dir.x).isPositive();
+    }
+
+    @Test
+    void aGoalDeepInsideABlockReachesNothing() {
+        grid.fill(false);
+        grid.setWalkable(0, 0, true);
+        grid.setWalkable(1, 0, true);
+        field.setGoal(grid.centerX(11), grid.centerZ(9));   // 9 cells from the open corner
+        field.update();
+        assertThat(field.reachable(grid.centerX(0), grid.centerZ(0))).isFalse();
+
+        field.setGoal(grid.centerX(4), grid.centerZ(3));   // 3 cells away: the corner stands in for it
+        field.update();
+        assertThat(field.reachable(grid.centerX(0), grid.centerZ(0))).isTrue();
+        assertThat(field.distance(grid.centerX(1), grid.centerZ(0))).isZero();
+        assertThat(field.distance(grid.centerX(0), grid.centerZ(0))).isPositive();
+    }
+
+    @Test
     void updateRebuildsOnlyWhenTheGoalCellOrTheGridChanged() {
         field.setGoal(0.1f, 0.1f);
         assertThat(field.update()).isTrue();

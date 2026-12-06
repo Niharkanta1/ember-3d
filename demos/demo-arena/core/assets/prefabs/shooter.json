@@ -1,0 +1,25 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.72, 0.72, 0.72] },
+  "Model": { "asset": "model.dummy" },
+  "Outline": { "color": "#ff9a1eff", "width": 2.5 },
+  "Animator": { "clip": "Idle" },
+  "Collider": { "radius": 0.53 },
+  "Mover": {},
+  "Team": { "id": 2 },
+  "Health": { "max": 4, "invulnerableSeconds": 0 },
+  "Hurtbox": {},
+  "HitFlash": {},
+  "Senses": { "range": 30, "memorySeconds": 30 },
+  "Brain": { "state": "idle shooter" },
+  "Intent": {},
+  "CharacterMotor": { "speed": 3.5, "acceleration": 30 },
+  "Swarm": { "stopDistance": 6 },
+  "Weapon": {
+   "projectile": "prefab.bolt.enemy", "rate": 0.5, "burst": 3, "burstInterval": 0.15, "speed": 7, "damage": 1,
+   "knockback": 0.8, "range": 16, "radius": 0.2, "muzzleHeight": 0.9, "impactDecal": "scorch",
+   "impactEffect": "sparks", "fireSound": "sfx.enemy-shot", "impactSound": "sfx.hit"
+  }
+ }
+}
