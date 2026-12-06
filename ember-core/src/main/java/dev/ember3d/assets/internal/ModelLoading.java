@@ -19,7 +19,8 @@ import net.mgsx.gltf.scene3d.scene.SceneModel;
  *
  * <p>Models keep the glTF description of their materials, scenes and nodes, and the file's extensions, in
  * {@link SceneAsset#data} (not its buffers, meshes or accessors), so the renderer can read material {@code extras}
- * (F3-011) and level loading can read node {@code extras} and punctual lights (F3-021, {@link ModelNodes}).
+ * (F3-011) and level loading can read node {@code extras} and punctual lights (F3-021, {@link ModelNodes}). Parts that
+ * can be drawn together are merged on load ({@link ModelPartMerger}, F3-024).
  */
 final class ModelLoading {
 
@@ -55,6 +56,12 @@ final class ModelLoading {
         return asset;
     }
 
+    /** Merges the parts that can be drawn together (F3-024), then trims the glTF description. */
+    static SceneAsset merged(SceneAsset asset, String fileName) {
+        ModelPartMerger.merge(asset, fileName);
+        return keepMaterials(asset);
+    }
+
     private static final class Gltf extends GLTFAssetLoader {
         Gltf(FileHandleResolver resolver) {
             super(resolver);
@@ -69,7 +76,8 @@ final class ModelLoading {
         @Override
         public SceneAsset loadSync(AssetManager manager, String fileName, FileHandle file,
                 SceneAssetLoaderParameters parameter) {
-            return keepMaterials(super.loadSync(manager, fileName, file, parameter == null ? WITH_DATA : parameter));
+            SceneAsset asset = super.loadSync(manager, fileName, file, parameter == null ? WITH_DATA : parameter);
+            return merged(asset, fileName);
         }
     }
 
@@ -87,7 +95,8 @@ final class ModelLoading {
         @Override
         public SceneAsset loadSync(AssetManager manager, String fileName, FileHandle file,
                 SceneAssetLoaderParameters parameter) {
-            return keepMaterials(super.loadSync(manager, fileName, file, parameter == null ? WITH_DATA : parameter));
+            SceneAsset asset = super.loadSync(manager, fileName, file, parameter == null ? WITH_DATA : parameter);
+            return merged(asset, fileName);
         }
     }
 

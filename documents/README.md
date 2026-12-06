@@ -85,7 +85,10 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
 - **Done:** I3-300 (planar collision, F3-023), 2026-12-06: `ember.collision` with circle, box and polygon colliders,
   height ranges, layers, sliding moves, rays, circle casts, overlaps and triggers; level `collider` nodes; collider
   drawing in the dev tools.
-- **Next:** I3-305 (model part merging, F3-024). Waiting on the developer: the review of the Phase 1 chapter (the
+- **Done:** I3-305 (model part merging, F3-024), 2026-12-06: glTF parts with one material and skin load as one
+  mesh; the KayKit dummy goes from 8 parts to 1, and spike S3-07 drops from 1020 to 166 render calls (phone 34 to
+  60 fps).
+- **Next:** I3-310 (grid navigation, F3-025). Waiting on the developer: the review of the Phase 1 chapter (the
   Phase 1 gate) and GD3-001's two open decisions.
 
 ## Numbering

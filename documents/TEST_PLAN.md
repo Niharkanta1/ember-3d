@@ -35,6 +35,8 @@
   the reason in the report.
 
 ## Current state (2026-12-06)
+- 781 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-305):
+  `ember-core` 656 (F3-024 added `ModelPartMergerTest`, 7), the other modules as below.
 - 774 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-300):
   `ember-core` 649, the other modules as below. F3-023 added `CollisionMoveTest` (6), `CollisionQueryTest` (6),
   `CollisionTriggerTest` (5), `CollisionBenchmarkTest` (2) and the `collider` node test in `LevelLoaderTest`, and

@@ -111,7 +111,7 @@ the first game's own rules wait for its module in Phase 4. Art: the developer's 
 - **I3-300 Planar collision** (F3-023, `ember.collision`, ADR3-005) — done 2026-12-06: circles, boxes, rotated boxes and convex
   polygons on XZ with height ranges; a uniform grid; layers and masks; triggers with enter and exit events;
   kinematic movement with sliding; ray, circle and point queries; debug drawing.
-- **I3-305 Model part merging** (F3-024, from S3-07): parts of a model that share a material and a skin become one
+- **I3-305 Model part merging** (F3-024, from S3-07) — done 2026-12-06: parts of a model that share a material and a skin become one
   mesh at load time.
 - **I3-310 Grid navigation** (F3-025, `ember.navgrid`, ADR3-008): walk grids built from collision, A\* paths and flow
   fields shared per goal.
