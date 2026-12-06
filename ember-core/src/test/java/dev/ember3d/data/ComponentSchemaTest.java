@@ -169,6 +169,17 @@ class ComponentSchemaTest {
                       "normalX": { "kind": "float", "default": 0 },
                       "normalZ": { "kind": "float", "default": 0 }
                     },
+                    "Animator": {
+                      "clip": { "kind": "string", "default": null },
+                      "loop": { "kind": "boolean", "default": true },
+                      "speed": { "kind": "float", "default": 1 },
+                      "fade": { "kind": "float", "default": 0.2 },
+                      "paused": { "kind": "boolean", "default": false },
+                      "playing": { "kind": "string", "default": null },
+                      "time": { "kind": "float", "default": 0 },
+                      "duration": { "kind": "float", "default": 0 },
+                      "finished": { "kind": "boolean", "default": false }
+                    },
                     "Sample": {
                       "count": { "kind": "int", "default": 3 },
                       "big": { "kind": "long", "default": 5000000000 },

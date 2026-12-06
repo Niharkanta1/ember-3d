@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.animation.internal.AnimationPlayer;
 import dev.ember3d.assets.internal.AssetManifest;
 import dev.ember3d.assets.internal.GdxAssets;
 import dev.ember3d.audio.internal.GdxAudio;
@@ -125,6 +126,9 @@ public class EmberGame implements ApplicationListener {
             builder.saves(createSaveStore());   // a game may replace it in configureContext
             configureContext(builder);
             context = builder.build();
+            if (renderer != null) {
+                renderer.setModelAnimator(new AnimationPlayer(context.events()));   // F3-026
+            }
             if (assets.manifest().group(GLOBAL_GROUP) != null) {
                 assets.loadGroup(GLOBAL_GROUP).finish();
             }

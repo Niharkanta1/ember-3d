@@ -90,7 +90,10 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   60 fps).
 - **Done:** I3-310 (grid navigation, F3-025), 2026-12-06: `ember.navgrid` with walk grids built from colliders,
   A\* paths with smoothing and weighted flow fields (0.12 ms per 64 x 64 rebuild on desktop).
-- **Next:** I3-320 (skeletal animation playback, F3-026). Waiting on the developer: the review of the Phase 1 chapter (the
+- **Done:** I3-320 (skeletal animation playback, F3-026), 2026-12-06: `Animator` with clips by name, cross-fades,
+  speed, looping and end events; the shader warm-up now works at scene enter. 61 running dummies hold 60 fps on the
+  phone.
+- **Next:** I3-330 (twin-stick controls, F3-027). Waiting on the developer: the review of the Phase 1 chapter (the
   Phase 1 gate) and GD3-001's two open decisions.
 
 ## Numbering

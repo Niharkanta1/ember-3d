@@ -330,6 +330,11 @@ public final class SceneLights implements Disposable {
         }
     }
 
+    /** The shadow light when this frame draws the shadow map, else null (F3-026: the warm-up's environment). */
+    DirectionalShadowLight shadowLightThisFrame() {
+        return shadowing ? shadowLight : null;
+    }
+
     /** Puts the shadow light in place of the caster, or turns shadows off for this frame. */
     private void placeShadow(Lighting lighting, Camera camera) {
         shadowing = false;

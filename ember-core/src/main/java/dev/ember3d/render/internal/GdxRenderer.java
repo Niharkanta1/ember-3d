@@ -46,6 +46,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private final PostChain post;
     private final Runnable rebindScene;
     private WorldPass worldPass;
+    private ModelAnimator animator;
     private final DecalPool decals = new DecalPool();
     private final ModelPicker picker = new ModelPicker();
     private int screenWidth = 1;
@@ -143,14 +144,18 @@ public final class GdxRenderer implements Renderer, Disposable {
      */
     public void drawWorld(World world, Assets assets, float alpha, float delta, boolean devMode) {
         materials.setDevMode(devMode);
-        if (worldPass == null) {
-            worldPass = new WorldPass(materials);
-            worldPass.setSceneDepth(post::sceneDepth);
-            worldPass.setDecals(decals);
-        }
+        worldPass();
         // the scene target's size: smaller than the window while ember.pixelate is on
         worldPass.draw(world, assets, camera, lighting, clearColor, alpha, delta, post.sceneWidth(),
                 post.sceneHeight(), rebindScene);
+    }
+
+    /** Installs the animation hook (F3-026) for the world pass; the app calls it at boot. Null removes it. */
+    public void setModelAnimator(ModelAnimator animator) {
+        this.animator = animator;
+        if (worldPass != null) {
+            worldPass.setModelAnimator(animator);
+        }
     }
 
     /**
@@ -162,6 +167,18 @@ public final class GdxRenderer implements Renderer, Disposable {
         materials.setDefaultShader(defaultShader);
         materials.bind(assets);
         picker.bind(assets);
+        worldPass();   // so Materials.warmUp works before the first frame (F3-026)
+    }
+
+    private WorldPass worldPass() {
+        if (worldPass == null) {
+            worldPass = new WorldPass(materials);
+            worldPass.setSceneDepth(post::sceneDepth);
+            worldPass.setDecals(decals);
+            worldPass.setModelAnimator(animator);
+            worldPass.setView(camera, lighting, clearColor);
+        }
+        return worldPass;
     }
 
     @Override

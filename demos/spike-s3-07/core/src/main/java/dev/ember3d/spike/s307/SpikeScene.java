@@ -8,6 +8,7 @@ import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.utils.Align;
+import dev.ember3d.animation.Animator;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
 import dev.ember3d.camera.TopDownCamera;
@@ -58,6 +59,8 @@ final class SpikeScene extends Scene {
     private final Transform[] enemies = new Transform[ENEMIES];
     private final Model[] enemyModels = new Model[ENEMIES];
     private final Outline[] enemyOutlines = new Outline[ENEMIES];
+    /** I3-320: the dummies run (F3-026); the barrel look has no clips. */
+    private final Animator[] enemyAnimators = new Animator[ENEMIES];
     private final int[] enemyEntity = new int[ENEMIES];
     private final int[] enemyHealth = new int[ENEMIES];
     private final Transform[] shots = new Transform[PROJECTILES];
@@ -176,6 +179,7 @@ final class SpikeScene extends Scene {
         Model m = world().add(e, new Model("model.dummy"));
         m.flash.set(0.3f, 0.6f, 1f, 0.45f);
         world().add(e, new Outline()).width = 3f;
+        world().add(e, new Animator("Running_A"));
     }
 
     private void addEnemies() {
@@ -187,6 +191,8 @@ final class SpikeScene extends Scene {
             enemyModels[i] = world().add(e, new Model("model.dummy"));
             enemyOutlines[i] = world().add(e, new Outline());
             enemyOutlines[i].width = 2f;
+            enemyAnimators[i] = world().add(e, new Animator());
+            enemyAnimators[i].speed = 0.9f + (i % 5) * 0.05f;
             respawn(i);
         }
         applyLook();
@@ -210,6 +216,7 @@ final class SpikeScene extends Scene {
         for (int i = 0; i < ENEMIES; i++) {
             boolean dummy = look != 2;
             enemyModels[i].asset = dummy ? "model.dummy" : "model.barrel";
+            enemyAnimators[i].clip = dummy ? "Running_A" : null;
             float s = dummy ? 0.7f : 0.7f;
             enemies[i].scale.set(s, s, s);
             if (look == 0 && !world().has(enemyEntity[i], Outline.class)) {

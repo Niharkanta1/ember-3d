@@ -2,6 +2,7 @@ package dev.ember3d.data;
 
 import com.badlogic.gdx.utils.reflect.ClassReflection;
 import com.badlogic.gdx.utils.reflect.Field;
+import dev.ember3d.animation.Animator;
 import dev.ember3d.camera.CameraShake;
 import dev.ember3d.collision.Collider;
 import dev.ember3d.collision.Mover;
@@ -94,6 +95,7 @@ public final class ComponentRegistry {
         register(CameraShake.class, CameraShake::new);
         register(Collider.class, Collider::new);   // F3-023
         register(Mover.class, Mover::new);
+        register(Animator.class, Animator::new);   // F3-026
     }
 
     /** Registers a component under its simple class name. Returns this. */

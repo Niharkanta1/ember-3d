@@ -115,7 +115,7 @@ the first game's own rules wait for its module in Phase 4. Art: the developer's 
   mesh at load time.
 - **I3-310 Grid navigation** (F3-025, `ember.navgrid`, ADR3-008) — done 2026-12-06: walk grids built from collision, A\* paths and flow
   fields shared per goal.
-- **I3-320 Skeletal animation playback** (F3-026): an `Animator` component (play, cross-fade, speed, loop, clip end
+- **I3-320 Skeletal animation playback** (F3-026) — done 2026-12-06: an `Animator` component (play, cross-fade, speed, loop, clip end
   events) through gdx-gltf; the 48-bone cap; warm-up of skinned variants.
 - **I3-330 Twin-stick controls** (F3-027): keyboard and mouse (aim on the ground plane), gamepad, two touch sticks.
 - **I3-340 `kit.character`** (F3-028): top-down twin-stick movement and dodge on planar collision.

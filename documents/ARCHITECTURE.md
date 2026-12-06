@@ -60,7 +60,7 @@ Base package `dev.ember3d`; short form `ember.core` and so on.
 | `ember.camera` | Camera rigs: top-down, orbit, follow, first person, side view, RTS; shake; collision through a probe interface | top-down, orbit and shake since I3-190 (F3-019); the other rigs and the probe planned (Phase 1 onwards) |
 | `ember.collision` | Planar collision on the XZ plane: shapes with height ranges, spatial grid, layers, triggers, kinematic movement, casts (ADR3-005) | since I3-300 (F3-023) |
 | `ember.navgrid` | Walkability grids, A\* paths, flow fields (ADR3-008) | since I3-310 (F3-025) |
-| `ember.animation` | Skeletal animation playback and cross-fades (Phase 2); layers, state machines, root motion, events (Phase 5) | planned |
+| `ember.animation` | Skeletal animation playback and cross-fades (Phase 2); layers, state machines, root motion, events (Phase 5) | playback since I3-320 (F3-026); the rest planned (Phase 5) |
 | `ember.scene3d` | Level and room loading: glTF scene nodes to entities by custom properties, prefabs, colliders, sockets | level loading since I3-210 (F3-021); colliders (Phase 2) and room sockets (Phase 3) planned (ADR3-006) |
 | `ember.particles` | 3D particles (libGDX particle system, billboards) | planned (Phase 2) |
 

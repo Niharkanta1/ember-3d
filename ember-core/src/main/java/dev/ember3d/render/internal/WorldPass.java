@@ -196,6 +196,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     };
     private ModelBatch outlineBatch;
     private int outlineDraws;
+    private Lighting viewLighting;
+    private Color viewClearColor;
+    /** Shadow shaders the warm-up has seen (F3-026). */
+    private final Array<com.badlogic.gdx.graphics.g3d.Shader> depthCompiled = new Array<>(false, 8);
     private SceneManager scenes;
     private EmberShaderProvider shaders;
     private Sorter sorter;
@@ -207,12 +211,21 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     private int libraryStamp = Integer.MIN_VALUE;
     /** The last frame drew a model whose shader reads the scene depth (F3-016). */
     private boolean drewSceneDepth;
+    /** Plays the entities' animation clips (F3-026); null without {@code ember.animation}. */
+    private ModelAnimator animator;
+    /** The shadow pass's shaders, kept for the warm-up (F3-026). */
+    private com.badlogic.gdx.graphics.g3d.utils.DepthShaderProvider depthShaders;
 
     /** A world pass drawing with the library's shaders and materials. */
     public WorldPass(MaterialLibrary library) {
         this.library = Objects.requireNonNull(library, "library");
         this.lights = new SceneLights(library.tier(), size -> new DirectionalShadowLight(size, size));
         library.setWarmUp(this::warmUp);
+    }
+
+    /** Installs the animation hook (F3-026); null removes it. */
+    public void setModelAnimator(ModelAnimator animator) {
+        this.animator = animator;
     }
 
     /** For tests of the resolver: a library for the LOW_POLY tier. */
@@ -254,6 +267,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         }
         activeGroups.clear();
         instances.beginFrame(assets.generation());
+        if (animator != null) {
+            animator.beginFrame(world);
+        }
         IntArray entities = family.entities();
         for (int i = 0; i < entities.size; i++) {
             int entity = entities.get(i);
@@ -265,6 +281,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             Drawn drawn = instances.update(entity, model, this);
             if (drawn == null || !parts(entity, drawn, model, stamp) || !model.visible) {
                 continue;
+            }
+            if (animator != null && drawn.scene.animationController != null) {
+                animator.animate(entity, drawn.scene.modelInstance, drawn.scene.animationController);
             }
             Matrix4 m = drawn.scene.modelInstance.transform;
             world.transforms().getInterpolatedWorldMatrix(entity, alpha, m);
@@ -284,6 +303,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             }
         }
         instances.endFrame();
+        if (animator != null) {
+            animator.endFrame();
+        }
         sorter.count = 0;
         scenes.update(delta);
         PBRCommon.enableSeamlessCubemaps();   // what SceneManager.render() does, with the passes split
@@ -556,8 +578,19 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     }
 
     /**
-     * Compiles the shader variants the world's models need now ({@code Materials.warmUp}). Needs a GL context and a
-     * first {@link #draw} (for the camera); does nothing otherwise.
+     * Gives the world pass its camera, lighting and clear colour before the first {@link #draw}, so
+     * {@link #warmUp} works in a scene's {@code enter} (F3-026; before, it waited for a first frame).
+     */
+    void setView(PerspectiveCamera camera, Lighting lighting, Color clearColor) {
+        this.camera = camera;
+        this.viewLighting = lighting;
+        this.viewClearColor = clearColor;
+    }
+
+    /**
+     * Compiles the shader variants the world's models need now ({@code Materials.warmUp}): colour, shadow and outline
+     * variants, skinned ones included (F3-026). Needs a GL context and the view ({@link #setView} or a first
+     * {@link #draw}); does nothing otherwise.
      */
     void warmUp(World world) {
         if (Gdx.gl == null || camera == null || library.assets() == null) {
@@ -567,6 +600,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         if (!prepare(world, a)) {
             return;
         }
+        if (viewLighting != null) {   // the lights decide the variants (counts, shadow map)
+            lights.update(world, 1f, viewLighting, camera, viewClearColor, library.devMode(), scenes.environment);
+            scenes.environment.shadowMap = lights.shadowLightThisFrame();   // as the shadow pass sets it
+        }
         Array<Renderable> renderables = new Array<>();
         Pool<Renderable> pool = new Pool<>() {
             @Override
@@ -575,6 +612,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             }
         };
         int before = shaders.compiledCount();
+        Array<Renderable> outlines = new Array<>();
         instances.beginFrame(a.generation());
         IntArray entities = family.entities();
         for (int i = 0; i < entities.size; i++) {
@@ -584,16 +622,40 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             if (drawn == null || !parts(entity, drawn, model, libraryStamp)) {
                 continue;
             }
+            int start = renderables.size;
             drawn.scene.modelInstance.getRenderables(renderables, pool);
+            Outline outline = world.get(entity, Outline.class);
+            if (outline != null && outline.width > 0f && outlineMaterial(entity, drawn, outline)) {
+                for (int j = start; j < renderables.size; j++) {
+                    Renderable o = pool.obtain().set(renderables.get(j));
+                    o.meshPart.mesh = outlineMeshes.get(o.meshPart.mesh, a.generation());
+                    o.material = drawn.outlineMaterial;
+                    o.shader = null;
+                    outlines.add(o);
+                }
+            }
         }
         instances.endFrame();
+        int depth = 0;
         for (Renderable r : renderables) {
+            r.environment = scenes.environment;
+            shaders.getShader(r);
+            if (depthShaders != null) {   // the shadow pass (F3-026: skinned models were compiled while drawn)
+                com.badlogic.gdx.graphics.g3d.Shader shadow = depthShaders.getShader(r);
+                if (!depthCompiled.contains(shadow, true)) {
+                    depthCompiled.add(shadow);
+                    depth++;
+                }
+            }
+        }
+        for (Renderable r : outlines) {
             r.environment = scenes.environment;
             shaders.getShader(r);
         }
         pool.freeAll(renderables);
+        pool.freeAll(outlines);
         LOG.info("Warmed up " + (shaders.compiledCount() - before) + " shader variants (" + shaders.variantCount()
-                + " compiled)");
+                + " compiled) and " + depth + " shadow variants");
         this.assets = null;
     }
 
@@ -849,7 +911,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         sorter = new Sorter();
         shaders = new EmberShaderProvider(config, library, frame);
         library.setVariantCounter(shaders::variantCount);
-        scenes = new SceneManager(shaders, PBRShaderProvider.createDefaultDepth(config.numBones), sorter);
+        depthShaders = PBRShaderProvider.createDefaultDepth(config.numBones);
+        scenes = new SceneManager(shaders, depthShaders, sorter);
         scenes.setCamera(camera);
     }
 
