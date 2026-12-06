@@ -5,4 +5,4 @@
         "toggle_glow": ["1"], "toggle_pixelate": ["2"], "toggle_grade": ["3"], "toggle_vignette": ["4"],
         "toggle_fade": ["5"], "toggle_scanlines": ["6"], "toggle_edges": ["7"],
         "toggle_outlines": ["8"], "toggle_projectiles": ["9"],
-        "next_camera": ["C"], "shake": ["X"], "next_preset": ["SPACE", "TAP"] } } } }
+        "next_camera": ["C"], "shake": ["X"], "pick_mode": ["P"], "next_preset": ["SPACE", "TAP"] } } } }

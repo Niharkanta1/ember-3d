@@ -20,6 +20,7 @@
 | F3-017 | demo-shaders: every shader, effect and post effect (`F3-017-DEMO-SHADERS.md`) | 1 | `demos/demo-shaders` | Implemented (I3-170, 2026-12-04) |
 | F3-018 | Decals and instancing (`F3-018-DECALS-INSTANCING.md`) | 1 | `ember-core` (`ember.render`) | Implemented (I3-180, 2026-12-04) |
 | F3-019 | Cameras (`F3-019-CAMERAS.md`) | 1 | `ember-core` (`ember.camera`), `demo-shaders` | Implemented (I3-190) |
+| F3-020 | Picking, 3D debug drawing and render panels (`F3-020-PICKING-DEBUG-PANELS.md`) | 1 | `ember-core` (`ember.render`, `ember.debug`), `ember-devtools`, `demo-shaders` | Implemented (I3-200) |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

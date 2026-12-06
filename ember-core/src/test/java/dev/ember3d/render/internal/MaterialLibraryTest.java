@@ -117,6 +117,20 @@ class MaterialLibraryTest {
     }
 
     @Test
+    void theShaderReportListsDrawnShadersWithVariantsAndProblems() {
+        library.entry("shader.water");
+        library.entry("shader.cycle");
+        library.postEntry("ember.fade");
+        library.setVariantCounter(id -> id.equals("shader.water") ? 3 : 0);
+
+        assertThat(library.shaderReport(new java.util.ArrayList<>())).containsExactly(
+                "shader.cycle  0 variants  PROBLEM: glsl.b.glsl:1: include cycle: glsl.a.glsl -> glsl.b.glsl -> "
+                        + "glsl.a.glsl",
+                "shader.water  3 variants",
+                "ember.fade  post effect");
+    }
+
+    @Test
     void anIncludeCycleIsKeptAsTheEntrysProblem() {
         assertThat(library.entry("shader.cycle").problem)
                 .isEqualTo("glsl.b.glsl:1: include cycle: glsl.a.glsl -> glsl.b.glsl -> glsl.a.glsl");

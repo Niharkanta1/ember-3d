@@ -96,6 +96,25 @@ public final class PostEffect {
         return slot >= 0 ? table.texture(slot) : param(name).texture();
     }
 
+    /** The number of parameters its shader declares (F3-020, dev tools). */
+    public int paramCount() {
+        return shader.params().size();
+    }
+
+    /** The name of the shader's parameter at {@code index}, in declaration order. */
+    public String paramName(int index) {
+        return shader.params().get(index).name();
+    }
+
+    /**
+     * The type of the shader's parameter at {@code index}, as shader files name it: {@code "float"}, {@code "vec2"},
+     * {@code "vec3"}, {@code "vec4"}, {@code "color"}, {@code "int"}, {@code "bool"} or {@code "texture"}. Read any
+     * vector with {@code getColor} (four numbers) and a texture with {@code getTexture}.
+     */
+    public String paramType(int index) {
+        return shader.params().get(index).type().fileName();
+    }
+
     /** Whether this effect sets the value itself (not the shader's default). */
     public boolean has(String name) {
         return table.find(name) >= 0;

@@ -392,6 +392,9 @@ public class EmberGame implements ApplicationListener {
                     config.devMode);   // F3-010: after the game's RENDER systems
         }
         renderer.endFrame(context.time().delta());   // post effects (F3-014); the UI and overlays draw after
+        if (debug.isVisible()) {
+            debug.renderWorld(debugCanvas, renderer.camera().combined);   // F3-020: over the post effects
+        }
         drawUi();
         drawTransition();
         if (debug.isVisible()) {

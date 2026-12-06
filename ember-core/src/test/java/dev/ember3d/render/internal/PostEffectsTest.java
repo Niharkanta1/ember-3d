@@ -46,6 +46,17 @@ class PostEffectsTest {
     }
 
     @Test
+    void anEffectListsItsParameters() {
+        PostEffect fade = chain.add("ember.fade");
+
+        assertThat(fade.paramCount()).isEqualTo(2);
+        assertThat(fade.paramName(0)).isEqualTo("color");
+        assertThat(fade.paramType(0)).isEqualTo("color");
+        assertThat(fade.paramName(1)).isEqualTo("amount");
+        assertThat(fade.paramType(1)).isEqualTo("float");
+    }
+
+    @Test
     void materialShadersAndPostShadersStayApart() {
         assertThatThrownBy(() -> chain.add("ember.toon")).isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Shader 'ember.toon' is not a post effect (its features lack \"post\"); use it in a "

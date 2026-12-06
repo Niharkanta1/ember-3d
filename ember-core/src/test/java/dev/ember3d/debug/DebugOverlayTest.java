@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.math.collision.BoundingBox;
+import com.badlogic.gdx.math.collision.Ray;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -20,18 +23,12 @@ class DebugOverlayTest {
         }
 
         @Override
-        public void line(float x1, float y1, float x2, float y2, Color color) {
-            calls.add("line " + x1 + "," + y1 + " " + x2 + "," + y2 + " " + color);
+        public void line(float x1, float y1, float z1, float x2, float y2, float z2, Color color) {
+            calls.add(f(x1) + "," + f(y1) + "," + f(z1) + " " + f(x2) + "," + f(y2) + "," + f(z2) + " " + color);
         }
 
-        @Override
-        public void rect(float x, float y, float width, float height, Color color) {
-            calls.add("rect " + x + "," + y + " " + width + "x" + height + " " + color);
-        }
-
-        @Override
-        public void circle(float x, float y, float radius, Color color) {
-            calls.add("circle " + x + "," + y + " r" + radius + " " + color);
+        private static String f(float v) {
+            return String.valueOf(Math.round(v * 1000f) / 1000f);
         }
 
         @Override
@@ -88,21 +85,80 @@ class DebugOverlayTest {
     }
 
     @Test
-    void shapesAreDrawnInOrderThenForgotten() {
+    void shapesAreDrawnInOrderAsSegmentsThenForgotten() {
         DebugOverlay overlay = new DebugOverlay(true, true);
-        overlay.rect(1, 2, 3, 4, Color.GREEN);
-        overlay.line(0, 0, 5, 5, Color.RED);
-        overlay.circle(2, 2, 1.5f, Color.BLUE);
+        overlay.line(0, 1, 2, 3, 4, 5, Color.RED);
+        overlay.line(0, 0, 5, 5, Color.BLUE);   // on the ground: X and Z
 
         overlay.renderWorld(canvas, world);
         overlay.renderWorld(canvas, world);
 
         assertThat(canvas.calls).containsExactly(
                 "beginLines",
-                "rect 1.0,2.0 3.0x4.0 " + Color.GREEN,
-                "line 0.0,0.0 5.0,5.0 " + Color.RED,
-                "circle 2.0,2.0 r1.5 " + Color.BLUE,
+                "0.0,1.0,2.0 3.0,4.0,5.0 " + Color.RED,
+                "0.0,0.0,0.0 5.0,0.0,5.0 " + Color.BLUE,
                 "endLines");
+    }
+
+    @Test
+    void groundShapesLieOnTheFloorInXAndZ() {
+        DebugOverlay overlay = new DebugOverlay(true, true);
+        overlay.rect(1, 2, 3, 4, Color.GREEN);
+        overlay.circle(2, 2, 1.5f, Color.BLUE);
+        assertThat(overlay.segmentCount()).isEqualTo(4 + DebugOverlay.CIRCLE_SEGMENTS);
+
+        overlay.renderWorld(canvas, world);
+
+        assertThat(canvas.calls.subList(1, 5)).containsExactly(
+                "1.0,0.0,2.0 4.0,0.0,2.0 " + Color.GREEN,
+                "4.0,0.0,2.0 4.0,0.0,6.0 " + Color.GREEN,
+                "4.0,0.0,6.0 1.0,0.0,6.0 " + Color.GREEN,
+                "1.0,0.0,6.0 1.0,0.0,2.0 " + Color.GREEN);
+        assertThat(canvas.calls.get(5)).startsWith("3.5,0.0,2.0 ");   // the circle starts at +X
+        assertThat(canvas.calls.subList(1, canvas.calls.size() - 1)).allMatch(c -> c.split(" ")[0].split(",")[1]
+                .equals("0.0") && c.split(" ")[1].split(",")[1].equals("0.0"));
+    }
+
+    @Test
+    void boxesSpheresAxesRaysAndCrossesBecomeSegments() {
+        DebugOverlay overlay = new DebugOverlay(true, true);
+        overlay.box(new BoundingBox(new Vector3(0, 0, 0), new Vector3(1, 2, 3)), Color.YELLOW);
+        assertThat(overlay.segmentCount()).isEqualTo(12);
+        overlay.renderWorld(canvas, world);
+        assertThat(canvas.calls).contains("0.0,0.0,0.0 1.0,0.0,0.0 " + Color.YELLOW,
+                "1.0,2.0,0.0 1.0,2.0,3.0 " + Color.YELLOW);
+
+        canvas.calls.clear();
+        Matrix4 moved = new Matrix4().setToTranslation(10, 0, 0);
+        overlay.box(new BoundingBox(new Vector3(0, 0, 0), new Vector3(1, 1, 1)), moved, Color.YELLOW);
+        overlay.renderWorld(canvas, world);
+        assertThat(canvas.calls).contains("10.0,0.0,0.0 11.0,0.0,0.0 " + Color.YELLOW);
+
+        overlay.sphere(0, 0, 0, 1, Color.WHITE);
+        assertThat(overlay.segmentCount()).isEqualTo(3 * DebugOverlay.CIRCLE_SEGMENTS);
+        overlay.renderWorld(canvas, world);
+
+        canvas.calls.clear();
+        overlay.axes(1, 2, 3, 2);
+        overlay.ray(new Ray(new Vector3(0, 1, 0), new Vector3(0, 0, 1)), 5, Color.RED);
+        overlay.cross(0, 0, 0, 2, Color.CYAN);
+        assertThat(overlay.segmentCount()).isEqualTo(3 + 1 + 3);
+        overlay.renderWorld(canvas, world);
+        assertThat(canvas.calls.get(1)).startsWith("1.0,2.0,3.0 3.0,2.0,3.0 ");   // X
+        assertThat(canvas.calls.get(2)).startsWith("1.0,2.0,3.0 1.0,4.0,3.0 ");   // Y
+        assertThat(canvas.calls.get(3)).startsWith("1.0,2.0,3.0 1.0,2.0,5.0 ");   // Z
+        assertThat(canvas.calls.get(4)).isEqualTo("0.0,1.0,0.0 0.0,1.0,5.0 " + Color.RED);
+        assertThat(canvas.calls.get(5)).isEqualTo("-1.0,0.0,0.0 1.0,0.0,0.0 " + Color.CYAN);
+    }
+
+    @Test
+    void segmentsPastTheCapAreDropped() {
+        DebugOverlay overlay = new DebugOverlay(true, true);
+        for (int i = 0; i < DebugOverlay.MAX_SEGMENTS + 10; i++) {
+            overlay.line(0, 0, 0, 1, 1, 1, Color.RED);
+        }
+
+        assertThat(overlay.segmentCount()).isEqualTo(DebugOverlay.MAX_SEGMENTS);
     }
 
     @Test

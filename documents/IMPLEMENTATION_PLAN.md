@@ -83,7 +83,9 @@ later rendering task draws through it.
   per model part.
 - **I3-190 Cameras** (F3-019) — done 2026-12-06 (desktop, API 23 emulator, phone): the top-down rig (follow, dead
   zone, look-ahead, bounds, pixel snap), orbit (drag, wheel, pinch, auto-rotate) and shake, in `ember.camera`.
-- **I3-200 Picking, 3D debug drawing and render panels** (F3-020), including the shader panel.
+- **I3-200 Picking, 3D debug drawing and render panels** (F3-020) — done 2026-12-06 (desktop, API 23 emulator,
+  phone): `renderer.picking()`, 3D shapes in the debug overlay, Ctrl + click selection and the Camera, Lighting and
+  Shaders panels in the dev tools.
 - **I3-210 Level loading from glTF nodes** (F3-021, `ember.scene3d`, ADR3-006).
 - **I3-220 demo-viewer** (F3-022): the Phase 1 exit demo.
 - **G3-1 Guide chapter** `01-rendering-and-cameras.md`, with a section on writing shaders.

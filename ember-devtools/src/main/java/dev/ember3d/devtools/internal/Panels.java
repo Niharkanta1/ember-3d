@@ -11,7 +11,6 @@ import dev.ember3d.assets.Assets;
 import dev.ember3d.core.Time;
 import dev.ember3d.data.ComponentRegistry;
 import dev.ember3d.data.FieldInfo;
-import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Renderer;
 import imgui.ImGui;
@@ -49,12 +48,16 @@ final class Panels {
     private final float[] f3 = new float[3];
     private final float[] f4 = new float[4];
     private int bufferedEntity = World.NONE;
+    private final RenderPanels render;
 
     Panels(DevState state) {
         this.state = state;
+        this.render = new RenderPanels(state);
     }
 
     void draw() {
+        render.pick();
+        render.drawShapes();
         menuBar();
         if (state.entitiesOpen.get()) {
             entities();
@@ -69,7 +72,16 @@ final class Panels {
             frame();
         }
         if (state.debugOpen.get()) {
-            debugDraw();
+            render.debugDraw();
+        }
+        if (state.cameraOpen.get()) {
+            render.camera();
+        }
+        if (state.lightingOpen.get()) {
+            render.lighting();
+        }
+        if (state.shadersOpen.get()) {
+            render.shaders();
         }
         if (state.eventsOpen.get()) {
             events();
@@ -89,9 +101,13 @@ final class Panels {
                 ImGui.menuItem("Debug draw", "", state.debugOpen);
                 ImGui.menuItem("Events", "", state.eventsOpen);
                 ImGui.menuItem("Assets", "", state.assetsOpen);
+                ImGui.separator();
+                ImGui.menuItem("Camera", "", state.cameraOpen);
+                ImGui.menuItem("Lighting", "", state.lightingOpen);
+                ImGui.menuItem("Shaders", "", state.shadersOpen);
                 ImGui.endMenu();
             }
-            ImGui.textDisabled("F1 hides the dev tools");
+            ImGui.textDisabled("F1 hides the dev tools; Ctrl + click selects a model");
             ImGui.endMainMenuBar();
         }
     }
@@ -376,27 +392,12 @@ final class Panels {
             Renderer renderer = state.renderer;
             ImGui.text("Entities: " + (world == null ? 0 : world.entityCount()) + "   render calls: "
                     + (renderer == null ? "no renderer" : String.valueOf(renderer.renderCallsLastFrame())));
+            if (renderer != null) {
+                ImGui.text("Shader variants: " + renderer.shaderVariants() + "   decals: "
+                        + renderer.decals().count() + " / " + renderer.decals().capacity());
+            }
             ImGui.plotLines("##frames", stats.frameTimes(), stats.size(), 0, "frame ms", 0f,
                     Math.max(20f, stats.maxFrame()), ImGui.getContentRegionAvailX(), 100f);
-        }
-        ImGui.end();
-    }
-
-    // ---- Debug draw ----
-
-    private void debugDraw() {
-        ImGui.setNextWindowPos(710, 340, ImGuiCond.FirstUseEver);
-        ImGui.setNextWindowSize(300, 90, ImGuiCond.FirstUseEver);
-        if (ImGui.begin("Debug draw", state.debugOpen)) {
-            DebugOverlay debug = state.context.debug();
-            if (!debug.isAvailable()) {
-                ImGui.textDisabled("The debug overlay is off in this build");
-            } else {
-                boolean visible = debug.isVisible();
-                if (ImGui.checkbox("Debug overlay (F3): frame panel; 3D lines come with Phase 1", visible)) {
-                    debug.setVisible(!visible);
-                }
-            }
         }
         ImGui.end();
     }

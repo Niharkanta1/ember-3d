@@ -70,7 +70,11 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
 - **Done:** I3-190 (cameras, F3-019), 2026-12-06: `ember.camera` with the top-down and orbit rigs and shake as
   components and `LATE` systems, and `Input.scrolled()`; `demo-shaders` switches rigs with C and shakes with X.
   Checked on desktop, the API 23 emulator and the phone.
-- **Next:** I3-200 (picking, 3D debug drawing and render panels), spec F3-020 first.
+- **Done:** I3-200 (picking, debug drawing, render panels, F3-020), 2026-12-06: `renderer.picking()` against model
+  boxes, 3D lines, boxes, spheres, axes and rays in the F3 overlay, and Camera, Lighting and Shaders panels with
+  Ctrl + click selection in the dev tools; `demo-shaders` has a pick mode (P). Checked on desktop, the API 23
+  emulator and the phone.
+- **Next:** I3-210 (level loading from glTF nodes), spec F3-021 first.
 
 ## Numbering
 Ember3D's IDs carry a 3: `ADR3-xxx`, `F3-xxx` (specs), `GD3-xxx` (game design specs), `I3-xxx` (tasks), `S3-xx`

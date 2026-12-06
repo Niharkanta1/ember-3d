@@ -28,6 +28,14 @@ public final class DevState {
     final ImBoolean debugOpen = new ImBoolean(false);
     final ImBoolean eventsOpen = new ImBoolean(false);
     final ImBoolean assetsOpen = new ImBoolean(false);
+    // F3-020: render panels and debug draw options
+    final ImBoolean cameraOpen = new ImBoolean(false);
+    final ImBoolean lightingOpen = new ImBoolean(false);
+    final ImBoolean shadersOpen = new ImBoolean(false);
+    final ImBoolean selectionBounds = new ImBoolean(true);
+    final ImBoolean allBounds = new ImBoolean(false);
+    final ImBoolean lightRanges = new ImBoolean(false);
+    final ImBoolean originAxes = new ImBoolean(false);
 
     /** The game's renderer, or null without one (F3-004); read once when the tools attach. */
     final Renderer renderer;

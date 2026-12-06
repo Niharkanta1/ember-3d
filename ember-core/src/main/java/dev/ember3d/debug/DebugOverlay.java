@@ -1,9 +1,14 @@
 package dev.ember3d.debug;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.math.collision.BoundingBox;
+import com.badlogic.gdx.math.collision.Ray;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.FloatArray;
+import dev.ember3d.core.Log;
 import dev.ember3d.core.PublicApi;
 
 /**
@@ -11,8 +16,12 @@ import dev.ember3d.core.PublicApi;
  * Available as {@code context.debug()}; always present, and its methods do nothing while the overlay is hidden or
  * unavailable, so game code never checks first. Toggle with F3 in dev builds.
  *
+ * <p>Shapes (F3-020) are in world space (metres, Y up), live one frame and are drawn after the post effects, on top of
+ * everything. The ground shapes ({@code line(x1, z1, x2, z2)}, {@code rect}, {@code circle}) lie on the plane y = 0.
+ *
  * <pre>{@code
- * context.debug().rect(collider.x, collider.y, collider.width, collider.height, Color.GREEN);
+ * context.debug().rect(collider.x, collider.z, collider.width, collider.depth, Color.GREEN);
+ * context.debug().box(bounds, Color.YELLOW);
  * }</pre>
  */
 @PublicApi
@@ -21,14 +30,22 @@ public final class DebugOverlay {
     private static final Color PANEL_BACKGROUND = new Color(0f, 0f, 0f, 0.6f);
     private static final Color TEXT = new Color(Color.WHITE);
     private static final float PADDING = 6f;
-    private static final int LINE = 0;
-    private static final int RECT = 1;
-    private static final int CIRCLE = 2;
+    /** Most line segments kept per frame (F3-020); more are dropped with one warning. */
+    public static final int MAX_SEGMENTS = 20_000;
+    /** Segments per circle. */
+    static final int CIRCLE_SEGMENTS = 24;
+    private static final Color AXIS_X = new Color(1f, 0.25f, 0.25f, 1f);
+    private static final Color AXIS_Y = new Color(0.3f, 1f, 0.3f, 1f);
+    private static final Color AXIS_Z = new Color(0.35f, 0.55f, 1f, 1f);
 
     private final boolean available;
     private boolean visible;
-    private final FloatArray shapeData = new FloatArray(false, 64);
-    private final Array<Color> shapeColors = new Array<>(false, 16);
+    /** Six floats per segment: from x, y, z, to x, y, z. */
+    private final FloatArray shapeData = new FloatArray(false, 6 * 64);
+    private final Array<Color> shapeColors = new Array<>(false, 64);
+    private boolean warnedFull;
+    private final Vector3[] corners = {new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3(),
+            new Vector3(), new Vector3(), new Vector3()};
     private final Matrix4 screen = new Matrix4();
     private final StringBuilder text = new StringBuilder(64);
 
@@ -88,25 +105,97 @@ public final class DebugOverlay {
         setVisible(!visible);
     }
 
-    /** Outlines a rectangle in world units for this frame. */
-    public void rect(float x, float y, float width, float height, Color color) {
+    /** Outlines a rectangle on the ground (y = 0) for this frame: X from x, Z from z. */
+    public void rect(float x, float z, float width, float depth, Color color) {
         if (visible) {
-            addShape(RECT, x, y, width, height, color);
+            segment(x, 0f, z, x + width, 0f, z, color);
+            segment(x + width, 0f, z, x + width, 0f, z + depth, color);
+            segment(x + width, 0f, z + depth, x, 0f, z + depth, color);
+            segment(x, 0f, z + depth, x, 0f, z, color);
         }
     }
 
-    /** Draws a line in world units for this frame. */
-    public void line(float x1, float y1, float x2, float y2, Color color) {
+    /** Draws a line on the ground (y = 0) for this frame. */
+    public void line(float x1, float z1, float x2, float z2, Color color) {
         if (visible) {
-            addShape(LINE, x1, y1, x2, y2, color);
+            segment(x1, 0f, z1, x2, 0f, z2, color);
         }
     }
 
-    /** Outlines a circle in world units for this frame. */
-    public void circle(float x, float y, float radius, Color color) {
+    /** Outlines a circle on the ground (y = 0) for this frame. */
+    public void circle(float x, float z, float radius, Color color) {
         if (visible) {
-            addShape(CIRCLE, x, y, radius, 0f, color);
+            ring(x, 0f, z, radius, 0, color);
         }
+    }
+
+    /** Draws a line in the world for this frame. */
+    public void line(float x1, float y1, float z1, float x2, float y2, float z2, Color color) {
+        if (visible) {
+            segment(x1, y1, z1, x2, y2, z2, color);
+        }
+    }
+
+    /** Outlines an axis-aligned box in the world for this frame (12 edges). */
+    public void box(BoundingBox box, Color color) {
+        if (visible) {
+            for (int i = 0; i < 8; i++) {
+                corner(box, i, corners[i]);
+            }
+            edges(color);
+        }
+    }
+
+    /** Outlines a box given in its own space, placed by {@code transform} (an oriented box), for this frame. */
+    public void box(BoundingBox local, Matrix4 transform, Color color) {
+        if (visible) {
+            for (int i = 0; i < 8; i++) {
+                corner(local, i, corners[i]).mul(transform);
+            }
+            edges(color);
+        }
+    }
+
+    /** Outlines a sphere for this frame: three circles, around the X, Y and Z axes. */
+    public void sphere(float x, float y, float z, float radius, Color color) {
+        if (visible) {
+            ring(x, y, z, radius, 0, color);
+            ring(x, y, z, radius, 1, color);
+            ring(x, y, z, radius, 2, color);
+        }
+    }
+
+    /** Draws the world axes at a point for this frame: X red, Y green, Z blue, {@code size} metres long. */
+    public void axes(float x, float y, float z, float size) {
+        if (visible) {
+            segment(x, y, z, x + size, y, z, AXIS_X);
+            segment(x, y, z, x, y + size, z, AXIS_Y);
+            segment(x, y, z, x, y, z + size, AXIS_Z);
+        }
+    }
+
+    /** Draws {@code length} metres of a ray from its origin for this frame. */
+    public void ray(Ray ray, float length, Color color) {
+        if (visible) {
+            Vector3 o = ray.origin;
+            Vector3 d = ray.direction;
+            segment(o.x, o.y, o.z, o.x + d.x * length, o.y + d.y * length, o.z + d.z * length, color);
+        }
+    }
+
+    /** Marks a point for this frame with three short lines along the axes, {@code size} metres across. */
+    public void cross(float x, float y, float z, float size, Color color) {
+        if (visible) {
+            float h = size * 0.5f;
+            segment(x - h, y, z, x + h, y, z, color);
+            segment(x, y - h, z, x, y + h, z, color);
+            segment(x, y, z - h, x, y, z + h, color);
+        }
+    }
+
+    /** Line segments recorded for this frame (tests, dev tools). */
+    public int segmentCount() {
+        return shapeColors.size;
     }
 
     /**
@@ -170,13 +259,8 @@ public final class DebugOverlay {
         canvas.beginLines(worldProjection);
         float[] d = shapeData.items;
         for (int i = 0; i < shapeColors.size; i++) {
-            int o = i * 5;
-            Color color = shapeColors.get(i);
-            switch ((int) d[o]) {
-                case LINE -> canvas.line(d[o + 1], d[o + 2], d[o + 3], d[o + 4], color);
-                case RECT -> canvas.rect(d[o + 1], d[o + 2], d[o + 3], d[o + 4], color);
-                default -> canvas.circle(d[o + 1], d[o + 2], d[o + 3], color);
-            }
+            int o = i * 6;
+            canvas.line(d[o], d[o + 1], d[o + 2], d[o + 3], d[o + 4], d[o + 5], shapeColors.get(i));
         }
         canvas.endLines();
         shapeData.clear();
@@ -260,10 +344,55 @@ public final class DebugOverlay {
         text.append(fraction);
     }
 
-    private void addShape(int kind, float a, float b, float c, float d, Color color) {
-        shapeData.add(kind, a, b, c);
-        shapeData.add(d);
+    private void segment(float x1, float y1, float z1, float x2, float y2, float z2, Color color) {
+        if (shapeColors.size >= MAX_SEGMENTS) {
+            if (!warnedFull) {
+                warnedFull = true;
+                Log.get("debug").warn("More than " + MAX_SEGMENTS + " debug line segments in one frame; the rest are "
+                        + "dropped (F3-020)");
+            }
+            return;
+        }
+        shapeData.add(x1, y1, z1);
+        shapeData.add(x2, y2, z2);
         shapeColors.add(color);
+    }
+
+    /** A circle of radius r around (x, y, z); axis 0: in the XZ plane, 1: in the YZ plane, 2: in the XY plane. */
+    private void ring(float x, float y, float z, float r, int axis, Color color) {
+        float pa = r;
+        float pb = 0f;
+        for (int i = 1; i <= CIRCLE_SEGMENTS; i++) {
+            float angle = MathUtils.PI2 * i / CIRCLE_SEGMENTS;
+            float a = r * MathUtils.cos(angle);
+            float b = r * MathUtils.sin(angle);
+            switch (axis) {
+                case 0 -> segment(x + pa, y, z + pb, x + a, y, z + b, color);
+                case 1 -> segment(x, y + pa, z + pb, x, y + a, z + b, color);
+                default -> segment(x + pa, y + pb, z, x + a, y + b, z, color);
+            }
+            pa = a;
+            pb = b;
+        }
+    }
+
+    /** Corner i of a box: bit 0 picks max X, bit 1 max Y, bit 2 max Z. */
+    private static Vector3 corner(BoundingBox box, int i, Vector3 out) {
+        return out.set((i & 1) == 0 ? box.min.x : box.max.x, (i & 2) == 0 ? box.min.y : box.max.y,
+                (i & 4) == 0 ? box.min.z : box.max.z);
+    }
+
+    /** The 12 edges between the corners: pairs that differ in one bit. */
+    private void edges(Color color) {
+        for (int i = 0; i < 8; i++) {
+            for (int bit = 1; bit < 8; bit <<= 1) {
+                if ((i & bit) == 0) {
+                    Vector3 a = corners[i];
+                    Vector3 b = corners[i | bit];
+                    segment(a.x, a.y, a.z, b.x, b.y, b.z, color);
+                }
+            }
+        }
     }
 
     private void resetMetrics() {

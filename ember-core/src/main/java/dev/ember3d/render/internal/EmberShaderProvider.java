@@ -125,6 +125,17 @@ final class EmberShaderProvider extends PBRShaderProvider {
         return compiled;
     }
 
+    /** Compiled variants alive now of the material shader with this ID (F3-020). */
+    int variantCount(String shaderId) {
+        int n = 0;
+        for (int i = 0; i < shaders.size; i++) {
+            if (shaders.get(i) instanceof EmberShader s && s.key.id.equals(shaderId)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
     /** Compiled variants alive now. */
     int variantCount() {
         return shaders.size;

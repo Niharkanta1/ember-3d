@@ -30,7 +30,7 @@ flowchart TD
 | `ember-core` | Platform | Yes | Engine packages (below). libGDX core and gdx-gltf only; Android-safe | exists (carried-over packages) |
 | `ember-desktop` | Platform | Desktop | LWJGL3 launcher (GL 3.3 core profile for the semirealistic tier), packaging | in place (I3-050) |
 | `ember-android` | Platform | Android | Android launcher (OpenGL ES 3.0), lifecycle, context loss, R8 rules | in place (I3-050) |
-| `ember-devtools` | Optional, dev | No | ImGui panels: entities, inspector, time, frame, assets, render views; grows into the in-game editor | in place (I3-060); 3D panels with their phases, editor Phase 11 |
+| `ember-devtools` | Optional, dev | No | ImGui panels: entities, inspector, time, frame, assets, render views; grows into the in-game editor | in place (I3-060); Camera, Lighting and Shaders panels and Ctrl + click picking since I3-200 (F3-020); more 3D panels with their phases, editor Phase 11 |
 | `kit-gameplay` | Kit | No | Feature packages (below), usable in any combination | in place (`kit.common`, I3-080); more packages per phase |
 | `ember-bullet` | Optional | No | Rigid bodies, triggers, character and vehicle physics through gdx-bullet; no Bullet types in its API | planned (Phase 5, ADR3-005) |
 | `ember-nav` | Optional | No | Navigation meshes, path queries and crowds through recast4j | planned (Phase 6, ADR3-008) |
@@ -53,10 +53,10 @@ Base package `dev.ember3d`; short form `ember.core` and so on.
 | `ember.ui` | Scene2D UI, skins, HUD, menus, rebinding UI | carried over |
 | `ember.save` | Slots, settings, world flags, migrations | carried over |
 | `ember.i18n` | String tables, language switching | carried over |
-| `ember.debug` | Debug overlay (F3); 3D debug drawing added in Phase 1 | carried over |
+| `ember.debug` | Debug overlay (F3); 3D debug drawing added in Phase 1 | carried over; 3D lines, boxes, spheres, axes and rays since I3-200 (F3-020) |
 | `ember.data` | Component registry, prefabs, Vector3/Quaternion field kinds, keep rules, component schema | ported (I3-030, done) |
 | `ember.app` | Composition root: `EmberGame`, `EngineContext`, `EngineConfig`, scenes, engine settings | ported (I3-040, done) |
-| `ember.render` | The shader and material system (ADR3-011): shader assets, GLSL chunks, materials, frame graph, post effects, effects library; models and scenes (gdx-gltf), shading models (PBR and `TOON`, ADR3-010), outlines, lights, shadows, decals, instancing, environment (sky, IBL, fog), LOD, culling, render passes, post-processing | minimal `Renderer` (camera, clear, screen, tier) since I3-040; `Model` and the world pass since I3-100 (F3-010); the rest planned (Phase 1, 10) |
+| `ember.render` | The shader and material system (ADR3-011): shader assets, GLSL chunks, materials, frame graph, post effects, effects library; models and scenes (gdx-gltf), shading models (PBR and `TOON`, ADR3-010), outlines, lights, shadows, decals, instancing, environment (sky, IBL, fog), LOD, culling, render passes, post-processing | minimal `Renderer` (camera, clear, screen, tier) since I3-040; `Model` and the world pass since I3-100 (F3-010); picking with rays since I3-200 (F3-020); the rest planned (Phase 1, 10) |
 | `ember.camera` | Camera rigs: top-down, orbit, follow, first person, side view, RTS; shake; collision through a probe interface | top-down, orbit and shake since I3-190 (F3-019); the other rigs and the probe planned (Phase 1 onwards) |
 | `ember.collision` | Planar collision on the XZ plane: shapes with height ranges, spatial grid, layers, triggers, kinematic movement, casts (ADR3-005) | planned (Phase 2) |
 | `ember.navgrid` | Walkability grids, A\* paths, flow fields (ADR3-008) | planned (Phase 2) |

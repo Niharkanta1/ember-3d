@@ -145,4 +145,11 @@ class ShadersDemoTest {
         assertThat(PostShowcase.PRESETS[1][1]).as("preset 2 turns pixelate on").isTrue();
         assertThat(new PostShowcase().pixelSnap()).as("no chain yet: no snap").isZero();
     }
+
+    @Test
+    void thePickKeyIsBound() throws Exception {
+        JsonValue actions = new JsonReader().parse(Files.readString(Path.of("assets/input.json")))
+                .get("contexts").get("gameplay").get("actions");
+        assertThat(actions.get("pick_mode").asStringArray()).containsExactly("P");
+    }
 }

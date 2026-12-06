@@ -39,4 +39,11 @@ public interface Materials {
      * without it.
      */
     void warmUp(World world);
+
+    /**
+     * One line per shader drawn so far (F3-020, dev tools): its ID and compiled variants, the shader drawn instead
+     * when the quality tier needs a fallback, and the first line of a problem; then the post effects. Sorted by ID.
+     * Returns {@code out}.
+     */
+    java.util.List<String> shaderReport(java.util.List<String> out);
 }

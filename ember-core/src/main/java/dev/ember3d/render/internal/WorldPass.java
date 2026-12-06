@@ -807,6 +807,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         config.numSpotLights = slots.spot;
         sorter = new Sorter();
         shaders = new EmberShaderProvider(config, library, frame);
+        library.setVariantCounter(shaders::variantCount);
         scenes = new SceneManager(shaders, PBRShaderProvider.createDefaultDepth(config.numBones), sorter);
         scenes.setCamera(camera);
     }

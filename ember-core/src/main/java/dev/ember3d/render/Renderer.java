@@ -66,4 +66,13 @@ public interface Renderer {
 
     /** Draw calls of the world pass in the last frame, not counting the UI and overlays; 0 in Phase 0. */
     int renderCallsLastFrame();
+
+    /**
+     * Picking with rays (F3-020): which entity with a {@link Model} a ray (for example {@code input.pointerRay(ray)})
+     * hits, and the world boxes of models.
+     */
+    Picking picking();
+
+    /** Compiled shader variants alive now (F3-020, dev tools); 0 before the first world is drawn. */
+    int shaderVariants();
 }

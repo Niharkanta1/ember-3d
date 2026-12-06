@@ -42,6 +42,17 @@ class MaterialTest {
     }
 
     @Test
+    void parametersAreListedInDeclarationOrderWithTheirTypes() {
+        Material toon = materials.create("ember.toon");
+
+        assertThat(toon.paramCount()).isEqualTo(8);
+        assertThat(toon.paramName(0)).isEqualTo("bands");
+        assertThat(toon.paramType(0)).isEqualTo("float");
+        assertThat(toon.paramName(5)).isEqualTo("rimColor");
+        assertThat(toon.paramType(5)).isEqualTo("color");
+    }
+
+    @Test
     void misuseExplainsItself() {
         Material toon = materials.create("ember.toon");
 

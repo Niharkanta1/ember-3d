@@ -56,6 +56,8 @@ public final class MaterialLibrary implements Materials {
     private String defaultShader = "ember.pbr";
     private Assets assets;
     private WarmUp warmUp;
+    /** Compiled variants per shader ID, from the world pass's shader provider (F3-020); null before one exists. */
+    private java.util.function.ToIntFunction<String> variants;
     private int generation = Integer.MIN_VALUE;
     private int stamp;
     private final Map<String, ShaderFile> builtIns = new java.util.HashMap<>();
@@ -94,6 +96,61 @@ public final class MaterialLibrary implements Materials {
 
     public String defaultShader() {
         return defaultShader;
+    }
+
+    void setVariantCounter(java.util.function.ToIntFunction<String> variants) {
+        this.variants = variants;
+    }
+
+    @Override
+    public List<String> shaderReport(List<String> out) {
+        Objects.requireNonNull(out, "out");
+        sync();
+        List<String> ids = new ArrayList<>();
+        for (String id : entries.keys()) {
+            ids.add(id);
+        }
+        java.util.Collections.sort(ids);
+        for (String id : ids) {
+            ShaderEntry e = entries.get(id);
+            StringBuilder b = new StringBuilder(id);
+            int n = variants == null ? 0 : variants.applyAsInt(id);
+            b.append("  ").append(n).append(n == 1 ? " variant" : " variants");
+            if (!e.file.id().equals(id)) {
+                b.append("  (drawn with '").append(e.file.id()).append("' for this tier)");
+            }
+            if (e.problem != null) {
+                b.append("  PROBLEM: ").append(firstLine(e.problem));
+            }
+            out.add(b.toString());
+        }
+        ids.clear();
+        for (String id : postEntries.keys()) {
+            ids.add(id);
+        }
+        java.util.Collections.sort(ids);
+        for (String id : ids) {
+            ShaderEntry e = postEntries.get(id);
+            StringBuilder b = new StringBuilder(id).append("  post effect");
+            if (e == null) {
+                b.append("  (skipped: no post shader for this tier)");
+            } else {
+                if (!e.file.id().equals(id)) {
+                    b.append("  (drawn with '").append(e.file.id()).append("' for this tier)");
+                }
+                if (e.problem != null) {
+                    b.append("  PROBLEM: ").append(firstLine(e.problem));
+                }
+            }
+            out.add(b.toString());
+        }
+        return out;
+    }
+
+    /** The text up to its first line break (String.lines needs Android API 33). */
+    private static String firstLine(String text) {
+        int end = text.indexOf('\n');
+        return end < 0 ? text : text.substring(0, end);
     }
 
     void setWarmUp(WarmUp warmUp) {

@@ -2,6 +2,9 @@ package dev.ember3d.demo.shaders;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.collision.BoundingBox;
+import com.badlogic.gdx.math.collision.Ray;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
@@ -16,9 +19,11 @@ import dev.ember3d.camera.TopDownCameraSystem;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.Lighting;
+import dev.ember3d.ecs.World;
 import dev.ember3d.render.MaterialParams;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.Outline;
+import dev.ember3d.render.PickHit;
 import dev.ember3d.render.PointLight;
 import dev.ember3d.render.SpotLight;
 
@@ -93,6 +98,13 @@ final class ModelScene extends Scene {
     private TopDownCamera topDown;
     private CameraShake shake;
     private Transform walker;
+    // pick mode (F3-020): the model under the pointer, boxed by the debug overlay
+    private boolean picking;
+    private int picked = World.NONE;
+    private final Ray ray = new Ray();
+    private final PickHit hit = new PickHit();
+    private final BoundingBox pickedBox = new BoundingBox();
+    private final Matrix4 pickedMatrix = new Matrix4();
     private float time;
     private float nextHit;
     private int hitIndex;
@@ -287,7 +299,8 @@ final class ModelScene extends Scene {
             topDown.enabled = !topDown.enabled;
             orbit.enabled = !topDown.enabled;
         }
-        if (post.captionChanged() || cameraSwitched) {
+        boolean pickChanged = updatePicking();
+        if (post.captionChanged() || cameraSwitched || pickChanged) {
             caption.setText(captionText());
         }
         if (context().input().justPressed("shake")) {
@@ -321,9 +334,56 @@ final class ModelScene extends Scene {
         }
     }
 
-    /** The post preset's caption plus the camera mode. */
+    /** The post preset's caption plus the camera mode, and the picked model in pick mode. */
     private String captionText() {
-        return post.caption() + "  |  " + cameraLabel() + " (C)";
+        String text = post.caption() + "  |  " + cameraLabel() + " (C)";
+        return picking ? text + "  |  picked: " + pickedLabel() + " (P)" : text;
+    }
+
+    /**
+     * Pick mode (F3-020), toggled with P: the model under the mouse, or under the last touch on a phone, is picked
+     * every frame; the debug overlay (turned on with it) draws its oriented box and a cross where the ray meets it.
+     * True when the caption must change.
+     */
+    boolean updatePicking() {
+        boolean changed = false;
+        if (context().input().justPressed("pick_mode")) {
+            picking = !picking;
+            picked = World.NONE;
+            if (picking) {
+                context().debug().setVisible(true);
+            }
+            changed = true;
+        }
+        if (!picking) {
+            return changed;
+        }
+        int now = context().renderer().picking().pick(world(), context().input().pointerRay(ray), hit) ? hit.entity
+                : World.NONE;
+        if (now != picked) {
+            picked = now;
+            changed = true;
+        }
+        if (picked != World.NONE && context().renderer().picking().localBounds(world(), picked, pickedBox,
+                pickedMatrix)) {
+            context().debug().box(pickedBox, pickedMatrix, Color.YELLOW);
+            context().debug().cross(hit.point.x, hit.point.y, hit.point.z, 0.4f, Color.RED);
+        }
+        return changed;
+    }
+
+    /** The picked entity's name, or its model asset, or "nothing". */
+    String pickedLabel() {
+        if (picked == World.NONE) {
+            return "nothing";
+        }
+        String name = world().name(picked);
+        return name != null ? name : world().get(picked, Model.class).asset;
+    }
+
+    /** Whether pick mode is on (tests). */
+    boolean picking() {
+        return picking;
     }
 
     /** Walks the pawn round its loop, facing where it goes; no interpolation, as it moves once per frame. */

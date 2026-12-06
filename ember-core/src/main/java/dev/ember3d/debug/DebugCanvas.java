@@ -11,14 +11,11 @@ import dev.ember3d.core.PublicApi;
 @PublicApi
 public interface DebugCanvas {
 
-    /** Starts outline drawing with this projection (world camera for shapes, screen for the panel). */
+    /** Starts line drawing with this projection (the world camera's combined matrix). */
     void beginLines(Matrix4 projection);
 
-    void line(float x1, float y1, float x2, float y2, Color color);
-
-    void rect(float x, float y, float width, float height, Color color);
-
-    void circle(float x, float y, float radius, Color color);
+    /** One line segment in world space (F3-020). */
+    void line(float x1, float y1, float z1, float x2, float y2, float z2, Color color);
 
     void endLines();
 

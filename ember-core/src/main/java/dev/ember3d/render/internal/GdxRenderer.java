@@ -13,6 +13,7 @@ import dev.ember3d.core.Log;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Lighting;
 import dev.ember3d.render.Materials;
+import dev.ember3d.render.Picking;
 import dev.ember3d.render.PostEffects;
 import dev.ember3d.render.QualityTier;
 import dev.ember3d.render.Renderer;
@@ -46,6 +47,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private final Runnable rebindScene;
     private WorldPass worldPass;
     private final DecalPool decals = new DecalPool();
+    private final ModelPicker picker = new ModelPicker();
     private int screenWidth = 1;
     private int screenHeight = 1;
     private int insetLeft;
@@ -159,6 +161,17 @@ public final class GdxRenderer implements Renderer, Disposable {
         materials.setDevMode(devMode);
         materials.setDefaultShader(defaultShader);
         materials.bind(assets);
+        picker.bind(assets);
+    }
+
+    @Override
+    public Picking picking() {
+        return picker;
+    }
+
+    @Override
+    public int shaderVariants() {
+        return worldPass == null ? 0 : worldPass.shaderVariants();
     }
 
     @Override
