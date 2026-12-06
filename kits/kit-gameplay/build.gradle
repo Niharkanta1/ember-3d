@@ -7,4 +7,6 @@ description = 'Ember3D gameplay kit: feature packages dev.ember3d.kit.* (ADR3-00
 dependencies {
     api project(':ember-core')
     testImplementation testFixtures(project(':ember-core'))
+    // pointer rays in the character control tests update a camera (F3-028), which needs libGDX's natives
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
 }

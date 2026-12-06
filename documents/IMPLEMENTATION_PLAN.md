@@ -119,7 +119,8 @@ the first game's own rules wait for its module in Phase 4. Art: the developer's 
   events) through gdx-gltf; the 48-bone cap; warm-up of skinned variants.
 - **I3-330 Twin-stick controls** (F3-027) — done 2026-12-06: keyboard and mouse (aim on the ground plane), gamepad,
   two touch sticks; `ember.input.TwinStick`, with aim snapping for sticks.
-- **I3-340 `kit.character`** (F3-028): top-down twin-stick movement and dodge on planar collision.
+- **I3-340 `kit.character`** (F3-028) — done 2026-12-06: top-down twin-stick movement and dodge on planar collision;
+  `CharacterMotor`, `TwinStickControl`, knockback from `Damaged`.
 - **I3-350 `kit.combat`** (F3-029): weapons, pooled instanced projectiles, fire patterns, hit and hurt shapes,
   damage, knockback, impact decals; `kit.common`'s health and hit flash on planar colliders.
 - **I3-360 `kit.ai`** (F3-030): perception (sight on the plane), small state machines, swarm movement on flow fields.

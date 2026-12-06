@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-06)
+- 832 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-340):
+  `kit-gameplay` 32 (F3-028 added `CharacterSystemTest` 5, `TwinStickControlTest` 3, `CharacterAllocationTest` 1
+  and `CharacterKitTest` 1; the kit's tests now load libGDX's desktop natives for camera maths), the other modules
+  as below.
 - 822 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-330):
   `ember-core` 697 (F3-027 added `TwinStickTest`, 9, and `TwinStickAllocationTest`, 1), the other modules as below.
 - 812 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-320):

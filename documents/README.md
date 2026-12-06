@@ -96,7 +96,10 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
 - **Done:** I3-330 (twin-stick controls, F3-027), 2026-12-06: `TwinStick` turns the move and aim axes into world
   directions under the camera's yaw, aims with whichever device was used last (mouse on the ground, pad stick, touch
   aim stick) and snaps stick aim towards targets. Spike S3-07 is playable on desktop and the phone.
-- **Next:** I3-340 (`kit.character`, F3-028). Waiting on the developer: the review of the Phase 1 chapter (the
+- **Done:** I3-340 (`kit.character`, F3-028), 2026-12-06: `CharacterMotor` walks, turns, dodges (with
+  invulnerability) and takes knockback through planar collision; `TwinStickControl` steers it from `TwinStick` with
+  aim snapping towards other teams.
+- **Next:** I3-350 (`kit.combat`, F3-029). Waiting on the developer: the review of the Phase 1 chapter (the
   Phase 1 gate) and GD3-001's two open decisions.
 
 ## Numbering

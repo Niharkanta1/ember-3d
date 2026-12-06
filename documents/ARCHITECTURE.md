@@ -31,7 +31,7 @@ flowchart TD
 | `ember-desktop` | Platform | Desktop | LWJGL3 launcher (GL 3.3 core profile for the semirealistic tier), packaging | in place (I3-050) |
 | `ember-android` | Platform | Android | Android launcher (OpenGL ES 3.0), lifecycle, context loss, R8 rules | in place (I3-050) |
 | `ember-devtools` | Optional, dev | No | ImGui panels: entities, inspector, time, frame, assets, render views; grows into the in-game editor | in place (I3-060); Camera, Lighting and Shaders panels and Ctrl + click picking since I3-200 (F3-020); more 3D panels with their phases, editor Phase 11 |
-| `kit-gameplay` | Kit | No | Feature packages (below), usable in any combination | in place (`kit.common`, I3-080); more packages per phase |
+| `kit-gameplay` | Kit | No | Feature packages (below), usable in any combination | in place (`kit.common`, I3-080; `kit.character`, I3-340); more packages per phase |
 | `ember-bullet` | Optional | No | Rigid bodies, triggers, character and vehicle physics through gdx-bullet; no Bullet types in its API | planned (Phase 5, ADR3-005) |
 | `ember-nav` | Optional | No | Navigation meshes, path queries and crowds through recast4j | planned (Phase 6, ADR3-008) |
 | `kit-bullet` | Bridge | No | `kit.character` and `kit.vehicle` on `ember-bullet` | planned (Phase 5) |
