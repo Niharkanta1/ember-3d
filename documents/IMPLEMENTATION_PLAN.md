@@ -92,7 +92,8 @@ later rendering task draws through it.
 - **I3-220 demo-viewer** (F3-022): the Phase 1 exit demo — done 2026-12-06 (desktop, API 23 emulator, phone): a
   glTF room loaded with `LevelLoader`, the toon look with outlines, the sun's shadow, scorch decals on click or tap,
   and the top-down camera following a pawn; budgets measured (emulator 0.8 ms over its recorded target).
-- **G3-1 Guide chapter** `01-rendering-and-cameras.md`, with a section on writing shaders.
+- **G3-1 Guide chapter** `01-rendering-and-cameras.md`, with a section on writing shaders — written 2026-12-06,
+  waiting for the developer's review (the Phase 1 gate closes when it is approved).
 
 ## Phase 2 onwards
 Tasks are listed when the phase starts, after its spike, as Ember2D did. The scope of each phase is in `ROADMAP.md`.

@@ -5,3 +5,4 @@ One chapter per phase gate, written from the delivered code and demos and approv
 | Chapter | Phase | Status |
 |---|---|---|
 | [`00-getting-started.md`](00-getting-started.md) | 0 | Approved (G3-0, 2026-12-03) |
+| [`01-rendering-and-cameras.md`](01-rendering-and-cameras.md) | 1 | Written, for review (G3-1, 2026-12-06) |

@@ -79,7 +79,8 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   lights become entities. `demo-empty` loads a test room. Checked on desktop and the phone.
 - **Done:** I3-220 (demo-viewer, F3-022), 2026-12-06: the Phase 1 exit demo, a glTF room with the cartoon look,
   outlines, a shadow, decals and the top-down camera. Desktop 5.5 ms, API 23 emulator 17.5 ms, phone 60 fps.
-- **Next:** G3-1, the guide chapter `guide/01-rendering-and-cameras.md`, then the developer's review of Phase 1.
+- **Written:** G3-1, the guide chapter `guide/01-rendering-and-cameras.md`, 2026-12-06, for the developer's review.
+- **Next:** the developer's review of the Phase 1 chapter (the Phase 1 gate), then Phase 2.
 
 ## Numbering
 Ember3D's IDs carry a 3: `ADR3-xxx`, `F3-xxx` (specs), `GD3-xxx` (game design specs), `I3-xxx` (tasks), `S3-xx`
