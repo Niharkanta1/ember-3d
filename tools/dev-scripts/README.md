@@ -1,0 +1,16 @@
+# Development scripts
+
+Scripts for measuring demos and spikes on desktop, the API 23 emulator and a phone, and for reading screenshots
+cheaply. Used during development and by coding agents; not part of any build or game. The user-facing launch
+scripts are `run-desktop.bat`, `run-emulator.bat` and `run-phone.bat` at the repository root (F3-034).
+
+| Script | What it does |
+|---|---|
+| `run-desktop.sh` | Runs a desktop module's dev build, waits for its window, screenshots it and closes it |
+| `run-android.sh` | Installs a debug APK on the phone (`$ANDROID_SERIAL` or a serial) or a fresh `ember-api23` emulator, starts it, screenshots it |
+| `capture-window.ps1` | Screenshots a window by title (works behind other windows) and closes it unless `-KeepOpen` |
+| `crop.ps1` | Cuts rectangles from a screenshot into one small image (for example the debug overlay and the caption's last lines) |
+
+Run the `.sh` scripts from Git Bash. The Android SDK comes from `ANDROID_HOME` or `local.properties`. Phones show
+no app lines in logcat, so results are read from the on-screen caption: crop it first, for example
+`powershell -File tools/dev-scripts/crop.ps1 -In shot.png -Out numbers.png -Regions "0,0,1200,230;0,-150,2300,150"`.

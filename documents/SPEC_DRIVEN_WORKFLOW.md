@@ -14,11 +14,16 @@
 
 ## Spec status
 Each spec carries a status line:
+- **Outline** — written for every task when its phase starts: goal, proposed scope, what it owns and uses from the
+  phase's other tasks, open questions. Outlines give the whole phase's picture; no code is written from them.
 - **Draft** — scope and requirements agreed; must be expanded to template depth before implementation (step 4).
 - **Ready** — template depth, API sketch approved; implementation may start.
 - **Implemented** — matches code; changes need a change proposal.
 
-Specs for the current phase are expanded just in time, not all up front.
+Outlines first, details just in time (the developer, 2026-12-14): when a phase starts, every task of the phase gets
+an outline spec, reviewed together so the tasks' shared data and boundaries are settled early. Each outline is then
+expanded to template depth when its task starts (step 4), with what earlier tasks taught, and approved before code.
+An outline may be edited at any time while its task has not started; the change is noted in its status line.
 
 ## Task types
 - **Feature task (I3-xxx):** follows the workflow above.

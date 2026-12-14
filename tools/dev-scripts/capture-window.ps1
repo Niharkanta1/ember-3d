@@ -1,0 +1,26 @@
+# Saves a PNG of the first window whose title contains -Title (PrintWindow, so it works behind other windows),
+# then closes that window unless -KeepOpen. Used for desktop screenshots of demos and spikes.
+param([Parameter(Mandatory)][string]$Title, [Parameter(Mandatory)][string]$Out, [switch]$KeepOpen)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.Drawing
+$Out = [System.IO.Path]::GetFullPath((Join-Path (Get-Location) $Out))
+Add-Type @"
+using System; using System.Runtime.InteropServices;
+public class EmberWin {
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
+  public struct RECT { public int L, T, R, B; }
+}
+"@
+$p = Get-Process | Where-Object { $_.MainWindowTitle -like "*$Title*" } | Select-Object -First 1
+if (-not $p) { Write-Error "No window titled *$Title*"; exit 1 }
+$r = New-Object EmberWin+RECT
+[EmberWin]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null
+$bmp = New-Object System.Drawing.Bitmap ($r.R - $r.L), ($r.B - $r.T)
+$g = [System.Drawing.Graphics]::FromImage($bmp)
+$dc = $g.GetHdc()
+[EmberWin]::PrintWindow($p.MainWindowHandle, $dc, 2) | Out-Null
+$g.ReleaseHdc($dc)
+$bmp.Save($Out)
+"saved $Out"
+if (-not $KeepOpen) { Stop-Process -Id $p.Id; "closed" }

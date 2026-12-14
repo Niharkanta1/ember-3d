@@ -26,7 +26,8 @@ ember-3d/
 │                                #          bridges kit-bullet (Phase 5) and kit-nav (Phase 6)
 ├── games/                       # real games, created by `gradlew newGame` (I3-095); each has core/desktop/android
 ├── demos/                       # feature demos per phase (ROADMAP.md); core/desktop/android; demo-empty since I3-090; spike-s3-01 (S3-01); demo-shaders since I3-100; demo-viewer since I3-220; demo-arena since I3-390
-├── tools/                       # android-api-check, asset-tools (I3-070), new-game (I3-095); planned:
+├── tools/                       # android-api-check, asset-tools (I3-070), new-game (I3-095), dev-scripts (device
+│                                #          runs and screenshots for development); planned:
 │                                #          blender-addon (Phase 3)
 ├── assets-src/                  # source art and generators (Blender files, scripts)
 └── documents/                   # the source of truth

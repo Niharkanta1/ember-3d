@@ -4,7 +4,14 @@ Ember3D is a 3D game framework on libGDX and gdx-gltf (Java), desktop and Androi
 This file only points into the docs; it does not replace them.
 
 ## Source of truth
-`documents/` is the source of truth. Read, in this order, before working on a task:
+`documents/` is the source of truth; decisions, measurements and deviations are written there, not left in the chat.
+
+**At the start of a session or task, read only:** the status section of `documents/README.md`, the current phase's
+"At a glance" table in `documents/IMPLEMENTATION_PLAN.md`, and the spec of the current task. Open the documents below
+when the task touches them (for example `ARCHITECTURE.md` before adding a package, `TEST_PLAN.md` before planning
+tests). Search with grep and read the parts needed rather than whole files.
+
+The documents, in reading order when a full read is needed:
 1. `documents/README.md`
 2. `documents/VISION.md`
 3. `documents/ARCHITECTURE.md`
@@ -19,6 +26,13 @@ This file only points into the docs; it does not replace them.
 Paths inside the documents are relative to `documents/`; code paths are relative to the repository root
 (see `documents/PROJECT_STRUCTURE.md`). `documents/TRANSFER.md` says what came from Ember2D; numbers without a 3
 (`F-0xx`, `I-xxx`, `ADR-0xx`) in carried-over code comments refer to Ember2D's documents.
+
+## Working cheaply
+- One task per session where practical: finish, record it in the spec's implementation notes, commit (when the
+  developer approves), and start the next task fresh from the documents.
+- Device runs and screenshots use `tools/dev-scripts/` (see its README); crop screenshots to the numbers before
+  reading them.
+- Run Gradle quietly (`-q`) and read test results from the XML reports, failures only.
 
 ## Workflow (strict — see `documents/SPEC_DRIVEN_WORKFLOW.md`)
 - One task ID (`I3-xxx`) at a time from `documents/IMPLEMENTATION_PLAN.md`.

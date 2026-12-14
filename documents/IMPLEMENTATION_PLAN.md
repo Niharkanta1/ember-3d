@@ -2,7 +2,8 @@
 
 > Status: approved (the developer, 2026-11-30). One task at a time, in
 > this order. Each task needs a spec at template depth and an approved plan before code (`SPEC_DRIVEN_WORKFLOW.md`).
-> Specs are written just in time, when their task starts.
+> Each phase's tasks get outline specs when the phase starts; each is expanded to full depth when its task starts
+> (`SPEC_DRIVEN_WORKFLOW.md`, "Spec status").
 
 ## Spikes
 | ID | Question | Time box | When |
@@ -140,6 +141,21 @@ Listed after spike S3-08 (`spikes/S3-08-GENERATION-PERSISTENCE.md`, run 2026-12-
 on every device; loading is the cost (57 ms a sector on the phone), and with no view culling a loaded sector is 534
 render calls. GD3-001's decisions (2026-12-14) apply: after a death the player returns to a safe room, cleared rooms
 stay cleared and new sectors open. Approved by the developer 2026-12-14; each task still gets its spec first.
+**At a glance** (2026-12-14; each spec's status line is the detail):
+
+| Task | Spec | Status | Needs |
+|---|---|---|---|
+| I3-400 Room modules | F3-035 | Done | — |
+| I3-405 View culling | F3-036 | Done | — |
+| I3-410 Blender add-on | F3-037 | Outline; next | I3-400 |
+| I3-420 Seeded generator | F3-038 | Outline | I3-400 |
+| I3-430 Sector streaming | F3-039 | Outline | I3-405, I3-420 |
+| I3-440 World persistence | F3-040 | Outline | I3-420, I3-430 |
+| I3-450 Rooms, doors, transitions | F3-041 | Outline | I3-430, I3-440 |
+| I3-460 Minimap | F3-042 | Outline | I3-420, I3-440 |
+| I3-470 demo-world | F3-043 | Outline | all above |
+| G3-3 Guide chapter 03 | — | Not started | I3-470 |
+
 - **S3-08 Generation and persistence** — run 2026-12-14 (desktop, API 23 emulator, phone): the same layout digest on
   all three; a 20-room sector generates in 0.02–0.9 ms and loads in 7–9 ms on the emulator and 57 ms on the phone; a
   save after 50 explored rooms is 1.3 KB.
