@@ -1,0 +1,51 @@
+plugins {
+    id 'base'
+}
+
+description = 'Blender add-on (F3-037): mark, check and export Ember levels and room modules. Python; runs in Blender.'
+
+// Opt-in: -Pblender=<path to blender.exe> or BLENDER in the environment. Without it the Blender tasks are skipped,
+// so machines without Blender still build; `check` does not depend on them.
+def blender = (findProperty('blender') ?: System.getenv('BLENDER')) as String
+def hasBlender = blender != null && !blender.isBlank()
+def exportDir = layout.buildDirectory.dir('export')
+def schemaFile = layout.buildDirectory.file('export-schema/ember-component-schema.json')
+
+// gradlew :tools:blender-addon:addonZip -> build/ember_tools-<version>.zip, installed with Blender's "Install from Disk"
+tasks.register('addonZip', Zip) {
+    group = 'ember3d'
+    description = 'Builds the installable Blender extension zip (F3-037).'
+    archiveBaseName = 'ember_tools'
+    archiveVersion = '0.1.0'
+    destinationDirectory = layout.buildDirectory
+    from('ember_tools') {
+        exclude '**/__pycache__/**'   // blender_manifest.toml at the zip's root, as Blender's extension builder does
+    }
+}
+
+tasks.register('blenderRun', Exec) {
+    description = 'Runs the add-on tests and exports the sample scenes in Blender, headless (needs -Pblender).'
+    dependsOn ':ember-core:blenderSchema'
+    onlyIf('-Pblender or BLENDER is set') { hasBlender }
+    inputs.dir('ember_tools')
+    inputs.dir('tests')
+    inputs.dir(rootProject.file('assets-src/blender'))
+    inputs.file(schemaFile)
+    outputs.dir(exportDir)
+    executable = blender ?: 'blender'
+    args '--background', '--factory-startup', '--python-exit-code', '1',
+            '--python', file('tests/run_tests.py').path, '--',
+            exportDir.get().asFile.path, schemaFile.get().asFile.path
+}
+
+tasks.register('blenderCheck') {
+    group = 'ember3d'
+    description = 'The add-on\'s Python tests, the sample scenes in Blender, and the engine loading the exports ' +
+            '(F3-037). Opt-in: -Pblender=<path to blender.exe> or BLENDER.'
+    dependsOn ':ember-core:blenderExportTest'
+    doLast {
+        if (!hasBlender) {
+            logger.lifecycle('blenderCheck skipped: pass -Pblender=<path to blender.exe> or set BLENDER')
+        }
+    }
+}

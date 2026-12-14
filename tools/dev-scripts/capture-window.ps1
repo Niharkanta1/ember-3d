@@ -3,7 +3,7 @@
 param([Parameter(Mandatory)][string]$Title, [Parameter(Mandatory)][string]$Out, [switch]$KeepOpen)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-$Out = [System.IO.Path]::GetFullPath((Join-Path (Get-Location) $Out))
+if (-not [System.IO.Path]::IsPathRooted($Out)) { $Out = Join-Path (Get-Location) $Out }
 Add-Type @"
 using System; using System.Runtime.InteropServices;
 public class EmberWin {

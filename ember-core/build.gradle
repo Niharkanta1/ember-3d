@@ -44,3 +44,30 @@ tasks.register('benchmarkEcs', JavaExec) {
 tasks.named('check') {
     dependsOn tasks.named('benchmarkClasses')
 }
+
+// Blender add-on checks (F3-037), run by :tools:blender-addon:blenderCheck; skipped without -Pblender or BLENDER.
+// blenderSchema writes the component schema the sample scenes are checked against; blenderExportTest loads the
+// scenes Blender exported. Both live here because the test uses ember-core's test classes.
+def blenderPath = (rootProject.findProperty('blender') ?: System.getenv('BLENDER')) as String
+def hasBlender = blenderPath != null && !blenderPath.isBlank()
+def blenderBuild = rootProject.file('tools/blender-addon/build')
+tasks.register('blenderSchema', JavaExec) {
+    description = 'Writes the component schema for the Blender add-on\'s sample scenes (F3-037).'
+    onlyIf('-Pblender or BLENDER is set') { hasBlender }
+    dependsOn 'testClasses'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.ember3d.data.ComponentSchema'
+    def out = new File(blenderBuild, 'export-schema/ember-component-schema.json')
+    args 'dev.ember3d.scene3d.BlenderExportTest$Components', out.path
+    outputs.file(out)
+}
+tasks.register('blenderExportTest', Test) {
+    description = 'Loads the Blender add-on\'s exported sample scenes with the engine (F3-037).'
+    onlyIf('-Pblender or BLENDER is set') { hasBlender }
+    dependsOn ':tools:blender-addon:blenderRun'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    filter { includeTestsMatching 'dev.ember3d.scene3d.BlenderExportTest' }
+    systemProperty 'ember.blenderExport', new File(blenderBuild, 'export').path
+    outputs.upToDateWhen { false }
+}

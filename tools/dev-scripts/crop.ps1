@@ -3,7 +3,7 @@
 param([Parameter(Mandatory)][string]$In, [Parameter(Mandatory)][string]$Out, [Parameter(Mandatory)][string]$Regions)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
-$Out = [System.IO.Path]::GetFullPath((Join-Path (Get-Location) $Out))
+if (-not [System.IO.Path]::IsPathRooted($Out)) { $Out = Join-Path (Get-Location) $Out }
 $src = [System.Drawing.Bitmap]::FromFile((Resolve-Path $In))
 $rects = foreach ($part in $Regions.Split(';')) {
     $v = $part.Split(',') | ForEach-Object { [int]$_ }

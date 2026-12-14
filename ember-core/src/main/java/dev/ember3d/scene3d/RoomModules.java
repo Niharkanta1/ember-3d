@@ -30,6 +30,8 @@ import java.util.Objects;
  * }</pre>
  *
  * A module is read once (its node list) when first asked for; after its file reloads, call {@link #invalidate}.
+ * The Blender add-on repeats these rules before export ({@code tools/blender-addon/ember_tools/checks.py}, F3-037);
+ * change both together.
  */
 @PublicApi
 public final class RoomModules {

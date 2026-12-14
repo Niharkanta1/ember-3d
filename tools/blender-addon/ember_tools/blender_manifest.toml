@@ -1,0 +1,14 @@
+schema_version = "1.0.0"
+
+id = "ember_tools"
+version = "0.1.0"
+name = "Ember Tools"
+tagline = "Mark, check and export Ember3D levels and room modules"
+maintainer = "Ember3D"
+type = "add-on"
+blender_version_min = "4.2.0"
+license = ["SPDX:Apache-2.0"]
+copyright = ["2026 Ember3D"]
+
+[permissions]
+files = "Read the game manifest and schema; write glTF into its assets"

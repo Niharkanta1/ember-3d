@@ -57,6 +57,8 @@ import java.util.Set;
  * collected with the node's name. Strict loaders (the default; use it in dev runs) destroy what they made and throw
  * them all in one {@link LevelException}; others log them, skip those properties and report them in
  * {@link Level#problems()}. Loading allocates; call it when a scene starts, not every frame.
+ * <p>The Blender add-on repeats the property rules before export ({@code tools/blender-addon/ember_tools/checks.py},
+ * F3-037); change both together.
  */
 @PublicApi
 public final class LevelLoader {
@@ -120,8 +122,8 @@ public final class LevelLoader {
             }
             Properties props = Properties.of(node.extras);
             pose[i].getTranslation(position);
-            pose[i].getRotation(rotation, true);
             scaleOf(pose[i], scale);
+            rotationOf(pose[i], scale, rotation);
             int entity = World.NONE;
             if (props.prefab != null) {
                 entity = spawnPrefab(world, props, position, rotation, scale, where, problems);
@@ -206,6 +208,22 @@ public final class LevelLoader {
         return out.set(Vector3.len(v[Matrix4.M00], v[Matrix4.M10], v[Matrix4.M20]),
                 Vector3.len(v[Matrix4.M01], v[Matrix4.M11], v[Matrix4.M21]),
                 Vector3.len(v[Matrix4.M02], v[Matrix4.M12], v[Matrix4.M22]));
+    }
+
+    /**
+     * The rotation of a translate-rotate-scale matrix with that {@link #scaleOf scale}: its columns divided by their
+     * lengths. ({@code Matrix4.getRotation(q, true)} normalizes rows, which tilts a turned, unevenly scaled node; found
+     * with the Blender add-on's samples, F3-037.)
+     */
+    static Quaternion rotationOf(Matrix4 m, Vector3 scale, Quaternion out) {
+        float[] v = m.val;
+        float sx = scale.x == 0f ? 1f : 1f / scale.x;
+        float sy = scale.y == 0f ? 1f : 1f / scale.y;
+        float sz = scale.z == 0f ? 1f : 1f / scale.z;
+        return out.setFromAxes(false,
+                v[Matrix4.M00] * sx, v[Matrix4.M01] * sy, v[Matrix4.M02] * sz,
+                v[Matrix4.M10] * sx, v[Matrix4.M11] * sy, v[Matrix4.M12] * sz,
+                v[Matrix4.M20] * sx, v[Matrix4.M21] * sy, v[Matrix4.M22] * sz);
     }
 
     private static int create(World world, Vector3 position, Quaternion rotation, Vector3 scale) {

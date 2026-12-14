@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "prefab.crate", "path": "prefabs/crate.json", "type": "json", "group": "samples" },
+    { "id": "level.room", "path": "levels/level-room.gltf", "type": "model", "group": "samples" },
+    { "id": "room.hall", "path": "rooms/room-hall.gltf", "type": "model", "group": "samples" },
+    { "id": "room.cross", "path": "rooms/room-cross.gltf", "type": "model", "group": "samples" },
+    { "id": "error.badPrefab", "path": "errors/bad-prefab.gltf", "type": "model", "group": "errors" },
+    { "id": "error.badComponent", "path": "errors/bad-component.gltf", "type": "model", "group": "errors" },
+    { "id": "error.badField", "path": "errors/bad-field.gltf", "type": "model", "group": "errors" },
+    { "id": "error.badValue", "path": "errors/bad-value.gltf", "type": "model", "group": "errors" },
+    { "id": "error.badEnum", "path": "errors/bad-enum.gltf", "type": "model", "group": "errors" },
+    { "id": "error.badCollider", "path": "errors/bad-collider.gltf", "type": "model", "group": "errors" },
+    { "id": "error.roomOffEdge", "path": "errors/room-off-edge.gltf", "type": "model", "group": "errors" },
+    { "id": "error.roomFacingIn", "path": "errors/room-facing-in.gltf", "type": "model", "group": "errors" },
+    { "id": "error.roomTwoRooms", "path": "errors/room-two-rooms.gltf", "type": "model", "group": "errors" },
+    { "id": "error.roomSameEdge", "path": "errors/room-same-edge.gltf", "type": "model", "group": "errors" }
+  ]
+}

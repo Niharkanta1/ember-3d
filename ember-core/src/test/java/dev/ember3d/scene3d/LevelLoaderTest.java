@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.within;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.assets.loaders.FileHandleResolver;
 import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.JsonReader;
@@ -309,5 +310,24 @@ class LevelLoaderTest {
         assertThat(world.findByName("wall")).isEqualTo(b.find("wall"));   // World's rule: the last name wins
         a.unload();
         assertThat(world.entityCount()).isEqualTo(11);
+    }
+
+    @Test
+    void aTurnedUnevenlyScaledPoseKeepsItsRotationAndScale() {
+        // Blender's Add > Cube scaled (1.5, 0.25, 0.5) and turned 30 degrees, as glTF writes it (F3-037).
+        Quaternion turn = new Quaternion(Vector3.Y, 30f);
+        Matrix4 pose = new Matrix4(new Vector3(-3, 0.25f, 3), turn, new Vector3(1.5f, 0.25f, 0.5f));
+
+        Vector3 scale = LevelLoader.scaleOf(pose, new Vector3());
+        Quaternion rotation = LevelLoader.rotationOf(pose, scale, new Quaternion());
+
+        assertThat(scale.epsilonEquals(1.5f, 0.25f, 0.5f, 1e-5f)).isTrue();
+        assertThat(rotation.getYaw()).isCloseTo(30f, within(1e-3f));
+        assertThat(rotation.getPitch()).isCloseTo(0f, within(1e-3f));
+        assertThat(rotation.getRoll()).isCloseTo(0f, within(1e-3f));
+        Matrix4 rebuilt = new Matrix4(new Vector3(-3, 0.25f, 3), rotation, scale);
+        for (int k = 0; k < 16; k++) {
+            assertThat(rebuilt.val[k]).as("element %d", k).isCloseTo(pose.val[k], within(1e-4f));
+        }
     }
 }

@@ -4,9 +4,11 @@ import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import dev.ember3d.app.EngineContext;
+import dev.ember3d.assets.AssetReloaded;
 import dev.ember3d.app.Scene;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.ecs.Transform;
+import dev.ember3d.ecs.World;
 import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelLoader;
 
@@ -16,7 +18,8 @@ import dev.ember3d.scene3d.LevelLoader;
  *
  * <p>Since F3-021 it also loads a test room, {@code levels/room.gltf} (made by {@code make_room.py}): floor, walls and a
  * column drawn from the level's nodes, a crate from a {@code prefab} node, a lamp from a glTF light, and a pawn spawned
- * at the room's {@code player} spawn point.
+ * at the room's {@code player} spawn point. When the level file changes in a dev run (the Blender add-on's live link,
+ * F3-037), the level and pawn are loaded again.
  */
 final class EmptyScene extends Scene {
 
@@ -28,6 +31,7 @@ final class EmptyScene extends Scene {
 
     private GridRenderSystem gridRenderer;
     private Level level;
+    private int pawn = World.NONE;
     private float angle;
 
     @Override
@@ -39,15 +43,34 @@ final class EmptyScene extends Scene {
         gridRenderer = new GridRenderSystem(world().family(Transform.class, ReferenceGrid.class),
                 context.renderer().camera(), context.config().devMode);
         world().addSystem(gridRenderer);
+        loadLevel();
+        aimCamera();
+    }
+
+    private void loadLevel() {
+        EngineContext context = context();
         level = new LevelLoader(context.assets(), context.prefabs()).setStrict(context.config().devMode)
                 .load(world(), LEVEL);
         IntArray spawns = level.spawnPoints("player", new IntArray());
         if (spawns.size > 0) {
             Vector3 at = world().transforms().getWorldPosition(spawns.first(), new Vector3());
-            int pawn = context.prefabs().spawn(world(), "prefab.pawn", at.x, at.y, at.z);
+            pawn = context.prefabs().spawn(world(), "prefab.pawn", at.x, at.y, at.z);
             world().setName(pawn, "pawn");
         }
-        aimCamera();
+    }
+
+    @Override
+    protected boolean onAssetReloaded(AssetReloaded event) {
+        if (!LEVEL.equals(event.id())) {
+            return false;
+        }
+        level.unload();
+        if (pawn != World.NONE && world().isAlive(pawn)) {
+            world().destroy(pawn);
+        }
+        pawn = World.NONE;
+        loadLevel();
+        return true;
     }
 
     @Override
