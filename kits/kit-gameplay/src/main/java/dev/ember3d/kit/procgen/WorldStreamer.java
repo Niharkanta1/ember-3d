@@ -57,10 +57,12 @@ public final class WorldStreamer {
         final IntArray entities = new IntArray();
         final IntArray caps = new IntArray();
         final List<Edge> openings = new ArrayList<>(4);
+        final int[] pieces;
 
         LoadedRoom(Sector sector, int index) {
             this.sector = sector;
             this.index = index;
+            this.pieces = new int[sector.layout.room(index).module().socketCount()];
         }
     }
 
@@ -148,6 +150,24 @@ public final class WorldStreamer {
     public SectorLayout layout(int sx, int sz) {
         Sector s = sectors.get(key(sx, sz));
         return s == null ? null : s.layout;
+    }
+
+    /**
+     * The piece at that socket of a loaded room (a shared door or exit piece, or the room's cap), or
+     * {@link World#NONE} when the room is not loaded or the rules give that kind no prefab (F3-041).
+     */
+    public int piece(SectorLayout layout, int room, int socket) {
+        Sector s = sectors.get(key(layout.sectorX(), layout.sectorZ()));
+        if (s == null || s.layout != layout || room < 0 || room >= s.rooms.length || s.rooms[room] == null) {
+            return World.NONE;
+        }
+        int[] pieces = s.rooms[room].pieces;
+        return socket < 0 || socket >= pieces.length ? World.NONE : pieces[socket];
+    }
+
+    /** The generator, for layouts of sectors not kept (F3-041's safe rooms). */
+    SectorGenerator generator() {
+        return generator;
     }
 
     /** Whether that room of that sector is loaded. */
@@ -338,6 +358,7 @@ public final class WorldStreamer {
                 if (piece != World.NONE) {
                     r.caps.add(piece);
                 }
+                r.pieces[s] = piece;
                 continue;
             }
             int cx = wx + RoomGrid.turnX(socket.cellX(), socket.cellZ(), room.turns());
@@ -351,6 +372,7 @@ public final class WorldStreamer {
             }
             o.users++;
             r.openings.add(edge);
+            r.pieces[s] = o.piece;
         }
         sector.rooms[index] = r;
         sector.loaded++;
@@ -386,7 +408,7 @@ public final class WorldStreamer {
     }
 
     /** What the layout puts at a room socket: a connection's door, an exit, or a cap. */
-    private static RoomBuilder.Piece kindOf(SectorLayout layout, int room, int socket) {
+    static RoomBuilder.Piece kindOf(SectorLayout layout, int room, int socket) {
         for (SectorLayout.Connection c : layout.connections()) {
             if ((c.roomA() == room && c.socketA() == socket) || (c.roomB() == room && c.socketB() == socket)) {
                 return c.lock() == null ? RoomBuilder.Piece.DOOR : RoomBuilder.Piece.LOCKED;

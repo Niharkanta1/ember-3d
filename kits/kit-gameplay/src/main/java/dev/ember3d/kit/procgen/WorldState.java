@@ -18,7 +18,7 @@ import java.util.regex.Pattern;
  * holds it: the world's seed and generator version, and one flag per changed room, {@code "s<sx>_<sz>r<n>"} =
  * {@code "<state>,<opened>,<removed>"} (state bits 1 seen, 2 cleared; a bit per socket whose door is open; the indices
  * of the room's level entities that are gone, all base 36). Doors between sectors are flags of their own,
- * {@code "s<sx>_<sz>x<side>"}, named by the sector on the edge's -X or -Z side.
+ * {@code "s<sx>_<sz>x<side>"}, named by the sector on the edge's -X or -Z side; taken keys are {@code "s<sx>_<sz>k<tag>"}.
  *
  * <p>It listens to {@link RoomLoaded} and {@link RoomUnloading}: a room's removed entities are destroyed when it
  * loads (create this before anything else that listens), and entities of a loaded room that are no longer alive are
@@ -40,7 +40,7 @@ public final class WorldState {
 
     private static final int SEEN = 1;
     private static final int CLEARED = 2;
-    private static final Pattern ROOM_KEY = Pattern.compile("s-?\\d+_-?\\d+(r|x)\\d+");
+    private static final Pattern ROOM_KEY = Pattern.compile("s-?\\d+_-?\\d+(r\\d+|x\\d+|k.+)");
     private static final Log LOG = Log.get("procgen");
 
     /** A room's parsed flag. */
@@ -185,6 +185,20 @@ public final class WorldState {
     /** Whether the room's level entity at that index (node order of its module) is gone for good. */
     public boolean isRemoved(SectorLayout layout, int room, int entityIndex) {
         return read(key(layout, room)).removed.contains(entityIndex);
+    }
+
+    /** Whether the sector's key with that tag was taken (F3-041). */
+    public boolean isKeyTaken(SectorLayout layout, String tag) {
+        return flags.getBool(keyFlag(layout, tag), false);
+    }
+
+    /** Records that the sector's key with that tag was taken (F3-041). */
+    public void setKeyTaken(SectorLayout layout, String tag) {
+        flags.set(keyFlag(layout, tag), true);
+    }
+
+    private static String keyFlag(SectorLayout layout, String tag) {
+        return "s" + layout.sectorX() + "_" + layout.sectorZ() + "k" + tag;
     }
 
     /** Records the entities of loaded rooms that are no longer alive; call it before saving, between frames. */

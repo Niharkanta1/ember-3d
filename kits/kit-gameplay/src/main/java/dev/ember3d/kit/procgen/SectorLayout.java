@@ -1,7 +1,9 @@
 package dev.ember3d.kit.procgen;
 
 import dev.ember3d.core.PublicApi;
+import dev.ember3d.scene3d.RoomGrid;
 import dev.ember3d.scene3d.RoomModule;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -50,6 +52,7 @@ public final class SectorLayout {
     private final List<Cap> caps;
     private final List<Key> keys;
     private final long hash;
+    private final int[] cells;
 
     SectorLayout(long worldSeed, int sectorX, int sectorZ, int version, int attempt, int grid, List<Room> rooms,
             int safeRoom, List<Connection> connections, List<Exit> exits, List<Cap> caps, List<Key> keys) {
@@ -66,6 +69,25 @@ public final class SectorLayout {
         this.caps = List.copyOf(caps);
         this.keys = List.copyOf(keys);
         this.hash = computeHash();
+        this.cells = new int[grid * grid];
+        Arrays.fill(cells, -1);
+        for (Room r : this.rooms) {
+            for (int i = 0; i < r.module().width(); i++) {
+                for (int j = 0; j < r.module().depth(); j++) {
+                    int x = r.cellX() + RoomGrid.turnX(i, j, r.turns());
+                    int z = r.cellZ() + RoomGrid.turnZ(i, j, r.turns());
+                    cells[z * grid + x] = r.index();
+                }
+            }
+        }
+    }
+
+    /** The room covering sector cell (cellX, cellZ), or -1 for an empty cell or one outside the sector (F3-041). */
+    public int roomAt(int cellX, int cellZ) {
+        if (cellX < 0 || cellZ < 0 || cellX >= grid || cellZ >= grid) {
+            return -1;
+        }
+        return cells[cellZ * grid + cellX];
     }
 
     public long worldSeed() {

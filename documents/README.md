@@ -127,7 +127,7 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
 - **I3-400 room modules** (F3-035) done 2026-12-14.
 - **I3-405 view culling** (F3-036) done 2026-12-14: with the game camera over a loaded sector the phone draws 161
   render calls instead of 534.
-- **Next:** I3-450 (rooms, doors, transitions), outline F3-041 to be expanded first. I3-440 (world persistence, F3-040), I3-430 (sector streaming, F3-039), I3-420 (seeded generator, F3-038) and I3-410 (Blender add-on, F3-037) are done (2026-12-14). GD3-001's questions are answered (2026-12-14). Still open with the developer: whether
+- **Next:** I3-460 (minimap), outline F3-042 to be expanded first. I3-450 (rooms, doors, transitions, F3-041), I3-440 (world persistence, F3-040), I3-430 (sector streaming, F3-039), I3-420 (seeded generator, F3-038) and I3-410 (Blender add-on, F3-037) are done (2026-12-14). GD3-001's questions are answered (2026-12-14). Still open with the developer: whether
   `demos/spike-s3-07` is removed now that `demo-arena` replaces it, and whether `demos/spike-s3-08` is kept.
 
 ## Numbering
