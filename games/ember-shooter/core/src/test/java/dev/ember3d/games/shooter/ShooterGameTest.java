@@ -124,13 +124,16 @@ class ShooterGameTest {
     void theBindingsHaveEveryActionTheSceneUsesAndAMapButton() throws IOException {
         JsonValue input = json(manifest.get("input.world"));
         JsonValue gameplay = input.get("contexts").get("gameplay");
-        for (String action : new String[] {"fire", "dodge", "pause", "map"}) {
+        for (String action : new String[] {"fire", "dodge", "pause", "map", "interact"}) {
             assertThat(gameplay.get("actions").has(action)).as(action).isTrue();
         }
         boolean mapButton = false;
+        boolean useButton = false;
         for (JsonValue b = input.get("touchControls").get("buttons").child; b != null; b = b.next) {
             mapButton |= b.getString("action").equals("map");
+            useButton |= b.getString("action").equals("interact");   // F3-047: shown while something is in reach
         }
         assertThat(mapButton).isTrue();
+        assertThat(useButton).isTrue();
     }
 }

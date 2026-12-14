@@ -15,6 +15,7 @@
   "Stats": {},
   "Inventory": {},
   "Collector": {},
+  "Interactor": {},
   "CharacterMotor": { "speed": 6 },
   "TwinStickControl": {},
   "Weapon": {

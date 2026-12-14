@@ -65,6 +65,8 @@ import dev.ember3d.kit.procgen.SectorGenerator;
 import dev.ember3d.kit.procgen.SectorLayout;
 import dev.ember3d.kit.procgen.StreamSettings;
 import dev.ember3d.kit.procgen.WorldMap;
+import dev.ember3d.kit.interaction.InteractionPrompt;
+import dev.ember3d.kit.interaction.InteractionSystem;
 import dev.ember3d.kit.inventory.Inventory;
 import dev.ember3d.kit.procgen.WorldState;
 import dev.ember3d.kit.stats.Stats;
@@ -157,6 +159,7 @@ final class RunScene extends Scene {
     private WorldState state;
     private Rooms rooms;
     private ShooterLoot loot;
+    private InteractionPrompt prompt;
     private WorldMap map;
     private MinimapWidget minimap;
     private Table corner;
@@ -221,6 +224,7 @@ final class RunScene extends Scene {
                 .audio(context.audio());
         world().addSystem(ShooterStats.bind(new StatsSystem(world(), context.events())));
         world().addSystem(new TwinStickControlSystem(world(), context.input()));
+        world().addSystem(new InteractionSystem(world(), context.events(), context.input()).touchButton(true));
         world().addSystem(new PerceptionSystem(world(), collision));
         world().addSystem(brains);
         // One swarm system on a placeholder grid: World takes one system per class and a NavGrid cannot move, so
@@ -448,6 +452,8 @@ final class RunScene extends Scene {
                 }
             }
         });
+        prompt = new InteractionPrompt(ui().skin(), context().input(), null);
+        ui().stage().addActor(prompt);   // under the full map and the caption
         ui().stage().addActor(full);
         ui().stage().addActor(top);
     }
@@ -492,6 +498,7 @@ final class RunScene extends Scene {
         updateCorpses(dt);
         takeHearts();
         updateAim();
+        prompt.update(world(), context.renderer().camera(), player);
         minimap.setPlayer(at.x, at.z, world().get(player, Transform.class).rotation.getYaw());
         if (respawnIn >= 0f) {
             respawnIn -= context.time().unscaledDelta();

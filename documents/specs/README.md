@@ -47,7 +47,7 @@
 | F3-044 | The game module: Ember Shooter (`F3-044-GAME-MODULE.md`) | 4 | `games/ember-shooter` | Implemented 2026-12-15 |
 | F3-045 | Stats and modifiers (`F3-045-STATS.md`) | 4 | `kit-gameplay` (`kit.stats`) | Implemented 2026-12-15 |
 | F3-046 | Inventory and loot (`F3-046-INVENTORY.md`) | 4 | `kit-gameplay` (`kit.inventory`) | Implemented 2026-12-15 |
-| F3-047 | Interaction (`F3-047-INTERACTION.md`) | 4 | `kit-gameplay` (`kit.interaction`) | Outline 2026-12-15 |
+| F3-047 | Interaction (`F3-047-INTERACTION.md`) | 4 | `kit-gameplay` (`kit.interaction`) | Implemented 2026-12-15 |
 | F3-048 | Weapons and upgrades (`F3-048-WEAPONS-UPGRADES.md`) | 4 | `games/ember-shooter` | Outline 2026-12-15 |
 | F3-049 | The boss: the Warden (`F3-049-BOSS.md`) | 4 | `games/ember-shooter` | Outline 2026-12-15 |
 | F3-050 | Run structure (`F3-050-RUN-STRUCTURE.md`) | 4 | `games/ember-shooter` | Outline 2026-12-15 |
