@@ -5,7 +5,7 @@ set "DEMO=%~1"
 
 if not defined DEMO (
     echo Usage: %~nx0 ^<demo-name^>
-    echo Example: %~nx0 demo-world
+    echo Example: %~nx0 demo-world   or   %~nx0 ember-shooter
     exit /b 2
 )
 
@@ -16,7 +16,11 @@ if not "%~2"=="" (
 
 pushd "%~dp0" || exit /b 1
 
-call gradlew.bat ":demos:%DEMO%:desktop:run"
+REM Demos are in demos\, games in games\ (F3-044)
+set "GROUP=demos"
+if exist "games\%DEMO%\desktop\build.gradle" set "GROUP=games"
+
+call gradlew.bat ":%GROUP%:%DEMO%:desktop:run"
 
 set "RESULT=%ERRORLEVEL%"
 

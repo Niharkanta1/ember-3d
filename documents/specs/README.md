@@ -44,7 +44,7 @@
 | F3-041 | Rooms, doors and transitions; the safe room (`F3-041-ROOMS-DOORS-TRANSITIONS.md`) | 3 | `kit-gameplay` | Implemented 2026-12-14 |
 | F3-042 | Minimap and room reveal (`F3-042-MINIMAP.md`) | 3 | `kit-gameplay` (`kit.procgen`) | Implemented 2026-12-14 |
 | F3-043 | demo-world: the Phase 3 exit demo (`F3-043-DEMO-WORLD.md`) | 3 | `demos/demo-world` | Implemented 2026-12-14 |
-| F3-044 | The game module: Ember Shooter (`F3-044-GAME-MODULE.md`) | 4 | `games/ember-shooter` | Ready 2026-12-15 |
+| F3-044 | The game module: Ember Shooter (`F3-044-GAME-MODULE.md`) | 4 | `games/ember-shooter` | Implemented 2026-12-15 |
 | F3-045 | Stats and modifiers (`F3-045-STATS.md`) | 4 | `kit-gameplay` (`kit.stats`) | Outline 2026-12-15 |
 | F3-046 | Inventory and loot (`F3-046-INVENTORY.md`) | 4 | `kit-gameplay` (`kit.inventory`) | Outline 2026-12-15 |
 | F3-047 | Interaction (`F3-047-INTERACTION.md`) | 4 | `kit-gameplay` (`kit.interaction`) | Outline 2026-12-15 |

@@ -72,7 +72,8 @@ Bring Ember2D's three build tools to Ember3D:
 - **The option rules carry over:**
   - names are lower-case words joined by `-`, at most 40 characters;
   - the package needs two or more valid, non-keyword parts and may not lie inside `dev.ember3d`, except
-    `dev.ember3d.demo.*`;
+    `dev.ember3d.demo.*` and, since F3-044 (the developer, 2026-12-15), `dev.ember3d.games.*` for the
+    repository's own games;
   - titles are at most 60 characters, with no quotes or markup characters;
   - every problem is listed;
   - nothing is written when the game or its settings entry already exists.

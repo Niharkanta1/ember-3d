@@ -1,0 +1,23 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.dummy" },
+  "Outline": { "color": "#2f7fffff", "width": 3 },
+  "Animator": { "clip": "Idle" },
+  "Collider": { "radius": 0.53 },
+  "Mover": {},
+  "Team": { "id": 1 },
+  "Health": { "max": 6, "invulnerableSeconds": 0.6 },
+  "Hurtbox": {},
+  "HitFlash": {},
+  "Intent": {},
+  "CharacterMotor": { "speed": 6 },
+  "TwinStickControl": {},
+  "Weapon": {
+   "projectile": "prefab.bolt.player", "rate": 6, "speed": 18, "damage": 1, "knockback": 0.6, "range": 18,
+   "radius": 0.12, "muzzleHeight": 0.8, "impactDecal": "scorch", "muzzleEffect": "muzzle", "impactEffect": "sparks",
+   "fireSound": "sfx.shot", "impactSound": "sfx.hit"
+  }
+ }
+}

@@ -33,10 +33,11 @@ if /i "%DEMO%"=="demo-empty" set "DEMO=demo-empty"
 if /i "%DEMO%"=="demo-shaders" set "DEMO=demo-shaders"
 if /i "%DEMO%"=="demo-world" set "DEMO=demo-world"
 if /i "%DEMO%"=="demo-arena" set "DEMO=demo-arena"
+if /i "%DEMO%"=="ember-shooter" set "DEMO=ember-shooter"
 
-if not "%DEMO%"=="demo-empty" if not "%DEMO%"=="demo-shaders" if not "%DEMO%"=="demo-world" if not "%DEMO%"=="demo-arena" (
+if not "%DEMO%"=="demo-empty" if not "%DEMO%"=="demo-shaders" if not "%DEMO%"=="demo-world" if not "%DEMO%"=="demo-arena" if not "%DEMO%"=="ember-shooter" (
     echo ERROR: Unsupported demo "%DEMO%".
-    echo Supported: demo-empty, demo-shaders, demo-world, demo-arena
+    echo Supported: demo-empty, demo-shaders, demo-world, demo-arena, ember-shooter
     exit /b 2
 )
 
@@ -52,7 +53,12 @@ set "ANDROID_AVD_HOME=%AVD_HOME%"
 
 REM Dynamic package and activity
 set "DEMO_SUFFIX=!DEMO:demo-=!"
-set "APP_ID=dev.ember3d.demo.!DEMO_SUFFIX!"
+REM Demos are in demos\, games in games\ (F3-044); the package comes from the module's emberApp block
+set "GROUP=demos"
+if exist "%~dp0games\!DEMO!\android\build.gradle" set "GROUP=games"
+set "APP_ID="
+for /f "tokens=2 delims='" %%a in ('findstr /c:"applicationId:" "%~dp0!GROUP!\!DEMO!\android\build.gradle" 2^>nul') do set "APP_ID=%%a"
+if not defined APP_ID set "APP_ID=dev.ember3d.demo.!DEMO_SUFFIX!"
 set "ACTIVITY=!APP_ID!.android.AndroidLauncher"
 
 REM ==================================================
@@ -273,7 +279,7 @@ pushd "%~dp0" || exit /b 1
 
 set "ANDROID_SERIAL=!DEVICE_SERIAL!"
 
-call gradlew.bat ":demos:%DEMO%:android:installDebug"
+call gradlew.bat ":!GROUP!:%DEMO%:android:installDebug"
 
 set "RESULT=!ERRORLEVEL!"
 

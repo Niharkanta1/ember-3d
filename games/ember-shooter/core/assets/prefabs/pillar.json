@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [1, 0.6, 1] },
+  "Model": { "asset": "model.pillar" },
+  "Outline": { "width": 2.5 },
+  "Collider": { "shape": "BOX", "halfX": 0.5, "halfZ": 0.5, "maxY": 2.4 }
+ }
+}

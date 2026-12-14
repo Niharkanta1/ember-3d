@@ -1,0 +1,7 @@
+{
+ "version": 1,
+ "components": {
+  "Spawner": { "prefab": "prefab.chaser", "waitFor": "room.fight", "total": 1, "burst": 1, "maxAlive": 1,
+               "interval": 0.5, "delay": 0.4 }
+ }
+}

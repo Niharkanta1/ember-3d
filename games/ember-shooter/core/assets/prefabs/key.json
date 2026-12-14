@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [8, 8, 8] },
+  "Model": { "asset": "model.bullet", "material": "material.key" },
+  "Outline": { "color": "#ffd030ff", "width": 3 }
+ }
+}

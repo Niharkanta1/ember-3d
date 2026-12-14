@@ -94,8 +94,9 @@ public final class NewGame {
                         problems.add("gamePackage '" + pkg + "': part '" + segment + "' is a Java keyword");
                     }
                 }
+                // The repository's own demos and games (F3-044) may use dev.ember3d.demo.* and dev.ember3d.games.*.
                 if ((pkg.equals("dev.ember3d") || pkg.startsWith("dev.ember3d."))
-                        && !pkg.startsWith("dev.ember3d.demo.")) {
+                        && !pkg.startsWith("dev.ember3d.demo.") && !pkg.startsWith("dev.ember3d.games.")) {
                     problems.add("gamePackage '" + pkg + "' is inside the engine's package dev.ember3d; use your own");
                 }
                 if (pkg.equals(LAUNCHER_PACKAGE)) {

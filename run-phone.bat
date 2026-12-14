@@ -20,14 +20,19 @@ if not "%~3"=="" (
 REM Normalize demo name
 set "DEMO=%DEMO: =%"
 
-REM Add demo- prefix if missing
-if /i not "!DEMO:~0,5!"=="demo-" (
+REM Add demo- prefix if missing (not for a game in games\)
+if not exist "%~dp0games\!DEMO!\" if /i not "!DEMO:~0,5!"=="demo-" (
     set "DEMO=demo-!DEMO!"
 )
 
 REM Dynamic package and activity
 set "DEMO_SUFFIX=!DEMO:demo-=!"
-set "APP_ID=dev.ember3d.demo.!DEMO_SUFFIX!"
+REM Demos are in demos\, games in games\ (F3-044); the package comes from the module's emberApp block
+set "GROUP=demos"
+if exist "%~dp0games\!DEMO!\android\build.gradle" set "GROUP=games"
+set "APP_ID="
+for /f "tokens=2 delims='" %%a in ('findstr /c:"applicationId:" "%~dp0!GROUP!\!DEMO!\android\build.gradle" 2^>nul') do set "APP_ID=%%a"
+if not defined APP_ID set "APP_ID=dev.ember3d.demo.!DEMO_SUFFIX!"
 set "ACTIVITY=!APP_ID!.android.AndroidLauncher"
 
 REM ==================================================
@@ -152,7 +157,7 @@ pushd "%~dp0" || exit /b 1
 
 set "ANDROID_SERIAL=!DEVICE_SERIAL!"
 
-call gradlew.bat ":demos:%DEMO%:android:installDebug"
+call gradlew.bat ":!GROUP!:%DEMO%:android:installDebug"
 
 set "RESULT=!ERRORLEVEL!"
 

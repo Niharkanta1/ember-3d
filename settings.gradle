@@ -63,3 +63,8 @@ include 'demos:spike-s3-07:android'
 include 'demos:spike-s3-08:core'      // spike S3-08, the Phase 3 generation and persistence budgets (throwaway)
 include 'demos:spike-s3-08:desktop'
 include 'demos:spike-s3-08:android'
+
+// ember-shooter (created by newGame, F3-007)
+include 'games:ember-shooter:core'
+include 'games:ember-shooter:desktop'
+include 'games:ember-shooter:android'

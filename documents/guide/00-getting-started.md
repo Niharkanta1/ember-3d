@@ -184,7 +184,7 @@ Options:
 | Option | Rule | Default |
 | --- | --- | --- |
 | `-PgameName` | lower-case words joined by `-`, at most 40 characters | required |
-| `-PgamePackage` | two or more lower-case parts, no Java keywords, not inside `dev.ember3d` (except `dev.ember3d.demo.*`) | required |
+| `-PgamePackage` | two or more lower-case parts, no Java keywords, not inside `dev.ember3d` (except `dev.ember3d.demo.*` and `dev.ember3d.games.*`, kept for this repository's demos and games) | required |
 | `-PgameTitle` | at most 60 characters; no quotes, `\`, `<`, `>`, `&` or line breaks | from the name: "Forest Run" |
 | `-Ptemplate` | `blank` (genre templates arrive with the games that define them) | `blank` |
 

@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.3, 0.3, 0.3] },
+  "Model": { "asset": "model.block.b" },
+  "Outline": { "width": 2.5 },
+  "Collider": { "shape": "BOX", "halfX": 2, "halfZ": 2, "maxY": 1.2 },
+  "Health": { "max": 3, "invulnerableSeconds": 0 },
+  "Hurtbox": {},
+  "HitFlash": {}
+ }
+}

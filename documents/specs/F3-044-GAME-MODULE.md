@@ -1,8 +1,8 @@
 # F3-044 — The game module: Ember Shooter
 
-- Status: Ready (approved by the developer, 2026-12-15)
+- Status: Implemented (2026-12-15); approved by the developer 2026-12-15
 - Phase: 4
-- Module / package: `games/ember-shooter` (`core`, `desktop`, `android`), package `dev.ember3d.shooter`; made by
+- Module / package: `games/ember-shooter` (`core`, `desktop`, `android`), package `dev.ember3d.games.shooter`; made by
   `gradlew newGame` (F3-007)
 - Depends on: F3-007 (`newGame`), F3-054 (the default app icon, I3-505), F3-043 (`demo-world`, the starting point), GD3-001 (the slice's scope, approved
   2026-12-14)
@@ -15,10 +15,10 @@ Phase 4 tasks that follow (weapons, upgrades, boss, run, menus) build on a game 
 Android.
 
 ## Scope
-- **Generate** the module: `gradlew newGame -PgameName=ember-shooter -PgamePackage=dev.ember3d.shooter
+- **Generate** the module: `gradlew newGame -PgameName=ember-shooter -PgamePackage=dev.ember3d.games.shooter
   -PgameTitle="Ember Shooter"`. It writes `games/ember-shooter/{core,desktop,android}`, the launchers from
   `demo-empty`, the module dependency rules (already in `build.gradle`) and the `settings.gradle` entries.
-- **Bring `demo-world` over** into `dev.ember3d.shooter` (copied, see risk 1): the title, the world scene, the save,
+- **Bring `demo-world` over** into `dev.ember3d.games.shooter` (copied, see risk 1): the title, the world scene, the save,
   the walk, the room builder timing, enemy states and animation; the ten rooms, prefabs, materials, models, sounds,
   input bindings and manifest; `world_rooms.py` keeps building the rooms, with an output folder argument so it can
   write into either module. `demo-world` itself is unchanged: it stays the Phase 3 demo.
@@ -28,7 +28,7 @@ Android.
   or "New world"; a filled slot can be deleted with `ConfirmDialog`. The world scene saves into the slot it was
   started from.
 - **Renames** for the game: `ShooterGame` (config and options), `ShooterComponents`, `RunScene` (the world scene),
-  `RunSave` (a slot's data), `TitleScene`; log tag `shooter`; Android application ID `dev.ember3d.shooter`, app name
+  `RunSave` (a slot's data), `TitleScene`; log tag `shooter`; Android application ID `dev.ember3d.games.shooter`, app name
   "Ember Shooter".
 - **Dev options** as in `demo-world` (`--seed`, `--fresh`, `--continue`, `--map`, `--walk`), plus `--slot <1-3>`;
   Android intent extras of the same names in debuggable builds only.
@@ -58,7 +58,7 @@ Android.
 5. `run-phone.bat ember-shooter` installs and starts the game on the phone, same title and flow with touch.
 
 ## API sketch
-All in `dev.ember3d.shooter` (core), package-private unless stated; the game is an application, so only the entry
+All in `dev.ember3d.games.shooter` (core), package-private unless stated; the game is an application, so only the entry
 points are public.
 
 ```java
@@ -149,7 +149,7 @@ about a third. No new per-frame work.
 
 ## Worked example
 ```powershell
-.\gradlew.bat newGame -PgameName=ember-shooter -PgamePackage=dev.ember3d.shooter -PgameTitle="Ember Shooter"
+.\gradlew.bat newGame -PgameName=ember-shooter -PgamePackage=dev.ember3d.games.shooter -PgameTitle="Ember Shooter"
 .\gradlew.bat :games:ember-shooter:desktop:run --args="--slot 2 --seed 7 --fresh"
 ```
 Slot 2 starts seed 7; the log shows "Generated sector (0, 0): 13 rooms"; quitting writes `~/.ember3d/ember-shooter/
@@ -181,5 +181,89 @@ slot1.json` (store index 1).
 ## Risks/open questions
 1. **Copy, not extract** (as F3-043 risk 1): about 1,500 lines of `demo-world` are copied. Extraction into a kit
    would wait until Phase 4 shows what is generic; the copy lets `demo-world` stay a stable demo. Proposed: copy.
-2. **Package name** `dev.ember3d.shooter` (proposed), or another of the developer's choosing.
+2. **Package name:** `dev.ember3d.games.shooter`. The approved `dev.ember3d.shooter` was refused by `newGame`, which
+   allows only `dev.ember3d.demo.*` inside the engine's namespace. On 2026-12-15 the developer chose to allow
+   `dev.ember3d.games.*` for the repository's own games, and `newGame`, its test and F3-007 were changed to match.
+   The application ID follows the package.
 3. **`world_rooms.py` output folder:** proposed a `--out` argument, keeping the default for `demo-world`.
+
+## Implementation notes (2026-12-15)
+**What was built**
+- **Generated** with `gradlew newGame -PgameName=ember-shooter -PgamePackage=dev.ember3d.games.shooter
+  -PgameTitle="Ember Shooter"`. The package and the change to `newGame` are described in risk 2.
+- **Class names:** the generator named the classes `EmberShooterGame` and `EmberShooterComponents`. They were renamed
+  to the spec's `ShooterGame` and `ShooterComponents`, and the generated `MainScene` was replaced.
+- **Copied from demo-world** (renamed into the game's package; demo-world itself is unchanged):
+  - code: `RunScene` (was `WorldScene`), `RunSave` (was `WorldSave`), `TitleScene`, `WorldWalk`,
+    `TimedRoomBuilder`, `EnemyStates`, `ActorAnimation`;
+  - tests: `HeadlessRun`, `ShooterGameTest`, `ShooterGoldenTest`, `RunSessionTest`;
+  - all 47 assets with unchanged IDs. `ART-CREDITS.txt` lists their sources.
+- **Rules:** `"grid": 6, "rooms": [12, 14]`.
+- **Slots:**
+  - `RunSave.read` returns a `Slot` with its state (empty, OK, damaged, too new), summary and play time.
+  - The save keys are `run.sx`, `run.sz` and `run.visited`; `SlotMeta("run", playSeconds, "Seed 7, 9 rooms")`.
+  - `RunScene.Start(slot, seed, data, playSeconds)`: play time carries on from the saved slot.
+- **Title:**
+  - one entry per slot: "Slot 2:  Continue  (Seed 7, 9 rooms, 6 min)", "New world" or "Damaged save";
+  - a filled slot opens Continue, Delete and Back under a heading naming the slot;
+  - Delete asks "Delete this world? It cannot be undone." with Keep focused.
+- **Dev options:** `--slot` was added on desktop. Android debug builds take the extras `slot`, `seed`, `walk`,
+  `fresh`, `continue` and `map`.
+- **Launch scripts:** `run-desktop.bat`, `run-emulator.bat` and `run-phone.bat` look in `games\` when the name is a
+  game, and read the app ID from the module's `emberApp` block.
+- **`worldRooms`:** `world_rooms.py` already takes its output folder as an argument (`worldRooms` passes the module's
+  `assets`), so the game's copy of the task needed no script change.
+
+**Checks run (2026-12-15)**
+- `gradlew -q check assembleDebug :games:ember-shooter:android:assembleRelease --continue` exited 0. The XML reports
+  total 1,077 tests, 5 skipped, 0 failures. After the two title fixes below, the game's tests were run again:
+  21 tests, 0 failures, as listed here.
+
+  | Test class | Tests |
+  |---|---|
+  | `ArchitectureTest` | 6 |
+  | `ShooterGameTest` | 6 |
+  | `RunSaveTest` | 4 |
+  | `RunSessionTest` | 3 |
+  | `ShooterRulesTest` | 1 |
+  | `ShooterGoldenTest` | 1 |
+
+- **Golden digest**, seed 7: sector (0, 0) is `7b7f612546a9f635` (14 rooms), (1, 0) is `8951aa2244d8eb97`, and
+  (0, 1) is `96fca7779b90727`.
+- **Phone** (debug APK), screenshots `F3-044-phone-*.png`:
+  - the title with three empty slots;
+  - New world in slot 2; after leaving the app, slot 2 showed Continue while slots 1 and 3 stayed empty;
+  - Delete with its confirmation, after which slot 2 was New world again;
+  - seed 7 started in slot 1 through the debug extras, then Continue after a restart: "Slot 1:  Seed 7, 1 room,
+    under 1 min", and the world resumed;
+  - frame times as in demo-world.
+- **Desktop:** the window opens with the fox icon, and the log shows the title scene with no errors. Window captures
+  came out blank for both ember-shooter and demo-world in this session, so no desktop screenshot was taken (risk 4).
+
+**Findings**
+- **The boss room's depth.** On the 6 × 6 grid, "deepest" (F3-038) attaches the 2 × 2 boss room to the deepest room
+  that has space for it. Over 600 sectors (seeds 1–200, three sectors each):
+  - in 269, the boss is in the deepest room;
+  - in 331, it is 1 to 6 rooms shallower;
+  - in 18 (3%), it is at depth 1, right next to the safe room.
+
+  `ShooterRulesTest` therefore checks what the generator guarantees: one boss room, locked by `key.boss`, with the key
+  in another room. For I3-560 (the boss): consider a minimum depth for specials (a generator change and a version
+  bump) or other rules.
+- **Two title fixes after the first phone run:** "1 rooms" became "1 room", and the slot menu now names its slot.
+- `ConfirmDialog` pads in pixels rather than dp, so on the phone it looks cramped. It is an engine widget; left for
+  I3-580 (menus).
+
+**Deviations**
+- **Package:** `dev.ember3d.games.shooter`, chosen by the developer; see risk 2.
+- **`RunSave.read`:** returns a `Slot` with a state rather than null, so the title can show "Damaged save".
+- **`RunScene.Start`:** also carries the play time.
+- **`world_rooms.py`:** no `--out` argument was needed (see above).
+
+**Risks**
+1. The copied scene code (risk 1 above) now exists twice; extraction waits for Phase 4's later tasks.
+2. Saves are kept under `ember-shooter`; demo-world's saves are separate.
+3. The boss-depth finding above.
+4. No desktop screenshot this session. The capture tool returned blank images for both apps; the window and log were
+   checked instead.
+

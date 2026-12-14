@@ -55,7 +55,8 @@ class NewGameTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"game", "com.Example.game", "com.example.class", "com..game", "com.example.2d",
-            "dev.ember3d.game", "dev.ember3d", "com.example-x.game"})
+            "dev.ember3d.game", "dev.ember3d", "dev.ember3d.games", "dev.ember3d.gamesx.mine",
+            "com.example-x.game"})
     void badPackagesAreRefused(String pkg) {
         assertThat(Options.of("my-game", pkg, "Title", "blank").problems())
                 .anySatisfy(p -> assertThat(p).contains("gamePackage"));
@@ -64,6 +65,7 @@ class NewGameTest {
     @Test
     void demoPackagesAreAllowedButNotTheTemplatesOwn() {
         assertThat(Options.of("my-game", "dev.ember3d.demo.mine", null, "blank").problems()).isEmpty();
+        assertThat(Options.of("my-game", "dev.ember3d.games.mine", null, "blank").problems()).isEmpty();
         assertThat(Options.of("my-game", "dev.ember3d.demo.empty", null, "blank").problems())
                 .anySatisfy(p -> assertThat(p).contains("template's own package"));
     }
