@@ -66,6 +66,8 @@ import dev.ember3d.kit.procgen.SectorLayout;
 import dev.ember3d.kit.procgen.StreamSettings;
 import dev.ember3d.kit.procgen.WorldMap;
 import dev.ember3d.kit.procgen.WorldState;
+import dev.ember3d.kit.stats.Stats;
+import dev.ember3d.kit.stats.StatsSystem;
 import dev.ember3d.kit.procgen.WorldStreamer;
 import dev.ember3d.navgrid.NavGrid;
 import dev.ember3d.particles.ParticleEffect;
@@ -215,6 +217,7 @@ final class RunScene extends Scene {
                 .decalStyle("scorch", new DecalStyle("texture.scorch").setSize(0.8f).setLifetime(30f, 2f))
                 .particles(context.particles())
                 .audio(context.audio());
+        world().addSystem(ShooterStats.bind(new StatsSystem(world(), context.events())));
         world().addSystem(new TwinStickControlSystem(world(), context.input()));
         world().addSystem(new PerceptionSystem(world(), collision));
         world().addSystem(brains);
@@ -268,6 +271,9 @@ final class RunScene extends Scene {
         player = context.prefabs().spawn(world(), "prefab.player", at.x, 0f, at.z);
         world().setName(player, "player");
         playerHealth = world().get(player, Health.class);
+        if (start.data() != null && start.data().has(RunSave.STATS)) {
+            world().get(player, Stats.class).load(start.data().child(RunSave.STATS));
+        }
         stick = world().get(player, TwinStickControl.class);
         addCamera(context);
         listen(context);
@@ -671,7 +677,7 @@ final class RunScene extends Scene {
         world().transforms().getWorldPosition(player, at);
         long t0 = System.nanoTime();
         lastSaveBytes = RunSave.write(context().saves(), start.slot(), state, context().flags(), streamer.sectorX(at.x),
-                streamer.sectorZ(at.z), map.visitedRooms(), playSeconds);
+                streamer.sectorZ(at.z), map.visitedRooms(), playSeconds, world().get(player, Stats.class));
         saveMillis = Math.max(saveMillis, (System.nanoTime() - t0) / 1e6f);
         return lastSaveBytes;
     }

@@ -198,7 +198,7 @@ in the kits (`kit.stats`, `kit.inventory`, `kit.interaction`, ARCHITECTURE.md). 
 | I3-500 Slice scope | GD3-001 | Done | — |
 | I3-505 Default app icon | F3-054 | Done | — |
 | I3-510 The game module | F3-044 | Done | I3-500, I3-505 |
-| I3-520 Stats and modifiers | F3-045 | Outline | — |
+| I3-520 Stats and modifiers | F3-045 | Done | — |
 | I3-530 Inventory and loot | F3-046 | Outline | — |
 | I3-540 Interaction | F3-047 | Outline | — |
 | I3-550 Weapons and upgrades | F3-048 | Outline | I3-510, I3-520, I3-530 |

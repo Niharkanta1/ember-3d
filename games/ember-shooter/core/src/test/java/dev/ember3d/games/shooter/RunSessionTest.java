@@ -1,14 +1,17 @@
 package dev.ember3d.games.shooter;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
+import dev.ember3d.kit.combat.Weapon;
 import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.Team;
 import dev.ember3d.kit.procgen.SectorLayout;
 import dev.ember3d.kit.procgen.WorldMap;
 import dev.ember3d.kit.procgen.WorldState;
+import dev.ember3d.kit.stats.Modifier;
 import dev.ember3d.save.SaveData;
 import dev.ember3d.save.SaveStore;
 import dev.ember3d.save.SlotState;
@@ -130,8 +133,11 @@ class RunSessionTest {
         SaveStore saves = new FileSaveStore(new MemorySaveFiles(), ShooterGame.SLOTS, 1, () -> 1_000L);
         HeadlessRun first = new HeadlessRun(7, null);
         first.walk(5, 60 * 60 * 2);
+        first.stats().add(Modifier.multiply(ShooterStats.WEAPON_RATE, 0.2f, "upgrade.quick-hands"));
+        first.frame();
         int visited = first.map.visitedRooms();
-        assertThat(RunSave.write(saves, 2, first.state, first.flags, 0, 0, visited, 95f)).isPositive();
+        assertThat(RunSave.write(saves, 2, first.state, first.flags, 0, 0, visited, 95f, first.stats()))
+                .isPositive();
 
         assertThat(RunSave.read(saves, 1).state()).isEqualTo(SlotState.EMPTY);
         assertThat(RunSave.read(saves, 3).state()).isEqualTo(SlotState.EMPTY);
@@ -143,6 +149,10 @@ class RunSessionTest {
         assertThat(second.state.seed()).isEqualTo(7);
         assertThat(second.map.visitedRooms()).isEqualTo(visited);
         assertThat(shown(second.map)).containsExactlyInAnyOrderElementsOf(shown(first.map));
+        second.stats().load(start.data().child(RunSave.STATS));
+        second.frame();
+        assertThat(second.stats().count("upgrade.quick-hands")).as("F3-045: upgrades come back").isEqualTo(1);
+        assertThat(second.world.get(second.player, Weapon.class).rate).isCloseTo(7.2f, within(1e-4f));
     }
 
     @Test

@@ -34,6 +34,8 @@ import dev.ember3d.kit.procgen.StreamSettings;
 import dev.ember3d.kit.procgen.WorldMap;
 import dev.ember3d.kit.procgen.WorldState;
 import dev.ember3d.kit.procgen.WorldStreamer;
+import dev.ember3d.kit.stats.Stats;
+import dev.ember3d.kit.stats.StatsSystem;
 import dev.ember3d.save.SaveData;
 import dev.ember3d.save.WorldFlags;
 import dev.ember3d.scene3d.LevelLoader;
@@ -101,6 +103,7 @@ final class HeadlessRun {
         assets();
         prefabs = new PrefabLibrary(registry, assets, events);
         health = new HealthSystem(world, events);
+        world.addSystem(ShooterStats.bind(new StatsSystem(world, events)));
         world.addSystem(new SpawnerSystem(world, prefabs, events));
         world.addSystem(health);
         state = new WorldState(world, events, flags);
@@ -158,6 +161,11 @@ final class HeadlessRun {
         SaveData data = new SaveData();
         flags.save(data);
         return data;
+    }
+
+    /** The player's stats (F3-045). */
+    Stats stats() {
+        return world.get(player, Stats.class);
     }
 
     int liveHostiles() {

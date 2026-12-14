@@ -12,6 +12,7 @@
   "Hurtbox": {},
   "HitFlash": {},
   "Intent": {},
+  "Stats": {},
   "CharacterMotor": { "speed": 6 },
   "TwinStickControl": {},
   "Weapon": {

@@ -2,6 +2,7 @@ package dev.ember3d.games.shooter;
 
 import dev.ember3d.core.Log;
 import dev.ember3d.kit.procgen.WorldState;
+import dev.ember3d.kit.stats.Stats;
 import dev.ember3d.save.LoadResult;
 import dev.ember3d.save.SaveData;
 import dev.ember3d.save.SaveResult;
@@ -23,6 +24,8 @@ final class RunSave {
     static final String SECTOR_X = "run.sx";
     static final String SECTOR_Z = "run.sz";
     static final String VISITED = "run.visited";
+    /** The player's stat modifiers (F3-045): upgrades and buffs. */
+    static final String STATS = "run.stats";
 
     /**
      * What the title shows about a slot: its state, the saved data when it loads ({@link SlotState#OK}), the summary
@@ -65,13 +68,16 @@ final class RunSave {
      * -1 if writing failed.
      */
     static int write(SaveStore saves, int slot, WorldState state, WorldFlags flags, int sx, int sz, int visited,
-            float playSeconds) {
+            float playSeconds, Stats stats) {
         state.capture();
         SaveData data = new SaveData();
         flags.save(data);
         data.set(SECTOR_X, sx);
         data.set(SECTOR_Z, sz);
         data.set(VISITED, visited);
+        if (stats != null) {
+            stats.save(data.child(STATS));
+        }
         String summary = String.format(Locale.ROOT, "Seed %d, %d %s", state.seed(), visited,
                 visited == 1 ? "room" : "rooms");
         SaveResult r = saves.save(index(slot), new SlotMeta("run", playSeconds, summary), data);
