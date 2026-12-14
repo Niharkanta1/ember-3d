@@ -1,116 +1,324 @@
+
 @echo off
 setlocal EnableExtensions EnableDelayedExpansion
 
+REM ==================================================
+REM CONFIGURATION
+REM ==================================================
+
 set "DEMO=%~1"
-if not defined DEMO set "DEMO=demo-viewer"
+
+REM Default demo
+if not defined DEMO set "DEMO=demo-world"
+
+REM Validate argument count
 if not "%~2"=="" (
-    echo Usage: %~nx0 [demo-empty^|demo-shaders^|demo-viewer^|demo-arena]
+    echo Usage: %~nx0 [demo-name]
     exit /b 2
 )
+
+REM Normalize demo name
+set "DEMO=%DEMO: =%"
+
+REM Dynamic package and activity
+set "DEMO_SUFFIX=%DEMO:demo-=%"
+set "APP_ID=dev.ember3d.demo.%DEMO_SUFFIX%"
+set "ACTIVITY=%APP_ID%.android.AndroidLauncher"
+
+REM ==================================================
+REM VALIDATE DEMO
+REM ==================================================
 
 if /i "%DEMO%"=="demo-empty" set "DEMO=demo-empty"
 if /i "%DEMO%"=="demo-shaders" set "DEMO=demo-shaders"
-if /i "%DEMO%"=="demo-viewer" set "DEMO=demo-viewer"
+if /i "%DEMO%"=="demo-world" set "DEMO=demo-world"
 if /i "%DEMO%"=="demo-arena" set "DEMO=demo-arena"
-if not "%DEMO%"=="demo-empty" if not "%DEMO%"=="demo-shaders" if not "%DEMO%"=="demo-viewer" if not "%DEMO%"=="demo-arena" (
-    echo Unsupported demo "%DEMO%". Use demo-empty, demo-shaders, demo-viewer or demo-arena.
+
+if not "%DEMO%"=="demo-empty" if not "%DEMO%"=="demo-shaders" if not "%DEMO%"=="demo-world" if not "%DEMO%"=="demo-arena" (
+    echo ERROR: Unsupported demo "%DEMO%".
+    echo Supported: demo-empty, demo-shaders, demo-world, demo-arena
     exit /b 2
 )
 
+REM ==================================================
+REM ANDROID CONFIGURATION
+REM ==================================================
+
+set "AVD_NAME=ember-api23"
+set "AVD_HOME=D:\Android\android-avd"
+set "DEVICE_SERIAL=emulator-5554"
+
+set "ANDROID_AVD_HOME=%AVD_HOME%"
+
+REM Dynamic package and activity
+set "DEMO_SUFFIX=!DEMO:demo-=!"
+set "APP_ID=dev.ember3d.demo.!DEMO_SUFFIX!"
+set "ACTIVITY=!APP_ID!.android.AndroidLauncher"
+
+REM ==================================================
+REM HEADER
+REM ==================================================
+
+echo.
+echo ==========================================
+echo       Ember3D Android Launcher
+echo ==========================================
+echo Demo       : !DEMO!
+echo AVD        : !AVD_NAME!
+echo AVD Home   : !AVD_HOME!
+echo Device     : !DEVICE_SERIAL!
+echo Package    : !APP_ID!
+echo Activity   : !ACTIVITY!
+echo ==========================================
+echo.
+
+REM ==================================================
+REM FIND ADB
+REM ==================================================
+
 set "ADB="
+
 where adb >nul 2>nul
 if not errorlevel 1 set "ADB=adb"
-if not defined ADB if defined ANDROID_HOME if exist "%ANDROID_HOME%\platform-tools\adb.exe" set "ADB=%ANDROID_HOME%\platform-tools\adb.exe"
-if not defined ADB if defined ANDROID_SDK_ROOT if exist "%ANDROID_SDK_ROOT%\platform-tools\adb.exe" set "ADB=%ANDROID_SDK_ROOT%\platform-tools\adb.exe"
+
+if not defined ADB if defined ANDROID_HOME if exist "%ANDROID_HOME%\platform-tools\adb.exe" (
+    set "ADB=%ANDROID_HOME%\platform-tools\adb.exe"
+)
+
+if not defined ADB if defined ANDROID_SDK_ROOT if exist "%ANDROID_SDK_ROOT%\platform-tools\adb.exe" (
+    set "ADB=%ANDROID_SDK_ROOT%\platform-tools\adb.exe"
+)
+
 if not defined ADB (
-    echo adb was not found. Add platform-tools to PATH or set ANDROID_HOME or ANDROID_SDK_ROOT.
+    echo ERROR: ADB not found.
+    echo Configure ANDROID_HOME or ANDROID_SDK_ROOT.
     exit /b 1
 )
+
+echo ADB      : !ADB!
+
+REM ==================================================
+REM FIND EMULATOR
+REM ==================================================
 
 set "EMULATOR="
+
 where emulator >nul 2>nul
 if not errorlevel 1 set "EMULATOR=emulator"
-if not defined EMULATOR if defined ANDROID_HOME if exist "%ANDROID_HOME%\emulator\emulator.exe" set "EMULATOR=%ANDROID_HOME%\emulator\emulator.exe"
-if not defined EMULATOR if defined ANDROID_SDK_ROOT if exist "%ANDROID_SDK_ROOT%\emulator\emulator.exe" set "EMULATOR=%ANDROID_SDK_ROOT%\emulator\emulator.exe"
+
+if not defined EMULATOR if defined ANDROID_HOME if exist "%ANDROID_HOME%\emulator\emulator.exe" (
+    set "EMULATOR=%ANDROID_HOME%\emulator\emulator.exe"
+)
+
+if not defined EMULATOR if defined ANDROID_SDK_ROOT if exist "%ANDROID_SDK_ROOT%\emulator\emulator.exe" (
+    set "EMULATOR=%ANDROID_SDK_ROOT%\emulator\emulator.exe"
+)
+
 if not defined EMULATOR (
-    echo emulator was not found. Add the Android SDK emulator directory to PATH or set ANDROID_HOME or ANDROID_SDK_ROOT.
+    echo ERROR: Emulator executable not found.
     exit /b 1
 )
 
-"%EMULATOR%" -list-avds | findstr /x /c:"ember-api23" >nul
-if errorlevel 1 (
-    echo AVD "ember-api23" was not found. Create it using the API 23 x86_64 image.
+REM ==================================================
+REM VERIFY AVD
+REM ==================================================
+
+if not exist "%AVD_HOME%\%AVD_NAME%.ini" (
+    echo ERROR: Missing AVD configuration:
+    echo %AVD_HOME%\%AVD_NAME%.ini
     exit /b 1
 )
 
-set "DEVICE_SERIAL=emulator-5554"
-"%ADB%" -s !DEVICE_SERIAL! get-state >nul 2>nul
-if errorlevel 1 (
-    start "" "%EMULATOR%" -avd ember-api23 -gpu host -feature GLESDynamicVersion -port 5554
-    if errorlevel 1 (
-        echo Failed to start the ember-api23 emulator.
-        exit /b 1
-    )
+if not exist "%AVD_HOME%\%AVD_NAME%.avd\" (
+    echo ERROR: Missing AVD data directory:
+    echo %AVD_HOME%\%AVD_NAME%.avd
+    exit /b 1
 )
+
+echo Checking AVD registration...
+
+"%EMULATOR%" -list-avds | findstr /x /c:"%AVD_NAME%" >nul
+
+if errorlevel 1 (
+    echo ERROR: AVD not registered or not discoverable.
+    echo Check ANDROID_AVD_HOME and AVD configuration.
+    exit /b 1
+)
+
+REM ==================================================
+REM START ADB SERVER
+REM ==================================================
+
+echo.
+echo Starting ADB server...
+
+"%ADB%" start-server >nul 2>nul
+
+REM ==================================================
+REM CHECK EXISTING EMULATOR
+REM ==================================================
+
+echo.
+echo Checking emulator...
+
+"%ADB%" -s !DEVICE_SERIAL! get-state 2>nul | findstr /x /c:"device" >nul
+
+if errorlevel 1 (
+
+    echo Starting emulator: !AVD_NAME!
+
+    start "Ember3D Emulator" "%EMULATOR%" -avd !AVD_NAME! -gpu host -feature GLESDynamicVersion -port 5554
+
+    echo Emulator launch requested.
+
+) else (
+
+    echo Emulator already connected.
+
+)
+
+REM ==================================================
+REM WAIT FOR DEVICE CONNECTION
+REM ==================================================
+
+echo.
+echo Waiting for emulator connection...
 
 for /L %%I in (1,1,180) do (
-    adb -s !DEVICE_SERIAL! get-state 2>nul | findstr /x /c:"device" >nul
-    if not errorlevel 1 (
-        goto deviceReady
-    )
+
+    "%ADB%" -s !DEVICE_SERIAL! get-state 2>nul | findstr /x /c:"device" >nul
+
+    if not errorlevel 1 goto deviceReady
+
     timeout /t 1 /nobreak >nul
 )
-echo Timed out waiting for !DEVICE_SERIAL! to connect.
+
+echo.
+echo ERROR: Timed out waiting for emulator connection.
+echo Check emulator window and ADB logs.
 exit /b 1
 
 :deviceReady
-set "BOOT_COMPLETE="
-for /L %%I in (1,1,180) do (
-    set "BOOT_COMPLETE="
-    for /f "delims=" %%B in ('"%ADB%" -s !DEVICE_SERIAL! shell getprop sys.boot_completed 2^>nul') do set "BOOT_COMPLETE=%%B"
-    if "!BOOT_COMPLETE!"=="1" goto bootComplete
+
+echo Emulator connected successfully.
+
+REM ==================================================
+REM WAIT FOR ANDROID BOOT
+REM ==================================================
+
+echo.
+echo Waiting for Android boot...
+
+for /L %%I in (1,1,300) do (
+
+    "%ADB%" -s !DEVICE_SERIAL! shell getprop sys.boot_completed 2>nul | findstr /x "1" >nul
+
+    if not errorlevel 1 goto bootComplete
+
+    if %%I EQU 30 echo Android is still booting...
+
+    if %%I EQU 60 echo Waiting for Android services...
+
     timeout /t 1 /nobreak >nul
 )
-echo Timed out waiting for ember-api23 to finish booting.
+
+echo.
+echo ERROR: Android boot timed out.
+echo.
+echo Diagnostic information:
+
+"%ADB%" -s !DEVICE_SERIAL! shell getprop sys.boot_completed
+"%ADB%" -s !DEVICE_SERIAL! shell getprop dev.bootcomplete
+"%ADB%" -s !DEVICE_SERIAL! shell getprop init.svc.bootanim
+
 exit /b 1
 
 :bootComplete
-"%ADB%" -s !DEVICE_SERIAL! emu avd name | findstr /x /c:"ember-api23" >nul
+
+echo Android boot completed successfully.
+
+REM ==================================================
+REM VERIFY AVD IDENTITY
+REM ==================================================
+
+echo.
+echo Verifying AVD identity...
+
+"%ADB%" -s !DEVICE_SERIAL! emu avd name | findstr /x /c:"!AVD_NAME!" >nul
+
 if errorlevel 1 (
-    echo !DEVICE_SERIAL! is not running the ember-api23 AVD.
+    echo ERROR: Wrong AVD running on !DEVICE_SERIAL!.
     exit /b 1
 )
 
-if /i "%DEMO%"=="demo-empty" (
-    set "APP_ID=dev.ember3d.demo.empty"
-    set "ACTIVITY=dev.ember3d.demo.empty.android.AndroidLauncher"
-)
-if /i "%DEMO%"=="demo-shaders" (
-    set "APP_ID=dev.ember3d.demo.shaders"
-    set "ACTIVITY=dev.ember3d.demo.shaders.android.AndroidLauncher"
-)
-if /i "%DEMO%"=="demo-viewer" (
-    set "APP_ID=dev.ember3d.demo.viewer"
-    set "ACTIVITY=dev.ember3d.demo.viewer.android.AndroidLauncher"
-)
-if /i "%DEMO%"=="demo-arena" (
-    set "APP_ID=dev.ember3d.demo.arena"
-    set "ACTIVITY=dev.ember3d.demo.arena.android.AndroidLauncher"
-)
+echo AVD identity verified.
+
+REM ==================================================
+REM VERIFY ANDROID PACKAGE CONFIGURATION
+REM ==================================================
+
+echo.
+echo Target package: !APP_ID!
+
+REM ==================================================
+REM INSTALL DEMO
+REM ==================================================
+
+echo.
+echo ==========================================
+echo Installing !DEMO!
+echo ==========================================
 
 pushd "%~dp0" || exit /b 1
+
 set "ANDROID_SERIAL=!DEVICE_SERIAL!"
+
 call gradlew.bat ":demos:%DEMO%:android:installDebug"
-if errorlevel 1 (
-    set "RESULT=!ERRORLEVEL!"
-    popd
-    exit /b !RESULT!
-)
+
+set "RESULT=!ERRORLEVEL!"
+
 popd
 
-"%ADB%" -s !DEVICE_SERIAL! shell am start -W -n !APP_ID!/!ACTIVITY!
+if not "!RESULT!"=="0" (
+    echo.
+    echo ERROR: Gradle installation failed.
+    exit /b !RESULT!
+)
+
+echo.
+echo Demo installed successfully.
+
+REM ==================================================
+REM LAUNCH APPLICATION
+REM ==================================================
+
+echo.
+echo ==========================================
+echo Launching application
+echo ==========================================
+
+echo Package  : !APP_ID!
+echo Activity : !ACTIVITY!
+
+"%ADB%" -s !DEVICE_SERIAL! shell am start -W -n "!APP_ID!/!ACTIVITY!"
+
 if errorlevel 1 (
-    echo Failed to launch !APP_ID! on !DEVICE_SERIAL!.
+    echo.
+    echo ERROR: Application launch failed.
+    echo Check AndroidManifest.xml and launcher activity.
     exit /b 1
 )
+
+REM ==================================================
+REM SUCCESS
+REM ==================================================
+
+echo.
+echo ==========================================
+echo       DEMO LAUNCHED SUCCESSFULLY
+echo ==========================================
+echo Demo   : !DEMO!
+echo Device : !DEVICE_SERIAL!
+echo ==========================================
+
 exit /b 0
