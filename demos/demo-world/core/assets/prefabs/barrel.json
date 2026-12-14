@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "components": {
+  "Model": { "asset": "model.barrel" },
+  "Outline": { "width": 2.5 },
+  "Collider": { "radius": 0.45, "minY": -0.5, "maxY": 0.5 },
+  "Health": { "max": 2, "invulnerableSeconds": 0 },
+  "Hurtbox": {},
+  "HitFlash": {}
+ }
+}

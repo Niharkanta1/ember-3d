@@ -51,6 +51,9 @@ include 'demos:demo-viewer:android'
 include 'demos:demo-arena:core'      // Phase 2 exit demo: waves of enemies in one arena (I3-390, F3-033)
 include 'demos:demo-arena:desktop'
 include 'demos:demo-arena:android'
+include 'demos:demo-world:core'      // Phase 3 exit demo: a seeded world explored across sessions (I3-470, F3-043)
+include 'demos:demo-world:desktop'
+include 'demos:demo-world:android'
 include 'demos:spike-s3-01:core'      // spike S3-01, kept as a demo at the developer's request (2026-12-04)
 include 'demos:spike-s3-01:desktop'
 include 'demos:spike-s3-01:android'

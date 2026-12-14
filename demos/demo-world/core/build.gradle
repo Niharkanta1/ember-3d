@@ -1,0 +1,37 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Phase 3 world demo (F3-043): game code shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    implementation project(':kits:kit-gameplay')
+    testImplementation testFixtures(project(':ember-core'))
+    // headless libGDX for loading the exported rooms in tests (as ember-core's own tests)
+    testImplementation libs.gdx.backend.headless
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+}
+
+// worldRooms (opt-in, -Pblender=<path to blender.exe> or BLENDER): builds the ten room modules in Blender with the
+// Ember add-on (assets-src/blender/world_rooms.py) and exports them into assets/rooms, checked against this demo's
+// manifest and component schema. The exported rooms are committed, so the demo builds without Blender (F3-043).
+def blender = (findProperty('blender') ?: System.getenv('BLENDER')) as String
+def worldSchema = layout.buildDirectory.file('world-schema/ember-component-schema.json')
+tasks.register('worldSchema', JavaExec) {
+    description = 'Writes the component schema the room modules are checked against (F3-043).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember3d.data.ComponentSchema'
+    args 'dev.ember3d.demo.world.WorldComponents', worldSchema.get().asFile.path
+    outputs.file(worldSchema)
+}
+tasks.register('worldRooms', Exec) {
+    group = 'ember3d'
+    description = 'Builds and exports demo-world\'s room modules in Blender (F3-043). Needs -Pblender or BLENDER.'
+    dependsOn 'worldSchema'
+    onlyIf('-Pblender or BLENDER is set') { blender != null && !blender.isBlank() }
+    executable = blender ?: 'blender'
+    args '--background', '--factory-startup', '--python-exit-code', '1',
+            '--python', rootProject.file('assets-src/blender/world_rooms.py').path, '--',
+            file('assets').path, worldSchema.get().asFile.path
+}

@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.75, 0.5, 0.5] },
+  "Model": { "asset": "model.wall" },
+  "Outline": { "color": "#e0303cff", "width": 3 },
+  "Collider": { "shape": "BOX", "halfX": 2, "halfZ": 0.5, "maxY": 2 }
+ }
+}

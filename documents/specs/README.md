@@ -43,7 +43,7 @@
 | F3-040 | World persistence: seed, version, room state, migrations (`F3-040-WORLD-PERSISTENCE.md`) | 3 | `kit-gameplay` (`kit.procgen`), `ember.save` | Implemented 2026-12-14 |
 | F3-041 | Rooms, doors and transitions; the safe room (`F3-041-ROOMS-DOORS-TRANSITIONS.md`) | 3 | `kit-gameplay` | Implemented 2026-12-14 |
 | F3-042 | Minimap and room reveal (`F3-042-MINIMAP.md`) | 3 | `kit-gameplay` (`kit.procgen`) | Implemented 2026-12-14 |
-| F3-043 | demo-world: the Phase 3 exit demo (`F3-043-DEMO-WORLD.md`) | 3 | `demos/demo-world` | Outline 2026-12-14 |
+| F3-043 | demo-world: the Phase 3 exit demo (`F3-043-DEMO-WORLD.md`) | 3 | `demos/demo-world` | Implemented 2026-12-14 |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

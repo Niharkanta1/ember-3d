@@ -1,0 +1,7 @@
+{ "version": 1, "grid": 8, "rooms": [16, 22],
+  "modules": ["room.safe", "room.cross", "room.corridor", "room.corner", "room.tee", "room.hall", "room.yard",
+              "room.nook", "room.boss", "room.treasure"],
+  "specials": [
+    { "role": "boss", "place": "deepest", "lock": "key.boss" },
+    { "role": "treasure", "place": "leaf" } ],
+  "pieces": { "door": "prefab.door", "locked": "prefab.locked", "cap": "prefab.cap", "exit": "prefab.exit" } }

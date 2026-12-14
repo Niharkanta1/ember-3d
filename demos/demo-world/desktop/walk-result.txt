@@ -1,0 +1,5 @@
+Walk: 50 rooms, 12 sectors, save 2911 B, digest 1dd4a16df641ac75
+Generation: cold worst 0.54 ms, warm 0.14 ms average, 0.41 ms worst
+From room 10: streaming worst 1.2 ms a frame; worst frame 595 ms, 3 over 33 ms
+Room build: 0.2 ms average, worst 0.6 ms (room.yard); render calls at most 138; save worst 2.1 ms
+boss 0.4, yard 0.6, treasure 0.3, cross 0.3, hall 0.5, nook 0.2, corridor 0.4, tee 0.4, safe 0.3, corner 0.4

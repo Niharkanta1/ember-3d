@@ -1,0 +1,195 @@
+package dev.ember3d.demo.world;
+
+import com.badlogic.gdx.Application;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.backends.headless.HeadlessFiles;
+import com.badlogic.gdx.backends.headless.mock.audio.MockAudio;
+import com.badlogic.gdx.backends.headless.mock.graphics.MockGraphics;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.GdxNativesLoader;
+import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.assets.internal.AssetManifest;
+import dev.ember3d.assets.internal.GdxAssets;
+import dev.ember3d.core.Phase;
+import dev.ember3d.core.internal.GameLoop;
+import dev.ember3d.core.internal.TimeState;
+import dev.ember3d.data.ComponentRegistry;
+import dev.ember3d.data.PrefabLibrary;
+import dev.ember3d.ecs.Transform;
+import dev.ember3d.ecs.World;
+import dev.ember3d.event.internal.DefaultEventBus;
+import dev.ember3d.kit.common.Died;
+import dev.ember3d.kit.common.Health;
+import dev.ember3d.kit.common.HealthSystem;
+import dev.ember3d.kit.common.SpawnerSystem;
+import dev.ember3d.kit.common.Team;
+import dev.ember3d.kit.procgen.LevelRoomBuilder;
+import dev.ember3d.kit.procgen.ProcgenRules;
+import dev.ember3d.kit.procgen.Rooms;
+import dev.ember3d.kit.procgen.RoomsSettings;
+import dev.ember3d.kit.procgen.SectorGenerator;
+import dev.ember3d.kit.procgen.StreamSettings;
+import dev.ember3d.kit.procgen.WorldMap;
+import dev.ember3d.kit.procgen.WorldState;
+import dev.ember3d.kit.procgen.WorldStreamer;
+import dev.ember3d.save.SaveData;
+import dev.ember3d.save.WorldFlags;
+import dev.ember3d.scene3d.LevelLoader;
+import dev.ember3d.scene3d.RoomModules;
+import java.lang.reflect.Proxy;
+
+/**
+ * demo-world's procedural parts without rendering, input or sound (F3-043 tests): the real manifest, rooms exported
+ * from Blender, rules and prefabs loaded headless; the streamer, rooms, map and world state as {@link WorldScene}
+ * wires them; spawners and health ticking at 1/60 s. Dead hostiles and broken props are destroyed at once (the scene
+ * keeps corpses for 1.5 s, which only delays a room's clearing).
+ */
+final class HeadlessWorld {
+
+    static final float DT = 1f / 60f;
+    private static GdxAssets assets;
+    private static ComponentRegistry registry;
+
+    /** Loads libGDX headless and the demo's assets once for the test run. */
+    static synchronized GdxAssets assets() {
+        if (assets == null) {
+            GdxNativesLoader.load();
+            Gdx.files = new HeadlessFiles();
+            Gdx.audio = new MockAudio();
+            Gdx.graphics = new MockGraphics();
+            GL20 gl = stub(GL20.class);
+            Gdx.gl = gl;
+            Gdx.gl20 = gl;
+            Gdx.app = stub(Application.class);
+            String manifest = Gdx.files.local("assets/manifest.json").readString("UTF-8");
+            assets = new GdxAssets(AssetManifest.parse(manifest, "assets/manifest.json"),
+                    path -> Gdx.files.local("assets/" + path));
+            assets.loadGroup("global").finish();
+            registry = new ComponentRegistry();
+            new WorldComponents().register(registry);
+        }
+        return assets;
+    }
+
+    static ProcgenRules rules() {
+        return ProcgenRules.parse(assets().get("world.rules", JsonValue.class), "world.rules");
+    }
+
+    static SectorGenerator generator() {
+        return new SectorGenerator(rules(), new RoomModules(assets(), WorldDemo.CELL));
+    }
+
+    final World world = new World(false);
+    final DefaultEventBus events = new DefaultEventBus(false);
+    final TimeState time = new TimeState(DT);
+    final WorldFlags flags = new WorldFlags(events);
+    final PrefabLibrary prefabs;
+    final HealthSystem health;
+    final SectorGenerator generator = generator();
+    final WorldState state;
+    final WorldStreamer streamer;
+    final Rooms rooms;
+    final WorldMap map;
+    final int player;
+    final IntArray died = new IntArray();
+    final GameLoop loop;
+
+    /** A new world from {@code seed}, or the world of a saved slot when {@code slot} is not null. */
+    HeadlessWorld(long seed, SaveData slot) {
+        assets();
+        prefabs = new PrefabLibrary(registry, assets, events);
+        health = new HealthSystem(world, events);
+        world.addSystem(new SpawnerSystem(world, prefabs, events));
+        world.addSystem(health);
+        state = new WorldState(world, events, flags);
+        if (slot != null) {
+            flags.load(slot);
+            state.resume();
+        } else {
+            state.begin(seed);
+        }
+        streamer = new WorldStreamer(world, events, generator, state.seed(),
+                new LevelRoomBuilder(new LevelLoader(assets, prefabs), prefabs, rules()),
+                StreamSettings.defaults(WorldDemo.CELL));
+        rooms = new Rooms(world, events, streamer, state, prefabs, RoomsSettings.defaults("prefab.key"));
+        map = new WorldMap(events, streamer, state, flags);
+        events.on(Died.class, e -> died.add(e.entity()));
+        Vector3 at = rooms.safeRoomPosition(0, 0, new Vector3());
+        player = prefabs.spawn(world, "prefab.player", at.x, 0f, at.z);
+        streamer.prime(at.x, at.z);
+        loop = new GameLoop(() -> 16_666_668L, time, phase -> {
+            world.runPhase(phase, time);
+            if (phase == Phase.FIXED || phase == Phase.UPDATE) {
+                events.flush();
+            }
+        }, 5);
+    }
+
+    /** One frame: streaming around the player, rooms, the systems; the dead other than the player destroyed. */
+    void frame() {
+        Vector3 p = world.get(player, Transform.class).position;
+        streamer.update(p.x, p.z);
+        rooms.update(player, DT);
+        loop.frame();
+        for (int i = 0; i < died.size; i++) {
+            int e = died.get(i);
+            if (e != player && world.isAlive(e)) {
+                world.destroy(e);
+            }
+        }
+        died.clear();
+    }
+
+    /** Walks {@code n} rooms with {@link WorldWalk}; returns the walk. */
+    WorldWalk walk(int n, int maxFrames) {
+        WorldWalk walk = new WorldWalk(generator, state.seed(), n, 0f);
+        for (int f = 0; f < maxFrames && !walk.finished(); f++) {
+            walk.update(world, health, state, rooms.inFight(), player, DT);
+            frame();
+        }
+        return walk;
+    }
+
+    /** The slot as {@link WorldSave} writes it (without a save store). */
+    SaveData save() {
+        state.capture();
+        SaveData data = new SaveData();
+        flags.save(data);
+        return data;
+    }
+
+    int liveHostiles() {
+        int n = 0;
+        IntArray all = world.family(Health.class, Team.class).entities();
+        for (int i = 0; i < all.size; i++) {
+            Team t = world.get(all.get(i), Team.class);
+            n += t.id == WorldScene.TEAM_ENEMY && !world.get(all.get(i), Health.class).dead ? 1 : 0;
+        }
+        return n;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T stub(Class<T> type) {
+        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, (proxy, method, args) -> {
+            Class<?> r = method.getReturnType();
+            if (r == boolean.class) {
+                return false;
+            } else if (r == int.class) {
+                return 0;
+            } else if (r == long.class) {
+                return 0L;
+            } else if (r == float.class) {
+                return 0f;
+            } else if (r == double.class) {
+                return 0d;
+            } else if (r == String.class) {
+                return "";
+            } else if (r == Application.ApplicationType.class) {
+                return Application.ApplicationType.HeadlessDesktop;
+            }
+            return null;
+        });
+    }
+}

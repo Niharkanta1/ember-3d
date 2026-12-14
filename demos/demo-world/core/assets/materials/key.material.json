@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.emissive",
+  "params": { "emission": "#ffd030", "emissionStrength": 1.0, "toon": 1 } }
