@@ -127,7 +127,7 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
 - **I3-400 room modules** (F3-035) done 2026-12-14.
 - **I3-405 view culling** (F3-036) done 2026-12-14: with the game camera over a loaded sector the phone draws 161
   render calls instead of 534.
-- **Next:** G3-3 (guide chapter `03-procedural-worlds.md`, the Phase 3 gate). I3-470 (`demo-world`, F3-043; phone frame drops deferred, F3-043 risk 6), I3-460 (minimap, F3-042), I3-450 (rooms, doors, transitions, F3-041), I3-440 (world persistence, F3-040), I3-430 (sector streaming, F3-039), I3-420 (seeded generator, F3-038) and I3-410 (Blender add-on, F3-037) are done (2026-12-14). GD3-001's questions are answered (2026-12-14). Still open with the developer: whether
+- **Next:** I3-510 (the game module `games/ember-shooter`, F3-044). I3-500 (the vertical slice's scope, GD3-001) approved 2026-12-14; Phase 4 approved 2026-12-14. The developer's review of G3-3 (guide chapter `03-procedural-worlds.md`, written 2026-12-14; its approval meets the Phase 3 gate). I3-470 (`demo-world`, F3-043; phone frame drops deferred, F3-043 risk 6), I3-460 (minimap, F3-042), I3-450 (rooms, doors, transitions, F3-041), I3-440 (world persistence, F3-040), I3-430 (sector streaming, F3-039), I3-420 (seeded generator, F3-038) and I3-410 (Blender add-on, F3-037) are done (2026-12-14). GD3-001's questions are answered (2026-12-14). Still open with the developer: whether
   `demos/spike-s3-07` is removed now that `demo-arena` replaces it, and whether `demos/spike-s3-08` is kept.
 
 ## Numbering

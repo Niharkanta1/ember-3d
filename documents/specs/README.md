@@ -48,6 +48,6 @@
 ## Game design specs
 | ID | Game | Phase | Module | Status |
 |---|---|---|---|---|
-| GD3-001 | The first game: an original top-down roguelike shooter (ADR3-009) (`GD3-001-FIRST-GAME.md`) | 2–4 | `games/<name>` | Draft 2026-12-06; the developer's decisions recorded 2026-12-14 |
+| GD3-001 | The first game: an original top-down roguelike shooter (ADR3-009) (`GD3-001-FIRST-GAME.md`) | 2–4 | `games/<name>` | Draft 2026-12-06; the developer's decisions recorded 2026-12-14; slice scope approved 2026-12-14 |
 
 Specs are written just in time, when their task starts (`../SPEC_DRIVEN_WORKFLOW.md`), from `../templates/FEATURE_SPEC_TEMPLATE.md`.

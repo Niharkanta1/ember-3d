@@ -1,8 +1,8 @@
 # GD3-001 — The first game: an original top-down roguelike shooter
 
-- Status: Draft (2026-12-06), written at the start of Phase 2 under the developer's standing approval of 2026-12-04.
-  The developer answered the four questions under "Decisions" on 2026-12-14. The rest stays a proposal, tuned in
-  `demo-arena` and settled with the game's module in Phase 4.
+- Status: Approved (the vertical slice's scope approved by the developer as proposed, 2026-12-14; first drafted 2026-12-06), written at the start of Phase 2 under the developer's standing approval of 2026-12-04.
+  The developer answered the four questions under "Decisions" on 2026-12-14, and approved the vertical slice's scope
+  (I3-500) with the recommended answers to its questions the same day.
 - Phases: 2 (combat core), 3 (procedural persistent world), 4 (vertical slice)
 - Module: `games/<name>` (created with `gradlew newGame` in Phase 4); demos until then
 - Depends on: ADR3-009 (the first game), ADR3-005, ADR3-006, ADR3-008, ADR3-010; spike S3-07
@@ -57,11 +57,105 @@ up is always away from the camera. When and how the game turns it is settled in 
 Cartoon shading (`ember.toon`) with outlines (ADR3-010), from the low-poly KayKit-style art the developer provided
 (CC0). Characters are one-part models (S3-07: at most 250 render calls on the phone).
 
-## Vertical-slice scope (Phase 4; proposed)
-- One sector of about 12 generated rooms and a boss room.
-- 3 enemy archetypes and their variants, 4 weapons and about 8 upgrades.
-- Menus, settings, saves, a sound mix and the touch layout.
-- Runs from start to boss on desktop and Android within budget.
+## Vertical-slice scope (I3-500, approved 2026-12-14)
+The slice is one sector played from a new world to its boss, then the game goes on into new sectors with the same
+content. Everything below is data and game code on the Phase 2–3 engine and kits plus Phase 4's `kit.stats`,
+`kit.inventory` and `kit.interaction`; numbers are starting values, tuned in play.
+
+### The run
+- **New world:** a seed (random, or typed in a dev build), sector (0, 0)'s safe room, the pistol, 6 health, no scrap.
+- **The world is the run.** A save slot holds one world; the title shows up to **3 slots** (Continue a slot, New world
+  in an empty one, delete with `ConfirmDialog`). Nothing carries over between worlds in the slice (no meta
+  progression).
+- **Death:** back to the sector's safe room with full health (decision 1); the fight in progress resets; weapons and
+  upgrades are kept; **half of the unspent scrap is lost** (question 2).
+- **The sector's end:** killing the boss shows a victory screen (time, rooms cleared, upgrades taken), then play goes
+  on: the sector's exits open and new sectors generate as in `demo-world` (question 3).
+- **Saving:** as `demo-world` (a won fight, a key, a purchase, pause, every 60 s, suspend), plus the player's weapons,
+  upgrades and scrap.
+
+### The slice's sector
+- Rules: grid 6, **12–14 rooms** including the safe room, one treasure room (a leaf) and the boss room (deepest,
+  locked; its key in another room). The ten `demo-world` modules, with spawner markers in the fight rooms.
+- **Difficulty by depth:** the game picks each spawner's enemy when its room loads, from a table keyed by the room's
+  depth from the safe room, with the room's seed (so a room is the same after a reload): depth 1–2 the three
+  archetypes, depth 3+ adds the variants, rooms next to the boss room have one more spawner wave.
+- **Loot:** enemies drop 1 scrap (chasers) to 3 (variants); crates and barrels 0–2 scrap or a heart, from loot tables
+  (`kit.inventory`); scrap is picked up by walking over it.
+- **The safe room** has a **workbench** (`Workbench_Decorated`): interact (E, X, or the touch context button) to see 3
+  upgrades drawn from the pool and buy one with scrap (cost 10, then +5 each purchase).
+- **The treasure room** has a **weapon rack** with one weapon the player does not have, and a free choice of 1 upgrade
+  from 3.
+- **Lockers** (`Locker`) in about 2 normal rooms hold a weapon or 5–10 scrap (loot table).
+
+### Weapons (4; `Weapon` component values)
+| Weapon | Model | Fire | Values |
+|---|---|---|---|
+| Pistol (start) | `Gun_Pistol` | single, held | rate 6, speed 18, damage 1, range 18, knockback 0.6 |
+| Rifle | `Gun_Rifle` | automatic | rate 11, speed 22, damage 1, spread 5°, range 20, knockback 0.4 |
+| Scatter | `Gun_Rifle`, its own material | 6 shots in a 40° arc | rate 1.6, speed 16, damage 1, range 9, knockback 1.5 |
+| Lance | `Gun_Sniper` | slow, piercing | rate 1.2, speed 40, damage 5, pierce 3, range 30, knockback 1.2 |
+
+The player carries **one weapon**; taking another drops the held one where it stands, so it can be taken back
+(question 1). The held weapon shows in the player's hand and on the HUD.
+
+### Upgrades (8; `kit.stats` modifiers, kept for the world)
+| Upgrade | Effect | Stack |
+|---|---|---|
+| Quick Hands | fire rate +20% | up to 3 |
+| Heavy Rounds | damage +1 | up to 2 |
+| Long Barrel | projectile speed +25%, range +20% | up to 2 |
+| Piercing | pierce +1 | up to 2 |
+| Twin Shot | +1 projectile in an 8° arc | 1 |
+| Vitality | max health +2, heals 2 | up to 3 |
+| Fleet Foot | move speed +12% | up to 2 |
+| Quick Dodge | dodge cooldown −30% | 1 |
+
+Upgrades apply to whatever weapon is held (they modify the player's stats, which the weapon reads). An upgrade at its
+stack limit is not offered.
+
+### Enemies (3 archetypes and 3 variants)
+| Enemy | From | Change |
+|---|---|---|
+| Chaser, Shooter, Spreader | Phase 2 | as in `demo-arena` |
+| Brute | Chaser | scale 1.4, 4 health, speed −30%, knockback taken −70%, contact damage 2 |
+| Gunner | Shooter | bursts of 3 aimed shots |
+| Spinner | Spreader | a turning spiral (`spin`) instead of rings |
+
+Variants keep their archetype's look with an outline colour of their own, so they read at a glance (pillar 1).
+
+### The boss: the Warden
+- The dummy model at scale 2.2 with its own outline, 300 health (a slice player deals about 5–8 damage a second with
+  misses, so a fight of about 45–60 s), in the boss room (2 × 2 cells). A health bar (`HudBar`) at the top while the fight runs.
+- **Phase 1** (100–66%): walks towards the player; a ring of 12 slow shots every 2 s.
+- **Phase 2** (66–33%): stands in the middle and fires a turning spiral; calls 2 chasers every 8 s.
+- **Phase 3** (below 33%): faster; aimed bursts of 5 between rings.
+- Between phases it is shielded for 1 s, with a flash and a camera shake. On its death: a burst of particles, scrap,
+  the victory screen.
+
+### Menus, settings and sound
+- Title (slots), pause (resume, settings, quit to title), settings (music, effects and UI volume; controls with
+  `RebindMenu`; the touch layout with `TouchLayoutEditor`; graphics quality: shadows on or off and the shadow map
+  size), game over is not needed (death returns to the safe room), victory.
+- Music: one exploration track and one fight track, crossfaded when a fight starts and ends; the sound categories
+  mixed (music, effects, UI). Audio from CC0 sources or made for the game; any new asset source is asked first.
+
+### Budgets
+As the earlier phases: at most 250 render calls on the phone, no frame over budget on the phone while playing
+(I3-590, with F3-043 risk 6), a save under 8 KB with the player's items, 60 fps on desktop and the emulator.
+
+### Out of scope for the slice
+Meta progression between worlds, more than one boss, story and dialogue, more weapon slots, active items, co-op,
+content that differs between sectors.
+
+### Questions for the developer (answered 2026-12-14: the recommended answers, all four)
+1. **Weapon slots:** one held weapon, swapped by picking up (recommended: no swap button, simpler on touch), or two
+   slots with a swap button?
+2. **Death penalty:** lose half the unspent scrap (recommended: death costs something but no progress), or nothing?
+3. **After the boss:** a victory screen and play goes on into new sectors (recommended: the world stays the game), or
+   the slice ends at the victory screen?
+4. **Typed seed:** only in dev builds (recommended), or a seed field on the New world screen (needs a text field
+   style in the skin)?
 
 ## Phase 2 needs from this spec
 Phase 2 builds the engine and kit parts these proposals use:
@@ -82,3 +176,6 @@ Phase 2 builds the engine and kit parts these proposals use:
 3. **Camera:** fixed but flexible for rotation, as in "Camera" above.
 4. **Dodge:** the recommended default: a short dash with brief invulnerability, not a roll animation tied to root
    motion (root motion is Phase 5).
+5. **Slice scope (2026-12-14):** approved as proposed, with the recommended answers: one held weapon swapped by
+   picking up; death loses half the unspent scrap; after the boss a victory screen and play goes on; a typed seed only
+   in dev builds.

@@ -154,7 +154,7 @@ stay cleared and new sectors open. Approved by the developer 2026-12-14; each ta
 | I3-450 Rooms, doors, transitions | F3-041 | Done | I3-430, I3-440 |
 | I3-460 Minimap | F3-042 | Done | I3-420, I3-440 |
 | I3-470 demo-world | F3-043 | Done | all above |
-| G3-3 Guide chapter 03 | — | Not started | I3-470 |
+| G3-3 Guide chapter 03 | — | Written; awaiting review | I3-470 |
 
 - **S3-08 Generation and persistence** — run 2026-12-14 (desktop, API 23 emulator, phone): the same layout digest on
   all three; a 20-room sector generates in 0.02–0.9 ms and loads in 7–9 ms on the emulator and 57 ms on the phone; a
@@ -183,4 +183,54 @@ stay cleared and new sectors open. Approved by the developer 2026-12-14; each ta
   cleared, locked and special rooms marked; works on touch.
 - **I3-470 demo-world** (F3-043): the Phase 3 exit demo; a world generated from a seed, explored across several
   sessions, with cleared rooms and destroyed props kept, within S3-08's budgets on desktop and Android.
-- **G3-3 Guide chapter** `03-procedural-worlds.md`, including the Blender add-on and room authoring rules.
+- **G3-3 Guide chapter** `03-procedural-worlds.md`, including the Blender add-on and room authoring rules — written
+  2026-12-14, awaiting the developer's review. Its approval meets the Phase 3 exit gate.
+
+## Phase 4 — The first game: vertical slice (approved by the developer, 2026-12-14)
+No spike: Phases 2 and 3 measured the combat and world budgets (S3-07, S3-08, `demo-arena`, `demo-world`). The game
+is **Ember Shooter** in `games/ember-shooter` (GD3-001 decision 2), made with `gradlew newGame` and built from
+`demo-world`. Its own rules (runs, weapons, upgrades, the boss) live in the game module; what any game could use goes
+in the kits (`kit.stats`, `kit.inventory`, `kit.interaction`, ARCHITECTURE.md). Each task gets its spec first.
+**At a glance** (2026-12-14):
+
+| Task | Spec | Status | Needs |
+|---|---|---|---|
+| I3-500 Slice scope | GD3-001 | Done | — |
+| I3-510 The game module | F3-044 | Not started | I3-500 |
+| I3-520 Stats and modifiers | F3-045 | Not started | — |
+| I3-530 Inventory and loot | F3-046 | Not started | — |
+| I3-540 Interaction | F3-047 | Not started | — |
+| I3-550 Weapons and upgrades | F3-048 | Not started | I3-510, I3-520, I3-530 |
+| I3-560 The boss | F3-049 | Not started | I3-510 |
+| I3-570 Run structure | F3-050 | Not started | I3-550, I3-560 |
+| I3-580 Menus, settings and sound mix | F3-051 | Not started | I3-510 |
+| I3-590 Phone budgets | F3-052 | Not started | I3-570 |
+| I3-600 The vertical slice | F3-053 | Not started | all above |
+| G3-4 Guide chapter 04 | — | Not started | I3-600 |
+
+- **I3-500 Slice scope** (GD3-001): settle the proposals GD3-001 left open — the run (start, death, the end of a
+  sector, what carries over), the 4 weapons, about 8 upgrades and how they are offered, enemy variants, the boss's
+  phases and patterns, the rooms of the slice's sector — and set its status to Approved. A design task; no code.
+- **I3-510 The game module** (F3-044): `games/ember-shooter` from `newGame`, desktop and Android; `demo-world`'s
+  scene, rooms, prefabs and rules moved into it as the starting point (the demo stays as the Phase 3 demo).
+- **I3-520 Stats and modifiers** (F3-045, `kit.stats`): attributes with base values and modifiers (add, multiply,
+  override; timed or permanent), read by the other kits (move speed, fire rate, damage, health); saved with the run.
+- **I3-530 Inventory and loot** (F3-046, `kit.inventory`): items and stacks, pickups, loot tables (weights, rolls,
+  from a seed), containers; saved.
+- **I3-540 Interaction** (F3-047, `kit.interaction`): interactables with a prompt (E, X, or a touch context button),
+  range and facing; used for upgrade choices, chests and switches.
+- **I3-550 Weapons and upgrades** (F3-048, the game): GD3-001's 4 weapons and the upgrades as modifiers; the upgrade
+  choice after a cleared room; weapon pickups.
+- **I3-560 The boss** (F3-049, the game, `kit.ai` if a part is generic): the boss room, phases, fire patterns, a
+  health bar; the sector's end.
+- **I3-570 Run structure** (F3-050, the game): start, death and return to the safe room, the sector's end and the
+  next sector, what carries over between runs, in the save.
+- **I3-580 Menus, settings and sound mix** (F3-051): title, pause, settings (sound volumes, controls with
+  `RebindMenu`, the touch layout with `TouchLayoutEditor`, graphics quality), game over and victory; music and the
+  sound categories' mix.
+- **I3-590 Phone budgets** (F3-052): the frame drops on the phone deferred from `demo-world` (F3-043 risk 6: sector
+  generation, room builds and saves in one frame) and whatever the slice adds; measured on a release build; fill cost
+  (render scale or shadow map size) if needed. An ADR first if generation moves to a background thread.
+- **I3-600 The vertical slice** (F3-053): the slice plays from start to the boss on desktop, the API 23 emulator and
+  the phone, within budget; screenshots and measurements recorded.
+- **G3-4 Guide chapter** `04-making-a-game.md`: making a game with `newGame` and the kits, from Ember Shooter.
