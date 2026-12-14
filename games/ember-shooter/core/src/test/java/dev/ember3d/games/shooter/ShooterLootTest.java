@@ -38,12 +38,22 @@ class ShooterLootTest {
         int chaser = run.prefabs.spawn(run.world, "prefab.chaser", p.position.x + 2f, 0f, p.position.z);
         run.world.remove(chaser, dev.ember3d.kit.ai.Brain.class);
         run.health.kill(chaser, run.player);
-        assertThat(run.world.family(Pickup.class).size()).isEqualTo(1);
+        assertThat(scrapPickups(run)).isEqualTo(1);
         for (int i = 0; i < 60; i++) {
             run.frame();
         }
         assertThat(ShooterLoot.scrap(run.world, run.player)).isEqualTo(1);
-        assertThat(run.world.family(Pickup.class).size()).isZero();
+        assertThat(scrapPickups(run)).isZero();
+    }
+
+    /** Scrap on the ground (a treasure room's rack weapon is a pickup too). */
+    static int scrapPickups(HeadlessRun run) {
+        int n = 0;
+        var all = run.world.family(Pickup.class).entities();
+        for (int i = 0; i < all.size; i++) {
+            n += run.world.get(all.get(i), Pickup.class).item.equals(ShooterLoot.SCRAP) ? 1 : 0;
+        }
+        return n;
     }
 
     @Test

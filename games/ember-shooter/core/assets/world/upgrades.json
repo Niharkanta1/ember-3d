@@ -1,0 +1,20 @@
+{
+ "upgrades": [
+  { "id": "quick-hands", "name": "Quick Hands", "text": "fire rate +20%", "limit": 3,
+   "modifiers": [ { "stat": "weapon.rate", "multiply": 0.2 } ] },
+  { "id": "heavy-rounds", "name": "Heavy Rounds", "text": "damage +1", "limit": 2,
+   "modifiers": [ { "stat": "weapon.damage", "add": 1 } ] },
+  { "id": "long-barrel", "name": "Long Barrel", "text": "shot speed +25%, range +20%", "limit": 2,
+   "modifiers": [ { "stat": "weapon.speed", "multiply": 0.25 }, { "stat": "weapon.range", "multiply": 0.2 } ] },
+  { "id": "piercing", "name": "Piercing", "text": "shots pierce 1 more enemy", "limit": 2,
+   "modifiers": [ { "stat": "weapon.pierce", "add": 1 } ] },
+  { "id": "twin-shot", "name": "Twin Shot", "text": "+1 shot in an 8 degree arc", "limit": 1,
+   "modifiers": [ { "stat": "weapon.count", "add": 1 }, { "stat": "weapon.arc", "add": 8 } ] },
+  { "id": "vitality", "name": "Vitality", "text": "max health +2, heals 2", "limit": 3,
+   "modifiers": [ { "stat": "health.max", "add": 2 } ] },
+  { "id": "fleet-foot", "name": "Fleet Foot", "text": "move speed +12%", "limit": 2,
+   "modifiers": [ { "stat": "move.speed", "multiply": 0.12 } ] },
+  { "id": "quick-dodge", "name": "Quick Dodge", "text": "dodge cooldown -30%", "limit": 1,
+   "modifiers": [ { "stat": "dodge.cooldown", "multiply": -0.3 } ] }
+ ]
+}

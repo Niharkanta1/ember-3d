@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.55, 0.55, 0.55] },
+  "Model": { "asset": "model.locker" },
+  "Outline": { "color": "#9fe870ff", "width": 2.5 },
+  "Collider": { "shape": "BOX", "halfX": 0.65, "halfZ": 0.5, "minY": -1.3, "maxY": 3 },
+  "Container": { "table": "locker", "scatter": 1.2, "height": 0.3 },
+  "Interactable": { "prompt": "Open locker", "range": 2, "promptHeight": 2.2 }
+ }
+}

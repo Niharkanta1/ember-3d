@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.gun.pistol" },
+  "Outline": { "color": "#2f7fffff", "width": 2 }
+ }
+}

@@ -10,7 +10,7 @@ import dev.ember3d.core.PublicApi;
 public final class Pickup {
     public String item = "";
     public int count = 1;
-    /** Metres (horizontal) within which it is taken. */
+    /** Metres (horizontal) within which it is taken; 0 for never on touch (the game takes it, by interaction). */
     public float radius = 0.8f;
     /** Metres within which it flies to a collector; 0 for none. */
     public float magnetRadius = 3f;

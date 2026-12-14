@@ -137,8 +137,7 @@ class RunSessionTest {
         first.inventory().add(first.loot.items, ShooterLoot.SCRAP, 13);
         first.frame();
         int visited = first.map.visitedRooms();
-        assertThat(RunSave.write(saves, 2, first.state, first.flags, 0, 0, visited, 95f, first.stats(),
-                first.inventory()))
+        assertThat(RunSave.write(saves, 2, first.state, first.flags, 0, 0, visited, 95f, first.carry()))
                 .isPositive();
 
         assertThat(RunSave.read(saves, 1).state()).isEqualTo(SlotState.EMPTY);

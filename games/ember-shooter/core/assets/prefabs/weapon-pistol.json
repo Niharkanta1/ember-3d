@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.7, 0.7, 0.7] },
+  "Model": { "asset": "model.gun.pistol" },
+  "Outline": { "color": "#2f7fffff", "width": 3 },
+  "Pickup": { "item": "weapon.pistol", "radius": 0, "magnetRadius": 0 },
+  "Interactable": { "prompt": "Take Pistol", "range": 1.6, "promptHeight": 1.2 }
+ }
+}

@@ -245,6 +245,19 @@ class InventoryKitTest {
     }
 
     @Test
+    void aPickupWithRadiusZeroIsLeftToTheGame() {
+        collector(0f, 0f);
+        int e = prefabs.spawn(world, "prefab.heart", 0f, 0f, 0f);
+        Pickup p = world.get(e, Pickup.class);
+        p.item = "heart";
+        p.radius = 0f;
+        p.magnetRadius = 0f;
+        frames(5);
+        assertThat(world.isAlive(e)).isTrue();
+        assertThat(taken).isEmpty();
+    }
+
+    @Test
     void whatDoesNotFitStaysOnTheGround() {
         int player = collector(0f, 0f);
         world.get(player, Inventory.class).add(items, "key", 1);

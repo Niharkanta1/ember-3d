@@ -57,7 +57,7 @@ public final class PickupSystem extends EntitySystem {
         if (nearest < 0) {
             return;
         }
-        if (best <= p.radius * p.radius) {
+        if (p.radius > 0f && best <= p.radius * p.radius) {
             int fitted = world().get(nearest, Inventory.class).add(catalog, p.item, p.count);
             if (fitted > 0) {
                 p.count -= fitted;

@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.7, 0.7, 0.7] },
+  "Model": { "asset": "model.gun.sniper" },
+  "Outline": { "color": "#c77dffff", "width": 3 },
+  "Pickup": { "item": "weapon.lance", "radius": 0, "magnetRadius": 0 },
+  "Interactable": { "prompt": "Take Lance", "range": 1.6, "promptHeight": 1.2 }
+ }
+}

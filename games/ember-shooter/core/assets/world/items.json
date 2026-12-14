@@ -1,6 +1,57 @@
 {
  "items": [
-  { "id": "scrap", "name": "Scrap", "prefab": "prefab.scrap", "perPickup": 1, "tags": ["currency"] },
-  { "id": "heart", "name": "Heart", "prefab": "prefab.heart.drop", "tags": ["heal"] }
+  {
+   "id": "scrap",
+   "name": "Scrap",
+   "prefab": "prefab.scrap",
+   "perPickup": 1,
+   "tags": [
+    "currency"
+   ]
+  },
+  {
+   "id": "heart",
+   "name": "Heart",
+   "prefab": "prefab.heart.drop",
+   "tags": [
+    "heal"
+   ]
+  },
+  {
+   "id": "weapon.pistol",
+   "name": "Pistol",
+   "prefab": "prefab.weapon.pistol",
+   "limit": 1,
+   "tags": [
+    "weapon"
+   ]
+  },
+  {
+   "id": "weapon.rifle",
+   "name": "Rifle",
+   "prefab": "prefab.weapon.rifle",
+   "limit": 1,
+   "tags": [
+    "weapon"
+   ]
+  },
+  {
+   "id": "weapon.scatter",
+   "name": "Scatter",
+   "prefab": "prefab.weapon.scatter",
+   "limit": 1,
+   "tags": [
+    "weapon"
+   ]
+  },
+  {
+   "id": "weapon.lance",
+   "name": "Lance",
+   "prefab": "prefab.weapon.lance",
+   "limit": 1,
+   "tags": [
+    "weapon"
+   ]
+  }
  ]
 }

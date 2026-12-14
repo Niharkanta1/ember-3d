@@ -29,6 +29,14 @@ final class RunSave {
     static final String STATS = "run.stats";
     /** The player's inventory (F3-046): scrap. */
     static final String INVENTORY = "run.inventory";
+    /** The held weapon's ID (F3-048). */
+    static final String WEAPON = "run.weapon";
+    /** Upgrades bought at workbenches (F3-048): the next price. */
+    static final String PURCHASES = "run.purchases";
+
+    /** What the player carries between sessions (F3-045, F3-046, F3-048); null parts are not written. */
+    record Carry(Stats stats, Inventory inventory, String weapon, int purchases) {
+    }
 
     /**
      * What the title shows about a slot: its state, the saved data when it loads ({@link SlotState#OK}), the summary
@@ -71,18 +79,24 @@ final class RunSave {
      * -1 if writing failed.
      */
     static int write(SaveStore saves, int slot, WorldState state, WorldFlags flags, int sx, int sz, int visited,
-            float playSeconds, Stats stats, Inventory inventory) {
+            float playSeconds, Carry carry) {
         state.capture();
         SaveData data = new SaveData();
         flags.save(data);
         data.set(SECTOR_X, sx);
         data.set(SECTOR_Z, sz);
         data.set(VISITED, visited);
-        if (stats != null) {
-            stats.save(data.child(STATS));
-        }
-        if (inventory != null) {
-            inventory.save(data.child(INVENTORY));
+        if (carry != null) {
+            if (carry.stats() != null) {
+                carry.stats().save(data.child(STATS));
+            }
+            if (carry.inventory() != null) {
+                carry.inventory().save(data.child(INVENTORY));
+            }
+            if (carry.weapon() != null) {
+                data.set(WEAPON, carry.weapon());
+            }
+            data.set(PURCHASES, carry.purchases());
         }
         String summary = String.format(Locale.ROOT, "Seed %d, %d %s", state.seed(), visited,
                 visited == 1 ? "room" : "rooms");

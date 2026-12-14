@@ -24,6 +24,8 @@ public final class Stats {
         float value = Float.NaN;
         /** Read the base from the binding on the next update. */
         boolean rebase = true;
+        /** Write the value even if it did not change: the field was re-based. */
+        boolean write;
 
         Attribute(String name) {
             this.name = name;

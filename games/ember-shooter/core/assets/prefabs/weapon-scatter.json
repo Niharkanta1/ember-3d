@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.7, 0.7, 0.7] },
+  "Model": { "asset": "model.gun.rifle" },
+  "Outline": { "color": "#ff9a2fff", "width": 3 },
+  "Pickup": { "item": "weapon.scatter", "radius": 0, "magnetRadius": 0 },
+  "Interactable": { "prompt": "Take Scatter", "range": 1.6, "promptHeight": 1.2 }
+ }
+}

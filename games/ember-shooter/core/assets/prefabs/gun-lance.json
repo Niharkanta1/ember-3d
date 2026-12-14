@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.gun.sniper" },
+  "Outline": { "color": "#c77dffff", "width": 2 }
+ }
+}

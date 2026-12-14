@@ -90,6 +90,9 @@ final class HeadlessRun {
     final WorldFlags flags = new WorldFlags(events);
     final PrefabLibrary prefabs;
     final ShooterLoot loot;
+    final ShooterWeapons weapons;
+    final ShooterUpgrades upgrades;
+    final Stations stations;
     final HealthSystem health;
     final SectorGenerator generator = generator();
     final WorldState state;
@@ -124,6 +127,15 @@ final class HeadlessRun {
         events.on(Died.class, e -> died.add(e.entity()));
         Vector3 at = rooms.safeRoomPosition(0, 0, new Vector3());
         player = prefabs.spawn(world, "prefab.player", at.x, 0f, at.z);
+        weapons = ShooterWeapons.parse(assets.get("world.weapons", JsonValue.class), "world.weapons");
+        upgrades = ShooterUpgrades.parse(assets.get("world.upgrades", JsonValue.class), "world.upgrades");
+        weapons.equip(world, prefabs, player, slot != null ? slot.getString(RunSave.WEAPON, ShooterWeapons.START)
+                : ShooterWeapons.START);
+        stations = new Stations(world, events, prefabs, flags, weapons, upgrades, loot, player, state.seed(),
+                ShooterGame.CELL).layouts(streamer::layout);
+        if (slot != null) {
+            stations.setPurchases(slot.getInt(RunSave.PURCHASES, 0));
+        }
         streamer.prime(at.x, at.z);
         loop = new GameLoop(() -> 16_666_668L, time, phase -> {
             world.runPhase(phase, time);
@@ -164,6 +176,11 @@ final class HeadlessRun {
         SaveData data = new SaveData();
         flags.save(data);
         return data;
+    }
+
+    /** What the run saves about the player. */
+    RunSave.Carry carry() {
+        return new RunSave.Carry(stats(), inventory(), weapons.held(), stations.purchases());
     }
 
     /** The player's inventory (F3-046). */

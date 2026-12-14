@@ -57,6 +57,7 @@ public final class StatsSystem extends EntitySystem {
                 if (!Float.isNaN(base)) {
                     a.base = base;
                     a.rebase = false;
+                    a.write = true;   // the field holds the base now, whatever the value
                     stats.dirty = true;
                 }
             }
@@ -78,15 +79,16 @@ public final class StatsSystem extends EntitySystem {
             }
             float old = a.value;
             float value = stats.compute(a);
-            if (value == old) {
+            if (value == old && !a.write) {
                 continue;
             }
+            a.write = false;
             a.value = value;
             int b = names.indexOf(a.name, false);
             if (b >= 0) {
                 bindings.get(b).write(world, entity, value);
             }
-            if (!Float.isNaN(old)) {
+            if (!Float.isNaN(old) && value != old) {
                 events.publish(new StatChanged(entity, a.name, old, value));
             }
         }

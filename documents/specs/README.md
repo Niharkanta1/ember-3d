@@ -48,7 +48,7 @@
 | F3-045 | Stats and modifiers (`F3-045-STATS.md`) | 4 | `kit-gameplay` (`kit.stats`) | Implemented 2026-12-15 |
 | F3-046 | Inventory and loot (`F3-046-INVENTORY.md`) | 4 | `kit-gameplay` (`kit.inventory`) | Implemented 2026-12-15 |
 | F3-047 | Interaction (`F3-047-INTERACTION.md`) | 4 | `kit-gameplay` (`kit.interaction`) | Implemented 2026-12-15 |
-| F3-048 | Weapons and upgrades (`F3-048-WEAPONS-UPGRADES.md`) | 4 | `games/ember-shooter` | Outline 2026-12-15 |
+| F3-048 | Weapons and upgrades (`F3-048-WEAPONS-UPGRADES.md`) | 4 | `games/ember-shooter` | Implemented 2026-12-15 (device check pending) |
 | F3-049 | The boss: the Warden (`F3-049-BOSS.md`) | 4 | `games/ember-shooter` | Outline 2026-12-15 |
 | F3-050 | Run structure (`F3-050-RUN-STRUCTURE.md`) | 4 | `games/ember-shooter` | Outline 2026-12-15 |
 | F3-051 | Menus, settings and sound mix (`F3-051-MENUS-SETTINGS-SOUND.md`) | 4 | `games/ember-shooter` | Outline 2026-12-15 |

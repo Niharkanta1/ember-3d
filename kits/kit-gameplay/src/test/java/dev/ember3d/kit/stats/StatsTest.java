@@ -124,6 +124,15 @@ class StatsTest {
         frame();
         assertThat(s.base("life")).isEqualTo(4f);
         assertThat(world.get(e, Lifetime.class).seconds).isEqualTo(6f);
+
+        s.add(Modifier.override("life", 6f, "fixed"));   // value stays 6 across the next rebase
+        frame();
+        world.get(e, Lifetime.class).seconds = 2f;
+        s.rebase("life");
+        int events = changed.size();
+        frame();
+        assertThat(world.get(e, Lifetime.class).seconds).as("written although the value did not change").isEqualTo(6f);
+        assertThat(changed).as("no event: the value did not change").hasSize(events);
     }
 
     @Test

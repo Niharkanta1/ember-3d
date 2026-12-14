@@ -1,12 +1,65 @@
 {
  "tables": {
-  "chaser": { "entries": [ { "item": "scrap", "min": 1, "max": 1 } ] },
-  "shooter": { "entries": [ { "item": "scrap", "min": 1, "max": 2 } ] },
+  "chaser": {
+   "entries": [
+    {
+     "item": "scrap",
+     "min": 1,
+     "max": 1
+    }
+   ]
+  },
+  "shooter": {
+   "entries": [
+    {
+     "item": "scrap",
+     "min": 1,
+     "max": 2
+    }
+   ]
+  },
   "crate": {
    "entries": [
-    { "weight": 5, "item": "scrap", "min": 1, "max": 2 },
-    { "weight": 1, "item": "heart" },
-    { "weight": 3 }
+    {
+     "weight": 5,
+     "item": "scrap",
+     "min": 1,
+     "max": 2
+    },
+    {
+     "weight": 1,
+     "item": "heart"
+    },
+    {
+     "weight": 3
+    }
+   ]
+  },
+  "locker": {
+   "entries": [
+    {
+     "weight": 1,
+     "table": "weapon"
+    },
+    {
+     "weight": 2,
+     "item": "scrap",
+     "min": 5,
+     "max": 10
+    }
+   ]
+  },
+  "weapon": {
+   "entries": [
+    {
+     "item": "weapon.rifle"
+    },
+    {
+     "item": "weapon.scatter"
+    },
+    {
+     "item": "weapon.lance"
+    }
    ]
   }
  }

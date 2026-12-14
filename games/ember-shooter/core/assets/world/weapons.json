@@ -1,0 +1,12 @@
+{
+ "weapons": [
+  { "id": "pistol", "name": "Pistol", "outline": "#2f7fffff",
+   "rate": 6, "speed": 18, "damage": 1, "range": 18, "knockback": 0.6 },
+  { "id": "rifle", "name": "Rifle", "outline": "#7fd0ffff",
+   "rate": 11, "speed": 22, "damage": 1, "range": 20, "knockback": 0.4, "spread": 5 },
+  { "id": "scatter", "name": "Scatter", "outline": "#ff9a2fff",
+   "rate": 1.6, "speed": 16, "damage": 1, "range": 9, "knockback": 1.5, "count": 6, "arc": 40 },
+  { "id": "lance", "name": "Lance", "outline": "#c77dffff",
+   "rate": 1.2, "speed": 40, "damage": 5, "range": 30, "knockback": 1.2, "pierce": 3 }
+ ]
+}

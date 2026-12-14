@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.6, 0.6, 0.6] },
+  "Model": { "asset": "model.workbench" },
+  "Outline": { "color": "#ffc23dff", "width": 2.5 },
+  "Collider": { "shape": "BOX", "halfX": 1.5, "halfZ": 0.75, "maxY": 2.6 },
+  "Interactable": { "prompt": "Upgrade", "range": 2.4, "promptHeight": 2.2, "priority": 1 }
+ }
+}

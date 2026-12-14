@@ -68,6 +68,9 @@ import dev.ember3d.kit.procgen.WorldMap;
 import dev.ember3d.kit.interaction.InteractionPrompt;
 import dev.ember3d.kit.interaction.InteractionSystem;
 import dev.ember3d.kit.inventory.Inventory;
+import dev.ember3d.ui.MenuList;
+import java.util.List;
+import java.util.function.Predicate;
 import dev.ember3d.kit.procgen.WorldState;
 import dev.ember3d.kit.stats.Stats;
 import dev.ember3d.kit.stats.StatsSystem;
@@ -160,6 +163,11 @@ final class RunScene extends Scene {
     private Rooms rooms;
     private ShooterLoot loot;
     private InteractionPrompt prompt;
+    private ShooterWeapons weapons;
+    private ShooterUpgrades upgrades;
+    private Stations stations;
+    private Table shopPanel;
+    private boolean shopClosed;
     private WorldMap map;
     private MinimapWidget minimap;
     private Table corner;
@@ -284,6 +292,15 @@ final class RunScene extends Scene {
         if (start.data() != null && start.data().has(RunSave.INVENTORY)) {
             world().get(player, Inventory.class).load(start.data().child(RunSave.INVENTORY), loot.items);
         }
+        weapons = ShooterWeapons.parse(context.assets().get("world.weapons", JsonValue.class), "world.weapons");
+        upgrades = ShooterUpgrades.parse(context.assets().get("world.upgrades", JsonValue.class), "world.upgrades");
+        weapons.equip(world(), context.prefabs(), player, start.data() != null
+                ? start.data().getString(RunSave.WEAPON, ShooterWeapons.START) : ShooterWeapons.START);
+        stations = new Stations(world(), context.events(), context.prefabs(), context.flags(), weapons, upgrades, loot,
+                player, state.seed(), ShooterGame.CELL).layouts(streamer::layout).shop(this::openShop).say(this::show);
+        if (start.data() != null) {
+            stations.setPurchases(start.data().getInt(RunSave.PURCHASES, 0));
+        }
         stick = world().get(player, TwinStickControl.class);
         addCamera(context);
         listen(context);
@@ -310,7 +327,9 @@ final class RunScene extends Scene {
     private void warmEnemies(EngineContext context) {
         IntArray spawned = new IntArray();
         for (String enemy : new String[] {"prefab.chaser", "prefab.shooter", "prefab.spreader", "prefab.key",
-            "prefab.heart", "prefab.heart.drop", "prefab.scrap"}) {
+            "prefab.heart", "prefab.heart.drop", "prefab.scrap", "prefab.workbench", "prefab.cache", "prefab.rack",
+            "prefab.locker", "prefab.weapon.pistol", "prefab.weapon.rifle", "prefab.weapon.scatter",
+            "prefab.weapon.lance", "prefab.gun.rifle", "prefab.gun.scatter", "prefab.gun.lance"}) {
             spawned.add(context.prefabs().spawn(world(), enemy, 0f, -100f, 0f));
         }
         context.renderer().materials().warmUp(world());
@@ -470,10 +489,12 @@ final class RunScene extends Scene {
     @Override
     protected void update(float delta) {
         EngineContext context = context();
-        if (context.input().justPressed("map")) {
+        boolean shopping = shopPanel != null || shopClosed;
+        shopClosed = false;
+        if (context.input().justPressed("map") && !shopping) {
             toggleMap();
         }
-        if (context.input().justPressed("pause") && respawnIn < 0f) {
+        if (context.input().justPressed("pause") && respawnIn < 0f && !shopping) {
             if (minimap.isFull()) {
                 toggleMap();
             } else {
@@ -640,6 +661,50 @@ final class RunScene extends Scene {
         }
     }
 
+    /**
+     * The upgrade choice (F3-048) over the paused game: the offer with each upgrade's stacks and the price (0 for a free
+     * choice); choosing one asks {@code take}, which says whether it was taken. Back closes it.
+     */
+    private void openShop(String title, List<ShooterUpgrades.UpgradeDef> offer, int price,
+            Predicate<ShooterUpgrades.UpgradeDef> take) {
+        closeShop();
+        context().time().setPaused(true);
+        Stats stats = world().get(player, Stats.class);
+        MenuList menu = new MenuList(ui());
+        for (ShooterUpgrades.UpgradeDef u : offer) {
+            String label = String.format(Locale.ROOT, "%s  %d/%d  -  %s%s", u.name(), upgrades.stacks(stats, u.id()),
+                    u.limit(), u.text(), price > 0 ? "  -  " + price + " scrap" : "");
+            menu.add(label, () -> {
+                if (take.test(u)) {
+                    closeShop();
+                    saveSoon = true;
+                }
+            });
+        }
+        menu.add("Back", this::closeShop);
+        menu.onBack(this::closeShop);
+        shopPanel = new Table(ui().skin());
+        shopPanel.setBackground("panel");
+        shopPanel.pad(ui().dp(16f));
+        shopPanel.add(new Label(title, ui().skin(), "title")).padBottom(ui().dp(8f)).row();
+        if (offer.isEmpty()) {
+            shopPanel.add(new Label("Every upgrade is at its limit", ui().skin())).padBottom(ui().dp(8f)).row();
+        }
+        menu.focus(0);
+        shopPanel.add(menu).minWidth(ui().dp(420f));
+        ui().root().add(shopPanel);
+    }
+
+    private void closeShop() {
+        if (shopPanel == null) {
+            return;
+        }
+        shopPanel.remove();
+        shopPanel = null;
+        shopClosed = true;
+        context().time().setPaused(false);
+    }
+
     /** The camera leans where the player aims. */
     private void updateAim() {
         if (world().has(player, TwinStickControl.class) && stick.aiming) {
@@ -668,11 +733,15 @@ final class RunScene extends Scene {
             text = "Down - back to the safe room";
         } else if (minimap.isFull()) {
             text = "Map - drag to pan, pinch or wheel to zoom, M or Close map to close";
+        } else if (shopPanel != null) {
+            text = String.format(Locale.ROOT, "Scrap %d%s", ShooterLoot.scrap(world(), player),
+                    messageLeft > 0f ? "  |  " + message : "");
         } else if (context.time().paused()) {
             text = "Paused - saved. Esc or P to go on";
         } else {
-            text = String.format(Locale.ROOT, "Health %d/%d  |  Scrap %d  |  Rooms %d%s", playerHealth.current,
-                    playerHealth.max, ShooterLoot.scrap(world(), player), map.visitedRooms(), messageLeft > 0f ? "  |  " + message : "");
+            text = String.format(Locale.ROOT, "Health %d/%d  |  Scrap %d  |  %s  |  Rooms %d%s", playerHealth.current,
+                    playerHealth.max, ShooterLoot.scrap(world(), player), weapons.get(weapons.held()).name(),
+                    map.visitedRooms(), messageLeft > 0f ? "  |  " + message : "");
         }
         if (!text.equals(shownCaption)) {
             shownCaption = text;
@@ -690,8 +759,9 @@ final class RunScene extends Scene {
         world().transforms().getWorldPosition(player, at);
         long t0 = System.nanoTime();
         lastSaveBytes = RunSave.write(context().saves(), start.slot(), state, context().flags(), streamer.sectorX(at.x),
-                streamer.sectorZ(at.z), map.visitedRooms(), playSeconds, world().get(player, Stats.class),
-                world().get(player, Inventory.class));
+                streamer.sectorZ(at.z), map.visitedRooms(), playSeconds,
+                new RunSave.Carry(world().get(player, Stats.class), world().get(player, Inventory.class),
+                        weapons.held(), stations.purchases()));
         saveMillis = Math.max(saveMillis, (System.nanoTime() - t0) / 1e6f);
         return lastSaveBytes;
     }
@@ -784,6 +854,7 @@ final class RunScene extends Scene {
             }
             map.dispose();
             rooms.dispose();
+            stations.dispose();
             loot.dispose();
             state.dispose();
         }
