@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
 /**
  * The persistent state of a generated world (F3-040), kept in the play-through's {@link WorldFlags} so a save slot
  * holds it: the world's seed and generator version, and one flag per changed room, {@code "s<sx>_<sz>r<n>"} =
- * {@code "<state>,<opened>,<removed>"} (state bits 1 seen, 2 cleared; a bit per socket whose door is open; the indices
+ * {@code "<state>,<opened>,<removed>"} (state bits 1 seen, 2 cleared, 4 visited; a bit per socket whose door is open; the indices
  * of the room's level entities that are gone, all base 36). Doors between sectors are flags of their own,
  * {@code "s<sx>_<sz>x<side>"}, named by the sector on the edge's -X or -Z side; taken keys are {@code "s<sx>_<sz>k<tag>"}.
  *
@@ -40,6 +40,7 @@ public final class WorldState {
 
     private static final int SEEN = 1;
     private static final int CLEARED = 2;
+    private static final int VISITED = 4;
     private static final Pattern ROOM_KEY = Pattern.compile("s-?\\d+_-?\\d+(r\\d+|x\\d+|k.+)");
     private static final Log LOG = Log.get("procgen");
 
@@ -138,6 +139,21 @@ public final class WorldState {
     /** Whether the room has been loaded at least once in this world. */
     public boolean isSeen(int sx, int sz, int room) {
         return (read("s" + sx + "_" + sz + "r" + room).state & SEEN) != 0;
+    }
+
+    /** Whether the player has entered the room (F3-042: the map shows visited rooms); loading alone is "seen". */
+    public boolean isVisited(int sx, int sz, int room) {
+        return (read("s" + sx + "_" + sz + "r" + room).state & VISITED) != 0;
+    }
+
+    /** Marks the room visited; {@link Rooms} calls it when the player enters a room. */
+    public void setVisited(SectorLayout layout, int room) {
+        String key = key(layout, room);
+        RoomFlag f = read(key);
+        if ((f.state & VISITED) == 0) {
+            f.state |= VISITED;
+            write(key, f);
+        }
     }
 
     public boolean isCleared(SectorLayout layout, int room) {

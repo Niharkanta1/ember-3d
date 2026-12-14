@@ -484,14 +484,14 @@ class RoomsTest {
         start();
         enter(0);
         frames(200);
+        // the current-thread form: getThreadAllocatedBytes(id) can allocate a long[1] itself (24 bytes)
         com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        long id = Thread.currentThread().getId();
         long allocated = 0;
-        for (int i = 0; i < 2_000; i++) {
-            long before = threads.getThreadAllocatedBytes(id);
+        for (int i = 0; i < 21_000; i++) {
+            long before = threads.getCurrentThreadAllocatedBytes();
             rooms.update(player, DT);
-            if (i >= 1_000) {
-                allocated += threads.getThreadAllocatedBytes(id) - before;
+            if (i >= 20_000) {
+                allocated += threads.getCurrentThreadAllocatedBytes() - before;
             }
         }
         assertThat(allocated).as("bytes allocated over 1,000 updates").isZero();

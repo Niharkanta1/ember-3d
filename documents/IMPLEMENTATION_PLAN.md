@@ -152,7 +152,7 @@ stay cleared and new sectors open. Approved by the developer 2026-12-14; each ta
 | I3-430 Sector streaming | F3-039 | Done | I3-405, I3-420 |
 | I3-440 World persistence | F3-040 | Done | I3-420, I3-430 |
 | I3-450 Rooms, doors, transitions | F3-041 | Done | I3-430, I3-440 |
-| I3-460 Minimap | F3-042 | Outline | I3-420, I3-440 |
+| I3-460 Minimap | F3-042 | Done | I3-420, I3-440 |
 | I3-470 demo-world | F3-043 | Outline | all above |
 | G3-3 Guide chapter 03 | — | Not started | I3-470 |
 

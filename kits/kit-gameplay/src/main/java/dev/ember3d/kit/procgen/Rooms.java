@@ -205,6 +205,7 @@ public final class Rooms {
         if (now == null) {
             return;
         }
+        state.setVisited(now.layout, now.room);
         events.publish(new RoomEntered(now.layout, now.room));
         if (fight != null || state.isCleared(now.layout, now.room)) {
             return;
