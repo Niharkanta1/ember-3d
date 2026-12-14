@@ -1,0 +1,260 @@
+{
+ "version": 1,
+ "cell": 12.0,
+ "modules": [
+  {
+   "id": "room.start",
+   "width": 1,
+   "depth": 1,
+   "tags": [
+    "start"
+   ],
+   "props": 4,
+   "sockets": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ],
+    [
+     0,
+     0,
+     2
+    ],
+    [
+     0,
+     0,
+     3
+    ]
+   ]
+  },
+  {
+   "id": "room.small",
+   "width": 1,
+   "depth": 1,
+   "tags": [
+    "normal"
+   ],
+   "props": 4,
+   "sockets": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ],
+    [
+     0,
+     0,
+     2
+    ],
+    [
+     0,
+     0,
+     3
+    ]
+   ]
+  },
+  {
+   "id": "room.corridor",
+   "width": 1,
+   "depth": 1,
+   "tags": [
+    "normal"
+   ],
+   "props": 4,
+   "sockets": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     2
+    ]
+   ]
+  },
+  {
+   "id": "room.corner",
+   "width": 1,
+   "depth": 1,
+   "tags": [
+    "normal"
+   ],
+   "props": 4,
+   "sockets": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ]
+   ]
+  },
+  {
+   "id": "room.tee",
+   "width": 1,
+   "depth": 1,
+   "tags": [
+    "normal"
+   ],
+   "props": 4,
+   "sockets": [
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     1
+    ],
+    [
+     0,
+     0,
+     3
+    ]
+   ]
+  },
+  {
+   "id": "room.long",
+   "width": 2,
+   "depth": 1,
+   "tags": [
+    "normal"
+   ],
+   "props": 8,
+   "sockets": [
+    [
+     0,
+     0,
+     3
+    ],
+    [
+     1,
+     0,
+     1
+    ],
+    [
+     0,
+     0,
+     0
+    ],
+    [
+     1,
+     0,
+     0
+    ],
+    [
+     0,
+     0,
+     2
+    ],
+    [
+     1,
+     0,
+     2
+    ]
+   ]
+  },
+  {
+   "id": "room.large",
+   "width": 2,
+   "depth": 2,
+   "tags": [
+    "normal"
+   ],
+   "props": 16,
+   "sockets": [
+    [
+     0,
+     0,
+     3
+    ],
+    [
+     0,
+     1,
+     3
+    ],
+    [
+     1,
+     0,
+     1
+    ],
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     0,
+     1,
+     0
+    ],
+    [
+     1,
+     1,
+     0
+    ],
+    [
+     0,
+     0,
+     2
+    ],
+    [
+     1,
+     0,
+     2
+    ]
+   ]
+  },
+  {
+   "id": "room.boss",
+   "width": 2,
+   "depth": 2,
+   "tags": [
+    "boss"
+   ],
+   "props": 16,
+   "sockets": [
+    [
+     0,
+     0,
+     2
+    ]
+   ]
+  },
+  {
+   "id": "room.treasure",
+   "width": 1,
+   "depth": 1,
+   "tags": [
+    "treasure"
+   ],
+   "props": 4,
+   "sockets": [
+    [
+     0,
+     0,
+     2
+    ]
+   ]
+  }
+ ]
+}

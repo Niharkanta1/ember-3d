@@ -36,6 +36,12 @@ public final class Model {
     /** Whether the model is drawn. Hidden models keep their instance, so showing them again is cheap. */
     public boolean visible = true;
     /**
+     * Whether the model may be skipped when its bounds are outside the camera's view or the shadow box (F3-036; on
+     * by default). Set it to false for a model whose shader moves its vertices far from its bounds (a waving flag, a
+     * sky dome), so it does not vanish at the screen's edge.
+     */
+    public boolean cull = true;
+    /**
      * A colour the model is mixed towards after lighting, for hit flashes (F3-016): alpha is the strength, from 0 (off,
      * the default) to 1 (only the flash colour). Every shader that writes its colour through {@code ember_writeColor}
      * shows it, the built-in ones included; outlines do not. {@code kit.common.HitFlashSystem} sets it from

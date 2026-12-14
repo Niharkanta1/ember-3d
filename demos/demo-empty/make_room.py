@@ -6,9 +6,12 @@ room.gltf        demo-empty's test room: floor, four walls, a column, a crate pr
                  point light
 level-test.gltf  ember-core's LevelLoaderTest level (every node rule, nested nodes, all three light types)
 level-bad.gltf   ember-core's LevelLoaderTest level with invalid properties
+room-*.gltf      ember-core's RoomModulesTest room modules (F3-035, 12 m cells): a 1 x 1 room with four sockets, a
+                 2 x 1 hall with a socket under a turned parent, and two broken rooms
 
 Usage: python make_room.py room <output folder>
        python make_room.py test <output folder>
+       python make_room.py rooms <output folder>
 """
 import base64
 import json
@@ -154,18 +157,64 @@ def bad_level():
     return level(nodes, list(range(len(nodes))), mats, [], "bad")
 
 
+def room_modules():
+    """F3-035 test rooms on 12 m cells. A socket's +Z points out of the room: yaw 0, 90, 180 and 270 face +Z, +X, -Z
+    and -X."""
+    mats = [material("floor", [0.6, 0.6, 0.6])]
+
+    def floor(x, w, d):
+        return {"name": "floor", "mat": 0, "translation": [x, -0.1, (d - 1) * 6.0], "scale": [w * 12.0, 0.1, d * 12.0]}
+
+    def socket(name, x, z, degrees, extras):
+        return {"name": name, "translation": [x, 0, z], "rotation": yaw(degrees), "extras": extras}
+
+    cross = [floor(0, 1, 1),
+             {"name": "room", "extras": {"room": "normal", "width": 1, "depth": 1, "weight": 2,
+                                         "tags": "cave, small, cave"}},
+             socket("door-n", 0, 6, 0, {"socket": "door"}),
+             socket("door-e", 6, 0, 90, {"socket": "door.small", "width": 2}),
+             socket("door-s", 0, -6, 180, {"socket": "door"}),
+             socket("door-w", -6, 0, 270, {"socket": "door"})]
+    hall = [floor(6, 2, 1),
+            {"name": "room", "extras": {"room": "normal", "width": 2, "depth": 1}},
+            socket("door-west", -6, 0, 270, {"socket": "door", "width": 3}),
+            {"name": "north-wall", "translation": [12, 0, 0], "rotation": yaw(180), "children": [4]},
+            socket("door-north", 0, 6, 0, {"socket": "door"})]
+    bad = [floor(0, 1, 1),
+           {"name": "room", "extras": {"room": "", "width": 0, "depth": "two", "weight": -1, "tags": 3}},
+           {"name": "room-2", "extras": {"room": "normal", "width": 1, "depth": 1}},
+           {"name": "both", "extras": {"room": "normal", "socket": "door"}},
+           socket("empty-tag", 0, 6, 0, {"socket": ""}),
+           socket("bad-width", 0, -6, 180, {"socket": "door", "width": "wide"})]
+    bad_sockets = [floor(6, 2, 1),
+                   {"name": "room", "extras": {"room": "normal", "width": 2, "depth": 1}},
+                   socket("off-middle", 0.4, 6, 0, {"socket": "door"}),
+                   socket("inward", 0, -6, 0, {"socket": "door"}),
+                   socket("inner", 6, 0, 90, {"socket": "door"}),
+                   socket("dup-a", 12, 6, 0, {"socket": "door"}),
+                   socket("dup-b", 12, 6.02, 5, {"socket": "door"}),
+                   socket("tilted", 18, 0, 105, {"socket": "door"})]
+    return {"room-cross.gltf": level(cross, list(range(len(cross))), mats, [], "room cross"),
+            "room-hall.gltf": level(hall, [0, 1, 2, 3], mats, [], "room hall"),
+            "room-bad.gltf": level(bad, list(range(len(bad))), mats, [], "room bad"),
+            "room-bad-sockets.gltf": level(bad_sockets, list(range(len(bad_sockets))), mats, [], "room bad sockets")}
+
+
 def write(path, doc):
     path.write_text(json.dumps(doc), encoding="utf-8")
     print("wrote", path)
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3 or sys.argv[1] not in ("room", "test"):
+    if len(sys.argv) != 3 or sys.argv[1] not in ("room", "test", "rooms"):
         sys.exit(__doc__)
     folder = Path(sys.argv[2])
     folder.mkdir(parents=True, exist_ok=True)
     if sys.argv[1] == "room":
         write(folder / "room.gltf", room())
+    elif sys.argv[1] == "rooms":
+        for name, doc in room_modules().items():
+            write(folder / name, doc)
     else:
         write(folder / "level-test.gltf", test_level())
         write(folder / "level-bad.gltf", bad_level())

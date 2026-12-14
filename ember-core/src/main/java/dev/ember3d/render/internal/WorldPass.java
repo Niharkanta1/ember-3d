@@ -82,6 +82,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
 
         /** {@code Model.node} (F3-021), or null for the whole asset. */
         final String node;
+        /** Skinned: culled with a wider sphere (F3-036), since animation reaches past the bind pose. */
+        final boolean skinned;
 
         Drawn(SceneAsset asset) {
             this(asset, null);
@@ -97,6 +99,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             lights.localY = c.y;
             lights.localZ = c.z;
             lights.localRadius = box.isValid() ? box.getDimensions(new Vector3()).len() * 0.5f : 0f;
+            boolean anySkinned = false;
+            for (Node n : scene.modelInstance.nodes) {
+                anySkinned |= skinned(n);
+            }
+            skinned = anySkinned;
         }
 
         /** A new scene of the asset, or of only its node (an empty one when the asset has no such node). */
@@ -183,6 +190,13 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     private final Array<BillboardDraw> billboards = new Array<>(true, 2);
     private final Matrix4 scratch = new Matrix4();
     private final Vector3 scale = new Vector3();
+    /** View culling (F3-036) and this frame's lists: drawn in the shadow pass, the colour pass, or only animated. */
+    private final ViewCulling culling = new ViewCulling();
+    private final Array<RenderableProvider> shadowCasters = new Array<>(false, 256);
+    private final Array<RenderableProvider> onScreen = new Array<>(false, 256);
+    /** Every scene drawn in either pass, or animated off screen: all advance their animations. */
+    private final Array<RenderableProvider> updated = new Array<>(false, 256);
+    private final Vector3 shadowCenter = new Vector3();
     private final FrameUniforms frame = new FrameUniforms();
     private final ModelInstances<Drawn> instances = new ModelInstances<>(this::drawn);
     private final ObjectSet<String> reported = new ObjectSet<>();
@@ -253,6 +267,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             float alpha, float delta, int screenWidth, int screenHeight, Runnable beforeColors) {
         this.camera = camera;
         frame.advance(delta, screenWidth, screenHeight, camera.near, camera.far);
+        culling.begin(camera);
         if (!prepare(world, assets)) {
             drawCalls = 0;
             drewSceneDepth = false;
@@ -260,8 +275,15 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         }
         boolean sceneDepth = false;
         lights.update(world, alpha, lighting, camera, clearColor, library.devMode(), scenes.environment);
+        DirectionalShadowLight shadowLight = lights.shadowLightThisFrame();
+        if (shadowLight != null) {
+            culling.shadow(shadowLight.getCamera(), shadowLight.direction, shadowLight.getCenter(shadowCenter));
+        }
         Array<RenderableProvider> providers = scenes.getRenderableProviders();
         providers.clear();
+        shadowCasters.clear();
+        onScreen.clear();
+        updated.clear();
         outlined.clear();
         int stamp = libraryStamp;
         for (int i = 0; i < activeGroups.size; i++) {
@@ -296,8 +318,22 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             ml.z = scale.z;
             m.getScale(scale);
             ml.radius = ml.localRadius * Math.max(Math.abs(scale.x), Math.max(Math.abs(scale.y), Math.abs(scale.z)));
+            float cullRadius = ViewCulling.radius(ml.radius, drawn.skinned);
+            boolean inView = !model.cull || culling.inView(ml.x, ml.y, ml.z, cullRadius);
+            boolean casts = shadowLight != null
+                    && (!model.cull || culling.castsShadow(ml.x, ml.y, ml.z, cullRadius));
+            if (casts) {
+                shadowCasters.add(drawn.scene);
+            }
+            if (inView || casts || drawn.scene.animationController != null) {
+                updated.add(drawn.scene);   // a culled model's clips still advance (F3-036)
+            }
+            if (!inView) {
+                culling.skipped();
+                continue;
+            }
             lights.choose(ml.x, ml.y, ml.z, ml.radius, ml.points, ml.spots);
-            providers.add(drawn.scene);
+            onScreen.add(drawn.scene);
             sceneDepth |= drawn.readsSceneDepth;
             Outline outline = world.get(entity, Outline.class);
             if (outline != null && outlineWidth(entity, outline) > 0f && outlineMaterial(entity, drawn, outline)) {
@@ -309,9 +345,15 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             animator.endFrame();
         }
         sorter.count = 0;
+        // Every scene drawn or animated advances its animations; then each pass draws only its own list.
+        providers.addAll(updated);
         scenes.update(delta);
         PBRCommon.enableSeamlessCubemaps();   // what SceneManager.render() does, with the passes split
+        providers.clear();
+        providers.addAll(shadowCasters);
         scenes.renderShadows();
+        providers.clear();
+        providers.addAll(onScreen);
         if (beforeColors != null) {
             beforeColors.run();
         }
@@ -336,6 +378,16 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         drawCalls = sorter.count + outlineDraws;
         drewSceneDepth = sceneDepth;
         this.assets = null;
+    }
+
+    /** View culling on or off (F3-036, {@code EngineConfig.viewCulling}); on by default. */
+    public void setViewCulling(boolean enabled) {
+        culling.setEnabled(enabled);
+    }
+
+    /** Models (and instances) the colour pass skipped in the last frame. */
+    public int culledModels() {
+        return culling.culled();
     }
 
     /**
@@ -387,6 +439,20 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             return true;
         }
         world.transforms().getInterpolatedWorldMatrix(entity, alpha, scratch);
+        if (model.cull) {
+            ModelLights sphere = group.template.lights;
+            scale.set(sphere.localX, sphere.localY, sphere.localZ).mul(scratch);
+            float x = scale.x;
+            float y = scale.y;
+            float z = scale.z;
+            scratch.getScale(scale);
+            float r = sphere.localRadius * Math.max(Math.abs(scale.x), Math.max(Math.abs(scale.y),
+                    Math.abs(scale.z)));
+            if (!culling.inView(x, y, z, r)) {
+                culling.skipped();
+                return true;
+            }
+        }
         if (group.count == 0) {
             activeGroups.add(group);
         }

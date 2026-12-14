@@ -35,10 +35,12 @@
 | F3-032 | Positional sound (`F3-032-POSITIONAL-SOUND.md`) | 2 | `ember-core` (`ember.audio`), `kit-gameplay` (`kit.combat`) | Implemented (I3-380, 2026-12-06) |
 | F3-033 | demo-arena: the Phase 2 exit demo (`F3-033-DEMO-ARENA.md`) | 2 | `demos/demo-arena`; `ember-core` (`ember.navgrid`) | Implemented (I3-390, 2026-12-06) |
 | F3-034 | Windows launch scripts (`F3-034-WINDOWS-LAUNCH-SCRIPTS.md`) | 1 | repository-root development scripts | Implemented (I3-225, 2026-12-06) |
+| F3-035 | Room modules: footprint, role and sockets read from the glTF (`F3-035-ROOM-MODULES.md`) | 3 | `ember-core` (`ember.scene3d`) | Implemented (I3-400, 2026-12-14) |
+| F3-036 | View culling: models outside the camera's view and the shadow box are not drawn (`F3-036-VIEW-CULLING.md`) | 3 | `ember-core` (`ember.render`, `render.internal`, `ember.debug`) | Implemented (I3-405, 2026-12-14) |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |
 |---|---|---|---|---|
-| GD3-001 | The first game: an original top-down roguelike shooter (ADR3-009) (`GD3-001-FIRST-GAME.md`) | 2–4 | `games/<name>` | Draft 2026-12-06; two decisions are the developer's |
+| GD3-001 | The first game: an original top-down roguelike shooter (ADR3-009) (`GD3-001-FIRST-GAME.md`) | 2–4 | `games/<name>` | Draft 2026-12-06; the developer's decisions recorded 2026-12-14 |
 
 Specs are written just in time, when their task starts (`../SPEC_DRIVEN_WORKFLOW.md`), from `../templates/FEATURE_SPEC_TEMPLATE.md`.

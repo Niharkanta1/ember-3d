@@ -76,7 +76,13 @@ public class EmberGame implements ApplicationListener {
 
     /** For tests: supplies the asset service instead of reading the manifest from the game's assets. */
     EmberGame(EngineConfig config, Function<EngineConfig, GdxAssets> assetsFactory) {
-        this(config, assetsFactory, c -> GdxRenderer.create(c.qualityTier, c.backgroundColor));
+        this(config, assetsFactory, c -> {
+            GdxRenderer renderer = GdxRenderer.create(c.qualityTier, c.backgroundColor);
+            if (renderer != null) {
+                renderer.setViewCulling(c.viewCulling);
+            }
+            return renderer;
+        });
     }
 
     /** For tests: also supplies the renderer (null for none, as on headless backends). */
@@ -243,7 +249,8 @@ public class EmberGame implements ApplicationListener {
             Scene scene = context.scenes().current();
             debug.recordFrame(context.time().unscaledDelta(), System.nanoTime() - start, context.time().fixedTick(),
                     context.time().droppedFixedSteps(), scene == null ? 0 : scene.worldInternal().entityCount(),
-                    renderer == null ? 0 : renderer.renderCallsLastFrame());
+                    renderer == null ? 0 : renderer.renderCallsLastFrame(),
+                    renderer == null ? 0 : renderer.culledLastFrame());
         }
     }
 

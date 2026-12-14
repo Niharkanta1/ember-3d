@@ -1,0 +1,143 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "room.start",
+      "path": "rooms/start.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "room.small",
+      "path": "rooms/small.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "room.corridor",
+      "path": "rooms/corridor.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "room.corner",
+      "path": "rooms/corner.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "room.tee",
+      "path": "rooms/tee.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "room.long",
+      "path": "rooms/long.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "room.large",
+      "path": "rooms/large.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "room.boss",
+      "path": "rooms/boss.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "room.treasure",
+      "path": "rooms/treasure.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "rooms.modules",
+      "path": "rooms/modules.json",
+      "type": "json",
+      "group": "global"
+    },
+    {
+      "id": "model.crate",
+      "path": "models/crate.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "prefab.crate",
+      "path": "prefabs/crate.json",
+      "type": "json",
+      "group": "global"
+    },
+    {
+      "id": "model.barrel",
+      "path": "models/barrel.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "prefab.barrel",
+      "path": "prefabs/barrel.json",
+      "type": "json",
+      "group": "global"
+    },
+    {
+      "id": "model.door",
+      "path": "models/door.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "prefab.door",
+      "path": "prefabs/door.json",
+      "type": "json",
+      "group": "global"
+    },
+    {
+      "id": "model.locked",
+      "path": "models/locked.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "prefab.locked",
+      "path": "prefabs/locked.json",
+      "type": "json",
+      "group": "global"
+    },
+    {
+      "id": "model.cap",
+      "path": "models/cap.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "prefab.cap",
+      "path": "prefabs/cap.json",
+      "type": "json",
+      "group": "global"
+    },
+    {
+      "id": "model.exit",
+      "path": "models/exit.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "prefab.exit",
+      "path": "prefabs/exit.json",
+      "type": "json",
+      "group": "global"
+    },
+    {
+      "id": "input.spike",
+      "path": "input.json",
+      "type": "json",
+      "group": "global"
+    }
+  ]
+}

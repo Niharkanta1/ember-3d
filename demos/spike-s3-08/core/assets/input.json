@@ -1,0 +1,8 @@
+{ "version": 1,
+  "contexts": {
+    "gameplay": {
+      "actions": {
+        "regenerate": ["N", "TAP"],
+        "nextSector": ["E", "DOUBLE_TAP"],
+        "persistence": ["P"],
+        "gameCamera": ["C"] } } } }

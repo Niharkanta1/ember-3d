@@ -56,3 +56,6 @@ include 'demos:spike-s3-01:android'
 include 'demos:spike-s3-07:core'      // spike S3-07, the Phase 2 combat budget (throwaway)
 include 'demos:spike-s3-07:desktop'
 include 'demos:spike-s3-07:android'
+include 'demos:spike-s3-08:core'      // spike S3-08, the Phase 3 generation and persistence budgets (throwaway)
+include 'demos:spike-s3-08:desktop'
+include 'demos:spike-s3-08:android'

@@ -166,7 +166,7 @@ class DebugOverlayTest {
         DebugOverlay overlay = new DebugOverlay(true, false);
         overlay.rect(1, 2, 3, 4, Color.GREEN);
         for (int i = 0; i < 120; i++) {
-            overlay.recordFrame(1f / 60f, 1_000_000L, i, 0, 5, 2);
+            overlay.recordFrame(1f / 60f, 1_000_000L, i, 0, 5, 2, 0);
         }
 
         overlay.renderWorld(canvas, world);
@@ -195,7 +195,7 @@ class DebugOverlayTest {
         for (int i = 0; i < 60; i++) {
             float frame = i == 30 ? 0.05f : (1f - 0.05f) / 59f;   // one 50 ms hitch in a one-second window
             tick += i == 30 ? 3 : 1;
-            overlay.recordFrame(frame, i == 30 ? 4_000_000L : 1_000_000L, tick, 2, 18, 3);
+            overlay.recordFrame(frame, i == 30 ? 4_000_000L : 1_000_000L, tick, 2, 18, 3, 0);
         }
 
         String[] lines = overlay.panelLines();
@@ -207,12 +207,22 @@ class DebugOverlayTest {
     }
 
     @Test
+    void culledModelsFollowTheRenderCalls() {
+        DebugOverlay overlay = new DebugOverlay(true, true);
+        for (int i = 0; i < 60; i++) {
+            overlay.recordFrame(1f / 60f, 1_000_000L, i, 0, 650, 140, 410);
+        }
+
+        assertThat(overlay.panelLines()[3]).isEqualTo("entities 650   render calls 140 (culled 410)");
+    }
+
+    @Test
     void stepsLastFrameComeFromTheFixedTickDifference() {
         DebugOverlay overlay = new DebugOverlay(true, true);
-        overlay.recordFrame(0.01f, 0, 10, 0, 0, 0);
+        overlay.recordFrame(0.01f, 0, 10, 0, 0, 0, 0);
         assertThat(overlay.panelLines()[2]).startsWith("fixed steps 0");   // first frame: no previous tick
 
-        overlay.recordFrame(0.01f, 0, 13, 0, 0, 0);
+        overlay.recordFrame(0.01f, 0, 13, 0, 0, 0, 0);
 
         assertThat(overlay.panelLines()[2]).startsWith("fixed steps 3");
     }

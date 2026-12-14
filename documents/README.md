@@ -79,7 +79,8 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   lights become entities. `demo-empty` loads a test room. Checked on desktop and the phone.
 - **Done:** I3-220 (demo-viewer, F3-022), 2026-12-06: the Phase 1 exit demo, a glTF room with the cartoon look,
   outlines, a shadow, decals and the top-down camera. Desktop 5.5 ms, API 23 emulator 17.5 ms, phone 60 fps.
-- **Written:** G3-1, the guide chapter `guide/01-rendering-and-cameras.md`, 2026-12-06, for the developer's review.
+- **Phase 1 is complete** (2026-12-14): G3-1, the guide chapter `guide/01-rendering-and-cameras.md` (written
+  2026-12-06), is approved by the developer, which meets the Phase 1 exit gate.
 - **Phase 2 started** 2026-12-06 under the developer's standing approval: spike S3-07 (combat budget), the Phase 2
   task list, the draft GD3-001.
 - **Done:** I3-300 (planar collision, F3-023), 2026-12-06: `ember.collision` with circle, box and polygon colliders,
@@ -117,11 +118,17 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   (`run-desktop.bat demo-arena`). A full wave of 24 enemies is 91 render calls on the phone and the API 23 emulator
   (S3-07's budget: 250). The demo found and fixed a flow-field bug: a target pressed against cover stopped every
   enemy.
-- **Done:** G3-2 written, 2026-12-06: the Phase 2 guide chapter `guide/02-collision-combat-and-ai.md`, from the
-  delivered code and `demo-arena`, waiting for the developer's review.
-- **Next:** waiting on the developer: the reviews of the Phase 1 and Phase 2 chapters (the Phase 1 and 2 gates),
-  GD3-001's two open decisions and whether `demos/spike-s3-07` is removed now that `demo-arena` replaces it. Phase 3
-  starts after the Phase 2 gate is approved.
+- **Phase 2 is complete** (2026-12-14): G3-2, the guide chapter `guide/02-collision-combat-and-ai.md` (written
+  2026-12-06 from the delivered code and `demo-arena`), is approved by the developer, which meets the Phase 2 exit
+  gate.
+- **Phase 3 started** 2026-12-14 on the developer's go-ahead: spike S3-08 (generation and persistence) has run on
+  desktop, the API 23 emulator and the phone, and the proposed Phase 3 task list is in `IMPLEMENTATION_PLAN.md`.
+- **Approved** 2026-12-14: S3-08's finding and the Phase 3 task list.
+- **I3-400 room modules** (F3-035) done 2026-12-14.
+- **I3-405 view culling** (F3-036) done 2026-12-14: with the game camera over a loaded sector the phone draws 161
+  render calls instead of 534.
+- **Next:** I3-410 (Blender add-on), spec F3-037 first, on the developer's go-ahead. GD3-001's questions are answered (2026-12-14). Still open with the developer: whether
+  `demos/spike-s3-07` is removed now that `demo-arena` replaces it, and whether `demos/spike-s3-08` is kept.
 
 ## Numbering
 Ember3D's IDs carry a 3: `ADR3-xxx`, `F3-xxx` (specs), `GD3-xxx` (game design specs), `I3-xxx` (tasks), `S3-xx`

@@ -46,6 +46,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private final PostChain post;
     private final Runnable rebindScene;
     private WorldPass worldPass;
+    private boolean viewCulling = true;
     private ModelAnimator animator;
     private final DecalPool decals = new DecalPool();
     private final java.util.List<BillboardSource> billboards = new java.util.ArrayList<>(2);
@@ -196,6 +197,7 @@ public final class GdxRenderer implements Renderer, Disposable {
             }
             worldPass.setModelAnimator(animator);
             worldPass.setView(camera, lighting, clearColor);
+            worldPass.setViewCulling(viewCulling);
         }
         return worldPass;
     }
@@ -291,6 +293,19 @@ public final class GdxRenderer implements Renderer, Disposable {
     @Override
     public int renderCallsLastFrame() {
         return worldPass == null ? 0 : worldPass.drawCalls();
+    }
+
+    @Override
+    public int culledLastFrame() {
+        return worldPass == null ? 0 : worldPass.culledModels();
+    }
+
+    /** View culling on or off (F3-036); set from {@code EngineConfig.viewCulling} when the engine starts. */
+    public void setViewCulling(boolean enabled) {
+        viewCulling = enabled;
+        if (worldPass != null) {
+            worldPass.setViewCulling(enabled);
+        }
     }
 
     @Override

@@ -66,6 +66,8 @@ public final class DebugOverlay {
     private long droppedSteps;
     private int entities;
     private int renderCalls;
+    /** Models skipped by view culling in the last frame (F3-036). */
+    private int culled;
     private int passes;
     private float passMs;
     /** An optional fifth line from a subsystem (lighting, F-031); empty hides it. */
@@ -219,7 +221,7 @@ public final class DebugOverlay {
     }
 
     public void recordFrame(float frameSeconds, long engineNanos, long fixedTick, long droppedTotal, int entityCount,
-            int renderCallCount) {
+            int renderCallCount, int culledCount) {
         if (!visible) {
             return;
         }
@@ -228,6 +230,7 @@ public final class DebugOverlay {
         droppedSteps = droppedTotal;
         entities = entityCount;
         renderCalls = renderCallCount;
+        culled = culledCount;
         windowFrames++;
         windowSeconds += frameSeconds;
         windowFrameSum += frameSeconds;
@@ -325,6 +328,9 @@ public final class DebugOverlay {
     private CharSequence line4() {
         text.setLength(0);
         text.append("entities ").append(entities).append("   render calls ").append(renderCalls);
+        if (culled > 0) {
+            text.append(" (culled ").append(culled).append(')');
+        }
         if (passes > 0) {
             text.append("   passes ").append(passes).append(" (");
             appendMs(passMs);

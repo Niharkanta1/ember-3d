@@ -78,6 +78,7 @@ class ComponentSchemaTest {
                       "asset": { "kind": "string", "default": null },
                       "material": { "kind": "string", "default": null },
                       "visible": { "kind": "boolean", "default": true },
+                      "cull": { "kind": "boolean", "default": true },
                       "flash": { "kind": "color", "default": "#ffffff00" },
                       "instanced": { "kind": "boolean", "default": false },
                       "node": { "kind": "string", "default": null }

@@ -55,6 +55,12 @@ public final class EngineConfig {
     /** Shows the debug overlay from the start (useful on phones, which have no F3 key). */
     public boolean debugOverlayVisibleAtStart = false;
 
+    /**
+     * Skips models outside the camera's view and the shadow box (F3-036). On by default; turn it off to compare or to
+     * rule it out when hunting a drawing bug. Read once, when the renderer is made.
+     */
+    public boolean viewCulling = true;
+
     /** The scene started at boot (F-010); null starts no scene. */
     public Supplier<Scene> firstScene;
 

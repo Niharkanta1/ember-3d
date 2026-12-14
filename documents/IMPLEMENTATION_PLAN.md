@@ -96,7 +96,7 @@ later rendering task draws through it.
   emulator and an adb-connected phone for `demo-empty`, `demo-shaders` and `demo-viewer`; usage is in the root
   `README.md`. Device launches remain unverified in this session.
 - **G3-1 Guide chapter** `01-rendering-and-cameras.md`, with a section on writing shaders — written 2026-12-06,
-  waiting for the developer's review (the Phase 1 gate closes when it is approved).
+  approved by the developer 2026-12-14. With it the Phase 1 exit gate is met.
 
 ## Phase 2 — Shooter core (started 2026-12-06 under the developer's standing approval of 2026-12-04)
 Listed after spike S3-07 (`spikes/S3-07-COMBAT-BUDGET.md`, run 2026-12-06): the simulation is cheap; draw calls set
@@ -106,8 +106,9 @@ the first game's own rules wait for its module in Phase 4. Art: the developer's 
 - **S3-07 Combat budget** — run 2026-12-06 (desktop, API 23 emulator, phone): logic about 0.15 ms per fixed step on
   the emulator; 8-part characters cost 24 draws each; skinning cap raised from 12 to 48 bones.
 - **GD3-001 The first game's design spec** (`specs/GD3-001-FIRST-GAME.md`): the core loop, controls, camera, combat
-  feel and the vertical-slice scope; its open questions (death in a persistent world, the working title) are the
-  developer's.
+  feel and the vertical-slice scope; the developer answered its four questions 2026-12-14 (after a death the player
+  returns to a safe room and cleared rooms stay cleared; working title Ember Shooter; a fixed camera that may rotate;
+  the dodge is a dash).
 - **I3-300 Planar collision** (F3-023, `ember.collision`, ADR3-005) — done 2026-12-06: circles, boxes, rotated boxes and convex
   polygons on XZ with height ranges; a uniform grid; layers and masks; triggers with enter and exit events;
   kinematic movement with sliding; ray, circle and point queries; debug drawing.
@@ -131,5 +132,39 @@ the first game's own rules wait for its module in Phase 4. Art: the developer's 
   listener; loops that follow entities, emitters, weapon sounds.
 - **I3-390 demo-arena** (F3-033) — done 2026-12-06: the Phase 2 exit demo; one hand-made arena, the player against
   waves of enemies, on desktop and Android; budgets from S3-07.
-- **G3-2 Guide chapter** `02-collision-combat-and-ai.md` — written 2026-12-06, waiting for the developer's review
-  (the Phase 2 gate closes when it is approved).
+- **G3-2 Guide chapter** `02-collision-combat-and-ai.md` — written 2026-12-06, approved by the developer
+  2026-12-14. With it the Phase 2 exit gate is met.
+
+## Phase 3 — Procedural, persistent world (started 2026-12-14 on the developer's go-ahead)
+Listed after spike S3-08 (`spikes/S3-08-GENERATION-PERSISTENCE.md`, run 2026-12-14). Generating is cheap and the same
+on every device; loading is the cost (57 ms a sector on the phone), and with no view culling a loaded sector is 534
+render calls. GD3-001's decisions (2026-12-14) apply: after a death the player returns to a safe room, cleared rooms
+stay cleared and new sectors open. Approved by the developer 2026-12-14; each task still gets its spec first.
+- **S3-08 Generation and persistence** — run 2026-12-14 (desktop, API 23 emulator, phone): the same layout digest on
+  all three; a 20-room sector generates in 0.02–0.9 ms and loads in 7–9 ms on the emulator and 57 ms on the phone; a
+  save after 50 explored rooms is 1.3 KB.
+- **I3-400 Room modules** (F3-035, `ember.scene3d`, ADR3-006) — done 2026-12-14: a room module describes itself in its glTF (a `room`
+  node with the footprint and role, `socket` nodes with side, width and tag); `RoomModules` reads them once per asset;
+  room authoring rules (cell size, pivots, export settings).
+- **I3-405 View culling** (F3-036, `ember.render`, from S3-08) — done 2026-12-14: models outside the camera's view are skipped in the
+  world pass and the shadow pass, from model bounds; render calls of a sector on the phone back under S3-07's 250.
+- **I3-410 Blender add-on** (F3-037, `tools/blender-addon`, ADR3-003 amendment 1): an "Ember" panel to mark prefabs,
+  colliders, triggers, spawn points, sockets and the room node, and edit component fields from the component schema;
+  checks and one-click glTF export; tested against sample scenes in `assets-src/`.
+- **I3-420 Seeded generator** (F3-038, `kit.procgen`): room graphs on a sector grid from rules in JSON (room count,
+  module weights, special rooms, locked doors); one `RandomXS128` per sector from the world seed, the sector and the
+  generator version; golden layout tests.
+- **I3-430 Sector streaming** (F3-039, `kit.procgen`, `ember.scene3d`): sectors generated when approached and loaded
+  over several frames within a per-frame budget; sectors joined through matching exits; far sectors unloaded; doors,
+  caps and exits placed at sockets.
+- **I3-440 World persistence** (F3-040, `ember.save`, `kit.procgen`): the world seed, generator version and generated
+  sectors in the save; one world flag per changed room (doors, props, loot, cleared); changes applied when a room
+  loads; migrations for generator versions.
+- **I3-450 Rooms, doors and transitions** (F3-041, `kit.interaction` or `kit.procgen`): doors close when a room's
+  fight starts and open when it is cleared, locked doors and keys, the safe room the player returns to after a death,
+  transitions between rooms and sectors.
+- **I3-460 Minimap and room reveal** (F3-042, `ember.ui`, `kit.procgen`): rooms appear on the map as they are seen;
+  cleared, locked and special rooms marked; works on touch.
+- **I3-470 demo-world** (F3-043): the Phase 3 exit demo; a world generated from a seed, explored across several
+  sessions, with cleared rooms and destroyed props kept, within S3-08's budgets on desktop and Android.
+- **G3-3 Guide chapter** `03-procedural-worlds.md`, including the Blender add-on and room authoring rules.

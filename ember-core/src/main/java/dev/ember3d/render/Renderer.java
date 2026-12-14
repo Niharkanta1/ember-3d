@@ -68,6 +68,12 @@ public interface Renderer {
     int renderCallsLastFrame();
 
     /**
+     * Models the world pass skipped in the last frame because they were outside the camera's view (F3-036); each
+     * instance of an instanced model counts. 0 when culling is off ({@code EngineConfig.viewCulling}).
+     */
+    int culledLastFrame();
+
+    /**
      * Picking with rays (F3-020): which entity with a {@link Model} a ray (for example {@code input.pointerRay(ray)})
      * hits, and the world boxes of models.
      */

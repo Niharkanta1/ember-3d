@@ -1,0 +1,7 @@
+{
+ "version": 1,
+ "components": {
+  "Model": { "asset": "model.exit" },
+  "Outline": { "width": 1.5 }
+ }
+}
