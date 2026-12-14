@@ -38,7 +38,7 @@
 | F3-035 | Room modules: footprint, role and sockets read from the glTF (`F3-035-ROOM-MODULES.md`) | 3 | `ember-core` (`ember.scene3d`) | Implemented (I3-400, 2026-12-14) |
 | F3-036 | View culling: models outside the camera's view and the shadow box are not drawn (`F3-036-VIEW-CULLING.md`) | 3 | `ember-core` (`ember.render`, `render.internal`, `ember.debug`) | Implemented (I3-405, 2026-12-14) |
 | F3-037 | Blender add-on: panel, checks, one-click export (`F3-037-BLENDER-ADDON.md`) | 3 | `tools/blender-addon` | Implemented 2026-12-14 |
-| F3-038 | Seeded generator: sectors, room graphs, golden hashes (`F3-038-SEEDED-GENERATOR.md`) | 3 | `kit-gameplay` (`kit.procgen`) | Outline 2026-12-14 |
+| F3-038 | Seeded generator: sectors, room graphs, golden hashes (`F3-038-SEEDED-GENERATOR.md`) | 3 | `kit-gameplay` (`kit.procgen`) | Implemented 2026-12-14 |
 | F3-039 | Sector streaming: generate on approach, load within a frame budget (`F3-039-SECTOR-STREAMING.md`) | 3 | `kit-gameplay` (`kit.procgen`) | Outline 2026-12-14 |
 | F3-040 | World persistence: seed, version, room state, migrations (`F3-040-WORLD-PERSISTENCE.md`) | 3 | `kit-gameplay` (`kit.procgen`), `ember.save` | Outline 2026-12-14 |
 | F3-041 | Rooms, doors and transitions; the safe room (`F3-041-ROOMS-DOORS-TRANSITIONS.md`) | 3 | `kit-gameplay` | Outline 2026-12-14 |
