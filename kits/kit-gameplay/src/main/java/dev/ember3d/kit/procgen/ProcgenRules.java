@@ -14,7 +14,8 @@ import java.util.Set;
  * <pre>{@code { "version": 1, "grid": 8, "rooms": [16, 22],
  *   "modules": ["room.safe", "room.cross", "room.boss"],
  *   "safe": "safe", "fill": "normal", "edgeTag": "door",
- *   "specials": [ { "role": "boss", "place": "deepest", "lock": "key.boss" } ] }}</pre>
+ *   "specials": [ { "role": "boss", "place": "deepest", "lock": "key.boss" } ],
+ *   "pieces": { "door": "prefab.door", "locked": "prefab.door.locked", "cap": "prefab.wall" } }}</pre>
  *
  * Immutable. {@link #parse} reports every problem at once.
  */
@@ -41,7 +42,7 @@ public final class ProcgenRules {
     }
 
     private static final Set<String> KEYS =
-            Set.of("version", "grid", "rooms", "modules", "safe", "fill", "edgeTag", "specials");
+            Set.of("version", "grid", "rooms", "modules", "safe", "fill", "edgeTag", "specials", "pieces");
     private static final Set<String> SPECIAL_KEYS = Set.of("role", "place", "lock");
 
     private final int grid;
@@ -52,9 +53,10 @@ public final class ProcgenRules {
     private final String fillRole;
     private final String edgeTag;
     private final List<Special> specials;
+    private final String[] pieces;
 
     private ProcgenRules(int grid, int minRooms, int maxRooms, List<String> modules, String safeRole,
-            String fillRole, String edgeTag, List<Special> specials) {
+            String fillRole, String edgeTag, List<Special> specials, String[] pieces) {
         this.grid = grid;
         this.minRooms = minRooms;
         this.maxRooms = maxRooms;
@@ -63,6 +65,7 @@ public final class ProcgenRules {
         this.fillRole = fillRole;
         this.edgeTag = edgeTag;
         this.specials = List.copyOf(specials);
+        this.pieces = pieces;
     }
 
     /**
@@ -157,6 +160,25 @@ public final class ProcgenRules {
                 }
             }
         }
+        String[] pieces = new String[RoomBuilder.Piece.values().length];
+        JsonValue pc = json.get("pieces");
+        if (pc != null && !pc.isObject()) {
+            problems.add(source + ": \"pieces\" must be an object");
+        } else if (pc != null) {
+            for (JsonValue v = pc.child; v != null; v = v.next) {
+                RoomBuilder.Piece kind = null;
+                for (RoomBuilder.Piece k : RoomBuilder.Piece.values()) {
+                    if (k.name().toLowerCase(Locale.ROOT).equals(v.name)) {
+                        kind = k;
+                    }
+                }
+                if (kind == null) {
+                    problems.add(source + ": unknown piece \"" + v.name + "\" (door, locked, cap or exit)");
+                } else {
+                    pieces[kind.ordinal()] = text(v, null, "pieces." + v.name, source, problems);
+                }
+            }
+        }
         if (minRooms > 0 && minRooms < 1 + specials.size()) {
             problems.add(source + ": \"rooms\" min must be at least 1 + the number of specials (" + (1 + specials.size())
                     + ")");
@@ -164,7 +186,7 @@ public final class ProcgenRules {
         if (!problems.isEmpty()) {
             throw new ProcgenException("Rules '" + source + "' are invalid", problems);
         }
-        return new ProcgenRules(grid, minRooms, maxRooms, modules, safe, fill, edgeTag, specials);
+        return new ProcgenRules(grid, minRooms, maxRooms, modules, safe, fill, edgeTag, specials, pieces);
     }
 
     private static int whole(JsonValue v, int fallback, String key, String source, List<String> problems) {
@@ -220,6 +242,11 @@ public final class ProcgenRules {
     /** The socket tag of the doors between sectors (default {@code "door"}). */
     public String edgeTag() {
         return edgeTag;
+    }
+
+    /** The prefab ID placed at sockets of that kind (F3-039), or null when the rules name none. */
+    public String piece(RoomBuilder.Piece kind) {
+        return pieces[kind.ordinal()];
     }
 
     /** The special rooms, in placement order, unmodifiable. */

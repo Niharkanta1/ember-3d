@@ -57,4 +57,23 @@ class ProcgenRulesTest {
         assertThat(e.problems()).containsExactly(
                 "test rules: \"rooms\" min must be at least 1 + the number of specials (3)");
     }
+
+    @Test
+    void piecesAreOptionalAndChecked() {
+        ProcgenRules rules = TestModules.rules("""
+                { "version": 1, "rooms": [2, 3], "modules": ["room.a"],
+                  "pieces": { "door": "prefab.door", "cap": "prefab.wall" } }""");
+
+        assertThat(rules.piece(RoomBuilder.Piece.DOOR)).isEqualTo("prefab.door");
+        assertThat(rules.piece(RoomBuilder.Piece.CAP)).isEqualTo("prefab.wall");
+        assertThat(rules.piece(RoomBuilder.Piece.LOCKED)).isNull();
+        assertThat(TestModules.rules().piece(RoomBuilder.Piece.EXIT)).isNull();
+
+        ProcgenException e = catchThrowableOfType(ProcgenException.class, () -> TestModules.rules("""
+                { "version": 1, "rooms": [2, 3], "modules": ["room.a"],
+                  "pieces": { "window": "prefab.glass", "exit": 4 } }"""));
+        assertThat(e.problems()).containsExactly(
+                "test rules: unknown piece \"window\" (door, locked, cap or exit)",
+                "test rules: \"pieces.exit\" must be text");
+    }
 }

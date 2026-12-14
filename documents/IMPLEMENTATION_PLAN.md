@@ -149,7 +149,7 @@ stay cleared and new sectors open. Approved by the developer 2026-12-14; each ta
 | I3-405 View culling | F3-036 | Done | — |
 | I3-410 Blender add-on | F3-037 | Done | I3-400 |
 | I3-420 Seeded generator | F3-038 | Done | I3-400 |
-| I3-430 Sector streaming | F3-039 | Outline | I3-405, I3-420 |
+| I3-430 Sector streaming | F3-039 | Done | I3-405, I3-420 |
 | I3-440 World persistence | F3-040 | Outline | I3-420, I3-430 |
 | I3-450 Rooms, doors, transitions | F3-041 | Outline | I3-430, I3-440 |
 | I3-460 Minimap | F3-042 | Outline | I3-420, I3-440 |

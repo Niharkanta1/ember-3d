@@ -166,6 +166,11 @@ public final class SectorGenerator {
         return found.toArray();
     }
 
+    /** The rules this generator uses. */
+    public ProcgenRules rules() {
+        return rules;
+    }
+
     /** One SplitMix64 finalising step. */
     static long mix(long z) {
         z += 0x9E3779B97F4A7C15L;
