@@ -34,6 +34,7 @@ import dev.ember3d.kit.procgen.StreamSettings;
 import dev.ember3d.kit.procgen.WorldMap;
 import dev.ember3d.kit.procgen.WorldState;
 import dev.ember3d.kit.procgen.WorldStreamer;
+import dev.ember3d.kit.inventory.Inventory;
 import dev.ember3d.kit.stats.Stats;
 import dev.ember3d.kit.stats.StatsSystem;
 import dev.ember3d.save.SaveData;
@@ -88,6 +89,7 @@ final class HeadlessRun {
     final TimeState time = new TimeState(DT);
     final WorldFlags flags = new WorldFlags(events);
     final PrefabLibrary prefabs;
+    final ShooterLoot loot;
     final HealthSystem health;
     final SectorGenerator generator = generator();
     final WorldState state;
@@ -113,6 +115,7 @@ final class HeadlessRun {
         } else {
             state.begin(seed);
         }
+        loot = new ShooterLoot(world, events, prefabs, assets, health, state.seed());
         streamer = new WorldStreamer(world, events, generator, state.seed(),
                 new LevelRoomBuilder(new LevelLoader(assets, prefabs), prefabs, rules()),
                 StreamSettings.defaults(ShooterGame.CELL));
@@ -161,6 +164,11 @@ final class HeadlessRun {
         SaveData data = new SaveData();
         flags.save(data);
         return data;
+    }
+
+    /** The player's inventory (F3-046). */
+    Inventory inventory() {
+        return world.get(player, Inventory.class);
     }
 
     /** The player's stats (F3-045). */

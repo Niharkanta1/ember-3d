@@ -1,0 +1,6 @@
+{
+ "items": [
+  { "id": "scrap", "name": "Scrap", "prefab": "prefab.scrap", "perPickup": 1, "tags": ["currency"] },
+  { "id": "heart", "name": "Heart", "prefab": "prefab.heart.drop", "tags": ["heal"] }
+ ]
+}

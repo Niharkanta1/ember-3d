@@ -65,6 +65,7 @@ import dev.ember3d.kit.procgen.SectorGenerator;
 import dev.ember3d.kit.procgen.SectorLayout;
 import dev.ember3d.kit.procgen.StreamSettings;
 import dev.ember3d.kit.procgen.WorldMap;
+import dev.ember3d.kit.inventory.Inventory;
 import dev.ember3d.kit.procgen.WorldState;
 import dev.ember3d.kit.stats.Stats;
 import dev.ember3d.kit.stats.StatsSystem;
@@ -155,6 +156,7 @@ final class RunScene extends Scene {
     private TimedRoomBuilder builder;
     private WorldState state;
     private Rooms rooms;
+    private ShooterLoot loot;
     private WorldMap map;
     private MinimapWidget minimap;
     private Table corner;
@@ -259,6 +261,7 @@ final class RunScene extends Scene {
             context.flags().clear();
             state.begin(start.seed() != null ? start.seed() : MathUtils.random(1L, 999_999L));
         }
+        loot = new ShooterLoot(world(), context.events(), context.prefabs(), context.assets(), health, state.seed());
         builder = new TimedRoomBuilder(new LevelRoomBuilder(new LevelLoader(context.assets(), context.prefabs()),
                 context.prefabs(), rules));
         streamer = new WorldStreamer(world(), context.events(), generator, state.seed(), builder,
@@ -273,6 +276,9 @@ final class RunScene extends Scene {
         playerHealth = world().get(player, Health.class);
         if (start.data() != null && start.data().has(RunSave.STATS)) {
             world().get(player, Stats.class).load(start.data().child(RunSave.STATS));
+        }
+        if (start.data() != null && start.data().has(RunSave.INVENTORY)) {
+            world().get(player, Inventory.class).load(start.data().child(RunSave.INVENTORY), loot.items);
         }
         stick = world().get(player, TwinStickControl.class);
         addCamera(context);
@@ -300,7 +306,7 @@ final class RunScene extends Scene {
     private void warmEnemies(EngineContext context) {
         IntArray spawned = new IntArray();
         for (String enemy : new String[] {"prefab.chaser", "prefab.shooter", "prefab.spreader", "prefab.key",
-            "prefab.heart"}) {
+            "prefab.heart", "prefab.heart.drop", "prefab.scrap"}) {
             spawned.add(context.prefabs().spawn(world(), enemy, 0f, -100f, 0f));
         }
         context.renderer().materials().warmUp(world());
@@ -658,8 +664,8 @@ final class RunScene extends Scene {
         } else if (context.time().paused()) {
             text = "Paused - saved. Esc or P to go on";
         } else {
-            text = String.format(Locale.ROOT, "Health %d/%d  |  Rooms %d%s", playerHealth.current, playerHealth.max,
-                    map.visitedRooms(), messageLeft > 0f ? "  |  " + message : "");
+            text = String.format(Locale.ROOT, "Health %d/%d  |  Scrap %d  |  Rooms %d%s", playerHealth.current,
+                    playerHealth.max, ShooterLoot.scrap(world(), player), map.visitedRooms(), messageLeft > 0f ? "  |  " + message : "");
         }
         if (!text.equals(shownCaption)) {
             shownCaption = text;
@@ -677,7 +683,8 @@ final class RunScene extends Scene {
         world().transforms().getWorldPosition(player, at);
         long t0 = System.nanoTime();
         lastSaveBytes = RunSave.write(context().saves(), start.slot(), state, context().flags(), streamer.sectorX(at.x),
-                streamer.sectorZ(at.z), map.visitedRooms(), playSeconds, world().get(player, Stats.class));
+                streamer.sectorZ(at.z), map.visitedRooms(), playSeconds, world().get(player, Stats.class),
+                world().get(player, Inventory.class));
         saveMillis = Math.max(saveMillis, (System.nanoTime() - t0) / 1e6f);
         return lastSaveBytes;
     }
@@ -770,6 +777,7 @@ final class RunScene extends Scene {
             }
             map.dispose();
             rooms.dispose();
+            loot.dispose();
             state.dispose();
         }
     }

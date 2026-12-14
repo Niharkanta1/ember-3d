@@ -19,7 +19,7 @@ class RunSaveTest {
     @Test
     void aSlotIsWrittenReadAndDeletedWithoutTouchingTheOthers() {
         HeadlessRun run = new HeadlessRun(48211, null);
-        int bytes = RunSave.write(saves, 2, run.state, run.flags, 1, -1, 9, 370f, run.stats());
+        int bytes = RunSave.write(saves, 2, run.state, run.flags, 1, -1, 9, 370f, run.stats(), run.inventory());
         assertThat(bytes).isPositive();
         assertThat(files.exists("slot1.json")).as("slot 2 is the store's index 1").isTrue();
 
@@ -33,7 +33,7 @@ class RunSaveTest {
         assertThat(RunSave.read(saves, 1).state()).isEqualTo(SlotState.EMPTY);
         assertThat(RunSave.read(saves, 3).state()).isEqualTo(SlotState.EMPTY);
 
-        RunSave.write(saves, 3, run.state, run.flags, 0, 0, 1, 10f, null);
+        RunSave.write(saves, 3, run.state, run.flags, 0, 0, 1, 10f, null, null);
         assertThat(RunSave.read(saves, 3).summary()).isEqualTo("Seed 48211, 1 room");
         assertThat(RunSave.delete(saves, 2)).isTrue();
         assertThat(RunSave.read(saves, 2).state()).isEqualTo(SlotState.EMPTY);

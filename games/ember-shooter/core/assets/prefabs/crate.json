@@ -7,6 +7,7 @@
   "Collider": { "shape": "BOX", "halfX": 2, "halfZ": 2, "maxY": 1.2 },
   "Health": { "max": 3, "invulnerableSeconds": 0 },
   "Hurtbox": {},
-  "HitFlash": {}
+  "HitFlash": {},
+  "LootDrop": { "table": "crate", "height": 0.4 }
  }
 }

@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [8, 8, 8] },
+  "Model": { "asset": "model.bullet", "material": "material.heart" },
+  "Outline": { "color": "#ff4060ff", "width": 3 },
+  "Pickup": { "item": "heart", "magnetRadius": 2 }
+ }
+}

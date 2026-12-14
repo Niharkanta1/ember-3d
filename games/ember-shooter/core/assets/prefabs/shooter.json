@@ -14,6 +14,7 @@
   "Senses": { "range": 30, "memorySeconds": 30 },
   "Brain": { "state": "idle shooter" },
   "Intent": {},
+  "LootDrop": { "table": "shooter" },
   "CharacterMotor": { "speed": 3.5, "acceleration": 30 },
   "Swarm": { "directDistance": 40, "stopDistance": 6 },
   "Weapon": {

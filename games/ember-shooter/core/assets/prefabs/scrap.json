@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [6, 6, 6] },
+  "Model": { "asset": "model.bullet", "material": "material.scrap" },
+  "Outline": { "color": "#ffc23dff", "width": 2 },
+  "Pickup": { "item": "scrap" }
+ }
+}

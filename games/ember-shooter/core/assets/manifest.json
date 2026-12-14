@@ -14,6 +14,7 @@
     {"id": "material.bolt.enemy", "path": "materials/bolt-enemy.material.json", "type": "material", "group": "global"},
     {"id": "material.key", "path": "materials/key.material.json", "type": "material", "group": "global"},
     {"id": "material.heart", "path": "materials/heart.material.json", "type": "material", "group": "global"},
+    {"id": "material.scrap", "path": "materials/scrap.material.json", "type": "material", "group": "global"},
     {"id": "room.safe", "path": "rooms/safe.gltf", "type": "model", "group": "global"},
     {"id": "room.cross", "path": "rooms/cross.gltf", "type": "model", "group": "global"},
     {"id": "room.corridor", "path": "rooms/corridor.gltf", "type": "model", "group": "global"},
@@ -37,6 +38,8 @@
     {"id": "prefab.spawner", "path": "prefabs/spawner.json", "type": "json", "group": "global"},
     {"id": "prefab.key", "path": "prefabs/key.json", "type": "json", "group": "global"},
     {"id": "prefab.heart", "path": "prefabs/heart.json", "type": "json", "group": "global"},
+    {"id": "prefab.heart.drop", "path": "prefabs/heart-drop.json", "type": "json", "group": "global"},
+    {"id": "prefab.scrap", "path": "prefabs/scrap.json", "type": "json", "group": "global"},
     {"id": "prefab.door", "path": "prefabs/door.json", "type": "json", "group": "global"},
     {"id": "prefab.locked", "path": "prefabs/locked.json", "type": "json", "group": "global"},
     {"id": "prefab.cap", "path": "prefabs/cap.json", "type": "json", "group": "global"},
@@ -47,6 +50,8 @@
     {"id": "sfx.death", "path": "sounds/death.wav", "type": "sound", "group": "global", "maxInstances": 4},
     {"id": "sfx.hurt", "path": "sounds/hurt.wav", "type": "sound", "group": "global", "maxInstances": 2},
     {"id": "world.rules", "path": "world/rules.json", "type": "json", "group": "global"},
+    {"id": "world.items", "path": "world/items.json", "type": "json", "group": "global"},
+    {"id": "world.loot", "path": "world/loot.json", "type": "json", "group": "global"},
     {"id": "input.world", "path": "input.json", "type": "json", "group": "global"}
   ]
 }

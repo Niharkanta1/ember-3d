@@ -14,6 +14,7 @@
   "Senses": { "range": 30, "memorySeconds": 30 },
   "Brain": { "state": "idle spreader" },
   "Intent": {},
+  "LootDrop": { "table": "shooter" },
   "CharacterMotor": { "speed": 0, "acceleration": 30, "takesKnockback": false },
   "Weapon": {
    "projectile": "prefab.bolt.enemy", "rate": 0.67, "count": 8, "arc": 360, "spin": 15, "speed": 6, "damage": 1,

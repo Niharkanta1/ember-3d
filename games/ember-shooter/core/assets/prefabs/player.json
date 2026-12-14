@@ -13,6 +13,8 @@
   "HitFlash": {},
   "Intent": {},
   "Stats": {},
+  "Inventory": {},
+  "Collector": {},
   "CharacterMotor": { "speed": 6 },
   "TwinStickControl": {},
   "Weapon": {

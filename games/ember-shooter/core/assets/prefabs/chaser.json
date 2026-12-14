@@ -14,6 +14,7 @@
   "Senses": { "range": 30, "memorySeconds": 30 },
   "Brain": { "state": "idle chaser" },
   "Intent": {},
+  "LootDrop": { "table": "chaser" },
   "CharacterMotor": { "speed": 4.5, "acceleration": 30 },
   "Swarm": { "directDistance": 40, "stopDistance": 0.3 }
  }

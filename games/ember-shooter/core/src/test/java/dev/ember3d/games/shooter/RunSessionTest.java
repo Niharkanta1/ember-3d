@@ -134,9 +134,11 @@ class RunSessionTest {
         HeadlessRun first = new HeadlessRun(7, null);
         first.walk(5, 60 * 60 * 2);
         first.stats().add(Modifier.multiply(ShooterStats.WEAPON_RATE, 0.2f, "upgrade.quick-hands"));
+        first.inventory().add(first.loot.items, ShooterLoot.SCRAP, 13);
         first.frame();
         int visited = first.map.visitedRooms();
-        assertThat(RunSave.write(saves, 2, first.state, first.flags, 0, 0, visited, 95f, first.stats()))
+        assertThat(RunSave.write(saves, 2, first.state, first.flags, 0, 0, visited, 95f, first.stats(),
+                first.inventory()))
                 .isPositive();
 
         assertThat(RunSave.read(saves, 1).state()).isEqualTo(SlotState.EMPTY);
@@ -151,6 +153,9 @@ class RunSessionTest {
         assertThat(shown(second.map)).containsExactlyInAnyOrderElementsOf(shown(first.map));
         second.stats().load(start.data().child(RunSave.STATS));
         second.frame();
+        second.inventory().load(start.data().child(RunSave.INVENTORY), second.loot.items);
+        assertThat(second.inventory().count(ShooterLoot.SCRAP)).as("F3-046: scrap comes back (13 plus what the walk picked up)")
+                .isEqualTo(first.inventory().count(ShooterLoot.SCRAP)).isGreaterThanOrEqualTo(13);
         assertThat(second.stats().count("upgrade.quick-hands")).as("F3-045: upgrades come back").isEqualTo(1);
         assertThat(second.world.get(second.player, Weapon.class).rate).isCloseTo(7.2f, within(1e-4f));
     }

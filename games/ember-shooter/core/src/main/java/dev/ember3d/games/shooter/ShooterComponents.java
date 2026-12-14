@@ -6,6 +6,7 @@ import dev.ember3d.kit.ai.AiKit;
 import dev.ember3d.kit.character.CharacterKit;
 import dev.ember3d.kit.combat.CombatKit;
 import dev.ember3d.kit.common.CommonKit;
+import dev.ember3d.kit.inventory.InventoryKit;
 import dev.ember3d.kit.stats.StatsKit;
 
 /**
@@ -21,5 +22,6 @@ public final class ShooterComponents implements ComponentSetup {
         CombatKit.register(registry);
         AiKit.register(registry);
         StatsKit.register(registry);
+        InventoryKit.register(registry);
     }
 }
