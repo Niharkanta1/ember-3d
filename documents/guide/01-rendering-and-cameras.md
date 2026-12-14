@@ -4,7 +4,7 @@ This chapter covers what Phase 1 delivers: glTF models, materials and shaders (b
 look, lights, shadows and fog, outlines, post effects, decals, instancing, the top-down and orbit cameras, picking,
 debug drawing, and levels built in Blender. It follows the two Phase 1 demos, `demo-shaders` and `demo-viewer`.
 
-> Status: written for the developer's review at the Phase 1 gate (G3-1, 2026-12-06); not approved yet. Written from
+> Status: approved by the developer at the Phase 1 gate (G3-1, 2026-12-14). Written from
 > the delivered code, `demo-shaders`, `demo-viewer` and `demo-empty`.
 
 Conventions used everywhere: Y is up, units are metres, angles are degrees, and an entity's forward is its
@@ -27,8 +27,8 @@ Conventions used everywhere: Y is up, units are metres, angles are degrees, and 
 - Two demos: `demo-shaders` (every shader, effect and camera) and `demo-viewer` (a room with everything together,
   the Phase 1 exit demo).
 
-Not yet: collision and the player character (Phase 2), particles, and the semirealistic look (Phase 10; the tier
-exists, its content does not).
+Not in this chapter: collision, the player character, particles and positional sound came in Phase 2 (chapter 02).
+Not yet: the semirealistic look (Phase 10; the tier exists, its content does not).
 
 ## 2. Running the demos
 ```powershell
@@ -40,7 +40,7 @@ exists, its content does not).
 Both start dev builds: F3 shows the overlay (frame time, render calls), F1 the dev tools, F12 takes a screenshot.
 
 **demo-viewer:** a pawn walks a loop through two rooms; the top-down camera follows it. Click or tap a floor, wall or
-prop to leave a scorch mark (at most 64; the oldest go first). X, or a two-finger tap, shakes the camera.
+prop to leave a scorch mark (at most 64; the oldest go first). X, or a double tap, shakes the camera.
 
 **demo-shaders:** a stage with every built-in shader, the post-effect presets and both cameras; the caption at the
 bottom lists its keys.
@@ -49,10 +49,25 @@ On Android (a phone over USB, or the emulator from chapter 00):
 ```powershell
 .\gradlew.bat :demos:demo-viewer:android:installDebug
 ```
-Start the emulator with the host GPU, or the GLES 3.0 path is not available:
+Start the emulator with the host GPU, or the GLES 3.0 path is not available. `-no-snapshot` boots it fresh: a
+saved snapshot can leave adb showing the emulator as offline.
 ```powershell
-emulator -avd ember-api23 -gpu host -feature GLESDynamicVersion
+emulator -avd ember-api23 -gpu host -feature GLESDynamicVersion -no-snapshot
 ```
+**Launch scripts:** the repository root has scripts that do these steps for you. Each takes a demo name
+(`demo-empty`, `demo-shaders`, `demo-viewer` or `demo-arena`; `demo-viewer` when left out):
+```powershell
+.\run-desktop.bat demo-shaders
+```
+```powershell
+.\run-emulator.bat demo-viewer
+```
+```powershell
+.\run-phone.bat demo-viewer
+```
+`run-emulator.bat` starts `ember-api23` if it is not running, waits for it to boot, installs and starts the demo.
+`run-phone.bat` installs and starts it on a phone over USB; give the adb serial as a second argument when more than
+one device is connected.
 
 ## 3. Models
 A model is an asset of manifest type `model`:
@@ -135,7 +150,7 @@ parameters and render state:
 | `ember.scroll` | a scrolling texture; lava, conveyor belts | `texture`, `speed`, `textureScale`, `emissionStrength` |
 | `ember.rim` | a coloured rim; shields, selection | `rimColor`, `rimPower`, `rimStrength` |
 | `ember.water` | cartoon water with foam at the shore | `shallow`, `deep`, `foam`, `depthFade`, `foamWidth`, `crestFoam`, `waveScale`, `waveSpeed`, `waveStrength`, `clarity`, `toon` |
-| `ember.hologram` | see-through scan lines | see the shader file |
+| `ember.hologram` | see-through scan lines | `color`, `lineDensity`, `lineSpeed`, `lineStrength`, `rimPower`, `flicker`, `alpha` |
 | `ember.outline` | the outline hull (section 6); used by `Outline`, not set by hand | — |
 
 `ember.water` needs `"blend": "alpha"` and reads the scene's depth to find the shore (`demo-shaders`'
@@ -185,7 +200,8 @@ Scene-wide settings are in `context.renderer().lighting()`:
 | `ambientColor`, `ambientIntensity` | white, 0.45 | light everywhere; 0.35 suits a toon scene with a sun |
 | `defaultSun` | on | the sun used when there is no `DirectionalLight` |
 | `shadows`, `shadowDistance` | on, 30 m | the sun's shadow, out to this distance from the camera |
-| `shadowMapSize`, `shadowBias` | per tier | 0 means the tier's size; otherwise a power of two from 256 to 4096 |
+| `shadowMapSize` | 0 (the tier's size: 1024 low-poly, 2048 semirealistic) | otherwise a power of two from 256 to 4096 |
+| `shadowBias` | 0.002 | raise it if surfaces show shadow stripes ("acne") |
 | `fog`, `fogColor`, `fogStart`, `fogEnd`, `fogExponent` | off | distance fog |
 
 `lighting.reset()` puts everything back to the defaults; call it when a scene starts if a scene before it changed
@@ -322,7 +338,8 @@ void main()
 
 ### 9.4 A post effect
 A post shader lists the feature `post`, uses the vertex stage `ember/post.vert`, reads the picture so far from
-`u_source` and writes `out_FragColor`. From `demo-shaders`' scanlines:
+`u_source` and writes `out_FragColor`. A shortened version of `demo-shaders`' scanlines (the demo's files add a
+screen curve and an optional flicker, the `curve` and `flicker` parameters):
 ```json
 { "version": 1, "vertex": "ember/post.vert", "fragment": "glsl.scanlines.frag", "features": ["post"],
   "params": { "lineCount": { "type": "float", "default": 180 }, "darkness": { "type": "float", "default": 0.3 } } }
@@ -397,11 +414,14 @@ orbit.distance = 12f;
 orbit.autoRotate = 10f;   // degrees per second while the user does nothing
 world().addSystem(new OrbitCameraSystem(world(), context.renderer().camera(), context.time(), context.input()));
 ```
-Its fields include `focus`, `focusOffset`, `yaw`, `pitch` (30), `minPitch`/`maxPitch`, `minDistance`/`maxDistance`,
-`smoothing`, `pointerInput`, `dragDegreesPerPixel`, `wheelZoom`, `autoRotatePause`.
+It circles `focus`, or follows an entity when you set `target` (`orbit.target = world().ref(player)`; `focus` is
+then written every frame). Its other fields include `focusOffset`, `yaw`, `pitch` (30), `minPitch`/`maxPitch`
+(5/85), `minDistance`/`maxDistance` (2/60), `smoothing`, `pointerInput`, `dragDegreesPerPixel`, `wheelZoom`,
+`autoRotatePause`, `pixelSnap` and `enabled`.
 
 **Shake:** `shake.addTrauma(0.6f)` on an entity with `CameraShake` next to the camera component. Trauma adds up to 1
-and fades on its own.
+and fades on its own. Tune it with `maxOffset` (0.3 m at full trauma), `maxRoll` (2 degrees), `frequency` (12 Hz)
+and `decay` (1.5 trauma lost per second).
 
 ## 12. Picking, debug drawing and the dev tools
 **Picking** finds the entity under a ray, such as the pointer:

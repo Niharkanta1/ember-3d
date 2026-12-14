@@ -4,7 +4,7 @@ This chapter covers what Phase 2 delivers: collision on the ground plane, grid n
 animation, twin-stick controls, and the gameplay kits for characters, combat and enemy AI, with particles and sound
 placed in the world. It follows `demo-arena`, the Phase 2 exit demo, where all of it runs together.
 
-> Status: written for the developer's review at the Phase 2 gate (G3-2, 2026-12-06); not approved yet. Written from
+> Status: approved by the developer at the Phase 2 gate (G3-2, 2026-12-14). Written from
 > the delivered code, `demo-arena` and its tests.
 
 Conventions from chapter 01 still hold: Y is up, units are metres, angles are degrees, and an entity's forward is its
@@ -61,9 +61,12 @@ In dev builds, G draws the navigation grid's blocked cells and the flow field to
 overlay, F3 shows the overlay (frame time, render calls) and F1 the dev tools.
 
 The enemies:
-- **chaser** (red, small): runs at the player and hits on contact;
-- **shooter** (orange): stops about 6 m away and fires bursts of three slow shots;
-- **spreader** (purple, large): stands where it came in and fires a turning ring of eight shots.
+- **chaser** (red outline, small): runs at the player and hits on contact;
+- **shooter** (orange outline): stops about 6 m away and fires bursts of three slow shots;
+- **spreader** (purple outline, large): stands where it came in and fires a turning ring of eight shots.
+
+Every character is the same KayKit dummy model; the outline colour and the size tell them apart. The player has a
+blue outline.
 
 ## 3. Planar collision
 ### Colliders and movers
@@ -283,6 +286,7 @@ world().addSystem(projectiles);                                                /
 world().addSystem(new CollisionSystem(world(), collision));                    // FIXED: re-index, triggers
 world().addSystem(health);                                                     // FIXED: invulnerability timers
 world().addSystem(new HitFlashSystem(world(), context.events()));              // UPDATE: flashes
+world().addSystem(new ActorAnimation(world()));                                // UPDATE: picks clips (section 5)
 ```
 Gameplay runs at the fixed step (60 Hz); the frame's input and the flashes run per frame.
 
@@ -511,8 +515,8 @@ What costs:
   the dummy was 24.
 - **Instancing:** floor, walls and every projectile are instanced: one call per model and material.
 - **Particles and decals** are one call per texture and blend.
-- **On the phone the CPU is the limit, not draw calls:** 24 animated 41-joint characters cost most of the 18.5 ms.
-  This is not profiled yet.
+- **On the phone the CPU is the limit, not draw calls.** The likely cost is the 24 animated 41-joint characters,
+  whose joint matrices are updated on the CPU every frame. This is not profiled yet.
 
 Gameplay logic is cheap: collision, navigation, AI and projectiles for S3-07's heavier load (60 enemies, 300
 projectiles) took about 0.15 ms a step on the emulator.
@@ -524,8 +528,9 @@ projectiles) took about 0.15 ms a step on the emulator.
 - Flow fields are rebuilt whole when their goal changes cell. That is fine for one player on a 48 x 48 grid. Many
   moving targets on a large grid will need care.
 - `Hitbox` needs an overlap, which pushing movers rarely have; use a distance check for contact damage.
-- Animation is CPU-skinned per model with at most 48 joints. There is no animation level of detail yet, which is the
-  phone's main cost in a full wave.
+- Skinned models may have at most 48 joints (48 joint matrices use 192 of the 256 vertex-shader uniform vectors
+  every OpenGL ES 3.0 device has). The joint matrices are updated on the CPU each frame and the vertices are skinned
+  in the shader. There is no animation level of detail yet, which is likely the phone's main cost in a full wave.
 - Positional sound pans only mono files, and there is no occlusion or reverb.
 - `demo-arena`'s touch controls were checked on the phone in F3-027's spike run, not in the arena itself. Its sound
   was not listened to in the development session.

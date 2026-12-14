@@ -1,8 +1,8 @@
 # GD3-001 — The first game: an original top-down roguelike shooter
 
 - Status: Draft (2026-12-06), written at the start of Phase 2 under the developer's standing approval of 2026-12-04.
-  The proposals below are what Phase 2 builds towards. **Decisions 1 and 2 under "Open questions" are the
-  developer's** and are not taken as proposed; nothing in Phase 2 depends on them.
+  The developer answered the four questions under "Decisions" on 2026-12-14. The rest stays a proposal, tuned in
+  `demo-arena` and settled with the game's module in Phase 4.
 - Phases: 2 (combat core), 3 (procedural persistent world), 4 (vertical slice)
 - Module: `games/<name>` (created with `gradlew newGame` in Phase 4); demos until then
 - Depends on: ADR3-009 (the first game), ADR3-005, ADR3-006, ADR3-008, ADR3-010; spike S3-07
@@ -36,9 +36,11 @@ next room. A sector ends with a harder room; the next sector opens on the map.
 
 Aim snapping (a slight pull towards the nearest enemy in the aim cone) on gamepad and touch only.
 
-## Camera (proposed)
+## Camera (decided 2026-12-14)
 A fixed-angle perspective top-down camera (`TopDownCamera`: pitch about 55–60°, distance 14–18 m), with
-look-ahead towards the aim, inside room bounds. It does not rotate, which keeps aiming readable on touch.
+look-ahead towards the aim, inside room bounds. Its angle is fixed by default, but the game can turn it: rotation
+stays possible (`TopDownCamera.yaw`), and the controls follow the camera's yaw (`TwinStickControl.viewYaw`), so stick
+up is always away from the camera. When and how the game turns it is settled in Phase 4.
 
 ## Combat feel (proposed starting values; tuned in `demo-arena`)
 - **Player:** speed 6 m/s; dodge 4 m in 0.25 s with 0.15 s of invulnerability, 0.6 s cooldown; 6 health.
@@ -71,14 +73,12 @@ Phase 2 builds the engine and kit parts these proposals use:
 
 `demo-arena` (I3-390) plays the core fight: one hand-made arena with waves of the three archetypes.
 
-## Open questions
-1. **The developer's: death in a persistent world.** What does the end of a run reset? For example:
-   - the player returns to a safe room, cleared rooms stay cleared, and new sectors open;
-   - or some rooms repopulate over time.
-
-   Needed by Phase 3 (persistence), not Phase 2.
-2. **The developer's: the working title** and any art direction beyond the KayKit prototype art. Needed by Phase 4
-   (the game's module).
-3. Proposed: the camera does not rotate (above). Taken as proposed for Phase 2.
-4. Proposed: the dodge is a short dash with brief invulnerability, not a roll animation tied to root motion (root
-   motion is Phase 5). Taken as proposed for Phase 2.
+## Decisions (the developer, 2026-12-14)
+1. **Death in a persistent world:** the player returns to a safe room; cleared rooms stay cleared, and new sectors
+   open. Rooms do not repopulate. Phase 3's persistence keeps the cleared rooms and the opened sectors across deaths.
+2. **Working title and art direction:** the recommended default. The working title is **Ember Shooter**, a
+   descriptive placeholder until the developer names the game; the module is `games/ember-shooter` (Phase 4). The art stays the KayKit prototype
+   art with the cartoon look (`ember.toon` and outlines, "Look" above) until the developer chooses other art.
+3. **Camera:** fixed but flexible for rotation, as in "Camera" above.
+4. **Dodge:** the recommended default: a short dash with brief invulnerability, not a roll animation tied to root
+   motion (root motion is Phase 5).
