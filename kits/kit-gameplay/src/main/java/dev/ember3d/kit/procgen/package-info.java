@@ -3,6 +3,7 @@
  * (F3-035) on a sector's grid from {@link dev.ember3d.kit.procgen.ProcgenRules} and a world seed, and returns a
  * {@link dev.ember3d.kit.procgen.SectorLayout}: plain data for streaming, saves and the minimap. Neighbouring sectors
  * meet at one door per edge. {@link dev.ember3d.kit.procgen.WorldStreamer} (F3-039) generates sectors as the player
- * approaches and loads their rooms within a per-frame budget. It uses no other kit feature package (ADR3-007).
+ * approaches and loads their rooms within a per-frame budget; {@link dev.ember3d.kit.procgen.WorldState} (F3-040)
+ * keeps what changed in each room in the world flags. It uses no other kit feature package (ADR3-007).
  */
 package dev.ember3d.kit.procgen;
