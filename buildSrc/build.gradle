@@ -1,0 +1,22 @@
+plugins {
+    id 'java'
+}
+
+description = 'Build logic for the app modules (F3-054): the generated launcher and window icons.'
+
+dependencies {
+    implementation gradleApi()
+    testImplementation platform(libs.junit.bom)
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 17
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('test', Test) {
+    useJUnitPlatform()
+}

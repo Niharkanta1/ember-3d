@@ -1,0 +1,24 @@
+// ----------------------------------------------------------------------------------------------------
+// Shared wiring for every demo and game desktop app (F3-054). A desktop module applies the application plugin and
+// this file:
+//
+//   plugins { id 'application' }
+//   apply from: rootProject.file('gradle/ember-desktop-app.gradle')
+//
+// It generates the window icons (16 to 256 px) from the app folder's icon.png (the parent of this module) or the
+// Ember3D default, into the classpath folder ember/app-icons/; the launcher calls DesktopWindow.setIcons(window).
+// ----------------------------------------------------------------------------------------------------
+
+def appIcons = tasks.register('appIcons', dev.ember3d.buildlogic.GenerateAppIcons) {
+    description = 'Generates the window icons from icon.png or the Ember3D default (F3-054).'
+    source = dev.ember3d.buildlogic.AppIcons.sourceFor(project.projectDir.parentFile,
+            rootProject.file('assets-src/icons/ember3d.png'))
+    kind = 'desktop'
+    output = layout.buildDirectory.dir('generated/app-icons/resources')
+}
+
+sourceSets {
+    main {
+        resources.srcDir(appIcons)
+    }
+}

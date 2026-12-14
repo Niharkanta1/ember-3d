@@ -1,6 +1,7 @@
 plugins {
     id 'application'
 }
+apply from: rootProject.file('gradle/ember-desktop-app.gradle')
 
 description = 'Phase 2 arena demo (F3-033): desktop (LWJGL3) launcher.'
 

@@ -44,6 +44,17 @@
 | F3-041 | Rooms, doors and transitions; the safe room (`F3-041-ROOMS-DOORS-TRANSITIONS.md`) | 3 | `kit-gameplay` | Implemented 2026-12-14 |
 | F3-042 | Minimap and room reveal (`F3-042-MINIMAP.md`) | 3 | `kit-gameplay` (`kit.procgen`) | Implemented 2026-12-14 |
 | F3-043 | demo-world: the Phase 3 exit demo (`F3-043-DEMO-WORLD.md`) | 3 | `demos/demo-world` | Implemented 2026-12-14 |
+| F3-044 | The game module: Ember Shooter (`F3-044-GAME-MODULE.md`) | 4 | `games/ember-shooter` | Ready 2026-12-15 |
+| F3-045 | Stats and modifiers (`F3-045-STATS.md`) | 4 | `kit-gameplay` (`kit.stats`) | Outline 2026-12-15 |
+| F3-046 | Inventory and loot (`F3-046-INVENTORY.md`) | 4 | `kit-gameplay` (`kit.inventory`) | Outline 2026-12-15 |
+| F3-047 | Interaction (`F3-047-INTERACTION.md`) | 4 | `kit-gameplay` (`kit.interaction`) | Outline 2026-12-15 |
+| F3-048 | Weapons and upgrades (`F3-048-WEAPONS-UPGRADES.md`) | 4 | `games/ember-shooter` | Outline 2026-12-15 |
+| F3-049 | The boss: the Warden (`F3-049-BOSS.md`) | 4 | `games/ember-shooter` | Outline 2026-12-15 |
+| F3-050 | Run structure (`F3-050-RUN-STRUCTURE.md`) | 4 | `games/ember-shooter` | Outline 2026-12-15 |
+| F3-051 | Menus, settings and sound mix (`F3-051-MENUS-SETTINGS-SOUND.md`) | 4 | `games/ember-shooter` | Outline 2026-12-15 |
+| F3-052 | Phone budgets (`F3-052-PHONE-BUDGETS.md`) | 4 | `kit.procgen`, `ember-core`, the game | Outline 2026-12-15 |
+| F3-053 | The vertical slice (`F3-053-VERTICAL-SLICE.md`) | 4 | `games/ember-shooter` | Outline 2026-12-15 |
+| F3-054 | The default app icon (`F3-054-APP-ICON.md`) | 4 | `gradle/`, `ember-desktop`, every launcher, `tools/new-game` | Implemented 2026-12-15 |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

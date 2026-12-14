@@ -47,6 +47,7 @@ public final class DesktopLauncher {
             }
             Lwjgl3ApplicationConfiguration window = new Lwjgl3ApplicationConfiguration();
             window.setTitle("Ember3D Shaders " + version);
+            DesktopWindow.setIcons(window);                // the app icon (F3-054)
             window.useVsync(true);
             window.setForegroundFPS(Lwjgl3ApplicationConfiguration.getDisplayMode().refreshRate + 1);
             window.setWindowedMode(1280, 720);

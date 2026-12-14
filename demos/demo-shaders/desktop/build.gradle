@@ -1,6 +1,7 @@
 plugins {
     id 'application'
 }
+apply from: rootProject.file('gradle/ember-desktop-app.gradle')
 
 description = 'Shader demo (F3-010 onwards, ADR3-011): desktop (LWJGL3) launcher.'
 

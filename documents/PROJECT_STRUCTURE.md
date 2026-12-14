@@ -9,6 +9,8 @@ ember-3d/
 ├── settings.gradle
 ├── gradle/libs.versions.toml    # the only place versions are pinned (register: TECHNICAL_DECISIONS.md)
 ├── gradle/ember-android-app.gradle # shared Android app wiring, applied by every demo and game app (F3-009)
+├── gradle/ember-desktop-app.gradle # shared desktop app wiring (window icons), applied by every desktop app (F3-054)
+├── buildSrc/                    # build logic in Java: the app icons (AppIcons, GenerateAppIcons; F3-054)
 ├── ember-core/                  # engine packages (dev.ember3d.*)
 │   └── src/
 │       ├── main/java/dev/ember3d/   core event ecs assets audio debug i18n input save ui  (now)
@@ -29,7 +31,7 @@ ember-3d/
 ├── tools/                       # android-api-check, asset-tools (I3-070), new-game (I3-095), dev-scripts (device
 │                                #          runs and screenshots for development); planned:
 │                                #          blender-addon (Phase 3)
-├── assets-src/                  # source art and generators (Blender files, scripts)
+├── assets-src/                  # source art and generators (Blender files, scripts); icons/ember3d.png, the default app icon (F3-054)
 └── documents/                   # the source of truth
     ├── README.md, VISION.md, ARCHITECTURE.md, TECHNICAL_DECISIONS.md, ROADMAP.md, IMPLEMENTATION_PLAN.md
     ├── SPEC_DRIVEN_WORKFLOW.md, CODING_GUIDELINES.md, TEST_PLAN.md, PROJECT_STRUCTURE.md, TRANSFER.md

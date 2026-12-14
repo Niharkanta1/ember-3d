@@ -191,26 +191,30 @@ No spike: Phases 2 and 3 measured the combat and world budgets (S3-07, S3-08, `d
 is **Ember Shooter** in `games/ember-shooter` (GD3-001 decision 2), made with `gradlew newGame` and built from
 `demo-world`. Its own rules (runs, weapons, upgrades, the boss) live in the game module; what any game could use goes
 in the kits (`kit.stats`, `kit.inventory`, `kit.interaction`, ARCHITECTURE.md). Each task gets its spec first.
-**At a glance** (2026-12-14):
+**At a glance** (2026-12-15; each spec's status line is the detail):
 
 | Task | Spec | Status | Needs |
 |---|---|---|---|
 | I3-500 Slice scope | GD3-001 | Done | — |
-| I3-510 The game module | F3-044 | Not started | I3-500 |
-| I3-520 Stats and modifiers | F3-045 | Not started | — |
-| I3-530 Inventory and loot | F3-046 | Not started | — |
-| I3-540 Interaction | F3-047 | Not started | — |
-| I3-550 Weapons and upgrades | F3-048 | Not started | I3-510, I3-520, I3-530 |
-| I3-560 The boss | F3-049 | Not started | I3-510 |
-| I3-570 Run structure | F3-050 | Not started | I3-550, I3-560 |
-| I3-580 Menus, settings and sound mix | F3-051 | Not started | I3-510 |
-| I3-590 Phone budgets | F3-052 | Not started | I3-570 |
-| I3-600 The vertical slice | F3-053 | Not started | all above |
+| I3-505 Default app icon | F3-054 | Done | — |
+| I3-510 The game module | F3-044 | Ready | I3-500, I3-505 |
+| I3-520 Stats and modifiers | F3-045 | Outline | — |
+| I3-530 Inventory and loot | F3-046 | Outline | — |
+| I3-540 Interaction | F3-047 | Outline | — |
+| I3-550 Weapons and upgrades | F3-048 | Outline | I3-510, I3-520, I3-530 |
+| I3-560 The boss | F3-049 | Outline | I3-510 |
+| I3-570 Run structure | F3-050 | Outline | I3-550, I3-560 |
+| I3-580 Menus, settings and sound mix | F3-051 | Outline | I3-510 |
+| I3-590 Phone budgets | F3-052 | Outline | I3-570 |
+| I3-600 The vertical slice | F3-053 | Outline | all above |
 | G3-4 Guide chapter 04 | — | Not started | I3-600 |
 
 - **I3-500 Slice scope** (GD3-001): settle the proposals GD3-001 left open — the run (start, death, the end of a
   sector, what carries over), the 4 weapons, about 8 upgrades and how they are offered, enemy variants, the boss's
   phases and patterns, the rooms of the slice's sector — and set its status to Approved. A design task; no code.
+- **I3-505 Default app icon** (F3-054, the developer's request of 2026-12-15): the Ember3D logo as the Android
+  launcher icon and the desktop window icon of every demo and game, generated at build time from one image; a game
+  replaces it with its own `icon.png`; `newGame` includes it.
 - **I3-510 The game module** (F3-044): `games/ember-shooter` from `newGame`, desktop and Android; `demo-world`'s
   scene, rooms, prefabs and rules moved into it as the starting point (the demo stays as the Phase 3 demo).
 - **I3-520 Stats and modifiers** (F3-045, `kit.stats`): attributes with base values and modifiers (add, multiply,

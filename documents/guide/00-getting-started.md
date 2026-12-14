@@ -222,6 +222,10 @@ The launchers are copies of `demo-empty`'s, with your package, class names and t
 `.\gradlew.bat :games:forest-run:desktop:run`. You see the background colour and, at the bottom, "Forest Run - Esc to
 quit" (or "Back to quit" on Android). Esc quits through the `quit` action.
 
+**The app icon.** Every game, like every demo, shows the Ember3D logo as its Android launcher icon and its desktop
+window icon. To use your own, put a PNG named `icon.png` (square, 512 px or larger, transparent background) in the
+game's folder, `games/forest-run/icon.png`, and rebuild; the build makes every size from it (F3-054).
+
 `MainScene` is where your game starts:
 ```java
 final class MainScene extends Scene {

@@ -127,7 +127,13 @@ class NewGameTest {
                 .contains("'Implementation-Title': 'My Game'");
         assertThat(read(game.resolve("desktop/src/main/java/com/example/mygame/desktop/DesktopLauncher.java")))
                 .contains("import com.example.mygame.MyGame;").contains("MyGame.config(devMode)")
-                .contains("window.setTitle(\"My Game \" + version)");
+                .contains("window.setTitle(\"My Game \" + version)")
+                .contains("DesktopWindow.setIcons(window);");
+        assertThat(read(game.resolve("desktop/build.gradle")))
+                .contains("apply from: rootProject.file('gradle/ember-desktop-app.gradle')");
+        assertThat(read(game.resolve("android/src/main/AndroidManifest.xml")))
+                .contains("android:icon=\"@mipmap/ic_launcher\"")
+                .contains("android:roundIcon=\"@mipmap/ic_launcher_round\"");
         assertThat(read(game.resolve("android/build.gradle")))
                 .contains("namespace    : 'com.example.mygame.android'")
                 .contains("applicationId: 'com.example.mygame'")

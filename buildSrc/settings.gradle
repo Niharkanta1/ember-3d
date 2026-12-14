@@ -1,0 +1,13 @@
+// Build logic shared by the app modules (F3-054: the app icons). Same repositories and catalog as the main build.
+dependencyResolutionManagement {
+    repositories {
+        mavenCentral()
+    }
+    versionCatalogs {
+        libs {
+            from(files('../gradle/libs.versions.toml'))
+        }
+    }
+}
+
+rootProject.name = 'buildSrc'

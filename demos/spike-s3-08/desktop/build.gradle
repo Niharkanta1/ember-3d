@@ -1,6 +1,7 @@
 plugins {
     id 'application'
 }
+apply from: rootProject.file('gradle/ember-desktop-app.gradle')
 
 description = 'Spike S3-08 (generation and persistence, throwaway): desktop (LWJGL3) launcher.'
 
