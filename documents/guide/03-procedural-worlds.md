@@ -5,7 +5,7 @@ in sectors, streaming that loads and unloads rooms around the player, a world th
 fights, doors and keys, and a map that reveals what has been seen. It follows `demo-world`, the Phase 3 exit demo, where
 all of it runs together.
 
-> Status: written 2026-12-14 for the developer's review at the Phase 3 gate (G3-3). Written from the delivered code,
+> Status: approved by the developer at the Phase 3 gate (G3-3, 2026-12-15). Written from the delivered code,
 > `demo-world`, the Blender add-on and their tests.
 
 Conventions from chapters 01 and 02 still hold: Y is up, units are metres, angles are degrees, an entity's forward is

@@ -154,7 +154,7 @@ stay cleared and new sectors open. Approved by the developer 2026-12-14; each ta
 | I3-450 Rooms, doors, transitions | F3-041 | Done | I3-430, I3-440 |
 | I3-460 Minimap | F3-042 | Done | I3-420, I3-440 |
 | I3-470 demo-world | F3-043 | Done | all above |
-| G3-3 Guide chapter 03 | — | Written; awaiting review | I3-470 |
+| G3-3 Guide chapter 03 | — | Approved 2026-12-15 | I3-470 |
 
 - **S3-08 Generation and persistence** — run 2026-12-14 (desktop, API 23 emulator, phone): the same layout digest on
   all three; a 20-room sector generates in 0.02–0.9 ms and loads in 7–9 ms on the emulator and 57 ms on the phone; a
@@ -184,7 +184,7 @@ stay cleared and new sectors open. Approved by the developer 2026-12-14; each ta
 - **I3-470 demo-world** (F3-043): the Phase 3 exit demo; a world generated from a seed, explored across several
   sessions, with cleared rooms and destroyed props kept, within S3-08's budgets on desktop and Android.
 - **G3-3 Guide chapter** `03-procedural-worlds.md`, including the Blender add-on and room authoring rules — written
-  2026-12-14, awaiting the developer's review. Its approval meets the Phase 3 exit gate.
+  2026-12-14, approved by the developer 2026-12-15. With it the Phase 3 exit gate is met.
 
 ## Phase 4 — The first game: vertical slice (approved by the developer, 2026-12-14)
 No spike: Phases 2 and 3 measured the combat and world budgets (S3-07, S3-08, `demo-arena`, `demo-world`). The game
