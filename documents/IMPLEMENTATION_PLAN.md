@@ -253,7 +253,7 @@ It edits while the game is covered, never in release or Android builds. Each tas
 | I3-630 Map files | F3-057 | Done 2026-12-15 | ADR3-013 |
 | I3-640 Map editor | F3-058 | Done 2026-12-16 | I3-610, I3-630 |
 | I3-650 Rooms in the editor | F3-059 | Done 2026-12-16 | I3-640 |
-| G3-4b Guide chapter 04b | — | Written 2026-12-16, waiting for approval | all above |
+| G3-4b Guide chapter 04b | — | Done, approved 2026-12-16 | all above |
 
 - **I3-610 Editor base** (F3-055, `ember-devtools`): edit mode in its own world while the game waits; opening a level,
   room or prefab; a free camera; selecting; move, rotate and scale handles with snapping; undo and redo. Nothing is

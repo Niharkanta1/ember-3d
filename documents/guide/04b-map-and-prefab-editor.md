@@ -4,7 +4,7 @@ This chapter makes a prefab and a room inside the running game, plays them, and 
 It assumes levels and prefabs (chapter 01), room modules (chapter 03) and a game of your own or Ember Shooter
 (chapter 04).
 
-> Status: written 2026-12-16 (G3-4b), waiting for the developer's approval. Written from the delivered code, F3-055 to
+> Status: approved by the developer (G3-4b, 2026-12-16). Written from the delivered code, F3-055 to
 > F3-059, and Ember Shooter. The steps were run on desktop by a script that moves the pointer and presses keys; nobody
 > has used the editor by hand yet, and no map has been played on a phone.
 
