@@ -105,6 +105,8 @@ final class HeadlessRun {
     final WorldStreamer streamer;
     final BrainSystem brains = new BrainSystem(world);
     final Warden warden;
+    final RunRules rules;
+    final RunTotals totals = new RunTotals();
     ProjectileSystem projectiles;
     final Rooms rooms;
     final WorldMap map;
@@ -141,6 +143,12 @@ final class HeadlessRun {
         Vector3 at = rooms.safeRoomPosition(0, 0, new Vector3());
         player = prefabs.spawn(world, "prefab.player", at.x, 0f, at.z);
         warden.target(player);
+        if (slot != null) {   // as RunScene does
+            world.get(player, Health.class).current = slot.getInt(RunSave.HEALTH, -1);
+            totals.load(slot.child(RunSave.TOTALS));
+        }
+        rules = new RunRules(world, events, streamer, state, generator.generate(state.seed(), 0, 0), player,
+                totals);
         weapons = ShooterWeapons.parse(assets.get("world.weapons", JsonValue.class), "world.weapons");
         upgrades = ShooterUpgrades.parse(assets.get("world.upgrades", JsonValue.class), "world.upgrades");
         weapons.equip(world, prefabs, player, slot != null ? slot.getString(RunSave.WEAPON, ShooterWeapons.START)
@@ -206,7 +214,9 @@ final class HeadlessRun {
 
     /** What the run saves about the player. */
     RunSave.Carry carry() {
-        return new RunSave.Carry(stats(), inventory(), weapons.held(), stations.purchases());
+        return new RunSave.Carry(stats(), inventory(), weapons.held(), stations.purchases(),
+                world.get(player, Health.class).dead ? 0 : world.get(player, Health.class).current, totals,
+                rules.wardenDefeated());
     }
 
     /** The player's inventory (F3-046). */

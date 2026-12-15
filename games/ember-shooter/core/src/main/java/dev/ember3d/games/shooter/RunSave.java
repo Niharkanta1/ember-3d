@@ -34,8 +34,17 @@ final class RunSave {
     /** Upgrades bought at workbenches (F3-048): the next price. */
     static final String PURCHASES = "run.purchases";
 
-    /** What the player carries between sessions (F3-045, F3-046, F3-048); null parts are not written. */
-    record Carry(Stats stats, Inventory inventory, String weapon, int purchases) {
+    /** The player's health (F3-050); left out while dead, which resumes at full health. */
+    static final String HEALTH = "run.health";
+    /** The {@link RunTotals} (F3-050). */
+    static final String TOTALS = "run.totals";
+
+    /**
+     * What the player carries between sessions (F3-045, F3-046, F3-048, F3-050); null parts and a health below 1 are not
+     * written. {@code wardenDefeated} is only for the slot's summary.
+     */
+    record Carry(Stats stats, Inventory inventory, String weapon, int purchases, int health, RunTotals totals,
+            boolean wardenDefeated) {
     }
 
     /**
@@ -97,9 +106,15 @@ final class RunSave {
                 data.set(WEAPON, carry.weapon());
             }
             data.set(PURCHASES, carry.purchases());
+            if (carry.health() > 0) {
+                data.set(HEALTH, carry.health());
+            }
+            if (carry.totals() != null) {
+                carry.totals().save(data.child(TOTALS));
+            }
         }
         String summary = String.format(Locale.ROOT, "Seed %d, %d %s", state.seed(), visited,
-                visited == 1 ? "room" : "rooms");
+                visited == 1 ? "room" : "rooms") + (carry != null && carry.wardenDefeated() ? ", Warden defeated" : "");
         SaveResult r = saves.save(index(slot), new SlotMeta("run", playSeconds, summary), data);
         return r.ok() ? data.toJson().length() : -1;
     }

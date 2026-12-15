@@ -108,6 +108,8 @@ final class RunScene extends Scene {
     static final float NAV_CELL = 0.5f;
     static final float CORPSE_SECONDS = 1.5f;
     static final float RESPAWN_SECONDS = 2.5f;
+    /** From the Warden's fall to the victory screen. */
+    static final float VICTORY_SECONDS = 2f;
     static final float HURT_TRAUMA = 0.45f;
     static final float PHASE_TRAUMA = 0.7f;
     static final float SAVE_SECONDS = 60f;
@@ -162,6 +164,10 @@ final class RunScene extends Scene {
     private ActorAnimation animation;
     private EnemyStates states;
     private Warden warden;
+    private RunRules runRules;
+    private final RunTotals totals = new RunTotals();
+    private float victoryIn = -1f;
+    private String savedWeapon;
     private Table bossPanel;
     private HudBar bossBar;
     private SectorGenerator generator;
@@ -308,10 +314,21 @@ final class RunScene extends Scene {
         if (start.data() != null && start.data().has(RunSave.INVENTORY)) {
             world().get(player, Inventory.class).load(start.data().child(RunSave.INVENTORY), loot.items);
         }
+        if (start.data() != null) {
+            int saved = start.data().getInt(RunSave.HEALTH, 0);
+            if (saved > 0) {
+                playerHealth.current = saved;
+            }
+            totals.load(start.data().child(RunSave.TOTALS));
+        }
+        runRules = new RunRules(world(), context.events(), streamer, state, generator.generate(state.seed(), 0, 0),
+                player, totals);   // after Rooms
+        victoryIn = runRules.wardenDefeated() && !totals.victoryShown ? VICTORY_SECONDS : -1f;   // left before it came
         weapons = ShooterWeapons.parse(context.assets().get("world.weapons", JsonValue.class), "world.weapons");
         upgrades = ShooterUpgrades.parse(context.assets().get("world.upgrades", JsonValue.class), "world.upgrades");
         weapons.equip(world(), context.prefabs(), player, start.data() != null
                 ? start.data().getString(RunSave.WEAPON, ShooterWeapons.START) : ShooterWeapons.START);
+        savedWeapon = weapons.held();
         stations = new Stations(world(), context.events(), context.prefabs(), context.flags(), weapons, upgrades, loot,
                 player, state.seed(), ShooterGame.CELL).layouts(streamer::layout).shop(this::openShop).say(this::show);
         if (start.data() != null) {
@@ -394,8 +411,10 @@ final class RunScene extends Scene {
             context.particles().burst("shield", at.x, at.y + 1.5f, at.z, 0f, 1f, 0f);
             shake.addTrauma(1f);
             bossDown = true;
+            victoryIn = VICTORY_SECONDS;
         }));
-        subscriptions.add(context.events().on(DoorLocked.class, e -> show("Locked: find the key")));
+        subscriptions.add(context.events().on(DoorLocked.class, e -> show(RunRules.EXIT_LOCK.equals(e.lock())
+                ? "The way out opens when the Warden falls" : "Locked: find the key")));
         subscriptions.add(context.events().on(RoomLoaded.class, this::findHearts));
         subscriptions.add(context.events().on(SectorGenerated.class, this::timeGeneration));
     }
@@ -590,6 +609,16 @@ final class RunScene extends Scene {
                 finishWalk();
             }
         }
+        if (victoryIn >= 0f && !playerHealth.dead && shopPanel == null && walk == null) {   // it would stop a walk
+            victoryIn -= dt;
+            if (victoryIn < 0f) {
+                showVictory();
+            }
+        }
+        if (!weapons.held().equals(savedWeapon)) {
+            savedWeapon = weapons.held();
+            saveSoon = true;
+        }
         saveIn -= dt;
         if (saveIn <= 0f || saveSoon) {
             save();   // at most once a frame
@@ -692,7 +721,8 @@ final class RunScene extends Scene {
         playerHealth.current = playerHealth.max;
         playerHealth.dead = false;
         stick = world().add(player, new TwinStickControl());
-        show("Back in the safe room");
+        show(runRules.lastLoss() > 0 ? "Back in the safe room - lost " + runRules.lastLoss() + " scrap"
+                : "Back in the safe room");
     }
 
     /** A heart in the treasure room heals fully; taken, it stays gone (F3-040). */
@@ -736,12 +766,33 @@ final class RunScene extends Scene {
         }
         menu.add("Back", this::closeShop);
         menu.onBack(this::closeShop);
+        openPanel(title, offer.isEmpty() ? List.of("Every upgrade is at its limit") : List.of(), menu);
+    }
+
+    /** The victory screen (F3-050), once a world: the run's totals over the paused game, and Go on. */
+    private void showVictory() {
+        totals.victoryShown = true;
+        saveSoon = true;
+        Stats stats = world().get(player, Stats.class);
+        int taken = 0;
+        for (ShooterUpgrades.UpgradeDef u : upgrades.all()) {
+            taken += upgrades.stacks(stats, u.id());
+        }
+        context().time().setPaused(true);
+        MenuList menu = new MenuList(ui());
+        menu.add("Go on", this::closeShop);
+        menu.onBack(this::closeShop);
+        openPanel("Victory", RunRules.summary(totals, playSeconds, taken), menu);
+    }
+
+    /** A titled panel over the game with some lines and a menu; {@link #closeShop} closes it. */
+    private void openPanel(String title, List<String> lines, MenuList menu) {
         shopPanel = new Table(ui().skin());
         shopPanel.setBackground("panel");
         shopPanel.pad(ui().dp(16f));
         shopPanel.add(new Label(title, ui().skin(), "title")).padBottom(ui().dp(8f)).row();
-        if (offer.isEmpty()) {
-            shopPanel.add(new Label("Every upgrade is at its limit", ui().skin())).padBottom(ui().dp(8f)).row();
+        for (String line : lines) {
+            shopPanel.add(new Label(line, ui().skin())).padBottom(ui().dp(4f)).row();
         }
         menu.focus(0);
         shopPanel.add(menu).minWidth(ui().dp(420f));
@@ -814,7 +865,8 @@ final class RunScene extends Scene {
         lastSaveBytes = RunSave.write(context().saves(), start.slot(), state, context().flags(), streamer.sectorX(at.x),
                 streamer.sectorZ(at.z), map.visitedRooms(), playSeconds,
                 new RunSave.Carry(world().get(player, Stats.class), world().get(player, Inventory.class),
-                        weapons.held(), stations.purchases()));
+                        weapons.held(), stations.purchases(),
+                        playerHealth.dead ? 0 : playerHealth.current, totals, runRules.wardenDefeated()));
         saveMillis = Math.max(saveMillis, (System.nanoTime() - t0) / 1e6f);
         return lastSaveBytes;
     }
@@ -909,6 +961,7 @@ final class RunScene extends Scene {
             rooms.dispose();
             stations.dispose();
             warden.dispose();
+            runRules.dispose();
             loot.dispose();
             state.dispose();
         }
