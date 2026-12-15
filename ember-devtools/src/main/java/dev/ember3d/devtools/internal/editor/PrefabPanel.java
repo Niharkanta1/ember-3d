@@ -1,0 +1,494 @@
+package dev.ember3d.devtools.internal.editor;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.assets.Assets;
+import imgui.ImGui;
+import imgui.flag.ImGuiCol;
+import imgui.flag.ImGuiCond;
+import imgui.type.ImBoolean;
+import imgui.type.ImDouble;
+import imgui.type.ImInt;
+import imgui.type.ImString;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
+import net.mgsx.gltf.scene3d.scene.SceneAsset;
+
+/**
+ * The components of the open prefab (F3-056): every field data can set, with an editor for its kind. Fields the file
+ * does not set are greyed. Changes go to {@link Changes}; nothing is changed here.
+ */
+final class PrefabPanel {
+
+    /** Takes the changes the panel asks for. */
+    interface Changes {
+
+        /**
+         * Called each time the value changes, so many times in one drag; calls with the same key in a row are one
+         * change.
+         *
+         * @param change makes the new data from the data before the first of these calls
+         */
+        void change(String key, String label, UnaryOperator<JsonValue> change);
+    }
+
+    private static final float LABEL_WIDTH = 130f;
+    private static final String[] RECTANGLE = {"x", "y", "width", "height"};
+
+    private final Assets assets;
+    private final Schema schema;
+    private final Changes changes;
+
+    private final Map<String, ImString> buffers = new HashMap<>();
+    private String typing;      // the text field in use; its buffer is not overwritten
+    private String typingNow;
+    private int textColour;     // not greyed, for popups of greyed fields
+    private final ImString filter = new ImString(64);
+    private final ImBoolean allIds = new ImBoolean();
+    private final ImInt intValue = new ImInt();
+    private final ImDouble doubleValue = new ImDouble();
+    private final float[] f1 = new float[1];
+    private final float[] f2 = new float[2];
+    private final float[] f3 = new float[3];
+    private final float[] f4 = new float[4];
+
+    PrefabPanel(Assets assets, Schema schema, Changes changes) {
+        this.assets = assets;
+        this.schema = schema;
+        this.changes = changes;
+    }
+
+    void draw(PrefabDocument document, List<String> problems) {
+        ImGui.setNextWindowPos(10f, 390f, ImGuiCond.FirstUseEver);
+        ImGui.setNextWindowSize(360f, 320f, ImGuiCond.FirstUseEver);
+        if (ImGui.begin("Components###editorComponents")) {
+            textColour = ImGui.getColorU32(ImGuiCol.Text);
+            for (String problem : problems) {
+                ImGui.textColored(1f, 0.4f, 0.4f, 1f, "Problem:");
+                ImGui.textWrapped(problem);
+            }
+            addComponent(document);
+            typingNow = null;
+            for (JsonValue c = document.components().child; c != null; c = c.next) {
+                component(document, c);
+            }
+            typing = typingNow;
+        }
+        ImGui.end();
+    }
+
+    private void addComponent(PrefabDocument document) {
+        if (ImGui.button("Add component")) {
+            filter.set("");
+            ImGui.openPopup("addComponent");
+        }
+        if (ImGui.beginPopup("addComponent")) {
+            List<String> names = new ArrayList<>(schema.names());
+            names.removeIf(name -> document.components().get(name) != null);
+            String name = choose(names);
+            if (name != null) {
+                changes.change("+" + name, "Add " + name, root -> document.withComponent(root, name));
+            }
+            ImGui.endPopup();
+        }
+    }
+
+    /** A filter and a list, inside a popup; the chosen name, or null. */
+    private String choose(List<String> names) {
+        if (ImGui.isWindowAppearing()) {
+            ImGui.setKeyboardFocusHere();
+        }
+        ImGui.setNextItemWidth(280f);
+        ImGui.inputTextWithHint("##filter", "filter", filter);
+        String wanted = filter.get().trim().toLowerCase(Locale.ROOT);
+        String chosen = null;
+        if (ImGui.beginChild("names", 280f, 260f)) {
+            for (String name : names) {
+                if (name.toLowerCase(Locale.ROOT).contains(wanted) && ImGui.selectable(name)) {
+                    chosen = name;
+                }
+            }
+        }
+        ImGui.endChild();
+        if (chosen != null) {
+            ImGui.closeCurrentPopup();
+        }
+        return chosen;
+    }
+
+    private void component(PrefabDocument document, JsonValue data) {
+        String name = data.name;
+        Schema.Component type = schema.component(name);
+        ImGui.pushID(name);
+        ImBoolean keep = new ImBoolean(true);
+        boolean open = ImGui.collapsingHeader(type == null ? name + " (unknown)" : name, keep);
+        if (!keep.get()) {
+            changes.change("-" + name, "Remove " + name, root -> document.withoutComponent(root, name));
+        } else if (open && type != null && data.isObject()) {
+            if (type.params()) {
+                for (JsonValue v = data.child; v != null; v = v.next) {
+                    parameter(document, name, v);
+                }
+                newEntry(name, "parameter", key -> document.value(name, key) == null, key -> changes.change(
+                        name + "." + key, "Add " + name + "." + key,
+                        root -> document.withValue(root, name, key, new JsonValue(0L))));
+            }
+            for (Schema.Field field : type.fields()) {
+                if (name.equals("Transform") && field.name().equals("position")) {
+                    ImGui.textDisabled("position: given when it is spawned");
+                } else {
+                    field(document, name, field);
+                }
+            }
+            if (!type.params() && type.fields().isEmpty()) {
+                ImGui.textDisabled("no fields");
+            }
+        }
+        ImGui.popID();
+    }
+
+    private void field(PrefabDocument document, String component, Schema.Field field) {
+        JsonValue written = document.value(component, field.name());
+        ImGui.pushID(field.name());
+        if (written == null) {
+            ImGui.pushStyleColor(ImGuiCol.Text, ImGui.getColorU32(ImGuiCol.TextDisabled));
+        }
+        ImGui.pushItemWidth(Math.max(80f, ImGui.getContentRegionAvailX() - LABEL_WIDTH));
+        JsonValue changed = edit(document, component, field, written == null ? field.standard() : written);
+        ImGui.popItemWidth();
+        if (written == null) {
+            ImGui.popStyleColor();
+        }
+        if (changed != null) {
+            change(document, component, field.name(), changed);
+        }
+        ImGui.popID();
+    }
+
+    private void change(PrefabDocument document, String component, String field, JsonValue value) {
+        changes.change(component + "." + field, "Change " + component + "." + field,
+                root -> document.withValue(root, component, field, value));
+    }
+
+    private void resetMenu(PrefabDocument document, String component, String field) {
+        if (ImGui.beginPopupContextItem("reset")) {
+            ImGui.pushStyleColor(ImGuiCol.Text, textColour);
+            ImGui.beginDisabled(document.value(component, field) == null);
+            if (ImGui.menuItem("Reset to default")) {
+                changes.change("0" + component + "." + field, "Reset " + component + "." + field,
+                        root -> document.withValue(root, component, field, null));
+            }
+            ImGui.endDisabled();
+            ImGui.popStyleColor();
+            ImGui.endPopup();
+        }
+    }
+
+    /** Draws the field; the new value when it was changed, otherwise null. */
+    private JsonValue edit(PrefabDocument document, String component, Schema.Field field, JsonValue value) {
+        String label = field.name();
+        JsonValue out = null;
+        switch (field.kind()) {
+            case "int" -> {
+                intValue.set(value.isNumber() ? value.asInt() : 0);
+                out = ImGui.inputInt(label, intValue) ? new JsonValue((long) intValue.get()) : null;
+            }
+            case "float" -> {
+                f1[0] = value.isNumber() ? value.asFloat() : 0f;
+                out = ImGui.dragFloat(label, f1, 0.02f) ? new JsonValue((double) f1[0]) : null;
+            }
+            case "double" -> {
+                doubleValue.set(value.isNumber() ? value.asDouble() : 0d);
+                out = ImGui.inputDouble(label, doubleValue) ? new JsonValue(doubleValue.get()) : null;
+            }
+            case "boolean" -> {
+                boolean b = value.isBoolean() && value.asBoolean();
+                out = ImGui.checkbox(label, b) ? new JsonValue(!b) : null;
+            }
+            case "enum" -> {
+                intValue.set(List.of(field.values()).indexOf(value.isString() ? value.asString() : ""));
+                out = ImGui.combo(label, intValue, field.values()) && intValue.get() >= 0
+                        ? new JsonValue(field.values()[intValue.get()]) : null;
+            }
+            case "color" -> {
+                color(value);
+                out = ImGui.colorEdit4(label, f4) ? new JsonValue("#" + new Color(f4[0], f4[1], f4[2], f4[3])) : null;
+            }
+            case "vector2" -> {
+                numbers(value, f2, "x", "y");
+                out = ImGui.dragFloat2(label, f2, 0.02f) ? array(f2) : null;
+            }
+            case "vector3" -> {
+                numbers(value, f3, "x", "y", "z");
+                out = ImGui.dragFloat3(label, f3, 0.02f) ? array(f3) : null;
+            }
+            case "rotation" -> {
+                numbers(value, f3, "yaw", "pitch", "roll");
+                out = ImGui.dragFloat3(label, f3, 0.5f) ? array(f3) : null;
+                ImGui.setItemTooltip("yaw, pitch, roll in degrees");
+            }
+            case "rectangle" -> {
+                numbers(value, f4, RECTANGLE);
+                if (ImGui.dragFloat4(label, f4, 0.02f)) {
+                    out = new JsonValue(JsonValue.ValueType.object);
+                    for (int i = 0; i < 4; i++) {
+                        out.addChild(RECTANGLE[i], new JsonValue((double) f4[i]));
+                    }
+                }
+            }
+            case "long" -> out = parsed(text(component + "." + label, label, value.isNumber() ? value.asString() : "0"),
+                    JsonValue::isLong);
+            case "floats" -> {
+                String text = text(component + "." + label, label, value.isArray() ? PrefabFiles.inline(value) : "");
+                ImGui.setItemTooltip("numbers: 0, 1, 2");
+                if (text != null) {
+                    String list = text.trim();
+                    out = list.isEmpty() ? PrefabDocument.copy(field.standard())
+                            : parsed(list.startsWith("[") ? list : "[" + list + "]", PrefabPanel::onlyNumbers);
+                }
+            }
+            case "stringMap" -> map(document, component, field, value);
+            case "string" -> out = string(document, component, field, value);
+            default -> ImGui.textDisabled(label + ": " + PrefabFiles.inline(value));
+        }
+        if (!field.kind().equals("string") && !field.kind().equals("stringMap")) {
+            resetMenu(document, component, label);   // the others have their own label to click
+        }
+        return out;
+    }
+
+    // ---- Text ----
+
+    /** A text field; the text when it was changed and left, otherwise null. */
+    private String text(String key, String label, String shown) {
+        ImString buffer = buffers.computeIfAbsent(key, k -> {
+            ImString made = new ImString(256);
+            made.inputData.isResizable = true;   // long lists must not be cut off
+            return made;
+        });
+        if (!key.equals(typing)) {
+            buffer.set(shown);
+        }
+        ImGui.inputText(label, buffer);
+        if (ImGui.isItemActive()) {
+            typingNow = key;
+        }
+        return ImGui.isItemDeactivatedAfterEdit() && !buffer.get().equals(shown) ? buffer.get() : null;
+    }
+
+    /** The text as a JSON value the check accepts, or null. */
+    private static JsonValue parsed(String text, Predicate<JsonValue> check) {
+        if (text == null) {
+            return null;
+        }
+        try {
+            JsonValue value = new JsonReader().parse("[" + text.trim() + "]");
+            return value.size == 1 && check.test(value.child) ? PrefabDocument.copy(value.child) : null;
+        } catch (RuntimeException e) {
+            return null;   // not a value: the field shows the old one again
+        }
+    }
+
+    private static boolean onlyNumbers(JsonValue array) {
+        for (JsonValue v = array.child; v != null; v = v.next) {
+            if (!v.isNumber()) {
+                return false;
+            }
+        }
+        return array.isArray();
+    }
+
+    private JsonValue string(PrefabDocument document, String component, Schema.Field field, JsonValue value) {
+        String shown = value.isString() ? value.asString() : "";
+        ImGui.setNextItemWidth(ImGui.calcItemWidth() - 30f);
+        String text = text(component + "." + field.name(), "##text", shown);
+        boolean clip = component.equals("Animator") && field.name().equals("clip");
+        String kind = clip ? null : kind(component, field.name());
+        ImGui.sameLine(0f, 4f);
+        if (ImGui.smallButton("...")) {
+            filter.set("");
+            allIds.set(!clip && kind == null);
+            ImGui.openPopup("pick");
+        }
+        ImGui.sameLine(0f, 4f);
+        ImGui.text(field.name());
+        resetMenu(document, component, field.name());
+        if (ImGui.beginPopup("pick")) {
+            ImGui.pushStyleColor(ImGuiCol.Text, textColour);
+            if (kind != null) {
+                ImGui.checkbox("all kinds", allIds);
+            }
+            String chosen = choose(clip ? clips(document) : ids(allIds.get() ? null : kind));
+            text = chosen == null ? text : chosen;
+            ImGui.popStyleColor();
+            ImGui.endPopup();
+        }
+        if (kind != null && !shown.isEmpty() && !assets.isLoaded(shown)) {
+            ImGui.textColored(1f, 0.8f, 0.3f, 1f, assets.contains(shown) ? "  not loaded now" : "  not in the manifest");
+        }
+        if (text == null) {
+            return null;
+        }
+        return text.isEmpty() && field.standard().isNull() ? PrefabDocument.copy(field.standard()) : new JsonValue(text);
+    }
+
+    /** The kind of asset a text field names, judged by its name; null when it is not known to name one. */
+    static String kind(String component, String field) {
+        String name = field.toLowerCase(Locale.ROOT);
+        if (component.equals("Model") && name.equals("asset")) {
+            return "model";
+        }
+        for (String kind : new String[] {"material", "sound", "music", "prefab"}) {
+            if (name.contains(kind)) {
+                return kind;
+            }
+        }
+        return name.equals("projectile") ? "prefab" : null;
+    }
+
+    private List<String> ids(String kind) {
+        List<String> out = new ArrayList<>();
+        for (String id : assets.ids()) {
+            if (kind == null || (kind.equals("prefab") ? Editor.isPrefab(assets, id) : kind.equals(assets.type(id)))) {
+                out.add(id);
+            }
+        }
+        return out;
+    }
+
+    private List<String> clips(PrefabDocument document) {
+        JsonValue model = document.value("Model", "asset");
+        List<String> out = new ArrayList<>();
+        if (model != null && model.isString() && "model".equals(assets.type(model.asString()))
+                && assets.isLoaded(model.asString())) {
+            SceneAsset asset = assets.get(model.asString(), SceneAsset.class);
+            if (asset.animations != null) {
+                asset.animations.forEach(animation -> out.add(animation.id));
+            }
+        }
+        return out;
+    }
+
+    // ---- Keys with values ----
+
+    private void map(PrefabDocument document, String component, Schema.Field field, JsonValue value) {
+        String where = component + "." + field.name();
+        ImGui.text(field.name());
+        resetMenu(document, component, field.name());
+        ImGui.indent();
+        JsonValue entries = value.isObject() ? value : new JsonValue(JsonValue.ValueType.object);
+        for (JsonValue v = entries.child; v != null; v = v.next) {
+            String key = v.name;
+            ImGui.pushID(key);
+            String text = text(where + "/" + key, key, v.isString() ? v.asString() : "");
+            ImGui.sameLine();
+            boolean remove = ImGui.smallButton("x");
+            if (text != null || remove) {
+                change(document, component, field.name(), with(entries, key, remove ? null : new JsonValue(text)));
+            }
+            ImGui.popID();
+        }
+        newEntry(where, "key", key -> with(entries, key, null).size == entries.size,
+                key -> change(document, component, field.name(), with(entries, key, new JsonValue(""))));
+        ImGui.unindent();
+    }
+
+    /** A copy with one key set, or left out when the value is null. */
+    private static JsonValue with(JsonValue object, String key, JsonValue value) {
+        JsonValue out = new JsonValue(JsonValue.ValueType.object);
+        boolean found = false;
+        for (JsonValue v = object.child; v != null; v = v.next) {
+            if (!v.name.equals(key)) {
+                out.addChild(v.name, PrefabDocument.copy(v));
+            } else if (value != null) {
+                out.addChild(key, value);
+                found = true;
+            }
+        }
+        if (value != null && !found) {
+            out.addChild(key, value);
+        }
+        return out;
+    }
+
+    /** A shader parameter: a number, a list of numbers, or text (a colour or a texture ID). */
+    private void parameter(PrefabDocument document, String component, JsonValue value) {
+        String key = value.name;
+        ImGui.pushID(key);
+        String shown = value.isString() ? value.asString() : PrefabFiles.inline(value);
+        ImGui.setNextItemWidth(Math.max(80f, ImGui.getContentRegionAvailX() - LABEL_WIDTH));
+        String text = text(component + "." + key, "##value", shown);
+        ImGui.setItemTooltip("a number, [1, 2, 3], #RRGGBB or a texture ID");
+        ImGui.sameLine(0f, 4f);
+        if (ImGui.smallButton("x")) {
+            changes.change("0" + component + "." + key, "Remove " + component + "." + key,
+                    root -> document.withValue(root, component, key, null));
+        }
+        ImGui.sameLine(0f, 4f);
+        ImGui.text(key);
+        if (text != null && !text.isBlank()) {
+            JsonValue parsed = parsed(text, v -> v.isNumber() || v.isBoolean() || onlyNumbers(v));
+            change(document, component, key, parsed == null ? new JsonValue(text.trim()) : parsed);
+        }
+        ImGui.popID();
+    }
+
+    private void newEntry(String where, String what, Predicate<String> free, Consumer<String> add) {
+        ImString name = buffers.computeIfAbsent(where + "+", k -> new ImString(64));
+        ImGui.setNextItemWidth(120f);
+        ImGui.inputTextWithHint("##new", "new " + what, name);
+        ImGui.sameLine();
+        String key = name.get().trim();
+        ImGui.beginDisabled(key.isEmpty() || !free.test(key));
+        if (ImGui.smallButton("Add")) {
+            add.accept(key);
+            name.set("");
+        }
+        ImGui.endDisabled();
+    }
+
+    // ---- Numbers ----
+
+    private void color(JsonValue value) {
+        f4[0] = 1f;
+        f4[1] = 1f;
+        f4[2] = 1f;
+        f4[3] = 1f;
+        if (value.isObject()) {
+            numbers(value, f4, "r", "g", "b", "a");
+        } else if (value.isString()) {
+            try {
+                Color c = Color.valueOf(value.asString());
+                f4[0] = c.r;
+                f4[1] = c.g;
+                f4[2] = c.b;
+                f4[3] = c.a;
+            } catch (RuntimeException e) {
+                // shown as white; the problem is listed above
+            }
+        }
+    }
+
+    /** Reads {@code [1, 2]} or {@code {"x": 1, "y": 2}}; what is missing is 0, an alpha 1. */
+    private static void numbers(JsonValue value, float[] out, String... keys) {
+        for (int i = 0; i < out.length; i++) {
+            JsonValue v = value.isArray() ? value.get(i) : value.isObject() ? value.get(keys[i]) : null;
+            out[i] = v != null && v.isNumber() ? v.asFloat() : keys[i].equals("a") ? 1f : 0f;
+        }
+    }
+
+    static JsonValue array(float... values) {
+        JsonValue out = new JsonValue(JsonValue.ValueType.array);
+        for (float v : values) {
+            out.addChild(new JsonValue((double) v));
+        }
+        return out;
+    }
+}

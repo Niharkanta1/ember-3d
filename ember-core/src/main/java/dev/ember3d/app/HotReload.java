@@ -47,9 +47,10 @@ final class HotReload {
             return false;
         }
         Set<AssetManifest.Entry> entries = new LinkedHashSet<>();
+        boolean manifestChanged = false;
         for (String path : changed) {
             if (path.equals(assets.manifest().source())) {
-                LOG.warn(path + " changed; restart the game to apply manifest changes");
+                manifestChanged = true;
                 continue;
             }
             List<AssetManifest.Entry> affected = assets.entriesForChange(path);
@@ -59,8 +60,9 @@ final class HotReload {
             entries.addAll(affected);
         }
         changed.clear();
+        boolean added = manifestChanged && addEntries();   // after the others, so a new file is not loaded twice
         if (entries.isEmpty()) {
-            return false;
+            return added;
         }
         List<AssetReloaded> reloaded = assets.reload(entries, events::queue);
         boolean restart = false;
@@ -80,7 +82,30 @@ final class HotReload {
             LOG.info("Restarting the current scene for the changed map");
             scenes.restart();
         }
-        return !reloaded.isEmpty();
+        return added || !reloaded.isEmpty();
+    }
+
+    /** Takes over new entries of the saved manifest (F3-056); other changes to it still need a restart. */
+    private boolean addEntries() {
+        AssetManifest newer;
+        try {
+            newer = assets.readManifest();
+        } catch (RuntimeException e) {
+            LOG.error("Hot reload of " + assets.manifest().source() + " failed; keeping the old one: " + e.getMessage());
+            return false;
+        }
+        for (AssetManifest.Entry entry : assets.manifest().entries()) {
+            if (!entry.equals(newer.find(entry.id()))) {
+                LOG.warn("Entries of " + newer.source() + " were changed or removed (" + entry.id()
+                        + "); restart the game to apply that");
+                break;
+            }
+        }
+        List<AssetManifest.Entry> added = assets.addEntries(newer, events::queue);
+        for (AssetManifest.Entry entry : added) {
+            LOG.info("New asset " + entry.id() + " (" + entry.path() + ")");
+        }
+        return !added.isEmpty();
     }
 
     private void applyBindings(AssetReloaded event) {

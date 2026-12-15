@@ -370,6 +370,17 @@ public final class AssetManifest {
         return null;
     }
 
+    /** This manifest with more entries after its own; their IDs must be new. */
+    AssetManifest with(List<Entry> more) {
+        Map<String, Entry> all = new LinkedHashMap<>(entries);
+        for (Entry entry : more) {
+            if (all.put(entry.id(), entry) != null) {
+                throw new IllegalArgumentException("Duplicate asset id \"" + entry.id() + "\"");
+            }
+        }
+        return new AssetManifest(source, all);
+    }
+
     public String source() {
         return source;
     }

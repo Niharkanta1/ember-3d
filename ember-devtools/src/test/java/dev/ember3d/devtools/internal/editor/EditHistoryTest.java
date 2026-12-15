@@ -83,4 +83,27 @@ class EditHistoryTest {
         history.clear();
         assertThat(history.changesSinceOpen()).isZero();
     }
+
+    @Test
+    void theSavedPointIsRememberedThroughUndoAndNewEdits() {
+        assertThat(history.unsaved()).isFalse();
+        history.run(new Add(1));
+        assertThat(history.unsaved()).isTrue();
+        history.markSaved();
+        assertThat(history.unsaved()).isFalse();
+        history.undo();
+        assertThat(history.unsaved()).as("the file has the edit").isTrue();
+        history.run(new Add(7));
+        assertThat(history.unsaved()).as("as many edits, but another one").isTrue();
+        history.markSaved();
+        for (int i = 0; i < 4; i++) {
+            history.run(new Add(1));
+        }
+        while (history.undo()) {
+            // to where it remembers
+        }
+        assertThat(history.unsaved()).as("the saved edit was dropped, later ones too").isTrue();
+        history.clear();
+        assertThat(history.unsaved()).isFalse();
+    }
 }

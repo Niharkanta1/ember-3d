@@ -109,7 +109,7 @@ final class RenderPanels {
         if (state.lightRanges.get()) {
             lights(world, debug);
         }
-        if (state.colliders.get()) {
+        if (state.colliders.get() || state.editor.showsColliders()) {
             colliders(world, debug);
         }
         int selected = state.selection();

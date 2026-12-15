@@ -1,6 +1,6 @@
 # F3-056 — The prefab editor
 
-- Status: Draft (written 2026-12-15 to template depth; waiting for the developer's approval)
+- Status: Implemented 2026-12-15 (approved by the developer the same day, with both suggestions of risk 4)
 - Phase: 4b (ADR3-013)
 - Module / package: `ember-devtools` (`devtools.internal.editor`); additions to `ember-core` (`ember.data`,
   `ember.assets.internal`, `ember.app`)
@@ -107,8 +107,8 @@ boolean unsaved();        // replaces changesSinceOpen() == 0; undoing past a sa
 ```
 
 **Why edit the JSON and not the component:** a component read back loses what the inspector cannot show (a list of
-numbers such as `Collider.points`, a map of strings) and cannot tell "set to 1" from "left at 1". Edits change only the touched keys, and
-the preview is spawned again from the same JSON that Save writes.
+numbers such as `Collider.points`, a map of strings) and cannot tell "set to 1" from "left at 1". Edits change only
+the touched keys, and the preview is spawned again from the same JSON that Save writes.
 
 ## API review (`CODING_GUIDELINES.md`, "API design")
 - **Happy path:** open, change, Ctrl + S. No set-up in the game.
@@ -206,8 +206,51 @@ assertThat(history.unsaved()).isFalse();
 2. **Runtime fields show up too** (`Health.current`, `Animator.time`), because data may set them. They are greyed at
    their default. Marking them in the code as "not for data" would be a later change to the registry.
 3. **The first save reflows hand-made files,** so their first diff is larger than the change.
-4. **For the developer:**
-   - Is one object per prefab enough for now? A lamp with its post and light in one prefab, or a table with things on
+4. **Decided by the developer (2026-12-15):**
+   - One object per prefab is enough for now. A lamp with its post and light in one prefab, or a table with things on
      it, would need child objects in the format first, with an ADR.
-   - Should the ID `prefab.<name>` be the rule for new prefabs where the manifest has none yet? The asset tool uses
-     only `<name>`; the Blender add-on lists `prefab.*`.
+   - New prefabs are `prefab.<name>` where the manifest has none yet, because the Blender add-on lists `prefab.*`. The
+     asset tool uses only `<name>`.
+
+## Implementation notes (2026-12-15)
+All the acceptance criteria are met. As for F3-055, a throwaway launcher outside the repository fed mouse and keyboard
+input to the real dev builds, here on copies of the assets folders; nobody has used the editor by hand yet. Screenshots:
+`F3-056-components.png`, `F3-056-clip-picker.png`.
+
+**Checked by running it**
+- **Round trip (1):** all 69 prefabs (Ember Shooter 35, `demo-world` 17, `demo-arena` 6, `spike-s3-08` 6, `demo-viewer`
+  3, `demo-empty` 2) give the same entity, field by field, after the editor's layout. For 63 of them the text is the
+  same too; the other 6 are only laid out differently.
+- **Fields (2, 3, 4):** a number dragged and typed, a whole number, a checkbox, a list of numbers (a wrong one is
+  refused), a shader parameter, the model picked from the list, the clip list opened; reset; components added and
+  removed; turned and scaled with the handles. A dragged and a scaled value were undone; the other undos are covered by
+  `PrefabDocumentTest`. The preview and the collider follow. Colours, vectors,
+  enums, rectangles, maps and `long` were not changed by hand; `PrefabDocumentTest` sets and resets every field's
+  default.
+- **New prefab (5, 7):** `prefab.crate-heavy`, a copy of `prefab.crate`, was saved and spawned in the waiting run, and
+  again after a restart. Only its file was added, and one line in `manifest.json`.
+- **Saving (6, 7):** Ctrl + S while typing 0.8 in `Collider.radius` of `prefab.barrel` changed one line of one file. The
+  next barrel had 0.8; the 83 in the run kept 0.45.
+- **Questions (8, 9):** F2 with changes asks Save, Lose them or Keep editing; a save over a file changed on disk asks
+  first. Lose them and Overwrite were pressed; Save in the question and Reopen were not.
+- **A broken file** (`"shape": "BALL"`) opened with its problem listed and Save off, and was repaired with a reset.
+- **Speed:** spawning the preview took 0.2 ms at most (goal: under 2 ms).
+
+**Found and fixed while running it**
+- **The preview was not selected after a broken prefab was repaired,** so it had no handles.
+- **The New prefab popup ran off the screen.** The ID and the path have their own lines now.
+
+**Deviations**
+- **`PrefabDocument` has no `text()`:** the layout is `PrefabFiles.text(json)`, and `PrefabFiles.save` takes the JSON.
+- **`Schema` is tested in `PrefabDocumentTest`,** not in a `SchemaTest`.
+- **Handles round to 0.001,** so that float noise does not get into files.
+- **A prefab's handles start with Rotate,** because Move is off.
+- **Text fields that are not known to name an asset** have the picker too, with all asset IDs.
+- **`ember-devtools` uses gdx-gltf directly** (a registered dependency it already had through `ember-core`), for the
+  clip names.
+
+**Risks**
+1. **Which text fields name an asset is told by their names** (`...Sound`, `...Prefab`, `projectile`, ...). A game's
+   field with another name gets no yellow note and lists all IDs.
+2. **A prefab changed to one with mistakes outside the editor** is reloaded as before; the game's next spawn of it fails.
+3. **Frame rate was not measured:** another program was using the graphics card during the runs.

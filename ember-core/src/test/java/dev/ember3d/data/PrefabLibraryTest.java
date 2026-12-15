@@ -373,4 +373,51 @@ class PrefabLibraryTest {
         assertThat(rig.bounds).isEqualTo(new Rectangle(-10f, -5f, 20f, 10f));
         assertThat(world.get(e, CameraShake.class).maxOffset).isEqualTo(0.25f);
     }
+
+    @Test
+    void spawnDataGivesWhatSpawnGivesAndNothingWhenInvalid() {
+        assets.put("thing", """
+                { "version": 1, "components": { "Health": { "max": 4 },
+                  "Transform": { "scale": [2, 2, 2] } } }
+                """);
+        JsonValue data = prefabs.data("thing");
+        data.get("components").get("Health").get("max").set(9, null);
+
+        int e = prefabs.spawnData(world, "edited", data, 1f, 2f, 3f);
+
+        assertThat(world.get(e, Health.class).max).isEqualTo(9);
+        assertThat(world.get(e, Transform.class).position).isEqualTo(new Vector3(1f, 2f, 3f));
+        assertThat(world.get(e, Transform.class).scale).isEqualTo(new Vector3(2f, 2f, 2f));
+        assertThat(spawned).containsExactly(new EntitySpawned(e, "edited"));
+        int original = prefabs.spawn(world, "thing", 0f, 0f, 0f);
+        assertThat(world.get(original, Health.class).max).as("data is a copy").isEqualTo(4);
+
+        int count = world.entityCount();
+        JsonValue wrong = new JsonReader().parse(
+                "{\"version\": 1, \"components\": {\"Health\": {\"max\": \"x\"}, \"Nope\": {}}}");
+        assertThat(catchThrowableOfType(PrefabException.class,
+                () -> prefabs.spawnData(world, "wrong", wrong, 0f, 0f, 0f)).problems()).hasSize(2);
+        assertThat(world.entityCount()).isEqualTo(count);
+        assertThatThrownBy(() -> prefabs.spawnData(world, "wrong", null, 0f, 0f, 0f))
+                .isInstanceOf(NullPointerException.class).hasMessage("data");
+    }
+
+    @Test
+    void dataIsMigratedAndReadsAPrefabWithMistakes() {
+        assets.put("v1", "{ \"version\": 1, \"components\": { \"Health\": { \"hp\": 4 }, \"Nope\": {} } }");
+        prefabs.setVersion(2);
+        prefabs.addMigration(1, json -> {
+            json.get("components").get("Health").get("hp").name = "max";
+            return json;
+        });
+
+        JsonValue data = prefabs.data("v1");
+
+        assertThat(prefabs.version()).isEqualTo(2);
+        assertThat(data.getInt("version")).isEqualTo(2);
+        assertThat(data.get("components").get("Health").getInt("max")).isEqualTo(4);
+        assertThat(data.get("components").has("Nope")).isTrue();
+        assertThatThrownBy(() -> prefabs.data("none")).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("none");
+    }
 }

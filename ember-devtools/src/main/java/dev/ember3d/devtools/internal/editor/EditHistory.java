@@ -13,6 +13,9 @@ final class EditHistory {
     private int applied;
     /** Applied edits dropped because of the limit; they can no longer be undone. */
     private int dropped;
+    private Edit lastDropped;
+    /** The last applied edit when the document was saved; null when that was before every edit. */
+    private Edit saved;
 
     EditHistory(int limit) {
         if (limit < 1) {
@@ -33,7 +36,7 @@ final class EditHistory {
         edits.subList(applied, edits.size()).clear();
         edits.add(edit);
         if (edits.size() > limit) {
-            edits.remove(0);
+            lastDropped = edits.remove(0);
             dropped++;
         }
         applied = edits.size();
@@ -70,7 +73,23 @@ final class EditHistory {
         return dropped + applied;
     }
 
+    /** What is shown now is what the file holds. */
+    void markSaved() {
+        saved = top();
+    }
+
+    /** Whether what is shown differs from what was opened or last saved. */
+    boolean unsaved() {
+        return top() != saved;
+    }
+
+    private Edit top() {
+        return applied == 0 ? lastDropped : edits.get(applied - 1);
+    }
+
     void clear() {
+        lastDropped = null;
+        saved = null;
         edits.clear();
         applied = 0;
         dropped = 0;

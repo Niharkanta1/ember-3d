@@ -200,4 +200,23 @@ class HotReloadTest {
         assertThat(scene.log).containsExactly("enter", "failed data");
         assertThat(assets.generation()).isZero();
     }
+
+    @Test
+    void aSavedManifestAddsItsNewEntriesAndAnInvalidOneChangesNothing() {
+        file("manifest.json").writeString("{ broken", false, "UTF-8");
+        watcher.change("manifest.json");
+        loop.frame();
+        assertThat(assets.contains("extra")).isFalse();
+
+        file("extra.json").writeString("{}", false, "UTF-8");
+        file("manifest.json").writeString(MANIFEST.replace("] }\n",
+                ", { \"id\": \"extra\", \"path\": \"extra.json\", \"type\": \"prefab\", \"group\": \"global\" } ] }"),
+                false, "UTF-8");
+        watcher.change("extra.json", "manifest.json");
+        loop.frame();
+
+        assertThat(assets.isLoaded("extra")).isTrue();
+        assertThat(assets.type("extra")).isEqualTo("prefab");
+        assertThat(scene.log).as("nothing was replaced").containsExactly("enter");
+    }
 }

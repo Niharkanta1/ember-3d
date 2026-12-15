@@ -30,7 +30,7 @@ flowchart TD
 | `ember-core` | Platform | Yes | Engine packages (below). libGDX core and gdx-gltf only; Android-safe | exists (carried-over packages) |
 | `ember-desktop` | Platform | Desktop | LWJGL3 launcher (GL 3.3 core profile for the semirealistic tier), packaging | in place (I3-050) |
 | `ember-android` | Platform | Android | Android launcher (OpenGL ES 3.0), lifecycle, context loss, R8 rules | in place (I3-050) |
-| `ember-devtools` | Optional, dev | No | ImGui panels: entities, inspector, time, frame, assets, render views; grows into the in-game editor | in place (I3-060); Camera, Lighting and Shaders panels and Ctrl + click picking since I3-200 (F3-020); more 3D panels with their phases; the editor (F2) since I3-610 (F3-055), growing in Phase 4b |
+| `ember-devtools` | Optional, dev | No | ImGui panels: entities, inspector, time, frame, assets, render views; grows into the in-game editor | in place (I3-060); Camera, Lighting and Shaders panels and Ctrl + click picking since I3-200 (F3-020); more 3D panels with their phases; the editor (F2) since I3-610 (F3-055), prefabs edited and saved since I3-620 (F3-056), growing in Phase 4b |
 | `kit-gameplay` | Kit | No | Feature packages (below), usable in any combination | in place (`kit.common`, I3-080; `kit.character`, I3-340; `kit.combat`, I3-350; `kit.ai`, I3-360); more packages per phase |
 | `ember-bullet` | Optional | No | Rigid bodies, triggers, character and vehicle physics through gdx-bullet; no Bullet types in its API | planned (Phase 5, ADR3-005) |
 | `ember-nav` | Optional | No | Navigation meshes, path queries and crowds through recast4j | planned (Phase 6, ADR3-008) |

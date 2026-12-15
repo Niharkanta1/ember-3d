@@ -9,6 +9,7 @@ dependencies {
     api libs.gdx.backend.lwjgl3     // ImGui attaches to the LWJGL3 window
     api platform(libs.lwjgl.bom)    // LWJGL 3.4.1, as every desktop build (F3-006)
     api libs.imgui.binding
+    implementation libs.gdx.gltf    // the clip names of a model, for the prefab editor (F3-056)
     implementation libs.imgui.lwjgl3
     runtimeOnly libs.imgui.natives.windows
     runtimeOnly libs.imgui.natives.linux

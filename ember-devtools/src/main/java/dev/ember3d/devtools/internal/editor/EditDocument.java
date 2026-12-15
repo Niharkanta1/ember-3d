@@ -32,6 +32,11 @@ final class EditDocument {
         return entities.size - 1;
     }
 
+    /** Another entity stands for the object from now on (the prefab's preview was spawned again, F3-056). */
+    void replace(int object, int entity) {
+        entities.set(object, entity);
+    }
+
     int size() {
         return entities.size;
     }

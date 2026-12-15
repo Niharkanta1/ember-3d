@@ -1,0 +1,68 @@
+package dev.ember3d.devtools.internal.editor;
+
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.data.ComponentRegistry;
+import dev.ember3d.data.ComponentSchema;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** What data can set: components, fields, kinds and defaults (F3-056), read from {@link ComponentSchema}. */
+final class Schema {
+
+    /**
+     * A field.
+     *
+     * @param kind a kind of {@link ComponentSchema}: {@code float}, {@code enum}, {@code rotation}, ...
+     * @param values the names of an enum, otherwise empty
+     * @param standard the value on a new component, as JSON
+     */
+    record Field(String name, String kind, String[] values, JsonValue standard) {
+    }
+
+    /** A component; {@code params} means that any key is allowed ({@code MaterialParams}). */
+    record Component(String name, boolean params, List<Field> fields) {
+
+        /** The field, or null. */
+        Field field(String name) {
+            for (Field field : fields) {
+                if (field.name().equals(name)) {
+                    return field;
+                }
+            }
+            return null;
+        }
+    }
+
+    private final Map<String, Component> components = new LinkedHashMap<>();
+
+    Schema(ComponentRegistry registry) {
+        JsonValue root = new JsonReader().parse(ComponentSchema.json(registry));
+        for (JsonValue c = root.get("components").child; c != null; c = c.next) {
+            List<Field> fields = new ArrayList<>();
+            boolean params = false;
+            for (JsonValue f = c.child; f != null; f = f.next) {
+                if (f.name.equals("*")) {
+                    params = true;
+                    continue;
+                }
+                JsonValue values = f.get("values");
+                fields.add(new Field(f.name, f.getString("kind"), values == null ? new String[0] : values.asStringArray(),
+                        f.get("default")));
+            }
+            components.put(c.name, new Component(c.name, params, List.copyOf(fields)));
+        }
+    }
+
+    /** The component, or null when it is not registered. */
+    Component component(String name) {
+        return components.get(name);
+    }
+
+    Set<String> names() {
+        return components.keySet();
+    }
+}

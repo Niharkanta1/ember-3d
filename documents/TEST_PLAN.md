@@ -35,7 +35,12 @@
   the reason in the report.
 
 ## Current state (2026-12-15)
-- 1181 JVM tests, all passing (`gradlew -q check`, 2026-12-15 after I3-610): `ember-core` 767, `kit-gameplay` 162,
+- 1194 JVM tests, 1189 passed and 5 skipped (`gradlew -q check`, 2026-12-15 after I3-620): `ember-core` 766 (+4:
+  `PrefabLibraryTest` 2, `HotReloadAssetsTest` 1, `HotReloadTest` 1; the 5 skipped are `BlenderExportTest`, which needs
+  `blenderExportTest`), `ember-devtools` 49 (F3-056 added `PrefabDocumentTest` 6, `PrefabFilesTest` 7 and one in
+  `EditHistoryTest`); the others as below. Manual: the prefab editor on desktop, `F3-056-*.png`.
+- 1176 JVM tests (`gradlew -q check`, 2026-12-15 after I3-610; first written as 1181, which counted 5 old results of
+  `blenderExportTest` again): `ember-core` 762, `kit-gameplay` 162,
   `games/ember-shooter` 70, `ember-devtools` 35 (F3-055 added `EditHistoryTest`, `TransformEditTest`, `HandleMathTest`
   and `FlyCameraTest`), `tools/new-game` 33, `demo-arena` 25, `demo-shaders` 15, `demo-world` 15, `demo-viewer` 13,
   `demo-empty` 11, `ember-desktop` 11, `ember-android` 8, `tools/asset-tools` 7, `buildSrc` 6, `spike-s3-08` 3.

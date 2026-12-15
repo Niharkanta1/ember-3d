@@ -101,6 +101,11 @@ public final class PrefabLibrary {
         return registry;
     }
 
+    /** The version prefab files should have now ({@link #setVersion}). */
+    public int version() {
+        return version;
+    }
+
     /** Sets the game's prefab data version (default 1); older files are migrated, newer files rejected. */
     public void setVersion(int version) {
         if (version < 1) {
@@ -141,7 +146,7 @@ public final class PrefabLibrary {
      */
     public int spawn(World world, String prefab, float x, float y, float z, Map<String, Object> overrides) {
         Objects.requireNonNull(overrides, "overrides");
-        Instance instance = create(world, prefab, x, y, z);
+        Instance instance = create(world, prefab(prefab), x, y, z);
         List<String> problems = new ArrayList<>();
         for (Map.Entry<String, Object> e : overrides.entrySet()) {
             override(instance, e.getKey(), e.getValue(), problems, "override \"" + e.getKey() + "\"");
@@ -150,6 +155,42 @@ public final class PrefabLibrary {
             world.destroy(instance.entity);
             throw new PrefabException("Cannot spawn prefab \"" + prefab + "\"", problems);
         }
+        finish(instance);
+        return instance.entity;
+    }
+
+    /**
+     * A copy of a loaded prefab's data, migrated to the current version, for tools (F3-056). Its components and fields
+     * are not checked, so a prefab with mistakes in it can be read and repaired.
+     *
+     * @throws PrefabException if the file is not an object or cannot be migrated
+     * @throws IllegalArgumentException if the manifest does not list it
+     */
+    public JsonValue data(String prefab) {
+        Objects.requireNonNull(prefab, "prefab");
+        if (!assets.contains(prefab)) {
+            throw unknown(prefab);
+        }
+        List<String> problems = new ArrayList<>();
+        JsonValue root = migrate(copy(assets.get(prefab, JsonValue.class)), assets.path(prefab), problems);
+        if (root == null) {
+            throw new PrefabException("Invalid prefab \"" + prefab + "\"", problems);
+        }
+        return root;
+    }
+
+    /**
+     * Spawns from prefab data that is not an asset, or not yet (F3-056), with the checks and steps of
+     * {@link #spawn(World, String, float, float, float)}. The data is parsed each time and not kept.
+     *
+     * @param name stands for the prefab ID in messages and in {@link EntitySpawned}
+     * @throws PrefabException if the data is invalid (no entity is created)
+     */
+    public int spawnData(World world, String name, JsonValue data, float x, float y, float z) {
+        Objects.requireNonNull(world, "world");
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(data, "data");
+        Instance instance = create(world, parse(name, name, data), x, y, z);
         finish(instance);
         return instance.entity;
     }
@@ -261,8 +302,7 @@ public final class PrefabLibrary {
     // ---- spawning steps ----
 
     /** Creates the entity with its prefab components and its Transform at (x, y, z). */
-    private Instance create(World world, String prefabId, float x, float y, float z) {
-        Prefab prefab = prefab(prefabId);
+    private Instance create(World world, Prefab prefab, float x, float y, float z) {
         int entity = world.create();
         Instance instance = new Instance(entity, prefab);
         boolean hasTransform = false;
@@ -387,13 +427,25 @@ public final class PrefabLibrary {
             return cached;
         }
         if (!assets.contains(id)) {
-            throw new IllegalArgumentException("Unknown prefab \"" + id + "\": not in the asset manifest");
+            throw unknown(id);
         }
-        String file = assets.path(id);
-        JsonValue loaded = assets.get(id, JsonValue.class);
-        JsonValue root = new JsonReader().parse(loaded.toJson(JsonWriter.OutputType.json));   // migrations may edit it
+        Prefab prefab = parse(id, assets.path(id), assets.get(id, JsonValue.class));
+        cache.put(id, prefab);
+        return prefab;
+    }
+
+    private static IllegalArgumentException unknown(String id) {
+        return new IllegalArgumentException("Unknown prefab \"" + id + "\": not in the asset manifest");
+    }
+
+    /** A copy, because migrations may edit it. */
+    private static JsonValue copy(JsonValue data) {
+        return new JsonReader().parse(data.toJson(JsonWriter.OutputType.json));
+    }
+
+    private Prefab parse(String id, String file, JsonValue source) {
         List<String> problems = new ArrayList<>();
-        root = migrate(root, file, problems);
+        JsonValue root = migrate(copy(source), file, problems);
         List<ComponentData> components = new ArrayList<>();
         if (root != null) {
             for (JsonValue field = root.child; field != null; field = field.next) {
@@ -416,9 +468,7 @@ public final class PrefabLibrary {
         if (!problems.isEmpty()) {
             throw new PrefabException("Invalid prefab \"" + id + "\"", problems);
         }
-        Prefab prefab = new Prefab(id, file, List.copyOf(components));
-        cache.put(id, prefab);
-        return prefab;
+        return new Prefab(id, file, List.copyOf(components));
     }
 
     private JsonValue migrate(JsonValue root, String file, List<String> problems) {

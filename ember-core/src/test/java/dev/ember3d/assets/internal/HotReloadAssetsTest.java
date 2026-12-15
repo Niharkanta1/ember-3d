@@ -158,4 +158,35 @@ class HotReloadAssetsTest {
             assertThat(f.problem()).isNotBlank();
         });
     }
+
+    @Test
+    void newManifestEntriesAreTakenOverAndLoadedWithTheirGroup() {
+        write("new.json", "{ \"n\": 1 }");
+        write("broken.json", "{ [");
+        write("manifest.json", MANIFEST.replace("\"maps/test-map.tmx\"", "\"maps/other.tmx\"").replace("] }\n", """
+                , { "id": "new", "path": "new.json", "type": "json", "group": ["a", "b"] },
+                  { "id": "waiting", "path": "nowhere.json", "type": "json", "group": "later" },
+                  { "id": "broken", "path": "broken.json", "type": "json", "group": "a" },
+                  { "id": "gone", "path": "gone.json", "type": "json", "group": "a" } ] }
+                """));
+        List<String> failed = new java.util.ArrayList<>();
+        int generation = assets.generation();
+
+        List<AssetManifest.Entry> added = assets.addEntries(assets.readManifest(), f -> failed.add(f.id()));
+
+        assertThat(added).extracting(AssetManifest.Entry::id).containsExactly("new", "waiting");
+        assertThat(failed).containsExactly("broken", "gone");
+        assertThat(assets.get("new", JsonValue.class).getInt("n")).isEqualTo(1);
+        assertThat(assets.generation()).isEqualTo(generation + 1);
+        assertThat(assets.isLoaded("waiting")).isFalse();
+        assertThat(assets.contains("broken")).isFalse();
+        assertThat(assets.path("map")).as("a changed entry stays").isEqualTo("maps/test-map.tmx");
+        assertThat(ids("new.json")).as("hot reload knows it").containsExactly("new");
+        assertThat(assets.addEntries(assets.readManifest(), f -> { })).as("only once").isEmpty();
+
+        assets.unloadGroup("a");
+        assertThat(assets.isLoaded("new")).as("still in group b").isTrue();
+        assets.unloadGroup("b");
+        assertThat(assets.isLoaded("new")).isFalse();
+    }
 }

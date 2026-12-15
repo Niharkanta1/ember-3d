@@ -81,7 +81,7 @@ public final class GdxAssets implements Assets, Disposable {
         }
     }
 
-    private final AssetManifest manifest;
+    private AssetManifest manifest;   // replaced when hot reload finds new entries (F3-056)
     private final FileHandleResolver resolver;
     private final AssetManager manager;
     private final ObjectMap<String, GroupLoad> loadedGroups = new ObjectMap<>();
@@ -186,6 +186,15 @@ public final class GdxAssets implements Assets, Disposable {
         return manifest;
     }
 
+    /**
+     * The manifest file as it is now (hot reload, F3-056).
+     *
+     * @throws AssetLoadException if it is invalid
+     */
+    public AssetManifest readManifest() {
+        return AssetManifest.parse(resolver.resolve(manifest.source()).readString("UTF-8"), manifest.source());
+    }
+
     /** Advances background loading; called by the engine every frame. */
     public void update() {
         manager.update();
@@ -274,7 +283,7 @@ public final class GdxAssets implements Assets, Disposable {
         for (AssetManifest.Entry entry : present) {
             queue(manager, entry);
         }
-        GroupLoad load = new GroupLoad(group, List.copyOf(present));
+        GroupLoad load = new GroupLoad(group, new ArrayList<>(present));
         loadedGroups.put(group, load);
         LOG.debug("Loading asset group \"" + group + "\" (" + present.size() + " asset(s))");
         return load;
@@ -419,6 +428,47 @@ public final class GdxAssets implements Assets, Disposable {
             LOG.info("Reloaded " + e.id() + " (" + e.path() + ") in " + ms + " ms");
         }
         return events;
+    }
+
+    /**
+     * Hot reload (F3-056): takes over the entries only the newer manifest has and loads those in a loaded group. One
+     * that cannot be loaded is logged, reported and left out. Entries that changed or are gone stay as they were.
+     * Increases {@link #generation()} when anything was added. Render thread only.
+     *
+     * @return the entries added
+     */
+    public List<AssetManifest.Entry> addEntries(AssetManifest newer, Consumer<AssetReloadFailed> failures) {
+        List<AssetManifest.Entry> added = new ArrayList<>();
+        for (AssetManifest.Entry entry : newer.entries()) {
+            if (manifest.find(entry.id()) != null) {
+                continue;
+            }
+            boolean loadNow = entry.groups().stream().anyMatch(loadedGroups::containsKey);
+            String problem = loadNow ? check(entry) : null;
+            if (problem != null) {
+                LOG.error("New asset " + entry.id() + " not added: " + entry.path() + ": " + problem
+                        + "; fix it and save " + manifest.source() + " again");
+                failures.accept(new AssetReloadFailed(entry.id(), entry.path(), problem));
+                continue;
+            }
+            added.add(entry);
+        }
+        if (added.isEmpty()) {
+            return added;
+        }
+        manifest = manifest.with(added);
+        for (AssetManifest.Entry entry : added) {
+            for (String group : entry.groups()) {
+                GroupLoad load = loadedGroups.get(group);
+                if (load != null) {
+                    queue(manager, entry);
+                    load.queued.add(entry);
+                }
+            }
+        }
+        manager.finishLoading();
+        generation++;
+        return added;
     }
 
     /** Loads the entry's file in a separate manager; null when it loads, otherwise the problem. */

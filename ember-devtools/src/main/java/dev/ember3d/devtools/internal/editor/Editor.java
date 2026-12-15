@@ -16,6 +16,7 @@ import dev.ember3d.app.EngineContext;
 import dev.ember3d.assets.AssetReloaded;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.core.Log;
+import dev.ember3d.data.PrefabException;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.ecs.Transform;
@@ -41,17 +42,20 @@ import imgui.flag.ImGuiCond;
 import imgui.flag.ImGuiWindowFlags;
 import imgui.type.ImBoolean;
 import imgui.type.ImString;
+import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
+import java.util.function.UnaryOperator;
 
 /**
  * The editor's base (F3-055): opens a level, room or prefab in a still world over the waiting game, with a free camera,
- * selection, move, rotate and scale handles, snapping, undo and redo. It saves nothing yet. Render thread only; desktop
- * dev builds only, so allocation is fine here.
+ * selection, move, rotate and scale handles, snapping, undo and redo. Prefabs can be made, changed and saved (F3-056);
+ * levels cannot be saved yet. Render thread only; desktop dev builds only, so allocation is fine here.
  */
 public final class Editor {
 
@@ -93,6 +97,20 @@ public final class Editor {
     private EditorScene scene;   // not null from tryOpen() until the scene has exited
     private World world;         // not null while the scene runs
     private EditDocument document;
+
+    // The open prefab (F3-056); null while a level or model is open.
+    private PrefabDocument prefab;
+    private String prefabPath;      // relative to the assets folder
+    private boolean prefabIsNew;    // its file or its manifest entry is not written yet
+    private String prefabOnDisk;    // the file's text when opened or saved; null when there was none
+    private int previewRevision;
+    private PrefabLibrary previews;
+    private Schema schema;
+    private PrefabPanel prefabPanel;
+    private final List<String> invalid = new ArrayList<>();   // why the preview could not follow the last change
+    private boolean colliders = true;
+    private String saved;           // the toolbar's message about the last save
+    private String saveError;
     private final EditHistory history = new EditHistory(UNDO_STEPS);
     private final List<String> problems = new ArrayList<>();
     private String error;
@@ -127,10 +145,26 @@ public final class Editor {
     private int changing = -1;
     private Pose changingFrom;
     private boolean dragging;
+    // The same for a prefab's data: which field, and the data before.
+    private String changingKey;
+    private String changingLabel;
+    private JsonValue changingData;
 
-    /** Waits for the answer to "lose the changes?". */
-    private Runnable afterQuestion;
+    /** A button of a question. */
+    private record Choice(String label, Runnable action) {
+    }
+
+    /** Waits for an answer while not null. */
+    private String question;
+    private final List<Choice> choices = new ArrayList<>();
     private boolean askNow;
+
+    /** Runs when a text field in use has been left, a few frames from now (Ctrl + S and F2 while typing). */
+    private Runnable whenSettled;
+    private int settling;
+
+    private final ImString newName = new ImString(64);
+    private final ImBoolean newIsCopy = new ImBoolean(true);
 
     private final Ray ray = new Ray();
     private final PickHit hit = new PickHit();
@@ -180,9 +214,18 @@ public final class Editor {
     /** Returns to the game; asks first when there are changes. */
     public void requestClose() {
         if (isOpen()) {
-            finishChange();
-            unlessChanged(() -> context.scenes().pop());
+            settle(() -> unlessChanged(() -> context.scenes().pop()));
         }
+    }
+
+    /** Whether a prefab is open, whose components this draws itself (F3-056). */
+    public boolean editsPrefab() {
+        return isOpen() && prefab != null;
+    }
+
+    /** Whether the dev tools should draw colliders for the open prefab. */
+    public boolean showsColliders() {
+        return editsPrefab() && colliders;
     }
 
     // ---- The scene's calls ----
@@ -221,13 +264,17 @@ public final class Editor {
         history.clear();
         problems.clear();
         document = null;
+        closePrefab();
+        previews = null;
+        question = null;
+        choices.clear();
+        whenSettled = null;
         error = null;
         changing = -1;
         changingFrom = null;
         dragging = false;
         flying = false;
         panning = false;
-        afterQuestion = null;
         changedOnDisk = false;
         world = null;
         scene = null;
@@ -235,21 +282,31 @@ public final class Editor {
 
     /** Once per frame before the world is drawn: keys, the camera, the grid and the markers. */
     void update() {
-        if (changedOnDisk && document != null && changing < 0 && history.changesSinceOpen() == 0) {
+        if (changedOnDisk && document != null && changing < 0 && changingKey == null && !unsaved()) {
             open(document.asset(), false);
         }
         ImGuiIO io = ImGui.getIO();
         moveCamera(io);
-        if (!io.getWantCaptureKeyboard() && afterQuestion == null) {
-            keys();
+        if (question == null) {
+            if (prefab != null && ctrl() && Gdx.input.isKeyJustPressed(Input.Keys.S)) {   // also while typing
+                settle(() -> save(null));
+            } else if (!io.getWantCaptureKeyboard()) {
+                keys();
+            }
         }
+        followPrefab();
         fly.applyTo(renderer.camera());
         shapes();
     }
 
     void assetReloaded(AssetReloaded event) {
-        if (document != null && (event.id().equals(document.asset()) || event.type().equals("prefab"))) {
-            changedOnDisk = true;
+        if (document == null) {
+            return;
+        }
+        if (prefab != null) {
+            changedOnDisk |= event.id().equals(prefab.id()) && !Objects.equals(readPrefab(), prefabOnDisk);
+        } else if (event.id().equals(document.asset()) || isPrefab(context.assets(), event.id())) {
+            changedOnDisk = true;   // a level shows its prefabs too
         }
     }
 
@@ -257,6 +314,16 @@ public final class Editor {
 
     /** Opens a model or prefab asset; on failure what was open stays. */
     private void open(String asset, boolean frame) {
+        if (!"model".equals(context.assets().type(asset))) {
+            changedOnDisk = false;
+            try {
+                openPrefab(asset, context.assets().path(asset), previews().data(asset), false, frame);
+            } catch (RuntimeException e) {
+                LOG.error("Cannot open " + asset, e);
+                error = "Cannot open " + asset + ": " + e.getMessage();
+            }
+            return;
+        }
         IntArray before = new IntArray();
         world.entities(before);
         List<String> found = new ArrayList<>();
@@ -280,6 +347,7 @@ public final class Editor {
         if (document != null) {
             document.close();
         }
+        closePrefab();
         document = new EditDocument(world, asset);
         for (int i = 0; i < made.size; i++) {
             int entity = made.get(i);
@@ -302,11 +370,7 @@ public final class Editor {
 
     /** Creates the asset's entities in the editor's world; the waiting game hears nothing of it. */
     private IntArray load(String asset, List<String> found) {
-        PrefabLibrary prefabs = context.prefabs().withEvents(new QuietEvents());
-        if (!"model".equals(context.assets().type(asset))) {
-            return IntArray.with(prefabs.spawn(world, asset, 0f, 0f, 0f));
-        }
-        Level level = new LevelLoader(context.assets(), prefabs).setStrict(false).load(world, asset);
+        Level level = new LevelLoader(context.assets(), previews()).setStrict(false).load(world, asset);
         if (isLevel(level)) {
             found.addAll(level.problems());
             return new IntArray(level.entities());
@@ -331,24 +395,300 @@ public final class Editor {
         return !level.problems().isEmpty();
     }
 
+    /** The game's prefabs, publishing to nobody. */
+    private PrefabLibrary previews() {
+        if (previews == null) {
+            previews = context.prefabs().withEvents(new QuietEvents());
+        }
+        return previews;
+    }
+
+    // ---- Prefabs (F3-056) ----
+
+    private void openPrefab(String id, String path, JsonValue data, boolean isNew, boolean frame) {
+        if (schema == null) {
+            schema = new Schema(context.prefabs().registry());
+            prefabPanel = new PrefabPanel(context.assets(), schema, this::changePrefab);
+        }
+        PrefabDocument next = new PrefabDocument(id, data, schema);
+        if (next.components() == null || !next.components().isObject()) {
+            throw new IllegalArgumentException("it has no \"components\" object");
+        }
+        select.accept(World.NONE);
+        if (document != null) {
+            document.close();
+        }
+        closePrefab();
+        document = new EditDocument(world, id);
+        prefab = next;
+        prefabPath = path;
+        prefabIsNew = isNew;
+        prefabOnDisk = isNew ? null : readPrefab();
+        history.clear();
+        changing = -1;
+        changingFrom = null;
+        error = null;
+        problems.clear();
+        changedOnDisk = false;
+        if (tool == Tool.MOVE) {
+            tool = Tool.ROTATE;   // a prefab has no position
+        }
+        previewRevision = prefab.revision() - 1;
+        followPrefab();
+        if (frame) {
+            frameAll();
+        }
+        LOG.info("Opened " + id + (isNew ? " (new)" : ""));
+    }
+
+    private void closePrefab() {
+        prefab = null;
+        prefabPath = null;
+        prefabIsNew = false;
+        prefabOnDisk = null;
+        invalid.clear();
+        changingKey = null;
+        changingData = null;
+        saved = null;
+        saveError = null;
+    }
+
+    /** Spawns the preview again when the data has changed; the last good one stays when it is invalid. */
+    private void followPrefab() {
+        if (prefab == null || previewRevision == prefab.revision()) {
+            return;
+        }
+        previewRevision = prefab.revision();
+        invalid.clear();
+        int entity;
+        try {
+            entity = previews().spawnData(world, prefab.id(), prefab.json(), 0f, 0f, 0f);
+        } catch (PrefabException e) {
+            invalid.addAll(e.problems());
+            return;
+        } catch (RuntimeException e) {
+            invalid.add(String.valueOf(e.getMessage()));
+            return;
+        }
+        world.setName(entity, prefab.id());
+        if (document.size() == 0) {
+            document.add(entity);
+            select.accept(entity);
+            return;
+        }
+        int old = document.entity(0);
+        boolean wasSelected = old != World.NONE && old == selected();
+        document.replace(0, entity);
+        if (old != World.NONE) {
+            world.destroy(old);
+        }
+        if (wasSelected) {
+            select.accept(entity);
+        }
+    }
+
+    private void changePrefab(String key, String label, UnaryOperator<JsonValue> change) {
+        if (!key.equals(changingKey)) {
+            finishChange();
+            changingKey = key;
+            changingLabel = label;
+            changingData = prefab.json();
+        }
+        prefab.show(change.apply(changingData));
+    }
+
+    /** A prefab's handles change its preview; when a drag ends, the turn or scale goes into the data. */
+    private void poseToData(Pose now) {
+        JsonValue after = prefab.json();
+        String what = "Scale ";
+        if (!now.rotation().equals(changingFrom.rotation())) {
+            Quaternion q = now.rotation();
+            after = prefab.withValue(after, "Transform", "rotation",
+                    PrefabPanel.array(rounded(q.getYaw()), rounded(q.getPitch()), rounded(q.getRoll())));
+            what = "Rotate ";
+        }
+        if (now.sx() != changingFrom.sx() || now.sy() != changingFrom.sy() || now.sz() != changingFrom.sz()) {
+            after = prefab.withValue(after, "Transform", "scale",
+                    PrefabPanel.array(rounded(now.sx()), rounded(now.sy()), rounded(now.sz())));
+        }
+        history.run(prefab.edit(after, what + prefab.id()));
+    }
+
+    /** To 0.001, so that float noise of the handles does not get into files. */
+    private static float rounded(float value) {
+        return Math.round(value * 1000f) / 1000f;
+    }
+
+    private Path assetsDir() {
+        String dir = context.config().assetsDir;
+        return dir == null || dir.isBlank() ? null : Path.of(dir);
+    }
+
+    /** The prefab file's text now; null when there is none or it cannot be read. */
+    private String readPrefab() {
+        Path dir = assetsDir();
+        try {
+            return dir == null ? null : PrefabFiles.read(dir, prefabPath);
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    /** Whether leaving now would lose something. */
+    private boolean unsaved() {
+        return history.unsaved() || prefabIsNew;
+    }
+
+    /** Saves the prefab, after asking when its file was changed by something else; then runs {@code next}. */
+    private void save(Runnable next) {
+        finishChange();
+        followPrefab();
+        if (prefab == null || cannotSave() != null) {
+            return;   // the toolbar says why
+        }
+        if (Objects.equals(readPrefab(), prefabOnDisk)) {
+            write(next);
+        } else {
+            ask(prefabPath + " was changed on disk since you opened it. Overwrite it?",
+                    new Choice("Overwrite", () -> write(next)), new Choice("Cancel", () -> { }));
+        }
+    }
+
+    /** Why the open prefab cannot be saved now, or null. */
+    private String cannotSave() {
+        if (assetsDir() == null) {
+            return "No assets folder to save to: start the game with its dev launcher";
+        }
+        return invalid.isEmpty() ? null : "Fix the problems in the Components panel first";
+    }
+
+    private void write(Runnable next) {
+        Path dir = assetsDir();
+        saved = null;
+        saveError = null;
+        try {
+            prefabOnDisk = PrefabFiles.save(dir, prefabPath, prefab.json());
+            if (prefabIsNew) {
+                PrefabFiles.addToManifest(dir, context.config().assetManifest, prefab.id(), prefabPath);
+                prefabIsNew = false;
+            }
+        } catch (IOException | RuntimeException e) {
+            LOG.error("Cannot save " + prefab.id(), e);
+            saveError = "Not saved: " + e;
+            return;
+        }
+        history.markSaved();
+        changedOnDisk = false;
+        saved = "Saved " + prefabPath;
+        LOG.info(saved);
+        if (next != null) {
+            next.run();
+        }
+    }
+
+    /** {@code prefab.<name>}, or only the name when the manifest has prefabs and none has that prefix. */
+    private String newId(String name) {
+        boolean any = false;
+        for (String id : context.assets().ids()) {
+            if (isPrefab(context.assets(), id)) {
+                if (id.startsWith("prefab.")) {
+                    return "prefab." + name;
+                }
+                any = true;
+            }
+        }
+        return any ? name : "prefab." + name;
+    }
+
+    private void newPrefab() {
+        if (ImGui.button("New prefab")) {
+            newName.set("");
+            ImGui.openPopup("newPrefab");
+        }
+        if (!ImGui.beginPopup("newPrefab")) {
+            return;
+        }
+        if (ImGui.isWindowAppearing()) {
+            ImGui.setKeyboardFocusHere();
+        }
+        ImGui.setNextItemWidth(220f);
+        ImGui.inputTextWithHint("##name", "name", newName);
+        String name = newName.get().trim();
+        String id = newId(name);
+        if (prefab != null) {
+            ImGui.checkbox("Copy of " + prefab.id(), newIsCopy);
+        }
+        String problem = PrefabFiles.problem(assetsDir(), name);
+        if (problem == null && context.assets().contains(id)) {
+            problem = id + " exists already";
+        }
+        ImGui.textDisabled(problem != null ? problem : id + "\n" + PrefabFiles.FOLDER + name + ".json");
+        ImGui.beginDisabled(problem != null);
+        if (ImGui.button("Create")) {
+            finishChange();
+            boolean copy = prefab != null && newIsCopy.get();
+            JsonValue data = copy ? prefab.json() : PrefabDocument.empty(context.prefabs().version());
+            Runnable create = () -> openPrefab(id, PrefabFiles.FOLDER + name + ".json", data, true, true);
+            ImGui.closeCurrentPopup();
+            if (copy) {
+                create.run();   // the changes go on in the copy
+            } else {
+                unlessChanged(create);
+            }
+        }
+        ImGui.endDisabled();
+        ImGui.endPopup();
+    }
+
     private boolean isLight(int e) {
         return world.has(e, PointLight.class) || world.has(e, SpotLight.class) || world.has(e, DirectionalLight.class);
     }
 
-    /** Runs the action now, or after the user agrees to lose the changes. */
+    /** Runs the action now, or after the user has saved or agreed to lose the changes. */
     private void unlessChanged(Runnable action) {
-        if (history.changesSinceOpen() == 0) {
+        if (!unsaved()) {
             action.run();
+        } else if (prefab != null) {
+            ask(prefab.id() + " has changes that are not saved.", new Choice("Save", () -> save(action)),
+                    new Choice("Lose them", action), new Choice("Keep editing", () -> { }));
         } else {
-            afterQuestion = action;
-            askNow = true;
+            ask("Lose " + history.changesSinceOpen() + " change(s)? Levels cannot be saved yet.",
+                    new Choice("Lose them", action), new Choice("Keep editing", () -> { }));
+        }
+    }
+
+    private void ask(String text, Choice... answers) {
+        question = text;
+        choices.clear();
+        choices.addAll(List.of(answers));
+        askNow = true;
+    }
+
+    /** Leaves a text field in use, so that its text counts, and then runs the action. */
+    private void settle(Runnable action) {
+        whenSettled = action;
+        settling = 2;
+    }
+
+    private void settled() {
+        if (whenSettled == null) {
+            return;
+        }
+        if (settling == 2) {
+            ImGui.setWindowFocus("Editor");   // the toolbar
+        }
+        if (settling-- == 0) {
+            Runnable action = whenSettled;
+            whenSettled = null;
+            finishChange();
+            action.run();
         }
     }
 
     // ---- Camera and keys ----
 
     private void moveCamera(ImGuiIO io) {
-        boolean free = !io.getWantCaptureMouse() && afterQuestion == null;
+        boolean free = !io.getWantCaptureMouse() && question == null;
         flying = Gdx.input.isButtonPressed(Input.Buttons.RIGHT) && (flying || free);
         panning = Gdx.input.isButtonPressed(Input.Buttons.MIDDLE) && (panning || free);
         if (flying) {
@@ -393,7 +733,7 @@ public final class Editor {
             return;   // W and E fly now
         }
         if (Gdx.input.isKeyJustPressed(Input.Keys.W)) {
-            tool = Tool.MOVE;
+            tool = prefab == null ? Tool.MOVE : tool;
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
             tool = Tool.ROTATE;
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
@@ -402,6 +742,8 @@ public final class Editor {
             worldAxes = !worldAxes;
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.G)) {
             grid = !grid;
+        } else if (Gdx.input.isKeyJustPressed(Input.Keys.C)) {
+            colliders = !colliders;
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.F)) {
             frameSelection();
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.HOME)) {
@@ -495,13 +837,14 @@ public final class Editor {
         if (!isOpen()) {
             return;
         }
+        settled();
         ImGuizmo.beginFrame();
         boolean onHandle = handles();
-        if (!dragging && changing >= 0 && !ImGui.isAnyItemActive()) {
-            finishChange();   // an inspector field was let go
+        if (!dragging && (changing >= 0 || changingKey != null) && !ImGui.isAnyItemActive()) {
+            finishChange();   // an inspector or component field was let go
         }
         ImGuiIO io = ImGui.getIO();
-        if (!io.getWantCaptureMouse() && afterQuestion == null) {
+        if (!io.getWantCaptureMouse() && question == null) {
             if (io.getMouseWheel() != 0f) {
                 fly.zoom(io.getMouseWheel());
             }
@@ -511,6 +854,9 @@ public final class Editor {
         }
         toolbar();
         openPanel();
+        if (prefab != null) {
+            prefabPanel.draw(prefab, invalid);
+        }
         question();
     }
 
@@ -526,7 +872,7 @@ public final class Editor {
         ImGuizmo.setOrthographic(false);
         ImGuizmo.setDrawList(ImGui.getBackgroundDrawList());
         ImGuizmo.setRect(0f, 0f, ImGui.getIO().getDisplaySizeX(), ImGui.getIO().getDisplaySizeY());
-        ImGuizmo.enable(!flying && afterQuestion == null);
+        ImGuizmo.enable(!flying && question == null);
         // Only what the tool changes is read back from the matrix, so the other parts keep their exact values.
         matrix.set(t.position, t.rotation, tool == Tool.SCALE ? t.scale : scale.set(1f, 1f, 1f));
         int mode = worldAxes && tool != Tool.SCALE ? Mode.WORLD : Mode.LOCAL;
@@ -575,13 +921,23 @@ public final class Editor {
 
     /** Records the change being made as one edit, if it changed anything. */
     private void finishChange() {
+        if (changingKey != null) {
+            JsonValue after = prefab.json();
+            if (!PrefabDocument.same(changingData, after)) {
+                history.record(prefab.edit(changingData, after, changingLabel));
+            }
+            changingKey = null;
+            changingData = null;
+        }
         if (changing < 0) {
             return;
         }
         Transform t = document == null ? null : document.transform(changing);
         if (t != null) {
             Pose now = Pose.of(t);
-            if (!now.equals(changingFrom)) {
+            if (!now.equals(changingFrom) && prefab != null) {
+                poseToData(now);
+            } else if (!now.equals(changingFrom)) {
                 history.record(new TransformEdit(document, changing, changingFrom, now));
             }
         }
@@ -643,9 +999,11 @@ public final class Editor {
             }
             for (Tool each : Tool.values()) {
                 ImGui.sameLine();
+                ImGui.beginDisabled(prefab != null && each == Tool.MOVE);   // a prefab has no position
                 if (ImGui.radioButton(each.label, tool == each)) {
                     tool = each;
                 }
+                ImGui.endDisabled();
             }
             ImGui.sameLine();
             if (ImGui.button(worldAxes ? "World axes (X)" : "Local axes (X)")) {
@@ -670,7 +1028,11 @@ public final class Editor {
             ImGui.sameLine();
             historyButton("Redo", history.redoLabel(), this::redo);
             ImGui.sameLine();
-            ImGui.textDisabled(history.changesSinceOpen() + " change(s); nothing can be saved yet");
+            if (prefab == null) {
+                ImGui.textDisabled(history.changesSinceOpen() + " change(s); levels cannot be saved yet");
+            } else {
+                saveButton();
+            }
             if (changedOnDisk && document != null) {
                 ImGui.textColored(1f, 0.8f, 0.3f, 1f, "Changed on disk");
                 ImGui.sameLine();
@@ -681,6 +1043,25 @@ public final class Editor {
             }
         }
         ImGui.end();
+    }
+
+    private void saveButton() {
+        String reason = cannotSave();
+        ImGui.beginDisabled(reason != null || !unsaved());
+        if (ImGui.button("Save (Ctrl+S)")) {
+            save(null);
+        }
+        ImGui.endDisabled();
+        ImGui.sameLine();
+        if (ImGui.checkbox("Collider (C)", colliders)) {
+            colliders = !colliders;
+        }
+        if (saveError != null || reason != null) {
+            ImGui.textColored(1f, 0.4f, 0.4f, 1f, saveError != null ? saveError : reason);
+        } else {
+            ImGui.textDisabled(unsaved() ? prefabIsNew ? "New, not saved yet" : "Not saved"
+                    : saved != null ? saved : "No changes");
+        }
     }
 
     private static void step(String label, float[] value, float least, float most, String format) {
@@ -713,6 +1094,7 @@ public final class Editor {
                     ImGui.textWrapped(problem);
                 }
             }
+            newPrefab();
             ImGui.inputTextWithHint("##openFilter", "filter", filter);
             String wanted = filter.get().trim().toLowerCase(Locale.ROOT);
             if (ImGui.beginChild("openList")) {
@@ -736,7 +1118,7 @@ public final class Editor {
     }
 
     /** Whether an ID is a prefab. Games list prefabs as {@code json} too, so those are told by what is in the file. */
-    private static boolean isPrefab(Assets assets, String id) {
+    static boolean isPrefab(Assets assets, String id) {
         String type = assets.type(id);
         if ("prefab".equals(type)) {
             return true;
@@ -749,9 +1131,9 @@ public final class Editor {
         return components != null && components.isObject();
     }
 
-    /** Asks whether the changes may be lost, when something waits for the answer. */
+    /** Asks, when something waits for an answer. */
     private void question() {
-        if (afterQuestion == null) {
+        if (question == null) {
             return;
         }
         if (askNow) {
@@ -761,19 +1143,21 @@ public final class Editor {
         ImGui.setNextWindowPos(ImGui.getIO().getDisplaySizeX() / 2f, ImGui.getIO().getDisplaySizeY() / 2f,
                 ImGuiCond.Always, 0.5f, 0.5f);
         if (!ImGui.beginPopupModal(QUESTION, new ImBoolean(true), ImGuiWindowFlags.AlwaysAutoResize)) {
-            afterQuestion = null;   // closed with its cross
+            question = null;   // closed with its cross
             return;
         }
-        ImGui.text("Lose " + history.changesSinceOpen() + " change(s)? They cannot be saved yet.");
+        ImGui.text(question);
         Runnable action = null;
-        if (ImGui.button("Lose them")) {
-            action = afterQuestion;
-            afterQuestion = null;
-            ImGui.closeCurrentPopup();
+        for (int i = 0; i < choices.size(); i++) {
+            if (i > 0) {
+                ImGui.sameLine();
+            }
+            if (ImGui.button(choices.get(i).label())) {
+                action = choices.get(i).action();
+            }
         }
-        ImGui.sameLine();
-        if (ImGui.button("Keep editing")) {
-            afterQuestion = null;
+        if (action != null) {
+            question = null;
             ImGui.closeCurrentPopup();
         }
         ImGui.endPopup();

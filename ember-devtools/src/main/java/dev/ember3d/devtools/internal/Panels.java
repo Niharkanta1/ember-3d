@@ -64,7 +64,7 @@ final class Panels {
         if (state.entitiesOpen.get()) {
             entities();
         }
-        if (state.inspectorOpen.get()) {
+        if (state.inspectorOpen.get() && !state.editor.editsPrefab()) {   // the editor shows its own panel (F3-056)
             inspector();
         }
         if (state.timeOpen.get() && !state.editor.isOpen()) {
