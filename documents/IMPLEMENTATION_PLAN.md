@@ -239,3 +239,35 @@ in the kits (`kit.stats`, `kit.inventory`, `kit.interaction`, ARCHITECTURE.md). 
   the phone, within budget; screenshots and measurements recorded.
 - **G3-4 Guide chapter** `04-making-a-game.md`: making a game with `newGame` and the kits, from Ember Shooter —
   written and approved by the developer 2026-12-15.
+
+## Phase 4b — The map and prefab editor (proposed 2026-12-15, ADR3-013; not approved yet)
+The developer asked on 2026-12-15 for a map and prefab editor before more scenes are made. No spike: the dev tools,
+the prefab library and level loading it builds on are in use, and the handles come from a library already in the build.
+It edits while the game is covered, never in release or Android builds. Nothing here starts before ADR3-013 and the
+task's spec are approved.
+**At a glance** (2026-12-15; each spec's status line is the detail):
+
+| Task | Spec | Status | Needs |
+|---|---|---|---|
+| I3-610 Editor base | F3-055 | Spec drafted; awaiting approval | ADR3-013 |
+| I3-620 Prefab editor | F3-056 | Not written | I3-610 |
+| I3-630 Map files | F3-057 | Not written | ADR3-013 |
+| I3-640 Map editor | F3-058 | Not written | I3-610, I3-630 |
+| I3-650 Rooms in the editor | F3-059 | Not written | I3-640 |
+| G3-4b Guide chapter 04b | — | Not written | all above |
+
+- **I3-610 Editor base** (F3-055, `ember-devtools`): edit mode in its own world while the game waits; opening a level,
+  room or prefab; a free camera; selecting; move, rotate and scale handles with snapping; undo and redo. Nothing is
+  saved yet.
+- **I3-620 Prefab editor** (F3-056): create a prefab or open one, add and remove components, change fields with undo,
+  pick assets from a list, preview with the real model and collider, save to the game's `prefabs/` folder and the
+  manifest, and use the new prefab without a restart.
+- **I3-630 Map files** (F3-057, `ember.scene3d`): ADR3-013's JSON format, read by `LevelLoader`; the same checks and
+  error messages as glTF levels; the asset tool gives `maps/*.map.json` its ID. No editor work, so it can run beside
+  I3-620.
+- **I3-640 Map editor** (F3-058): new and open map, choose a base, place prefabs, models and spawn points from a list,
+  duplicate, delete, several objects at once, overrides per object, save, and play the map from the editor.
+- **I3-650 Rooms in the editor** (F3-059, `ember.scene3d`, `kit.procgen`): a room's size, role, weight and tags, door
+  sockets that snap to cell edges, F3-035's checks shown as a list, and the generator using map rooms beside glTF ones.
+- **G3-4b Guide chapter** `04b-map-and-prefab-editor.md`: making a prefab and a room in the editor and playing them.
+  Its approval and the roadmap's exit gate complete the phase.

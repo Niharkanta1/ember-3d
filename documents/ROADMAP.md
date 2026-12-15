@@ -86,6 +86,18 @@ gdx-gltf download.
 - The first game's vertical slice (scope fixed in `GD3-001`) plays from start to a boss on desktop and Android.
 - Guide chapter `04-making-a-game.md`.
 
+## Phase 4b — The map and prefab editor (proposed 2026-12-15, ADR3-013; not approved yet)
+The first part of the editor, moved ahead of Phase 5 at the developer's request. It runs inside a game's desktop dev
+build.
+- **Edit mode:** a free camera, move, rotate and scale handles, snapping, undo.
+- **Prefab editor:** create, preview, change components, save.
+- **Map files** (JSON, ADR3-013) and the **map editor:** place, duplicate, delete, save, play.
+- **Rooms:** room size, door sockets and the room checks, so a map works with the world generator.
+
+**Exit gate:**
+- A room is built from prefabs in the editor, saved, and played in a generated sector on desktop and Android.
+- Guide chapter `04b-map-and-prefab-editor.md`.
+
 ## Phase 5 — Physics and platformers
 - **`ember-bullet`** (ADR3-005): bodies, triggers, ray and shape casts, joints; the `kit-bullet` bridge.
 - **`kit.character`:** a kinematic capsule controller (slopes, steps, moving platforms) and camera collision.

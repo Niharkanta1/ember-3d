@@ -55,6 +55,7 @@
 | F3-052 | Phone budgets (`F3-052-PHONE-BUDGETS.md`) | 4 | `kit.procgen`, `ember-core`, the game | Implemented 2026-12-15 |
 | F3-053 | The vertical slice (`F3-053-VERTICAL-SLICE.md`) | 4 | `games/ember-shooter` | Implemented 2026-12-15 |
 | F3-054 | The default app icon (`F3-054-APP-ICON.md`) | 4 | `gradle/`, `ember-desktop`, every launcher, `tools/new-game` | Implemented 2026-12-15 |
+| F3-055 | The editor base: edit mode, camera, handles, snapping, undo (`F3-055-EDITOR-BASE.md`) | 4b | `ember-devtools`; `ember-core` (`ember.data`, `ember.assets`) | Draft 2026-12-15, awaiting approval |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |
