@@ -62,11 +62,15 @@ class HotReloadTest {
     static final class LevelScene extends Scene {
         final List<String> log = new ArrayList<>();
         boolean handle;
+        boolean broken;   // the changed file has a mistake: neither the hook nor enter can use it
         World worldSeen;
 
         @Override
         protected void enter(EngineContext context) {
             log.add("enter");
+            if (broken) {
+                throw new IllegalStateException("broken file");
+            }
             worldSeen = world();
             world().add(world().create(), Transform.class);
             context.events().on(AssetReloaded.class, e -> log.add("event " + e.id()));
@@ -76,6 +80,9 @@ class HotReloadTest {
         @Override
         protected boolean onAssetReloaded(AssetReloaded event) {
             log.add("hook " + event.id());
+            if (broken) {
+                throw new IllegalStateException("broken file");
+            }
             return handle;
         }
     }
@@ -150,6 +157,26 @@ class HotReloadTest {
         loop.frame();
 
         assertThat(scene.log).containsExactly("enter", "hook map", "event map");
+    }
+
+    @Test
+    void aSceneThatFailsToTakeOverAFileIsRestartedAndAgainAfterTheNextSave() {
+        LogConfig.resetToDefaults();
+        scene.handle = true;
+        scene.broken = true;
+        watcher.change("data.json");
+
+        loop.frame();   // the hook throws
+        loop.frame();   // the restart fails too
+        assertThat(scene.log).containsExactly("enter", "hook data", "enter");
+        assertThat(context.scenes().current()).isNull();
+
+        scene.broken = false;
+        watcher.change("data.json");
+        loop.frame();
+        loop.frame();
+        assertThat(context.scenes().current()).isSameAs(scene);
+        assertThat(scene.log).endsWith("enter", "event data");
     }
 
     @Test

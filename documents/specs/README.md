@@ -58,6 +58,7 @@
 | F3-055 | The editor base: edit mode, camera, handles, snapping, undo (`F3-055-EDITOR-BASE.md`) | 4b | `ember-devtools`; `ember-core` (`ember.data`, `ember.assets`) | Implemented 2026-12-15 |
 | F3-056 | The prefab editor: components, fields, preview, save, new prefabs without a restart (`F3-056-PREFAB-EDITOR.md`) | 4b | `ember-devtools`; `ember-core` (`ember.data`, `ember.assets.internal`, `ember.app`) | Implemented 2026-12-15 |
 | F3-057 | Map files: placed objects in JSON over a glTF base, loaded as a level (`F3-057-MAP-FILES.md`) | 4b | `ember-core` (`ember.scene3d`), `tools/asset-tools` | Implemented (I3-630, 2026-12-15) |
+| F3-058 | The map editor: place, change, save and play maps in a dev build (`F3-058-MAP-EDITOR.md`) | 4b | `ember-devtools`, `ember-core` (`ember.scene3d`, `ember.app`), `games/ember-shooter` | Implemented (I3-640, 2026-12-16) |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

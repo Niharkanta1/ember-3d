@@ -189,7 +189,7 @@ final class HeadlessRun {
     void addThinkingCombat() {
         Collision collision = new Collision(world, events);
         world.addSystem(new PerceptionSystem(world, collision));
-        world.addSystem(new SwarmSystem(world, collision, new NavGrid(1, 1, RunScene.NAV_CELL, 0f, 0f)));
+        world.addSystem(new SwarmSystem(world, collision, new NavGrid(1, 1, FightSystems.NAV_CELL, 0f, 0f)));
         addCombat(collision);
     }
 

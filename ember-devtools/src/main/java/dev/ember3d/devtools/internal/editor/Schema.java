@@ -57,6 +57,29 @@ final class Schema {
         }
     }
 
+    private Schema() {
+    }
+
+    /** The same, but with a prefab's values as the defaults: what an object of a map has when it sets nothing. */
+    Schema over(JsonValue prefab) {
+        Schema out = new Schema();
+        JsonValue own = MapDocument.value(prefab, "components");
+        for (Component c : components.values()) {
+            JsonValue values = own == null ? null : MapDocument.value(own, c.name());
+            if (values != null && values.isObject()) {
+                List<Field> fields = new ArrayList<>();
+                for (Field f : c.fields()) {
+                    JsonValue v = MapDocument.value(values, f.name());
+                    fields.add(v == null ? f : new Field(f.name(), f.kind(), f.values(), v));
+                }
+                out.components.put(c.name(), new Component(c.name(), c.params(), List.copyOf(fields)));
+            } else {
+                out.components.put(c.name(), c);
+            }
+        }
+        return out;
+    }
+
     /** The component, or null when it is not registered. */
     Component component(String name) {
         return components.get(name);

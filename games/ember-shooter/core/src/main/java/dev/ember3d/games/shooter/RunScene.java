@@ -1,7 +1,6 @@
 package dev.ember3d.games.shooter;
 
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
@@ -10,7 +9,6 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.Align;
-import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.app.EngineContext;
@@ -18,36 +16,17 @@ import dev.ember3d.app.Scene;
 import dev.ember3d.camera.CameraShake;
 import dev.ember3d.camera.TopDownCamera;
 import dev.ember3d.camera.TopDownCameraSystem;
-import dev.ember3d.collision.Collider;
-import dev.ember3d.collision.Collision;
-import dev.ember3d.collision.CollisionSystem;
 import dev.ember3d.collision.Mover;
 import dev.ember3d.core.Log;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.event.Subscription;
-import dev.ember3d.kit.ai.Brain;
-import dev.ember3d.kit.ai.BrainSystem;
-import dev.ember3d.kit.ai.PerceptionSystem;
-import dev.ember3d.kit.ai.Senses;
-import dev.ember3d.kit.ai.Swarm;
-import dev.ember3d.kit.ai.SwarmSystem;
-import dev.ember3d.kit.character.CharacterMotor;
-import dev.ember3d.kit.character.CharacterSystem;
 import dev.ember3d.kit.character.TwinStickControl;
-import dev.ember3d.kit.character.TwinStickControlSystem;
-import dev.ember3d.kit.combat.ProjectileSystem;
-import dev.ember3d.kit.combat.Weapon;
-import dev.ember3d.kit.combat.WeaponSystem;
 import dev.ember3d.kit.common.Damaged;
 import dev.ember3d.kit.common.Died;
 import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.HealthSystem;
-import dev.ember3d.kit.common.HitFlashSystem;
-import dev.ember3d.kit.common.Hurtbox;
 import dev.ember3d.kit.common.Intent;
 import dev.ember3d.kit.common.Spawned;
-import dev.ember3d.kit.common.SpawnerSystem;
-import dev.ember3d.kit.common.Team;
 import dev.ember3d.kit.procgen.DoorLocked;
 import dev.ember3d.kit.procgen.KeyTaken;
 import dev.ember3d.kit.procgen.LevelRoomBuilder;
@@ -66,7 +45,6 @@ import dev.ember3d.kit.procgen.SectorLayout;
 import dev.ember3d.kit.procgen.StreamSettings;
 import dev.ember3d.kit.procgen.WorldMap;
 import dev.ember3d.kit.interaction.InteractionPrompt;
-import dev.ember3d.kit.interaction.InteractionSystem;
 import dev.ember3d.kit.inventory.Inventory;
 import dev.ember3d.kit.inventory.ItemTaken;
 import dev.ember3d.ui.HudBar;
@@ -75,13 +53,7 @@ import java.util.List;
 import java.util.function.Predicate;
 import dev.ember3d.kit.procgen.WorldState;
 import dev.ember3d.kit.stats.Stats;
-import dev.ember3d.kit.stats.StatsSystem;
 import dev.ember3d.kit.procgen.WorldStreamer;
-import dev.ember3d.navgrid.NavGrid;
-import dev.ember3d.particles.ParticleEffect;
-import dev.ember3d.particles.Particles;
-import dev.ember3d.render.DecalStyle;
-import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.save.SaveData;
 import dev.ember3d.scene3d.LevelLoader;
 import dev.ember3d.scene3d.LevelNode;
@@ -106,8 +78,6 @@ final class RunScene extends Scene {
 
     static final int TEAM_PLAYER = 1;
     static final int TEAM_ENEMY = 2;
-    static final float NAV_CELL = 0.5f;
-    static final float CORPSE_SECONDS = 1.5f;
     static final float RESPAWN_SECONDS = 2.5f;
     /** From the Warden's fall to the victory screen. */
     static final float VICTORY_SECONDS = 2f;
@@ -163,18 +133,14 @@ final class RunScene extends Scene {
 
     private final Start start;
     private final int walkRooms;
-    private final IntArray dying = new IntArray();
-    private final FloatArray dyingLeft = new FloatArray();
     private final IntArray justDied = new IntArray();
     private final IntArray hearts = new IntArray();
     private final List<Subscription> subscriptions = new ArrayList<>();
     private final Vector3 at = new Vector3();
     private final StringBuilder extra = new StringBuilder();
 
-    private Collision collision;
+    private FightSystems fight;
     private HealthSystem health;
-    private ActorAnimation animation;
-    private EnemyStates states;
     private Warden warden;
     private RunRules runRules;
     private final RunTotals totals = new RunTotals();
@@ -255,37 +221,9 @@ final class RunScene extends Scene {
         settings = GameSettings.read(context.saves().settings());
         settings.apply(context.renderer());   // before the materials are warmed
         context.renderer().decals().setCapacity(100);
-        defineEffects(context.particles());
-        addSun();
-
-        collision = new Collision(world(), context.events());
-        health = new HealthSystem(world(), context.events());
-        states = new EnemyStates(health);
-        BrainSystem brains = new BrainSystem(world());
-        states.register(brains);
-        ProjectileSystem projectiles = new ProjectileSystem(world(), context.time(), context.prefabs(),
-                context.events(), collision, health, context.renderer().decals())
-                .decalStyle("scorch", new DecalStyle("texture.scorch").setSize(0.8f).setLifetime(30f, 2f))
-                .particles(context.particles())
-                .audio(context.audio());
-        world().addSystem(ShooterStats.bind(new StatsSystem(world(), context.events())));
-        world().addSystem(new TwinStickControlSystem(world(), context.input()));
-        world().addSystem(new InteractionSystem(world(), context.events(), context.input()).touchButton(true));
-        world().addSystem(new PerceptionSystem(world(), collision));
-        world().addSystem(brains);
-        // One swarm system on a placeholder grid: World takes one system per class and a NavGrid cannot move, so
-        // the grid cannot follow fights across a streamed world (a finding, F3-043). Enemies steer straight at a
-        // player they see (Swarm.directDistance in their prefabs) and slide along cover on collision.
-        world().addSystem(new SwarmSystem(world(), collision, new NavGrid(1, 1, NAV_CELL, 0f, 0f)));
-        world().addSystem(new CharacterSystem(world(), context.events(), collision));
-        world().addSystem(new WeaponSystem(world(), projectiles));
-        world().addSystem(projectiles);
-        world().addSystem(new SpawnerSystem(world(), context.prefabs(), context.events()));
-        world().addSystem(new CollisionSystem(world(), collision));
-        world().addSystem(health);
-        world().addSystem(new HitFlashSystem(world(), context.events()));
-        animation = new ActorAnimation(world());
-        world().addSystem(animation);
+        FightSystems.addSun(world());
+        fight = new FightSystems(context, world());
+        health = fight.health;
 
         ProcgenRules rules = ProcgenRules.parse(context.assets().get("world.rules", JsonValue.class), "world.rules");
         generator = new SectorGenerator(rules, new RoomModules(context.assets(), ShooterGame.CELL));
@@ -318,8 +256,8 @@ final class RunScene extends Scene {
                 StreamSettings.defaults(ShooterGame.CELL));
         subscriptions.add(EnemyMix.parse(context.assets().get("world.enemies", JsonValue.class), "world.enemies")
                 .listen(world(), context.events()));
-        warden = new Warden(world(), context.events(), context.prefabs(), health, states, ShooterGame.CELL);
-        warden.register(brains);   // before Rooms: it changes the boss room's spawners first
+        warden = new Warden(world(), context.events(), context.prefabs(), health, fight.states, ShooterGame.CELL);
+        warden.register(fight.brains);   // before Rooms: it changes the boss room's spawners first
         rooms = new Rooms(world(), context.events(), streamer, state, context.prefabs(),
                 RoomsSettings.defaults("prefab.key"));
         map = new WorldMap(context.events(), streamer, state, context.flags());
@@ -367,8 +305,8 @@ final class RunScene extends Scene {
         addCamera(context);
         listen(context);
         streamer.prime(at.x, at.z);
-        projectiles.warm("prefab.bolt.player", 24);
-        projectiles.warm("prefab.bolt.enemy", 96);
+        fight.projectiles.warm("prefab.bolt.player", 24);
+        fight.projectiles.warm("prefab.bolt.enemy", 96);
         addHud();
         warmEnemies(context);
         context.saves().setSuspendSave(this::save);
@@ -481,48 +419,6 @@ final class RunScene extends Scene {
         }
     }
 
-    private void defineEffects(Particles particles) {
-        ParticleEffect muzzle = new ParticleEffect()
-                .setColors(new Color(1f, 0.95f, 0.6f, 1f), new Color(1f, 0.5f, 0.1f, 0f))
-                .setSizes(0.22f, 0.02f).setSpeed(2f, 4f).setLifetime(0.06f, 0.12f);
-        muzzle.count = 4;
-        muzzle.spread = 25f;
-        particles.define("muzzle", muzzle);
-        ParticleEffect sparks = new ParticleEffect()
-                .setColors(new Color(1f, 0.85f, 0.4f, 1f), new Color(1f, 0.25f, 0.05f, 0f))
-                .setSizes(0.1f, 0.03f).setSpeed(3f, 7f).setLifetime(0.15f, 0.35f);
-        sparks.count = 7;
-        sparks.spread = 70f;
-        sparks.gravity = 10f;
-        sparks.stretch = 0.03f;
-        particles.define("sparks", sparks);
-        ParticleEffect poof = new ParticleEffect()
-                .setColors(new Color(0.75f, 0.7f, 0.85f, 0.8f), new Color(0.4f, 0.35f, 0.5f, 0f))
-                .setSizes(0.35f, 0.9f).setSpeed(1f, 3f).setLifetime(0.4f, 0.8f);
-        poof.additive = false;
-        poof.count = 14;
-        poof.spread = 180f;
-        poof.drag = 2f;
-        particles.define("poof", poof);
-        ParticleEffect shield = new ParticleEffect()
-                .setColors(new Color(1f, 1f, 1f, 1f), new Color(1f, 0.2f, 0.3f, 0f))
-                .setSizes(0.5f, 0.1f).setSpeed(5f, 11f).setLifetime(0.4f, 0.9f);
-        shield.count = 48;
-        shield.spread = 180f;
-        shield.drag = 2f;
-        particles.define("shield", shield);
-    }
-
-    private void addSun() {
-        int sun = world().create();
-        Transform t = world().add(sun, new Transform());
-        t.position.set(10f, 20f, 7f);
-        t.lookAt(0f, 0f, 0f);
-        DirectionalLight light = world().add(sun, new DirectionalLight());
-        light.color.set(1f, 0.95f, 0.88f, 1f);
-        light.intensity = 3f;
-    }
-
     private void addCamera(EngineContext context) {
         int camera = world().create();
         rig = world().add(camera, new TopDownCamera());
@@ -582,7 +478,7 @@ final class RunScene extends Scene {
     }
 
     private void damaged(Damaged e) {
-        animation.hurt(e.target());
+        fight.animation.hurt(e.target());
         if (e.target() == player) {
             shake.addTrauma(HURT_TRAUMA);
             world().transforms().getWorldPosition(player, at);
@@ -625,8 +521,8 @@ final class RunScene extends Scene {
             circle(dt);
         }
         music.update(context.audio(), fighting, warden.alive());
-        handleDeaths(context.particles());
-        updateCorpses(dt);
+        handleDeaths();
+        fight.updateCorpses(dt);
         takeHearts();
         updateAim();
         float pull = Math.min(1f, dt * PULL_SPEED);
@@ -717,7 +613,7 @@ final class RunScene extends Scene {
     }
 
     /** Dead enemies stop and are removed later; broken props go at once; the player respawns. */
-    private void handleDeaths(Particles particles) {
+    private void handleDeaths() {
         for (int i = 0; i < justDied.size; i++) {
             int e = justDied.get(i);
             if (!world().isAlive(e)) {
@@ -727,56 +623,13 @@ final class RunScene extends Scene {
             if (e == player) {
                 respawnIn = RESPAWN_SECONDS;
                 world().remove(e, TwinStickControl.class);
-                stop(e);
+                FightSystems.stop(world(), e);
                 LOG.info("The player fell in room " + roomName());
                 continue;
             }
-            Team team = world().get(e, Team.class);
-            if (team == null || team.id == 0) {
-                particles.burst("poof", at.x, at.y + 0.4f, at.z, 0f, 1f, 0f);
-                context().audio().playAt("sfx.death", at.x, at.y, at.z);
-                world().destroy(e);   // a broken prop stays broken (F3-040)
-                continue;
-            }
-            if (team.id != TEAM_ENEMY || dying.contains(e)) {
-                continue;
-            }
-            states.forget(e);
-            for (Class<?> type : new Class<?>[] {Brain.class, Senses.class, Swarm.class, Weapon.class,
-                Hurtbox.class, Collider.class, Mover.class}) {
-                world().remove(e, type);
-            }
-            stop(e);
-            world().get(e, CharacterMotor.class).takesKnockback = false;
-            particles.burst("poof", at.x, at.y + 0.6f, at.z, 0f, 1f, 0f);
-            context().audio().playAt("sfx.death", at.x, at.y, at.z);
-            dying.add(e);
-            dyingLeft.add(CORPSE_SECONDS);
+            fight.died(e);
         }
         justDied.clear();
-    }
-
-    private void stop(int e) {
-        Intent in = world().get(e, Intent.class);
-        in.moveX = 0f;
-        in.moveZ = 0f;
-        in.firing = false;
-    }
-
-    private void updateCorpses(float delta) {
-        for (int i = dying.size - 1; i >= 0; i--) {
-            float left = dyingLeft.get(i) - delta;
-            if (left > 0f) {
-                dyingLeft.set(i, left);
-                continue;
-            }
-            int e = dying.get(i);
-            if (world().isAlive(e)) {
-                world().destroy(e);
-            }
-            dying.removeIndex(i);
-            dyingLeft.removeIndex(i);
-        }
     }
 
     /** Back in the sector's safe room with full health; the unfinished fight starts again on return (GD3-001). */

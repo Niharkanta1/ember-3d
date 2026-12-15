@@ -1,6 +1,7 @@
 package dev.ember3d.games.shooter;
 
 import dev.ember3d.app.EngineConfig;
+import dev.ember3d.app.Scene;
 
 /** Ember Shooter's setup (F3-044), shared by the desktop and Android launchers. */
 public final class ShooterGame {
@@ -39,6 +40,11 @@ public final class ShooterGame {
     }
 
     private ShooterGame() {
+    }
+
+    /** The scene that plays a map from the editor (F3-058), for the desktop dev launcher. */
+    public static Scene mapScene(String map) {
+        return new MapScene(map);
     }
 
     /** The configuration both launchers use; {@code devMode} shows the debug overlay at start. */

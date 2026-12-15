@@ -251,7 +251,7 @@ It edits while the game is covered, never in release or Android builds. Each tas
 | I3-610 Editor base | F3-055 | Done 2026-12-15 | ADR3-013 |
 | I3-620 Prefab editor | F3-056 | Done 2026-12-15 | I3-610 |
 | I3-630 Map files | F3-057 | Done 2026-12-15 | ADR3-013 |
-| I3-640 Map editor | F3-058 | Not written | I3-610, I3-630 |
+| I3-640 Map editor | F3-058 | Done 2026-12-16 | I3-610, I3-630 |
 | I3-650 Rooms in the editor | F3-059 | Not written | I3-640 |
 | G3-4b Guide chapter 04b | — | Not written | all above |
 

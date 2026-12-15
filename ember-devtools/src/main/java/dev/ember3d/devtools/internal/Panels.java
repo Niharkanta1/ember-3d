@@ -61,10 +61,11 @@ final class Panels {
         render.pick();
         render.drawShapes();
         menuBar();
-        if (state.entitiesOpen.get()) {
+        if (state.entitiesOpen.get() && !state.editor.editsMap()) {   // the editor lists a map's objects (F3-058)
             entities();
         }
-        if (state.inspectorOpen.get() && !state.editor.editsPrefab()) {   // the editor shows its own panel (F3-056)
+        if (state.inspectorOpen.get() && !state.editor.editsPrefab()
+                && !state.editor.editsMap()) {   // the editor shows its own panel (F3-056)
             inspector();
         }
         if (state.timeOpen.get() && !state.editor.isOpen()) {

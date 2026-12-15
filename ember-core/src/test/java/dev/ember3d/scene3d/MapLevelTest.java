@@ -10,6 +10,7 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.HeadlessGdx;
 import dev.ember3d.assets.internal.AssetManifest;
 import dev.ember3d.assets.internal.GdxAssets;
@@ -226,6 +227,26 @@ class MapLevelTest {
                 .hasMessageContaining("'map.later' is not loaded");
         assertThatThrownBy(() -> loader.setStrict(false).load(world, "prefab.box"))
                 .isInstanceOf(LevelException.class).hasMessageContaining("\"objects\" is required");
+        assertThat(world.entityCount()).isZero();
+    }
+
+    // ---- loadData (F3-058) ----
+
+    @Test
+    void dataThatIsNoAssetLoadsTheSameAndIsNotChanged() {
+        JsonValue data = assets.get("map.test", JsonValue.class);
+        String before = data.toString();
+
+        Level level = loader.loadData(world, "map.new", data);
+
+        assertThat(level.asset()).isEqualTo("map.new");
+        assertThat(level.entities().size).isEqualTo(15);
+        assertThat(world.get(level.find("shelf"), LevelNode.class).level).isEqualTo("map.new");
+        assertThat(data.toString()).isEqualTo(before);
+        level.unload();
+        LevelException e = catchThrowableOfType(LevelException.class,
+                () -> loader.loadData(world, "map.new", assets.get("map.bad", JsonValue.class)));
+        assertThat(e.problems()).hasSize(7).allMatch(p -> p.startsWith("map.new, object "));
         assertThat(world.entityCount()).isZero();
     }
 }

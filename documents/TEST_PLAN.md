@@ -34,7 +34,11 @@
 - **Carried-over tests** keep passing; when a ported package changes behaviour, its tests change in the same task with
   the reason in the report.
 
-## Current state (2026-12-15)
+## Current state (2026-12-16)
+- 1226 JVM tests, 1221 passed and 5 skipped (`gradlew -q check`, 2026-12-16 after I3-640): `ember-core` 783 (+2:
+  `MapLevelTest`, `HotReloadTest`), `ember-devtools` 62 (F3-058 added `MapDocumentTest` 9 and `MapViewTest` 4),
+  `games/ember-shooter` 72 (`MapSceneTest` 2); the others as below. Manual: the map editor and Play on desktop,
+  `F3-058-*.png`.
 - 1209 JVM tests, 1204 passed and 5 skipped (`gradlew -q check`, 2026-12-15 after I3-630): `ember-core` 781 (F3-057
   added `MapFileTest` 6 and `MapLevelTest` 9); the others as below. Manual: a map in Ember Shooter's dev build,
   `F3-057-map.png`.

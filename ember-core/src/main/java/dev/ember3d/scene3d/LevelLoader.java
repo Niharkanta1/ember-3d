@@ -58,8 +58,8 @@ import java.util.Set;
  * int spawn = level.spawnPoints("player", new IntArray()).first();
  * }</pre>
  *
- * <p>Problems with nodes and objects (unknown prefab, component or field, a value of the wrong type, two nodes with one name) are
- * collected with its name. Strict loaders (the default; use it in dev runs) destroy what they made and throw
+ * <p>Problems with nodes and objects (unknown prefab, component or field, a value of the wrong type, two nodes with one
+ * name) are collected with its name. Strict loaders (the default; use it in dev runs) destroy what they made and throw
  * them all in one {@link LevelException}; others log them, skip those properties and report them in
  * {@link Level#problems()}. Loading allocates; call it when a scene starts, not every frame.
  * <p>The Blender add-on repeats the property rules before export ({@code tools/blender-addon/ember_tools/checks.py},
@@ -107,26 +107,47 @@ public final class LevelLoader {
     public Level load(World world, String levelAssetId, Matrix4 placement) {
         Objects.requireNonNull(world, "world");
         Objects.requireNonNull(levelAssetId, "levelAssetId");
-        boolean map = "json".equals(assets.type(levelAssetId));
         Build build = new Build(world);
-        if (map) {
-            loadMap(build, levelAssetId, placement);
-        } else {
-            loadNodes(build, levelAssetId, ModelNodes.read(assets, levelAssetId), placement);
+        if ("json".equals(assets.type(levelAssetId))) {
+            if (!assets.isLoaded(levelAssetId)) {
+                throw new IllegalArgumentException("'" + levelAssetId + "' is not loaded (its group is not loaded)");
+            }
+            loadMap(build, levelAssetId, assets.get(levelAssetId, JsonValue.class), placement);
+            return finish(build, levelAssetId, "Map '" + levelAssetId + "' has problems");
         }
+        loadNodes(build, levelAssetId, ModelNodes.read(assets, levelAssetId), placement);
+        return finish(build, levelAssetId, "Level '" + levelAssetId + "' has invalid nodes");
+    }
+
+    /**
+     * Loads a map from data that is not an asset (yet), for tools (F3-058): the checks, messages and entities of
+     * {@link #load(World, String)}. The data is only read.
+     *
+     * @param name what messages, {@link Level#asset()} and {@link LevelNode#level} call the map
+     * @throws LevelException as for a map asset
+     */
+    public Level loadData(World world, String name, JsonValue map) {
+        Objects.requireNonNull(world, "world");
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(map, "map");
+        Build build = new Build(world);
+        loadMap(build, name, map, null);
+        return finish(build, name, "Map '" + name + "' has problems");
+    }
+
+    private Level finish(Build build, String id, String summary) {
         if (!build.problems.isEmpty()) {
             if (strict) {
                 for (int i = 0; i < build.entities.size; i++) {
-                    world.destroy(build.entities.get(i));
+                    build.world.destroy(build.entities.get(i));
                 }
-                throw new LevelException(map ? "Map '" + levelAssetId + "' has problems"
-                        : "Level '" + levelAssetId + "' has invalid nodes", build.problems);
+                throw new LevelException(summary, build.problems);
             }
             for (String p : build.problems) {
                 LOG.error(p + " (skipped)");
             }
         }
-        return new Level(world, levelAssetId, build.entities, build.markers.toArray(new LevelNode[0]), build.byNode,
+        return new Level(build.world, id, build.entities, build.markers.toArray(new LevelNode[0]), build.byNode,
                 build.problems);
     }
 
@@ -165,11 +186,8 @@ public final class LevelLoader {
         }
     }
 
-    private void loadMap(Build build, String id, Matrix4 placement) {
-        if (!assets.isLoaded(id)) {
-            throw new IllegalArgumentException("'" + id + "' is not loaded (its group is not loaded)");
-        }
-        MapFile map = MapFile.read(id, assets.get(id, JsonValue.class), build.problems);
+    private void loadMap(Build build, String id, JsonValue json, Matrix4 placement) {
+        MapFile map = MapFile.read(id, json, build.problems);
         if (map.base() != null) {
             List<ModelNodes.NodeData> nodes = null;
             try {

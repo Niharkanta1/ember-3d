@@ -1,0 +1,463 @@
+package dev.ember3d.devtools.internal.editor;
+
+import com.badlogic.gdx.math.Quaternion;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.ecs.Transform;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * The open map (F3-058): its base and its objects as JSON, each object with a number that never changes. States and the
+ * JSON in them are never changed; every edit makes a new state, and objects it does not touch keep their JSON. Knows
+ * nothing of ImGui, GL or files.
+ */
+final class MapDocument {
+
+    /** An object's keys in the order they are written (F3-057's table). */
+    private static final List<String> KEYS = List.of("name", "prefab", "spawn", "model", "position", "rotation",
+            "scale", "collider", "set", "properties");
+
+    /** One object of the map. */
+    record Item(int number, JsonValue json) {
+
+        String name() {
+            return text("name");
+        }
+
+        /** What it is: {@code prefab}, {@code spawn}, {@code model}, or {@code marker}. */
+        String kind() {
+            for (String kind : new String[] {"prefab", "spawn", "model"}) {
+                if (value(json, kind) != null) {
+                    return kind;
+                }
+            }
+            return "marker";
+        }
+
+        /** A text value, or an empty text. */
+        String text(String key) {
+            JsonValue v = value(json, key);
+            return v != null && v.isString() ? v.asString() : "";
+        }
+
+        /** Puts the object's pose into a transform. */
+        Transform pose(Transform out) {
+            JsonValue p = value(json, "position");
+            JsonValue r = value(json, "rotation");
+            JsonValue s = value(json, "scale");
+            out.position.set(part(p, 0, 0f), part(p, 1, 0f), part(p, 2, 0f));
+            out.rotation.setEulerAngles(part(r, 0, 0f), part(r, 1, 0f), part(r, 2, 0f));
+            out.scale.set(part(s, 0, 1f), part(s, 1, 1f), part(s, 2, 1f));
+            return out;
+        }
+
+        /** The three numbers of {@code position}, {@code rotation} or {@code scale}. */
+        float[] numbers(String key) {
+            JsonValue v = value(json, key);
+            float standard = key.equals("scale") ? 1f : 0f;
+            return new float[] {part(v, 0, standard), part(v, 1, standard), part(v, 2, standard)};
+        }
+
+        /** The same object with one key set; null removes the key. A new key goes to its place in the usual order. */
+        Item with(String key, JsonValue value) {
+            JsonValue out = new JsonValue(JsonValue.ValueType.object);
+            boolean placed = value == null;
+            for (JsonValue v = json.child; v != null; v = v.next) {
+                if (v.name.equals(key)) {
+                    if (value != null) {
+                        out.addChild(key, PrefabDocument.copy(value));
+                    }
+                    placed = true;
+                } else {
+                    if (!placed && value(json, key) == null && KEYS.indexOf(v.name) > KEYS.indexOf(key)) {
+                        out.addChild(key, PrefabDocument.copy(value));
+                        placed = true;
+                    }
+                    out.addChild(v.name, PrefabDocument.copy(v));
+                }
+            }
+            if (!placed) {
+                out.addChild(key, PrefabDocument.copy(value));
+            }
+            return new Item(number, out);
+        }
+
+        /** With {@code position}, {@code rotation} or {@code scale}, to 0.001; left out at its default. */
+        Item withNumbers(String key, float x, float y, float z) {
+            float standard = key.equals("scale") ? 1f : 0f;
+            float least = key.equals("scale") ? 0.001f : -Float.MAX_VALUE;   // a map's scale must be above 0
+            float a = Math.max(least, rounded(x));
+            float b = Math.max(least, rounded(y));
+            float c = Math.max(least, rounded(z));
+            if (a == standard && b == standard && c == standard) {
+                return with(key, null);
+            }
+            return with(key, key.equals("scale") && a == b && b == c ? new JsonValue((double) a)
+                    : PrefabPanel.array(a, b, c));
+        }
+
+        Item withPose(Vector3 position, Quaternion rotation, Vector3 scale) {
+            return withNumbers("position", position.x, position.y, position.z)
+                    .withNumbers("rotation", rotation.getYaw(), rotation.getPitch(), rotation.getRoll())
+                    .withNumbers("scale", scale.x, scale.y, scale.z);
+        }
+    }
+
+    /** The whole map at one moment. */
+    record State(String base, List<Item> items) {
+
+        /** The object with this number, or null. */
+        Item item(int number) {
+            for (Item item : items) {
+                if (item.number() == number) {
+                    return item;
+                }
+            }
+            return null;
+        }
+
+        State withBase(String base) {
+            return new State(base, items);
+        }
+
+        /** With this object changed, or added at the end. */
+        State with(Item item) {
+            List<Item> out = new ArrayList<>(items);
+            for (int i = 0; i < out.size(); i++) {
+                if (out.get(i).number() == item.number()) {
+                    out.set(i, item);
+                    return new State(base, List.copyOf(out));
+                }
+            }
+            out.add(item);
+            return new State(base, List.copyOf(out));
+        }
+
+        State without(Collection<Integer> numbers) {
+            List<Item> out = new ArrayList<>(items);
+            out.removeIf(item -> numbers.contains(item.number()));
+            return new State(base, List.copyOf(out));
+        }
+    }
+
+    private final String id;
+    /** Keys of the file the editor does not know; the loader reports them, and they are kept. */
+    private final JsonValue others = new JsonValue(JsonValue.ValueType.object);
+    private State state;
+    private int revision;
+    private int nextNumber;
+
+    /**
+     * @throws IllegalArgumentException when the editor could not keep everything in the data, listing why
+     */
+    MapDocument(String id, JsonValue json) {
+        this.id = Objects.requireNonNull(id, "id");
+        JsonValue objects = json.isObject() ? value(json, "objects") : null;
+        JsonValue number = json.isObject() ? value(json, "version") : null;
+        if (objects == null || !objects.isArray() || number == null || !number.isLong() || number.asLong() != 1) {
+            throw new IllegalArgumentException("it is not a map of version 1");
+        }
+        for (JsonValue v = json.child; v != null; v = v.next) {
+            if (!v.name.equals("version") && !v.name.equals("base") && !v.name.equals("objects")) {
+                others.addChild(v.name, PrefabDocument.copy(v));
+            }
+        }
+        List<String> mistakes = new ArrayList<>();
+        JsonValue base = value(json, "base");
+        if (base != null && !base.isString()) {
+            mistakes.add("\"base\" must be text");
+        }
+        List<Item> items = new ArrayList<>();
+        Set<String> names = new HashSet<>();
+        int index = 1;
+        for (JsonValue v = objects.child; v != null; v = v.next, index++) {
+            JsonValue name = v.isObject() ? value(v, "name") : null;
+            if (name == null || !name.isString() || name.asString().isBlank()) {
+                mistakes.add("object " + index + " has no name");
+            } else if (!names.add(name.asString())) {
+                mistakes.add("two objects are called \"" + name.asString() + "\"");
+            } else if (!threeNumbers(value(v, "position")) || !threeNumbers(value(v, "rotation"))
+                    || !threeNumbers(value(v, "scale")) && !value(v, "scale").isNumber()) {
+                mistakes.add("\"" + name.asString() + "\" has a wrong position, rotation or scale");
+            }
+            items.add(new Item(nextNumber++, PrefabDocument.copy(v)));
+        }
+        if (!mistakes.isEmpty()) {
+            throw new IllegalArgumentException("repair the file first: " + String.join("; ", mistakes));
+        }
+        state = new State(base == null ? null : base.asString(), List.copyOf(items));
+    }
+
+    /** A new map's data. */
+    static JsonValue empty(String base) {
+        JsonValue out = new JsonValue(JsonValue.ValueType.object);
+        out.addChild("version", new JsonValue(1L));
+        if (base != null) {
+            out.addChild("base", new JsonValue(base));
+        }
+        out.addChild("objects", new JsonValue(JsonValue.ValueType.array));
+        return out;
+    }
+
+    /** Whether loaded JSON is a map, as {@link Editor#isPrefab} tells prefabs. */
+    static boolean isMap(JsonValue json) {
+        JsonValue objects = json != null && json.isObject() ? value(json, "objects") : null;
+        return objects != null && objects.isArray() && value(json, "version") != null;
+    }
+
+    String id() {
+        return id;
+    }
+
+    State state() {
+        return state;
+    }
+
+    /** Counts changes, so the view knows when to follow. */
+    int revision() {
+        return revision;
+    }
+
+    /** Shows another state, without recording an edit. */
+    void show(State state) {
+        this.state = Objects.requireNonNull(state, "state");
+        revision++;
+    }
+
+    /** The whole map, as Save writes it. */
+    JsonValue json() {
+        return json(state.base(), state.items());
+    }
+
+    /** A map with these objects. */
+    JsonValue json(String base, List<Item> items) {
+        JsonValue out = empty(base);
+        for (Item item : items) {
+            out.get("objects").addChild(PrefabDocument.copy(item.json()));
+        }
+        for (JsonValue v = others.child; v != null; v = v.next) {
+            out.addChild(v.name, PrefabDocument.copy(v));
+        }
+        return out;
+    }
+
+    /** A new object from keys such as {@code prefab}; not in the map yet. */
+    Item make(String name, JsonValue keys) {
+        Item item = new Item(nextNumber++, new JsonValue(JsonValue.ValueType.object)).with("name", new JsonValue(name));
+        for (JsonValue v = keys.child; v != null; v = v.next) {
+            if (!v.name.equals("name")) {
+                item = item.with(v.name, v);
+            }
+        }
+        return item;
+    }
+
+    /**
+     * A name no object has: {@code wanted} without its number, and the next free one ({@code crate-7} gives
+     * {@code crate-8}).
+     *
+     * @param taken names that are used elsewhere, such as those of the base
+     */
+    static String freeName(State state, Collection<String> taken, String wanted) {
+        Set<String> used = new HashSet<>(taken);
+        state.items().forEach(item -> used.add(item.name()));
+        int dash = wanted.lastIndexOf('-');
+        String stem = wanted;
+        int number = 1;
+        if (dash > 0 && wanted.substring(dash + 1).matches("[0-9]{1,6}")) {
+            stem = wanted.substring(0, dash);
+            number = Integer.parseInt(wanted.substring(dash + 1)) + 1;
+        }
+        while (used.contains(stem + "-" + number)) {
+            number++;
+        }
+        return stem + "-" + number;
+    }
+
+    /** The name for a new object of an asset: the last part of the ID ({@code prefab.crate.big} gives {@code big}). */
+    static String stem(String asset) {
+        String last = asset.substring(Math.max(asset.lastIndexOf('.'), asset.lastIndexOf('/')) + 1);
+        return last.isEmpty() ? "object" : last;
+    }
+
+    /**
+     * Objects moved, turned and scaled as the last selected one was (F3-058). The group turns around {@code from}'s
+     * position, and each object is scaled in place. Values that do not change keep their text.
+     */
+    static State transformed(State state, Collection<Integer> numbers, Pose from, Transform now) {
+        Vector3 pivot = new Vector3(from.x(), from.y(), from.z());
+        Vector3 move = new Vector3(now.position).sub(pivot);
+        Quaternion turn = new Quaternion(now.rotation).mul(from.rotation().conjugate()).nor();
+        boolean turned = !now.rotation.equals(from.rotation());
+        Vector3 factor = new Vector3(now.scale.x / from.sx(), now.scale.y / from.sy(), now.scale.z / from.sz());
+        State out = state;
+        Transform pose = new Transform();
+        for (int number : numbers) {
+            Item item = state.item(number);
+            if (item == null) {
+                continue;
+            }
+            item.pose(pose);
+            if (turned) {
+                turn.transform(pose.position.sub(pivot)).add(pivot);
+                Quaternion q = new Quaternion(turn).mul(pose.rotation).nor();
+                item = item.withNumbers("rotation", q.getYaw(), q.getPitch(), q.getRoll());
+            }
+            if (turned || !move.isZero()) {
+                Vector3 p = pose.position.add(move);
+                item = item.withNumbers("position", p.x, p.y, p.z);
+            }
+            if (factor.x != 1f || factor.y != 1f || factor.z != 1f) {
+                Vector3 s = pose.scale.scl(factor);
+                item = item.withNumbers("scale", s.x, s.y, s.z);
+            }
+            out = out.with(item);
+        }
+        return out;
+    }
+
+    /** Copies of objects with names of their own, in place; not in the map yet. */
+    List<Item> copies(Collection<Integer> numbers, Collection<String> taken) {
+        State growing = state;
+        List<Item> out = new ArrayList<>();
+        for (Item item : state.items()) {
+            if (numbers.contains(item.number())) {
+                Item copy = new Item(nextNumber++, item.json()).with("name",
+                        new JsonValue(freeName(growing, taken, item.name())));
+                growing = growing.with(copy);
+                out.add(copy);
+            }
+        }
+        return out;
+    }
+
+    /** The change from one state to another, as one step. */
+    Edit edit(State before, State after, String label) {
+        return new Change(this, before, after, label);
+    }
+
+    private record Change(MapDocument document, State before, State after, String label) implements Edit {
+
+        @Override
+        public void apply() {
+            document.show(after);
+        }
+
+        @Override
+        public void revert() {
+            document.show(before);
+        }
+    }
+
+    // ---- Overrides: "set" as components, for the Components panel (F3-056) ----
+
+    /**
+     * An object's {@code set} in the form of a prefab, {@code Transform} left out. With a prefab its components are all
+     * there, and without values of their own where the map sets nothing.
+     *
+     * @param prefab the prefab's data, or null for an object that is none
+     */
+    static JsonValue components(Item item, JsonValue prefab) {
+        JsonValue components = new JsonValue(JsonValue.ValueType.object);
+        JsonValue own = prefab == null ? null : value(prefab, "components");
+        for (JsonValue c = own == null ? null : own.child; c != null; c = c.next) {
+            if (!c.name.equals("Transform")) {
+                components.addChild(c.name, new JsonValue(JsonValue.ValueType.object));
+            }
+        }
+        JsonValue set = value(item.json(), "set");
+        for (JsonValue v = set == null || !set.isObject() ? null : set.child; v != null; v = v.next) {
+            int dot = v.name.indexOf('.');
+            if (dot <= 0 || v.name.startsWith("Transform.")) {
+                continue;
+            }
+            String component = v.name.substring(0, dot);
+            JsonValue c = value(components, component);
+            if (c == null) {
+                c = new JsonValue(JsonValue.ValueType.object);
+                components.addChild(component, c);
+            }
+            c.addChild(v.name.substring(dot + 1), PrefabDocument.copy(v));
+        }
+        JsonValue out = new JsonValue(JsonValue.ValueType.object);
+        out.addChild("version", new JsonValue(1L));
+        out.addChild("components", components);
+        return out;
+    }
+
+    /**
+     * The object with the changed form of {@link #components}. Keys keep their place. A component without values cannot
+     * be written in a map, so on an object without a prefab it gets its first field, at its default.
+     */
+    static Item withComponents(Item item, JsonValue changed, boolean prefab, Schema schema) {
+        JsonValue components = value(changed, "components");
+        JsonValue old = value(item.json(), "set");
+        JsonValue set = new JsonValue(JsonValue.ValueType.object);
+        for (JsonValue v = old == null || !old.isObject() ? null : old.child; v != null; v = v.next) {
+            int dot = v.name.indexOf('.');
+            JsonValue kept = v;
+            if (dot > 0 && !v.name.startsWith("Transform.")) {
+                JsonValue c = value(components, v.name.substring(0, dot));
+                kept = c == null ? null : value(c, v.name.substring(dot + 1));
+            }
+            if (kept != null) {
+                set.addChild(v.name, PrefabDocument.copy(kept));
+            }
+        }
+        for (JsonValue c = components.child; c != null; c = c.next) {
+            for (JsonValue f = c.child; f != null; f = f.next) {
+                if (value(set, c.name + "." + f.name) == null) {
+                    set.addChild(c.name + "." + f.name, PrefabDocument.copy(f));
+                }
+            }
+            Schema.Field first = prefab || c.child != null ? null : firstField(schema.component(c.name));
+            if (first != null) {
+                set.addChild(c.name + "." + first.name(), PrefabDocument.copy(first.standard()));
+            }
+        }
+        return item.with("set", set.child == null ? null : set);
+    }
+
+    /** The first field that has a default data can hold; null when a map cannot add the component. */
+    static Schema.Field firstField(Schema.Component component) {
+        if (component != null) {
+            for (Schema.Field field : component.fields()) {
+                if (!field.standard().isNull()) {
+                    return field;
+                }
+            }
+        }
+        return null;
+    }
+
+    // ---- JSON helpers ----
+
+    /** By exact name; {@code JsonValue.get} ignores upper and lower case. */
+    static JsonValue value(JsonValue object, String name) {
+        for (JsonValue v = object.child; v != null; v = v.next) {
+            if (name.equals(v.name)) {
+                return v;
+            }
+        }
+        return null;
+    }
+
+    private static float part(JsonValue v, int index, float standard) {
+        return v == null ? standard : v.isNumber() ? v.asFloat() : v.get(index).asFloat();
+    }
+
+    private static boolean threeNumbers(JsonValue v) {
+        return v == null || v.isArray() && v.size == 3 && v.get(0).isNumber() && v.get(1).isNumber()
+                && v.get(2).isNumber();
+    }
+
+    /** To 0.001, so that float noise does not get into files; never -0. */
+    static float rounded(float value) {
+        return Math.round(value * 1000f) / 1000f + 0f;
+    }
+}

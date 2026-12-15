@@ -227,3 +227,4 @@ All the acceptance criteria are met, except that no release build was run with a
    above caught it itself. glTF levels do the same, but mistakes are likelier in files written by hand. Hot reload could
    log it and wait for the next save, as it does for a scene restart that fails; not changed here, because it is
    outside this spec.
+   **Fixed with F3-058:** hot reload logs the mistake and restarts the scene, and tries again after the next save.

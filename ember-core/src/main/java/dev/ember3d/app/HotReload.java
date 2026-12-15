@@ -72,8 +72,13 @@ final class HotReload {
                 applyBindings(event);
             }
             Scene scene = scenes.current();
-            boolean handled = scene != null && scene.onAssetReloaded(event);
-            restart |= !handled && event.type().equals(AssetManifest.Type.MAP.manifestName());
+            try {
+                boolean handled = scene != null && scene.onAssetReloaded(event);
+                restart |= !handled && event.type().equals(AssetManifest.Type.MAP.manifestName());
+            } catch (RuntimeException e) {   // a mistake in the file must not end the dev run (F3-058)
+                LOG.error(scene.getClass().getSimpleName() + " could not take over " + event.id() + "; restarting it", e);
+                restart = true;
+            }
         }
         if (!reloaded.isEmpty() && scenes.isBroken()) {
             restart = true;   // a scene whose restart failed tries again after any fix

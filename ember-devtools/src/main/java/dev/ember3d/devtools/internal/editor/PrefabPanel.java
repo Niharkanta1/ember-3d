@@ -74,23 +74,46 @@ final class PrefabPanel {
                 ImGui.textColored(1f, 0.4f, 0.4f, 1f, "Problem:");
                 ImGui.textWrapped(problem);
             }
-            addComponent(document);
-            typingNow = null;
-            for (JsonValue c = document.components().child; c != null; c = c.next) {
-                component(document, c);
-            }
-            typing = typingNow;
+            List<String> free = new ArrayList<>(schema.names());
+            beginTexts();
+            components(document, schema, free);
+            endTexts();
         }
         ImGui.end();
     }
 
-    private void addComponent(PrefabDocument document) {
+    /** Before and after everything that uses {@link #text}, once a frame. */
+    void beginTexts() {
+        textColour = ImGui.getColorU32(ImGuiCol.Text);
+        typingNow = null;
+    }
+
+    void endTexts() {
+        typing = typingNow;
+    }
+
+    /**
+     * The components in the current window (a map's objects use this too, F3-058).
+     *
+     * @param schema with the defaults to grey
+     * @param free what "Add component" may offer; empty for no such button
+     */
+    void components(PrefabDocument document, Schema schema, List<String> free) {
+        if (!free.isEmpty()) {
+            addComponent(document, free);
+        }
+        for (JsonValue c = document.components().child; c != null; c = c.next) {
+            component(document, schema, c);
+        }
+    }
+
+    private void addComponent(PrefabDocument document, List<String> free) {
         if (ImGui.button("Add component")) {
             filter.set("");
             ImGui.openPopup("addComponent");
         }
         if (ImGui.beginPopup("addComponent")) {
-            List<String> names = new ArrayList<>(schema.names());
+            List<String> names = new ArrayList<>(free);
             names.removeIf(name -> document.components().get(name) != null);
             String name = choose(names);
             if (name != null) {
@@ -101,7 +124,7 @@ final class PrefabPanel {
     }
 
     /** A filter and a list, inside a popup; the chosen name, or null. */
-    private String choose(List<String> names) {
+    String choose(List<String> names) {
         if (ImGui.isWindowAppearing()) {
             ImGui.setKeyboardFocusHere();
         }
@@ -123,7 +146,7 @@ final class PrefabPanel {
         return chosen;
     }
 
-    private void component(PrefabDocument document, JsonValue data) {
+    private void component(PrefabDocument document, Schema schema, JsonValue data) {
         String name = data.name;
         Schema.Component type = schema.component(name);
         ImGui.pushID(name);
@@ -267,7 +290,7 @@ final class PrefabPanel {
     // ---- Text ----
 
     /** A text field; the text when it was changed and left, otherwise null. */
-    private String text(String key, String label, String shown) {
+    String text(String key, String label, String shown) {
         ImString buffer = buffers.computeIfAbsent(key, k -> {
             ImString made = new ImString(256);
             made.inputData.isResizable = true;   // long lists must not be cut off
@@ -284,7 +307,7 @@ final class PrefabPanel {
     }
 
     /** The text as a JSON value the check accepts, or null. */
-    private static JsonValue parsed(String text, Predicate<JsonValue> check) {
+    static JsonValue parsed(String text, Predicate<JsonValue> check) {
         if (text == null) {
             return null;
         }
@@ -353,7 +376,7 @@ final class PrefabPanel {
         return name.equals("projectile") ? "prefab" : null;
     }
 
-    private List<String> ids(String kind) {
+    List<String> ids(String kind) {
         List<String> out = new ArrayList<>();
         for (String id : assets.ids()) {
             if (kind == null || (kind.equals("prefab") ? Editor.isPrefab(assets, id) : kind.equals(assets.type(id)))) {
@@ -401,7 +424,7 @@ final class PrefabPanel {
     }
 
     /** A copy with one key set, or left out when the value is null. */
-    private static JsonValue with(JsonValue object, String key, JsonValue value) {
+    static JsonValue with(JsonValue object, String key, JsonValue value) {
         JsonValue out = new JsonValue(JsonValue.ValueType.object);
         boolean found = false;
         for (JsonValue v = object.child; v != null; v = v.next) {
@@ -440,7 +463,7 @@ final class PrefabPanel {
         ImGui.popID();
     }
 
-    private void newEntry(String where, String what, Predicate<String> free, Consumer<String> add) {
+    void newEntry(String where, String what, Predicate<String> free, Consumer<String> add) {
         ImString name = buffers.computeIfAbsent(where + "+", k -> new ImString(64));
         ImGui.setNextItemWidth(120f);
         ImGui.inputTextWithHint("##new", "new " + what, name);

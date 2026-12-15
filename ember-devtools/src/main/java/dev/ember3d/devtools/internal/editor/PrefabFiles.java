@@ -9,13 +9,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 /**
- * Writes prefabs into a game's assets folder (F3-056): the file, and for a new prefab one line of the manifest. Other
- * files are never touched. Dev builds only.
+ * Writes prefabs and maps into a game's assets folder (F3-056, F3-058): the file, and for a new one one line of the
+ * manifest. Other files are never touched. Dev builds only.
  */
 final class PrefabFiles {
 
     static final String FOLDER = "prefabs/";
-    private static final int WIDTH = 120;
+    static final int WIDTH = 120;
 
     private PrefabFiles() {
     }
@@ -88,7 +88,7 @@ final class PrefabFiles {
         return (float) d == d ? Float.toString((float) d) : Double.toString(d);
     }
 
-    private static String quoted(String text) {
+    static String quoted(String text) {
         StringBuilder out = new StringBuilder("\"");
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
@@ -112,10 +112,14 @@ final class PrefabFiles {
         return Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
     }
 
-    /** Writes a prefab file with the line endings it had, and returns the text written. */
+    /** Writes a prefab file; see {@link #save(Path, String, String)}. */
     static String save(Path assetsDir, String path, JsonValue prefab) throws IOException {
+        return save(assetsDir, path, text(prefab));
+    }
+
+    /** Writes a file with the line endings it had, and returns the text written. */
+    static String save(Path assetsDir, String path, String text) throws IOException {
         String old = read(assetsDir, path);
-        String text = text(prefab);
         if (old != null && old.contains("\r\n")) {
             text = text.replace("\n", "\r\n");
         }
@@ -136,26 +140,37 @@ final class PrefabFiles {
 
     /** Why a new prefab cannot have this name, or null when it can. */
     static String problem(Path assetsDir, String name) {
+        return problem(assetsDir, name, FOLDER, ".json");
+    }
+
+    /** Why a new file cannot have this name, or null when it can. */
+    static String problem(Path assetsDir, String name, String folder, String ending) {
         if (name.isEmpty()) {
             return "Type a name";
         }
         if (!name.matches("[A-Za-z0-9][A-Za-z0-9._-]*") || name.endsWith(".")) {
             return "Use letters, digits, - _ and .";
         }
-        if (assetsDir != null && Files.exists(assetsDir.resolve(FOLDER + name + ".json"))) {
-            return FOLDER + name + ".json exists already";
+        if (assetsDir != null && Files.exists(assetsDir.resolve(folder + name + ending))) {
+            return folder + name + ending + " exists already";
         }
         return null;
     }
 
+    /** Adds a prefab entry; see {@link #addToManifest(Path, String, String, String, String)}. */
+    static void addToManifest(Path assetsDir, String manifest, String id, String path) throws IOException {
+        addToManifest(assetsDir, manifest, id, path, "prefab");
+    }
+
     /**
-     * Adds a prefab entry as one line after the last entry; the rest of the manifest keeps its text. Does nothing when
+     * Adds an entry as one line after the last entry; the rest of the manifest keeps its text. Does nothing when
      * the manifest has this ID with this path already.
      *
      * @throws IOException if the manifest cannot be read or written, has the ID for something else, or has a layout
      *                     this cannot extend; then it is not changed
      */
-    static void addToManifest(Path assetsDir, String manifest, String id, String path) throws IOException {
+    static void addToManifest(Path assetsDir, String manifest, String id, String path, String type)
+            throws IOException {
         Path file = inside(assetsDir, manifest);
         String text = Files.readString(file, StandardCharsets.UTF_8);
         JsonValue old = entries(text, manifest);
@@ -167,10 +182,10 @@ final class PrefabFiles {
                 throw new IOException(manifest + " has another entry with the ID " + id);
             }
         }
-        String changed = inserted(text, id, path);
+        String changed = inserted(text, id, path, type);
         if (changed == null || !onlyAdded(old, changed, manifest, id)) {
             throw new IOException("Cannot add a line to " + manifest + "; add this entry by hand: "
-                    + entry(id, path, ""));
+                    + entry(id, path, type, ""));
         }
         Files.writeString(file, changed, StandardCharsets.UTF_8);
     }
@@ -188,12 +203,12 @@ final class PrefabFiles {
         return assets;
     }
 
-    private static String entry(String id, String path, String space) {
+    private static String entry(String id, String path, String type, String space) {
         return "{" + space + "\"id\": " + quoted(id) + ", \"path\": " + quoted(path)
-                + ", \"type\": \"prefab\", \"group\": \"global\"" + space + "}";
+                + ", \"type\": " + quoted(type) + ", \"group\": \"global\"" + space + "}";
     }
 
-    private static String inserted(String text, String id, String path) {
+    private static String inserted(String text, String id, String path, String type) {
         String nl = text.contains("\r\n") ? "\r\n" : "\n";
         int end = text.lastIndexOf(']');
         int last = end - 1;
@@ -204,7 +219,7 @@ final class PrefabFiles {
             return null;
         }
         if (text.charAt(last) == '[') {
-            return text.substring(0, last + 1) + nl + "  " + entry(id, path, "") + nl + text.substring(end);
+            return text.substring(0, last + 1) + nl + "  " + entry(id, path, type, "") + nl + text.substring(end);
         }
         if (text.charAt(last) != '}') {
             return null;
@@ -215,7 +230,7 @@ final class PrefabFiles {
             first++;
         }
         String space = text.startsWith("{ \"", first) ? " " : "";
-        return text.substring(0, last + 1) + "," + nl + text.substring(line, first) + entry(id, path, space)
+        return text.substring(0, last + 1) + "," + nl + text.substring(line, first) + entry(id, path, type, space)
                 + text.substring(last + 1);
     }
 
