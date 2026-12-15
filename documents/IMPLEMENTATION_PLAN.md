@@ -201,7 +201,7 @@ in the kits (`kit.stats`, `kit.inventory`, `kit.interaction`, ARCHITECTURE.md). 
 | I3-520 Stats and modifiers | F3-045 | Done | — |
 | I3-530 Inventory and loot | F3-046 | Done | — |
 | I3-540 Interaction | F3-047 | Done | — |
-| I3-550 Weapons and upgrades | F3-048 | Done (device check pending) | I3-510, I3-520, I3-530 |
+| I3-550 Weapons and upgrades | F3-048 | Done | I3-510, I3-520, I3-530 |
 | I3-560 The boss | F3-049 | Outline | I3-510 |
 | I3-570 Run structure | F3-050 | Outline | I3-550, I3-560 |
 | I3-580 Menus, settings and sound mix | F3-051 | Outline | I3-510 |

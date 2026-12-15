@@ -135,6 +135,34 @@ class WeaponsUpgradesTest {
     }
 
     @Test
+    void stationsStandClearOfEveryOtherCollider() {
+        IntArray colliders = run.world.family(dev.ember3d.collision.Collider.class, Transform.class).entities();
+        java.util.EnumSet<Stations.Kind> checked = java.util.EnumSet.noneOf(Stations.Kind.class);
+        SectorLayout layout = run.streamer.layout(0, 0);
+        for (int r = 0; r < layout.roomCount(); r++) {
+            SectorLayout.Room room = layout.room(r);
+            run.streamer.prime((layout.worldCellX(room) + 0.5f) * ShooterGame.CELL,
+                    (layout.worldCellZ(room) + 0.5f) * ShooterGame.CELL);
+            for (var s : run.stations.placed()) {
+                checked.add(s.value);
+                for (int i = 0; i < colliders.size; i++) {
+                    int other = colliders.get(i);
+                    if (other != s.key && other != run.player) {
+                        assertThat(com.badlogic.gdx.math.Intersector.overlapConvexPolygons(outline(s.key),
+                                outline(other), null)).as(s.value + " against entity " + other).isFalse();
+                    }
+                }
+            }
+        }
+        assertThat(checked).containsExactlyInAnyOrder(Stations.Kind.values());
+    }
+
+    float[] outline(int entity) {
+        return dev.ember3d.collision.Collision.outline(run.world, entity, new com.badlogic.gdx.utils.FloatArray())
+                .toArray();
+    }
+
+    @Test
     void theWorkbenchSellsAtARisingPriceAndKeepsItsOffer() {
         int bench = find(Stations.Kind.WORKBENCH);
         assertThat(bench).as("the safe room's workbench").isNotEqualTo(World.NONE);

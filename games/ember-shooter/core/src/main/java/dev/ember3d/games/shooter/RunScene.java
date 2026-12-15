@@ -519,7 +519,11 @@ final class RunScene extends Scene {
         updateCorpses(dt);
         takeHearts();
         updateAim();
-        prompt.update(world(), context.renderer().camera(), player);
+        if (shopPanel == null) {
+            prompt.update(world(), context.renderer().camera(), player);
+        } else {
+            prompt.setVisible(false);   // the menu covers the station
+        }
         minimap.setPlayer(at.x, at.z, world().get(player, Transform.class).rotation.getYaw());
         if (respawnIn >= 0f) {
             respawnIn -= context.time().unscaledDelta();

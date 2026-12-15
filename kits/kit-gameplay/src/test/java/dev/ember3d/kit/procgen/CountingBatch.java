@@ -15,11 +15,14 @@ final class CountingBatch implements Batch {
     final Matrix4 projection = new Matrix4();
     final Matrix4 transform = new Matrix4();
     int draws;
+    /** Draws made before the first flush; -1 when nothing flushed. */
+    int drawsAtFirstFlush = -1;
     /** Packed colours of the draws, up to the array's size. */
     final float[] colours = new float[4096];
 
     void reset() {
         draws = 0;
+        drawsAtFirstFlush = -1;
     }
 
     /** How many draws used this colour. */
@@ -66,7 +69,7 @@ final class CountingBatch implements Batch {
     @Override public void draw(TextureRegion region, float x, float y, float originX, float originY, float width,
             float height, float scaleX, float scaleY, float rotation, boolean clockwise) { count(); }
     @Override public void draw(TextureRegion region, float width, float height, Affine2 transform) { count(); }
-    @Override public void flush() { }
+    @Override public void flush() { drawsAtFirstFlush = drawsAtFirstFlush < 0 ? draws : drawsAtFirstFlush; }
     @Override public void disableBlending() { }
     @Override public void enableBlending() { }
     @Override public void setBlendFunction(int srcFunc, int dstFunc) { }

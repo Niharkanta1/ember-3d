@@ -16,6 +16,6 @@
     "joystick": { "axis": "move", "mode": "floating" },
     "aimStick": { "axis": "aim", "radius": 60, "deadZone": 0.2, "fire": "fire", "fireAt": 0.5 },
     "buttons": [ { "action": "dodge", "label": "Dodge", "x": 72, "y": 210, "radius": 36 },
-                 { "action": "interact", "label": "Use", "x": 160, "y": 290, "radius": 32 },
+                 { "action": "interact", "label": "Use", "x": 160, "y": 230, "radius": 32 },
                  { "action": "map", "label": "Map", "x": 40, "y": -96, "radius": 24 },
                  { "action": "pause", "label": "II", "x": 40, "y": -40, "radius": 24 } ] } }

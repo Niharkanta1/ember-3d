@@ -47,10 +47,10 @@ final class Stations implements Disposable {
     /** A corner is clear when no prop's centre is this close (metres). */
     static final float CLEAR = 1.8f;
     /** Local spots in a 12 m single-cell room, from its centre. */
-    static final float[][] WORKBENCH = {{2.9f, -2.9f, 45f}};
-    static final float[][] RACK = {{-3.3f, 3.2f, 180f}};
-    static final float[] RACK_WEAPON = {-3.3f, 2.3f};
-    static final float[][] CACHE = {{3.3f, 3.2f, 180f}};
+    static final float[][] WORKBENCH = {{2.2f, -2.2f, 315f}};
+    static final float[][] RACK = {{-3.6f, 1.2f, 180f}};
+    static final float[] RACK_WEAPON = {-3.6f, 0.3f};
+    static final float[][] CACHE = {{3.6f, 1.2f, 180f}};
     static final float[][] CORNERS = {{4.3f, 4.3f, 225f}, {-4.3f, 4.3f, 135f}, {-4.3f, -4.3f, 45f},
         {4.3f, -4.3f, 315f}};
 

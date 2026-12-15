@@ -75,6 +75,12 @@ class MinimapWidgetTest {
     }
 
     @Test
+    void whatWasDrawnBeforeIsFlushedBeforeTheMapClips() {
+        widget.draw(batch, 1f);
+        assertThat(batch.drawsAtFirstFlush).isZero();
+    }
+
+    @Test
     void drawingAllocatesNothing() {
         widget.setFull(true);
         widget.setSize(2400f, 1080f);

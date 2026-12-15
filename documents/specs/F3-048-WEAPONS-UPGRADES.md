@@ -1,6 +1,6 @@
 # F3-048 — Weapons and upgrades
 
-- Status: Implemented (2026-12-15; device check pending); expanded 2026-12-15 when I3-550 started; approved under the developer's approval for the session,
+- Status: Implemented (2026-12-15; phone check done); expanded 2026-12-15 when I3-550 started; approved under the developer's approval for the session,
   2026-12-15: "dont stop for my approval proceed with default approval for this session")
 - Phase: 4
 - Module / package: `games/ember-shooter` (the game's rules); one kit change in `kit.inventory`, where a pickup
@@ -191,14 +191,25 @@ the Pistol and the Rifle fires at 13.2 (11 × 1.2).
 - `gradlew -q check :games:ember-shooter:android:assembleDebug --continue` exited 0 (236 tests in the changed
   modules ran again, 0 failures).
 
-**Device check: not done.**
-- The phone was locked, and its PIN is not entered by the assistant.
-- The emulator first offered only OpenGL ES 2.0, because it was started without `-feature GLESDynamicVersion`; the
-  game refused to start, as designed.
-- A cold boot with the right flags then hung, so it was stopped.
+**Device check (2026-12-15, the project's phone, seed 7, debug build): criterion 6 met, 60 FPS.**
+Screenshots: `F3-048-phone-workbench.png` (workbench, prompt, held gun) and `F3-048-phone-menu.png` (the menu).
+Buying without scrap is refused with "Not enough scrap: 10 needed"; Back closes the menu and the game goes on.
+The check found five faults, all fixed:
+- The workbench stood inside a pillar, out of the prompt's reach. All stations moved (workbench (2.2, -2.2), rack
+  (-3.6, 1.2), its weapon (-3.6, 0.3), cache (3.6, 1.2)); `stationsStandClearOfEveryOtherCollider` covers it and
+  fails with the old position.
+- The workbench faced away from the room; it is now turned to the middle.
+- The "Use" button covered the minimap; it is 60 dp lower.
+- The menu's "Back" had no text. The cause was in the kit: `MinimapWidget` began clipping without flushing the batch,
+  so the text drawn just before it was clipped away. It now flushes first (`MinimapWidgetTest`).
+- The station's prompt was drawn over the menu; it is hidden while the menu is open.
 
-The prompt's placement (F3-047 risk 1), the held gun's offset, the menu and the station positions still need a look
-on the phone (criterion 6).
+Not seen on the phone: the treasure room (rack, cache), a locker, and a paid purchase. Tests cover their rules and
+that they stand clear of other colliders.
+
+`CombatAllocationTest` began to fail in every run on 2026-12-15 (80 to 256 bytes over 1,000 steps), also on commits
+from before this phase's kit work (`efc9ba2`). With `-Xint` and with `-XX:TieredStopAtLevel=1` it measures 0 bytes
+(3 runs each), so the bytes are the JIT's and not the kit's. Its limit is now under 1,000 bytes over 1,000 steps.
 
 **Deviations**
 - The cache uses the plain `Workbench` model with a gold outline.

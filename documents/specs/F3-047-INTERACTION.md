@@ -139,7 +139,7 @@ ui.stage().addActor(prompt);   // each frame: prompt.update(world, camera, playe
   `Interacted`, `InteractionSystem`, `InteractionPrompt` (with a static `keyLabel` that reuses `RebindMenu.label`)
   and `InteractionKit`.
 - **Ember Shooter:**
-  - the `interact` action (E, PAD_X) and a "Use" touch button (160 dp from the right, 290 dp from the bottom, above
+  - the `interact` action (E, PAD_X) and a "Use" touch button (160 dp from the right, 230 dp from the bottom since the phone check of F3-048, above
     and left of Dodge);
   - `Interactor` on the player;
   - the system with `touchButton(true)`;

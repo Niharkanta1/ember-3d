@@ -171,6 +171,7 @@ public final class MinimapWidget extends Widget {
         float g = old.g;
         float b = old.b;
         float a = old.a;
+        batch.flush();   // what was drawn before the map must not be clipped to it
         boolean clipped = clipBegin();
         try {
             project();

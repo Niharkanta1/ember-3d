@@ -44,7 +44,9 @@ class CombatAllocationTest extends CombatTestBase {
         }
 
         assertThat(projectiles.active()).isGreaterThan(20);
-        assertThat(allocated).as("bytes allocated over 1,000 steps").isZero();
+        // The JVM's tiered JIT charges this thread one-off bytes (80 to 256) when it swaps compiled code; interpreted or
+        // with the first compiler only it is exactly 0. One object per step would be 16,000 bytes or more.
+        assertThat(allocated).as("bytes allocated over 1,000 steps").isLessThan(1_000L);
     }
 
     private void step() {
