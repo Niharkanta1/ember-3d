@@ -239,7 +239,7 @@ final class RunScene extends Scene {
         context.time().setPaused(false);
         context.renderer().lighting().ambientIntensity = 0.45f;
         settings = GameSettings.read(context.saves().settings());
-        settings.apply(context.renderer().lighting());   // before the materials are warmed
+        settings.apply(context.renderer());   // before the materials are warmed
         context.renderer().decals().setCapacity(100);
         defineEffects(context.particles());
         addSun();
@@ -317,6 +317,9 @@ final class RunScene extends Scene {
         world().setName(player, "player");
         warden.target(player);
         playerHealth = world().get(player, Health.class);
+        if (bossAtStart > 0) {
+            playerHealth.damageMultiplier = 0;   // the fight can be watched and measured
+        }
         if (start.data() != null && start.data().has(RunSave.STATS)) {
             world().get(player, Stats.class).load(start.data().child(RunSave.STATS));
         }
@@ -831,7 +834,7 @@ final class RunScene extends Scene {
 
     private void applySettings() {
         settings = GameSettings.read(context().saves().settings());
-        settings.apply(context().renderer().lighting());
+        settings.apply(context().renderer());
         settings.apply(stick);
     }
 
@@ -1004,8 +1007,10 @@ final class RunScene extends Scene {
             return;
         }
         extra.setLength(0);
-        extra.append(String.format(Locale.ROOT, "world: %d rooms, stream %.1f/%.1f ms, gen %.2f/%.2f ms, save %d B",
-                s.loadedRooms(), s.lastMillis(), s.worstMillis(), genLast, genWorst, lastSaveBytes));
+        extra.append(String.format(Locale.ROOT, "world: %d rooms, stream %.1f/%.1f ms, gen %.2f/%.2f ms, save %d B"
+                        + "\n5 s: frame %.2f ms, worst %.1f; save worst %.1f ms",
+                s.loadedRooms(), s.lastMillis(), s.worstMillis(), genLast, genWorst, lastSaveBytes,
+                logSeconds * 1000f / logFrames, logWorstFrame, saveMillis));
         context.debug().recordExtra(extra);
         LOG.info(String.format(Locale.ROOT, "frame %.2f ms (worst %.1f); %d render calls; %d rooms loaded, %d "
                         + "waiting; streaming worst %.2f ms; generation worst %.2f ms; %d entities; room %s",

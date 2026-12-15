@@ -92,6 +92,7 @@ public final class PostChain implements PostEffects, Disposable {
     private final Map<ShaderEntry, Program> brightPrograms = new IdentityHashMap<>();
     private final Map<ShaderEntry, Program> blurPrograms = new IdentityHashMap<>();
     private RenderTargets targets;
+    private float renderScale = 1f;
     private Program errorProgram;
     private Mesh triangle;
     private int stamp = Integer.MIN_VALUE;
@@ -202,6 +203,22 @@ public final class PostChain implements PostEffects, Disposable {
         return planned;
     }
 
+    float renderScale() {
+        return renderScale;
+    }
+
+    void setRenderScale(float scale) {
+        if (!(scale >= 0.25f && scale <= 1f)) {
+            throw new IllegalArgumentException("renderScale must be from 0.25 to 1 (was " + scale + ")");
+        }
+        renderScale = scale;
+    }
+
+    /** A window size at the render scale, at least 1. */
+    static int scaledSize(int windowSize, float scale) {
+        return Math.max(1, Math.round(windowSize * scale));
+    }
+
     /**
      * Start of a frame: when an effect will run, binds the scene target at the window size, clears it and returns
      * true; otherwise leaves the window bound and returns false.
@@ -215,7 +232,7 @@ public final class PostChain implements PostEffects, Disposable {
      * the scene depth: {@link #finish} then copies the scene to the window.
      */
     public boolean begin(int width, int height, Color clearColor, boolean sceneDepth) {
-        active = plan() > 0 || sceneDepth;
+        active = plan() > 0 || sceneDepth || renderScale < 1f;
         depthCopied = false;
         sceneWidth = width;
         sceneHeight = height;
@@ -226,6 +243,9 @@ public final class PostChain implements PostEffects, Disposable {
             int pixel = pixelSize();
             sceneWidth = lowSize(width, pixel);
             sceneHeight = lowSize(height, pixel);
+        } else {
+            sceneWidth = scaledSize(width, renderScale);
+            sceneHeight = scaledSize(height, renderScale);
         }
         if (targets == null) {
             targets = new RenderTargets();
@@ -350,7 +370,7 @@ public final class PostChain implements PostEffects, Disposable {
             }
         }
         if (last < 0) {
-            blitToWindow(scene, width, height);   // every effect failed in a release build: show the scene as it is
+            blitToWindow(scene, width, height);   // no effect on, or every one failed: show the scene as it is
         }
         int pass = 0;
         int inputWidth = scene.width;
@@ -614,7 +634,7 @@ public final class PostChain implements PostEffects, Disposable {
         FrameBuffer.unbind();
         gl.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, scene.buffer.getFramebufferHandle());
         gl.glBlitFramebuffer(0, 0, scene.width, scene.height, 0, 0, width, height, GL20.GL_COLOR_BUFFER_BIT,
-                GL20.GL_NEAREST);
+                scene.width == width && scene.height == height ? GL20.GL_NEAREST : GL20.GL_LINEAR);
         FrameBuffer.unbind();
         gl.glViewport(0, 0, width, height);
     }

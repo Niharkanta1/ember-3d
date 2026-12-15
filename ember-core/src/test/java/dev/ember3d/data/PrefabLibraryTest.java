@@ -285,9 +285,14 @@ class PrefabLibraryTest {
                 .contains("-keep class dev.ember3d.data.TestComponents$Coin {")
                 .contains("-keep enum dev.ember3d.data.TestComponents$Mode { *; }")
                 .contains("-keepnames class * extends dev.ember3d.ecs.EntitySystem\n")
-                .contains("-keepnames class * extends dev.ember3d.app.Scene\n");
-        // plus ember.scene3d's LevelNode and SpawnPoint, which the engine registers itself (F3-021)
-        assertThat(rules.split("-keep class", -1)).hasSize(registry.names().size() + 3);
+                .contains("-keepnames class * extends dev.ember3d.app.Scene\n")
+                .contains("-keepattributes Signature\n-keep class com.badlogic.gdx.utils.Array\n"
+                        + "-keep class com.badlogic.gdx.utils.ObjectMap\n"
+                        + "-keep class com.badlogic.gdx.graphics.Pixmap {\n    <init>(byte[], int, int);\n}\n"
+                        + "-keep class net.mgsx.gltf.data.** { *; }\n");
+        // plus ember.scene3d's LevelNode and SpawnPoint, which the engine registers itself (F3-021), and the glTF
+        // loader's four (F3-052)
+        assertThat(rules.split("-keep class", -1)).hasSize(registry.names().size() + 7);
         assertThat(rules).contains("-keep class dev.ember3d.scene3d.SpawnPoint {\n    <init>();\n    <fields>;\n}");
     }
 

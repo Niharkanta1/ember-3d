@@ -40,10 +40,19 @@ public final class GdxAudio implements Audio {
         final Music music;
         float fade;
         float fadeSpeed;   // fade units per second; negative while fading out
+        private float setVolume = -1f;
 
         Track(String id, Music music) {
             this.id = id;
             this.music = music;
+        }
+
+        /** Only when it changed: on Android the call goes to the system's media service and can block (F3-052). */
+        void setVolume(float volume) {
+            if (volume != setVolume) {
+                setVolume = volume;
+                music.setVolume(volume);
+            }
         }
     }
 
@@ -612,10 +621,10 @@ public final class GdxAudio implements Audio {
     private void applyMusicVolume() {
         float base = volumes[0] * volumes[1];
         if (current != null) {
-            current.music.setVolume(base * current.fade);
+            current.setVolume(base * current.fade);
         }
         if (fadingOut != null) {
-            fadingOut.music.setVolume(base * Math.max(0f, fadingOut.fade));
+            fadingOut.setVolume(base * Math.max(0f, fadingOut.fade));
         }
     }
 

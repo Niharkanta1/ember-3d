@@ -48,6 +48,7 @@ class GdxAudioTest {
         float volume = 1f;
         int plays;
         int stops;
+        int volumeCalls;
         final Music music = (Music) Proxy.newProxyInstance(Music.class.getClassLoader(), new Class<?>[] {Music.class},
                 (proxy, method, args) -> switch (method.getName()) {
                     case "play" -> {
@@ -72,6 +73,7 @@ class GdxAudioTest {
                     case "isLooping" -> looping;
                     case "setVolume" -> {
                         volume = (Float) args[0];
+                        volumeCalls++;
                         yield null;
                     }
                     case "getVolume" -> volume;
@@ -435,5 +437,18 @@ class GdxAudioTest {
         assertThatThrownBy(() -> audio.play("music.level")).hasMessageContaining("is not a Sound");
         assertThatThrownBy(() -> audio.playMusic("sfx.jump", 0f)).hasMessageContaining("is not a Music");
         assertThatThrownBy(() -> audio.play("sfx.nope")).hasMessageContaining("Unknown asset id");
+    }
+
+    /** F3-052: setting it goes to a system service on Android, so a steady volume is not set again each frame. */
+    @Test
+    void musicVolumeIsSetOnlyWhenItChanges() {
+        audio.playMusic("music.level", 0f);
+        int after = level.volumeCalls;
+        for (int i = 0; i < 60; i++) {
+            audio.update(1f / 60f);
+        }
+        assertThat(level.volumeCalls).isEqualTo(after);
+        audio.setVolume(AudioCategory.MUSIC, 0.5f);
+        assertThat(level.volumeCalls).isEqualTo(after + 1);
     }
 }

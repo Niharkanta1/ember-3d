@@ -64,6 +64,16 @@ public interface Renderer {
      */
     Decals decals();
 
+    /**
+     * The share of the window's width and height the world is drawn at, 0.25 to 1 (F3-052); 1 at start. Below 1 the
+     * world is drawn smaller and scaled up smoothly, which saves a GPU limited by its pixels; the UI stays sharp. Not
+     * used while {@code ember.pixelate} is on, which sets its own size.
+     */
+    float renderScale();
+
+    /** Sets {@link #renderScale()} from the next frame on. @throws IllegalArgumentException outside 0.25 to 1 */
+    void setRenderScale(float scale);
+
     /** Draw calls of the world pass in the last frame, not counting the UI and overlays; 0 in Phase 0. */
     int renderCallsLastFrame();
 

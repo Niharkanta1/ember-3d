@@ -110,6 +110,18 @@ class PostEffectsTest {
     }
 
     @Test
+    void theRenderScaleIsCheckedAndScalesTheWindow() {
+        assertThat(chain.renderScale()).isEqualTo(1f);
+        assertThat(PostChain.scaledSize(2408, 0.75f)).isEqualTo(1806);
+        assertThat(PostChain.scaledSize(1, 0.25f)).isEqualTo(1);
+        for (float bad : new float[] {0.2f, 1.01f, Float.NaN}) {
+            assertThatThrownBy(() -> chain.setRenderScale(bad)).hasMessageContaining("renderScale must be from 0.25 to 1");
+        }
+        chain.setRenderScale(0.5f);
+        assertThat(chain.renderScale()).isEqualTo(0.5f);
+    }
+
+    @Test
     void glowWorksAtAQuarterOfTheWindowOnLowPolyAndAHalfOnSemirealistic() {
         assertThat(RenderTargets.glowSize(QualityTier.LOW_POLY, 2340)).isEqualTo(585);
         assertThat(RenderTargets.glowSize(QualityTier.LOW_POLY, 1081)).isEqualTo(271);

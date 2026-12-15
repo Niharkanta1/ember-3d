@@ -122,6 +122,16 @@ public final class GdxRenderer implements Renderer, Disposable {
         camera.update();
     }
 
+    @Override
+    public float renderScale() {
+        return post.renderScale();
+    }
+
+    @Override
+    public void setRenderScale(float scale) {
+        post.setRenderScale(scale);
+    }
+
     /**
      * Start of {@code RENDER}: updates the camera, then clears colour and depth of the window, or of the scene target
      * when a post effect is enabled (F3-014) or the last frame drew a model that reads the scene depth and the GPU

@@ -14,6 +14,7 @@
 | D3-009 | The first game (an original top-down roguelike shooter) drives the roadmap | Accepted (developer, 2026-11-30) | `adr/ADR3-009-FIRST-GAME.md` |
 | D3-010 | Cartoon shading and inverted-hull outlines | Accepted (developer, 2026-11-30); amended by ADR3-011 (accepted 2026-12-04) | `adr/ADR3-010-TOON-RENDERING.md` |
 | D3-011 | A shader and material system for any game shader (shader assets, chunks, materials, frame graph, post effects, effects library) | Accepted (developer, 2026-12-04) | `adr/ADR3-011-SHADER-SYSTEM.md` |
+| D3-012 | Android sound effects and music are driven from one worker thread | Accepted (2026-12-15, session approval) | `adr/ADR3-012-ANDROID-SOUND-THREAD.md` |
 
 ## Dependency register
 Only these may appear in `gradle/libs.versions.toml`. Anything else needs an ADR and the developer's approval.

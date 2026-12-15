@@ -21,7 +21,8 @@ import java.util.Set;
  * <p>Per component: {@code -keep class X { <init>(); <fields>; }}; per enum used in a component field:
  * {@code -keep enum E { *; }}. Always: {@code -keepnames} for every {@code EntitySystem} and {@code Scene} subclass,
  * because a world refuses two systems of the same class and R8 would otherwise merge look-alike system classes into
- * one (found in Ember2D I-120); it also keeps engine log lines readable.
+ * one (found in Ember2D I-120); it also keeps engine log lines readable. Always too: gdx-gltf's data classes, which its
+ * loader fills by reflection.
  */
 @PublicApi
 public final class KeepRules {
@@ -62,6 +63,12 @@ public final class KeepRules {
         for (String level : new String[] {"LevelNode", "SpawnPoint"}) {
             b.append("-keep class dev.ember3d.scene3d.").append(level).append(" {\n    <init>();\n    <fields>;\n}\n");
         }
+        b.append("# glTF files are read into gdx-gltf's data classes by reflection, which needs the lists'\n# element types too (F3-052).\n");
+        b.append("-keepattributes Signature\n");
+        b.append("-keep class com.badlogic.gdx.utils.Array\n");
+        b.append("-keep class com.badlogic.gdx.utils.ObjectMap\n");
+        b.append("-keep class com.badlogic.gdx.graphics.Pixmap {\n    <init>(byte[], int, int);\n}\n");
+        b.append("-keep class net.mgsx.gltf.data.** { *; }\n");
         Set<Class<?>> enums = new LinkedHashSet<>();
         for (String name : registry.names()) {
             ComponentRegistry.Type type = registry.type(name);

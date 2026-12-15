@@ -1,10 +1,12 @@
 package dev.ember3d.android;
 
+import android.content.Context;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Bundle;
 import com.badlogic.gdx.backends.android.AndroidApplication;
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration;
+import com.badlogic.gdx.backends.android.AndroidAudio;
 import dev.ember3d.app.EmberGame;
 import dev.ember3d.app.EngineConfig;
 import dev.ember3d.core.Log;
@@ -51,6 +53,12 @@ public abstract class EmberAndroidLauncher extends AndroidApplication {
         configuration.depth = 24;
         configuration.stencil = 8;
         return configuration;
+    }
+
+    /** Sound effects and music are driven from a worker thread (ADR3-012). */
+    @Override
+    public AndroidAudio createAudio(Context context, AndroidApplicationConfiguration config) {
+        return config.disableAudio ? super.createAudio(context, config) : new WorkerAudio(context, config);
     }
 
     @Override

@@ -139,9 +139,14 @@ class SettingsMenuTest {
     @Test
     void shadowsAndAimHelpAreKeptAndApplied() {
         menu.menu().activate(2);   // Graphics
-        assertThat(item(0)).isEqualTo("Shadows: high");
+        assertThat(item(0)).isEqualTo("Resolution: 100%");
         key(Keys.ENTER);
-        assertThat(item(0)).isEqualTo("Shadows: low");
+        assertThat(item(0)).isEqualTo("Resolution: 75%");
+        assertThat(GameSettings.read(store).resolution).isEqualTo(75);
+        key(Keys.DOWN);
+        assertThat(item(1)).isEqualTo("Shadows: high");
+        key(Keys.ENTER);
+        assertThat(item(1)).isEqualTo("Shadows: low");
         Lighting lighting = new Lighting();
         GameSettings.read(store).apply(lighting);
         assertThat(lighting.shadows).isTrue();
@@ -160,7 +165,7 @@ class SettingsMenuTest {
         key(Keys.ENTER);
         GameSettings.read(store).apply(stick);
         assertThat(stick.snapStrength).isEqualTo(0.5f);
-        assertThat(changed).isEqualTo(4);
+        assertThat(changed).isEqualTo(5);
     }
 
     @Test

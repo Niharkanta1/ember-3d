@@ -115,6 +115,7 @@ final class SettingsMenu {
 
     private void showGraphics() {
         begin();
+        toggle(settings::resolutionText, settings::nextResolution);
         toggle(settings::shadowsText, () -> settings.shadows = (settings.shadows + 2) % 3);   // high, low, off
         DebugOverlay debug = parts.debug();
         if (debug != null) {
