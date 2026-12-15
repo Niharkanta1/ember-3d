@@ -207,7 +207,7 @@ in the kits (`kit.stats`, `kit.inventory`, `kit.interaction`, ARCHITECTURE.md). 
 | I3-580 Menus, settings and sound mix | F3-051 | Done | I3-510 |
 | I3-590 Phone budgets | F3-052 | Done | I3-570 |
 | I3-600 The vertical slice | F3-053 | Done (a full run by hand is the developer's) | all above |
-| G3-4 Guide chapter 04 | — | Not started | I3-600 |
+| G3-4 Guide chapter 04 | — | Written; awaiting review | I3-600 |
 
 - **I3-500 Slice scope** (GD3-001): settle the proposals GD3-001 left open — the run (start, death, the end of a
   sector, what carries over), the 4 weapons, about 8 upgrades and how they are offered, enemy variants, the boss's
@@ -237,4 +237,5 @@ in the kits (`kit.stats`, `kit.inventory`, `kit.interaction`, ARCHITECTURE.md). 
   (render scale or shadow map size) if needed. An ADR first if generation moves to a background thread.
 - **I3-600 The vertical slice** (F3-053): the slice plays from start to the boss on desktop, the API 23 emulator and
   the phone, within budget; screenshots and measurements recorded.
-- **G3-4 Guide chapter** `04-making-a-game.md`: making a game with `newGame` and the kits, from Ember Shooter.
+- **G3-4 Guide chapter** `04-making-a-game.md`: making a game with `newGame` and the kits, from Ember Shooter —
+  written 2026-12-15, awaiting the developer's review.
