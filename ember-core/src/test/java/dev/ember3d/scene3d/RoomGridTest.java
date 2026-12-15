@@ -119,4 +119,20 @@ class RoomGridTest {
         return side + RoomGrid.turnSide(i & 3, i) + RoomGrid.turnX(i, 1, i) + RoomGrid.turnZ(1, i, i)
                 + RoomGrid.opposite(i & 3) + RoomGrid.stepX(i & 3) + RoomGrid.stepZ(i & 3) + 1;
     }
+
+    @Test
+    void nearestEdgeFindsTheOuterEdgeNotAnInnerOne() {
+        int[] edge = new int[3];
+        assertThat(RoomGrid.nearestEdge(0.5f, 5f, 1, 1, 12f, edge)).isCloseTo((float) Math.sqrt(1.25), within(1e-5f));
+        assertThat(edge).containsExactly(0, 0, RoomGrid.PLUS_Z);
+
+        RoomGrid.nearestEdge(6f, 1f, 2, 1, 12f, edge);   // on the border between the two cells
+        assertThat(edge[2]).isIn(RoomGrid.PLUS_Z, RoomGrid.MINUS_Z);
+        assertThat(RoomGrid.nearestEdge(18f, 24f, 2, 3, 12f, edge)).isZero();
+        assertThat(edge).containsExactly(1, 2, RoomGrid.PLUS_X);
+
+        assertThatThrownBy(() -> RoomGrid.nearestEdge(0f, 0f, 0, 1, 12f, edge)).hasMessageContaining("width");
+        assertThatThrownBy(() -> RoomGrid.nearestEdge(0f, 0f, 1, 1, 12f, new int[2])).hasMessageContaining("outEdge");
+        assertThatThrownBy(() -> RoomGrid.nearestEdge(0f, 0f, 1, 1, 0f, edge)).hasMessageContaining("cellSize");
+    }
 }

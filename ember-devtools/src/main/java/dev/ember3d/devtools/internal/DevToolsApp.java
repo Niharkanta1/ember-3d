@@ -6,7 +6,7 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import dev.ember3d.app.EmberGame;
 import dev.ember3d.app.EngineContext;
-import dev.ember3d.app.Scene;
+import dev.ember3d.devtools.EditorOptions;
 import dev.ember3d.assets.AssetReloadFailed;
 import dev.ember3d.assets.AssetReloaded;
 import dev.ember3d.assets.AssetWatcher;
@@ -22,7 +22,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
-import java.util.function.Function;
 
 /**
  * Runs the game and draws the dev tools over it in the same LWJGL3 window (F3-006; Ember2D F-018 and spike S-01):
@@ -36,7 +35,7 @@ public final class DevToolsApp implements ApplicationListener {
     private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private final EmberGame game;
-    private final Function<String, Scene> mapScene;
+    private final EditorOptions options;
     private final ImGuiImplGlfw glfw = new ImGuiImplGlfw();
     private final ImGuiImplGl3 gl3 = new ImGuiImplGl3();
     private final List<Subscription> subscriptions = new ArrayList<>();
@@ -47,10 +46,10 @@ public final class DevToolsApp implements ApplicationListener {
     private boolean visible;
     private boolean hideAfterEditor;   // F2 opened the tools, so leaving the editor hides them again (F3-055)
 
-    /** @param mapScene makes the scene that plays a map (F3-058), or null for none */
-    public DevToolsApp(EmberGame game, Function<String, Scene> mapScene) {
+    /** @param options what the game tells the editor */
+    public DevToolsApp(EmberGame game, EditorOptions options) {
         this.game = Objects.requireNonNull(game, "game");
-        this.mapScene = mapScene;
+        this.options = options;
     }
 
     @Override
@@ -58,7 +57,7 @@ public final class DevToolsApp implements ApplicationListener {
         game.create();
         EngineContext context = game.context();
         AssetWatcher watcher = context.config().assetWatcher;
-        state = new DevState(context, watcher instanceof ManualReloadWatcher m ? m : null, mapScene);
+        state = new DevState(context, watcher instanceof ManualReloadWatcher m ? m : null, options);
         panels = new Panels(state);
         if (!(Gdx.graphics instanceof Lwjgl3Graphics graphics)) {
             LOG.warn("Dev tools need the LWJGL3 desktop backend; they are off");

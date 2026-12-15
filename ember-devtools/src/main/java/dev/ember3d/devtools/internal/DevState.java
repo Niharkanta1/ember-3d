@@ -1,14 +1,13 @@
 package dev.ember3d.devtools.internal;
 
 import dev.ember3d.app.EngineContext;
-import dev.ember3d.app.Scene;
+import dev.ember3d.devtools.EditorOptions;
 import dev.ember3d.devtools.internal.editor.Editor;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Renderer;
 import imgui.type.ImBoolean;
 import java.util.ArrayDeque;
 import java.util.Deque;
-import java.util.function.Function;
 
 /** What the panels share (F3-006; Ember2D F-018): the engine, the selection, the logs and which panels are open. */
 public final class DevState {
@@ -46,7 +45,7 @@ public final class DevState {
     /** The editor (F3-055); its world is the current one while it is open. */
     final Editor editor;
 
-    DevState(EngineContext context, ManualReloadWatcher reloads, Function<String, Scene> mapScene) {
+    DevState(EngineContext context, ManualReloadWatcher reloads, EditorOptions options) {
         this.context = context;
         this.reloads = reloads;
         Renderer found;
@@ -56,7 +55,7 @@ public final class DevState {
             found = null;   // headless backend or a test context
         }
         this.renderer = found;
-        this.editor = new Editor(context, found, () -> selected, e -> selected = e, mapScene);
+        this.editor = new Editor(context, found, () -> selected, e -> selected = e, options);
     }
 
     /** The current scene's world, or null. */

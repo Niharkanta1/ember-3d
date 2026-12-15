@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-16)
+- 1237 JVM tests, 1232 passed and 5 skipped (`gradlew -q check`, 2026-12-16 after I3-650): `ember-core` 788 (F3-059:
+  `RoomModulesTest` +4, `RoomGridTest` +1), `ember-devtools` 67 (`MapRoomTest` 5), `games/ember-shooter` 73
+  (`MapRoomSectorTest` 1); the others as below. Manual: a room made in the editor and played in a generated sector on
+  desktop, `F3-059-*.png`.
 - 1226 JVM tests, 1221 passed and 5 skipped (`gradlew -q check`, 2026-12-16 after I3-640): `ember-core` 783 (+2:
   `MapLevelTest`, `HotReloadTest`), `ember-devtools` 62 (F3-058 added `MapDocumentTest` 9 and `MapViewTest` 4),
   `games/ember-shooter` 72 (`MapSceneTest` 2); the others as below. Manual: the map editor and Play on desktop,

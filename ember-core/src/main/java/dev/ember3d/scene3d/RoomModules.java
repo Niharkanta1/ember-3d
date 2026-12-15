@@ -2,6 +2,7 @@ package dev.ember3d.scene3d;
 
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter;
 import dev.ember3d.assets.Assets;
@@ -15,7 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * Reads room modules from loaded model assets (F3-035, ADR3-006) and caches them by asset ID.
+ * Reads room modules from loaded glTF models (F3-035, ADR3-006) and maps (F3-059), and caches them by asset ID.
  * <p>
  * A module's glTF file has one <b>room node</b> with the custom properties {@code room} (the role), {@code width}
  * and {@code depth} (the footprint in cells along +X and +Z, 1 to 16), and optionally {@code weight} (above 0,
@@ -23,6 +24,10 @@ import java.util.Objects;
  * {@code width} (the opening in metres). A socket sits on the middle of an outer cell edge with its +Z pointing out
  * of the room; its cell and side are worked out from that (within 5 cm and 10 degrees). See {@link RoomGrid} for the
  * grid convention.
+ * <p>
+ * A map ({@code maps/<name>.map.json}, F3-057) is a room by the same rules, with the properties in its objects'
+ * {@code properties}. Its base's room node and sockets count too; a room object of its own replaces the base's room
+ * node.
  *
  * <pre>{@code
  * RoomModules modules = new RoomModules(context.assets(), 12f);
@@ -63,60 +68,131 @@ public final class RoomModules {
     }
 
     /**
-     * The module of a loaded model asset, read and checked on first use.
+     * The module of a loaded model or map, read and checked on first use.
      *
-     * @throws IllegalArgumentException if the asset is not a loaded model
+     * @throws IllegalArgumentException if the asset is not a loaded model or map
      * @throws RoomModuleException      listing every problem of the module
      */
-    public RoomModule get(String modelAssetId) {
-        Objects.requireNonNull(modelAssetId, "modelAssetId");
-        RoomModule module = cache.get(modelAssetId);
+    public RoomModule get(String assetId) {
+        Objects.requireNonNull(assetId, "assetId");
+        RoomModule module = cache.get(assetId);
         if (module == null) {
-            module = read(modelAssetId);
-            cache.put(modelAssetId, module);
+            module = read(assetId);
+            cache.put(assetId, module);
         }
         return module;
     }
 
     /** Forgets one module, so the next {@link #get} reads its file again (after a hot reload). */
-    public void invalidate(String modelAssetId) {
-        cache.remove(modelAssetId);
+    public void invalidate(String assetId) {
+        cache.remove(assetId);
     }
 
     public void clear() {
         cache.clear();
     }
 
-    private RoomModule read(String id) {
-        List<ModelNodes.NodeData> nodes = ModelNodes.read(assets, id);
+    /**
+     * Reads a room from map data that is not an asset (yet), for tools (F3-059): the checks and messages of
+     * {@link #get}. The data is only read and nothing is cached.
+     *
+     * @param name what messages and {@link RoomModule#asset()} call the map
+     * @throws RoomModuleException listing every problem, also when the map is no room
+     */
+    public RoomModule read(String name, JsonValue map) {
+        Objects.requireNonNull(name, "name");
+        Objects.requireNonNull(map, "map");
         List<String> problems = new ArrayList<>();
+        MapFile file;
+        try {
+            file = MapFile.read(name, map, problems);
+        } catch (LevelException e) {
+            throw new RoomModuleException("Room module '" + name + "' is invalid", e.problems());
+        }
+        List<Piece> base = List.of();
+        if (file.base() != null) {
+            try {
+                base = pieces(file.base());
+            } catch (IllegalArgumentException e) {
+                problems.add(name + ", base: " + e.getMessage());
+            }
+        }
+        List<Piece> own = new ArrayList<>();
+        for (MapFile.MapObject object : file.objects()) {
+            own.add(new Piece(object.name(), object.where(), new JsonReader().parse(object.properties()),
+                    new Matrix4(object.position(), object.rotation(), object.scale())));
+        }
+        boolean replaced = own.stream().anyMatch(Piece::isRoom);   // the map's room stands for the base's
+        List<Piece> all = new ArrayList<>();
+        for (Piece piece : base) {
+            if (!replaced || !piece.isRoom()) {
+                all.add(piece);
+            }
+        }
+        all.addAll(own);
+        return module(name, "object", all, problems);
+    }
+
+    /** A glTF node or a map's object: what a module is read from. */
+    private record Piece(String name, String where, JsonValue extras, Matrix4 pose) {
+        boolean isRoom() {
+            return extras != null && extras.has("room");
+        }
+
+        boolean isSocket() {
+            return extras != null && extras.has("socket");
+        }
+    }
+
+    private RoomModule read(String id) {
+        if (assets.contains(id) && "json".equals(assets.type(id))) {
+            if (!assets.isLoaded(id)) {
+                throw new IllegalArgumentException("'" + id + "' is not loaded (its group is not loaded)");
+            }
+            JsonValue json = assets.get(id, JsonValue.class);
+            if (!json.isObject() || !json.has("objects")) {
+                throw new IllegalArgumentException("'" + id + "' is neither a model nor a map");
+            }
+            return read(id, json);
+        }
+        return module(id, "node", pieces(id), new ArrayList<>());
+    }
+
+    private List<Piece> pieces(String modelId) {
+        List<ModelNodes.NodeData> nodes = ModelNodes.read(assets, modelId);
         Matrix4[] pose = new Matrix4[nodes.size()];
-        ModelNodes.NodeData roomNode = null;
-        List<Integer> socketNodes = new ArrayList<>();
+        List<Piece> out = new ArrayList<>();
         for (int i = 0; i < nodes.size(); i++) {
             ModelNodes.NodeData node = nodes.get(i);
             pose[i] = node.parent >= 0 ? new Matrix4(pose[node.parent]).mul(node.local) : new Matrix4(node.local);
-            JsonValue extras = node.extras;
-            boolean isRoom = extras != null && extras.has("room");
-            boolean isSocket = extras != null && extras.has("socket");
-            if (isRoom && isSocket) {
-                problems.add(where(id, node) + ": a node cannot be both the room node and a socket");
-            } else if (isRoom) {
+            out.add(new Piece(node.name, modelId + ", node \"" + node.name + "\"", node.extras, pose[i]));
+        }
+        return out;
+    }
+
+    /** @param what a piece of this file, for messages */
+    private RoomModule module(String id, String what, List<Piece> pieces, List<String> problems) {
+        Piece roomNode = null;
+        List<Piece> socketNodes = new ArrayList<>();
+        for (Piece piece : pieces) {
+            if (piece.isRoom() && piece.isSocket()) {
+                problems.add(piece.where + ": a node cannot be both the room node and a socket");
+            } else if (piece.isRoom()) {
                 if (roomNode != null) {
-                    problems.add(where(id, node) + ": another node (\"" + roomNode.name
+                    problems.add(piece.where + ": another node (\"" + roomNode.name
                             + "\") is already the room node");
                 } else {
-                    roomNode = node;
+                    roomNode = piece;
                 }
-            } else if (isSocket) {
-                socketNodes.add(i);
+            } else if (piece.isSocket()) {
+                socketNodes.add(piece);
             }
         }
         if (roomNode == null) {
-            problems.add(id + ": no node has the \"room\" property");
+            problems.add(id + ": no " + what + " has the \"room\" property");
             throw new RoomModuleException("Room module '" + id + "' is invalid", problems);
         }
-        String w = where(id, roomNode);
+        String w = roomNode.where;
         JsonValue props = roomNode.extras;
         String role = text(props.get("room"));
         if (role == null || role.isBlank()) {
@@ -150,9 +226,8 @@ public final class RoomModules {
         }
         List<RoomSocket> sockets = new ArrayList<>();
         boolean footprint = width > 0 && depth > 0;
-        for (int index : socketNodes) {
-            RoomSocket s = socket(id, nodes.get(index), pose[index], sockets.size(), footprint, width, depth,
-                    problems);
+        for (Piece piece : socketNodes) {
+            RoomSocket s = socket(piece, sockets.size(), footprint, width, depth, problems);
             if (s == null) {
                 continue;
             }
@@ -163,7 +238,7 @@ public final class RoomModules {
                 }
             }
             if (same != null) {
-                problems.add(where(id, nodes.get(index)) + ": socket \"" + same.node()
+                problems.add(piece.where + ": socket \"" + same.node()
                         + "\" is on the same edge (cell " + s.cellX() + ", " + s.cellZ() + ", side "
                         + RoomGrid.name(s.side()) + ")");
             } else {
@@ -177,9 +252,9 @@ public final class RoomModules {
     }
 
     /** A socket's cell and side from its pose, or null with a problem. */
-    private RoomSocket socket(String id, ModelNodes.NodeData node, Matrix4 pose, int index, boolean footprint,
-            int width, int depth, List<String> problems) {
-        String w = where(id, node);
+    private RoomSocket socket(Piece node, int index, boolean footprint, int width, int depth,
+            List<String> problems) {
+        String w = node.where;
         int before = problems.size();
         String tag = text(node.extras.get("socket"));
         if (tag == null || tag.isBlank()) {
@@ -198,35 +273,14 @@ public final class RoomModules {
         if (!footprint) {
             return null;   // its edge cannot be checked; the room node's problem is reported
         }
-        float[] v = pose.val;
+        float[] v = node.pose.val;
         float x = v[Matrix4.M03];
         float z = v[Matrix4.M23];
-        float half = cellSize / 2f;
-        // The nearest middle of an outer edge.
-        int bestX = 0;
-        int bestZ = 0;
-        int bestSide = 0;
-        float best = Float.MAX_VALUE;
-        for (int i = 0; i < width; i++) {
-            for (int j = 0; j < depth; j++) {
-                for (int side = 0; side < 4; side++) {
-                    int nx = i + RoomGrid.stepX(side);
-                    int nz = j + RoomGrid.stepZ(side);
-                    if (nx >= 0 && nx < width && nz >= 0 && nz < depth) {
-                        continue;   // an inner edge
-                    }
-                    float dx = x - (i * cellSize + RoomGrid.stepX(side) * half);
-                    float dz = z - (j * cellSize + RoomGrid.stepZ(side) * half);
-                    float d = (float) Math.sqrt(dx * dx + dz * dz);
-                    if (d < best) {
-                        best = d;
-                        bestX = i;
-                        bestZ = j;
-                        bestSide = side;
-                    }
-                }
-            }
-        }
+        int[] nearest = new int[3];
+        float best = RoomGrid.nearestEdge(x, z, width, depth, cellSize, nearest);
+        int bestX = nearest[0];
+        int bestZ = nearest[1];
+        int bestSide = nearest[2];
         String edge = "cell " + bestX + ", " + bestZ + ", side " + RoomGrid.name(bestSide);
         if (best > SOCKET_TOLERANCE) {
             problems.add(w + ": socket is " + String.format(Locale.ROOT, "%.2f", best)
@@ -263,10 +317,6 @@ public final class RoomModules {
 
     private static String text(JsonValue value) {
         return value != null && value.isString() ? value.asString() : null;
-    }
-
-    private static String where(String id, ModelNodes.NodeData node) {
-        return id + ", node \"" + node.name + "\"";
     }
 
     /** A value as JSON, for messages. */

@@ -9,6 +9,8 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.assets.loaders.FileHandleResolver;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.HeadlessGdx;
 import dev.ember3d.assets.internal.AssetManifest;
 import dev.ember3d.assets.internal.GdxAssets;
@@ -39,6 +41,7 @@ class RoomModulesTest {
               { "id": "room.hall", "path": "rooms/room-hall.gltf", "type": "model", "group": "rooms" },
               { "id": "room.bad", "path": "rooms/room-bad.gltf", "type": "model", "group": "rooms" },
               { "id": "room.badSockets", "path": "rooms/room-bad-sockets.gltf", "type": "model", "group": "rooms" },
+              { "id": "map.den", "path": "maps/den.map.json", "type": "json", "group": "rooms" },
               { "id": "level.test", "path": "levels/level-test.gltf", "type": "model", "group": "rooms" },
               { "id": "prefab.box", "path": "prefabs/box3d.json", "type": "json", "group": "rooms" },
               { "id": "room.later", "path": "models/column.gltf", "type": "model", "group": "later" }
@@ -178,6 +181,83 @@ class RoomModulesTest {
                 .hasMessageContaining("prefab.box");
         assertThatThrownBy(() -> new RoomModules(assets, 0f)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("cellSize");
+    }
+
+    // ---- maps (F3-059) ----
+
+    private static String object(String name, String pose, String properties) {
+        return "{ \"name\": \"" + name + "\", " + pose + " \"properties\": { " + properties + " } }";
+    }
+
+    private static JsonValue map(String base, String... objects) {
+        return new JsonReader().parse("{ \"version\": 1, " + (base == null ? "" : "\"base\": \"" + base + "\", ")
+                + "\"objects\": [ " + String.join(", ", objects) + " ] }");
+    }
+
+    private static final String ROOM = object("room", "",
+            "\"room\": \"normal\", \"width\": 2, \"depth\": 1, \"weight\": 0.5, \"tags\": \"small, cave\"");
+
+    @Test
+    void aMapAssetIsARoomLikeAnyOther() {
+        RoomModule den = modules.get("map.den");
+
+        assertThat(den.asset()).isEqualTo("map.den");
+        assertThat(den.role()).isEqualTo("normal");
+        assertThat(den.width()).isEqualTo(2);
+        assertThat(den.depth()).isEqualTo(1);
+        assertThat(den.weight()).isEqualTo(0.5f);
+        assertThat(den.tags()).containsExactly("small", "cave");
+        assertThat(den.socketCount()).isEqualTo(2);
+        assertThat(den.socket(0)).isEqualTo(new RoomSocket(0, 0, 0, RoomGrid.PLUS_Z, "door", 0f, "door-1"));
+        assertThat(den.socket(1)).isEqualTo(new RoomSocket(1, 1, 0, RoomGrid.PLUS_X, "door", 2f, "door-2"));
+        assertThat(modules.get("map.den")).isSameAs(den);
+    }
+
+    @Test
+    void theBaseIsPartOfTheRoomAndItsRoomNodeCanBeReplaced() {
+        RoomModule same = modules.read("map.x", map("room.cross"));
+        assertThat(same.asset()).isEqualTo("map.x");
+        assertThat(same.weight()).isEqualTo(2f);
+        assertThat(same.socketCount()).isEqualTo(4);
+
+        RoomModule boss = modules.read("map.x", map("room.cross",
+                object("room", "", "\"room\": \"boss\", \"width\": 1, \"depth\": 1")));
+        assertThat(boss.role()).isEqualTo("boss");
+        assertThat(boss.weight()).isEqualTo(1f);
+        assertThat(boss.tags()).isEmpty();
+        assertThat(boss.socketCount()).isEqualTo(4);
+    }
+
+    @Test
+    void problemsOfAMapNameItsObjects() {
+        RoomModuleException e = catchThrowableOfType(RoomModuleException.class, () -> modules.read("map.x",
+                map("room.cross", ROOM,
+                        object("room-2", "", "\"room\": \"normal\", \"width\": 1, \"depth\": 1"),
+                        object("door-1", "\"position\": [0, 0, 6],", "\"socket\": \"door\""),
+                        object("door-2", "\"position\": [12, 0, 5],", "\"socket\": \"door\""),
+                        object("door-3", "\"position\": [12, 0, -6],", "\"socket\": \"door\""),
+                        object("door-4", "\"position\": [1, 2],", "\"socket\": \"door\""))));
+
+        assertThat(e.problems()).anyMatch(p -> p.startsWith("map.x, object \"room-2\"") && p.contains("already"));
+        assertThat(e.problems()).anyMatch(p -> p.startsWith("map.x, object \"door-1\"")
+                && p.contains("\"door-n\" is on the same edge"));
+        assertThat(e.problems()).anyMatch(p -> p.startsWith("map.x, object \"door-2\"") && p.contains("1.00 m from"));
+        assertThat(e.problems()).anyMatch(p -> p.startsWith("map.x, object \"door-3\"") && p.contains("180 degrees"));
+        assertThat(e.problems()).as("a skipped socket is not missed")
+                .anyMatch(p -> p.startsWith("map.x, object \"door-4\"") && p.contains("position"));
+        assertThat(e.problems()).as("the base's door inside the larger room")
+                .anyMatch(p -> p.startsWith("room.cross, node \"door-e\""));
+    }
+
+    @Test
+    void whatIsNoRoomSaysWhy() {
+        assertThat(catchThrowableOfType(RoomModuleException.class, () -> modules.read("map.x", map(null))).problems())
+                .containsExactly("map.x: no object has the \"room\" property");
+        assertThat(catchThrowableOfType(RoomModuleException.class, () -> modules.read("map.x", map("room.none", ROOM)))
+                .problems()).singleElement().asString().startsWith("map.x, base: ").contains("room.none");
+        assertThat(catchThrowableOfType(RoomModuleException.class,
+                () -> modules.read("map.x", new JsonReader().parse("{ \"version\": 2, \"objects\": [] }"))).problems())
+                .singleElement().asString().contains("version 2");
     }
 
     // ---- criterion 4: the cache ----

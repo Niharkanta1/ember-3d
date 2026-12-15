@@ -9,7 +9,7 @@ public final class ShooterGame {
     /** The name used for log files and the app-data folder. */
     public static final String NAME = "ember-shooter";
     /** Room cells, metres (GD3-001). */
-    static final float CELL = 12f;
+    public static final float CELL = 12f;
     /** Save slots on the title (GD3-001, "The run"). */
     static final int SLOTS = 3;
     /** The save folder: ~/.ember3d/ember-shooter on desktop, the app's private saves on Android. */

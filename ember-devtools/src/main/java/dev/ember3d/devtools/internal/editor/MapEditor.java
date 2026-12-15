@@ -7,23 +7,32 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.BoundingBox;
 import com.badlogic.gdx.math.collision.Ray;
+import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.data.PrefabLibrary;
+import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.scene3d.LevelLoader;
+import dev.ember3d.scene3d.LevelNode;
+import dev.ember3d.scene3d.RoomModuleException;
+import dev.ember3d.scene3d.RoomModules;
 import imgui.ImGui;
 import imgui.flag.ImGuiCol;
 import imgui.flag.ImGuiCond;
 import imgui.flag.ImGuiTreeNodeFlags;
+import imgui.type.ImInt;
 import imgui.type.ImString;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 
 /**
@@ -38,6 +47,9 @@ final class MapEditor {
     }
 
     private static final Color ALSO_SELECTED = new Color(1f, 0.75f, 0.2f, 1f);
+    private static final Color CELLS = new Color(0.3f, 0.9f, 1f, 1f);
+    private static final Color SOCKET = new Color(1f, 0.5f, 0.9f, 1f);
+    private static final float LIFT = 0.05f;   // above the floor, metres
     private static final String[] COLLIDERS = {"none", "box", "circle"};
 
     private final EngineContext context;
@@ -47,6 +59,7 @@ final class MapEditor {
     private final MapDocument document;
     private final Changes changes;
     private final PrefabPanel components;
+    private final float cell;        // the game's room cells in metres, 0 for none (F3-059)
 
     private World world;         // the editor's, while it is open
     private MapView view;
@@ -64,6 +77,14 @@ final class MapEditor {
     private final Vector3 at = new Vector3();
     private final float[] height = new float[1];
 
+    private final ImString socketTag = new ImString("door", 64);
+    private final float[] socketWidth = new float[1];
+    private final ImInt whole = new ImInt();
+    private final float[] f1 = new float[1];
+    private final IntArray ids = new IntArray();
+    private final Transform edge = new Transform();
+    private final Vector3 out = new Vector3();
+
     private final ImString objectFilter = new ImString(64);
     private final ImString placeFilter = new ImString(64);
     private final ImString tag = new ImString("player", 64);
@@ -77,7 +98,8 @@ final class MapEditor {
     private Schema over;
 
     MapEditor(EngineContext context, Renderer renderer, PrefabLibrary previews, Schema schema, MapDocument document,
-            Changes changes) {
+            float cell, Changes changes) {
+        this.cell = cell;
         this.context = context;
         this.renderer = renderer;
         this.previews = previews;
@@ -132,12 +154,169 @@ final class MapEditor {
     void check() {
         if (checkedRevision != document.revision()) {
             checkedRevision = document.revision();
-            problems = view.problems();
+            Set<String> all = new LinkedHashSet<>(view.problems());
+            all.addAll(roomProblems());
+            problems = List.copyOf(all);
         }
     }
 
     List<String> problems() {
         return problems;
+    }
+
+    // ---- Rooms (F3-059) ----
+
+    /** What the game's room reader says about a map that is a room, or has sockets. */
+    private List<String> roomProblems() {
+        if (cell <= 0f || MapRoom.of(document.state(), view.baseRoom()) == null
+                && document.state().items().stream().noneMatch(MapRoom::isSocket)) {
+            return List.of();
+        }
+        try {
+            new RoomModules(context.assets(), cell).read(document.id(), document.json());
+            return List.of();
+        } catch (RoomModuleException e) {
+            return e.problems();
+        }
+    }
+
+    /** The state after a change, with the sockets it concerns on the edges of the room's cells. */
+    MapDocument.State snapped(MapDocument.State before, MapDocument.State after) {
+        return MapRoom.snapped(before, after, view.baseRoom(), cell);
+    }
+
+    private void roomSection() {
+        if (!ImGui.collapsingHeader("Room for the world generator###mapRoom")) {
+            return;
+        }
+        if (cell <= 0f) {
+            ImGui.textDisabled("This game has no rooms: set EditorOptions.roomCell");
+            return;
+        }
+        MapRoom room = MapRoom.of(document.state(), view.baseRoom());
+        if (room == null) {
+            if (ImGui.button("Make this a room")) {
+                setRoom("make", "Make this a room", MapRoom.NEW);
+            }
+            return;
+        }
+        if (room.number() < 0) {
+            ImGui.textDisabled("From the base, until you change it here");
+        }
+        ImGui.pushID("room");
+        ImGui.pushItemWidth(150f);
+        String role = components.text("room role", "role", room.role());
+        if (role != null && !role.isBlank()) {
+            setRoom("role", "Change the room", new MapRoom(-1, role.trim(), room.width(), room.depth(), room.weight(),
+                    room.tags()));
+        }
+        whole.set(room.width());
+        if (ImGui.inputInt("width", whole)) {
+            setRoom("width", "Change the room", new MapRoom(-1, room.role(), cells(whole.get()), room.depth(),
+                    room.weight(), room.tags()));
+        }
+        ImGui.setItemTooltip("cells of " + cell + " m along X; cell 0 has the origin in its middle");
+        whole.set(room.depth());
+        if (ImGui.inputInt("depth", whole)) {
+            setRoom("depth", "Change the room", new MapRoom(-1, room.role(), room.width(), cells(whole.get()),
+                    room.weight(), room.tags()));
+        }
+        ImGui.setItemTooltip("cells of " + cell + " m along Z");
+        f1[0] = room.weight();
+        if (ImGui.dragFloat("weight", f1, 0.01f, 0.001f, 100f)) {
+            setRoom("weight", "Change the room", new MapRoom(-1, room.role(), room.width(), room.depth(),
+                    Math.max(0.001f, f1[0]), room.tags()));
+        }
+        ImGui.setItemTooltip("how often the generator takes it among the rooms of its role");
+        String tags = components.text("room tags", "tags", room.tags());
+        if (tags != null) {
+            setRoom("tags", "Change the room", new MapRoom(-1, room.role(), room.width(), room.depth(), room.weight(),
+                    tags.trim()));
+        }
+        ImGui.popItemWidth();
+        ImGui.setNextItemWidth(70f);
+        ImGui.inputText("##socketTag", socketTag);
+        ImGui.sameLine();
+        ImGui.setNextItemWidth(60f);
+        ImGui.dragFloat("m wide", socketWidth, 0.05f, 0f, cell);
+        ImGui.sameLine();
+        String tag = socketTag.get().trim();
+        ImGui.beginDisabled(tag.isEmpty() || !room.hasSize());
+        if (ImGui.button("Door socket")) {
+            JsonValue keys = new JsonValue(JsonValue.ValueType.object);
+            keys.addChild("properties", MapRoom.socket(tag, socketWidth[0]));
+            startPlacing(keys, tag);
+        }
+        ImGui.endDisabled();
+        ImGui.popID();
+    }
+
+    private static int cells(int wanted) {
+        return Math.max(1, Math.min(RoomModules.MAX_CELLS, wanted));
+    }
+
+    /** Writes the settings to the map's room object, which is made when there is none. */
+    private void setRoom(String key, String label, MapRoom room) {
+        JsonValue base = view.baseRoom();
+        JsonValue keys = new JsonValue(JsonValue.ValueType.object);
+        keys.addChild("properties", room.properties(null));
+        MapDocument.Item made = document.make(MapDocument.freeName(document.state(), view.baseNames(), "room"), keys);
+        changes.change("room " + key, label, state -> {
+            MapRoom now = MapRoom.of(state, base);
+            MapDocument.Item item = now == null || now.number() < 0 ? null : state.item(now.number());
+            return state.with(item == null ? made
+                    : item.with("properties", room.properties(MapDocument.value(item.json(), "properties"))));
+        });
+    }
+
+    /** Grows the box by the room's cells, for looking at the whole room. */
+    void extendByRoom(BoundingBox all) {
+        MapRoom room = cell <= 0f ? null : MapRoom.of(document.state(), view.baseRoom());
+        if (room != null && room.hasSize()) {
+            all.ext(-cell / 2f, 0f, -cell / 2f);
+            all.ext((room.width() - 0.5f) * cell, 0f, (room.depth() - 0.5f) * cell);
+        }
+    }
+
+    /** The room's cells on the floor, and an arrow out of the room with the opening for each socket. */
+    private void roomShapes() {
+        MapRoom room = cell <= 0f ? null : MapRoom.of(document.state(), view.baseRoom());
+        DebugOverlay debug = context.debug();
+        if (room != null && room.hasSize()) {
+            float x0 = -cell / 2f;
+            float x1 = x0 + room.width() * cell;
+            float z1 = x0 + room.depth() * cell;
+            for (int i = 0; i <= room.width(); i++) {
+                debug.line(x0 + i * cell, LIFT, x0, x0 + i * cell, LIFT, z1, CELLS);
+            }
+            for (int j = 0; j <= room.depth(); j++) {
+                debug.line(x0, LIFT, x0 + j * cell, x1, LIFT, x0 + j * cell, CELLS);
+            }
+        }
+        ids.clear();
+        world.entities(ids);
+        for (int i = 0; i < ids.size; i++) {
+            LevelNode node = world.get(ids.get(i), LevelNode.class);
+            if (node != null && node.properties.contains("\"socket\"")) {
+                JsonValue width = MapDocument.value(new JsonReader().parse(node.properties), "width");
+                socketShape(debug, world.get(ids.get(i), Transform.class),
+                        width != null && width.isNumber() ? width.asFloat() : 0f);
+            }
+        }
+    }
+
+    private void socketShape(DebugOverlay debug, Transform t, float opening) {
+        Vector3 p = t.position;
+        out.set(0f, 0f, 1f);
+        t.rotation.transform(out);
+        float y = p.y + LIFT;
+        float side = opening > 0f ? opening / 2f : 0.5f;
+        debug.line(p.x - out.z * side, y, p.z + out.x * side, p.x + out.z * side, y, p.z - out.x * side, SOCKET);
+        float x = p.x + out.x * 1.5f;
+        float z = p.z + out.z * 1.5f;
+        debug.line(p.x, y, p.z, x, y, z, SOCKET);
+        debug.line(x, y, z, x - (out.x - out.z) * 0.4f, y, z - (out.z + out.x) * 0.4f, SOCKET);
+        debug.line(x, y, z, x - (out.x + out.z) * 0.4f, y, z - (out.z - out.x) * 0.4f, SOCKET);
     }
 
     // ---- Selection ----
@@ -210,11 +389,16 @@ final class MapEditor {
     }
 
     private void startPlacing(String key, String value, String name) {
-        stopPlacing();
-        placing = new JsonValue(JsonValue.ValueType.object);
+        JsonValue keys = new JsonValue(JsonValue.ValueType.object);
         if (key != null) {
-            placing.addChild(key, new JsonValue(value));
+            keys.addChild(key, new JsonValue(value));
         }
+        startPlacing(keys, name);
+    }
+
+    private void startPlacing(JsonValue keys, String name) {
+        stopPlacing();
+        placing = keys;
         placingName = name;
         ghost = view.load(document.make("placing", placing));
         if (ghost == World.NONE) {
@@ -247,7 +431,16 @@ final class MapEditor {
             at.x = Math.round(at.x / step) * step;
             at.z = Math.round(at.z / step) * step;
         }
-        world.get(ghost, Transform.class).teleport(at);
+        MapDocument.Item item = document.make("placing", placing).withNumbers("position", at.x, at.y, at.z);
+        MapRoom room = MapRoom.of(document.state(), view.baseRoom());
+        Transform t = world.get(ghost, Transform.class);
+        if (MapRoom.isSocket(item) && room != null && room.hasSize()) {
+            room.onEdge(item, cell).pose(edge);
+            t.rotation.set(edge.rotation);
+            t.teleport(edge.position);
+        } else {
+            t.teleport(at);
+        }
     }
 
     /** Puts one down; placing goes on. */
@@ -260,8 +453,9 @@ final class MapEditor {
 
     // ---- The world ----
 
-    /** Boxes around the selected objects beside the main one, which the dev tools draw. */
+    /** Boxes around the selected objects beside the main one, which the dev tools draw, and the room. */
     void shapes() {
+        roomShapes();
         for (int i = 0; i < selected.size() - 1; i++) {
             int entity = view.entity(selected.get(i));
             if (entity != World.NONE && renderer.picking().localBounds(world, entity, box, matrix)) {
@@ -282,7 +476,7 @@ final class MapEditor {
 
     private void mapPanel() {
         ImGui.setNextWindowPos(10f, 120f, ImGuiCond.FirstUseEver);
-        ImGui.setNextWindowSize(300f, 260f, ImGuiCond.FirstUseEver);
+        ImGui.setNextWindowSize(300f, 320f, ImGuiCond.FirstUseEver);
         if (ImGui.begin("Map###editorMap")) {
             MapDocument.State state = document.state();
             ImGui.text("Base: " + (state.base() == null ? "none" : state.base()));
@@ -308,7 +502,8 @@ final class MapEditor {
                     ImGui.popStyleColor();
                 }
             }
-            ImGui.inputTextWithHint("##objectFilter", state.items().size() + " objects; filter", objectFilter);
+            roomSection();
+            ImGui.inputTextWithHint("##objectFilter", state.items().size() + " object(s); filter", objectFilter);
             String wanted = objectFilter.get().trim().toLowerCase(Locale.ROOT);
             if (ImGui.beginChild("objects")) {
                 for (MapDocument.Item item : state.items()) {
@@ -341,8 +536,8 @@ final class MapEditor {
     }
 
     private void objectPanel() {
-        ImGui.setNextWindowPos(10f, 390f, ImGuiCond.FirstUseEver);
-        ImGui.setNextWindowSize(360f, 320f, ImGuiCond.FirstUseEver);
+        ImGui.setNextWindowPos(10f, 450f, ImGuiCond.FirstUseEver);
+        ImGui.setNextWindowSize(360f, 260f, ImGuiCond.FirstUseEver);
         if (ImGui.begin("Object###editorObject")) {
             MapDocument.Item item = main();
             if (item == null) {

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "objects": [
+    { "name": "room", "properties": { "room": "normal", "width": 1, "depth": 1, "weight": 50 } },
+    { "name": "door-1", "position": [0, 0, 6], "properties": { "socket": "door" } },
+    { "name": "door-2", "position": [6, 0, 0], "rotation": [90, 0, 0], "properties": { "socket": "door" } },
+    { "name": "door-3", "position": [0, 0, -6], "rotation": [180, 0, 0], "properties": { "socket": "door" } },
+    { "name": "crate-1", "prefab": "prefab.crate", "position": [3, 0, 4] },
+    { "name": "spawner-1", "prefab": "prefab.spawner", "position": [-3, 0, 3], "set": { "Spawner.prefab": "prefab.shooter" } }
+  ]
+}

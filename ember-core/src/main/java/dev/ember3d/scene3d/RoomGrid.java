@@ -113,6 +113,44 @@ public final class RoomGrid {
         return (side + q) & 3;
     }
 
+    /**
+     * The outer cell edge of a footprint of {@code width} x {@code depth} cells whose middle is nearest to the point
+     * (x, z) of the module, written to {@code outEdge} as cell x, cell z and side. Returns the distance in metres
+     * (F3-059: the room checks and the editor's sockets). Where two are as near, the first by cell x, cell z and side.
+     */
+    public static float nearestEdge(float x, float z, int width, int depth, float cellSize, int[] outEdge) {
+        checkCell(cellSize);
+        if (width < 1 || depth < 1) {
+            throw new IllegalArgumentException("width and depth must be 1 or more (were " + width + " x " + depth + ")");
+        }
+        if (outEdge.length < 3) {
+            throw new IllegalArgumentException("outEdge needs 3 places (has " + outEdge.length + ")");
+        }
+        float half = cellSize / 2f;
+        float best = Float.MAX_VALUE;
+        for (int i = 0; i < width; i++) {
+            for (int j = 0; j < depth; j++) {
+                for (int side = 0; side < 4; side++) {
+                    int nx = i + STEP_X[side];
+                    int nz = j + STEP_Z[side];
+                    if (nx >= 0 && nx < width && nz >= 0 && nz < depth) {
+                        continue;   // an inner edge
+                    }
+                    float dx = x - (i * cellSize + STEP_X[side] * half);
+                    float dz = z - (j * cellSize + STEP_Z[side] * half);
+                    float d = (float) Math.sqrt(dx * dx + dz * dz);
+                    if (d < best) {
+                        best = d;
+                        outEdge[0] = i;
+                        outEdge[1] = j;
+                        outEdge[2] = side;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
     /** "+Z", "+X", "-Z" or "-X", for messages. */
     static String name(int side) {
         return NAMES[check(side)];

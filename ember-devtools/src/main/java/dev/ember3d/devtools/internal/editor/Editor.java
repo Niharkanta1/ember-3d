@@ -20,6 +20,7 @@ import dev.ember3d.core.Log;
 import dev.ember3d.data.PrefabException;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
+import dev.ember3d.devtools.EditorOptions;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.DirectionalLight;
@@ -49,7 +50,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
-import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 import java.util.function.UnaryOperator;
@@ -98,7 +98,7 @@ public final class Editor {
     private final Renderer renderer;   // null on headless backends
     private final IntSupplier selection;
     private final IntConsumer select;
-    private final Function<String, Scene> mapScene;   // null: the game does not offer Play
+    private final EditorOptions options;
 
     private EditorScene scene;   // not null from tryOpen() until the scene has exited
     private World world;         // not null while the scene runs
@@ -195,11 +195,11 @@ public final class Editor {
     /**
      * @param selection the dev tools' selected entity
      * @param select selects an entity in the dev tools ({@link World#NONE} for none)
-     * @param mapScene makes the game's scene for playing a map (F3-058), or null when the game has none
+     * @param options what the game says about itself
      */
     public Editor(EngineContext context, Renderer renderer, IntSupplier selection, IntConsumer select,
-            Function<String, Scene> mapScene) {
-        this.mapScene = mapScene;
+            EditorOptions options) {
+        this.options = options;
         this.context = Objects.requireNonNull(context, "context");
         this.renderer = renderer;
         this.selection = Objects.requireNonNull(selection, "selection");
@@ -568,7 +568,8 @@ public final class Editor {
         }
         closeFile();
         document = new EditDocument(world, id);   // the map keeps its objects itself
-        map = new MapEditor(context, renderer, previews(), schema(), next, this::changeMap);
+        map = new MapEditor(context, renderer, previews(), schema(), next, options.roomCell,
+                this::changeMap);
         map.enter(world);
         filePath = path;
         fileIsNew = isNew;
@@ -610,7 +611,7 @@ public final class Editor {
             changingLabel = label;
             changingMap = map.document().state();
         }
-        map.document().show(change.apply(changingMap));
+        map.document().show(map.snapped(changingMap, change.apply(changingMap)));
     }
 
     /** A change that is complete at once, so that the next one is another step. */
@@ -622,8 +623,8 @@ public final class Editor {
 
     /** Why the map cannot be played now, or null. */
     private String cannotPlay() {
-        if (mapScene == null) {
-            return "This game has no scene for maps: give DevTools.wrap one";
+        if (options.mapScene == null) {
+            return "This game has no scene for maps: set EditorOptions.mapScene";
         }
         if (assetsDir() == null) {
             return cannotSave();
@@ -656,7 +657,7 @@ public final class Editor {
         if (assets.contains(open.id()) && assets.isLoaded(open.id())
                 && PrefabDocument.same(assets.get(open.id(), JsonValue.class), open.json())) {
             playIn = -1f;
-            Scene played = mapScene.apply(open.id());
+            Scene played = options.mapScene.apply(open.id());
             LOG.info("Playing " + open.id());
             context.scenes().pop();
             context.scenes().replace(played);   // not on top: the waiting scene would hear its events
@@ -1017,6 +1018,9 @@ public final class Editor {
             if (world.has(shown.get(i), Transform.class)) {
                 all.ext(extent(shown.get(i), box));
             }
+        }
+        if (map != null) {
+            map.extendByRoom(all);
         }
         if (all.isValid()) {
             frame(all);

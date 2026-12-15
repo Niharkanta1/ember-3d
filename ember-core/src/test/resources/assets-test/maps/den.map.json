@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "objects": [
+    { "name": "room", "properties": { "room": "normal", "width": 2, "depth": 1, "weight": 0.5, "tags": "small, cave" } },
+    { "name": "door-1", "position": [0, 0, 6], "properties": { "socket": "door" } },
+    { "name": "door-2", "position": [18, 0, 0], "rotation": [90, 0, 0], "properties": { "socket": "door", "width": 2 } }
+  ]
+}

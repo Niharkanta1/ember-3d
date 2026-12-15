@@ -219,3 +219,4 @@ All the acceptance criteria are met. Screenshots: `F3-058-map-editor.png` (two e
    kept, but the file has to be repaired in a text editor first.
 3. **On a small window the Open and Place panels overlap** when they are first shown (1280 × 720). They can be moved,
    but their places are not remembered, as with all the dev tools' panels.
+4. **Changed by F3-059:** `DevTools.wrap` takes `EditorOptions` with the map scene in it, not the scene function itself.

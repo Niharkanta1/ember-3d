@@ -40,6 +40,7 @@ final class MapView {
     private boolean baseShown;
     private Level baseLevel;
     private final Set<String> baseNames = new HashSet<>();
+    private JsonValue baseRoom;
 
     /** @param loader its strictness is changed as needed */
     MapView(World world, LevelLoader loader, MapDocument document) {
@@ -116,6 +117,11 @@ final class MapView {
         return baseNames;
     }
 
+    /** The properties of the base's room node (F3-059), or null when the base is no room. */
+    JsonValue baseRoom() {
+        return baseRoom;
+    }
+
     /** Puts the transform where an object at the given pose would stand, the prefab's own turn included. */
     private void place(int entity, Quaternion own, MapDocument.Item item) {
         Transform t = world.get(entity, Transform.class);
@@ -161,6 +167,7 @@ final class MapView {
             baseLevel = null;
         }
         baseNames.clear();
+        baseRoom = null;
         base = wanted;
         baseShown = true;
         if (wanted == null) {
@@ -171,12 +178,15 @@ final class MapView {
         } catch (IllegalArgumentException | LevelException e) {
             return;   // problems() names it
         }
+        List<LevelNode> nodes = new ArrayList<>();
         for (int i = 0; i < baseLevel.entities().size; i++) {
             LevelNode node = world.get(baseLevel.entities().get(i), LevelNode.class);
             if (node != null) {
                 baseNames.add(node.node);
+                nodes.add(node);
             }
         }
+        baseRoom = MapRoom.ofBase(nodes);
     }
 
     /** What the game's loader says about the whole map; loads it into a world of its own. */
