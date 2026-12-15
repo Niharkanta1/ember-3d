@@ -4,7 +4,7 @@ This chapter goes from an empty folder to a game with a title, a boss, saves and
 sections 3 to 5 build a tiny game step by step, and sections 6 to 16 show how Ember Shooter, the Phase 4 vertical
 slice, does each part of a full one.
 
-> Status: written 2026-12-15 for the developer's review at the Phase 4 gate (G3-4). Written from the delivered code,
+> Status: approved by the developer (G3-4, 2026-12-15). Written from the delivered code,
 > `games/ember-shooter` and its tests. The small game of sections 3 to 5 was generated, built for desktop and Android,
 > run on desktop and then removed again.
 
