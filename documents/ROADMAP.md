@@ -87,6 +87,8 @@ gdx-gltf download.
 - Guide chapter `04-making-a-game.md`.
 
 ## Phase 4b — The map and prefab editor (approved by the developer, 2026-12-15, ADR3-013)
+**Complete:** accepted by the developer 2026-12-16.
+
 The first part of the editor, moved ahead of Phase 5 at the developer's request. It runs inside a game's desktop dev
 build.
 - **Edit mode:** a free camera, move, rotate and scale handles, snapping, undo.

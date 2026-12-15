@@ -241,6 +241,8 @@ in the kits (`kit.stats`, `kit.inventory`, `kit.interaction`, ARCHITECTURE.md). 
   written and approved by the developer 2026-12-15.
 
 ## Phase 4b — The map and prefab editor (approved by the developer, 2026-12-15, ADR3-013)
+**Complete:** accepted by the developer 2026-12-16.
+
 The developer asked on 2026-12-15 for a map and prefab editor before more scenes are made. No spike: the dev tools,
 the prefab library and level loading it builds on are in use, and the handles come from a library already in the build.
 It edits while the game is covered, never in release or Android builds. Each task gets its spec first.
