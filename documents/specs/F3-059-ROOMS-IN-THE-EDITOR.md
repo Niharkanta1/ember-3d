@@ -144,7 +144,7 @@ SectorGenerator generator = new SectorGenerator(rules, modules);   // rules list
    the file; and `DevTools.wrap`'s second argument becomes `EditorOptions`.
 
 ## Implementation notes (2026-12-16)
-All the acceptance criteria are met on desktop; nothing was played on the phone. Screenshots: `F3-059-room-editor.png`
+All the acceptance criteria are met, on desktop and on the phone. Screenshots: `F3-059-room-editor.png`
 (a room in the editor) and `F3-059-sector.png` (the same room as part of a generated sector).
 
 **Checked**
@@ -170,5 +170,16 @@ All the acceptance criteria are met on desktop; nothing was played on the phone.
    number covers its code, not its modules). Before players have saves, a check of the module list would be needed.
 2. **Saves know a room's objects by their order** (F3-040). Reordering or deleting objects of a map in the rules
    affects old saves as changing a glTF room does.
-3. **Not played on Android.** The map and the rules are ordinary assets, and the Android build passes. The phase's exit
-   gate asks for it, with a room the developer wants to keep in the game.
+3. **Ember Shooter has no map room yet.** Which room to add is the developer's decision (risk 1).
+
+**On the phone** (vivo I2011, 2026-12-16, `F3-059-phone.png`)
+- A debug build with the same `map.den` added to its rules, seed 7 in slot 3, played with touch events sent by adb. The
+  sector had the same rooms around the start as on desktop.
+- Walking in shut the doors and started both spawners. The player died once, came back in the safe room, went in again
+  and killed both enemies; the doors opened and the game saved (880 bytes).
+- 60 FPS, also in the fight. The screenshot taken just after entering shows 49 FPS and one frame of 93 ms, in a debug
+  build; it was not looked into.
+- The room's sockets and crates were placed in the editor. Its floor, walls, spawners and spawn point were written into
+  the file by hand, as noted above.
+- Afterwards the phone got back its earlier build and saves (compared, identical). The test room is not in the
+  repository's assets.
