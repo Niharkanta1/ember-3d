@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "base": "level.test",
+  "objects": [
+    { "name": "start", "spawn": "player", "position": [0, 0, 4] },
+    { "name": "shelf", "model": "model.crate", "position": [-5, 0, 1], "rotation": [90, 0, 0], "scale": [1, 2, 3],
+      "collider": "box", "set": { "Outline.width": 2 } },
+    { "name": "small-level", "model": "level.test", "collider": "circle" },
+    { "name": "lamp-2", "position": [2, 3, 2], "set": { "PointLight.range": 6 }, "properties": { "trigger": "lamp" } }
+  ]
+}

@@ -57,7 +57,7 @@
 | F3-054 | The default app icon (`F3-054-APP-ICON.md`) | 4 | `gradle/`, `ember-desktop`, every launcher, `tools/new-game` | Implemented 2026-12-15 |
 | F3-055 | The editor base: edit mode, camera, handles, snapping, undo (`F3-055-EDITOR-BASE.md`) | 4b | `ember-devtools`; `ember-core` (`ember.data`, `ember.assets`) | Implemented 2026-12-15 |
 | F3-056 | The prefab editor: components, fields, preview, save, new prefabs without a restart (`F3-056-PREFAB-EDITOR.md`) | 4b | `ember-devtools`; `ember-core` (`ember.data`, `ember.assets.internal`, `ember.app`) | Implemented 2026-12-15 |
-| F3-057 | Map files: placed objects in JSON over a glTF base, loaded as a level (`F3-057-MAP-FILES.md`) | 4b | `ember-core` (`ember.scene3d`), `tools/asset-tools` | Draft (waiting for approval) |
+| F3-057 | Map files: placed objects in JSON over a glTF base, loaded as a level (`F3-057-MAP-FILES.md`) | 4b | `ember-core` (`ember.scene3d`), `tools/asset-tools` | Implemented (I3-630, 2026-12-15) |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

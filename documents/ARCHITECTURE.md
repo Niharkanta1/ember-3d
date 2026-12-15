@@ -127,6 +127,8 @@ The semirealistic tier may later move to clustered forward or deferred lighting 
   add-on from Phase 3 (ADR3-003, amendment 1).
 - **Level objects:** nodes carry custom properties (glTF `extras`), for example `prefab`, `collider`, `spawn`,
   `trigger` and `socket`. `ember.scene3d` turns them into entities.
+- **Maps** (F3-057) are JSON files, `maps/<name>.map.json`, with objects placed over an optional glTF base; the same
+  loader reads them.
 - **Generated worlds:** `kit.procgen` assembles room modules from a seed; saves keep the seed, the generator version
   and per-room changes.
 - **Prefabs, tuning, input, strings, saves and dialogue** are JSON and Ink, as in Ember2D.

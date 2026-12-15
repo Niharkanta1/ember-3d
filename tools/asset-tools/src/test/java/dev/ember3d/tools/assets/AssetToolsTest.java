@@ -35,6 +35,7 @@ class AssetToolsTest {
         image("bg/forest.png", 8, 8);
         write("sfx/jump.wav", "x");
         write("music/theme.ogg", "x");
+        write("maps/yard.map.json", "{}");
         write("maps/level1.tmx", "<map><tileset source=\"tiles.tsx\"/></map>");
         write("maps/tiles.tsx", "<tileset><image source=\"tiles.png\" width=\"8\" height=\"8\"/></tileset>");
         image("maps/tiles.png", 8, 8);
@@ -58,7 +59,7 @@ class AssetToolsTest {
         ManifestTool.Result result = ManifestTool.update(dir, false);
         Map<String, JsonValue> m = byPath(dir);
         assertThat(m.keySet()).containsExactlyInAnyOrder("input.json", "gfx/hero/Idle Strip.png", "bg/forest.png",
-                "sfx/jump.wav", "music/theme.ogg", "maps/level1.tmx", "gfx/ui.atlas", "fx/spark.p", "fonts/Pixel.ttf",
+                "sfx/jump.wav", "music/theme.ogg", "maps/level1.tmx", "maps/yard.map.json", "gfx/ui.atlas", "fx/spark.p", "fonts/Pixel.ttf",
                 "prefabs/enemy/bat.json", "anim/bat.clips.json", "anim/bat.asm.json", "ink/intro.ink.json",
                 "weapons/bow.json", "i18n/de.json", "ink/intro.de.ink.json", "fonts/tiny.fnt");
         assertEntry(m, "fonts/tiny.fnt", "font.tiny", "font");
@@ -68,6 +69,8 @@ class AssetToolsTest {
         assertEntry(m, "music/theme.ogg", "music.theme", "music");
         assertEntry(m, "maps/level1.tmx", "map.level1", "map");
         assertThat(m.get("maps/level1.tmx").getString("group")).isEqualTo("level1");
+        assertEntry(m, "maps/yard.map.json", "map.yard", "json");
+        assertThat(m.get("maps/yard.map.json").getString("group")).isEqualTo("global");
         assertEntry(m, "gfx/ui.atlas", "atlas.ui", "atlas");
         assertEntry(m, "fx/spark.p", "fx.spark", "particle");
         assertEntry(m, "fonts/Pixel.ttf", "font.pixel", "freetype");
@@ -79,7 +82,7 @@ class AssetToolsTest {
         assertEntry(m, "weapons/bow.json", "weapon.bow", "json");
         assertEntry(m, "i18n/de.json", "strings.de", "json");
         assertEntry(m, "ink/intro.de.ink.json", "ink.intro.de", "json");
-        assertThat(result.added()).hasSize(16);
+        assertThat(result.added()).hasSize(17);
 
         // Running again changes nothing.
         assertThat(ManifestTool.update(dir, false).written()).isFalse();

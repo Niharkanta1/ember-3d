@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "objects": [
+    { "name": "crate-1", "prefab": "prefab.box", "position": [3, 0, 3], "rotation": [90, 0, 0], "scale": 0.5,
+      "set": { "Outline.width": 5 } },
+    { "name": "spawn-player", "spawn": "player", "position": [-3, 0, -3], "rotation": [180, 0, 0] },
+    { "name": "door-trigger", "position": [0, 0, 4], "properties": { "trigger": "door" } }
+  ]
+}

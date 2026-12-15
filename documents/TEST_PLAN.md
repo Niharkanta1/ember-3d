@@ -35,6 +35,9 @@
   the reason in the report.
 
 ## Current state (2026-12-15)
+- 1209 JVM tests, 1204 passed and 5 skipped (`gradlew -q check`, 2026-12-15 after I3-630): `ember-core` 781 (F3-057
+  added `MapFileTest` 6 and `MapLevelTest` 9); the others as below. Manual: a map in Ember Shooter's dev build,
+  `F3-057-map.png`.
 - 1194 JVM tests, 1189 passed and 5 skipped (`gradlew -q check`, 2026-12-15 after I3-620): `ember-core` 766 (+4:
   `PrefabLibraryTest` 2, `HotReloadAssetsTest` 1, `HotReloadTest` 1; the 5 skipped are `BlenderExportTest`, which needs
   `blenderExportTest`), `ember-devtools` 49 (F3-056 added `PrefabDocumentTest` 6, `PrefabFilesTest` 7 and one in

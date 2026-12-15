@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "base": "level.test",
+  "objects": [
+    { "name": "typo", "postion": [1, 0, 0] },
+    { "name": "floor", "model": "model.crate" },
+    { "name": "no-model", "model": "model.crat" },
+    { "name": "json-model", "model": "prefab.box" },
+    { "name": "no-prefab", "prefab": "prefab.bax" },
+    { "name": "bad-field", "model": "model.crate", "set": { "Outline.widht": 2 } },
+    { "name": "bad-collider", "model": "model.crate", "collider": "sphere" },
+    { "name": "good", "prefab": "prefab.box" }
+  ]
+}

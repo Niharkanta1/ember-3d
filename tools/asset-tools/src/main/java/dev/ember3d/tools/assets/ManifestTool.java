@@ -206,6 +206,9 @@ public final class ManifestTool {
         } else if (ext.equals("json") && Files.exists(assetsDir.resolve(withoutExtension(path) + ".atlas"))) {
             type = "skin";
             id = "skin." + name(file, ".json");
+        } else if (path.startsWith("maps/") && lower.endsWith(".map.json")) {
+            type = "json";   // a map of placed objects (F3-057); the type "map" is a Tiled map
+            id = "map." + name(file, ".map.json");
         } else if (lower.endsWith(".ink.json")) {
             type = "json";
             id = "ink." + name(file, ".ink.json");

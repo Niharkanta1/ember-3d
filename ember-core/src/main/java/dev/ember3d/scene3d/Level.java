@@ -31,7 +31,7 @@ public final class Level {
         this.problems = List.copyOf(problems);
     }
 
-    /** The manifest ID of the level's model asset. */
+    /** The manifest ID of the level: its model asset, or its map (F3-057). */
     public String asset() {
         return asset;
     }
@@ -41,7 +41,7 @@ public final class Level {
         return entities;
     }
 
-    /** The entity made from the node with this name, or {@link World#NONE}; destroyed entities are NONE. */
+    /** The entity made from the node or map object with this name, or {@link World#NONE}; destroyed entities are NONE. */
     public int find(String nodeName) {
         int entity = byNode.get(Objects.requireNonNull(nodeName, "nodeName"), World.NONE);
         if (entity == World.NONE) {

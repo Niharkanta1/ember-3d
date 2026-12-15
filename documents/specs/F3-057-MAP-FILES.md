@@ -1,6 +1,6 @@
 # F3-057 — Map files
 
-- Status: Draft (written 2026-12-15 to template depth; waiting for the developer's approval)
+- Status: Implemented 2026-12-15 (approved by the developer the same day, with both suggestions of risk 4)
 - Phase: 4b (ADR3-013)
 - Module / package: `ember-core` (`ember.scene3d`); `tools/asset-tools`
 - Depends on: ADR3-013, F3-021 (level loading), F3-003 (prefabs), F3-023 (colliders), F3-007 (asset tool)
@@ -195,8 +195,35 @@ assertThat(world().get(crate, Health.class).max).isEqualTo(30);
    message; renaming one of the two fixes it.
 3. **Prefab migrations do not reach maps:** when a game renames a component's field, `set` values in maps must be
    changed by hand. The loader names each one. Levels from Blender have this today.
-4. **For the developer:**
+4. **Decided by the developer (2026-12-15):**
    - A map cannot change, hide or remove what is in its base. A crate that should differ per map belongs in the map,
-     and the base holds floor, walls and lights. Suggested: keep it this way for now.
+     and the base holds floor, walls and lights.
    - Unknown keys in an object are errors, and the game's own keys go under `properties`. That catches typing mistakes,
-     but is stricter than glTF levels, where any key is allowed. Suggested: errors.
+     but is stricter than glTF levels, where any key is allowed.
+
+## Implementation notes (2026-12-15)
+All the acceptance criteria are met, except that no release build was run with a map (risk 1). Screenshot:
+`F3-057-map.png`, a map on Ember Shooter's yard room.
+
+**Checked**
+- **Tests:** `MapFileTest` (6) and `MapLevelTest` (9) are new. `LevelLoaderTest` and the room tests pass unchanged.
+- **In Ember Shooter's dev build,** with a throwaway scene outside the repository and a copy of the assets folder:
+  - the real asset tool gave `maps/yard.map.json` the ID `map.yard`, type `json`;
+  - the map's 14 objects appeared on the room's 38 entities: turned, tilted and scaled prefabs, a model, a lamp;
+  - a changed scale showed after saving the file, without a restart;
+  - a file saved with three mistakes gave all three, each with its object's name.
+- **Loading time** for 200 crates with one override each, median of 200 loads after 300 to warm up: map 0.565 ms, glTF
+  0.527 ms, 7% longer (goal: at most 10%). Measured in one run.
+
+**Deviations**
+- **`Component.field` keys under `properties` are a mistake too** (`belongs in "set"`), because they would do nothing.
+- **An unknown key, or a wrong one in `properties`, is reported but does not leave the object out** when the loader is
+  not strict.
+
+**Risks**
+1. **Maps in a release build were not run.** The Android build passes, and loading uses nothing from the dev tools.
+2. **Saving a map with a mistake can end a dev run.** A scene that loads its level again in `onAssetReloaded` with a
+   strict loader, as `demo-empty` does, gets the `LevelException` there, and nothing catches it. The throwaway scene
+   above caught it itself. glTF levels do the same, but mistakes are likelier in files written by hand. Hot reload could
+   log it and wait for the next save, as it does for a scene restart that fails; not changed here, because it is
+   outside this spec.

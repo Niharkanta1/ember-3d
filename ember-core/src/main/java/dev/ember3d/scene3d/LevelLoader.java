@@ -22,6 +22,7 @@ import dev.ember3d.render.Model;
 import dev.ember3d.render.PointLight;
 import dev.ember3d.render.SpotLight;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -30,8 +31,8 @@ import java.util.Objects;
 import java.util.Set;
 
 /**
- * Turns a level, a glTF {@code "model"} asset authored in Blender, into entities (F3-021, ADR3-006). Each node of the
- * file's default scene, by its custom properties (glTF {@code extras}):
+ * Turns a level into entities: a glTF {@code "model"} asset authored in Blender (F3-021, ADR3-006), or a map
+ * (F3-057, ADR3-013). Of a glTF file, each node of the default scene, by its custom properties (glTF {@code extras}):
  * <ul>
  *   <li>{@code prefab}: the prefab spawns at the node's pose (its rotation and scale combined with the prefab's);
  *       {@code Component.field} properties are prefab overrides; the node's mesh is a placeholder, not drawn;</li>
@@ -45,7 +46,11 @@ import java.util.Set;
  *       node's mesh bounds (F3-023), with {@code Collider.field} properties as overrides;</li>
  *   <li>an empty node without properties: nothing (its children are still read).</li>
  * </ul>
- * Every entity gets a world {@code Transform} (no parenting), a {@link LevelNode} with the node's properties, and the
+ * A map is a JSON asset, {@code maps/<name>.map.json}: objects placed over an optional glTF base. An object has a
+ * {@code name}, a pose and at most one of {@code prefab}, {@code spawn} and {@code model}; its {@code set} holds the
+ * {@code Component.field} values and its {@code properties} the game's own keys. They work as the glTF properties above.
+ *
+ * <p>Every entity gets a world {@code Transform} (no parenting), a {@link LevelNode} with the node's properties, and the
  * node's name ({@code World.setName}).
  *
  * <pre>{@code
@@ -53,8 +58,8 @@ import java.util.Set;
  * int spawn = level.spawnPoints("player", new IntArray()).first();
  * }</pre>
  *
- * <p>Problems with nodes (unknown prefab, component or field, a value of the wrong type, two nodes with one name) are
- * collected with the node's name. Strict loaders (the default; use it in dev runs) destroy what they made and throw
+ * <p>Problems with nodes and objects (unknown prefab, component or field, a value of the wrong type, two nodes with one name) are
+ * collected with its name. Strict loaders (the default; use it in dev runs) destroy what they made and throw
  * them all in one {@link LevelException}; others log them, skip those properties and report them in
  * {@link Level#problems()}. Loading allocates; call it when a scene starts, not every frame.
  * <p>The Blender add-on repeats the property rules before export ({@code tools/blender-addon/ember_tools/checks.py},
@@ -87,94 +92,187 @@ public final class LevelLoader {
     }
 
     /** Loads the level where the file puts it. See {@link #load(World, String, Matrix4)}. */
-    public Level load(World world, String modelAssetId) {
-        return load(world, modelAssetId, null);
+    public Level load(World world, String levelAssetId) {
+        return load(world, levelAssetId, null);
     }
 
     /**
      * Creates the level's entities, every one moved by {@code placement} (null: as in the file), for example a room
-     * placed and turned on a grid.
+     * placed and turned on a grid. A {@code "json"} asset is read as a map, every other one as a glTF model.
      *
-     * @throws IllegalArgumentException if the asset is not a loaded model
-     * @throws LevelException when strict and a node has problems (nothing is left in the world)
+     * @throws IllegalArgumentException if the asset is not a loaded model or map
+     * @throws LevelException when strict and a node or object has problems (nothing is left in the world); strict or
+     *     not, when a JSON asset is not a map or has another version
      */
-    public Level load(World world, String modelAssetId, Matrix4 placement) {
+    public Level load(World world, String levelAssetId, Matrix4 placement) {
         Objects.requireNonNull(world, "world");
-        Objects.requireNonNull(modelAssetId, "modelAssetId");
-        List<ModelNodes.NodeData> nodes = ModelNodes.read(assets, modelAssetId);
+        Objects.requireNonNull(levelAssetId, "levelAssetId");
+        boolean map = "json".equals(assets.type(levelAssetId));
+        Build build = new Build(world);
+        if (map) {
+            loadMap(build, levelAssetId, placement);
+        } else {
+            loadNodes(build, levelAssetId, ModelNodes.read(assets, levelAssetId), placement);
+        }
+        if (!build.problems.isEmpty()) {
+            if (strict) {
+                for (int i = 0; i < build.entities.size; i++) {
+                    world.destroy(build.entities.get(i));
+                }
+                throw new LevelException(map ? "Map '" + levelAssetId + "' has problems"
+                        : "Level '" + levelAssetId + "' has invalid nodes", build.problems);
+            }
+            for (String p : build.problems) {
+                LOG.error(p + " (skipped)");
+            }
+        }
+        return new Level(world, levelAssetId, build.entities, build.markers.toArray(new LevelNode[0]), build.byNode,
+                build.problems);
+    }
+
+    /** What one {@link #load} call has made so far. */
+    private static final class Build {
+        final World world;
+        final IntArray entities = new IntArray();
+        final List<LevelNode> markers = new ArrayList<>();
+        final ObjectIntMap<String> byNode = new ObjectIntMap<>();
+        final List<String> problems = new ArrayList<>();
+        final Set<String> names = new HashSet<>();
+
+        Build(World world) {
+            this.world = world;
+        }
+    }
+
+    private void loadNodes(Build build, String asset, List<ModelNodes.NodeData> nodes, Matrix4 placement) {
         Matrix4[] pose = new Matrix4[nodes.size()];
-        IntArray entities = new IntArray();
-        List<LevelNode> markers = new ArrayList<>();
-        ObjectIntMap<String> byNode = new ObjectIntMap<>();
-        List<String> problems = new ArrayList<>();
-        Set<String> names = new HashSet<>();
-        Vector3 position = new Vector3();
-        Quaternion rotation = new Quaternion();
-        Vector3 scale = new Vector3();
         for (int i = 0; i < nodes.size(); i++) {
             ModelNodes.NodeData node = nodes.get(i);
             Matrix4 parent = node.parent >= 0 ? pose[node.parent] : placement;
             pose[i] = parent == null ? new Matrix4(node.local) : new Matrix4(parent).mul(node.local);
-            String where = modelAssetId + ", node \"" + node.name + "\"";
-            if (!names.add(node.name)) {
-                problems.add(where + ": another node has the same name");
+            String where = asset + ", node \"" + node.name + "\"";
+            if (!build.names.add(node.name)) {
+                build.problems.add(where + ": another node has the same name");
                 continue;
             }
             Properties props = Properties.of(node.extras);
-            pose[i].getTranslation(position);
-            scaleOf(pose[i], scale);
-            rotationOf(pose[i], scale, rotation);
-            int entity = World.NONE;
-            if (props.prefab != null) {
-                entity = spawnPrefab(world, props, position, rotation, scale, where, problems);
-            } else if (props.spawn != null) {
-                entity = create(world, position, rotation, scale);
-                world.add(entity, new SpawnPoint(props.spawn));
-            } else if (node.light != null) {
-                entity = create(world, position, rotation.mul(LIGHT_TURN), scale);
-                addLight(world, entity, node.light, where, problems);
-            } else if (node.mesh && !props.hidden) {
-                entity = create(world, position, rotation, scale);
-                Model model = new Model(modelAssetId);
+            Model model = null;
+            if (node.mesh && !props.hidden) {
+                model = new Model(asset);
                 model.node = node.name;
-                world.add(entity, model);
-            } else if (props.any) {
-                entity = create(world, position, rotation, scale);
             }
-            if (entity == World.NONE) {
+            place(build, asset, node.name, where, pose[i], props, node.light, model, node.bounds);
+        }
+    }
+
+    private void loadMap(Build build, String id, Matrix4 placement) {
+        if (!assets.isLoaded(id)) {
+            throw new IllegalArgumentException("'" + id + "' is not loaded (its group is not loaded)");
+        }
+        MapFile map = MapFile.read(id, assets.get(id, JsonValue.class), build.problems);
+        if (map.base() != null) {
+            List<ModelNodes.NodeData> nodes = null;
+            try {
+                nodes = ModelNodes.read(assets, map.base());
+            } catch (IllegalArgumentException e) {
+                build.problems.add(id + ", base: " + e.getMessage());
+            }
+            if (nodes != null) {
+                loadNodes(build, map.base(), nodes, placement);
+            }
+        }
+        Map<String, BoundingBox> boxes = new HashMap<>();
+        for (MapFile.MapObject object : map.objects()) {
+            if (!build.names.add(object.name())) {
+                build.problems.add(object.where() + ": the base has a node with this name");
                 continue;
             }
-            if (props.collider != null && props.prefab == null) {
-                addCollider(world, entity, props.collider, node.bounds, scale, where, problems);
-            }
-            if (props.prefab == null && !props.fields.isEmpty()) {
+            Model model = null;
+            if (object.model() != null) {
                 try {
-                    prefabs.set(world, entity, props.fields);
-                } catch (PrefabException e) {
-                    for (String p : e.problems()) {
-                        problems.add(where + ": " + p);
+                    if (!boxes.containsKey(object.model())) {
+                        boxes.put(object.model(), boundsOf(ModelNodes.read(assets, object.model())));
                     }
+                } catch (IllegalArgumentException e) {
+                    build.problems.add(object.where() + ": model " + e.getMessage());
+                    continue;
+                }
+                model = new Model(object.model());
+            }
+            Matrix4 pose = new Matrix4(object.position(), object.rotation(), object.scale());
+            if (placement != null) {
+                pose.mulLeft(placement);
+            }
+            place(build, id, object.name(), object.where(), pose, Properties.of(object), null, model,
+                    boxes.get(object.model()));
+        }
+    }
+
+    /** The box around all meshes of a model, in the model's frame; null without meshes. */
+    private static BoundingBox boundsOf(List<ModelNodes.NodeData> nodes) {
+        BoundingBox all = new BoundingBox().inf();
+        Matrix4[] pose = new Matrix4[nodes.size()];
+        for (int i = 0; i < nodes.size(); i++) {
+            ModelNodes.NodeData node = nodes.get(i);
+            pose[i] = node.parent < 0 ? node.local : new Matrix4(pose[node.parent]).mul(node.local);
+            if (node.bounds != null && node.bounds.isValid()) {
+                all.ext(new BoundingBox(node.bounds).mul(pose[i]));
+            }
+        }
+        return all.isValid() ? all : null;
+    }
+
+    /**
+     * Makes the entity of one glTF node or map object, if it has one.
+     *
+     * @param asset the level the node or object is from
+     * @param light the node's light, or null
+     * @param model what to draw when it is no prefab, spawn point or light; null for nothing
+     * @param bounds the box a {@code collider} is made from, in the entity's frame; null for a 1 m box
+     */
+    private void place(Build build, String asset, String name, String where, Matrix4 pose, Properties props,
+            ModelNodes.LightData light, Model model, BoundingBox bounds) {
+        World world = build.world;
+        List<String> problems = build.problems;
+        Vector3 position = pose.getTranslation(new Vector3());
+        Vector3 scale = scaleOf(pose, new Vector3());
+        Quaternion rotation = rotationOf(pose, scale, new Quaternion());
+        int entity = World.NONE;
+        if (props.prefab != null) {
+            entity = spawnPrefab(world, props, position, rotation, scale, where, problems);
+        } else if (props.spawn != null) {
+            entity = create(world, position, rotation, scale);
+            world.add(entity, new SpawnPoint(props.spawn));
+        } else if (light != null) {
+            entity = create(world, position, rotation.mul(LIGHT_TURN), scale);
+            addLight(world, entity, light, where, problems);
+        } else if (model != null) {
+            entity = create(world, position, rotation, scale);
+            world.add(entity, model);
+        } else if (props.any) {
+            entity = create(world, position, rotation, scale);
+        }
+        if (entity == World.NONE) {
+            return;
+        }
+        if (props.collider != null && props.prefab == null) {
+            addCollider(world, entity, props.collider, bounds, scale, where, problems);
+        }
+        if (props.prefab == null && !props.fields.isEmpty()) {
+            try {
+                prefabs.set(world, entity, props.fields);
+            } catch (PrefabException e) {
+                for (String p : e.problems()) {
+                    problems.add(where + ": " + p);
                 }
             }
-            LevelNode marker = new LevelNode(modelAssetId, node.name, props.json);
-            world.add(entity, marker);
-            world.setName(entity, node.name);
-            entities.add(entity);
-            markers.add(marker);
-            byNode.put(node.name, entity);
         }
-        if (!problems.isEmpty()) {
-            if (strict) {
-                for (int i = 0; i < entities.size; i++) {
-                    world.destroy(entities.get(i));
-                }
-                throw new LevelException("Level '" + modelAssetId + "' has invalid nodes", problems);
-            }
-            for (String p : problems) {
-                LOG.error(p + " (skipped)");
-            }
-        }
-        return new Level(world, modelAssetId, entities, markers.toArray(new LevelNode[0]), byNode, problems);
+        LevelNode marker = new LevelNode(asset, name, props.json);
+        world.add(entity, marker);
+        world.setName(entity, name);
+        build.entities.add(entity);
+        build.markers.add(marker);
+        build.byNode.put(name, entity);
     }
 
     private int spawnPrefab(World world, Properties props, Vector3 position, Quaternion rotation, Vector3 scale,
@@ -308,6 +406,17 @@ public final class LevelLoader {
         boolean any;
         final Map<String, Object> fields = new LinkedHashMap<>();
         String json = "{}";
+
+        static Properties of(MapFile.MapObject object) {
+            Properties p = new Properties();
+            p.prefab = object.prefab();
+            p.spawn = object.spawn();
+            p.collider = object.collider();
+            p.any = true;
+            p.fields.putAll(object.set());
+            p.json = object.properties();
+            return p;
+        }
 
         static Properties of(JsonValue extras) {
             Properties p = new Properties();
