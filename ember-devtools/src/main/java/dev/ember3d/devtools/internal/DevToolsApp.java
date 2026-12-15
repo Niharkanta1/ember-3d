@@ -25,7 +25,7 @@ import java.util.Objects;
 /**
  * Runs the game and draws the dev tools over it in the same LWJGL3 window (F3-006; Ember2D F-018 and spike S-01):
  * ImGui attaches to libGDX's GLFW window after the game's {@code create()}, draws after each game frame and shuts
- * down before the game is disposed. F1 shows and hides the tools; while ImGui wants the mouse or keyboard the engine's
+ * down before the game is disposed. F1 shows and hides the tools, F2 opens and closes the editor; while ImGui wants the mouse or keyboard the engine's
  * {@link InputCapture} keeps those events from the game's actions.
  */
 public final class DevToolsApp implements ApplicationListener {
@@ -42,6 +42,7 @@ public final class DevToolsApp implements ApplicationListener {
     private boolean attached;
     private Screenshots screenshots;
     private boolean visible;
+    private boolean hideAfterEditor;   // F2 opened the tools, so leaving the editor hides them again (F3-055)
 
     public DevToolsApp(EmberGame game) {
         this.game = Objects.requireNonNull(game, "game");
@@ -84,7 +85,7 @@ public final class DevToolsApp implements ApplicationListener {
                     + e.problem();
             state.reloaded(LocalTime.now().format(CLOCK) + "  " + e.id() + "  FAILED");
         }));
-        LOG.info("Dev tools ready (ImGui " + ImGui.getVersion() + "); press F1");
+        LOG.info("Dev tools ready (ImGui " + ImGui.getVersion() + "); press F1, or F2 for the editor");
     }
 
     @Override
@@ -102,6 +103,18 @@ public final class DevToolsApp implements ApplicationListener {
         state.frames.add(Gdx.graphics.getDeltaTime() * 1000f, (System.nanoTime() - start) / 1_000_000f);
         if (Gdx.input.isKeyJustPressed(Input.Keys.F1)) {
             visible = !visible;
+        }
+        if (Gdx.input.isKeyJustPressed(Input.Keys.F2)) {   // F3-055
+            if (state.editor.isOpen()) {
+                state.editor.requestClose();
+            } else {
+                hideAfterEditor = !visible;
+                state.editor.tryOpen();
+            }
+            visible = true;
+        } else if (hideAfterEditor && !state.editor.isOpen()) {
+            hideAfterEditor = false;
+            visible = false;
         }
         if (!visible) {
             return;

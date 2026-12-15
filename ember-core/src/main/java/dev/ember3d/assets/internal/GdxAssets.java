@@ -455,6 +455,12 @@ public final class GdxAssets implements Assets, Disposable {
     }
 
     @Override
+    public String type(String id) {
+        AssetManifest.Entry entry = manifest.find(id);
+        return entry == null ? null : entry.type().manifestName();
+    }
+
+    @Override
     public List<String> ids() {
         List<String> ids = new ArrayList<>();
         for (AssetManifest.Entry entry : manifest.entries()) {

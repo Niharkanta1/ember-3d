@@ -145,6 +145,9 @@ class HotReloadAssetsTest {
     @Test
     void idsListTheManifestInOrderAndRejectedVersionsAreReported() {
         assertThat(assets.ids()).containsExactly("data", "tex", "sheet", "map", "late");
+        assertThat(assets.type("data")).isEqualTo("json");
+        assertThat(assets.type("map")).isEqualTo("map");
+        assertThat(assets.type("nothing")).isNull();
 
         write("data.json", "{ broken");
         List<dev.ember3d.assets.AssetReloadFailed> failures = new java.util.ArrayList<>();

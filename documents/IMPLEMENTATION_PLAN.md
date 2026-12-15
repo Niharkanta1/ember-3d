@@ -240,16 +240,15 @@ in the kits (`kit.stats`, `kit.inventory`, `kit.interaction`, ARCHITECTURE.md). 
 - **G3-4 Guide chapter** `04-making-a-game.md`: making a game with `newGame` and the kits, from Ember Shooter —
   written and approved by the developer 2026-12-15.
 
-## Phase 4b — The map and prefab editor (proposed 2026-12-15, ADR3-013; not approved yet)
+## Phase 4b — The map and prefab editor (approved by the developer, 2026-12-15, ADR3-013)
 The developer asked on 2026-12-15 for a map and prefab editor before more scenes are made. No spike: the dev tools,
 the prefab library and level loading it builds on are in use, and the handles come from a library already in the build.
-It edits while the game is covered, never in release or Android builds. Nothing here starts before ADR3-013 and the
-task's spec are approved.
+It edits while the game is covered, never in release or Android builds. Each task gets its spec first.
 **At a glance** (2026-12-15; each spec's status line is the detail):
 
 | Task | Spec | Status | Needs |
 |---|---|---|---|
-| I3-610 Editor base | F3-055 | Spec drafted; awaiting approval | ADR3-013 |
+| I3-610 Editor base | F3-055 | Done 2026-12-15 | ADR3-013 |
 | I3-620 Prefab editor | F3-056 | Not written | I3-610 |
 | I3-630 Map files | F3-057 | Not written | ADR3-013 |
 | I3-640 Map editor | F3-058 | Not written | I3-610, I3-630 |

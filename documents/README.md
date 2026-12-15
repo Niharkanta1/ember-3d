@@ -10,7 +10,7 @@ procedurally generated world (ADR3-009), and then aims at:
 - simulation and strategy;
 - semirealistic third-person shooters and FPS.
 
-Levels and rooms are authored in Blender with an Ember add-on; an in-game editor comes in a later phase.
+Levels and rooms are authored in Blender with an Ember add-on; an in-game editor is being built in Phase 4b (F2 in a desktop dev build).
 
 These documents are the source of truth. Read them in this order before working on a task:
 1. `README.md` (this file)
@@ -129,8 +129,10 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   render calls instead of 534.
 - **Phase 3 is complete** (2026-12-15): G3-3, the guide chapter `guide/03-procedural-worlds.md` (written 2026-12-14
   from the delivered code and `demo-world`), is approved by the developer, which meets the Phase 3 exit gate.
-- **Proposed** 2026-12-15 at the developer's request, not approved yet: Phase 4b, the map and prefab editor, before
+- **Approved** 2026-12-15 at the developer's request: Phase 4b, the map and prefab editor, before
   Phase 5 (ADR3-013; task list in `IMPLEMENTATION_PLAN.md`), and its first spec, F3-055 (the editor base).
+  I3-610 (the editor base) done 2026-12-15: F2 opens rooms, models and prefabs with move, rotate and scale handles and
+  undo; nothing is saved yet. Next in the phase: the spec for I3-620, the prefab editor.
 - **Next:** the developer's own full run of the slice, needed before Phase 4 is complete. G3-4 (guide chapter `04-making-a-game.md`) written and approved by the developer 2026-12-15. I3-600 (the vertical slice, F3-053) implemented 2026-12-15. I3-590 (phone budgets, F3-052, ADR3-012) implemented 2026-12-15: 60 FPS on the phone in the walk and the Warden fight. I3-580 (menus, settings and sound, F3-051) implemented 2026-12-15. I3-570 (run structure, F3-050) implemented 2026-12-15. I3-560 (the boss, F3-049) implemented 2026-12-15. I3-550 (weapons and upgrades, F3-048) implemented 2026-12-15. I3-520 (stats, F3-045), I3-530 (inventory, F3-046) and I3-540 (interaction, F3-047) done 2026-12-15. I3-510 (the game module `games/ember-shooter`, F3-044) and I3-505 (the default app icon, F3-054) done 2026-12-15; outlines for F3-045 to F3-053 written 2026-12-15 for review together. I3-500 (the vertical slice's scope, GD3-001) approved 2026-12-14; Phase 4 approved 2026-12-14. I3-470 (`demo-world`, F3-043; phone frame drops deferred, F3-043 risk 6), I3-460 (minimap, F3-042), I3-450 (rooms, doors, transitions, F3-041), I3-440 (world persistence, F3-040), I3-430 (sector streaming, F3-039), I3-420 (seeded generator, F3-038) and I3-410 (Blender add-on, F3-037) are done (2026-12-14). GD3-001's questions are answered (2026-12-14). Still open with the developer: whether
   `demos/spike-s3-07` is removed now that `demo-arena` replaces it, and whether `demos/spike-s3-08` is kept.
 

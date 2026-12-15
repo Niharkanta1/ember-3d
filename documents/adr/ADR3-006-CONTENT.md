@@ -42,7 +42,7 @@ game (ADR3-009) builds its world procedurally from hand-made rooms, and each sav
 - **Blender export settings and room authoring rules** become part of the guide (`documents/guide/`).
 - **Golden tests:** generation tests compare a hash of the layout for fixed seeds. A hash change fails the build
   unless the generator version changes too.
-- **The editor (last phase)** writes the same formats.
+- **The editor** writes the same formats; its first part comes in Phase 4b, with JSON maps beside glTF (ADR3-013).
 
 ## Impacted specifications
 Phase 1 level loading, the Phase 3 procgen and persistence specs, `ember.save`.

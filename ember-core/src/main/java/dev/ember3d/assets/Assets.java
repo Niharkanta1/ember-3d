@@ -62,4 +62,12 @@ public interface Assets {
     default String path(String id) {
         return id;
     }
+
+    /**
+     * The manifest type of an asset ID ({@code "model"}, {@code "prefab"}, ...), or null if the manifest does not list
+     * it (dev tools, F3-055).
+     */
+    default String type(String id) {
+        return null;
+    }
 }

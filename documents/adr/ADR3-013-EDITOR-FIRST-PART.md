@@ -1,8 +1,8 @@
 # ADR3-013: The map and prefab editor comes before Phase 5; maps are JSON files
 
-- Status: Proposed (2026-12-15); needs the developer's approval
+- Status: Accepted (the developer, 2026-12-15)
 - Date: 2026-12-15
-- Amends when accepted: ADR3-003 (when the editor is built), ADR3-006 (what the editor writes)
+- Amends: ADR3-003 (when the editor is built), ADR3-006 (what the editor writes)
 
 ## Context
 - The developer wants a map and prefab editor before more scenes are made (2026-12-15). ADR3-003 puts the editor in
@@ -80,5 +80,5 @@ Prefab files keep their format (F3-003). The editor writes only the values that 
   shows data, not a running game.
 
 ## Impacted specifications
-`ROADMAP.md`, `IMPLEMENTATION_PLAN.md`, `TECHNICAL_DECISIONS.md`; on acceptance also `ARCHITECTURE.md`, `VISION.md`,
-`README.md`, ADR3-003 and ADR3-006. New specs F3-055 to F3-059.
+`ROADMAP.md`, `IMPLEMENTATION_PLAN.md`, `TECHNICAL_DECISIONS.md`, `ARCHITECTURE.md`, `VISION.md`, `README.md`,
+ADR3-003 and ADR3-006. New specs F3-055 to F3-059.

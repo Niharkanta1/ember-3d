@@ -277,6 +277,30 @@ class PrefabLibraryTest {
     }
 
     @Test
+    void withEventsSharesPrefabsVersionAndMigrationsButNotTheBus() {
+        assets.put("v1", "{ 'version': 1, 'components': { 'Health': { 'hp': 4 } } }".replace('\'', '"'));
+        prefabs.setVersion(2);
+        prefabs.addMigration(1, json -> {
+            json.get("components").get("Health").get("hp").name = "max";
+            return json;
+        });
+        DefaultEventBus quiet = new DefaultEventBus(false);
+        List<EntitySpawned> other = new ArrayList<>();
+        quiet.onGlobal(EntitySpawned.class, other::add);
+
+        int e = prefabs.withEvents(quiet).spawn(world, "v1", 1f, 0f, 0f);
+
+        assertThat(world.get(e, Health.class).max).isEqualTo(4);
+        assertThat(other).containsExactly(new EntitySpawned(e, "v1"));
+        assertThat(spawned).isEmpty();
+        prefabs.spawn(world, "v1", 0f, 0f, 0f);
+        assertThat(spawned).hasSize(1);
+        assertThat(other).hasSize(1);
+        assertThatThrownBy(() -> prefabs.withEvents(null)).isInstanceOf(NullPointerException.class)
+                .hasMessageContaining("events");
+    }
+
+    @Test
     void keepRulesCoverEveryComponentAndEnum() {
         String rules = KeepRules.rules(registry, "TestComponents.Setup");
 

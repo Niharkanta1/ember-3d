@@ -9,7 +9,7 @@ Ember3D is a 3D game framework in Java on libGDX, for desktop and Android. It is
   materials as assets, a shared GLSL chunk library, post effects, and built-ins such as cartoon, pixelation, water,
   emission and glow. A game can write its own shaders without patching the engine;
 - **gameplay features** that any game can combine (`kit-gameplay`, ADR3-007), plus physics and navigation modules;
-- **authoring** in Blender with an Ember add-on, and an in-game editor in a later phase (ADR3-003).
+- **authoring** in Blender with an Ember add-on, and an in-game editor from Phase 4b on (ADR3-003, ADR3-013).
 
 ## The first game (ADR3-009)
 Ember3D grows around one game first: an **original top-down roguelike shooter** (working title to be chosen).
@@ -59,7 +59,7 @@ moves).
 
 ## Not goals (for now)
 - A standalone visual editor before the runtime is proven (ADR3-003). Levels and rooms come from Blender (glTF) and
-  data files; the in-game editor comes in Phase 11.
+  data files; the in-game map and prefab editor comes in Phase 4b (ADR3-013).
 - Photorealism, ray tracing, Vulkan, consoles and iOS.
 - Multiplayer: local co-op is a later candidate; online networking stays out.
 - Large open worlds with streaming terrain. The first game's world grows by generated sectors of rooms, not by

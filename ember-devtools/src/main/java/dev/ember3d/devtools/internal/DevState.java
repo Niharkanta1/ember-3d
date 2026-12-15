@@ -1,6 +1,7 @@
 package dev.ember3d.devtools.internal;
 
 import dev.ember3d.app.EngineContext;
+import dev.ember3d.devtools.internal.editor.Editor;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Renderer;
 import imgui.type.ImBoolean;
@@ -40,6 +41,8 @@ public final class DevState {
 
     /** The game's renderer, or null without one (F3-004); read once when the tools attach. */
     final Renderer renderer;
+    /** The editor (F3-055); its world is the current one while it is open. */
+    final Editor editor;
 
     DevState(EngineContext context, ManualReloadWatcher reloads) {
         this.context = context;
@@ -51,6 +54,7 @@ public final class DevState {
             found = null;   // headless backend or a test context
         }
         this.renderer = found;
+        this.editor = new Editor(context, found, () -> selected, e -> selected = e);
     }
 
     /** The current scene's world, or null. */

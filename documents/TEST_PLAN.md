@@ -34,7 +34,12 @@
 - **Carried-over tests** keep passing; when a ported package changes behaviour, its tests change in the same task with
   the reason in the report.
 
-## Current state (2026-12-06)
+## Current state (2026-12-15)
+- 1181 JVM tests, all passing (`gradlew -q check`, 2026-12-15 after I3-610): `ember-core` 767, `kit-gameplay` 162,
+  `games/ember-shooter` 70, `ember-devtools` 35 (F3-055 added `EditHistoryTest`, `TransformEditTest`, `HandleMathTest`
+  and `FlyCameraTest`), `tools/new-game` 33, `demo-arena` 25, `demo-shaders` 15, `demo-world` 15, `demo-viewer` 13,
+  `demo-empty` 11, `ember-desktop` 11, `ember-android` 8, `tools/asset-tools` 7, `buildSrc` 6, `spike-s3-08` 3.
+  Manual: the editor on desktop, `F3-055-*.png`.
 - 930 JVM tests, all passing (`gradlew build :ember-android:lint --offline`, 2026-12-06 after I3-390):
   demo-arena 25 (F3-033: `WavesTest` 6, `ArenaLayoutTest` 2, `ArenaDemoTest` 5, `EnemyStatesTest` 6 on the demo's
   own prefabs and systems without rendering, `ArchitectureTest` 6), `ember-core` 727 (two blocked-goal tests in

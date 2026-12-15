@@ -49,3 +49,6 @@ exist. Blender already does modelling, placement, lighting and glTF export.
 - **Two authoring paths** write the same formats (glTF with `extras`, JSON); tests check that both load the same
   way.
 - **The add-on is a tool,** never shipped with games; it is tested against sample scenes in `assets-src/`.
+
+## Amendment 2 (2026-12-15)
+The map and prefab editor, the first part of the in-game editor, is built in Phase 4b, before Phase 5. See ADR3-013.

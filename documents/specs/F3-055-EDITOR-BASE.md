@@ -1,10 +1,10 @@
 # F3-055 — The editor base
 
-- Status: Draft (2026-12-15), at template depth; awaiting the developer's approval. No code is written yet
-- Phase: 4b (proposed, ADR3-013)
+- Status: Implemented (2026-12-15); approved by the developer 2026-12-15
+- Phase: 4b (ADR3-013)
 - Module / package: `ember-devtools` (`devtools.internal.editor`, new); small additions to `ember-core` (`ember.data`,
   `ember.assets`)
-- Depends on: ADR3-013 (proposed), F3-006 (dev tools), F3-020 (picking, debug shapes), F3-021 (level loading),
+- Depends on: ADR3-013, F3-006 (dev tools), F3-020 (picking, debug shapes), F3-021 (level loading),
   F3-003 (prefabs)
 - Task: I3-610
 
@@ -211,3 +211,39 @@ assertThat(history.changesSinceOpen()).isEqualTo(1);
 5. **For the developer:**
    - Is F2 the right key? F1, F3 and F12 are taken; F2 is free in the engine, the games and the demos.
    - Are 0.5 m and 15° good default steps? Rooms use a 12 m cell and 3 m door gaps, which both fit 0.5 m.
+
+## Implementation notes (2026-12-15)
+All the acceptance criteria are met. The editor was run in Ember Shooter, `demo-world` and `demo-empty` on desktop. A
+throwaway launcher outside the repository fed mouse and keyboard input to the real window, with the saves in a temporary
+folder; nobody has used the editor by hand yet. Screenshots: `F3-055-rotate-handles.png`, `F3-055-level-spawn-point.png`.
+
+**Checked by running it**
+- **F2 in and out (1):** over a run, 916 entities and the player's position and health are the same before and after;
+  over the title too.
+- **Opening (2, 3):** Ember Shooter's 25 models and rooms and 35 prefabs, `demo-world`'s 35 and `demo-empty`'s 5 assets
+  open without a problem, and the game heard no `EntitySpawned`.
+- **Handles (4, 5, 6):** ImGuizmo works in the game's window. Move, rotate and scale with snapping, moving without it, on
+  a barrel also when turned and unevenly scaled, with world and local axes; a click alone moves nothing; undo gives the first numbers back. A lamp
+  and a spawn point were moved and undone; the light follows its lamp.
+- **Keys (7, 8):** typing "w" and "e" in the filter, or W while flying, changes no tool; leaving with changes asks.
+- **Changed on disk:** without changes the asset opens again; with changes the toolbar shows "Changed on disk" and
+  Reopen (the button was not pressed).
+- **Speed:** `room.yard` at 117 fps on the reference PC.
+
+**Found and fixed while running it**
+- **Prefabs were missing from the Open panel:** all games and demos list them as `json`, not `prefab`. Loaded `json`
+  assets with a `components` object count as prefabs now.
+- **A snapped turn of 45 degrees came out as 45.03,** because ImGuizmo adds up small rotations in a drag.
+  `HandleMath.snapTurn` puts it back on the step.
+- **The dev tools stayed open after F2** although they were hidden before. They are hidden again now.
+
+**Deviations**
+- **`Editor`'s constructor** also takes the renderer and the selection, which the dev tools share with it.
+- **A model without marked nodes or lights opens as one object,** not only a skinned one.
+- **The debug overlay's panel of numbers stays on** in the editor; G switches only the grid's lines.
+- **Objects and Inspector have their own place in the editor,** and the Time panel is hidden there.
+- **`EditDocument` is tested in `TransformEditTest`,** and the covered scene by `SceneManagerTest`, which existed.
+
+**Risks**
+1. **The grid is drawn over everything,** because debug shapes ignore depth. G hides it.
+2. **F2 and the steps of 0.5 m and 15 degrees** are still the developer's to judge.

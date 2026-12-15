@@ -11,6 +11,7 @@ import dev.ember3d.assets.Assets;
 import dev.ember3d.core.Time;
 import dev.ember3d.data.ComponentRegistry;
 import dev.ember3d.data.FieldInfo;
+import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Renderer;
 import imgui.ImGui;
@@ -56,6 +57,7 @@ final class Panels {
     }
 
     void draw() {
+        state.editor.draw();
         render.pick();
         render.drawShapes();
         menuBar();
@@ -65,7 +67,7 @@ final class Panels {
         if (state.inspectorOpen.get()) {
             inspector();
         }
-        if (state.timeOpen.get()) {
+        if (state.timeOpen.get() && !state.editor.isOpen()) {
             time();
         }
         if (state.frameOpen.get()) {
@@ -107,7 +109,13 @@ final class Panels {
                 ImGui.menuItem("Shaders", "", state.shadersOpen);
                 ImGui.endMenu();
             }
-            ImGui.textDisabled("F1 hides the dev tools; Ctrl + click selects a model");
+            boolean editing = state.editor.isOpen();
+            if (!editing && ImGui.menuItem("Edit", "F2")) {
+                state.editor.tryOpen();
+            }
+            ImGui.textDisabled(editing
+                    ? "Right mouse + WASD/QE flies, middle pans, wheel zooms; F frames the selection, Home everything"
+                    : "F1 hides the dev tools; Ctrl + click selects a model");
             ImGui.endMainMenuBar();
         }
     }
@@ -115,9 +123,11 @@ final class Panels {
     // ---- Entities ----
 
     private void entities() {
-        ImGui.setNextWindowPos(10, 30, ImGuiCond.FirstUseEver);
-        ImGui.setNextWindowSize(300, 360, ImGuiCond.FirstUseEver);
-        if (ImGui.begin("Entities", state.entitiesOpen)) {
+        // In the editor the panel is a window of its own, with its own place beside the toolbar (F3-055).
+        boolean editing = state.editor.isOpen();
+        ImGui.setNextWindowPos(10, editing ? 120 : 30, ImGuiCond.FirstUseEver);
+        ImGui.setNextWindowSize(editing ? 250 : 300, editing ? 260 : 360, ImGuiCond.FirstUseEver);
+        if (ImGui.begin(editing ? "Objects###editorObjects" : "Entities", state.entitiesOpen)) {
             World world = state.world();
             if (world == null) {
                 ImGui.textDisabled("No scene");
@@ -170,13 +180,14 @@ final class Panels {
     // ---- Inspector ----
 
     private void inspector() {
-        ImGui.setNextWindowPos(320, 30, ImGuiCond.FirstUseEver);
-        ImGui.setNextWindowSize(380, 460, ImGuiCond.FirstUseEver);
-        if (ImGui.begin("Inspector", state.inspectorOpen)) {
+        boolean inEditor = state.editor.isOpen();
+        ImGui.setNextWindowPos(inEditor ? 10 : 320, inEditor ? 390 : 30, ImGuiCond.FirstUseEver);
+        ImGui.setNextWindowSize(inEditor ? 250 : 380, inEditor ? 290 : 460, ImGuiCond.FirstUseEver);
+        if (ImGui.begin(inEditor ? "Inspector###editorInspector" : "Inspector", state.inspectorOpen)) {
             int e = state.selection();
             World world = state.world();
             if (e == World.NONE) {
-                ImGui.textDisabled("Select an entity in the Entities panel");
+                ImGui.textDisabled(inEditor ? "Click an object" : "Select an entity in the Entities panel");
             } else {
                 if (e != bufferedEntity) {
                     textBuffers.clear();
@@ -195,8 +206,16 @@ final class Panels {
                     Object component = snapshot.get(c);
                     ImGui.pushID(c);
                     if (ImGui.collapsingHeader(component.getClass().getSimpleName())) {
+                        // In the editor only the Transform can be undone yet, so the rest is read-only (F3-055).
+                        Transform pose = inEditor && component instanceof Transform t ? t : null;
+                        Object before = pose == null ? null : state.editor.beforeInspector(pose);
+                        ImGui.beginDisabled(inEditor && pose == null);
                         for (FieldAccess.FieldView field : FieldAccess.fields(component, settable(component))) {
                             field(component, field);
+                        }
+                        ImGui.endDisabled();
+                        if (pose != null) {
+                            state.editor.afterInspector(e, pose, before);
                         }
                     }
                     ImGui.popID();

@@ -21,7 +21,7 @@ ember-3d/
 │       └── benchmark/java/          ECS benchmark
 ├── ember-desktop/               # LWJGL3 launcher helpers, DesktopGraphics (I3-050)
 ├── ember-android/               # Android base launcher, ES 3.0 manifest (I3-050)
-├── ember-devtools/              # ImGui dev tools, hot-reload watcher (I3-060); grows into the in-game editor (Phase 11)
+├── ember-devtools/              # ImGui dev tools, hot-reload watcher (I3-060); holds the in-game editor (Phase 4b)
 ├── ember-bullet/                # planned (Phase 5)
 ├── ember-nav/                   # planned (Phase 6)
 ├── kits/                        # kit-gameplay (feature packages dev.ember3d.kit.*; kit.common since I3-080),

@@ -84,6 +84,18 @@ public final class PrefabLibrary {
         this.events = Objects.requireNonNull(events, "events");
     }
 
+    /**
+     * A second library with the same registry and assets, and this one's version and migrations as they are now, which
+     * publishes {@link EntitySpawned} to another bus (F3-055). For editors and previews: what they spawn must not reach
+     * the game's subscribers.
+     */
+    public PrefabLibrary withEvents(EventBus events) {
+        PrefabLibrary other = new PrefabLibrary(registry, assets, events);
+        other.version = version;
+        other.migrations.putAll(migrations);
+        return other;
+    }
+
     /** The component registry prefabs are built from. */
     public ComponentRegistry registry() {
         return registry;

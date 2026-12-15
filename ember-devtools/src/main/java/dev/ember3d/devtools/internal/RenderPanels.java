@@ -77,7 +77,7 @@ final class RenderPanels {
         World world = state.world();
         boolean ctrl = Gdx.input.isKeyPressed(Input.Keys.CONTROL_LEFT)
                 || Gdx.input.isKeyPressed(Input.Keys.CONTROL_RIGHT);
-        if (renderer == null || world == null || !ctrl || ImGui.getIO().getWantCaptureMouse()
+        if (state.editor.isOpen() || renderer == null || world == null || !ctrl || ImGui.getIO().getWantCaptureMouse()
                 || !Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
             return;
         }
