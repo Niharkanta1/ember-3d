@@ -68,6 +68,7 @@ import dev.ember3d.kit.procgen.WorldMap;
 import dev.ember3d.kit.interaction.InteractionPrompt;
 import dev.ember3d.kit.interaction.InteractionSystem;
 import dev.ember3d.kit.inventory.Inventory;
+import dev.ember3d.ui.HudBar;
 import dev.ember3d.ui.MenuList;
 import java.util.List;
 import java.util.function.Predicate;
@@ -108,6 +109,7 @@ final class RunScene extends Scene {
     static final float CORPSE_SECONDS = 1.5f;
     static final float RESPAWN_SECONDS = 2.5f;
     static final float HURT_TRAUMA = 0.45f;
+    static final float PHASE_TRAUMA = 0.7f;
     static final float SAVE_SECONDS = 60f;
     static final float LOG_SECONDS = 5f;
     static final float MESSAGE_SECONDS = 3f;
@@ -142,6 +144,9 @@ final class RunScene extends Scene {
     /** Dev option {@code --map}: the full map opens when the world starts (screenshots). */
     static boolean openMapAtStart;
 
+    /** Dev option {@code --boss <phase>}: starts in the boss room, the Warden just above that phase (0 for off). */
+    static int bossAtStart;
+
     private final Start start;
     private final int walkRooms;
     private final IntArray dying = new IntArray();
@@ -156,6 +161,9 @@ final class RunScene extends Scene {
     private HealthSystem health;
     private ActorAnimation animation;
     private EnemyStates states;
+    private Warden warden;
+    private Table bossPanel;
+    private HudBar bossBar;
     private SectorGenerator generator;
     private WorldStreamer streamer;
     private TimedRoomBuilder builder;
@@ -180,6 +188,7 @@ final class RunScene extends Scene {
     private CameraShake shake;
     private float respawnIn = -1f;
     private boolean fighting;
+    private boolean bossDown;
     private String walkResult;
     private Label caption;
     private TextButton closeMap;
@@ -278,13 +287,20 @@ final class RunScene extends Scene {
                 context.prefabs(), rules));
         streamer = new WorldStreamer(world(), context.events(), generator, state.seed(), builder,
                 StreamSettings.defaults(ShooterGame.CELL));
+        warden = new Warden(world(), context.events(), context.prefabs(), health, states, ShooterGame.CELL);
+        warden.register(brains);   // before Rooms: it changes the boss room's spawners first
         rooms = new Rooms(world(), context.events(), streamer, state, context.prefabs(),
                 RoomsSettings.defaults("prefab.key"));
         map = new WorldMap(context.events(), streamer, state, context.flags());
 
         rooms.safeRoomPosition(sx, sz, at);
+        if (bossAtStart > 0) {
+            warden.startAt(bossAtStart);
+            Warden.doorway(generator.generate(state.seed(), 0, 0), ShooterGame.CELL, at);
+        }
         player = context.prefabs().spawn(world(), "prefab.player", at.x, 0f, at.z);
         world().setName(player, "player");
+        warden.target(player);
         playerHealth = world().get(player, Health.class);
         if (start.data() != null && start.data().has(RunSave.STATS)) {
             world().get(player, Stats.class).load(start.data().child(RunSave.STATS));
@@ -306,7 +322,7 @@ final class RunScene extends Scene {
         listen(context);
         streamer.prime(at.x, at.z);
         projectiles.warm("prefab.bolt.player", 24);
-        projectiles.warm("prefab.bolt.enemy", 64);
+        projectiles.warm("prefab.bolt.enemy", 96);
         addHud();
         warmEnemies(context);
         context.saves().setSuspendSave(this::save);
@@ -326,7 +342,7 @@ final class RunScene extends Scene {
      */
     private void warmEnemies(EngineContext context) {
         IntArray spawned = new IntArray();
-        for (String enemy : new String[] {"prefab.chaser", "prefab.shooter", "prefab.spreader", "prefab.key",
+        for (String enemy : new String[] {"prefab.chaser", "prefab.shooter", "prefab.spreader", Warden.PREFAB, "prefab.key",
             "prefab.heart", "prefab.heart.drop", "prefab.scrap", "prefab.workbench", "prefab.cache", "prefab.rack",
             "prefab.locker", "prefab.weapon.pistol", "prefab.weapon.rifle", "prefab.weapon.scatter",
             "prefab.weapon.lance", "prefab.gun.rifle", "prefab.gun.scatter", "prefab.gun.lance"}) {
@@ -357,7 +373,8 @@ final class RunScene extends Scene {
         }));
         subscriptions.add(context.events().on(RoomCleared.class, e -> {
             if (fighting) {
-                show("Room cleared");
+                show(bossDown ? "The Warden is defeated" : "Room cleared");
+                bossDown = false;
                 fighting = false;
                 saveSoon = true;   // rooms without a fight clear on entry: those wait for the timer
             }
@@ -365,6 +382,18 @@ final class RunScene extends Scene {
         subscriptions.add(context.events().on(KeyTaken.class, e -> {
             show("Key taken: the boss door is open to you");
             saveSoon = true;
+        }));
+        subscriptions.add(context.events().on(WardenPhase.class, e -> {
+            world().transforms().getWorldPosition(e.warden(), at);
+            context.particles().burst("shield", at.x, at.y + 1.5f, at.z, 0f, 1f, 0f);
+            context.audio().playAt("sfx.death", at.x, at.y, at.z);
+            shake.addTrauma(PHASE_TRAUMA);
+        }));
+        subscriptions.add(context.events().on(BossDefeated.class, e -> {
+            world().transforms().getWorldPosition(e.warden(), at);
+            context.particles().burst("shield", at.x, at.y + 1.5f, at.z, 0f, 1f, 0f);
+            shake.addTrauma(1f);
+            bossDown = true;
         }));
         subscriptions.add(context.events().on(DoorLocked.class, e -> show("Locked: find the key")));
         subscriptions.add(context.events().on(RoomLoaded.class, this::findHearts));
@@ -415,6 +444,13 @@ final class RunScene extends Scene {
         poof.spread = 180f;
         poof.drag = 2f;
         particles.define("poof", poof);
+        ParticleEffect shield = new ParticleEffect()
+                .setColors(new Color(1f, 1f, 1f, 1f), new Color(1f, 0.2f, 0.3f, 0f))
+                .setSizes(0.5f, 0.1f).setSpeed(5f, 11f).setLifetime(0.4f, 0.9f);
+        shield.count = 48;
+        shield.spread = 180f;
+        shield.drag = 2f;
+        particles.define("shield", shield);
     }
 
     private void addSun() {
@@ -449,7 +485,15 @@ final class RunScene extends Scene {
         Table top = new Table();   // added after the full map, so the caption stays above its dimming
         top.setFillParent(true);
         top.setTouchable(Touchable.disabled);
-        top.top().add(panel).padTop(ui().dp(10f));
+        top.top().add(panel).padTop(ui().dp(10f)).row();
+        bossBar = new HudBar(ui().skin());
+        bossPanel = new Table();
+        bossPanel.setBackground(ui().skin().getDrawable("panel"));
+        bossPanel.add(new Label("The Warden", ui().skin(), "title")).row();
+        bossPanel.add(bossBar).width(ui().dp(260f)).height(ui().dp(12f)).pad(ui().dp(2f), ui().dp(8f), ui().dp(6f),
+                ui().dp(8f));
+        bossPanel.setVisible(false);
+        top.add(bossPanel).padTop(ui().dp(6f));
 
         minimap = new MinimapWidget(map, ui().skin(), MapStyle.defaults(ui()));
         corner = new Table();
@@ -515,6 +559,7 @@ final class RunScene extends Scene {
         world().transforms().getWorldPosition(player, at);
         streamer.update(at.x, at.z);
         rooms.update(player, dt);
+        warden.update();
         handleDeaths(context.particles());
         updateCorpses(dt);
         takeHearts();
@@ -548,6 +593,10 @@ final class RunScene extends Scene {
         saveIn -= dt;
         if (saveIn <= 0f || saveSoon) {
             save();   // at most once a frame
+        }
+        bossPanel.setVisible(warden.alive() && !minimap.isFull());
+        if (warden.alive()) {
+            bossBar.setValue(warden.health());
         }
         messageLeft -= delta;
         updateCaption(context);
@@ -859,6 +908,7 @@ final class RunScene extends Scene {
             map.dispose();
             rooms.dispose();
             stations.dispose();
+            warden.dispose();
             loot.dispose();
             state.dispose();
         }

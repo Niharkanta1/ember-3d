@@ -115,23 +115,28 @@ final class EnemyStates {
 
     /** A chaser touching its target hurts it, once every {@link #CONTACT_SECONDS}. */
     private void contact(int e, World w, float dt) {
+        Senses s = w.get(e, Senses.class);
+        touch(e, s.seeing ? s.target : World.NONE, w, dt);
+    }
+
+    /** Counts down {@code e}'s contact cooldown and, when it is over, hurts {@code target} if they touch. */
+    void touch(int e, int target, World w, float dt) {
         float left = cooldown.get(e, 0f) - dt;
         cooldown.put(e, Math.max(0f, left));
-        Senses s = w.get(e, Senses.class);
-        if (left > 0f || !s.seeing || s.target == World.NONE || !w.isAlive(s.target)) {
+        if (left > 0f || target == World.NONE || !w.isAlive(target)) {
             return;
         }
         w.transforms().getWorldPosition(e, from);
-        w.transforms().getWorldPosition(s.target, to);
+        w.transforms().getWorldPosition(target, to);
         float dx = to.x - from.x;
         float dz = to.z - from.z;
         float d = (float) Math.sqrt(dx * dx + dz * dz);
-        if (d > radius(e, w) + radius(s.target, w) + CONTACT_GAP) {
+        if (d > radius(e, w) + radius(target, w) + CONTACT_GAP) {
             return;
         }
         float kx = d > 1e-4f ? dx / d * CONTACT_KNOCKBACK : 0f;
         float kz = d > 1e-4f ? dz / d * CONTACT_KNOCKBACK : 0f;
-        if (health.damage(s.target, CONTACT_DAMAGE, e, kx, 0f, kz)) {
+        if (health.damage(target, CONTACT_DAMAGE, e, kx, 0f, kz)) {
             cooldown.put(e, CONTACT_SECONDS);
         }
     }

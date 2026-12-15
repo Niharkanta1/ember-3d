@@ -14,7 +14,7 @@ import java.nio.file.Path;
  * fixed seed for New world; {@code --walk <rooms>} starts a fresh world and
  * walks the player through that many rooms for the measurements ({@code -Dember.exitAfterWalk=true} quits after);
  * {@code --fresh} starts a fresh world without the title; {@code --continue} takes the title's Continue at once; {@code --map} opens the full
- * map at start.
+ * map at start; {@code --boss <1-3>} starts in the boss room, one hit before that phase (F3-049).
  */
 public final class DevLauncher {
 
@@ -30,9 +30,10 @@ public final class DevLauncher {
                 case "--fresh" -> options.fresh = true;
                 case "--continue" -> options.resume = true;
                 case "--map" -> options.map = true;
+                case "--boss" -> options.boss = Integer.parseInt(args[++i]);
                 case "--slot" -> options.slot = Integer.parseInt(args[++i]);
                 default -> throw new IllegalArgumentException("Unknown option " + args[i]
-                        + " (use --slot <1-3>, --seed <n>, --walk <rooms>, --fresh, --continue, --map)");
+                        + " (use --slot <1-3>, --seed <n>, --walk <rooms>, --fresh, --continue, --map, --boss <1-3>)");
             }
         }
         DesktopLauncher.launch(options, config -> {

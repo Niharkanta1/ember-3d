@@ -1,0 +1,24 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [2.2, 2.2, 2.2] },
+  "Model": { "asset": "model.dummy" },
+  "Outline": { "color": "#ff2f4fff", "width": 4 },
+  "Animator": { "clip": "Idle" },
+  "Collider": { "radius": 0.53 },
+  "Mover": {},
+  "Team": { "id": 2 },
+  "Health": { "max": 300, "invulnerableSeconds": 0 },
+  "Hurtbox": {},
+  "HitFlash": {},
+  "Brain": { "state": "warden" },
+  "Intent": {},
+  "LootDrop": { "table": "warden", "scatter": 2 },
+  "CharacterMotor": { "speed": 2.2, "acceleration": 30, "turnSpeed": 240, "takesKnockback": false },
+  "Weapon": {
+   "projectile": "prefab.bolt.enemy", "rate": 0.5, "count": 12, "arc": 360, "burstInterval": 0.1, "speed": 4.5,
+   "damage": 1, "knockback": 0.8, "range": 18, "radius": 0.2, "muzzleHeight": 0.9, "muzzleDistance": 0,
+   "impactDecal": "scorch", "impactEffect": "sparks", "fireSound": "sfx.enemy-shot", "impactSound": "sfx.hit"
+  }
+ }
+}

@@ -16,7 +16,7 @@ public final class ShooterGame {
 
     /**
      * Dev options from the desktop dev launcher ({@code --seed}, {@code --walk}, {@code --fresh}, {@code --continue},
-     * {@code --map}, {@code --slot}) and, in debuggable Android builds, intent extras of the same names.
+     * {@code --map}, {@code --boss}, {@code --slot}) and, in debuggable Android builds, intent extras of the same names.
      */
     public static final class Options {
         /** A fixed seed for New world, or null for a random one. */
@@ -29,6 +29,8 @@ public final class ShooterGame {
         public boolean resume;
         /** Open the full map when the world starts (screenshots). */
         public boolean map;
+        /** Start in the boss room with the Warden just above this phase, 1 to 3 (F3-049); 0 for off. */
+        public int boss;
         /** The slot the options above use, 1 to {@link ShooterGame#SLOTS}. */
         public int slot = 1;
     }
@@ -56,6 +58,7 @@ public final class ShooterGame {
         config.saveFolder = SAVE_FOLDER;
         config.saveSlots = SLOTS;
         RunScene.openMapAtStart = options.map;
+        RunScene.bossAtStart = options.boss;
         config.firstScene = options.fresh || options.walk > 0
                 ? () -> new RunScene(RunScene.Start.fresh(options.slot, options.seed), options.walk)
                 : () -> new TitleScene(options, null);

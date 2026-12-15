@@ -18,6 +18,15 @@
     }
    ]
   },
+  "warden": {
+   "entries": [
+    {
+     "item": "scrap",
+     "min": 25,
+     "max": 35
+    }
+   ]
+  },
   "crate": {
    "entries": [
     {

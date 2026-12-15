@@ -20,6 +20,12 @@ import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.internal.DefaultEventBus;
+import dev.ember3d.collision.Collision;
+import dev.ember3d.collision.CollisionSystem;
+import dev.ember3d.kit.ai.BrainSystem;
+import dev.ember3d.kit.character.CharacterSystem;
+import dev.ember3d.kit.combat.ProjectileSystem;
+import dev.ember3d.kit.combat.WeaponSystem;
 import dev.ember3d.kit.common.Died;
 import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.HealthSystem;
@@ -85,7 +91,7 @@ final class HeadlessRun {
     }
 
     final World world = new World(false);
-    final DefaultEventBus events = new DefaultEventBus(false);
+    final DefaultEventBus events = new DefaultEventBus(true)   /* a failing handler fails the test */;
     final TimeState time = new TimeState(DT);
     final WorldFlags flags = new WorldFlags(events);
     final PrefabLibrary prefabs;
@@ -97,6 +103,9 @@ final class HeadlessRun {
     final SectorGenerator generator = generator();
     final WorldState state;
     final WorldStreamer streamer;
+    final BrainSystem brains = new BrainSystem(world);
+    final Warden warden;
+    ProjectileSystem projectiles;
     final Rooms rooms;
     final WorldMap map;
     final int player;
@@ -122,11 +131,16 @@ final class HeadlessRun {
         streamer = new WorldStreamer(world, events, generator, state.seed(),
                 new LevelRoomBuilder(new LevelLoader(assets, prefabs), prefabs, rules()),
                 StreamSettings.defaults(ShooterGame.CELL));
+        EnemyStates states = new EnemyStates(health);
+        states.register(brains);
+        warden = new Warden(world, events, prefabs, health, states, ShooterGame.CELL);
+        warden.register(brains);
         rooms = new Rooms(world, events, streamer, state, prefabs, RoomsSettings.defaults("prefab.key"));
         map = new WorldMap(events, streamer, state, flags);
         events.on(Died.class, e -> died.add(e.entity()));
         Vector3 at = rooms.safeRoomPosition(0, 0, new Vector3());
         player = prefabs.spawn(world, "prefab.player", at.x, 0f, at.z);
+        warden.target(player);
         weapons = ShooterWeapons.parse(assets.get("world.weapons", JsonValue.class), "world.weapons");
         upgrades = ShooterUpgrades.parse(assets.get("world.upgrades", JsonValue.class), "world.upgrades");
         weapons.equip(world, prefabs, player, slot != null ? slot.getString(RunSave.WEAPON, ShooterWeapons.START)
@@ -145,11 +159,23 @@ final class HeadlessRun {
         }, 5);
     }
 
+    /** Adds brains, movement and weapons, which the streaming tests do without (F3-049). Enemies sense nothing. */
+    void addCombat() {
+        Collision collision = new Collision(world, events);
+        projectiles = new ProjectileSystem(world, time, prefabs, events, collision, health, null);
+        world.addSystem(brains);
+        world.addSystem(new CharacterSystem(world, events, collision));
+        world.addSystem(new WeaponSystem(world, projectiles));
+        world.addSystem(projectiles);
+        world.addSystem(new CollisionSystem(world, collision));
+    }
+
     /** One frame: streaming around the player, rooms, the systems; the dead other than the player destroyed. */
     void frame() {
         Vector3 p = world.get(player, Transform.class).position;
         streamer.update(p.x, p.z);
         rooms.update(player, DT);
+        warden.update();
         loop.frame();
         for (int i = 0; i < died.size; i++) {
             int e = died.get(i);
