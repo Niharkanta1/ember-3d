@@ -68,6 +68,7 @@ import dev.ember3d.kit.procgen.WorldMap;
 import dev.ember3d.kit.interaction.InteractionPrompt;
 import dev.ember3d.kit.interaction.InteractionSystem;
 import dev.ember3d.kit.inventory.Inventory;
+import dev.ember3d.kit.inventory.ItemTaken;
 import dev.ember3d.ui.HudBar;
 import dev.ember3d.ui.MenuList;
 import java.util.List;
@@ -92,7 +93,7 @@ import java.util.Locale;
 /**
  * A run's world (F3-044; demo-world's scene, F3-043): sectors generated from the seed and streamed around the player (F3-038, F3-039), rooms with
  * doors, fights and keys (F3-041), the map (F3-042), saved as the player goes (F3-040). The fighting is
- * {@code demo-arena}'s (F3-033). It saves into the slot it was started from. Esc or P pauses, M or Tab opens the full map.
+ * {@code demo-arena}'s (F3-033). It saves into the slot it was started from. Esc or P opens the pause menu, M or Tab opens the full map.
  *
  * <p>Enemies exist only in fights; they steer straight at the player they see. A death puts the
  * player back in the sector's safe room with full health, and the unfinished fight is aborted. The game saves when a
@@ -168,6 +169,12 @@ final class RunScene extends Scene {
     private final RunTotals totals = new RunTotals();
     private float victoryIn = -1f;
     private String savedWeapon;
+    private final RunMusic music = new RunMusic();
+    private GameSettings settings;
+    /** The open panel is the pause menu. */
+    private boolean pauseMenu;
+    private boolean inSettings;
+    private boolean menuInput;
     private Table bossPanel;
     private HudBar bossBar;
     private SectorGenerator generator;
@@ -231,6 +238,8 @@ final class RunScene extends Scene {
     protected void enter(EngineContext context) {
         context.time().setPaused(false);
         context.renderer().lighting().ambientIntensity = 0.45f;
+        settings = GameSettings.read(context.saves().settings());
+        settings.apply(context.renderer().lighting());   // before the materials are warmed
         context.renderer().decals().setCapacity(100);
         defineEffects(context.particles());
         addSun();
@@ -335,6 +344,7 @@ final class RunScene extends Scene {
             stations.setPurchases(start.data().getInt(RunSave.PURCHASES, 0));
         }
         stick = world().get(player, TwinStickControl.class);
+        settings.apply(stick);
         addCamera(context);
         listen(context);
         streamer.prime(at.x, at.z);
@@ -391,24 +401,32 @@ final class RunScene extends Scene {
         subscriptions.add(context.events().on(RoomCleared.class, e -> {
             if (fighting) {
                 show(bossDown ? "The Warden is defeated" : "Room cleared");
+                context.audio().play("sfx.clear");
                 bossDown = false;
                 fighting = false;
                 saveSoon = true;   // rooms without a fight clear on entry: those wait for the timer
             }
         }));
+        subscriptions.add(context.events().on(ItemTaken.class, e -> {
+            if (e.taker() == player) {
+                context.audio().playVaried("sfx.pickup", 0.1f);
+            }
+        }));
         subscriptions.add(context.events().on(KeyTaken.class, e -> {
+            context.audio().play("sfx.upgrade");
             show("Key taken: the boss door is open to you");
             saveSoon = true;
         }));
         subscriptions.add(context.events().on(WardenPhase.class, e -> {
             world().transforms().getWorldPosition(e.warden(), at);
             context.particles().burst("shield", at.x, at.y + 1.5f, at.z, 0f, 1f, 0f);
-            context.audio().playAt("sfx.death", at.x, at.y, at.z);
+            context.audio().play("sfx.phase");
             shake.addTrauma(PHASE_TRAUMA);
         }));
         subscriptions.add(context.events().on(BossDefeated.class, e -> {
             world().transforms().getWorldPosition(e.warden(), at);
             context.particles().burst("shield", at.x, at.y + 1.5f, at.z, 0f, 1f, 0f);
+            context.audio().play("sfx.phase");
             shake.addTrauma(1f);
             bossDown = true;
             victoryIn = VICTORY_SECONDS;
@@ -552,7 +570,8 @@ final class RunScene extends Scene {
     @Override
     protected void update(float delta) {
         EngineContext context = context();
-        boolean shopping = shopPanel != null || shopClosed;
+        boolean justClosed = shopClosed;
+        boolean shopping = shopPanel != null || shopClosed || inSettings;
         shopClosed = false;
         if (context.input().justPressed("map") && !shopping) {
             toggleMap();
@@ -561,11 +580,11 @@ final class RunScene extends Scene {
             if (minimap.isFull()) {
                 toggleMap();
             } else {
-                context.time().setPaused(!context.time().paused());
-                if (context.time().paused()) {
-                    save();
-                }
+                save();
+                showPause();
             }
+        } else if (context.input().justPressed("pause") && pauseMenu && !justClosed) {
+            closeShop();   // P and the II button; Esc goes through the menu's back action
         }
         if (mapIn > 0f) {
             mapIn -= delta;
@@ -579,11 +598,12 @@ final class RunScene extends Scene {
         streamer.update(at.x, at.z);
         rooms.update(player, dt);
         warden.update();
+        music.update(context.audio(), fighting, warden.alive());
         handleDeaths(context.particles());
         updateCorpses(dt);
         takeHearts();
         updateAim();
-        if (shopPanel == null) {
+        if (shopPanel == null && !inSettings) {
             prompt.update(world(), context.renderer().camera(), player);
         } else {
             prompt.setVisible(false);   // the menu covers the station
@@ -721,6 +741,7 @@ final class RunScene extends Scene {
         playerHealth.current = playerHealth.max;
         playerHealth.dead = false;
         stick = world().add(player, new TwinStickControl());
+        settings.apply(stick);
         show(runRules.lastLoss() > 0 ? "Back in the safe room - lost " + runRules.lastLoss() + " scrap"
                 : "Back in the safe room");
     }
@@ -759,6 +780,7 @@ final class RunScene extends Scene {
                     u.limit(), u.text(), price > 0 ? "  -  " + price + " scrap" : "");
             menu.add(label, () -> {
                 if (take.test(u)) {
+                    context().audio().play("sfx.upgrade");
                     closeShop();
                     saveSoon = true;
                 }
@@ -785,6 +807,34 @@ final class RunScene extends Scene {
         openPanel("Victory", RunRules.summary(totals, playSeconds, taken), menu);
     }
 
+    /** The pause menu (F3-051); the game was saved when it opened. */
+    private void showPause() {
+        context().time().setPaused(true);
+        MenuList menu = new MenuList(ui());
+        menu.add("Resume", this::closeShop);
+        menu.add("Settings", () -> {
+            shopPanel.remove();
+            shopPanel = null;
+            pauseMenu = false;
+            inSettings = true;
+            SettingsMenu.open(context(), ui(), this::applySettings, () -> {
+                inSettings = false;
+                shopClosed = true;   // the key that closed the settings must not close the pause menu too
+                showPause();
+            });
+        });
+        menu.add("Quit to title", () -> context().scenes().replace(new TitleScene(new ShooterGame.Options())));
+        menu.onBack(this::closeShop);
+        openPanel("Paused", List.of(), menu);
+        pauseMenu = true;
+    }
+
+    private void applySettings() {
+        settings = GameSettings.read(context().saves().settings());
+        settings.apply(context().renderer().lighting());
+        settings.apply(stick);
+    }
+
     /** A titled panel over the game with some lines and a menu; {@link #closeShop} closes it. */
     private void openPanel(String title, List<String> lines, MenuList menu) {
         shopPanel = new Table(ui().skin());
@@ -797,6 +847,20 @@ final class RunScene extends Scene {
         menu.focus(0);
         shopPanel.add(menu).minWidth(ui().dp(420f));
         ui().root().add(shopPanel);
+        setMenuInput(true);
+    }
+
+    /** Keys and the pad drive the menu instead of the game; keys held across the switch count for neither. */
+    private void setMenuInput(boolean on) {
+        if (on == menuInput) {
+            return;
+        }
+        menuInput = on;
+        if (on) {
+            context().input().pushContext(TitleScene.MENU_INPUT);
+        } else {
+            context().input().popContext();
+        }
     }
 
     private void closeShop() {
@@ -805,7 +869,9 @@ final class RunScene extends Scene {
         }
         shopPanel.remove();
         shopPanel = null;
+        pauseMenu = false;
         shopClosed = true;
+        setMenuInput(false);
         context().time().setPaused(false);
     }
 
@@ -837,11 +903,13 @@ final class RunScene extends Scene {
             text = "Down - back to the safe room";
         } else if (minimap.isFull()) {
             text = "Map - drag to pan, pinch or wheel to zoom, M or Close map to close";
+        } else if (pauseMenu || inSettings) {
+            text = "Paused - saved";
         } else if (shopPanel != null) {
             text = String.format(Locale.ROOT, "Scrap %d%s", ShooterLoot.scrap(world(), player),
                     messageLeft > 0f ? "  |  " + message : "");
         } else if (context.time().paused()) {
-            text = "Paused - saved. Esc or P to go on";
+            text = "Paused";
         } else {
             text = String.format(Locale.ROOT, "Health %d/%d  |  Scrap %d  |  %s  |  Rooms %d%s", playerHealth.current,
                     playerHealth.max, ShooterLoot.scrap(world(), player), weapons.get(weapons.held()).name(),
@@ -951,6 +1019,7 @@ final class RunScene extends Scene {
 
     @Override
     protected void exit() {
+        setMenuInput(false);
         if (streamer != null) {
             save();
             context().saves().setSuspendSave(null);

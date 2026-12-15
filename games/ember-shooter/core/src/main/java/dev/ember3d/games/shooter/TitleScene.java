@@ -17,6 +17,8 @@ import dev.ember3d.ui.MenuList;
  */
 final class TitleScene extends Scene {
 
+    /** The input context of menus (F3-051), pushed while one is open: {@code ui_nav}, {@code ui_confirm}, {@code ui_back}. */
+    static final String MENU_INPUT = "ui";
     static final String DELETE_QUESTION = "Delete this world? It cannot be undone.";
 
     private final ShooterGame.Options options;
@@ -35,6 +37,8 @@ final class TitleScene extends Scene {
 
     @Override
     protected void enter(EngineContext context) {
+        context.time().setPaused(false);   // Quit to title leaves a paused run
+        context.input().pushContext(MENU_INPUT);
         if (options.resume) {
             RunSave.Slot slot = RunSave.read(context.saves(), options.slot);
             options.resume = false;   // once: back at the title the player chooses
@@ -43,7 +47,13 @@ final class TitleScene extends Scene {
                 return;
             }
         }
+        context.audio().playMusic(RunMusic.TITLE, RunMusic.FADE_IN);
         showSlots(0);
+    }
+
+    @Override
+    protected void exit() {
+        context().input().popContext();
     }
 
     /** The slot list, with the {@code focus}th entry focused. */
@@ -53,6 +63,10 @@ final class TitleScene extends Scene {
             RunSave.Slot slot = RunSave.read(context().saves(), i);
             menu.add(slotLabel(slot), () -> choose(slot));
         }
+        menu.add("Settings", () -> {
+            panel.remove();
+            SettingsMenu.open(context(), ui(), () -> { }, () -> showSlots(ShooterGame.SLOTS));
+        });
         menu.add("Quit", () -> Gdx.app.exit());
         menu.onBack(() -> Gdx.app.exit());
         show(menu, focus, null);
