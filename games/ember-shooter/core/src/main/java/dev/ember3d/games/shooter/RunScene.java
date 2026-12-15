@@ -116,6 +116,17 @@ final class RunScene extends Scene {
     static final float SAVE_SECONDS = 60f;
     static final float LOG_SECONDS = 5f;
     static final float MESSAGE_SECONDS = 3f;
+    /** The camera in play, and while the Warden fights, when it shows more of the room (F3-053). */
+    static final float PITCH = 57f;
+    static final float DISTANCE = 18f;
+    static final float WARDEN_PITCH = 60f;
+    /** Farther shows more, but 23 m no longer holds 60 FPS on the phone. */
+    static final float WARDEN_DISTANCE = 20f;
+    static final float PULL_SPEED = 2f;
+    /** The scripted fight: the player's circle in the boss room, metres and radians a second, and when it starts. */
+    static final float CIRCLE_RADIUS = 6.5f;
+    static final float CIRCLE_SPEED = 0.8f;
+    static final float CIRCLE_AFTER = 3f;
     static final float HEART_DISTANCE = 1.3f;
     /** A frame slower than this while rooms stream in counts as a hitch (the phone runs at 60 Hz). */
     static final float HITCH_MILLIS = 33.4f;
@@ -213,6 +224,9 @@ final class RunScene extends Scene {
     private float saveIn = SAVE_SECONDS;
     private int lastSaveBytes;
     private boolean saveSoon;
+    private boolean circling;
+    private float circleAngle;
+    private final Vector3 goal = new Vector3();
     private float mapIn = -1f;
     private float saveMillis;
     // measurements
@@ -302,6 +316,8 @@ final class RunScene extends Scene {
                 context.prefabs(), rules));
         streamer = new WorldStreamer(world(), context.events(), generator, state.seed(), builder,
                 StreamSettings.defaults(ShooterGame.CELL));
+        subscriptions.add(EnemyMix.parse(context.assets().get("world.enemies", JsonValue.class), "world.enemies")
+                .listen(world(), context.events()));
         warden = new Warden(world(), context.events(), context.prefabs(), health, states, ShooterGame.CELL);
         warden.register(brains);   // before Rooms: it changes the boss room's spawners first
         rooms = new Rooms(world(), context.events(), streamer, state, context.prefabs(),
@@ -357,7 +373,10 @@ final class RunScene extends Scene {
         warmEnemies(context);
         context.saves().setSuspendSave(this::save);
         mapIn = openMapAtStart ? 1f : -1f;   // once the camera has followed the player
-        if (walkRooms > 0) {
+        if (bossAtStart > 0 && walkRooms > 0) {
+            circling = true;
+            world().remove(player, TwinStickControl.class);   // touches and keys do not disturb the measurement
+        } else if (walkRooms > 0) {
             walk = new WorldWalk(generator, state.seed(), walkRooms, WALK_SPEED);
             world().remove(player, Mover.class);   // the walk goes through walls
         }
@@ -372,7 +391,8 @@ final class RunScene extends Scene {
      */
     private void warmEnemies(EngineContext context) {
         IntArray spawned = new IntArray();
-        for (String enemy : new String[] {"prefab.chaser", "prefab.shooter", "prefab.spreader", Warden.PREFAB, "prefab.key",
+        for (String enemy : new String[] {"prefab.chaser", "prefab.shooter", "prefab.spreader", "prefab.brute", "prefab.gunner",
+            "prefab.spinner", Warden.PREFAB, "prefab.key",
             "prefab.heart", "prefab.heart.drop", "prefab.scrap", "prefab.workbench", "prefab.cache", "prefab.rack",
             "prefab.locker", "prefab.weapon.pistol", "prefab.weapon.rifle", "prefab.weapon.scatter",
             "prefab.weapon.lance", "prefab.gun.rifle", "prefab.gun.scatter", "prefab.gun.lance"}) {
@@ -507,8 +527,8 @@ final class RunScene extends Scene {
         int camera = world().create();
         rig = world().add(camera, new TopDownCamera());
         rig.target = world().ref(player);
-        rig.pitch = 57f;
-        rig.distance = 18f;
+        rig.pitch = PITCH;
+        rig.distance = DISTANCE;
         rig.smoothing = 6f;
         rig.lookAhead = 2.5f;
         shake = world().add(camera, new CameraShake());
@@ -601,11 +621,17 @@ final class RunScene extends Scene {
         streamer.update(at.x, at.z);
         rooms.update(player, dt);
         warden.update();
+        if (circling) {
+            circle(dt);
+        }
         music.update(context.audio(), fighting, warden.alive());
         handleDeaths(context.particles());
         updateCorpses(dt);
         takeHearts();
         updateAim();
+        float pull = Math.min(1f, dt * PULL_SPEED);
+        rig.distance += ((warden.alive() ? WARDEN_DISTANCE : DISTANCE) - rig.distance) * pull;
+        rig.pitch += ((warden.alive() ? WARDEN_PITCH : PITCH) - rig.pitch) * pull;
         if (shopPanel == null && !inSettings) {
             prompt.update(world(), context.renderer().camera(), player);
         } else {
@@ -653,6 +679,25 @@ final class RunScene extends Scene {
         messageLeft -= delta;
         updateCaption(context);
         measure(context);
+    }
+
+    /**
+     * Dev options {@code --boss} with {@code --walk}: the scripted fight for measurements (F3-053). The player runs
+     * round the middle of the boss room without shooting, and the Warden gets the one hit that starts its phase.
+     */
+    private void circle(float dt) {
+        if (!warden.alive() || playSeconds < CIRCLE_AFTER) {
+            return;
+        }
+        if (bossAtStart > 1 && warden.phase() < bossAtStart) {
+            health.damage(warden.entity(), 2, player, 0f, 0f, 0f);
+        }
+        circleAngle += dt * CIRCLE_SPEED;
+        warden.middle(goal).add(MathUtils.sin(circleAngle) * CIRCLE_RADIUS, 0f,
+                MathUtils.cos(circleAngle) * CIRCLE_RADIUS);
+        Intent in = world().get(player, Intent.class);
+        in.moveX = goal.x - at.x;
+        in.moveZ = goal.z - at.z;
     }
 
     private void toggleMap() {

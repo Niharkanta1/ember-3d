@@ -37,6 +37,9 @@
     {"id": "prefab.shooter", "path": "prefabs/shooter.json", "type": "json", "group": "global"},
     {"id": "prefab.warden", "path": "prefabs/warden.json", "type": "json", "group": "global"},
     {"id": "prefab.spreader", "path": "prefabs/spreader.json", "type": "json", "group": "global"},
+    {"id": "prefab.brute", "path": "prefabs/brute.json", "type": "json", "group": "global"},
+    {"id": "prefab.gunner", "path": "prefabs/gunner.json", "type": "json", "group": "global"},
+    {"id": "prefab.spinner", "path": "prefabs/spinner.json", "type": "json", "group": "global"},
     {"id": "prefab.bolt.player", "path": "prefabs/bolt-player.json", "type": "json", "group": "global"},
     {"id": "prefab.bolt.enemy", "path": "prefabs/bolt-enemy.json", "type": "json", "group": "global"},
     {"id": "prefab.barrel", "path": "prefabs/barrel.json", "type": "json", "group": "global"},
@@ -80,6 +83,7 @@
     {"id": "world.rules", "path": "world/rules.json", "type": "json", "group": "global"},
     {"id": "world.items", "path": "world/items.json", "type": "json", "group": "global"},
     {"id": "world.loot", "path": "world/loot.json", "type": "json", "group": "global"},
+    {"id": "world.enemies", "path": "world/enemies.json", "type": "json", "group": "global"},
     {"id": "world.weapons", "path": "world/weapons.json", "type": "json", "group": "global"},
     {"id": "world.upgrades", "path": "world/upgrades.json", "type": "json", "group": "global"},
     {"id": "input.world", "path": "input.json", "type": "json", "group": "global"}

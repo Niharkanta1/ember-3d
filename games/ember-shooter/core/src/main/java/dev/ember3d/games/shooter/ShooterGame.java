@@ -29,7 +29,10 @@ public final class ShooterGame {
         public boolean resume;
         /** Open the full map when the world starts (screenshots). */
         public boolean map;
-        /** Start in the boss room with the Warden just above this phase, 1 to 3 (F3-049); 0 for off. */
+        /**
+         * Start in the boss room with the Warden one hit before this phase, 1 to 3 (F3-049); 0 for off. With
+         * {@link #walk} above 0 the fight is scripted for measuring: the phase starts and the player runs in a circle.
+         */
         public int boss;
         /** The slot the options above use, 1 to {@link ShooterGame#SLOTS}. */
         public int slot = 1;

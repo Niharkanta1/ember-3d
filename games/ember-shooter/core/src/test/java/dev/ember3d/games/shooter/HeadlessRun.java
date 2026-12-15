@@ -23,6 +23,8 @@ import dev.ember3d.event.internal.DefaultEventBus;
 import dev.ember3d.collision.Collision;
 import dev.ember3d.collision.CollisionSystem;
 import dev.ember3d.kit.ai.BrainSystem;
+import dev.ember3d.kit.ai.PerceptionSystem;
+import dev.ember3d.kit.ai.SwarmSystem;
 import dev.ember3d.kit.character.CharacterSystem;
 import dev.ember3d.kit.combat.ProjectileSystem;
 import dev.ember3d.kit.combat.WeaponSystem;
@@ -45,6 +47,7 @@ import dev.ember3d.kit.stats.Stats;
 import dev.ember3d.kit.stats.StatsSystem;
 import dev.ember3d.save.SaveData;
 import dev.ember3d.save.WorldFlags;
+import dev.ember3d.navgrid.NavGrid;
 import dev.ember3d.scene3d.LevelLoader;
 import dev.ember3d.scene3d.RoomModules;
 import java.lang.reflect.Proxy;
@@ -135,6 +138,7 @@ final class HeadlessRun {
                 StreamSettings.defaults(ShooterGame.CELL));
         EnemyStates states = new EnemyStates(health);
         states.register(brains);
+        EnemyMix.parse(assets.get("world.enemies", JsonValue.class), "world.enemies").listen(world, events);
         warden = new Warden(world, events, prefabs, health, states, ShooterGame.CELL);
         warden.register(brains);
         rooms = new Rooms(world, events, streamer, state, prefabs, RoomsSettings.defaults("prefab.key"));
@@ -169,13 +173,24 @@ final class HeadlessRun {
 
     /** Adds brains, movement and weapons, which the streaming tests do without (F3-049). Enemies sense nothing. */
     void addCombat() {
-        Collision collision = new Collision(world, events);
+        addCombat(new Collision(world, events));
+    }
+
+    private void addCombat(Collision collision) {
         projectiles = new ProjectileSystem(world, time, prefabs, events, collision, health, null);
         world.addSystem(brains);
         world.addSystem(new CharacterSystem(world, events, collision));
         world.addSystem(new WeaponSystem(world, projectiles));
         world.addSystem(projectiles);
         world.addSystem(new CollisionSystem(world, collision));
+    }
+
+    /** {@link #addCombat} with enemies that see and hunt the player, as in the run's scene (F3-053). */
+    void addThinkingCombat() {
+        Collision collision = new Collision(world, events);
+        world.addSystem(new PerceptionSystem(world, collision));
+        world.addSystem(new SwarmSystem(world, collision, new NavGrid(1, 1, RunScene.NAV_CELL, 0f, 0f)));
+        addCombat(collision);
     }
 
     /** One frame: streaming around the player, rooms, the systems; the dead other than the player destroyed. */

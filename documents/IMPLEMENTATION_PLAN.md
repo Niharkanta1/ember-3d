@@ -206,7 +206,7 @@ in the kits (`kit.stats`, `kit.inventory`, `kit.interaction`, ARCHITECTURE.md). 
 | I3-570 Run structure | F3-050 | Done | I3-550, I3-560 |
 | I3-580 Menus, settings and sound mix | F3-051 | Done | I3-510 |
 | I3-590 Phone budgets | F3-052 | Done | I3-570 |
-| I3-600 The vertical slice | F3-053 | Outline | all above |
+| I3-600 The vertical slice | F3-053 | Done (a full run by hand is the developer's) | all above |
 | G3-4 Guide chapter 04 | — | Not started | I3-600 |
 
 - **I3-500 Slice scope** (GD3-001): settle the proposals GD3-001 left open — the run (start, death, the end of a

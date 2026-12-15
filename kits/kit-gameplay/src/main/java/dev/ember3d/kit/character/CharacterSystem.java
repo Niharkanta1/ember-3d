@@ -47,7 +47,7 @@ public final class CharacterSystem extends EntitySystem {
         }
         CharacterMotor m = world().get(d.target(), CharacterMotor.class);
         if (m != null && m.takesKnockback) {
-            m.knockback(d.knockbackX(), d.knockbackZ());
+            m.knockback(d.knockbackX() * m.knockbackScale, d.knockbackZ() * m.knockbackScale);
         }
     }
 

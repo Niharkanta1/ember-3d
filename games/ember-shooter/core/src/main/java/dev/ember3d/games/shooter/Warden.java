@@ -86,6 +86,7 @@ final class Warden {
     private final IntArray chasers = new IntArray();
     private final Vector3 entrance = new Vector3();
     private final Vector3 stand = new Vector3();
+    private final Vector3 middle = new Vector3();
     private final Vector3[] cover = new Vector3[COVER.length];
     private final Vector3 at = new Vector3();
     private final Vector3 goal = new Vector3();
@@ -221,6 +222,11 @@ final class Warden {
         return h.current < 0 ? 1f : (float) h.current / h.max;
     }
 
+    /** The middle of its room. */
+    Vector3 middle(Vector3 out) {
+        return out.set(middle);
+    }
+
     int phase() {
         return phase;
     }
@@ -310,6 +316,7 @@ final class Warden {
         RoomGrid.placement(l.worldCellX(r), l.worldCellZ(r), r.turns(), cell, placement);
         entrance.set(ENTRANCE[0], 0f, ENTRANCE[1]).mul(placement);
         stand.set(STAND[0], 0f, STAND[1]).mul(placement);
+        middle.set(COVER[0][0], 0f, COVER[0][1]).mul(placement);
         for (int i = 0; i < cover.length; i++) {
             cover[i] = new Vector3(COVER[i][0], 0f, COVER[i][1]).mul(placement);
         }
@@ -449,7 +456,7 @@ final class Warden {
             }
         }
         walk(in, dt, world.get(e, CharacterMotor.class).speed);
-        states.touch(e, player, world, dt);
+        states.touch(e, player, EnemyStates.CONTACT_DAMAGE, world, dt);
     }
 
     private static void turnAim(Intent in, float degrees) {

@@ -64,7 +64,7 @@ An unknown sound ID does nothing. A call after the worker has stopped is dropped
 This task is the budget. Below 100% the world always goes through the scene target, which costs one copy a frame.
 
 ## Worked example
-In the Warden's third phase on the phone: at 100% the average frame is 22.6 ms; Settings, Graphics, Resolution to 75%
+In the Warden's fight on the phone: at 100% the average frame is 22.6 ms; Settings, Graphics, Resolution to 75%
 and it is 16.7 ms.
 
 ## Acceptance criteria
@@ -90,16 +90,21 @@ frame over 33 ms.
 
 | What | Before | After |
 |---|---|---|
-| The Warden, phases 1 to 3, average | 24.1–25.1 ms (37–41 FPS) | 16.65–16.68 ms (60 FPS) |
-| The Warden, worst | 102–142 ms | 22–30 ms |
+| The Warden, phase 1, player standing still, average | 24.1–25.1 ms (37–41 FPS) | 16.65–16.68 ms (60 FPS) |
+| The same, worst | 102–142 ms | 22–30 ms |
+| The Warden, phases 1, 2 and 3, player moving, average | not measured | 16.66–16.69 ms (60 FPS) |
+| The same, worst | not measured | 24–31 ms |
 | Walk, average | 16.7–17.5 ms (57–60 FPS) | 16.64–16.70 ms (60 FPS) |
 | Walk, worst | 45–66 ms | 23–34 ms |
 
 - "Before" for the fight has none of the fixes. "Before" for the walk already had the sound effects on the worker and
   75% resolution, but not the music. There is no walk measured with none of the fixes.
-- "After" is 24 windows over one walk of two minutes, the first (loading, 1.3 s) left out, and 2 windows for each
-  phase.
-- **Resolution alone**, phase 3, all sound fixes but the music in: 100% 22.6 ms, 75% 16.7 ms.
+- **Corrected in I3-600 (2026-12-15).** The first version of this table said "phases 1 to 3" for the first two rows.
+  That was wrong: the `boss` option starts one hit *before* a phase, and nobody shot, so all of those runs were phase 1
+  with the Warden standing on a still player, who absorbed every bolt. The "player moving" rows were measured
+  afterwards with the scripted fight (F3-053), 3 windows a phase, with the camera at its normal distance.
+- "After" for the walk is 24 windows over one walk of two minutes, the first (loading, 1.3 s) left out.
+- **Resolution alone**, the still player's fight, all sound fixes but the music in: 100% 22.6 ms, 75% 16.7 ms.
 
 **What caused the slow frames** (from sampling the GL thread's stack while a frame was late)
 - **Sound effects:** `SoundPool.play` blocks for about 10 ms, and a ring of bolts landing together played a dozen.

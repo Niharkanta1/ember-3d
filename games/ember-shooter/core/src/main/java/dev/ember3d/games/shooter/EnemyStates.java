@@ -21,12 +21,15 @@ import dev.ember3d.kit.common.Intent;
  *   <li>{@code shoot}: swarms to its stop distance, aims and fires while it sees the player;</li>
  *   <li>{@code spread}: stands and fires its weapon's ring while aware.</li>
  * </ul>
- * Contact damage is a distance check rather than a {@code Hitbox}: movers are pushed apart, so their colliders touch
+ * The variants (F3-053) use the same states; the Brute's, {@code charge}, only hits harder.
+ *
+ * <p>Contact damage is a distance check rather than a {@code Hitbox}: movers are pushed apart, so their colliders touch
  * but rarely overlap. Enemies spawn {@link #alert alerted}: every gate has a pillar between it and the centre.
  */
 final class EnemyStates {
 
     static final int CONTACT_DAMAGE = 1;
+    static final int BRUTE_DAMAGE = 2;
     static final float CONTACT_SECONDS = 0.8f;
     static final float CONTACT_GAP = 0.15f;
     static final float CONTACT_KNOCKBACK = 1.2f;
@@ -40,29 +43,14 @@ final class EnemyStates {
         this.health = health;
     }
 
-    /** Registers the six states (three idles, three attacks) with the brains. */
+    /** Registers the states (an idle and an attack for each kind) with the brains. */
     void register(BrainSystem brains) {
         brains.state("idle chaser", (e, w, dt) -> aware(e, w) ? "chase" : null);
+        brains.state("idle brute", (e, w, dt) -> aware(e, w) ? "charge" : null);
         brains.state("idle shooter", (e, w, dt) -> aware(e, w) ? "shoot" : null);
         brains.state("idle spreader", (e, w, dt) -> aware(e, w) ? "spread" : null);
-        brains.state("chase", new AiState() {
-            @Override
-            public void enter(int e, World w) {
-                w.get(e, Swarm.class).active = true;
-            }
-
-            @Override
-            public String update(int e, World w, float dt) {
-                contact(e, w, dt);
-                return aware(e, w) ? null : "idle chaser";
-            }
-
-            @Override
-            public void exit(int e, World w) {
-                w.get(e, Swarm.class).active = false;
-                cooldown.remove(e, 0f);
-            }
-        });
+        brains.state("chase", melee(CONTACT_DAMAGE, "idle chaser"));
+        brains.state("charge", melee(BRUTE_DAMAGE, "idle brute"));
         brains.state("shoot", new AiState() {
             @Override
             public void enter(int e, World w) {
@@ -98,6 +86,29 @@ final class EnemyStates {
         });
     }
 
+    /** Swarms to the player and hits it on contact, until it loses it. */
+    private AiState melee(int damage, String idle) {
+        return new AiState() {
+            @Override
+            public void enter(int e, World w) {
+                w.get(e, Swarm.class).active = true;
+            }
+
+            @Override
+            public String update(int e, World w, float dt) {
+                Senses s = w.get(e, Senses.class);
+                touch(e, s.seeing ? s.target : World.NONE, damage, w, dt);
+                return s.aware ? null : idle;
+            }
+
+            @Override
+            public void exit(int e, World w) {
+                w.get(e, Swarm.class).active = false;
+                cooldown.remove(e, 0f);
+            }
+        };
+    }
+
     private static boolean aware(int e, World w) {
         return w.get(e, Senses.class).aware;
     }
@@ -113,14 +124,8 @@ final class EnemyStates {
         in.aimZ = to.z - from.z;
     }
 
-    /** A chaser touching its target hurts it, once every {@link #CONTACT_SECONDS}. */
-    private void contact(int e, World w, float dt) {
-        Senses s = w.get(e, Senses.class);
-        touch(e, s.seeing ? s.target : World.NONE, w, dt);
-    }
-
     /** Counts down {@code e}'s contact cooldown and, when it is over, hurts {@code target} if they touch. */
-    void touch(int e, int target, World w, float dt) {
+    void touch(int e, int target, int damage, World w, float dt) {
         float left = cooldown.get(e, 0f) - dt;
         cooldown.put(e, Math.max(0f, left));
         if (left > 0f || target == World.NONE || !w.isAlive(target)) {
@@ -136,7 +141,7 @@ final class EnemyStates {
         }
         float kx = d > 1e-4f ? dx / d * CONTACT_KNOCKBACK : 0f;
         float kz = d > 1e-4f ? dz / d * CONTACT_KNOCKBACK : 0f;
-        if (health.damage(target, CONTACT_DAMAGE, e, kx, 0f, kz)) {
+        if (health.damage(target, damage, e, kx, 0f, kz)) {
             cooldown.put(e, CONTACT_SECONDS);
         }
     }

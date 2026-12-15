@@ -1,0 +1,31 @@
+{
+ "depths": [
+  {
+   "from": 1,
+   "enemies": {
+    "prefab.chaser": 6,
+    "prefab.shooter": 2,
+    "prefab.spreader": 1
+   }
+  },
+  {
+   "from": 2,
+   "enemies": {
+    "prefab.chaser": 4,
+    "prefab.shooter": 3,
+    "prefab.spreader": 2
+   }
+  },
+  {
+   "from": 3,
+   "enemies": {
+    "prefab.chaser": 3,
+    "prefab.shooter": 2,
+    "prefab.spreader": 1,
+    "prefab.brute": 2,
+    "prefab.gunner": 2,
+    "prefab.spinner": 1
+   }
+  }
+ ]
+}

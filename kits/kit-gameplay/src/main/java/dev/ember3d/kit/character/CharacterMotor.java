@@ -32,6 +32,8 @@ public final class CharacterMotor {
     public float knockbackSeconds = 0.15f;
     /** Whether {@code Damaged} events push this entity by their knockback (metres). */
     public boolean takesKnockback = true;
+    /** The share of that knockback taken, for heavy characters (F3-053); {@link #knockback} is not scaled. */
+    public float knockbackScale = 1f;
 
     // ---- control, read every fixed step ----
     /** The wanted direction times the fraction of {@link #speed}, x and z; longer than 1 is shortened to 1. */

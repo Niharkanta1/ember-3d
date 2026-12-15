@@ -146,4 +146,17 @@ class CharacterSystemTest extends CharacterTestBase {
         frames(20);
         assertThat(transform(e).position.x).isCloseTo(1f, within(EPS));
     }
+
+    /** F3-053: heavy characters take a share of the knockback. */
+    @Test
+    void theKnockbackScaleScalesDamageOnly() {
+        int e = character(0f, 0f);
+        motor(e).knockbackScale = 0.3f;
+        health.damage(e, 1, World.NONE, 2f, 0f, 0f);
+        frames(20);
+        assertThat(transform(e).position.x).isCloseTo(0.6f, within(EPS));
+        motor(e).knockback(1f, 0f);
+        frames(20);
+        assertThat(transform(e).position.x).isCloseTo(1.6f, within(EPS));
+    }
 }

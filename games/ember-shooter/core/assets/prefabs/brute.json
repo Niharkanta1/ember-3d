@@ -1,0 +1,21 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.84, 0.84, 0.84] },
+  "Model": { "asset": "model.dummy" },
+  "Outline": { "color": "#ff5ad2ff", "width": 2.5 },
+  "Animator": { "clip": "Idle" },
+  "Collider": { "radius": 0.53 },
+  "Mover": {},
+  "Team": { "id": 2 },
+  "Health": { "max": 4, "invulnerableSeconds": 0 },
+  "Hurtbox": {},
+  "HitFlash": {},
+  "Senses": { "range": 30, "memorySeconds": 30 },
+  "Brain": { "state": "idle brute" },
+  "Intent": {},
+  "LootDrop": { "table": "variant" },
+  "CharacterMotor": { "speed": 3.15, "acceleration": 30, "knockbackScale": 0.3 },
+  "Swarm": { "directDistance": 40, "stopDistance": 0.3 }
+ }
+}
