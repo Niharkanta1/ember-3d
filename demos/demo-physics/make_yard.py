@@ -1,9 +1,11 @@
 """demo-physics (F3-062): writes the yard, a level whose bodies come from its meshes, and the table, a model of five
-parts for the shape HULLS.
+parts for the shape HULLS. For F3-063 also a wheel with paddles, which the works map turns.
 
 yard.glb       uneven ground of 10 000 triangles (body = mesh), walls (box), a ramp (hull), a hidden gate zone
 table.gltf     a top and four legs, each a node of its own
+wheel.gltf     four paddles around the Z axis, each a node of its own
 bodies.gltf    ember-physics' LevelBodiesTest level: each word on a turned, unevenly scaled block, and a small ground
+joints.gltf    its JointLevelTest level: a door with an empty as its hinge, and a ferry on a path
 
 Usage: python make_yard.py demo <models folder>
        python make_yard.py test <folder>
@@ -197,12 +199,40 @@ def bodies():
     return f
 
 
+def wheel():
+    f = File()
+    wood = f.material("wheel", [0.45, 0.3, 0.2])
+    paddle = f.mesh(box(0.1, -0.06, -0.6, 1.7, 0.06, 0.6), wood)
+    for i in range(4):
+        a = math.radians(i * 90) / 2
+        f.node("paddle-%d" % (i + 1), paddle, (0, 0, 0), [0, 0, math.sin(a), math.cos(a)])
+    f.node("hub", f.mesh(box(-0.18, -0.18, -0.65, 0.18, 0.18, 0.65), wood))
+    return f
+
+
+def joints():
+    f = File()
+    grey = f.material("grey", [0.6, 0.6, 0.6])
+    f.node("post", f.mesh(box(-0.1, 0, -0.1, 0.1, 2, 0.1), grey), (-0.6, 0, 0), body="box")
+    f.node("door", f.mesh(box(-0.5, 0, -0.05, 0.5, 2, 0.05), grey), (0, 0, 0), body="box",
+           RigidBody__type="DYNAMIC", RigidBody__mass=40, RigidBody__gravityScale=0)
+    f.node("door.hinge", None, (-0.5, 1, 0), Joint__type="HINGE", Joint__body="door", Joint__to="post",
+           Joint__min=-100, Joint__max=100)
+    f.node("ferry", f.mesh(box(-1, -0.1, -1, 1, 0.1, 1), grey), (4, 0, 0), body="box", RigidBody__type="KINEMATIC",
+           PathMover__path="way", PathMover__mode="ONCE")
+    f.node("way-2", None, (4, 2, 4), PathPoint__path="way", PathPoint__order=2)
+    f.node("way-1", None, (4, 0, 4), PathPoint__path="way", PathPoint__order=1)
+    return f
+
+
 if __name__ == "__main__":
     out = Path(sys.argv[2])
     out.mkdir(parents=True, exist_ok=True)
     if sys.argv[1] == "demo":
         yard().write(out / "yard.glb")
         table().write(out / "table.gltf")
+        wheel().write(out / "wheel.gltf")
     else:
         bodies().write(out / "bodies.gltf")
+        joints().write(out / "joints.gltf")
         table().write(out / "table.gltf")

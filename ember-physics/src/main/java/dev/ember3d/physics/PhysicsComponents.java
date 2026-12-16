@@ -6,7 +6,8 @@ import dev.ember3d.data.ComponentSetup;
 
 /**
  * Registers the physics components for prefabs and levels; a game's own setup calls it (F3-060). With them come the
- * property {@code body} of level nodes and map objects and the drawing of the shapes in the dev tools (F3-062).
+ * property {@code body} of level nodes and map objects, and the drawing of shapes (F3-062), joints and ways (F3-063) in
+ * the dev tools.
  */
 @PublicApi
 public final class PhysicsComponents implements ComponentSetup {
@@ -14,7 +15,13 @@ public final class PhysicsComponents implements ComponentSetup {
     @Override
     public void register(ComponentRegistry registry) {
         registry.register(RigidBody.class, RigidBody::new);
+        registry.register(Joint.class, Joint::new);
+        registry.register(PathMover.class, PathMover::new);
+        registry.register(PathPoint.class, PathPoint::new);
         registry.registerLevelWord(new BodyWord());
         registry.registerDrawing(RigidBody.class, new BodyDrawing());
+        registry.registerDrawing(Joint.class, new JointDrawing());
+        registry.registerDrawing(PathMover.class, new PathMoverDrawing());
+        registry.registerDrawing(PathPoint.class, new PathPointDrawing());
     }
 }

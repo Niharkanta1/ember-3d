@@ -19,7 +19,7 @@ import java.util.Locale;
  * gate with a hidden zone from glTF, and a map over it with crates, barrels and tables that have room under them.
  * There is no code for any of them. Open {@code map.yard} in the editor (F2) to move things, and play it there (F5).
  */
-final class YardScene extends ThrowScene {
+class YardScene extends ThrowScene {
 
     private static final String GROUND = "level.yard";
     private static final String[] PREFABS = {"prefab.crate", "prefab.ball", "prefab.barrel"};
@@ -27,7 +27,7 @@ final class YardScene extends ThrowScene {
 
     private final String map;
     private final CastHit hit = new CastHit();
-    private Level level;
+    Level level;
     private float loading;
     private float bodies;
 
@@ -42,7 +42,7 @@ final class YardScene extends ThrowScene {
     }
 
     @Override
-    void restart() {
+    final void restart() {
         if (level != null) {
             level.unload();
         }
@@ -67,12 +67,12 @@ final class YardScene extends ThrowScene {
 
     @Override
     Scene other() {
-        return new HeapScene();
+        return new WorksScene(PhysicsDemo.WORKS);
     }
 
     @Override
     String otherName() {
-        return "Heap";
+        return "Works";
     }
 
     /** What loading costs: the yard with 200 props, rooms of 40 bodies in a running game, and a large mesh. */

@@ -121,7 +121,7 @@ class LifecycleTest {
         try (Models models = new Models()) {
             DebugOverlay debug = new DebugOverlay(true, true);
             long[] memory = new long[9];
-            for (int i = 1; i <= 600; i++) {
+            for (int i = 1; i <= 1400; i++) {   // Java itself still grows in the first 600
                 try (Scene scene = models.scene()) {
                     models.loader().load(scene.world, "level.bodies");
                     RigidBody table = new RigidBody();
@@ -136,14 +136,49 @@ class LifecycleTest {
                     debug.toggle();
                     debug.toggle();
                 }
-                if (i >= 200 && i % 50 == 0) {
-                    memory[i / 50 - 4] = outsideTheJavaHeap();
+                if (i >= 600 && i % 100 == 0) {
+                    memory[i / 100 - 6] = outsideTheJavaHeap();
                 }
             }
             float grown = median(memory);
-            System.out.println("grown by 400 levels: " + grown + " MB");
-            assertThat(grown).as("MB grown by 400 levels").isLessThan(5f);
+            System.out.println("grown by 800 levels: " + grown + " MB");
+            assertThat(grown).as("MB grown by 800 levels").isLessThan(5f);
         }
+    }
+
+    @Test
+    void jointsAndMoversDoNotGrowTheProcess() {
+        long[] memory = new long[9];
+        for (int i = 1; i <= 1200; i++) {
+            try (Scene scene = new Scene()) {
+                int post = scene.add(Scene.box(RigidBody.Type.KINEMATIC, 0.1f, 1f, 0.1f), 0f, 0f, 0f);
+                scene.world.add(post, new PathMover()).by.x = 2f;
+                int[] held = new int[40];
+                for (int k = 0; k < held.length; k++) {
+                    held[k] = scene.add(Scene.crate(), k, 0f, k % 3);
+                    Joint joint = scene.world.add(held[k], new Joint());
+                    joint.type = Joint.Type.values()[k % 4];
+                    joint.other = k % 3 == 0 ? null : scene.world.ref(k % 3 == 1 ? post : held[k - 1]);
+                    joint.max = 1f;
+                    joint.spring = k % 5;
+                }
+                scene.steps(3);
+                for (int k = 0; k < held.length; k += 2) {
+                    if (k % 4 == 0) {
+                        scene.physics.refresh(held[k]);
+                    } else {
+                        scene.world.destroy(held[k]);
+                    }
+                }
+                scene.steps(2);
+            }
+            if (i >= 400 && i % 100 == 0) {
+                memory[i / 100 - 4] = outsideTheJavaHeap();
+            }
+        }
+        float grown = median(memory);
+        System.out.println("grown by 800 scenes with joints: " + grown + " MB");
+        assertThat(grown).as("MB grown by 800 scenes with 48 000 joints").isLessThan(5f);
     }
 
     /** The middle one of the eight stretches between the numbers, for all eight, in MB. */

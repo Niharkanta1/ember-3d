@@ -20,7 +20,7 @@ class PhysicsDemoTest {
         config.validate();
         ComponentRegistry registry = new ComponentRegistry();
         config.components.register(registry);
-        assertThat(registry.names()).contains("RigidBody");
+        assertThat(registry.names()).contains("RigidBody", "Joint", "PathMover", "PathPoint");
         assertThat(registry.levelWords()).contains("body");
         assertThat(config.firstScene.get()).isInstanceOf(HeapScene.class);
     }

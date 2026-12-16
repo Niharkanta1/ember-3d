@@ -18,5 +18,11 @@ class PhysicsDataTest {
                 "type", "shape", "halfExtents", "radius", "height", "model", "node", "vertices", "offset", "density",
                 "mass", "friction", "bounce", "linearDamping", "angularDamping", "gravityScale", "lockRotation", "fast",
                 "startVelocity", "startSpin", "layer", "mask", "trigger", "hitSpeed");
+        assertThat(registry.fields("Joint")).extracting(FieldInfo::name).containsExactlyInAnyOrder("type", "body", "to",
+                "other", "anchor", "toAnchor", "axis", "min", "max", "friction", "spring", "damping", "collide");
+        assertThat(registry.fields("PathMover")).extracting(FieldInfo::name).containsExactlyInAnyOrder("mode", "by",
+                "path", "turn", "speed", "acceleration", "wait", "spin", "running", "onCall", "time");
+        assertThat(registry.fields("PathPoint")).extracting(FieldInfo::name).containsExactlyInAnyOrder("path", "order",
+                "wait");
     }
 }

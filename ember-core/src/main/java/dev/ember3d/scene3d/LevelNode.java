@@ -17,6 +17,8 @@ public final class LevelNode {
     public String node;
     /** The node's custom properties as a JSON object, {@code "{}"} when it has none. */
     public String properties = "{}";
+    /** For {@link Level#of}; null for a marker made by a game, and after the level was unloaded. */
+    Level owner;
 
     /** An empty marker; for the component registry. */
     public LevelNode() {

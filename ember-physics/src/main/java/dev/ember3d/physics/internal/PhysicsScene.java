@@ -54,6 +54,10 @@ public final class PhysicsScene {
         public final int index;
         /** Kilograms; 0 unless dynamic. */
         public final float mass;
+        /** The joints that hold it; null without. */
+        List<SceneJoints.Made> joints;
+        /** Its number in the table of pairs that pass through each other; -1 without joints. */
+        int group = -1;
 
         Body(BodyID id, boolean moves, float mass) {
             this.id = id;
@@ -92,6 +96,8 @@ public final class PhysicsScene {
     public String error;
     /** Rays, casts and overlaps. */
     public final SceneQueries queries;
+    /** What holds bodies to each other (F3-063). */
+    public final SceneJoints joints;
 
     private final List<IDLBase> owned = new ArrayList<>();
     private final Shapes shapes;
@@ -149,6 +155,7 @@ public final class PhysicsScene {
         active = own(new BodyIDVector());
         hits = new HitListener(maxBodies);
         queries = new SceneQueries(system, bodies, layers, versus, searchBroad);
+        joints = new SceneJoints(system, bodies);
     }
 
     private static void coarse(ObjectLayerPairFilterTable pairs, boolean on) {
@@ -263,8 +270,9 @@ public final class PhysicsScene {
         zone.place.dispose();
     }
 
-    /** Removes a body and wakes the ones that touched it. */
+    /** Removes a body with its joints and wakes the ones that touched it or were held by it. */
     public void remove(Body body) {
+        joints.removeAll(body, true);
         report(body, 0f);
         wakeAround(body);
         bodies.RemoveBody(body.id);
@@ -397,6 +405,7 @@ public final class PhysicsScene {
     }
 
     public void step(float delta, int parts) {
+        joints.springs(delta);
         hits.begin();
         system.Update(delta, parts, temp, jobs);
         hits.end();
@@ -442,6 +451,7 @@ public final class PhysicsScene {
     public void close() {
         system.SetContactListener(ContactListener.NULL);
         queries.close();
+        joints.close();
         system.dispose();
         shapes.close();
         for (int i = owned.size() - 1; i >= 0; i--) {
@@ -452,6 +462,7 @@ public final class PhysicsScene {
 
     /** Frees a body of a scene that is about to close, without waking others. */
     public void forget(Body body) {
+        joints.removeAll(body, false);
         bodies.RemoveBody(body.id);
         bodies.DestroyBody(body.id);
         body.id.dispose();

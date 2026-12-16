@@ -1,6 +1,6 @@
 # F3-063 — Joints and moving platforms
 
-- Status: Approved by the developer 2026-12-16
+- Status: Implemented (2026-12-16), approved the same day; the phone run is open
 - Phase: 5
 - Module / package: `ember-physics`, `ember-core` (`ember.scene3d`), `demos/demo-physics`
 - Depends on: F3-060, F3-061, F3-062 (physics), F3-021 and F3-057 (levels and maps)
@@ -13,8 +13,8 @@ ask how far a door is open, stop a lift and hear when it arrives.
 ## Scope
 - **`Joint`,** a component that holds a body to another one or to the world: `FIXED`, `HINGE`, `SLIDER` and `DISTANCE`,
   with limits, friction and a spring that brings it back.
-- **`PathMover`,** a component that moves a kinematic body: there and back, or along a path of points, with waits, smooth
-  starts and stops, and steady turning.
+- **`PathMover`,** a component that moves a kinematic body: there and back, or along a path of points, with waits,
+  smooth starts and stops, and steady turning.
 - **`PathPoint`,** a component that makes a level node or map object a point of a path.
 - **Names inside one level:** `Level.of` finds the level an entity came from, so a door in a room that was placed ten
   times finds its own frame.
@@ -91,7 +91,7 @@ starts with.
     public final Vector3 axis = new Vector3(0, 1, 0);
     public float min;
     public float max;
-    /** HINGE: newton metres, SLIDER: newtons, that resist moving; a heavy door needs about 10. */
+    /** HINGE: newton metres, SLIDER: newtons, that resist moving; 40 slow a heavy door down. */
     public float friction;
     /** HINGE and SLIDER: how quickly it returns to the start, in swings per second; 0: it does not. */
     public float spring;
@@ -244,7 +244,8 @@ thrown at everything. The lift is on call: the button "Lift" sends it. F2 opens 
 6. `refresh`, removing the component, destroying either body and `Level.unload` leave nothing behind. Limits stay where
    they were after `refresh`.
 7. A crate stays on a lift (up and down) and on a ferry at 4 m/s with the default acceleration, slipping less than 5 cm.
-8. All modes, waits, `turn`, `spin`, `onCall` and `running` do what they say; `PathMoverArrived` comes once at each point.
+8. All modes, waits, `turn`, `spin`, `onCall` and `running` do what they say; `PathMoverArrived` comes once at each
+   point.
 9. A mover with a saved `time` goes on from the same place; after an hour it is where the timetable says, within 1 cm.
 10. Every problem under "Error handling" gives its message with the entity's name.
 11. The editor and the running game draw joints (anchor, axis, limits, line to the other body) and paths with their
@@ -253,8 +254,8 @@ thrown at everything. The lift is on call: the button "Lift" sends it. F2 opens 
 13. `gradlew build` passes, the Android API check included; tests of F3-060 to F3-062 pass untouched.
 
 ## Tests
-- `ember-physics`, headless with the real natives: `JointTest` (1, 2, 5, 6), `JointLevelTest` (3, 4), `PathMoverTest` (7, 8,
-  9), `JointMisuseTest` (10), `JointDrawingTest` (11); more in `LifecycleTest` (joints do not grow the process).
+- `ember-physics`, headless with the real natives: `JointTest` (1, 2, 5, 6), `JointLevelTest` (3, 4), `PathMoverTest`
+  (7, 8, 9), `JointMisuseTest` (10), `JointDrawingTest` (11); more in `LifecycleTest` (joints do not grow the process).
 - `ember-core`: `LevelTest` for `Level.of`, also after `unload` and with entity numbers used again.
 - By hand: 11 in the editor, 12.
 
@@ -270,3 +271,45 @@ thrown at everything. The lift is on call: the button "Lift" sends it. F2 opens 
 5. **Saved doors:** a game that saves an open door must load the level first and then place the door, as the zero is the
    pose in the level. The guide will say so.
 6. **The phone's times** are estimates from F3-060's ratio between desktop and phone, until "Measure" has run there.
+
+## Implementation notes (2026-12-16)
+The three proposals under "Risks/open questions" are approved with the spec. All criteria are met on the desktop except
+the limit in criterion 1 (below). **Open: the run on the phone (12),** as the phone was locked; the release build is
+installed on it. Screenshots: `F3-063-works.png` (the running demo after a blast, with its joints and ways drawn) and
+`F3-063-editor.png` (a door's hinge and its limits in the map editor).
+
+**Measured** ("Measure" in "Works", dev build on the desktop)
+
+| | Desktop | Phone, release | Budget on the phone |
+|---|---|---|---|
+| 100 doors swinging, a step | 0.14 ms | open | 2 ms |
+| Making 100 joints | 0.59 ms | open | 10 ms |
+| 100 movers, a step besides their bodies | 0.008 ms | open | 0.3 ms |
+
+- **No growth:** 800 scenes with 40 joints each, some made anew and some destroyed, left the process as large as it was
+  (`LifecycleTest`). Stepping doors and movers allocates nothing.
+- **Checked by running it** on the desktop: the blast opens the doors and they close; the lift by key E; the ferry with
+  its three points; the wheel; the map opened in the editor and played with F5.
+
+**Deviations**
+- **The component is called `PathMover`,** not `Mover` as in the approved text, and its event `PathMoverArrived`:
+  `ember.collision` has a component `Mover`, and data names components by their simple names.
+- **Criterion 1, limits under a blast:** the library notices a limit when it is passed. A door hit at about 1000 degrees
+  a second goes up to 8 degrees too far for at most 3 steps, then stands at its limit. A rope stretched by a fall of 2 m
+  is up to 12 cm longer for less than 5 steps. Ordinary hits stay within the 2 degrees and 5 cm.
+- **Friction:** the trial's figure in "How it works" was misleading, as most of the turning was lost before friction
+  worked. By the numbers, 40 Nm stop a door of 80 kg from 90 degrees a second within about 50 degrees; the Javadoc says
+  so. With a spring the library does not use friction.
+- `DISTANCE` whose two ends are at the same place and that has no `max` is refused, as it would have nothing to keep.
+- With `turn`, a way counts as at least the angle in radians times 1 m, so a gate can also turn in place.
+- A `KINEMATIC` zone (trigger) can have a `PathMover` too.
+- The test for `Level.of` is in `LevelLoaderTest`; there is no `LevelTest`.
+- `LifecycleTest` for levels (F3-062) began to count after 200 levels, while Java itself still grows, and failed in
+  some runs. It now counts from 600 to 1400. A run of 3000 levels did not grow, with and without this task's code.
+
+**Known limits**
+- A joint that ended because its other body went stays ended until its entity is refreshed or gets a new `Joint`.
+- The ways of movers are in the world's space; a parent that moves does not take them along.
+- Two crates on each other tip over on a ferry that starts with 5 m/s², as they would in life. The demo's ferry uses
+  2.5.
+- The hinge as an empty was tried with a glTF file written by a script, not with one from Blender.

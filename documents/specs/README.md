@@ -63,7 +63,7 @@
 | F3-060 | Physics base: rigid bodies on Jolt (`F3-060-PHYSICS-BASE.md`) | 5 | `ember-physics`, `ember-core` (`ember.ecs`), `demos/demo-physics` | Implemented (I3-700, 2026-12-16) |
 | F3-061 | Physics queries, triggers and contacts (`F3-061-PHYSICS-QUERIES-AND-EVENTS.md`) | 5 | `ember-physics`, `demos/demo-physics` | Implemented (I3-710, 2026-12-16) |
 | F3-062 | Physics in levels and maps (`F3-062-PHYSICS-IN-LEVELS.md`) | 5 | `ember-core` (`ember.scene3d`, `ember.data`, `ember.assets`), `ember-physics`, `ember-devtools`, `tools/blender-addon`, `demos/demo-physics` | Implemented (I3-720, 2026-12-16) |
-| F3-063 | Joints and moving platforms (`F3-063-JOINTS-AND-PLATFORMS.md`) | 5 | `ember-physics`, `ember-core` (`ember.scene3d`), `demos/demo-physics` | Approved 2026-12-16 |
+| F3-063 | Joints and moving platforms (`F3-063-JOINTS-AND-PLATFORMS.md`) | 5 | `ember-physics`, `ember-core` (`ember.scene3d`), `demos/demo-physics` | Implemented 2026-12-16; phone run open |
 | F3-064 | The capsule character: slopes, steps, platforms, pushing (`F3-064-CAPSULE-CHARACTER.md`) | 5 | `kit-gameplay` (`kit.character`), `ember-physics`, `kit-physics` (new) | Draft 2026-12-16, for review |
 | F3-065 | Platformer abilities: jumps, walls, ledges, one-way bodies (`F3-065-PLATFORMER-ABILITIES.md`) | 5 | `kit-gameplay` (`kit.character`), `kit-physics`, `ember-physics` | Draft 2026-12-16, for review |
 | F3-066 | Follow and side-view cameras (`F3-066-FOLLOW-AND-SIDE-CAMERAS.md`) | 5 | `ember-core` (`ember.camera`), `kit-physics` | Draft 2026-12-16, for review |

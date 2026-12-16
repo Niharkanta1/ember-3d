@@ -313,6 +313,28 @@ class LevelLoaderTest {
     }
 
     @Test
+    void anEntityKnowsTheLevelItIsFrom() {
+        Level a = loader.load(world, "level.test");
+        Level b = loader.load(world, "level.test");
+        int wall = a.find("wall");
+        int own = world.create();
+
+        assertThat(Level.of(world, wall)).isSameAs(a);
+        assertThat(Level.of(world, b.find("wall"))).isSameAs(b);
+        assertThat(Level.of(world, own)).isNull();
+        assertThat(Level.of(world, World.NONE)).isNull();
+        world.add(own, new LevelNode("level.test", "wall", "{}"));
+        assertThat(Level.of(world, own)).as("a marker made by a game").isNull();
+
+        a.unload();
+        assertThat(Level.of(world, wall)).isNull();
+        for (int i = 0; i < 20; i++) {   // the numbers of the destroyed entities are used again
+            assertThat(Level.of(world, world.create())).isNull();
+        }
+        assertThat(Level.of(world, b.find("wall"))).isSameAs(b);
+    }
+
+    @Test
     void aTurnedUnevenlyScaledPoseKeepsItsRotationAndScale() {
         // Blender's Add > Cube scaled (1.5, 0.25, 0.5) and turned 30 degrees, as glTF writes it (F3-037).
         Quaternion turn = new Quaternion(Vector3.Y, 30f);

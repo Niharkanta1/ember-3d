@@ -2,4 +2,4 @@
   "contexts": {
     "gameplay": {
       "actions": {
-        "throw": ["TAP"], "reset": ["R"], "blast": ["B"], "change": ["L"] } } } }
+        "throw": ["TAP"], "reset": ["R"], "blast": ["B"], "change": ["L"], "lift": ["E"] } } } }

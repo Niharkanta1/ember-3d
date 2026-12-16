@@ -30,7 +30,7 @@ import java.util.Locale;
 /**
  * What the demo's scenes share: a click or tap throws a small heavy ball; "Again" (R) starts over, "Blast" (B) pushes
  * things away from the middle, "Measure" times the scene's bodies without drawing, and a button (L) changes to the
- * other scene. The caption shows how many bodies are awake and what a physics step takes, how many are in the scene's
+ * next scene. The caption shows how many bodies are awake and what a physics step takes, how many are in the scene's
  * zone and how hard a thrown ball last hit something (F3-061).
  */
 abstract class ThrowScene extends Scene {
@@ -81,6 +81,16 @@ abstract class ThrowScene extends Scene {
     abstract Scene other();
 
     abstract String otherName();
+
+    /** Buttons that only this scene has. */
+    void addButtons(Table row) {
+        // None.
+    }
+
+    /** Once a frame, for the scene's own keys. */
+    void control() {
+        // None.
+    }
 
     @Override
     protected final void enter(EngineContext context) {
@@ -193,13 +203,14 @@ abstract class ThrowScene extends Scene {
         panel.add(caption).pad(ui().dp(6f), ui().dp(12f), ui().dp(6f), ui().dp(12f));
         panel.setTouchable(Touchable.disabled);
         ui().root().bottom().add(panel).padBottom(ui().dp(12f));
+        addButtons(ui().root());
         ui().root().add(button(otherName(), this::change)).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
         ui().root().add(button("Again", this::again)).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
         ui().root().add(button("Blast", this::blast)).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
         ui().root().add(button("Measure", this::runMeasure)).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
     }
 
-    private TextButton button(String text, Runnable action) {
+    final TextButton button(String text, Runnable action) {
         TextButton button = new TextButton(text, ui().skin());
         button.addListener(new ChangeListener() {
             @Override
@@ -263,6 +274,7 @@ abstract class ThrowScene extends Scene {
         if (context().input().justPressed("blast")) {
             blast();
         }
+        control();
         if (context().input().justPressed("change")) {
             change();
             return;

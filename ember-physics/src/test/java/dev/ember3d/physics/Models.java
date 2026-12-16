@@ -22,6 +22,7 @@ final class Models implements AutoCloseable {
     private static final String MANIFEST = """
             { "version": 1, "assets": [
               { "id": "level.bodies", "path": "bodies.gltf", "type": "model", "group": "all" },
+              { "id": "level.joints", "path": "joints.gltf", "type": "model", "group": "all" },
               { "id": "model.table", "path": "table.gltf", "type": "model", "group": "all" }
             ] }
             """;

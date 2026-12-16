@@ -29,6 +29,18 @@ public final class Level {
         this.markers = markers;
         this.byNode = byNode;
         this.problems = List.copyOf(problems);
+        for (LevelNode marker : markers) {
+            marker.owner = this;
+        }
+    }
+
+    /**
+     * The level whose load made the entity (F3-063), or null: with {@link #find} an entity finds its neighbours by name
+     * also when the level was loaded several times. Null for entities made by code or by a prefab's spawn.
+     */
+    public static Level of(World world, int entity) {
+        LevelNode marker = world.isAlive(entity) ? world.get(entity, LevelNode.class) : null;
+        return marker == null ? null : marker.owner;
     }
 
     /** The manifest ID of the level: its model asset, or its map (F3-057). */
@@ -76,6 +88,9 @@ public final class Level {
             if (mine(i)) {
                 world.destroy(entities.get(i));
             }
+        }
+        for (LevelNode marker : markers) {
+            marker.owner = null;
         }
         entities.clear();
         byNode.clear();

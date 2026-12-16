@@ -42,6 +42,8 @@ import java.util.Objects;
  *       way. After {@code teleport} it is placed there without pushing.</li>
  *   <li>A <b>static</b> body is read once: call {@link #refresh} after moving it.</li>
  *   <li>A <b>trigger</b> ({@link RigidBody#trigger}) is a zone and no body: it reports what is in it.</li>
+ *   <li>A {@link Joint} holds a body to another one or to the world, and a {@link PathMover} moves a kinematic one
+ *       along its way (F3-063).</li>
  * </ul>
  *
  * <p><b>Rays, casts and overlaps</b> (F3-061) find the bodies whose layer is in {@code mask} (bit
@@ -49,8 +51,8 @@ import java.util.Objects;
  * sides, but have no inside. {@code ignore} is an entity to leave out, or {@code World.NONE}. Casts of shapes make
  * about 400 bytes of garbage each.
  *
- * <p><b>Events</b> are queued during the step and handled after it: {@code TriggerEntered}, {@code TriggerExited} and
- * {@link BodiesHit}. When the scene ends nothing is sent.
+ * <p><b>Events</b> are queued during the step and handled after it: {@code TriggerEntered}, {@code TriggerExited},
+ * {@link BodiesHit} and {@link PathMoverArrived}. When the scene ends nothing is sent.
  *
  * <p>Components added or removed and entities destroyed are noticed at the next step; the calls for an entity notice an
  * added component at once. Calls that push do nothing for static and kinematic bodies. Metres, kilograms, seconds,
@@ -121,6 +123,8 @@ public final class Physics implements Disposable {
     /** Null: nothing is reported. */
     private final EventBus events;
     private final Zones zones;
+    private final Joints joints;
+    private final Movers movers;
     private final Vector3 path = new Vector3();
     private final Quaternion turn = new Quaternion();
     private int search;
@@ -191,6 +195,8 @@ public final class Physics implements Disposable {
         entityByIndex = new int[maxBodies];
         shapes = new ShapeReader(assets);
         family = world.family(RigidBody.class, Transform.class);
+        joints = new Joints(world, this);
+        movers = new Movers(world, this, events);
         scene = new PhysicsScene(maxBodies, maxMovingBodies);
         scene.setGravity(config.gravity.x, config.gravity.y, config.gravity.z);
     }
@@ -506,6 +512,16 @@ public final class Physics implements Disposable {
         return scene.awake(entry(body, "isAwake").body);
     }
 
+    /**
+     * Where the entity's {@link Joint} is now. HINGE: degrees from the start, turning around the axis by the right hand
+     * rule; SLIDER: metres along the axis from the start; DISTANCE: metres between the two ends; FIXED: 0.
+     *
+     * @throws IllegalArgumentException if the entity has no joint, with the reason
+     */
+    public float getJointPosition(int joint) {
+        return joints.position(joint, scene());
+    }
+
     /** Wakes a sleeping body; a touch by a moving body does that too. */
     public void wake(int body) {
         scene.wake(entry(body, "wake").body);
@@ -513,11 +529,20 @@ public final class Physics implements Disposable {
 
     /**
      * Makes the body anew from its {@code RigidBody} and {@code Transform}: call it after changing the component, or
-     * after moving or scaling a static body. A dynamic body keeps its velocity and spin. Does nothing for an entity
-     * without both components.
+     * after moving or scaling a static body. A dynamic body keeps its velocity and spin.
+     *
+     * <p>The entity's {@link Joint} and {@link PathMover} are made anew from their components too. They keep the start
+     * they count from, as do joints that hold the body to others. Does nothing for an entity without any of them.
      */
     public void refresh(int entity) {
         scene();
+        refreshBody(entity);
+        joints.refresh(entity, scene);
+        joints.sync(scene);
+        movers.refresh(entity);
+    }
+
+    private void refreshBody(int entity) {
         RigidBody component = world.isAlive(entity) ? world.get(entity, RigidBody.class) : null;
         Transform transform = component == null ? null : world.get(entity, Transform.class);
         if (transform == null) {
@@ -584,6 +609,7 @@ public final class Physics implements Disposable {
         if (!(delta > 0f)) {
             return;
         }
+        movers.move(delta);   // before the bodies follow their transforms
         if (many || unsorted >= MANY) {
             sort();
         }
@@ -609,7 +635,7 @@ public final class Physics implements Disposable {
     }
 
     /**
-     * Makes the bodies of all {@code RigidBody} components added since the last step, and prepares the search for
+     * Makes the bodies, joints and movers of all components added since the last step, and prepares the search for
      * rays and pairs (F3-062). The next step would do it too: call this after loading a level, so the time it takes
      * (hulls and meshes most of all) falls into the loading and not into the first frame.
      */
@@ -704,6 +730,11 @@ public final class Physics implements Disposable {
         scene = null;
     }
 
+    /** For tests that move platforms for an hour. */
+    Movers movers() {
+        return movers;
+    }
+
     void attachSystem(World systemWorld) {
         if (systemWorld != world) {
             throw new IllegalArgumentException("This Physics belongs to another World");
@@ -737,6 +768,8 @@ public final class Physics implements Disposable {
                 }
             }
         }
+        joints.sync(scene);
+        movers.sync();
         return added >= MANY;
     }
 
@@ -1068,6 +1101,17 @@ public final class Physics implements Disposable {
         return entry;
     }
 
+    /** The entity's body, made now if it is new; null without one. */
+    PhysicsScene.Body bodyOf(int entity) {
+        Entry entry = find(entity);
+        return entry == null ? null : entry.body;
+    }
+
+    /** Why the entity has no body. */
+    String why(int entity) {
+        return why(entity, find(entity));
+    }
+
     private String why(int entity, Entry entry) {
         if (entry != null) {
             return entry.zone != null ? "it is a trigger, which is a zone and no body" : entry.rejected;
@@ -1095,7 +1139,7 @@ public final class Physics implements Disposable {
         }
     }
 
-    private static boolean finite(Vector3 v) {
+    static boolean finite(Vector3 v) {
         return Float.isFinite(v.x) && Float.isFinite(v.y) && Float.isFinite(v.z);
     }
 
@@ -1107,7 +1151,11 @@ public final class Physics implements Disposable {
         return a.x == b.x && a.y == b.y && a.z == b.z && a.w == b.w;
     }
 
-    private String name(int entity) {
+    String name(int entity) {
+        return name(world, entity);
+    }
+
+    static String name(World world, int entity) {
         String name = world.name(entity);
         return name == null ? "entity " + entity : "entity " + entity + " (" + name + ")";
     }

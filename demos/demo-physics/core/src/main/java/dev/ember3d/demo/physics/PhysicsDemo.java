@@ -12,12 +12,15 @@ public final class PhysicsDemo {
     /** The map of the second scene (F3-062). */
     static final String YARD = "map.yard";
 
+    /** The map of the third scene (F3-063). */
+    static final String WORKS = "map.works";
+
     private PhysicsDemo() {
     }
 
     /** The scene that plays a map, for the editor's Play button. */
     public static Scene mapScene(String map) {
-        return new YardScene(map);
+        return WORKS.equals(map) ? new WorksScene(map) : new YardScene(map);
     }
 
     /** The configuration both launchers use; {@code devMode} shows the debug overlay at start. */
@@ -28,7 +31,7 @@ public final class PhysicsDemo {
         config.debugOverlayVisibleAtStart = devMode;
         config.components = new PhysicsDemoComponents();
         config.defaultShader = "ember.toon";
-        config.inputBindings = "input.physics";   // click or tap: throw a ball; R: again; L: the other scene
+        config.inputBindings = "input.physics";   // click or tap: throw a ball; R: again; L: the next scene
         config.firstScene = HeapScene::new;
         return config;
     }
