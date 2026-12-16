@@ -286,7 +286,7 @@ animation do not depend on each other until the demos. Each task gets its spec f
 |---|---|---|---|
 | I3-700 Physics base | F3-060 | Done 2026-12-16 | ADR3-005 |
 | I3-710 Queries, triggers and contacts | F3-061 | Done 2026-12-16 | I3-700 |
-| I3-720 Physics in levels and maps | F3-062 | Spec written, waits for approval | I3-700 |
+| I3-720 Physics in levels and maps | F3-062 | Done 2026-12-16 | I3-700 |
 | I3-730 Joints and moving platforms | F3-063 | Open | I3-700 |
 | I3-740 The capsule character | F3-064 | Open | I3-710, I3-730 |
 | I3-750 Platformer abilities | F3-065 | Open | I3-740 |

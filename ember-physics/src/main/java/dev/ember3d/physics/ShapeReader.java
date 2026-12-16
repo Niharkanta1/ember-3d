@@ -5,19 +5,27 @@ import dev.ember3d.assets.Assets;
 import dev.ember3d.assets.ModelGeometry;
 import dev.ember3d.physics.internal.ShapeData;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /** Checks the shape fields of a {@link RigidBody} and applies the entity's scale (F3-060). */
 final class ShapeReader {
 
     /** Makes hulls and meshes of the same model, scale and offset one shape in the physics library. */
-    private record ModelKey(RigidBody.Shape shape, String model, int generation, float sx, float sy, float sz,
-            float ox, float oy, float oz) {
+    private record ModelKey(RigidBody.Shape shape, String model, String node, int generation, float sx, float sy,
+            float sz, float ox, float oy, float oz) {
     }
+
+    /** A model, or one node of it. */
+    private record Part(String model, String node) {
+    }
+
+    private static final int MOST_HULLS = 64;
 
     private final Assets assets;
     /** Models already read; dropped when assets are reloaded. */
-    private final Map<String, ModelGeometry> models = new HashMap<>();
+    private final Map<Part, ModelGeometry> models = new HashMap<>();
+    private final Map<String, List<ModelGeometry>> nodes = new HashMap<>();
     private int generation;
     /** Why the last {@link #read} returned null. */
     String error;
@@ -40,6 +48,10 @@ final class ShapeReader {
         float sz = Math.abs(scale.z);
         if (!good(sx) || !good(sy) || !good(sz)) {
             return fail("the entity's scale " + scale + " has an axis that is 0 or not finite");
+        }
+        if (c.node != null && (c.model == null || c.shape == RigidBody.Shape.HULLS)) {
+            return fail("RigidBody.node is '" + c.node + "' and " + (c.model == null ? "RigidBody.model is not set"
+                    : "shape HULLS takes every node of the model; use HULL for one"));
         }
         ShapeData out = new ShapeData(ShapeData.Kind.valueOf(c.shape.name()));
         out.offsetX = c.offset.x * scale.x;
@@ -73,8 +85,51 @@ final class ShapeReader {
                     return fail("RigidBody.height is " + c.height + " and must be above 0");
                 }
             }
+            case HULLS -> {
+                return hulls(c, scale, out);
+            }
             default -> {
                 return points(c, scale, out);
+            }
+        }
+        return out;
+    }
+
+    private static ModelKey key(RigidBody c, int generation, Vector3 scale) {
+        return new ModelKey(c.shape, c.model, c.node, generation, scale.x, scale.y, scale.z, c.offset.x, c.offset.y,
+                c.offset.z);
+    }
+
+    /** One hull for each node of the model. */
+    private ShapeData hulls(RigidBody c, Vector3 scale, ShapeData out) {
+        if (c.model == null) {
+            return fail("RigidBody.shape HULLS needs a model");
+        }
+        if (!ready(c.model)) {
+            return null;
+        }
+        List<ModelGeometry> parts = nodes.get(c.model);
+        if (parts == null) {
+            try {
+                parts = ModelGeometry.readNodes(assets, c.model);
+            } catch (IllegalArgumentException e) {
+                return fail("RigidBody.model: " + e.getMessage());
+            }
+            nodes.put(c.model, parts);
+        }
+        if (parts.isEmpty() || parts.size() > MOST_HULLS) {
+            return fail("the model '" + c.model + "' has " + parts.size() + " nodes with a mesh, and HULLS takes 1 to "
+                    + MOST_HULLS);
+        }
+        out.key = key(c, generation, scale);
+        out.parts = new float[parts.size()][];
+        out.partNames = new String[parts.size()];
+        for (int i = 0; i < out.parts.length; i++) {
+            ModelGeometry part = parts.get(i);
+            out.partNames[i] = part.node;
+            out.parts[i] = scaled(part.vertices, scale, "the model '" + c.model + "'");
+            if (out.parts[i] == null) {
+                return null;
             }
         }
         return out;
@@ -88,18 +143,18 @@ final class ShapeReader {
         float[] vertices = c.vertices;
         int[] indices = c.indices;
         if (c.model != null) {
-            ModelGeometry geometry = model(c.model);
+            ModelGeometry geometry = model(c.model, c.node);
             if (geometry == null) {
                 return null;
             }
             vertices = geometry.vertices;
             indices = geometry.indices;
-            out.key = new ModelKey(c.shape, c.model, generation, scale.x, scale.y, scale.z, c.offset.x, c.offset.y,
-                    c.offset.z);
+            out.key = key(c, generation, scale);
         } else if (vertices == null) {
             return fail("RigidBody.shape " + c.shape + " needs a model or vertices");
         }
-        String name = c.model == null ? "RigidBody.vertices" : "the model '" + c.model + "'";
+        String name = c.model == null ? "RigidBody.vertices" : "the model '" + c.model + "'"
+                + (c.node == null ? "" : ", node \"" + c.node + "\"");
         if (vertices.length % 3 != 0) {
             return fail(name + " has " + vertices.length + " numbers, which is not three per point");
         }
@@ -107,17 +162,26 @@ final class ShapeReader {
         if (count < (mesh ? 3 : 4)) {
             return fail(name + " has " + count + " points; a " + c.shape + " needs at least " + (mesh ? 3 : 4));
         }
-        out.points = new float[vertices.length];
-        for (int i = 0; i < vertices.length; i++) {
-            float axis = i % 3 == 0 ? scale.x : i % 3 == 1 ? scale.y : scale.z;
-            out.points[i] = vertices[i] * axis;
-            if (!Float.isFinite(out.points[i])) {
-                return fail(name + " has a number that is not finite at " + i);
-            }
+        out.points = scaled(vertices, scale, name);
+        if (out.points == null) {
+            return null;
         }
         if (mesh) {
             out.indices = triangles(indices, count, scale.x * scale.y * scale.z < 0f, name);
             return out.indices == null ? null : out;
+        }
+        return out;
+    }
+
+    private float[] scaled(float[] vertices, Vector3 scale, String name) {
+        float[] out = new float[vertices.length];
+        for (int i = 0; i < vertices.length; i++) {
+            float axis = i % 3 == 0 ? scale.x : i % 3 == 1 ? scale.y : scale.z;
+            out[i] = vertices[i] * axis;
+            if (!Float.isFinite(out[i])) {
+                fail(name + " has a number that is not finite at " + i);
+                return null;
+            }
         }
         return out;
     }
@@ -142,24 +206,34 @@ final class ShapeReader {
         return out;
     }
 
-    private ModelGeometry model(String id) {
+    /** Whether models can be read; forgets those from before a reload. */
+    private boolean ready(String id) {
         if (assets == null) {
             fail("RigidBody.model is '" + id + "' and this Physics has no assets: new Physics(world, assets, events)");
-            return null;
+            return false;
         }
         if (assets.generation() != generation) {
             generation = assets.generation();
             models.clear();
+            nodes.clear();
         }
-        ModelGeometry geometry = models.get(id);
+        return true;
+    }
+
+    private ModelGeometry model(String id, String node) {
+        if (!ready(id)) {
+            return null;
+        }
+        Part part = new Part(id, node);
+        ModelGeometry geometry = models.get(part);
         if (geometry == null) {
             try {
-                geometry = ModelGeometry.read(assets, id);
+                geometry = node == null ? ModelGeometry.read(assets, id) : ModelGeometry.read(assets, id, node);
             } catch (IllegalArgumentException e) {
                 fail("RigidBody.model: " + e.getMessage());
                 return null;
             }
-            models.put(id, geometry);
+            models.put(part, geometry);
         }
         return geometry;
     }

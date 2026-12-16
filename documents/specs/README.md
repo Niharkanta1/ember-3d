@@ -62,7 +62,7 @@
 | F3-059 | Rooms in the editor: size, role, door sockets and checks; maps as room modules (`F3-059-ROOMS-IN-THE-EDITOR.md`) | 4b | `ember-core` (`ember.scene3d`), `ember-devtools`, `games/ember-shooter` | Implemented (I3-650, 2026-12-16) |
 | F3-060 | Physics base: rigid bodies on Jolt (`F3-060-PHYSICS-BASE.md`) | 5 | `ember-physics`, `ember-core` (`ember.ecs`), `demos/demo-physics` | Implemented (I3-700, 2026-12-16) |
 | F3-061 | Physics queries, triggers and contacts (`F3-061-PHYSICS-QUERIES-AND-EVENTS.md`) | 5 | `ember-physics`, `demos/demo-physics` | Implemented (I3-710, 2026-12-16) |
-| F3-062 | Physics in levels and maps (`F3-062-PHYSICS-IN-LEVELS.md`) | 5 | `ember-core` (`ember.scene3d`, `ember.data`, `ember.assets`), `ember-physics`, `ember-devtools`, `tools/blender-addon`, `demos/demo-physics` | Draft 2026-12-16, waits for approval |
+| F3-062 | Physics in levels and maps (`F3-062-PHYSICS-IN-LEVELS.md`) | 5 | `ember-core` (`ember.scene3d`, `ember.data`, `ember.assets`), `ember-physics`, `ember-devtools`, `tools/blender-addon`, `demos/demo-physics` | Implemented (I3-720, 2026-12-16) |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

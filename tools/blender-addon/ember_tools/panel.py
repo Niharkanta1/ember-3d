@@ -60,12 +60,20 @@ class EMBER_OT_set_collider(bpy.types.Operator):
     shape: bpy.props.EnumProperty(items=[("none", "None", ""), ("box", "Box", ""), ("circle", "Circle", "")])
 
     def execute(self, context):
-        obj = _obj(context)
-        if self.shape == "none":
-            if "collider" in obj.keys():
-                del obj["collider"]
-        else:
-            obj["collider"] = self.shape
+        P.set_word(_obj(context), "collider", self.shape)
+        return {'FINISHED'}
+
+
+class EMBER_OT_set_word(bpy.types.Operator):
+    """Give the node's entity a component that fits its mesh, such as a physics body (F3-062)"""
+    bl_idname = "ember.set_word"
+    bl_label = "Set From Mesh"
+    bl_options = {'REGISTER', 'UNDO'}
+    key: bpy.props.StringProperty()
+    value: bpy.props.StringProperty()
+
+    def execute(self, context):
+        P.set_word(_obj(context), self.key, self.value)
         return {'FINISHED'}
 
 
@@ -302,12 +310,26 @@ class EMBER_PT_panel(bpy.types.Panel):
         row.operator(EMBER_OT_toggle.bl_idname, text="Trigger", depress=P.TRIGGER_KEY in obj.keys()).key = \
             P.TRIGGER_KEY
         row.operator(EMBER_OT_toggle.bl_idname, text="Hidden", depress="hidden" in obj.keys()).key = "hidden"
+        if marker != "prefab":   # a prefab has its own
+            for word, values in proj.words.items():
+                col = box.column(align=True)
+                col.label(text="Physics body" if word == P.BODY else word.capitalize())
+                cells = col.grid_flow(row_major=True, columns=4, even_columns=True, align=True)
+                now = obj.get(word, "none")
+                for value in ("none", *values):
+                    op = cells.operator(EMBER_OT_set_word.bl_idname, text=value.capitalize(), depress=(now == value))
+                    op.key = word
+                    op.value = value
+                if word == P.BODY:
+                    col.operator(EMBER_OT_toggle.bl_idname, text="Body is a trigger",
+                                 depress=P.BODY_TRIGGER_KEY in obj.keys()).key = P.BODY_TRIGGER_KEY
         col = box.column(align=True)
         col.label(text="Components")
         if proj.components is None:
             col.label(text="No component schema (see preferences)", icon='INFO')
         else:
-            for key in sorted(k for k in obj.keys() if P.is_field_key(k) and k != P.TRIGGER_KEY):
+            shown = (P.TRIGGER_KEY, P.BODY_TRIGGER_KEY)   # as buttons above
+            for key in sorted(k for k in obj.keys() if P.is_field_key(k) and k not in shown):
                 _draw_value(col, obj, key, proj.field(*P.split_field(key)))
             col.operator(EMBER_OT_add_field.bl_idname, icon='ADD')
 
@@ -330,6 +352,6 @@ class EMBER_PT_panel(bpy.types.Panel):
             box.label(text=str(p), icon='ERROR' if p.error else 'INFO')
 
 
-CLASSES = (EMBER_OT_set_marker, EMBER_OT_pick_prefab, EMBER_OT_set_collider, EMBER_OT_toggle, EMBER_OT_add_field,
-           EMBER_OT_remove_key, EMBER_OT_set_enum, EMBER_OT_snap_socket, EMBER_OT_check, EMBER_OT_export,
-           EMBER_OT_reload, EMBER_PT_panel)
+CLASSES = (EMBER_OT_set_marker, EMBER_OT_pick_prefab, EMBER_OT_set_collider, EMBER_OT_set_word, EMBER_OT_toggle,
+           EMBER_OT_add_field, EMBER_OT_remove_key, EMBER_OT_set_enum, EMBER_OT_snap_socket, EMBER_OT_check,
+           EMBER_OT_export, EMBER_OT_reload, EMBER_PT_panel)

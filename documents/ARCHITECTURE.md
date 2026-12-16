@@ -32,7 +32,7 @@ flowchart TD
 | `ember-android` | Platform | Android | Android launcher (OpenGL ES 3.0), lifecycle, context loss, R8 rules | in place (I3-050) |
 | `ember-devtools` | Optional, dev | No | ImGui panels: entities, inspector, time, frame, assets, render views; grows into the in-game editor | in place (I3-060); Camera, Lighting and Shaders panels and Ctrl + click picking since I3-200 (F3-020); more 3D panels with their phases; the editor (F2) since I3-610 (F3-055), prefabs edited and saved since I3-620 (F3-056), growing in Phase 4b |
 | `kit-gameplay` | Kit | No | Feature packages (below), usable in any combination | in place (`kit.common`, I3-080; `kit.character`, I3-340; `kit.combat`, I3-350; `kit.ai`, I3-360); more packages per phase |
-| `ember-physics` | Optional | No | Rigid bodies, triggers, character and vehicle physics through Jolt (xJolt); no xJolt types in its API; Android minSdk 29, set by the build for every game whose core uses it | rigid bodies in place (I3-700, F3-060), rays, casts, overlaps, zones and hits (I3-710, F3-061); the rest with Phase 5 (ADR3-005) |
+| `ember-physics` | Optional | No | Rigid bodies, triggers, character and vehicle physics through Jolt (xJolt); no xJolt types in its API; Android minSdk 29, set by the build for every game whose core uses it | rigid bodies in place (I3-700, F3-060), rays, casts, overlaps, zones and hits (I3-710, F3-061), bodies from levels and maps (I3-720, F3-062); the rest with Phase 5 (ADR3-005) |
 | `ember-nav` | Optional | No | Navigation meshes, path queries and crowds through recast4j | planned (Phase 6, ADR3-008) |
 | `kit-physics` | Bridge | No | `kit.character` and `kit.vehicle` on `ember-physics` | planned (Phase 5) |
 | `kit-nav` | Bridge | No | `kit.ai` on `ember-nav` | planned (Phase 6) |
@@ -47,14 +47,14 @@ Base package `dev.ember3d`; short form `ember.core` and so on.
 | `ember.core` | Log, time, timers, tweens, state machine, `@PublicApi`, the game loop | carried over |
 | `ember.event` | Event bus, scopes | carried over |
 | `ember.ecs` | World, entities, families, systems, `EntityRef`, `Transform` | carried over; 3D `Transform` and hierarchy (I3-010, done) |
-| `ember.assets` | Manifest, groups, async loading, hot reload | carried over; models, materials and environment types added (Phase 1); `ModelGeometry`, a model's triangles (I3-700) |
+| `ember.assets` | Manifest, groups, async loading, hot reload | carried over; models, materials and environment types added (Phase 1); `ModelGeometry`, a model's or one node's triangles (I3-700, I3-720) |
 | `ember.input` | Actions, axes, contexts, gamepads, touch controls, rebinding | carried over; pointer rays replace screen-to-world (I3-020, done); `TwinStick` since I3-330 (F3-027) |
 | `ember.audio` | Sounds, music, categories; positional sound, loops and emitters (F3-032) | carried over; positional sound in Phase 2 |
 | `ember.ui` | Scene2D UI, skins, HUD, menus, rebinding UI | carried over |
 | `ember.save` | Slots, settings, world flags, migrations | carried over |
 | `ember.i18n` | String tables, language switching | carried over |
 | `ember.debug` | Debug overlay (F3); 3D debug drawing added in Phase 1 | carried over; 3D lines, boxes, spheres, axes and rays since I3-200 (F3-020) |
-| `ember.data` | Component registry, prefabs, Vector3/Quaternion field kinds, keep rules, component schema | ported (I3-030, done) |
+| `ember.data` | Component registry, prefabs, Vector3/Quaternion field kinds, keep rules, component schema; level words and drawings that modules add to components (F3-062) | ported (I3-030, done) |
 | `ember.app` | Composition root: `EmberGame`, `EngineContext`, `EngineConfig`, scenes, engine settings | ported (I3-040, done) |
 | `ember.render` | The shader and material system (ADR3-011): shader assets, GLSL chunks, materials, frame graph, post effects, effects library; models and scenes (gdx-gltf), shading models (PBR and `TOON`, ADR3-010), outlines, lights, shadows, decals, instancing, environment (sky, IBL, fog), LOD, culling, render passes, post-processing | minimal `Renderer` (camera, clear, screen, tier) since I3-040; `Model` and the world pass since I3-100 (F3-010); picking with rays since I3-200 (F3-020); the rest planned (Phase 1, 10) |
 | `ember.camera` | Camera rigs: top-down, orbit, follow, first person, side view, RTS; shake; collision through a probe interface | top-down, orbit and shake since I3-190 (F3-019); the other rigs and the probe planned (Phase 1 onwards) |

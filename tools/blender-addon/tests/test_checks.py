@@ -62,6 +62,23 @@ class ChecksTest(unittest.TestCase):
     def test_a_prefab_node_ignores_collider_like_the_loader(self):
         self.assertEqual(errors([Node("c", {"prefab": "prefab.crate", "collider": "sphere"}, IDENTITY)]), [])
 
+    def test_the_body_of_a_game_with_physics(self):
+        p = project()
+        node = Node("c", {"body": "cube"}, IDENTITY, True)
+        self.assertEqual(errors([node], p=p), [], "a game without physics: a property of its own")
+        p.words = {"body": ["box", "sphere", "mesh"]}
+        self.assertEqual(errors([node], p=p), ['c: body must be "box", "sphere" or "mesh" (was "cube")'])
+        self.assertEqual(errors([Node("c", {"body": 3}, IDENTITY)], p=p),
+                         ['c: body must be "box", "sphere" or "mesh" (was 3)'])
+        self.assertEqual(errors([Node("c", {"body": "box"}, IDENTITY),
+                                 Node("d", {"body": "mesh"}, IDENTITY, True),
+                                 Node("e", {"body": "cube", "prefab": "prefab.crate"}, IDENTITY)], p=p), [])
+        self.assertEqual(errors([Node("c", {"body": "mesh"}, IDENTITY)], p=p),
+                         ['c: body "mesh" needs a mesh; without one use "box", "sphere" or "capsule"'])
+        moving = [x for x in checks.check_node(
+            Node("c", {"body": "mesh", "RigidBody.trigger": True}, IDENTITY, True), p) if not x.error]
+        self.assertEqual(len(moving), 1)
+
     def test_without_a_schema_fields_are_not_checked(self):
         p = project()
         p.components = None

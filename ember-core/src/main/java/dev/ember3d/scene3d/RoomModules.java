@@ -105,7 +105,7 @@ public final class RoomModules {
         List<String> problems = new ArrayList<>();
         MapFile file;
         try {
-            file = MapFile.read(name, map, problems);
+            file = MapFile.read(name, map, null, problems);
         } catch (LevelException e) {
             throw new RoomModuleException("Room module '" + name + "' is invalid", e.problems());
         }

@@ -121,7 +121,7 @@ of a typical collider.
 In a Blender level (chapter 01, section 13), a node with the custom property `collider` set to `box` or `circle` gets
 a collider sized from its mesh. Properties such as `Collider.layer` or `Collider.trigger` set its fields.
 
-In the dev tools (F1), **Debug draw → Colliders** draws every collider at its bottom and top height, with triggers
+In the dev tools (F1), **Debug draw → Colliders and bodies** draws every collider at its bottom and top height, with triggers
 in amber.
 
 ## 4. Navigation

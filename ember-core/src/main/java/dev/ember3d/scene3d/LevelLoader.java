@@ -13,6 +13,9 @@ import dev.ember3d.assets.internal.ModelNodes;
 import dev.ember3d.collision.Collider;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.PublicApi;
+import dev.ember3d.data.ComponentRegistry;
+import dev.ember3d.data.LevelWord;
+import dev.ember3d.data.MeshRef;
 import dev.ember3d.data.PrefabException;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.ecs.Transform;
@@ -44,6 +47,9 @@ import java.util.Set;
  *       only;</li>
  *   <li>{@code collider} ({@code "box"} or {@code "circle"}, not on prefab nodes): a {@link Collider} from the
  *       node's mesh bounds (F3-023), with {@code Collider.field} properties as overrides;</li>
+ *   <li>a level word of the {@code ComponentRegistry} such as {@code body} (F3-062, not on prefab nodes): the
+ *       component it makes from the node's mesh, also a hidden one, with {@code Component.field} properties as
+ *       overrides;</li>
  *   <li>an empty node without properties: nothing (its children are still read).</li>
  * </ul>
  * A map is a JSON asset, {@code maps/<name>.map.json}: objects placed over an optional glTF base. An object has a
@@ -176,18 +182,19 @@ public final class LevelLoader {
                 build.problems.add(where + ": another node has the same name");
                 continue;
             }
-            Properties props = Properties.of(node.extras);
+            Properties props = Properties.of(node.extras, prefabs.registry());
             Model model = null;
             if (node.mesh && !props.hidden) {
                 model = new Model(asset);
                 model.node = node.name;
             }
-            place(build, asset, node.name, where, pose[i], props, node.light, model, node.bounds);
+            place(build, asset, node.name, where, pose[i], props, node.light, model,
+                    node.mesh ? new MeshRef(asset, node.name, node.bounds) : MeshRef.NONE);
         }
     }
 
     private void loadMap(Build build, String id, JsonValue json, Matrix4 placement) {
-        MapFile map = MapFile.read(id, json, build.problems);
+        MapFile map = MapFile.read(id, json, prefabs.registry().levelWords(), build.problems);
         if (map.base() != null) {
             List<ModelNodes.NodeData> nodes = null;
             try {
@@ -222,7 +229,8 @@ public final class LevelLoader {
                 pose.mulLeft(placement);
             }
             place(build, id, object.name(), object.where(), pose, Properties.of(object), null, model,
-                    boxes.get(object.model()));
+                    object.model() == null ? MeshRef.NONE
+                            : new MeshRef(object.model(), null, boxes.get(object.model())));
         }
     }
 
@@ -246,10 +254,10 @@ public final class LevelLoader {
      * @param asset the level the node or object is from
      * @param light the node's light, or null
      * @param model what to draw when it is no prefab, spawn point or light; null for nothing
-     * @param bounds the box a {@code collider} is made from, in the entity's frame; null for a 1 m box
+     * @param mesh what a {@code collider} or a level word is made from; without bounds they take a 1 m box
      */
     private void place(Build build, String asset, String name, String where, Matrix4 pose, Properties props,
-            ModelNodes.LightData light, Model model, BoundingBox bounds) {
+            ModelNodes.LightData light, Model model, MeshRef mesh) {
         World world = build.world;
         List<String> problems = build.problems;
         Vector3 position = pose.getTranslation(new Vector3());
@@ -274,7 +282,13 @@ public final class LevelLoader {
             return;
         }
         if (props.collider != null && props.prefab == null) {
-            addCollider(world, entity, props.collider, bounds, scale, where, problems);
+            addCollider(world, entity, props.collider, mesh.bounds(), scale, where, problems);
+        }
+        if (props.prefab == null) {
+            for (Map.Entry<String, String> word : props.words.entrySet()) {
+                addWord(world, entity, prefabs.registry().levelWord(word.getKey()), word.getValue(), mesh, where,
+                        problems);
+            }
         }
         if (props.prefab == null && !props.fields.isEmpty()) {
             try {
@@ -381,6 +395,25 @@ public final class LevelLoader {
         world.add(entity, c);
     }
 
+    /** A level word (F3-062): its component, or a problem naming the values it takes. */
+    private static void addWord(World world, int entity, LevelWord word, String value, MeshRef mesh, String where,
+            List<String> problems) {
+        List<String> values = word.values();
+        if (!values.contains(value)) {
+            StringBuilder all = new StringBuilder();
+            for (int i = 0; i < values.size(); i++) {
+                all.append(i == 0 ? "" : i == values.size() - 1 ? " or " : ", ").append('"').append(values.get(i))
+                        .append('"');
+            }
+            problems.add(where + ": " + word.key() + " must be " + all + " (was \"" + value + "\")");
+            return;
+        }
+        String reason = word.apply(world, entity, mesh, value);
+        if (reason != null) {
+            problems.add(where + ": " + reason);
+        }
+    }
+
     private static void addLight(World world, int entity, ModelNodes.LightData light, String where,
             List<String> problems) {
         switch (light.type == null ? "" : light.type) {
@@ -419,6 +452,8 @@ public final class LevelLoader {
         String prefab;
         String spawn;
         String collider;
+        /** Values of the registry's level words, by key. */
+        final Map<String, String> words = new LinkedHashMap<>();
         boolean hidden;
         /** Whether the node has any property. */
         boolean any;
@@ -430,13 +465,14 @@ public final class LevelLoader {
             p.prefab = object.prefab();
             p.spawn = object.spawn();
             p.collider = object.collider();
+            p.words.putAll(object.words());
             p.any = true;
             p.fields.putAll(object.set());
             p.json = object.properties();
             return p;
         }
 
-        static Properties of(JsonValue extras) {
+        static Properties of(JsonValue extras, ComponentRegistry registry) {
             Properties p = new Properties();
             if (extras == null || !extras.isObject() || extras.child == null) {
                 return p;
@@ -454,6 +490,8 @@ public final class LevelLoader {
                         int dot = key.indexOf('.');
                         if (dot > 0 && Character.isUpperCase(key.charAt(0))) {
                             p.fields.put(key, v);
+                        } else if (registry.levelWord(key) != null) {
+                            p.words.put(key, v.asString());
                         }
                     }
                 }

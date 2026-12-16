@@ -11,6 +11,8 @@ import com.badlogic.gdx.math.collision.Ray;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.camera.OrbitCamera;
 import dev.ember3d.camera.TopDownCamera;
+import dev.ember3d.data.ComponentDrawing;
+import dev.ember3d.data.ComponentRegistry;
 import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
@@ -87,6 +89,7 @@ final class RenderPanels {
 
     /** The debug shapes the Debug draw panel asks for; they show while the overlay is visible. */
     void drawShapes() {
+        state.editor.shapeProblems().clear();
         Renderer renderer = state.renderer;
         World world = state.world();
         DebugOverlay debug = state.context.debug();
@@ -109,8 +112,9 @@ final class RenderPanels {
         if (state.lightRanges.get()) {
             lights(world, debug);
         }
-        if (state.colliders.get() || state.editor.showsColliders()) {
+        if (state.colliders.get() || state.editor.showsShapes()) {
             colliders(world, debug);
+            drawings(world, debug);
         }
         int selected = state.selection();
         if (state.selectionBounds.get() && selected != World.NONE) {
@@ -142,6 +146,31 @@ final class RenderPanels {
                 int j = (k + 1) % n;
                 debug.line(p[k * 2], heights[0], p[k * 2 + 1], p[j * 2], heights[0], p[j * 2 + 1], color);
                 debug.line(p[k * 2], heights[1], p[k * 2 + 1], p[j * 2], heights[1], p[j * 2 + 1], color);
+            }
+        }
+    }
+
+    /** What other modules draw for their components, such as the shapes of physics bodies (F3-062). */
+    private void drawings(World world, DebugOverlay debug) {
+        ComponentRegistry registry = state.context.prefabs().registry();
+        for (Class<?> type : registry.drawnComponents()) {
+            drawing(world, debug, type, registry);
+        }
+    }
+
+    private <T> void drawing(World world, DebugOverlay debug, Class<T> type, ComponentRegistry registry) {
+        ComponentDrawing<T> drawing = registry.drawing(type);
+        ids.clear();
+        world.entities(ids);
+        for (int i = 0; i < ids.size; i++) {
+            int e = ids.get(i);
+            T component = world.get(e, type);
+            if (component == null) {
+                continue;
+            }
+            String problem = drawing.draw(world, e, component, state.context.assets(), debug);
+            if (problem != null) {
+                state.editor.shapeProblems().put(e, problem);
             }
         }
     }
@@ -218,7 +247,7 @@ final class RenderPanels {
                 boolean changed = ImGui.checkbox("Selection bounds", state.selectionBounds);
                 changed |= ImGui.checkbox("All model bounds", state.allBounds);
                 changed |= ImGui.checkbox("Light ranges", state.lightRanges);
-                changed |= ImGui.checkbox("Colliders", state.colliders);
+                changed |= ImGui.checkbox("Colliders and bodies", state.colliders);
                 changed |= ImGui.checkbox("Origin axes", state.originAxes);
                 if (changed) {
                     debug.setVisible(true);   // the shapes draw through the overlay

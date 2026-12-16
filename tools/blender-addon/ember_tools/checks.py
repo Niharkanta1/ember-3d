@@ -62,6 +62,22 @@ def _cells(props, key, name, out):
     return 0
 
 
+def check_word(node, key, values):
+    """A level word such as "body" (F3-062), whose values the game's schema lists."""
+    value = node.props[key]
+    if value not in values:
+        return [Problem(node.name, "%s must be %s (was %s)" % (key, P.one_of(values), _json(value)))]
+    if key != P.BODY:
+        return []
+    if value in P.BODIES_OF_MESHES and not node.has_mesh:
+        return [Problem(node.name, 'body "%s" needs a mesh; without one use "box", "sphere" or "capsule"' % value)]
+    moves = node.props.get("RigidBody.type", "STATIC") != "STATIC"
+    if value == "mesh" and (moves or node.props.get(P.BODY_TRIGGER_KEY)):
+        return [Problem(node.name, 'body "mesh" is for things that never move and are no trigger; the game will make '
+                                   'no body (use "hull")', False)]
+    return []
+
+
 def check_node(node, project):
     out = []
     props = node.props
@@ -79,6 +95,10 @@ def check_node(node, project):
             out.append(Problem(node.name, "the spawn point has no tag", False))
     if "collider" in props and prefab is None and props["collider"] not in P.COLLIDERS:
         out.append(Problem(node.name, 'collider must be "box" or "circle" (was %s)' % _json(props["collider"])))
+    if prefab is None:
+        for key, values in project.words.items():
+            if key in props:
+                out.extend(check_word(node, key, values))
     if project.components is not None:
         for key, value in props.items():
             if not P.is_field_key(key):

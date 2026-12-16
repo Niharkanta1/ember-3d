@@ -243,7 +243,8 @@ only what it touches.
 1. **A new demo.** The plan names none for this task. **Proposed: `demo-physics`,** as the module must be seen and timed
    on the phone, and F3-061 to F3-064 need the same place. It replaces `demos/spike-s3-02`, which can then be deleted
    if the developer agrees.
-2. **One shape per body** for now. **Proposed: yes,** decided again in F3-062.
+2. **One shape per body** for now. **Proposed: yes,** decided again in F3-062: the shape `HULLS` makes one body of several
+   hulls, one for each mesh node of a model.
 3. **Static bodies are read once,** unlike planar colliders, which are checked every step. **Proposed: yes;** a level has
    thousands, and checking them costs time on the phone.
 4. **The library can still end the program** if a scene makes more than 16 contacts per moving body, for example many

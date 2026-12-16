@@ -4,7 +4,7 @@ package dev.ember3d.physics.internal;
 public final class ShapeData {
 
     /** The kinds of shapes, as the public component names them. */
-    public enum Kind { BOX, SPHERE, CAPSULE, HULL, MESH }
+    public enum Kind { BOX, SPHERE, CAPSULE, HULL, HULLS, MESH }
 
     public final Kind kind;
     /** Box: half sizes. Sphere: the radius in {@code a}. Capsule: radius {@code a}, whole height {@code b}. */
@@ -17,6 +17,9 @@ public final class ShapeData {
     public float offsetZ;
     /** Hull: points. Mesh: the triangles' corners. x, y, z each. */
     public float[] points;
+    /** Hulls: the points of each, and the node it is from. */
+    public float[][] parts;
+    public String[] partNames;
     /** Mesh: three point numbers per triangle. */
     public int[] indices;
     /** Equal keys give equal shapes, which are shared; null for a shape of one body. */

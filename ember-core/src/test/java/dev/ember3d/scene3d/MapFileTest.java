@@ -9,6 +9,7 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 /** Reading map files and the mistakes in them (F3-057), without a world or assets. */
@@ -22,7 +23,7 @@ class MapFileTest {
 
     private MapFile read(String objects) {
         problems.clear();
-        return MapFile.read("map.yard", json("{ 'version': 1, 'objects': [" + objects + "] }"), problems);
+        return MapFile.read("map.yard", json("{ 'version': 1, 'objects': [" + objects + "] }"), Set.of(), problems);
     }
 
     /** The only problem of a map with this one object; whether the object stays is checked too. */
@@ -111,11 +112,11 @@ class MapFileTest {
                 {"[1]", "\"objects\" is required"},
                 {"", "\"objects\" is required"}}) {
             LevelException e = catchThrowableOfType(LevelException.class,
-                    () -> MapFile.read("map.yard", json(each[0]), problems));
+                    () -> MapFile.read("map.yard", json(each[0]), Set.of(), problems));
             assertThat(e.problems()).as(each[0]).anyMatch(p -> p.startsWith("map.yard: " + each[1]));
         }
         assertThat(problems).isEmpty();
-        MapFile.read("map.yard", json("{ 'version': 1, 'base': 4, 'extra': 1, 'objects': [] }"), problems);
+        MapFile.read("map.yard", json("{ 'version': 1, 'base': 4, 'extra': 1, 'objects': [] }"), Set.of(), problems);
         assertThat(problems).containsExactlyInAnyOrder("map.yard: \"base\" must be text",
                 "map.yard: unknown key \"extra\" (known: version, base, objects)");
     }

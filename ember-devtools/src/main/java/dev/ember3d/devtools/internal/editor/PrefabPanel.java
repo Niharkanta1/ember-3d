@@ -1,6 +1,7 @@
 package dev.ember3d.devtools.internal.editor;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
@@ -45,6 +46,9 @@ final class PrefabPanel {
     private final Assets assets;
     private final Schema schema;
     private final Changes changes;
+    /** For "Fit to model" (F3-062), or null where it is not offered. */
+    private final FitWords fit;
+    private String fitError;
 
     private final Map<String, ImString> buffers = new HashMap<>();
     private String typing;      // the text field in use; its buffer is not overwritten
@@ -59,7 +63,8 @@ final class PrefabPanel {
     private final float[] f3 = new float[3];
     private final float[] f4 = new float[4];
 
-    PrefabPanel(Assets assets, Schema schema, Changes changes) {
+    PrefabPanel(Assets assets, Schema schema, FitWords fit, Changes changes) {
+        this.fit = fit;
         this.assets = assets;
         this.schema = schema;
         this.changes = changes;
@@ -155,6 +160,9 @@ final class PrefabPanel {
         if (!keep.get()) {
             changes.change("-" + name, "Remove " + name, root -> document.withoutComponent(root, name));
         } else if (open && type != null && data.isObject()) {
+            if (fit != null && !fit.values(name).isEmpty()) {
+                fit(document, name);
+            }
             if (type.params()) {
                 for (JsonValue v = data.child; v != null; v = v.next) {
                     parameter(document, name, v);
@@ -175,6 +183,59 @@ final class PrefabPanel {
             }
         }
         ImGui.popID();
+    }
+
+    /** Sets the component's shape from the prefab's model, as the level word does in a map (F3-062). */
+    private void fit(PrefabDocument document, String component) {
+        JsonValue model = document.value("Model", "asset");
+        boolean has = model != null && model.isString() && assets.contains(model.asString())
+                && assets.isLoaded(model.asString());
+        ImGui.beginDisabled(!has);
+        if (ImGui.button("Fit to model")) {
+            fitError = null;
+            ImGui.openPopup("fit");
+        }
+        ImGui.endDisabled();
+        if (!has) {
+            ImGui.sameLine();
+            ImGui.textDisabled("needs a loaded Model");
+        }
+        if (ImGui.beginPopup("fit")) {
+            for (String value : fit.values(component)) {
+                if (ImGui.selectable(value)) {
+                    JsonValue node = document.value("Model", "node");
+                    JsonValue scale = document.value("Transform", "scale");
+                    Vector3 size = new Vector3(1f, 1f, 1f);
+                    if (scale != null) {
+                        numbers(scale, f3, "x", "y", "z");
+                        size.set(f3);
+                    }
+                    fit(document, component, value, model.asString(),
+                            node != null && node.isString() ? node.asString() : null, size);
+                }
+            }
+            ImGui.endPopup();
+        }
+        if (fitError != null) {
+            ImGui.textColored(1f, 0.4f, 0.4f, 1f, fitError);
+        }
+    }
+
+    private void fit(PrefabDocument document, String component, String value, String model, String node,
+            Vector3 scale) {
+        Map<String, JsonValue> fields;
+        try {
+            fields = fit.fit(component, value, FitWords.mesh(assets, model, node), scale);
+        } catch (IllegalArgumentException e) {
+            fitError = e.getMessage();
+            return;
+        }
+        if (fields == null) {
+            fitError = "The model has no mesh for " + value;
+            return;
+        }
+        changes.change("fit " + component + value, "Fit " + component + " to the model as " + value,
+                root -> document.withValues(root, component, fields));
     }
 
     private void field(PrefabDocument document, String component, Schema.Field field) {
@@ -365,7 +426,7 @@ final class PrefabPanel {
     /** The kind of asset a text field names, judged by its name; null when it is not known to name one. */
     static String kind(String component, String field) {
         String name = field.toLowerCase(Locale.ROOT);
-        if (component.equals("Model") && name.equals("asset")) {
+        if (name.equals("model") || component.equals("Model") && name.equals("asset")) {
             return "model";
         }
         for (String kind : new String[] {"material", "sound", "music", "prefab"}) {

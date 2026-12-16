@@ -1,6 +1,9 @@
+import os
+import tempfile
 import unittest
 
 from ember_tools import properties as P
+from ember_tools.project import Project
 
 
 class PropertiesTest(unittest.TestCase):
@@ -41,6 +44,22 @@ class PropertiesTest(unittest.TestCase):
             self.assertIn(words, P.value_problem(kind, value), (kind, value))
         self.assertIn('"SQUARE" is not a enum (one of CIRCLE, BOX)',
                       P.value_problem("enum", "SQUARE", ["CIRCLE", "BOX"]))
+
+    def test_words_are_set_and_removed(self):
+        props = {"hidden": True}
+        P.set_word(props, "body", "mesh")
+        self.assertEqual(props, {"hidden": True, "body": "mesh"})
+        P.set_word(props, "body", "none")
+        P.set_word(props, "body", "none")
+        self.assertEqual(props, {"hidden": True})
+
+    def test_words_come_from_the_schema(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "schema.json")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write('{ "version": 1, "components": {}, "levelWords": { "body": ["box", "mesh"] } }')
+            self.assertEqual(Project("", path).words, {"body": ["box", "mesh"]})
+        self.assertEqual(Project("", path).words, {}, "the file is gone")
 
     def test_defaults_become_property_values(self):
         self.assertEqual(P.default_value({"kind": "vector3", "default": [0, 0, 1]}), [0.0, 0.0, 1.0])

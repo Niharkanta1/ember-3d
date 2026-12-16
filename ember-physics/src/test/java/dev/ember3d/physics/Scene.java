@@ -2,6 +2,7 @@ package dev.ember3d.physics;
 
 import com.badlogic.gdx.math.RandomXS128;
 import com.badlogic.gdx.math.Vector3;
+import dev.ember3d.assets.Assets;
 import dev.ember3d.core.Phase;
 import dev.ember3d.core.internal.TimeState;
 import dev.ember3d.ecs.Transform;
@@ -31,8 +32,12 @@ final class Scene implements AutoCloseable {
     }
 
     private Scene(PhysicsConfig config, DefaultEventBus events) {
+        this(config, events, null);
+    }
+
+    Scene(PhysicsConfig config, DefaultEventBus events, Assets assets) {
         this.events = events;
-        physics = new Physics(config, world, null, events);
+        physics = new Physics(config, world, assets, events);
         world.addSystem(new PhysicsSystem(world, physics));
         if (events != null) {
             events.monitor(sent::add);

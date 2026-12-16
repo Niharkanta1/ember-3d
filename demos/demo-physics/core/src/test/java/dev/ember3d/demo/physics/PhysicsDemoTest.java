@@ -21,6 +21,7 @@ class PhysicsDemoTest {
         ComponentRegistry registry = new ComponentRegistry();
         config.components.register(registry);
         assertThat(registry.names()).contains("RigidBody");
+        assertThat(registry.levelWords()).contains("body");
         assertThat(config.firstScene.get()).isInstanceOf(HeapScene.class);
     }
 

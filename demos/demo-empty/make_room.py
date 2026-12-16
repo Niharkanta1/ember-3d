@@ -5,6 +5,7 @@ custom properties exports ("Include > Custom Properties" ticked, "+Y up").
 room.gltf        demo-empty's test room: floor, four walls, a column, a crate prefab node, a player spawn point and a
                  point light
 level-test.gltf  ember-core's LevelLoaderTest level (every node rule, nested nodes, all three light types)
+level-words.gltf ember-core's LevelWordTest level (F3-062)
 level-bad.gltf   ember-core's LevelLoaderTest level with invalid properties
 room-*.gltf      ember-core's RoomModulesTest room modules (F3-035, 12 m cells): a 1 x 1 room with four sockets, a
                  2 x 1 hall with a socket under a turned parent, and two broken rooms
@@ -145,6 +146,19 @@ def test_level():
     return level(nodes, [0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12], mats, lights, "test")
 
 
+def words_level():
+    """The made-up level word "coat" on a drawn, a hidden, an empty and a prefab node."""
+    mats = [material("grey", [0.5, 0.5, 0.5])]
+    nodes = [
+        {"name": "wall", "mat": 0, "translation": [1, 1, 0], "scale": [1, 2, 3],
+         "extras": {"coat": "thick", "Coat.size": 7}},
+        {"name": "hidden", "mat": 0, "translation": [4, 0, 0], "extras": {"coat": "fur", "hidden": True}},
+        {"name": "marker", "extras": {"coat": "thin"}},
+        {"name": "box", "mat": 0, "extras": {"prefab": "prefab.box", "coat": "thin"}},
+    ]
+    return level(nodes, list(range(len(nodes))), mats, [], "words")
+
+
 def bad_level():
     mats = [material("grey", [0.5, 0.5, 0.5])]
     nodes = [
@@ -217,4 +231,5 @@ if __name__ == "__main__":
             write(folder / name, doc)
     else:
         write(folder / "level-test.gltf", test_level())
+        write(folder / "level-words.gltf", words_level())
         write(folder / "level-bad.gltf", bad_level())

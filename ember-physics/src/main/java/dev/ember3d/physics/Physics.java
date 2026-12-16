@@ -65,8 +65,11 @@ public final class Physics implements Disposable {
     /** How far a child entity's world pose may be off before it counts as moved by the game (rounding). */
     private static final float MOVED = 1e-3f;
     private static final float TURNED = 1e-6f;
-    /** From this many new bodies in one step the search for pairs is set up anew. */
+    /** From this many new bodies in one step, or static ones since the last time, the search is set up anew. */
     private static final int MANY = 64;
+    static final String NO_DYNAMIC_TRIGGER =
+            "RigidBody.type DYNAMIC is not for a trigger, which would fall through everything; use STATIC, or "
+                    + "KINEMATIC to follow the Transform";
     /** The limits of a cast in metres: the library cannot cast over no distance, and is not exact over a huge one. */
     private static final float SHORTEST = 1e-5f;
     private static final float LONGEST = 1e5f;
@@ -128,6 +131,8 @@ public final class Physics implements Disposable {
     private final Vector3 scale = new Vector3();
     private int bodies;
     private int moving;
+    /** Static bodies made since the search was last set up. */
+    private int unsorted;
     private int stamp;
     private boolean hasSystem;
     private boolean stepped;
@@ -579,8 +584,8 @@ public final class Physics implements Disposable {
         if (!(delta > 0f)) {
             return;
         }
-        if (many) {
-            scene.optimize();
+        if (many || unsorted >= MANY) {
+            sort();
         }
         for (int i = 0; i < entries.size; i++) {
             Entry entry = entries.get(i);
@@ -601,6 +606,23 @@ public final class Physics implements Disposable {
             moveBodies(delta);
         }
         zones.update(scene, entityByIndex, moves);
+    }
+
+    /**
+     * Makes the bodies of all {@code RigidBody} components added since the last step, and prepares the search for
+     * rays and pairs (F3-062). The next step would do it too: call this after loading a level, so the time it takes
+     * (hulls and meshes most of all) falls into the loading and not into the first frame.
+     */
+    public void makeBodies() {
+        scene();
+        if (sync() || unsorted > 0) {
+            sort();
+        }
+    }
+
+    private void sort() {
+        scene.optimize();
+        unsorted = 0;
     }
 
     private void moveBodies(float delta) {
@@ -832,6 +854,8 @@ public final class Physics implements Disposable {
             moving++;
             entry.awake = true;
             entry.jumps = jumps(entry);
+        } else {
+            unsorted++;
         }
         return entry;
     }
@@ -904,8 +928,7 @@ public final class Physics implements Disposable {
     private String makeZone(Entry entry) {
         RigidBody c = entry.component;
         if (c.type == RigidBody.Type.DYNAMIC) {
-            return "RigidBody.type DYNAMIC is not for a trigger, which would fall through everything; use STATIC, or "
-                    + "KINEMATIC to follow the Transform";
+            return NO_DYNAMIC_TRIGGER;
         }
         if (!readPose(entry)) {
             return "its Transform has a number that is not finite";
@@ -988,6 +1011,10 @@ public final class Physics implements Disposable {
 
     /** The scale in the world; exact unless a parent with an uneven scale is turned. */
     private void readScale(Transform t) {
+        worldScale(world, t, scale);
+    }
+
+    static void worldScale(World world, Transform t, Vector3 scale) {
         scale.set(t.scale);
         for (int p = t.getParent(); p != World.NONE;) {
             Transform parent = world.get(p, Transform.class);

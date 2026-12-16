@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
+import dev.ember3d.debug.DebugOverlay;
 import com.sun.management.OperatingSystemMXBean;
 import dev.ember3d.ecs.World;
 import java.lang.management.ManagementFactory;
@@ -110,14 +111,49 @@ class LifecycleTest {
         assertThat(kept).as("MB kept in the Java heap by 2000 scenes").isLessThan(2f);
         // Java's own memory jumps by some MB now and then, up or down; a leak grows in every stretch. So the median
         // of the eight stretches counts, for all eight.
+        float grown = median(memory);
+        System.out.println("grown by 2000 scenes: " + grown + " MB");
+        assertThat(grown).as("MB grown by 2000 scenes").isLessThan(10f);   // F3-060 allows 5 for 400
+    }
+
+    @Test
+    void levelsHullsAndDrawingsDoNotGrowTheProcess() {
+        try (Models models = new Models()) {
+            DebugOverlay debug = new DebugOverlay(true, true);
+            long[] memory = new long[9];
+            for (int i = 1; i <= 600; i++) {
+                try (Scene scene = models.scene()) {
+                    models.loader().load(scene.world, "level.bodies");
+                    RigidBody table = new RigidBody();
+                    table.type = RigidBody.Type.DYNAMIC;
+                    table.shape = RigidBody.Shape.HULLS;
+                    table.model = "model.table";
+                    int entity = scene.add(table, 3f, 4f, 2f);
+                    scene.physics.makeBodies();
+                    scene.steps(2);
+                    // a new drawing each time, so nothing is kept
+                    assertThat(new BodyDrawing().draw(scene.world, entity, table, models.assets, debug)).isNull();
+                    debug.toggle();
+                    debug.toggle();
+                }
+                if (i >= 200 && i % 50 == 0) {
+                    memory[i / 50 - 4] = outsideTheJavaHeap();
+                }
+            }
+            float grown = median(memory);
+            System.out.println("grown by 400 levels: " + grown + " MB");
+            assertThat(grown).as("MB grown by 400 levels").isLessThan(5f);
+        }
+    }
+
+    /** The middle one of the eight stretches between the numbers, for all eight, in MB. */
+    private static float median(long[] memory) {
         long[] stretches = new long[8];
         for (int i = 0; i < stretches.length; i++) {
             stretches[i] = memory[i + 1] - memory[i];
         }
         Arrays.sort(stretches);
-        float grown = (stretches[3] + stretches[4]) / 2f * stretches.length / 1048576f;
-        System.out.println("grown by 2000 scenes: " + grown + " MB");
-        assertThat(grown).as("MB grown by 2000 scenes").isLessThan(10f);   // F3-060 allows 5 for 400
+        return (stretches[3] + stretches[4]) / 2f * stretches.length / 1048576f;
     }
 
     private static long usedJavaHeap() {

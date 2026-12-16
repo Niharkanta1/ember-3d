@@ -28,7 +28,8 @@ import java.util.List;
  * {@code color} ({@code "#RRGGBBAA"}), {@code vector2}, {@code vector3}, {@code rotation} (Euler degrees
  * {@code [yaw, pitch, roll]}), {@code rectangle}, {@code floats}, {@code stringMap}, and {@code params} for a component
  * that is a table of shader parameters ({@code MaterialParams}, F3-011), listed as one {@code "*"} entry. Components and fields keep
- * registration and declaration order. {@code EntityRef} fields are left out: only code sets them.
+ * registration and declaration order. {@code EntityRef} fields are left out: only code sets them. Level words
+ * (F3-062), when there are any, follow the components: {@code "levelWords": { "body": ["box", "mesh"] }}.
  */
 @PublicApi
 public final class ComponentSchema {
@@ -89,7 +90,25 @@ public final class ComponentSchema {
             }
             b.append(firstField ? "}" : "\n    }");
         }
-        b.append(firstComponent ? "}\n}\n" : "\n  }\n}\n");
+        b.append(firstComponent ? "}" : "\n  }");
+        if (!registry.levelWords().isEmpty()) {
+            b.append(",\n  \"levelWords\": {");
+            boolean firstWord = true;
+            for (String key : registry.levelWords()) {
+                b.append(firstWord ? "\n" : ",\n").append("    ");
+                firstWord = false;
+                string(b, key);
+                b.append(": [");
+                List<String> values = registry.levelWord(key).values();
+                for (int i = 0; i < values.size(); i++) {
+                    b.append(i == 0 ? "" : ", ");
+                    string(b, values.get(i));
+                }
+                b.append(']');
+            }
+            b.append("\n  }");
+        }
+        b.append("\n}\n");
         return b.toString();
     }
 

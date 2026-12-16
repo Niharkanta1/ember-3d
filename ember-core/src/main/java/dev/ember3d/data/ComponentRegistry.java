@@ -36,6 +36,10 @@ import java.util.function.Supplier;
 @PublicApi
 public final class ComponentRegistry {
 
+    /** Keys of level nodes and map objects that the engine itself reads. */
+    private static final Set<String> LEVEL_KEYS = Set.of("name", "position", "rotation", "scale", "prefab", "spawn",
+            "model", "collider", "hidden", "set", "properties", "room", "socket", "width", "depth", "weight", "tags");
+
     /** One registered component type. */
     static final class Type {
         final String name;
@@ -82,6 +86,8 @@ public final class ComponentRegistry {
 
     private final Map<String, Type> byName = new LinkedHashMap<>();
     private final Map<Class<?>, Type> byClass = new LinkedHashMap<>();
+    private final Map<String, LevelWord> words = new LinkedHashMap<>();
+    private final Map<Class<?>, ComponentDrawing<?>> drawings = new LinkedHashMap<>();
 
     /** A registry with the engine components. */
     public ComponentRegistry() {
@@ -131,6 +137,59 @@ public final class ComponentRegistry {
         byName.put(name, t);
         byClass.put(type, t);
         return this;
+    }
+
+    /**
+     * Adds a property for level nodes and map objects (F3-062). Returns this.
+     *
+     * @throws IllegalArgumentException if the key is blank, has a dot, is taken or is one of the engine's own
+     */
+    public ComponentRegistry registerLevelWord(LevelWord word) {
+        String key = Objects.requireNonNull(word, "word").key();
+        if (key == null || key.isBlank() || key.indexOf('.') >= 0) {
+            throw new IllegalArgumentException("A level word needs a key without a dot (was \"" + key + "\")");
+        }
+        if (LEVEL_KEYS.contains(key)) {
+            throw new IllegalArgumentException("The level word \"" + key + "\" is a key of the engine's own");
+        }
+        if (words.putIfAbsent(key, word) != null) {
+            throw new IllegalArgumentException("A level word \"" + key + "\" is already registered");
+        }
+        return this;
+    }
+
+    /** The level word with this key, or null. */
+    public LevelWord levelWord(String key) {
+        return words.get(key);
+    }
+
+    /** The keys of all level words, in registration order. */
+    public Set<String> levelWords() {
+        return Collections.unmodifiableSet(words.keySet());
+    }
+
+    /**
+     * Sets how the dev tools and the editor draw a component (F3-062). Returns this.
+     *
+     * @throws IllegalArgumentException if the component already has a drawing
+     */
+    public <T> ComponentRegistry registerDrawing(Class<T> component, ComponentDrawing<T> drawing) {
+        Objects.requireNonNull(component, "component");
+        if (drawings.putIfAbsent(component, Objects.requireNonNull(drawing, "drawing")) != null) {
+            throw new IllegalArgumentException(component.getName() + " already has a drawing");
+        }
+        return this;
+    }
+
+    /** How a component is drawn, or null. */
+    @SuppressWarnings("unchecked")   // registerDrawing keeps class and drawing of one type together
+    public <T> ComponentDrawing<T> drawing(Class<T> component) {
+        return (ComponentDrawing<T>) drawings.get(component);
+    }
+
+    /** The components that have a drawing, in registration order. */
+    public Set<Class<?>> drawnComponents() {
+        return Collections.unmodifiableSet(drawings.keySet());
     }
 
     public boolean contains(String name) {

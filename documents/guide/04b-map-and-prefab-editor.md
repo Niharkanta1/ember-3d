@@ -38,7 +38,7 @@ in the **Open** panel on the right: a prefab, a map, or a model or room to look 
 | W, E, R | Move, rotate, scale handles |
 | X | World axes or the object's own |
 | Ctrl, held while dragging | Switches snapping off (or on) |
-| G, C | Grid, collider outlines |
+| G, C | Grid, outlines of colliders and physics bodies |
 | Ctrl + Z, Ctrl + Y | Undo, redo (Ctrl + Shift + Z too) |
 | Ctrl + S | Save the prefab or map |
 | Ctrl + D, Ctrl + A, Delete | Maps: duplicate, select all, delete |

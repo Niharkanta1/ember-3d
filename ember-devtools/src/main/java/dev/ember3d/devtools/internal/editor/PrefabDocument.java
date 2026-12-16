@@ -3,6 +3,7 @@ package dev.ember3d.devtools.internal.editor;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.UnaryOperator;
 
@@ -84,6 +85,15 @@ final class PrefabDocument {
             }
             return components;
         });
+    }
+
+    /** Sets several fields of one component; null values remove the key. */
+    JsonValue withValues(JsonValue root, String component, Map<String, JsonValue> values) {
+        JsonValue out = root;
+        for (Map.Entry<String, JsonValue> v : values.entrySet()) {
+            out = withValue(out, component, v.getKey(), v.getValue());
+        }
+        return out;
     }
 
     JsonValue withComponent(JsonValue root, String component) {

@@ -10,6 +10,7 @@ dependencies {
     implementation libs.xjolt.core
 
     testImplementation testFixtures(project(':ember-core'))
+    testImplementation libs.gdx.backend.headless   // models for LevelBodiesTest, as ember-core's own tests
     testRuntimeOnly libs.xjolt.desktop
     testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
 }

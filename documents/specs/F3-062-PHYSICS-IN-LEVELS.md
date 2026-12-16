@@ -1,6 +1,6 @@
 # F3-062 — Physics in levels and maps
 
-- Status: Draft at template depth 2026-12-16, waits for the developer's approval
+- Status: Implemented (I3-720, 2026-12-16); approved by the developer 2026-12-16
 - Phase: 5
 - Module / package: `ember-core` (`ember.scene3d`, `ember.data`, `ember.assets`), `ember-physics`, `ember-devtools`,
   `tools/blender-addon`, `demos/demo-physics`
@@ -256,3 +256,48 @@ hand with its own sample.
    guide gets a limit for collision meshes and the advice to use a simpler hidden one.
 5. **Mirrored nodes:** the loader reads a node's scale without its sign today, so a node mirrored in Blender is already
    placed wrongly. This task does not change that; the add-on's checks do not warn about it.
+
+## Implementation notes (2026-12-16)
+The three proposals under "Risks/open questions" are approved with the spec. All criteria are met. Screenshots:
+`F3-062-yard.png` (the running demo with its bodies drawn: static grey, dynamic green, zones yellow) and
+`F3-062-editor.png` (the table's five hulls in the map editor).
+
+**Measured** ("Measure" in the yard; the desktop figures come from a dev build)
+
+| | Desktop | Phone, release (3 runs) | Budget on the phone |
+|---|---|---|---|
+| Bodies of the yard and 200 props, first / again | 14 / 12 ms | 40 to 42 / 24 ms | 150 ms |
+| 40 bodies of known shapes in one step, median / longest | 0.19 / 0.53 ms | 0.42 to 0.45 / 1.2 ms | 4 ms |
+| 100 rays over 2000 static bodies in groups of 40 | 0.07 ms | 0.11 to 0.20 ms | 0.5 ms |
+| A mesh of 100 352 triangles | 91 ms | 216 ms | |
+| Drawing the shapes of 500 bodies | 0.53 ms a frame | | (1 ms on desktop) |
+
+- **Question 4 is answered:** about 2 ms for each 1000 triangles on the phone. A ground of 10 000 is no concern while
+  loading; one of 100 000 needs a loading screen or a simpler hidden mesh.
+- **Sorting** is worth having: without it the ray over 2000 bodies in groups of 40 costs 16.6 us instead of 0.3 us.
+- **No growth:** 400 levels with hulls and drawings left the process 3.0 MB larger, and a one-off run
+  four times as long did not grow in step with the number of levels (`LifecycleTest`).
+
+**Checked by running it**
+- **The editor,** driven by a script on a copy of the demo's assets: the map's shapes shown; `body` of a table changed to
+  `mesh` (the panel says in red why a moving body cannot have it), `none` and `hull`; undone with the button and Ctrl +
+  Z; turned; saved; played with F5, where the table with one hull was pushed up by the crate under it. "Fit to model"
+  made `prefab.barrel` a capsule, and one undo took it back.
+- **Blender 5.3.1:** the add-on's tests and sample scenes (`blenderCheck`), and by hand a cube with `body = hull` and the
+  trigger button, exported with the demo's schema. The exported file has the properties.
+- **The demo** on desktop and on the phone: throwing, the blast, "Again" (which unloads and loads the level), changing
+  between the scenes.
+
+**Deviations**
+- `ModelGeometry` also has a public field `node`, and a constructor with it.
+- The shape making moved out of `PhysicsScene` into `internal.Shapes`, as the drawing needs it without a scene.
+- A value that only the body itself can refuse (`mesh` on a moving body or a zone) is no level problem: the physics
+  report it when the body is made, and the editor shows it in the Object panel.
+- The classes for the drawing are in a release build, as they belong to `ember-physics`; only the dev tools call them.
+- In the dev tools the option is named "Colliders and bodies", in the editor "Shapes (C)".
+- The two scenes of the demo share a base class, `ThrowScene`; `HeapScene` was split for it.
+
+**Known limits**
+- `body = none` with `RigidBody` values left in `set` still makes a body, a box of one metre, as these values always
+  did. The component's X in the Object panel removes them.
+- Nobody has used the new parts of the editor by hand yet.

@@ -1,6 +1,7 @@
 package dev.ember3d.demo.physics;
 
 import dev.ember3d.app.EngineConfig;
+import dev.ember3d.app.Scene;
 
 /** The physics demo's setup (F3-060), shared by the desktop and Android launchers. */
 public final class PhysicsDemo {
@@ -8,7 +9,15 @@ public final class PhysicsDemo {
     /** The name used for log files and the app-data folder. */
     public static final String NAME = "demo-physics";
 
+    /** The map of the second scene (F3-062). */
+    static final String YARD = "map.yard";
+
     private PhysicsDemo() {
+    }
+
+    /** The scene that plays a map, for the editor's Play button. */
+    public static Scene mapScene(String map) {
+        return new YardScene(map);
     }
 
     /** The configuration both launchers use; {@code devMode} shows the debug overlay at start. */
@@ -19,7 +28,7 @@ public final class PhysicsDemo {
         config.debugOverlayVisibleAtStart = devMode;
         config.components = new PhysicsDemoComponents();
         config.defaultShader = "ember.toon";
-        config.inputBindings = "input.physics";   // click or tap: throw a ball; R: again
+        config.inputBindings = "input.physics";   // click or tap: throw a ball; R: again; L: the other scene
         config.firstScene = HeapScene::new;
         return config;
     }

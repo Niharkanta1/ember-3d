@@ -11,6 +11,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.BoundingBox;
 import com.badlogic.gdx.math.collision.Ray;
 import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.IntMap;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
@@ -120,7 +121,9 @@ public final class Editor {
     private Schema schema;
     private PrefabPanel prefabPanel;
     private final List<String> invalid = new ArrayList<>();   // why the preview could not follow the last change
-    private boolean colliders = true;
+    private boolean shapes = true;
+    /** By entity, why a component's shape cannot be drawn (F3-062); the dev tools fill it each frame. */
+    private final IntMap<String> shapeProblems = new IntMap<>();
     private String saved;           // the toolbar's message about the last save
     private String saveError;
     private final EditHistory history = new EditHistory(UNDO_STEPS);
@@ -246,9 +249,14 @@ public final class Editor {
         return isOpen() && map != null;
     }
 
-    /** Whether the dev tools should draw colliders for the open prefab or map. */
-    public boolean showsColliders() {
-        return (editsPrefab() || editsMap()) && colliders;
+    /** Whether the dev tools should draw colliders and other shapes for the open prefab or map. */
+    public boolean showsShapes() {
+        return (editsPrefab() || editsMap()) && shapes;
+    }
+
+    /** Where the dev tools note, by entity, why a shape cannot be drawn; shown beside the object. */
+    public IntMap<String> shapeProblems() {
+        return shapeProblems;
     }
 
     // ---- The scene's calls ----
@@ -491,7 +499,8 @@ public final class Editor {
     private Schema schema() {
         if (schema == null) {
             schema = new Schema(context.prefabs().registry());
-            prefabPanel = new PrefabPanel(context.assets(), schema, this::changePrefab);
+            prefabPanel = new PrefabPanel(context.assets(), schema, new FitWords(context.prefabs().registry()),
+                    this::changePrefab);
         }
         return schema;
     }
@@ -569,7 +578,7 @@ public final class Editor {
         closeFile();
         document = new EditDocument(world, id);   // the map keeps its objects itself
         map = new MapEditor(context, renderer, previews(), schema(), next, options.roomCell,
-                this::changeMap);
+                shapeProblems, this::changeMap);
         map.enter(world);
         filePath = path;
         fileIsNew = isNew;
@@ -983,7 +992,7 @@ public final class Editor {
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.G)) {
             grid = !grid;
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.C)) {
-            colliders = !colliders;
+            shapes = !shapes;
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.F)) {
             frameSelection();
         } else if (Gdx.input.isKeyJustPressed(Input.Keys.HOME)) {
@@ -1125,7 +1134,12 @@ public final class Editor {
         toolbar();
         openPanel();
         if (prefab != null) {
-            prefabPanel.draw(prefab, invalid);
+            List<String> shown = new ArrayList<>(invalid);
+            String shape = document.size() == 0 ? null : shapeProblems.get(document.entity(0));
+            if (shape != null) {
+                shown.add(shape);   // does not keep the prefab from being saved
+            }
+            prefabPanel.draw(prefab, shown);
         } else if (map != null) {
             map.draw();
         }
@@ -1359,8 +1373,8 @@ public final class Editor {
         }
         ImGui.endDisabled();
         ImGui.sameLine();
-        if (ImGui.checkbox("Collider (C)", colliders)) {
-            colliders = !colliders;
+        if (ImGui.checkbox("Shapes (C)", shapes)) {
+            shapes = !shapes;
         }
         if (map != null) {
             String why = cannotPlay();

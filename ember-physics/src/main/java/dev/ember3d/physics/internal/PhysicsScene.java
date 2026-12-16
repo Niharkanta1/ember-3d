@@ -15,9 +15,6 @@ import jolt.enums.EMotionQuality;
 import jolt.enums.EMotionType;
 import jolt.enums.EOverrideMassProperties;
 import jolt.geometry.AABox;
-import jolt.geometry.Triangle;
-import jolt.geometry.TriangleList;
-import jolt.math.ArrayVec3;
 import jolt.math.Quat;
 import jolt.math.Vec3;
 import jolt.physics.PhysicsSettings;
@@ -35,15 +32,7 @@ import jolt.physics.collision.broadphase.BroadPhaseLayer;
 import jolt.physics.collision.broadphase.BroadPhaseLayerInterfaceTable;
 import jolt.physics.collision.broadphase.DefaultBroadPhaseLayerFilter;
 import jolt.physics.collision.broadphase.ObjectVsBroadPhaseLayerFilterTable;
-import jolt.physics.collision.shape.BoxShape;
-import jolt.physics.collision.shape.CapsuleShape;
-import jolt.physics.collision.shape.ConvexHullShapeSettings;
-import jolt.physics.collision.shape.MeshShapeSettings;
-import jolt.physics.collision.shape.RotatedTranslatedShapeSettings;
 import jolt.physics.collision.shape.Shape;
-import jolt.physics.collision.shape.ShapeResult;
-import jolt.physics.collision.shape.ShapeSettings;
-import jolt.physics.collision.shape.SphereShape;
 
 /**
  * One scene of the physics library behind plain numbers (F3-060). Who frees what, learned in spike S3-02:
@@ -90,8 +79,6 @@ public final class PhysicsScene {
             "more than " + Layers.MOST + " different pairs of layer and mask are in use";
     /** X, Y and Z translation, the library's bits for the allowed movements. */
     private static final int NO_ROTATION = 1 | 2 | 4;
-    /** The round edge the library gives boxes; thin boxes need a smaller one. */
-    private static final float EDGE = 0.05f;
 
     /** The last pose or vector read. */
     public float x;
@@ -107,7 +94,7 @@ public final class PhysicsScene {
     public final SceneQueries queries;
 
     private final List<IDLBase> owned = new ArrayList<>();
-    private final Map<Object, Shape> shared = new HashMap<>();
+    private final Shapes shapes;
     private final PhysicsSystem system;
     private final BodyInterface bodies;
     private final TempAllocatorImpl temp;
@@ -127,6 +114,7 @@ public final class PhysicsScene {
 
     public PhysicsScene(int maxBodies, int maxMovingBodies) {
         Natives.load();
+        shapes = new Shapes();
         v = own(JoltNew.Vec3());
         w = own(JoltNew.Vec3());
         q = own(JoltNew.Quat(0f, 0f, 0f, 1f));
@@ -191,8 +179,9 @@ public final class PhysicsScene {
             error = TOO_MANY_LAYERS;
             return null;
         }
-        Shape shape = shape(data);
+        Shape shape = shapes.shape(data);
         if (shape == null) {
+            error = shapes.error;
             return null;
         }
         float mass = 0f;
@@ -256,8 +245,9 @@ public final class PhysicsScene {
             error = TOO_MANY_LAYERS;
             return null;
         }
-        Shape shape = shape(data);
+        Shape shape = shapes.shape(data);
         if (shape == null) {
+            error = shapes.error;
             return null;
         }
         ObjectLayerFilter filter = zoneLayers.get(objectLayer);
@@ -285,7 +275,7 @@ public final class PhysicsScene {
     /** Wakes the sleeping bodies at a body: whatever rests on it must notice when it goes. */
     public void wakeAround(Body body) {
         AABox box = bodies.GetTransformedShape(body.id).GetWorldSpaceBounds();
-        v.Set(EDGE, EDGE, EDGE);
+        v.Set(Shapes.EDGE, Shapes.EDGE, Shapes.EDGE);
         box.ExpandBy(v);
         bodies.ActivateBodiesInAABox(box, searchBroad, searchLayer);
     }
@@ -453,10 +443,7 @@ public final class PhysicsScene {
         system.SetContactListener(ContactListener.NULL);
         queries.close();
         system.dispose();
-        for (Shape shape : shared.values()) {
-            shape.Release();
-        }
-        shared.clear();
+        shapes.close();
         for (int i = owned.size() - 1; i >= 0; i--) {
             owned.get(i).dispose();
         }
@@ -468,107 +455,5 @@ public final class PhysicsScene {
         bodies.RemoveBody(body.id);
         bodies.DestroyBody(body.id);
         body.id.dispose();
-    }
-
-    // ---- shapes -------------------------------------------------------------------------------------------------
-
-    /** A shape the caller must release once; null with {@link #error} when it cannot be made. */
-    private Shape shape(ShapeData data) {
-        Shape shape = data.key == null ? null : shared.get(data.key);
-        if (shape != null) {
-            shape.AddRef();
-            return shape;
-        }
-        shape = base(data);
-        if (shape != null && (data.offsetX != 0f || data.offsetY != 0f || data.offsetZ != 0f)) {
-            v.Set(data.offsetX, data.offsetY, data.offsetZ);
-            q.Set(0f, 0f, 0f, 1f);
-            RotatedTranslatedShapeSettings moved = JoltNew.RotatedTranslatedShapeSettings(v, q, shape);
-            Shape inner = shape;
-            shape = create(moved);
-            inner.Release();
-        }
-        if (shape != null && data.key != null) {
-            shape.AddRef();
-            shared.put(data.key, shape);
-        }
-        return shape;
-    }
-
-    private Shape base(ShapeData data) {
-        Shape shape;
-        switch (data.kind) {
-            case BOX -> {
-                v.Set(data.a, data.b, data.c);
-                shape = new BoxShape(v, Math.min(EDGE, 0.2f * Math.min(data.a, Math.min(data.b, data.c))));
-            }
-            case SPHERE -> shape = new SphereShape(data.a);
-            case CAPSULE -> {
-                float straight = data.b / 2f - data.a;
-                shape = straight > 1e-4f * data.a ? new CapsuleShape(straight, data.a) : new SphereShape(data.a);
-            }
-            case HULL -> {
-                return hull(data.points);
-            }
-            default -> {
-                return mesh(data.points, data.indices);
-            }
-        }
-        shape.AddRef();
-        return shape;
-    }
-
-    private Shape hull(float[] points) {
-        ArrayVec3 list = new ArrayVec3();
-        list.reserve(points.length / 3);
-        for (int i = 0; i + 2 < points.length; i += 3) {
-            v.Set(points[i], points[i + 1], points[i + 2]);
-            list.push_back(v);
-        }
-        ConvexHullShapeSettings settings = new ConvexHullShapeSettings(list);
-        list.dispose();
-        return create(settings);
-    }
-
-    private Shape mesh(float[] points, int[] indices) {
-        TriangleList list = new TriangleList();
-        list.reserve(indices.length / 3);
-        Vec3 a = JoltNew.Vec3();
-        Vec3 b = JoltNew.Vec3();
-        Vec3 c = JoltNew.Vec3();
-        for (int i = 0; i + 2 < indices.length; i += 3) {
-            set(a, points, indices[i]);
-            set(b, points, indices[i + 1]);
-            set(c, points, indices[i + 2]);
-            Triangle triangle = new Triangle(a, b, c);
-            list.push_back(triangle);
-            triangle.dispose();
-        }
-        a.dispose();
-        b.dispose();
-        c.dispose();
-        // Not JoltNew.MeshShapeSettings: what it returns can never be freed (S3-02).
-        MeshShapeSettings settings = new MeshShapeSettings(list);
-        list.dispose();
-        return create(settings);
-    }
-
-    private static void set(Vec3 out, float[] points, int index) {
-        out.Set(points[3 * index], points[3 * index + 1], points[3 * index + 2]);
-    }
-
-    /** Makes the shape the settings describe, disposes the settings, and returns it with one reference. */
-    private Shape create(ShapeSettings settings) {
-        ShapeResult result = settings.Create();
-        Shape shape = null;
-        if (result.IsValid()) {
-            shape = Shape.native_new();
-            shape.native_copy(result.Get());
-            shape.AddRef();
-        } else {
-            error = "its shape cannot be made: " + (result.HasError() ? result.GetError().c_str() : "unknown reason");
-        }
-        settings.dispose();
-        return shape;
     }
 }

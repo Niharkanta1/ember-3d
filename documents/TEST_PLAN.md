@@ -35,6 +35,11 @@
   the reason in the report.
 
 ## Current state (2026-12-16)
+- 1355 JVM tests, 1350 passed and 5 skipped (`gradlew -q build`, 2026-12-16 after I3-720): `ember-core` 802
+  (`LevelWordTest`), `ember-physics` 91 (`LevelBodiesTest`, `HullsTest`, `SortingTest`, `BodyDrawingTest`,
+  `OutlineTest`), `ember-devtools` 71 (`LevelWordsTest`); the others as below. The Blender add-on's tests and samples in
+  Blender 5.3.1 (`blenderCheck`). Manual: the demo's yard on desktop and on the phone in release, the editor driven by a
+  script, `F3-062-yard.png`.
 - 1317 JVM tests, 1312 passed and 5 skipped (`gradlew -q build`, 2026-12-16 after I3-710): `ember-physics` 68
   (`CastTest`, `OverlapTest`, `TriggerTest`, `HitTest`, `QueryMisuseTest`, `QueryBudgetTest`; `LifecycleTest` also
   watches the Java heap), `demos/demo-physics` 9 (`KitZoneTest`); the others as below. Manual: `demo-physics` on desktop

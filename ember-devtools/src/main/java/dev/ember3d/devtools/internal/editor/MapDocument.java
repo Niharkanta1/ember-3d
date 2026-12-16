@@ -74,7 +74,7 @@ final class MapDocument {
                     }
                     placed = true;
                 } else {
-                    if (!placed && value(json, key) == null && KEYS.indexOf(v.name) > KEYS.indexOf(key)) {
+                    if (!placed && value(json, key) == null && rank(v.name) > rank(key)) {
                         out.addChild(key, PrefabDocument.copy(value));
                         placed = true;
                     }
@@ -85,6 +85,13 @@ final class MapDocument {
                 out.addChild(key, PrefabDocument.copy(value));
             }
             return new Item(number, out);
+        }
+
+        /** A level word such as {@code body} (F3-062) goes behind {@code collider}; unknown keys count as one. */
+        private static int rank(String key) {
+            int index = KEYS.indexOf(key);
+            int collider = KEYS.indexOf("collider");
+            return index < 0 ? collider * 2 + 1 : index * 2;
         }
 
         /** With {@code position}, {@code rotation} or {@code scale}, to 0.001; left out at its default. */

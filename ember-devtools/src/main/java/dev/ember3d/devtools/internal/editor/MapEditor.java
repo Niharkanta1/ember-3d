@@ -8,6 +8,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.BoundingBox;
 import com.badlogic.gdx.math.collision.Ray;
 import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.IntMap;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.app.EngineContext;
@@ -50,7 +51,8 @@ final class MapEditor {
     private static final Color CELLS = new Color(0.3f, 0.9f, 1f, 1f);
     private static final Color SOCKET = new Color(1f, 0.5f, 0.9f, 1f);
     private static final float LIFT = 0.05f;   // above the floor, metres
-    private static final String[] COLLIDERS = {"none", "box", "circle"};
+    private static final String NONE = "none";
+    private static final List<String> COLLIDERS = List.of("box", "circle");
 
     private final EngineContext context;
     private final Renderer renderer;
@@ -59,6 +61,7 @@ final class MapEditor {
     private final MapDocument document;
     private final Changes changes;
     private final PrefabPanel components;
+    private final IntMap<String> shapeProblems;   // by entity, why its shape cannot be drawn (F3-062)
     private final float cell;        // the game's room cells in metres, 0 for none (F3-059)
 
     private World world;         // the editor's, while it is open
@@ -98,7 +101,8 @@ final class MapEditor {
     private Schema over;
 
     MapEditor(EngineContext context, Renderer renderer, PrefabLibrary previews, Schema schema, MapDocument document,
-            float cell, Changes changes) {
+            float cell, IntMap<String> shapeProblems, Changes changes) {
+        this.shapeProblems = shapeProblems;
         this.cell = cell;
         this.context = context;
         this.renderer = renderer;
@@ -106,7 +110,7 @@ final class MapEditor {
         this.schema = schema;
         this.document = document;
         this.changes = changes;
-        this.components = new PrefabPanel(context.assets(), schema, this::changeComponents);
+        this.components = new PrefabPanel(context.assets(), schema, null, this::changeComponents);
     }
 
     MapDocument document() {
@@ -554,9 +558,18 @@ final class MapEditor {
                 numbers(item, "rotation", 0.5f);
                 numbers(item, "scale", 0.02f);
                 if (!item.kind().equals("prefab")) {
-                    collider(item);
+                    word(item, "collider", COLLIDERS);
+                    for (String key : previews.registry().levelWords()) {   // "body" in a game with physics (F3-062)
+                        word(item, key, previews.registry().levelWord(key).values());
+                    }
                 }
                 ImGui.popItemWidth();
+                String problem = shapeProblems.get(view.entity(item.number()));
+                if (problem != null) {
+                    ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+                    ImGui.textWrapped(problem);
+                    ImGui.popStyleColor();
+                }
                 ImGui.separator();
                 overrides(item);
                 ImGui.separator();
@@ -615,13 +628,16 @@ final class MapEditor {
         }
     }
 
-    private void collider(MapDocument.Item item) {
-        String now = item.text("collider");
-        if (ImGui.beginCombo("collider", now.isEmpty() ? COLLIDERS[0] : now)) {
-            for (String each : COLLIDERS) {
+    /** A property with fixed values, or none. */
+    private void word(MapDocument.Item item, String key, List<String> values) {
+        String now = item.text(key);
+        if (ImGui.beginCombo(key, now.isEmpty() ? NONE : now)) {
+            if (ImGui.selectable(NONE, now.isEmpty())) {
+                set(item, key, "Change " + item.name(), null);
+            }
+            for (String each : values) {
                 if (ImGui.selectable(each, each.equals(now))) {
-                    set(item, "collider", "Change " + item.name(),
-                            each.equals(COLLIDERS[0]) ? null : new JsonValue(each));
+                    set(item, key, "Change " + item.name(), new JsonValue(each));
                 }
             }
             ImGui.endCombo();

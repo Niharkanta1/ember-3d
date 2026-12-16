@@ -36,6 +36,11 @@ public final class RigidBody {
         CAPSULE,
         /** The smallest convex form around the points of {@link #model} or {@link #vertices}; up to 256 corners. */
         HULL,
+        /**
+         * One hull around each node of {@link #model} that has a mesh, together one body: a table of four legs and a
+         * top keeps the room under it. At most 64 nodes.
+         */
+        HULLS,
         /** The triangles of {@link #model} or {@link #vertices}; only for static bodies. */
         MESH
     }
@@ -49,8 +54,13 @@ public final class RigidBody {
     public float radius = 0.5f;
     /** {@code CAPSULE}: the whole height with both round ends, in metres; at most twice the radius makes a ball. */
     public float height = 2f;
-    /** {@code HULL} and {@code MESH}: the ID of a loaded model asset. */
+    /** {@code HULL}, {@code HULLS} and {@code MESH}: the ID of a loaded model asset. */
     public String model;
+    /**
+     * {@code HULL} and {@code MESH} with a {@link #model}: only the meshes of this node, in the node's own space as
+     * {@code Model.node} draws them. Null takes the whole model.
+     */
+    public String node;
     /** {@code HULL} and {@code MESH} instead of a model: x, y, z of each point in metres. */
     public float[] vertices;
     /**

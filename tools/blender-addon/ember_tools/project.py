@@ -21,6 +21,7 @@ class Project:
         self.ids = []
         self.paths = set()
         self.components = None   # name -> {field: {"kind", "default", "values"}}, or None without a schema
+        self.words = {}          # level word -> its values, such as "body" of a game with physics (F3-062)
         self.warnings = []
         self._stamps = None
         self.reload_if_changed()
@@ -91,6 +92,7 @@ class Project:
 
     def _read_schema(self):
         self.components = None
+        self.words = {}
         if not self.schema_file:
             return
         try:
@@ -107,3 +109,4 @@ class Project:
                                  % (data.get("version"), SCHEMA_VERSION))
             return
         self.components = data.get("components", {})
+        self.words = data.get("levelWords", {})

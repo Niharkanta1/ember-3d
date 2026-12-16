@@ -19,6 +19,10 @@ MARKER_DEFAULTS = {
 }
 COLLIDERS = ("box", "circle")
 TRIGGER_KEY = "Collider.trigger"
+# A game with physics has the word "body" in its schema (F3-062).
+BODY = "body"
+BODIES_OF_MESHES = ("hull", "hulls", "mesh")
+BODY_TRIGGER_KEY = "RigidBody.trigger"
 
 _HEX = re.compile(r"#?[0-9a-fA-F]{6}([0-9a-fA-F]{2})?")
 _INT_RANGE = {"int": (-2 ** 31, 2 ** 31 - 1), "long": (-2 ** 63, 2 ** 63 - 1)}
@@ -41,6 +45,19 @@ def set_marker(props, marker):
                 del props[key]
     for key, value in MARKER_DEFAULTS.get(marker, {}).items():
         props[key] = value
+
+
+def set_word(props, key, value):
+    """Sets a property with fixed values, or removes it for "none"."""
+    if value != "none":
+        props[key] = value
+    elif key in props:
+        del props[key]
+
+
+def one_of(values):
+    quoted = ['"%s"' % v for v in values]
+    return quoted[0] if len(quoted) == 1 else ", ".join(quoted[:-1]) + " or " + quoted[-1]
 
 
 def is_field_key(key):
