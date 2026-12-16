@@ -13,6 +13,9 @@
 //   ]
 //   apply from: rootProject.file('gradle/ember-android-app.gradle')
 //
+// A game whose core uses ember-physics, directly or through a kit, also gets the physics library's natives, minSdk 29
+// and its R8 rules (F3-060).
+//
 // The module keeps its own AndroidManifest.xml, resources and proguard-rules.pro, and may add to android {} after
 // applying this file.
 // ----------------------------------------------------------------------------------------------------
@@ -29,6 +32,9 @@ if (!(app instanceof Map)) {
 def catalog = project.extensions.getByType(VersionCatalogsExtension).named('libs')
 def catalogVersion = { String name -> catalog.findVersion(name).get().requiredVersion }
 def catalogLibrary = { String name -> catalog.findLibrary(name).get() }
+
+// Physics (F3-060): its library needs Android 10 and brings its own natives; other games stay as they are (ADR3-004).
+def usesPhysics = dev.ember3d.buildlogic.ModuleUse.uses(project, app.core, dev.ember3d.buildlogic.ModuleUse.PHYSICS)
 
 // Version code from MAJOR.MINOR.PATCH (Ember2D I-255): 0.1.0 -> 100, 1.2.3 -> 10203. A suffix such as -SNAPSHOT is
 // ignored.
@@ -57,7 +63,7 @@ android {
 
     defaultConfig {
         applicationId = app.applicationId
-        minSdk = catalogVersion('androidMinSdk').toInteger()
+        minSdk = catalogVersion(usesPhysics ? 'androidPhysicsMinSdk' : 'androidMinSdk').toInteger()
         targetSdk = catalogVersion('androidTargetSdk').toInteger()
         versionCode = emberVersionCode(project.version.toString())
         versionName = project.version.toString()
@@ -81,6 +87,17 @@ android {
             signingConfig = hasUploadKey ? signingConfigs.upload : signingConfigs.debug
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro',
                     layout.buildDirectory.file('generated/ember-keep-rules.pro').get().asFile
+            if (usesPhysics) {
+                proguardFiles rootProject.file('ember-physics/proguard-rules.pro')
+            }
+        }
+    }
+
+    if (usesPhysics) {
+        packaging {
+            jniLibs {
+                excludes += '**/x86/*.so'   // not shipped, as for libGDX
+            }
         }
     }
 
@@ -160,6 +177,11 @@ dependencies {
     implementation project(app.core)
     implementation project(':ember-android')
     coreLibraryDesugaring catalogLibrary('android-desugar')
+    if (usesPhysics) {
+        // The library's pom names kotlin-stdlib, which nothing uses, and leaves out the second natives (S3-02).
+        runtimeOnly(catalogLibrary('xjolt-android')) { transitive = false }
+        runtimeOnly(catalogLibrary('xjolt-idl-android')) { transitive = false }
+    }
     nativeAbis.each { abi ->
         nativeLibraries.each { name ->
             gdxNatives variantOf(catalogLibrary(name)) { classifier("natives-${abi}") }

@@ -1,0 +1,28 @@
+package dev.ember3d.physics.internal;
+
+/** The numbers of a shape, checked and with the entity's scale applied (F3-060). */
+public final class ShapeData {
+
+    /** The kinds of shapes, as the public component names them. */
+    public enum Kind { BOX, SPHERE, CAPSULE, HULL, MESH }
+
+    public final Kind kind;
+    /** Box: half sizes. Sphere: the radius in {@code a}. Capsule: radius {@code a}, whole height {@code b}. */
+    public float a;
+    public float b;
+    public float c;
+    /** The centre of the shape in the body's space. */
+    public float offsetX;
+    public float offsetY;
+    public float offsetZ;
+    /** Hull: points. Mesh: the triangles' corners. x, y, z each. */
+    public float[] points;
+    /** Mesh: three point numbers per triangle. */
+    public int[] indices;
+    /** Equal keys give equal shapes, which are shared; null for a shape of one body. */
+    public Object key;
+
+    public ShapeData(Kind kind) {
+        this.kind = kind;
+    }
+}

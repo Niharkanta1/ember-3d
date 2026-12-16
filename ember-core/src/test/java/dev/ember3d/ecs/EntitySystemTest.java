@@ -279,4 +279,43 @@ class EntitySystemTest {
 
         assertThatThrownBy(() -> world.runPhase(Phase.UPDATE, time)).isInstanceOf(IllegalStateException.class);
     }
+
+    /** Records {@link #removed()}; may fail (F3-060). */
+    private abstract class Leaving extends EntitySystem {
+        private final String name;
+        private final boolean fails;
+
+        Leaving(String name, Phase phase, boolean fails) {
+            super(phase, world.family(Velocity.class));
+            this.name = name;
+            this.fails = fails;
+        }
+
+        @Override
+        protected void process(int entity, float delta) {
+        }
+
+        @Override
+        protected void removed() {
+            trace.add(name + " " + world().entityCount());
+            if (fails) {
+                throw new IllegalStateException(name);
+            }
+        }
+    }
+
+    @Test
+    void clearingTheWorldTellsEverySystemOnceEvenIfOneThrows() {
+        world.add(world.create(), new Velocity());
+        world.addSystem(new Leaving("a", Phase.FIXED, true) { });
+        world.addSystem(new Leaving("b", Phase.UPDATE, true) { });
+        world.addSystem(new Leaving("c", Phase.RENDER, false) { });
+
+        assertThatThrownBy(world::clear).hasMessage("a")
+                .satisfies(e -> assertThat(e.getSuppressed()).hasSize(1));
+
+        assertThat(trace).as("told after the entities are gone").containsExactly("a 0", "b 0", "c 0");
+        world.clear();
+        assertThat(trace).hasSize(3);
+    }
 }

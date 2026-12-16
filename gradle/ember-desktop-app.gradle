@@ -7,6 +7,7 @@
 //
 // It generates the window icons (16 to 256 px) from the app folder's icon.png (the parent of this module) or the
 // Ember3D default, into the classpath folder ember/app-icons/; the launcher calls DesktopWindow.setIcons(window).
+// A game whose core (the sibling module) uses ember-physics also gets the physics library's natives (F3-060).
 // ----------------------------------------------------------------------------------------------------
 
 def appIcons = tasks.register('appIcons', dev.ember3d.buildlogic.GenerateAppIcons) {
@@ -20,5 +21,13 @@ def appIcons = tasks.register('appIcons', dev.ember3d.buildlogic.GenerateAppIcon
 sourceSets {
     main {
         resources.srcDir(appIcons)
+    }
+}
+
+if (dev.ember3d.buildlogic.ModuleUse.uses(project, "${project.parent.path}:core",
+        dev.ember3d.buildlogic.ModuleUse.PHYSICS)) {
+    def libs = project.extensions.getByType(VersionCatalogsExtension).named('libs')
+    dependencies {
+        runtimeOnly libs.findLibrary('xjolt-desktop').get()
     }
 }

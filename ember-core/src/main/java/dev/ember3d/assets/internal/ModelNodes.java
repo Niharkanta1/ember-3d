@@ -90,23 +90,7 @@ public final class ModelNodes {
      * @throws IllegalArgumentException if the asset is not a loaded model or has no node data
      */
     public static List<NodeData> read(Assets assets, String modelId) {
-        Objects.requireNonNull(assets, "assets");
-        Objects.requireNonNull(modelId, "modelId");
-        if (!assets.contains(modelId)) {
-            throw new IllegalArgumentException("'" + modelId + "' is not in the asset manifest");
-        }
-        if (!assets.isLoaded(modelId)) {
-            throw new IllegalArgumentException("'" + modelId + "' is not loaded (its group is not loaded)");
-        }
-        SceneAsset asset;
-        try {
-            asset = assets.get(modelId, SceneAsset.class);
-        } catch (RuntimeException e) {
-            throw new IllegalArgumentException("'" + modelId + "' is not a model: " + e.getMessage(), e);
-        }
-        if (asset == null || asset.scene == null || asset.scene.model == null) {
-            throw new IllegalArgumentException("'" + modelId + "' has no model");
-        }
+        SceneAsset asset = loaded(assets, modelId);
         GLTF data = asset.data;
         Map<String, GLTFNode> byName = new HashMap<>();
         if (data != null && data.nodes != null) {
@@ -126,6 +110,32 @@ public final class ModelNodes {
             add(root, -1, byName, lights, out);
         }
         return out;
+    }
+
+    /**
+     * A loaded {@code "model"} asset.
+     *
+     * @throws IllegalArgumentException if the asset is not a loaded model
+     */
+    static SceneAsset loaded(Assets assets, String modelId) {
+        Objects.requireNonNull(assets, "assets");
+        Objects.requireNonNull(modelId, "modelId");
+        if (!assets.contains(modelId)) {
+            throw new IllegalArgumentException("'" + modelId + "' is not in the asset manifest");
+        }
+        if (!assets.isLoaded(modelId)) {
+            throw new IllegalArgumentException("'" + modelId + "' is not loaded (its group is not loaded)");
+        }
+        SceneAsset asset;
+        try {
+            asset = assets.get(modelId, SceneAsset.class);
+        } catch (RuntimeException e) {
+            throw new IllegalArgumentException("'" + modelId + "' is not a model: " + e.getMessage(), e);
+        }
+        if (asset == null || asset.scene == null || asset.scene.model == null) {
+            throw new IllegalArgumentException("'" + modelId + "' has no model");
+        }
+        return asset;
     }
 
     private static void add(Node node, int parent, Map<String, GLTFNode> byName,

@@ -1,0 +1,20 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Ember3D physics: rigid bodies on Jolt (F3-060, ADR3-005). Games that use it need Android 10 (ADR3-004).'
+
+dependencies {
+    api project(':ember-core')
+    // Used only in dev.ember3d.physics.internal. The apps add the natives (gradle/ember-*-app.gradle).
+    implementation libs.xjolt.core
+
+    testImplementation testFixtures(project(':ember-core'))
+    testRuntimeOnly libs.xjolt.desktop
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+}
+
+// A Java heap of one size, so LifecycleTest sees what the physics library itself keeps.
+tasks.named('test', Test) {
+    jvmArgs '-XX:+UseSerialGC', '-Xms256m', '-Xmx256m'
+}

@@ -1,14 +1,19 @@
 package dev.ember3d.assets.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.assertj.core.api.Assertions.within;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.assets.loaders.FileHandleResolver;
 import com.badlogic.gdx.graphics.g3d.model.Node;
 import com.badlogic.gdx.graphics.g3d.model.NodePart;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.math.collision.BoundingBox;
 import dev.ember3d.HeadlessGdx;
 import dev.ember3d.assets.AssetLoadException;
+import dev.ember3d.assets.ModelGeometry;
 import java.util.ArrayList;
 import java.util.List;
 import net.mgsx.gltf.scene3d.scene.SceneAsset;
@@ -105,6 +110,41 @@ class ModelAssetsTest {
 
         assertThat(e.problems()).containsExactly(
                 "assets[0] (\"model.box\"): a model must be a .gltf or .glb file (was models/box.obj)");
+    }
+
+    @Test
+    void theTrianglesOfAModelCanBeReadAsNumbers() {
+        load("models");
+
+        ModelGeometry crate = ModelGeometry.read(assets, "model.crate");
+
+        assertThat(crate.indices.length).isEqualTo(36);
+        assertThat(crate.vertices.length % 3).isZero();
+        BoundingBox box = new BoundingBox().inf();
+        for (int i = 0; i < crate.vertices.length; i += 3) {
+            box.ext(crate.vertices[i], crate.vertices[i + 1], crate.vertices[i + 2]);
+        }
+        BoundingBox drawn = assets.get("model.crate", SceneAsset.class).scene.model.calculateBoundingBox(
+                new BoundingBox());
+        assertThat(box.min.dst(drawn.min) + box.max.dst(drawn.max)).isLessThan(1e-4f);
+        assertThat(volume(crate)).as("counter-clockwise seen from outside")
+                .isCloseTo(box.getWidth() * box.getHeight() * box.getDepth(), within(1e-3f));
+        assertThatThrownBy(() -> ModelGeometry.read(assets, "model.nothing"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("model.nothing");
+    }
+
+    /** The volume a closed mesh encloses, positive when its triangles face outwards. */
+    private static float volume(ModelGeometry g) {
+        float sum = 0f;
+        Vector3[] c = {new Vector3(), new Vector3(), new Vector3()};
+        for (int i = 0; i < g.indices.length; i += 3) {
+            for (int k = 0; k < 3; k++) {
+                int v = g.indices[i + k] * 3;
+                c[k].set(g.vertices[v], g.vertices[v + 1], g.vertices[v + 2]);
+            }
+            sum += c[0].dot(c[1].crs(c[2])) / 6f;
+        }
+        return sum;
     }
 
     private static List<NodePart> parts(SceneAsset asset) {

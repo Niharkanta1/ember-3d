@@ -358,6 +358,15 @@ public final class EmberArchitectureRules {
                 .allowEmptyShould(true);
     }
 
+    /** The physics library is used only in {@code dev.ember3d.physics.internal} (F3-060, ADR3-005). */
+    public static ArchRule joltOnlyInternalRule(String base) {
+        return noClasses().that().resideInAPackage(base + "..")
+                .and().resideOutsideOfPackage(base + ".physics.internal..")
+                .should().dependOnClassesThat().resideInAnyPackage("jolt..", "com.github.xpenatan..")
+                .because("the physics library stays behind ember-physics, so it can be replaced (ADR3-005)")
+                .allowEmptyShould(true);
+    }
+
     /** Types that must never appear in a public API signature. */
     public static boolean isHiddenType(JavaClass type) {
         String name = type.getBaseComponentType().getName();
@@ -367,6 +376,8 @@ public final class EmberArchitectureRules {
                 || name.startsWith("com.badlogic.gdx.backends.")
                 || name.startsWith("org.lwjgl.")
                 || name.startsWith("net.mgsx.gltf.")
+                || name.startsWith("jolt.")
+                || name.startsWith("com.github.xpenatan.")
                 || name.startsWith("android.")
                 || name.startsWith("java.nio.file.")
                 || name.equals("java.io.File")

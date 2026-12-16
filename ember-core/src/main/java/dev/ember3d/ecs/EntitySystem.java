@@ -40,6 +40,13 @@ public abstract class EntitySystem {
     protected void end() {
     }
 
+    /**
+     * Called once when the world is cleared (scene exit), after every entity is destroyed: free what the system owns
+     * (F3-060). Not called while a system runs.
+     */
+    protected void removed() {
+    }
+
     /** Whether the system keeps running in {@code UPDATE}/{@code LATE} while the game is paused (pause menus). */
     public boolean runsWhenPaused() {
         return false;

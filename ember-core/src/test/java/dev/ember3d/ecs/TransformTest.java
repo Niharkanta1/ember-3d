@@ -124,4 +124,15 @@ class TransformTest {
         assertThat(t.getInterpolatedRotation(0f, new Quaternion()).getYaw()).isCloseTo(0f, within(1e-3f));
         assertThat(t.getInterpolatedRotation(1f, new Quaternion()).getYaw()).isCloseTo(60f, within(1e-3f));
     }
+
+    @Test
+    void jumpsCountsTeleportsAndNotMovements() {
+        Transform t = new Transform();
+        int before = t.jumps();
+        t.position.set(1f, 2f, 3f);
+        assertThat(t.jumps()).isEqualTo(before);
+        t.teleport(4f, 5f, 6f);
+        t.skipInterpolation();
+        assertThat(t.jumps()).isEqualTo(before + 2);
+    }
 }

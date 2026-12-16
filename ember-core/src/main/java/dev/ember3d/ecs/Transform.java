@@ -46,6 +46,7 @@ public final class Transform {
     int nextSibling = World.NONE;
     int prevSibling = World.NONE;
     int childCount;
+    private int jumps;
 
     // ------------------------------------------------------------------------------------------------
     // Rotation helpers (local space)
@@ -148,6 +149,7 @@ public final class Transform {
     public Transform teleport(float x, float y, float z) {
         position.set(x, y, z);
         previousPosition.set(x, y, z);
+        jumps++;
         return this;
     }
 
@@ -161,7 +163,16 @@ public final class Transform {
         previousPosition.set(position);
         previousRotation.set(rotation);
         previousScale.set(scale);
+        jumps++;
         return this;
+    }
+
+    /**
+     * How often {@link #teleport} and {@link #skipInterpolation} were called. Code that follows an entity (a physics
+     * body, F3-060) compares it to tell a jump from a movement.
+     */
+    public int jumps() {
+        return jumps;
     }
 
     /** {@code previous + (position - previous) * alpha}, written into {@code out}. */

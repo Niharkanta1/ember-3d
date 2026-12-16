@@ -28,6 +28,7 @@ include 'ember-core'
 include 'ember-desktop'   // I3-050 (F3-005)
 include 'ember-android'   // I3-050 (F3-005)
 include 'ember-devtools'  // I3-060 (F3-006)
+include 'ember-physics'   // I3-700 (F3-060)
 
 // Kits (ADR3-007)
 include 'kits:kit-gameplay'        // feature packages dev.ember3d.kit.* (I3-080, F3-008)
@@ -54,6 +55,9 @@ include 'demos:demo-arena:android'
 include 'demos:demo-world:core'      // Phase 3 exit demo: a seeded world explored across sessions (I3-470, F3-043)
 include 'demos:demo-world:desktop'
 include 'demos:demo-world:android'
+include 'demos:demo-physics:core'    // physics: falling bodies, later queries, joints and more (I3-700, F3-060)
+include 'demos:demo-physics:desktop'
+include 'demos:demo-physics:android'
 include 'demos:spike-s3-01:core'      // spike S3-01, kept as a demo at the developer's request (2026-12-04)
 include 'demos:spike-s3-01:desktop'
 include 'demos:spike-s3-01:android'

@@ -1,0 +1,11 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Physics demo (F3-060): game code shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    implementation project(':ember-physics')
+    testImplementation testFixtures(project(':ember-core'))
+}

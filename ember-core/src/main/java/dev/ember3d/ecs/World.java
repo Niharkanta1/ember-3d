@@ -435,8 +435,9 @@ public final class World {
     // ------------------------------------------------------------------------------------------------
 
     /**
-     * Destroys every entity and removes every system (scene exit). Registered component types and families
-     * remain usable; existing handles and references become stale.
+     * Destroys every entity and removes every system (scene exit), then calls {@link EntitySystem#removed()} on each
+     * system. Registered component types and families remain usable; existing handles and references become stale. If
+     * {@code removed()} throws, the other systems are still told, and the first exception is thrown at the end.
      *
      * @throws IllegalStateException if called while a system runs
      */
@@ -448,7 +449,9 @@ public final class World {
             applyDestroy(liveEntities.peek());
         }
         pending.clear();
+        Array<EntitySystem> removed = new Array<>(true, 16);
         for (Array<EntitySystem> systems : systemsByPhase) {
+            removed.addAll(systems);
             systems.clear();
         }
         systemClasses.clear();
@@ -458,6 +461,21 @@ public final class World {
         entitiesByTag.clear();
         entitiesByName.clear();
         names.clear();
+        RuntimeException failure = null;
+        for (EntitySystem system : removed) {
+            try {
+                system.removed();
+            } catch (RuntimeException e) {
+                if (failure == null) {
+                    failure = e;
+                } else {
+                    failure.addSuppressed(e);
+                }
+            }
+        }
+        if (failure != null) {
+            throw failure;
+        }
     }
 
     static String describe(int entity) {

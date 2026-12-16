@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.6, 0.6, 0.6] },
+  "Model": { "asset": "model.sphere" },
+  "RigidBody": { "type": "DYNAMIC", "shape": "SPHERE", "radius": 0.5, "density": 200, "bounce": 0.3 }
+ }
+}

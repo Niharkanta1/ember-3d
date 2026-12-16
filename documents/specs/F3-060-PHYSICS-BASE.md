@@ -1,6 +1,6 @@
 # F3-060 — Physics base
 
-- Status: Draft at template depth 2026-12-16, waits for the developer's approval
+- Status: Implemented (I3-700, 2026-12-16); approved by the developer the same day. Not yet tried on Android 10 to 12
 - Phase: 5
 - Module / package: new module `ember-physics`, package `dev.ember3d.physics`; one hook in `ember.ecs`; build files;
   new demo `demos/demo-physics`
@@ -248,3 +248,50 @@ only what it touches.
 4. **The library can still end the program** if a scene makes more than 16 contacts per moving body, for example many
    hulls inside a fine mesh. The worst case tried, boxes pressed into each other, stayed below it.
 5. **API 29 to 32 were never tried** (S3-02). Until the emulator run, support for Android 10 to 12 is an assumption.
+
+## Implementation notes (2026-12-16)
+All criteria are met but for one part of 11: on the phone a step with the heap falling takes 1.3 ms when measured by
+itself, but 3.4 to 3.7 ms inside the running demo. Screenshot: `F3-060-heap.png` (the phone, release build).
+
+**Measured** (200 bodies: crates, balls and barrels as hulls, on a mesh of 1152 triangles)
+
+| | Falling | All asleep |
+|---|---|---|
+| Desktop, `PhysicsStepBudgetTest` | 0.61 ms median, 0 B of Java garbage | |
+| Desktop, in the demo | 1.3 ms average | 0.01 ms |
+| Phone, release, "Measure" (no drawing in between, second run) | 1.31 ms median, 1.78 ms p95 | 0.025 ms |
+| Phone, release, in the demo at 60 FPS | 3.4 to 3.7 ms average | 0.10 to 0.17 ms |
+| Phone, debug, in the demo | 4.0 ms average | 0.37 ms |
+
+- The same work takes nearly three times as long in the running demo. The likely cause is the processor's lower speed
+  when a frame leaves time to spare; this was not proven. The budget of 3 ms is thus met for the work itself, as S3-02
+  measured it, and not for what the demo shows. The frame has room: 60 FPS allows 16.7 ms.
+- **First version on the phone:** 0.33 ms with all asleep. Now a step is skipped when nothing is awake, only the awake
+  bodies' poses are read, and the library's interface without locks is used, as there is one thread.
+- **Sleep:** on desktop 181, 24, 14 and 0 bodies awake after 5, 10, 15 and 20 s. On the phone 0 after 22 to 24 s.
+- **Memory:** no growth in three runs of 4000 scenes (the process stays within 0.1 MB for a thousand scenes and more).
+  Java's own memory jumps by up to 18 MB now and then, which failed the first form of `LifecycleTest` once at 5.5 MB. It
+  now takes the median of eight stretches of 50 scenes and allows 2 MB for 400 scenes instead of 5: 10 clean runs gave
+  -0.3 to 0.5 MB, and 6 runs with the smallest leak planted on purpose 3.3 to 7.5 MB.
+- **Build (12):** `demo-empty` and Ember Shooter: minSdk 23 and no physics library. `demo-physics`: 29, with `libjolt.so`
+  and `libidl.so` for arm64-v8a, armeabi-v7a and x86_64, and no x86. Its release APK (R8) is 17.1 MB.
+
+**Deviations**
+1. `Physics` also has constructors with `Assets`, `(World, Assets)` and `(World, Assets, PhysicsConfig)`: bodies shaped
+   by a model need them. Without them such a body is refused with a message.
+2. New in the core's API: `ModelGeometry` (a model's triangles, from its asset) and `Transform.jumps()`, which counts
+   teleports. `World` stores the last poses before `FIXED`, so a teleport could not be told from a movement.
+3. The library lets resting bodies sink 2 cm, exactly the limit of criterion 1. The module sets 1 cm.
+4. Bodies asleep on something that is removed, refreshed or teleported are woken; the library does not do that.
+5. Forces and impulses on static and kinematic bodies do nothing. Numbers that are not finite throw
+   `IllegalArgumentException`; a broken `Transform` is logged once. `bounce` is held at 1 at most.
+6. At most 127 different pairs of layer and mask for static bodies and 128 for moving ones; further ones are refused.
+7. `MESH` with `vertices` and no `indices` takes the points three by three.
+8. The demo has a "Measure" button: it steps the same heap in a world of its own without drawing.
+
+**For F3-061:** the library's plain `BroadPhaseLayerFilter` and `ObjectLayerFilter` let nothing through. Queries must use
+`DefaultBroadPhaseLayerFilter` and `DefaultObjectLayerFilter`; layer 0 is reserved for them (`Layers.SEARCH`).
+
+**Open**
+- The run on an API 29 emulator (risk 5) waits for the developer's yes to the download.
+- Whether `demos/spike-s3-02` is deleted, now that `demo-physics` replaces it.
