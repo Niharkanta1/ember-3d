@@ -353,9 +353,10 @@ none of the new environment settings must look as before.
 the phone slows its processor in small test scenes (S3-03).
 
 **Left out, with a proposed place:** reflections and lighting from HDR pictures, shadow cascades, shadows of point and
-spot lights, and ambient occlusion (Phase 10, desktop, spike S3-06: too costly for the phone's tier); ragdolls, destructible props, explosions and the shooter's systems on physics
-(Phase 5b, GD3-002); vehicles (Phase 8); additive clips, inverse kinematics and clips from another model's file (when a
-game needs them; F3-026 had put both kinds of clips in Phase 5).
+spot lights, and ambient occlusion (Phase 10, desktop, spike S3-06: too costly for the phone's tier); ragdolls,
+destructible props, explosions and the shooter's systems on physics (Phase 5b, GD3-002); vehicles (Phase 8); additive
+clips, inverse kinematics and clips from another model's file (when a game needs them; F3-026 had put both kinds of
+clips in Phase 5).
 
 **To decide with the approval:**
 1. Is the scope right, above all what is left out?

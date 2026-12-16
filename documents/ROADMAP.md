@@ -106,6 +106,8 @@ build.
 - **`kit.character`:** a kinematic capsule controller (slopes, steps, moving platforms) and camera collision.
 - **Animation:** blending layers, state machines, root motion, events.
 - **Platformer features** (coyote time, buffering, wall jumps, ledges) as character abilities any game can use.
+- **Environment** (proposed, the developer's request of 2026-12-16): sky, ambient light from the sky, low-lying fog,
+  softer shadows, weather and ambient particles, set per level in a file.
 
 **Exit gate:**
 - `demo-platformer25d` (side view) and `demo-platformer3d`, on desktop and Android.
