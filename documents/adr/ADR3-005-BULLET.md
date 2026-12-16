@@ -1,6 +1,7 @@
-# ADR3-005: Planar collision first; physics through gdx-bullet later
+# ADR3-005: Planar collision first; 3D physics in an optional module later
 
-- Status: Accepted (the developer, 2026-11-30; first proposed 2026-11-29)
+- Status: Accepted (the developer, 2026-11-30; first proposed 2026-11-29). **Amended 2026-12-16** (the developer):
+  Jolt through xJolt instead of gdx-bullet, see "Amendment"
 - Date: 2026-11-30
 
 ## Context
@@ -25,6 +26,17 @@ desktop and Android.
 - **Characters** are kinematic capsules with sweep tests (`kit.character`).
 - **Vehicles** use Bullet's raycast vehicle (`kit.vehicle`).
 - **Games that use `ember-bullet`** may still use `ember.collision` for cheap planar queries.
+
+## Amendment (the developer, 2026-12-16, after spike S3-02)
+Where this record says gdx-bullet or `ember-bullet`, this now holds:
+- **Library:** Jolt Physics 5.3 through xJolt 5.3.0.2 (with jParser 1.0.0). gdx-bullet is dropped.
+- **Modules:** `ember-physics`, and the bridge `kit-physics`. The names do not say the library, and no xJolt type
+  appears in their API, so that jolt-jni can replace xJolt if its upkeep (one developer) ends.
+- **Android:** games that use `ember-physics` need minSdk 29 (ADR3-004, amendment). Everything else stays on 23.
+- **No worker threads:** contact callbacks crash with them, and on the phone they do not make the step faster.
+- **Vehicles** use Jolt's vehicle constraint, to be checked in Phase 8.
+
+Numbers and traps: `../spikes/S3-02-PHYSICS.md`.
 
 ## Alternatives
 1. **gdx-bullet from the start:** one physics system for every game, but natives on Android and a 3D solver for what

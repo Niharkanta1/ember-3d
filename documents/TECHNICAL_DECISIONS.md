@@ -6,8 +6,8 @@
 | D3-001 | libGDX with gdx-gltf as the base | Accepted (developer, 2026-11-29) | `adr/ADR3-001-LIBGDX-GLTF.md` |
 | D3-002 | Ember3D starts as a copy of Ember2D's reusable code | Accepted (developer, 2026-11-29) | `adr/ADR3-002-FORK.md` |
 | D3-003 | The runtime first, the visual editor in a later phase | Accepted (developer, 2026-11-29); amendment 1 (Blender add-on and in-game editing first) accepted 2026-11-30 | `adr/ADR3-003-RUNTIME-FIRST.md` |
-| D3-004 | Desktop and Android; LOW_POLY and SEMIREALISTIC tiers | Accepted (developer: platforms 2026-11-29, tiers 2026-11-30) | `adr/ADR3-004-PLATFORMS-TIERS.md` |
-| D3-005 | Planar collision first; physics through gdx-bullet in `ember-bullet` from Phase 5 | Accepted (developer, 2026-11-30) | `adr/ADR3-005-BULLET.md` |
+| D3-004 | Desktop and Android; LOW_POLY and SEMIREALISTIC tiers | Accepted (developer: platforms 2026-11-29, tiers 2026-11-30; minSdk 29 with physics 2026-12-16) | `adr/ADR3-004-PLATFORMS-TIERS.md` |
+| D3-005 | Planar collision first; physics through Jolt (xJolt) in `ember-physics` from Phase 5 | Accepted (developer, 2026-11-30; amended 2026-12-16) | `adr/ADR3-005-BULLET.md` |
 | D3-006 | Levels and room modules from Blender; seeded, persistent worlds | Accepted (developer, 2026-11-30) | `adr/ADR3-006-CONTENT.md` |
 | D3-007 | Module structure; kits split by feature, not by genre | Accepted (developer, 2026-11-30) | `adr/ADR3-007-MODULES.md` |
 | D3-008 | Grid navigation and flow fields first; navmeshes through recast4j from Phase 6 | Accepted (developer, 2026-11-30) | `adr/ADR3-008-NAVIGATION.md` |
@@ -30,8 +30,7 @@ Only these may appear in `gradle/libs.versions.toml`. Anything else needs an ADR
 | gdx-ai | `kit-gameplay` (`kit.ai`) | state machines, steering | carried over in the plan, if a feature needs it |
 | Construo, Android Gradle plugin, desugaring | launchers | packaging, Android | Android Gradle plugin and desugaring in use (I3-050); Construo with the first demo packaged for players (Phase 2; F3-009) |
 | gdx-gltf 2.3.0, from JitPack (`com.github.mgsx-dev.gdx-gltf:gltf`) through an exclusive repository filter in `settings.gradle` | `ember-core` (`ember.render`); `demos/spike-s3-01` | glTF, PBR, shadows, skeletal animation; its GLSL is vendored as chunks (ADR3-011) | accepted (S3-01 finding, developer 2026-12-04); in the build since S3-01, in `ember-core` since I3-100 (2026-12-04) |
-| **gdx-bullet** (libGDX extension) | `ember-bullet` | physics | ADR accepted, not downloaded; Jolt was tried first (S3-02, 2026-12-16), the library is open until the developer decides |
-| xJolt 5.3.0.2 with jParser 1.0.0 (`com.github.xpenatan`, Apache 2.0) | `demos/spike-s3-02` only | physics (Jolt 5.3) | spike only; download approved by the developer 2026-12-16; natives need Android API 29 (S3-02) |
+| **xJolt 5.3.0.2** with jParser 1.0.0 (`com.github.xpenatan`, Apache 2.0) | `ember-physics`; `demos/spike-s3-02` | physics (Jolt 5.3) | accepted (developer, 2026-12-16; ADR3-005 amended, S3-02); in the build for the spike; Android minSdk 29 |
 | **recast4j** | `ember-nav` | navigation meshes | ADR accepted, not downloaded yet (ADR3-008; Phase 6, licence and spike S3-04) |
 
 Nothing new is downloaded until its ADR is accepted and the developer approves the download.

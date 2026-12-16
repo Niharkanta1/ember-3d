@@ -55,7 +55,7 @@ Package names were changed from `dev.ember2d` to `dev.ember3d`; nothing else was
 | `ember.app` | wires the 2D renderer and lighting | ported in I3-040 (F3-004, 2026-12-03) over a minimal 3D `Renderer`, without climate, lighting and post-processing |
 | `ember-desktop`, `ember-android` | depend on `ember.app` | ported in I3-050 (2026-12-03); GL 3.3 / ES 3.0 settings added (F3-005) |
 | `ember-devtools` | depends on `ember.app` and 2D panels | ported in I3-060 (2026-12-03) without the animation, lighting, post, climate and game panels; 3D inspector widgets added (F3-006) |
-| `ember-box2d` | 2D physics | replaced by planar collision (`ember.collision`, Phase 2) and `ember-bullet` (Phase 5) (ADR3-005, proposed revision) |
+| `ember-box2d` | 2D physics | replaced by planar collision (`ember.collision`, Phase 2) and `ember-physics` (Phase 5) (ADR3-005, proposed revision) |
 | `kit-common` | hit and hurt boxes depend on 2D collision | ported into `kit-gameplay` (`kit.common`) in I3-080, the boxes in Phase 2 |
 | `kit-platformer`, `kit-platformer-box2d` | 2D movement | the feel logic (coyote time, buffering, variable jumps) is the model for the abilities in `kit.character` (Phase 5) |
 | `kit-topdown`, `kit-bullets`, `kit-novel` | 2D genres | ideas only: twin-stick movement, weapons and bullet patterns for `kit.combat` (Phase 2), AI, Ink staging |

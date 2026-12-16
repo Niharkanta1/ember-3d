@@ -101,7 +101,7 @@ build.
 - Guide chapter `04b-map-and-prefab-editor.md`.
 
 ## Phase 5 — Physics and platformers
-- **`ember-bullet`** (ADR3-005): bodies, triggers, ray and shape casts, joints; the `kit-bullet` bridge.
+- **`ember-physics`** (Jolt through xJolt, ADR3-005; Android minSdk 29): bodies, triggers, ray and shape casts, joints; the `kit-physics` bridge.
 - **`kit.character`:** a kinematic capsule controller (slopes, steps, moving platforms) and camera collision.
 - **Animation:** blending layers, state machines, root motion, events.
 - **Platformer features** (coyote time, buffering, wall jumps, ledges) as character abilities any game can use.
@@ -126,7 +126,7 @@ build.
 - Guide chapter `07-rpg.md`.
 
 ## Phase 8 — Racing
-- **`kit.vehicle`** (on `kit-bullet`): raycast wheels, tuning data, tracks, checkpoints and laps, AI drivers, chase
+- **`kit.vehicle`** (on `kit-physics`): raycast wheels, tuning data, tracks, checkpoints and laps, AI drivers, chase
   and cockpit cameras.
 
 **Exit gate:**

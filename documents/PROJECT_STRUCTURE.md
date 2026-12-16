@@ -22,10 +22,10 @@ ember-3d/
 ├── ember-desktop/               # LWJGL3 launcher helpers, DesktopGraphics (I3-050)
 ├── ember-android/               # Android base launcher, ES 3.0 manifest (I3-050)
 ├── ember-devtools/              # ImGui dev tools, hot-reload watcher (I3-060); holds the in-game editor (Phase 4b)
-├── ember-bullet/                # planned (Phase 5)
+├── ember-physics/               # planned (Phase 5)
 ├── ember-nav/                   # planned (Phase 6)
 ├── kits/                        # kit-gameplay (feature packages dev.ember3d.kit.*; kit.common since I3-080),
-│                                #          bridges kit-bullet (Phase 5) and kit-nav (Phase 6)
+│                                #          bridges kit-physics (Phase 5) and kit-nav (Phase 6)
 ├── games/                       # real games, created by `gradlew newGame` (I3-095); each has core/desktop/android; ember-shooter since I3-510
 ├── demos/                       # feature demos per phase (ROADMAP.md); core/desktop/android; demo-empty since I3-090; spike-s3-01 (S3-01); demo-shaders since I3-100; demo-viewer since I3-220; demo-arena since I3-390
 ├── tools/                       # android-api-check, asset-tools (I3-070), new-game (I3-095), dev-scripts (device

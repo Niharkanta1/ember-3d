@@ -9,8 +9,8 @@
 flowchart TD
   GM[games: the first game, later ones] --> KG[kit-gameplay - feature packages]
   DM[demos: viewer / arena / platformers / fps / rpg / racing / strategy / tps] --> KG
-  KB[kit-bullet - bridge] --> KG
-  KB --> PH[ember-bullet - optional]
+  KB[kit-physics - bridge] --> KG
+  KB --> PH[ember-physics - optional]
   KN[kit-nav - bridge] --> KG
   KN --> NV[ember-nav - optional]
   KG --> C[ember-core]
@@ -20,7 +20,7 @@ flowchart TD
   DK[ember-desktop - launcher] --> C
   AN[ember-android - launcher] --> C
   C --> G[libGDX core + gdx-gltf]
-  PH --> BU[gdx-bullet]
+  PH --> BU[xJolt]
   NV --> RC[recast4j]
 ```
 
@@ -32,9 +32,9 @@ flowchart TD
 | `ember-android` | Platform | Android | Android launcher (OpenGL ES 3.0), lifecycle, context loss, R8 rules | in place (I3-050) |
 | `ember-devtools` | Optional, dev | No | ImGui panels: entities, inspector, time, frame, assets, render views; grows into the in-game editor | in place (I3-060); Camera, Lighting and Shaders panels and Ctrl + click picking since I3-200 (F3-020); more 3D panels with their phases; the editor (F2) since I3-610 (F3-055), prefabs edited and saved since I3-620 (F3-056), growing in Phase 4b |
 | `kit-gameplay` | Kit | No | Feature packages (below), usable in any combination | in place (`kit.common`, I3-080; `kit.character`, I3-340; `kit.combat`, I3-350; `kit.ai`, I3-360); more packages per phase |
-| `ember-bullet` | Optional | No | Rigid bodies, triggers, character and vehicle physics through gdx-bullet; no Bullet types in its API | planned (Phase 5, ADR3-005) |
+| `ember-physics` | Optional | No | Rigid bodies, triggers, character and vehicle physics through Jolt (xJolt); no xJolt types in its API; Android minSdk 29 | planned (Phase 5, ADR3-005) |
 | `ember-nav` | Optional | No | Navigation meshes, path queries and crowds through recast4j | planned (Phase 6, ADR3-008) |
-| `kit-bullet` | Bridge | No | `kit.character` and `kit.vehicle` on `ember-bullet` | planned (Phase 5) |
+| `kit-physics` | Bridge | No | `kit.character` and `kit.vehicle` on `ember-physics` | planned (Phase 5) |
 | `kit-nav` | Bridge | No | `kit.ai` on `ember-nav` | planned (Phase 6) |
 | `games/<name>` | Game | — | A real game: core, desktop, android (ADR3-009) | planned (the first game, Phase 2) |
 | `demos/<name>` | Demo | — | Small feature demos per phase | `demo-empty` in place (I3-090); the others per phase |
@@ -79,7 +79,7 @@ Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-0
 | `kit.interaction` | Interactables, prompts, doors, switches | `kit.common` | 4 |
 | `kit.equipment` | Equipping items that change stats | `kit.common`, `kit.inventory`, `kit.stats` | 7 |
 | `kit.quests`, `kit.dialogue` (Ink) | Quests, dialogue with camera framing | `kit.common` | 7 |
-| `kit.vehicle` | Vehicle tuning and AI drivers (physics in `kit-bullet`) | `kit.common` | 8 |
+| `kit.vehicle` | Vehicle tuning and AI drivers (physics in `kit-physics`) | `kit.common` | 8 |
 | `kit.selection` | Selection, orders, formations, fog of war, resources, placement | `kit.common` | 9 |
 
 ## Dependency rules
@@ -95,8 +95,8 @@ Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-0
 6. No engine package names a genre concept.
 7. `kit-gameplay` depends only on `ember-core`. Its feature packages depend only on `kit.common` and on the packages
    listed in the table above. No feature package cycles.
-8. Optional engine modules (`ember-bullet`, `ember-nav`) depend only on `ember-core`. Kit code that needs them goes in
-   a bridge module (`kit-bullet`, `kit-nav`), as Ember2D's `kit-platformer-box2d`.
+8. Optional engine modules (`ember-physics`, `ember-nav`) depend only on `ember-core`. Kit code that needs them goes in
+   a bridge module (`kit-physics`, `kit-nav`), as Ember2D's `kit-platformer-box2d`.
 9. Games and demos may depend on any engine module and kit. Nothing depends on a game or a demo.
 10. Android-safe Java only in `ember-core`, the kits and game and demo cores; file access only in `ember.assets` and
     `ember.save`; reflection only in `ember.data`.

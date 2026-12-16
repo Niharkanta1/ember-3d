@@ -14,7 +14,7 @@ many packages costs a phone nothing. Separate modules matter for native librarie
 
 ## Decision
 - **`ember-core`** holds the engine packages (`ARCHITECTURE.md`), with no genre words.
-- **Optional engine modules with natives or large libraries:** `ember-bullet` (Phase 5) and `ember-nav` (Phase 6).
+- **Optional engine modules with natives or large libraries:** `ember-physics` (Phase 5) and `ember-nav` (Phase 6).
 - **`kit-gameplay`,** one module of feature packages `dev.ember3d.kit.<feature>`, for example `common`, `character`,
   `combat`, `ai`, `stats`, `inventory`, `interaction`, `procgen`, later `quests`, `dialogue`, `vehicle`,
   `selection`. A package is added when a phase needs it.
@@ -22,8 +22,8 @@ many packages costs a phone nothing. Separate modules matter for native librarie
   - A feature that joins two others (for example `equipment`: inventory and stats) is its own package, and its
     allowed dependencies are listed in `ARCHITECTURE.md`. No cycles.
   - Features talk through events and small component interfaces in `kit.common`, not by calling each other.
-- **Bridge modules** join kit features to an optional engine module, for example `kit-bullet` (characters and
-  vehicles on Bullet) and `kit-nav` (AI on navmeshes).
+- **Bridge modules** join kit features to an optional engine module, for example `kit-physics` (characters and
+  vehicles on Jolt) and `kit-nav` (AI on navmeshes).
 - **Genres are templates,** not modules: `tools/new-game` offers genre templates that pick features (for example
   "top-down shooter": character, combat, ai, procgen).
 - **Games** live in `games/<name>` (core, desktop, android) and may use any engine module and kit. Demos live in

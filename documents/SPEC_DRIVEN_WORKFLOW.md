@@ -9,7 +9,7 @@
 6. **Confirm:** obtain developer approval. An approved plan that adds detail to the spec counts as the spec update; no separate change proposal is needed.
 7. **Implement:** the smallest scoped change that satisfies the requirements.
 8. **Verify:** run relevant tests, architecture tests, the desktop and Android builds, and demo checks.
-9. **Review:** inspect diffs for unrelated changes, hidden-type leakage (Bullet, recast, backend types, paths), resource lifecycle and regressions.
+9. **Review:** inspect diffs for unrelated changes, hidden-type leakage (xJolt, recast, backend types, paths), resource lifecycle and regressions.
 10. **Report:** summary, files changed, tests executed/results, risks and deviations.
 
 ## Spec status

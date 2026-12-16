@@ -62,7 +62,7 @@ allocation-free and the convenient form is offered for setup code only, marked a
 
 ## libGDX usage (ADR3-001)
 - libGDX core types (`Vector3`, `Quaternion`, `Matrix4`, `Ray`, `BoundingBox`, `Color`, `Camera`, `Array`, `ObjectMap`, pools, Scene2D) may appear in public APIs, and gdx-gltf's `Scene`/`SceneAsset` behind a small Ember3D API.
-- Never expose Bullet (gdx-bullet) or navigation library types, LWJGL3/GLFW or Android backend types, or file paths in public APIs. Games refer to assets by ID.
+- Never expose physics (xJolt) or navigation library types, LWJGL3/GLFW or Android backend types, or file paths in public APIs. Games refer to assets by ID.
 - Prefer the libGDX implementation over writing a new one (assets, UI, models, glTF loading, JSON, pooling). A custom replacement needs an ADR.
 - Use libGDX collections and pools in per-frame code; use `java.util` elsewhere if clearer.
 
@@ -103,7 +103,7 @@ Applies to `ember-core`, all kits and demo `core` code. Desktop-only modules (`e
 
 ## Tests
 - Unit-test logic without a window when possible (libGDX math and collections work headless; use the headless backend where `Gdx.files` is needed).
-- Integration tests for backend adapters (Bullet, glTF loading, ImGui, asset loading).
+- Integration tests for backend adapters (physics, glTF loading, ImGui, asset loading).
 - Deterministic tests for timing and state logic using an injectable clock.
 - Physics and character controller tests use small hand-built scenes, run headless at a fixed step and assert positions within stated tolerances.
 - Animation blending and state machine tests run headless at a fixed step and assert exact states and weights.
