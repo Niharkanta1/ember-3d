@@ -88,8 +88,8 @@ final class WorksScene extends YardScene {
         float moved = platforms(true);
         float plain = platforms(false);
         return String.format(Locale.ROOT,
-                "Measured: %d doors swinging %.2f ms a step, making them with their joints %.2f ms, joints alone %.2f\n"
-                        + "%d movers %.3f ms a step, their bodies moved by code %.3f", MANY, doors[0], doors[1],
+                "Measured: %d doors swinging %.2f ms a step\nmade with joints in %.2f ms, joints alone %.2f\n"
+                        + "%d movers %.3f ms a step, moved by code %.3f", MANY, doors[0], doors[1],
                 doors[1] - doors[2], MANY, moved, plain);
     }
 

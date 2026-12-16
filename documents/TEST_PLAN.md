@@ -37,8 +37,8 @@
 ## Current state (2026-12-16)
 - 1390 JVM tests, 1385 passed and 5 skipped (`gradlew -q build`, 2026-12-16 after I3-730): `ember-core` 803,
   `ember-physics` 125 (`JointTest`, `PathMoverTest`, `JointMisuseTest`, `JointDrawingTest`, `JointLevelTest`); the
-  others as below. Manual: the demo's third scene "Works" and its map in the editor, on desktop only,
-  `F3-063-works.png`. Open: the same on the phone.
+  others as below. Manual: the demo's third scene "Works" and its map in the editor on desktop, the
+  scene on the phone in release, `F3-063-works.png`.
 - 1355 JVM tests, 1350 passed and 5 skipped (`gradlew -q build`, 2026-12-16 after I3-720): `ember-core` 802
   (`LevelWordTest`), `ember-physics` 91 (`LevelBodiesTest`, `HullsTest`, `SortingTest`, `BodyDrawingTest`,
   `OutlineTest`), `ember-devtools` 71 (`LevelWordsTest`); the others as below. The Blender add-on's tests and samples in

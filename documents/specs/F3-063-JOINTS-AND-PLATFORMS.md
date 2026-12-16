@@ -1,6 +1,6 @@
 # F3-063 — Joints and moving platforms
 
-- Status: Implemented (2026-12-16), approved the same day; the phone run is open
+- Status: Implemented (2026-12-16), approved the same day
 - Phase: 5
 - Module / package: `ember-physics`, `ember-core` (`ember.scene3d`), `demos/demo-physics`
 - Depends on: F3-060, F3-061, F3-062 (physics), F3-021 and F3-057 (levels and maps)
@@ -273,23 +273,24 @@ thrown at everything. The lift is on call: the button "Lift" sends it. F2 opens 
 6. **The phone's times** are estimates from F3-060's ratio between desktop and phone, until "Measure" has run there.
 
 ## Implementation notes (2026-12-16)
-The three proposals under "Risks/open questions" are approved with the spec. All criteria are met on the desktop except
-the limit in criterion 1 (below). **Open: the run on the phone (12),** as the phone was locked; the release build is
-installed on it. Screenshots: `F3-063-works.png` (the running demo after a blast, with its joints and ways drawn) and
+The three proposals under "Risks/open questions" are approved with the spec. All criteria are met on the desktop and
+on the phone except the limit in criterion 1 (below). Screenshots: `F3-063-works.png` (the running demo after a blast, with its joints and ways drawn) and
 `F3-063-editor.png` (a door's hinge and its limits in the map editor).
 
-**Measured** ("Measure" in "Works", dev build on the desktop)
+**Measured** ("Measure" in "Works"; the desktop figures come from a dev build)
 
-| | Desktop | Phone, release | Budget on the phone |
+| | Desktop | Phone, release (3 runs) | Budget on the phone |
 |---|---|---|---|
-| 100 doors swinging, a step | 0.14 ms | open | 2 ms |
-| Making 100 joints | 0.59 ms | open | 10 ms |
-| 100 movers, a step besides their bodies | 0.008 ms | open | 0.3 ms |
+| 100 doors swinging, a step | 0.14 ms | 0.33 to 0.34 ms | 2 ms |
+| Making 100 joints | 0.59 ms | 2.0 to 2.4 ms | 10 ms |
+| 100 movers, a step besides their bodies | 0.008 ms | 0.023 to 0.028 ms | 0.3 ms |
 
 - **No growth:** 800 scenes with 40 joints each, some made anew and some destroyed, left the process as large as it was
   (`LifecycleTest`). Stepping doors and movers allocates nothing.
 - **Checked by running it** on the desktop: the blast opens the doors and they close; the lift by key E; the ferry with
   its three points; the wheel; the map opened in the editor and played with F5.
+- **On the phone** in release: the blast, the lift by its button, the ferry and the wheel; a step of the whole scene takes
+  0.6 to 0.9 ms.
 
 **Deviations**
 - **The component is called `PathMover`,** not `Mover` as in the approved text, and its event `PathMoverArrived`:
