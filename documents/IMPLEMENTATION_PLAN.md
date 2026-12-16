@@ -294,7 +294,10 @@ animation do not depend on each other until the demos. Each task gets its spec f
 | I3-770 Pose blender | F3-067 | Proposed | S3-03 |
 | I3-780 Layers, root motion and events | F3-068 | Proposed | I3-770 |
 | I3-790 Animation state machine | F3-069 | Proposed | I3-780 |
-| I3-800 demo-platformer25d | F3-070 | Proposed | I3-720, I3-750, I3-760, I3-790 |
+| I3-792 Sky and environment files | F3-072 | Proposed | — |
+| I3-794 Fog and shadows | F3-073 | Proposed | I3-792 |
+| I3-796 Weather and ambient effects | F3-074 | Proposed | I3-792 |
+| I3-800 demo-platformer25d | F3-070 | Proposed | I3-720, I3-750, I3-760, I3-790, I3-794, I3-796 |
 | I3-810 demo-platformer3d | F3-071 | Proposed | I3-800 |
 | G3-5 Guide chapter 05 | — | Proposed | I3-810 |
 
@@ -327,18 +330,30 @@ animation do not depend on each other until the demos. Each task gets its spec f
   root motion as movement per step, and events at marked times that fire exactly once.
 - **I3-790 Animation state machine** (F3-069, `ember.animation`): states, blends by a parameter such as speed, and
   transitions, in a JSON file with hot reload; the character's speed, ground contact and jumps drive it.
+- **I3-792 Sky and environment files** (F3-072, `ember.render`, `ember.assets`, `ember.scene3d`; the developer's request
+  of 2026-12-16): a sky drawn behind the world (colour gradient with a sun disc, or a picture); ambient light that takes
+  its colour from the sky above and the ground below instead of one flat colour; sky, sun, ambient light, fog and colour
+  grading together in one JSON file with hot reload, named by a level or map, with a smooth change from one to the next
+  (day to dusk, outside to cave). The sky was set aside in F3-013 and had no task since.
+- **I3-794 Fog and shadows** (F3-073, `ember.render`): fog that lies in low places and fog that fades into the sky's
+  colour; softer shadow edges as a setting; a round shadow straight below a character, which shows where a jump lands.
+- **I3-796 Weather and ambient effects** (F3-074, `ember.particles`, `ember.render`): dust, leaves, rain, snow and
+  fireflies in a box that follows the camera; wind; flickering lights for torches and fires; light cones for lamps and
+  windows; particle effects as JSON files with hot reload. The number of particles depends on the quality tier.
 - **I3-800 demo-platformer25d** (F3-070): a side-view level with moving platforms, wall jumps, ledges, pickups and
   checkpoints; made in the map editor; keyboard, gamepad and touch.
 - **I3-810 demo-platformer3d** (F3-071): a third-person level with slopes, platforms, pushable crates and hinged doors,
   and camera collision; the same character and abilities as the first demo.
 - **G3-5 Guide chapter** `05-physics-and-platformers.md`, written from the two demos. Its approval completes the phase.
 
-**Order:** as listed. I3-770 to I3-790 can come first or in between, as they touch neither new module.
+**Order:** as listed. I3-770 to I3-796 can come first or in between, as they touch neither new module. Games that set
+none of the new environment settings must look as before.
 
 **Budgets:** 60 FPS on the phone in both demos, release build; physics and animation timed in the running demo, since
 the phone slows its processor in small test scenes (S3-03).
 
-**Left out, with a proposed place:** ragdolls, destructible props, explosions and the shooter's systems on physics
+**Left out, with a proposed place:** reflections and lighting from HDR pictures, shadow cascades, shadows of point and
+spot lights, and ambient occlusion (Phase 10, desktop, spike S3-06: too costly for the phone's tier); ragdolls, destructible props, explosions and the shooter's systems on physics
 (Phase 5b, GD3-002); vehicles (Phase 8); additive clips, inverse kinematics and clips from another model's file (when a
 game needs them; F3-026 had put both kinds of clips in Phase 5).
 
