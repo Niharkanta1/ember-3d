@@ -113,10 +113,12 @@ build.
 
 ## Phase 5b — The physics shooter (proposed)
 Asked for by the developer 2026-12-16; design draft `specs/GD3-002-PHYSICS-SHOOTER.md`. A second top-down shooter, a
-full game: destructible props, explosions, ragdoll enemies, jumping and platforms. Android minSdk 29.
+full game in a generated world with uneven ground, strewn with props and items: destructible props, explosions,
+ragdoll enemies, jumping and platforms. Android minSdk 29.
+- **Generated ground** for `kit.procgen`: heights from the seed, themes, scattered props and items, checks.
 - **Shooter features on physics** in `kit-physics`: movement, projectiles, hits, triggers, senses.
 - **Path finding over ramps and drops,** one floor at a time; full navmeshes stay in Phase 6.
-- **The game** in `games/`, with levels from the map editor.
+- **The game** in `games/`, with hand-made places from the map editor set into the ground.
 
 **Exit gate:**
 - The first version, its size fixed in `GD3-002`, plays from start to its boss on desktop and Android.
