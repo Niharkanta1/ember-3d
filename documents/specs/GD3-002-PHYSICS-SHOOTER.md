@@ -34,7 +34,8 @@ Ember Shooter is not changed and stays playable on API 23.
 2. **Readable chaos:** physics never hides a shot. Debris does not stop the player, and shots are drawn over it.
 3. **Same on phone and desktop:** the limits below are set on the phone.
 
-## The world (proposed)
+## The world
+Decided 2026-12-16: generated, uneven ground, areas joined by paths, different props and items. The rest is proposed.
 - **Plan first, ground second.** Today's generator (`kit.procgen`, ADR3-006) makes a plan of areas, paths, gates, keys
   and special places from the seed. It is kept; what is new is how an area is built: ground instead of a floor, and
   cliffs, rocks and water instead of walls.
@@ -51,8 +52,8 @@ Ember Shooter is not changed and stays playable on API 23.
   area that fails is built again with the next number from the seed.
 - **The same world on every device:** heights and scattering use exact arithmetic, as the generator does today.
 
-`VISION.md` names "large open worlds with streaming terrain" as no goal. This is smaller, areas of the size of today's
-rooms or somewhat larger, but the wording has to be narrowed if this design is approved.
+Areas are the size of today's rooms or somewhat larger. `VISION.md`'s line on open worlds was narrowed to allow them
+(2026-12-16).
 
 ## What physics does
 - **Ground:** one collision mesh per area, made with the area and removed with it. S3-02 ran on such a mesh of 24 x 24 m.
@@ -104,9 +105,8 @@ Bodies that rest should fall asleep. In S3-02 they mostly did not, which must be
 
 ## Questions for the developer
 1. **Structure:** answered 2026-12-16, a generated world with uneven ground, different props and items.
-2. **Areas or open land.** Proposed: **areas joined by paths.** An area can close for a fight, the camera and the phone
-   have less to show, and today's generator fits. The alternative is one open landscape without borders, which needs a
-   new generator and a new way to pace fights.
+2. **Areas or open land:** answered 2026-12-16, **areas joined by paths.** An area can close for a fight, the camera and
+   the phone have less to show, and today's generator fits.
 3. **Size of the first version.** Proposed: one sector of about 12 areas with 3 themes and a boss, 3 enemies, 4
    weapons, about 15 kinds of props and 8 kinds of items; then new sectors go on with the same content.
 4. **Setting and name.** Proposed: decide at the start of Phase 5b; until then "the physics shooter".

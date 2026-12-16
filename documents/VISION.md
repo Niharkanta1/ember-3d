@@ -62,5 +62,5 @@ moves).
   data files; the in-game map and prefab editor comes in Phase 4b (ADR3-013).
 - Photorealism, ray tracing, Vulkan, consoles and iOS.
 - Multiplayer: local co-op is a later candidate; online networking stays out.
-- Large open worlds with streaming terrain. The first game's world grows by generated sectors of rooms, not by
-  terrain streaming.
+- Large open worlds with streaming terrain. The first game's world grows by generated sectors of rooms; the physics
+  shooter's (GD3-002) by generated areas of uneven ground joined by paths, loaded one area at a time.
