@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "model.dummy", "path": "models/dummy.glb", "type": "model", "group": "global" }
+  ]
+}

@@ -66,6 +66,9 @@ include 'demos:spike-s3-08:android'
 include 'demos:spike-s3-02:core'      // spike S3-02, the physics library (throwaway)
 include 'demos:spike-s3-02:desktop'
 include 'demos:spike-s3-02:android'
+include 'demos:spike-s3-03:core'      // spike S3-03, animation (throwaway)
+include 'demos:spike-s3-03:desktop'
+include 'demos:spike-s3-03:android'
 
 // ember-shooter (created by newGame, F3-007)
 include 'games:ember-shooter:core'

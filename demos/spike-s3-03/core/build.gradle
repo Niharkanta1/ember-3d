@@ -1,0 +1,9 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Spike S3-03 (animation, throwaway): game code shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+}
