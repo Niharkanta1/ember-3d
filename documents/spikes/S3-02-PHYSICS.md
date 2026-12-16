@@ -4,8 +4,9 @@
 - Phase: start of Phase 5 (with S3-03 it decides the Phase 5 task list)
 - Related spec/ADR: ADR3-005 (physics in an optional module, no library types in its API). It names gdx-bullet and asks
   to reconsider Jolt in Phase 5; this spike does that
-- Status: run 2026-12-16; **the recommendation was accepted by the developer 2026-12-16** (ADR3-005 and ADR3-004 amended).
-  The developer had chosen to try Jolt first, through xJolt 5.3.0.2. The first version of this plan (for gdx-bullet) was never run
+- Status: run 2026-12-16; **the recommendation was accepted by the developer 2026-12-16** (ADR3-005 and ADR3-004
+  amended). The developer had chosen to try Jolt first, through xJolt 5.3.0.2. The first version of this plan (for
+  gdx-bullet) was never run
 
 ## Question
 Is xJolt 5.3.0.2 good enough for `ember-physics` on desktop and Android from API 23: do its natives work in debug and R8

@@ -101,7 +101,8 @@ build.
 - Guide chapter `04b-map-and-prefab-editor.md`.
 
 ## Phase 5 — Physics and platformers
-- **`ember-physics`** (Jolt through xJolt, ADR3-005; Android minSdk 29): bodies, triggers, ray and shape casts, joints; the `kit-physics` bridge.
+- **`ember-physics`** (Jolt through xJolt, ADR3-005; Android minSdk 29): bodies, triggers, ray and shape
+  casts, joints; the `kit-physics` bridge.
 - **`kit.character`:** a kinematic capsule controller (slopes, steps, moving platforms) and camera collision.
 - **Animation:** blending layers, state machines, root motion, events.
 - **Platformer features** (coyote time, buffering, wall jumps, ledges) as character abilities any game can use.
@@ -109,6 +110,17 @@ build.
 **Exit gate:**
 - `demo-platformer25d` (side view) and `demo-platformer3d`, on desktop and Android.
 - Guide chapter `05-physics-and-platformers.md`.
+
+## Phase 5b — The physics shooter (proposed)
+Asked for by the developer 2026-12-16; design draft `specs/GD3-002-PHYSICS-SHOOTER.md`. A second top-down shooter, a
+full game: destructible props, explosions, ragdoll enemies, jumping and platforms. Android minSdk 29.
+- **Shooter features on physics** in `kit-physics`: movement, projectiles, hits, triggers, senses.
+- **Path finding over ramps and drops,** one floor at a time; full navmeshes stay in Phase 6.
+- **The game** in `games/`, with levels from the map editor.
+
+**Exit gate:**
+- The first version, its size fixed in `GD3-002`, plays from start to its boss on desktop and Android.
+- A guide chapter (`05b`).
 
 ## Phase 6 — Low-poly FPS and navmeshes
 - **`ember-nav`** (ADR3-008) and the `kit-nav` bridge: navmeshes and crowds.

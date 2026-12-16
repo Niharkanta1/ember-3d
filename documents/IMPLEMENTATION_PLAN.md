@@ -13,6 +13,7 @@
 | S3-08 | Generation and persistence: time to generate and load a sector of 20 rooms on the emulator; save size after 50 explored rooms; layout determinism across desktop and Android | 1 day | start of Phase 3 |
 | S3-02 | Do a physics library's natives work on desktop and Android (debug and R8 release)? What do a capsule character and 200 bodies cost? (first gdx-bullet, then Jolt through xJolt) | 2 days | run 2026-12-16 with xJolt: good from API 29, does not load on API 23; `spikes/S3-02-PHYSICS.md`, accepted by the developer 2026-12-16 (ADR3-005, ADR3-004 amended) |
 | S3-03 | With gdx-gltf: blending two animations and a layer, root motion, and animation events. Cost for 30 skinned characters on the emulator? | 1 day | start of Phase 5 |
+| S3-09 | Ragdolls with xJolt: can they drive our skinned glTF models, and what do 6 cost on the phone beside 150 bodies? | 1 day | start of Phase 5b (GD3-002) |
 | S3-04 | recast4j: licence, Android build, navmesh build time for a 100×100 m level, path and crowd costs | 1 day | start of Phase 6 |
 | S3-05 | Instancing, LOD and culling for 500 units in libGDX 3D; what is left on the emulator? | 2 days | start of Phase 9 |
 | S3-06 | The semirealistic desktop pipeline: gdx-gltf forward versus clustered forward or deferred, SSAO and cascaded shadows on GL 3.3 at 1080p | 3 days | start of Phase 10 |
