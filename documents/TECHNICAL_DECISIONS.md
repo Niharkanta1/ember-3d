@@ -30,7 +30,8 @@ Only these may appear in `gradle/libs.versions.toml`. Anything else needs an ADR
 | gdx-ai | `kit-gameplay` (`kit.ai`) | state machines, steering | carried over in the plan, if a feature needs it |
 | Construo, Android Gradle plugin, desugaring | launchers | packaging, Android | Android Gradle plugin and desugaring in use (I3-050); Construo with the first demo packaged for players (Phase 2; F3-009) |
 | gdx-gltf 2.3.0, from JitPack (`com.github.mgsx-dev.gdx-gltf:gltf`) through an exclusive repository filter in `settings.gradle` | `ember-core` (`ember.render`); `demos/spike-s3-01` | glTF, PBR, shadows, skeletal animation; its GLSL is vendored as chunks (ADR3-011) | accepted (S3-01 finding, developer 2026-12-04); in the build since S3-01, in `ember-core` since I3-100 (2026-12-04) |
-| **gdx-bullet** (libGDX extension) | `ember-bullet` | physics | ADR accepted, not downloaded yet (ADR3-005; Phase 5, spike S3-02) |
+| **gdx-bullet** (libGDX extension) | `ember-bullet` | physics | ADR accepted, not downloaded; Jolt was tried first (S3-02, 2026-12-16), the library is open until the developer decides |
+| xJolt 5.3.0.2 with jParser 1.0.0 (`com.github.xpenatan`, Apache 2.0) | `demos/spike-s3-02` only | physics (Jolt 5.3) | spike only; download approved by the developer 2026-12-16; natives need Android API 29 (S3-02) |
 | **recast4j** | `ember-nav` | navigation meshes | ADR accepted, not downloaded yet (ADR3-008; Phase 6, licence and spike S3-04) |
 
 Nothing new is downloaded until its ADR is accepted and the developer approves the download.

@@ -1,0 +1,29 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+description = 'Spike S3-02 (physics, throwaway): Android launcher.'
+
+ext.emberApp = [
+        namespace    : 'dev.ember3d.spike.s302.android',
+        applicationId: 'dev.ember3d.spike.s302',
+        core         : ':demos:spike-s3-02:core',
+        components   : 'dev.ember3d.spike.s302.SpikeComponents',
+        assets       : 'demos/spike-s3-02/core/assets',
+        extraNatives : [],
+]
+apply from: rootProject.file('gradle/ember-android-app.gradle')
+
+dependencies {
+    // xJolt's natives for all ABIs; its pom names kotlin-stdlib, which nothing uses, and leaves out the idl natives.
+    runtimeOnly(libs.xjolt.android) { transitive = false }
+    runtimeOnly(libs.xjolt.idl.android) { transitive = false }
+}
+
+android {
+    packaging {
+        jniLibs {
+            excludes += '**/x86/*.so'   // not shipped, as for libGDX
+        }
+    }
+}
