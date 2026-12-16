@@ -1,6 +1,7 @@
 # F3-060 — Physics base
 
-- Status: Implemented (I3-700, 2026-12-16); approved by the developer the same day. Not yet tried on Android 10 to 12
+- Status: Implemented (I3-700, 2026-12-16); approved by the developer the same day. Tried on Android 10
+  (emulator) and 13 (phone)
 - Phase: 5
 - Module / package: new module `ember-physics`, package `dev.ember3d.physics`; one hook in `ember.ecs`; build files;
   new demo `demos/demo-physics`
@@ -289,9 +290,15 @@ itself, but 3.4 to 3.7 ms inside the running demo. Screenshot: `F3-060-heap.png`
 7. `MESH` with `vertices` and no `indices` takes the points three by three.
 8. The demo has a "Measure" button: it steps the same heap in a world of its own without drawing.
 
+**Android 10** (risk 5; emulator `ember-api29`, x86_64, 2026-12-16): the natives load and `demo-physics` runs in debug
+and release. Throwing, "Again" and "Measure" work, the release build came back from the background three times and
+started five more times, with no crash in the log. The heap is asleep after 20 s. Times there are the PC's, not a
+phone's. The image is in `D:\Android\SDK`, the device in `D:\Android\android-avd`; for the phase gate start it with
+`emulator -avd ember-api29 -gpu host -feature GLESDynamicVersion -no-snapshot`.
+
 **For F3-061:** the library's plain `BroadPhaseLayerFilter` and `ObjectLayerFilter` let nothing through. Queries must use
 `DefaultBroadPhaseLayerFilter` and `DefaultObjectLayerFilter`; layer 0 is reserved for them (`Layers.SEARCH`).
 
 **Open**
-- The run on an API 29 emulator (risk 5) waits for the developer's yes to the download.
+- 32-bit and 64-bit ARM on Android 10 to 12, and anything on 11 and 12, were not tried: the emulator is x86_64.
 - Whether `demos/spike-s3-02` is deleted, now that `demo-physics` replaces it.

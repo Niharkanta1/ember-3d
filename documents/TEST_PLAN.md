@@ -37,8 +37,8 @@
 ## Current state (2026-12-16)
 - 1291 JVM tests, 1286 passed and 5 skipped (`gradlew -q build`, 2026-12-16 after I3-700): `ember-physics` 43 (new
   module, with the real desktop natives), `demos/demo-physics` 8 (new), `ember-core` 791 (+3: `EntitySystemTest`,
-  `TransformTest`, `ModelAssetsTest`); the others as below. Manual: `demo-physics` on desktop and on the phone in debug
-  and release, `F3-060-heap.png`.
+  `TransformTest`, `ModelAssetsTest`); the others as below. Manual: `demo-physics` on desktop, on the phone and
+  on an Android 10 emulator (`ember-api29`) in debug and release, `F3-060-heap.png`.
 - 1237 JVM tests, 1232 passed and 5 skipped (`gradlew -q check`, 2026-12-16 after I3-650): `ember-core` 788 (F3-059:
   `RoomModulesTest` +4, `RoomGridTest` +1), `ember-devtools` 67 (`MapRoomTest` 5), `games/ember-shooter` 73
   (`MapRoomSectorTest` 1); the others as below. Manual: a room made in the editor and played in a generated sector on

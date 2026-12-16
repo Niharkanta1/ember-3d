@@ -284,7 +284,7 @@ animation do not depend on each other until the demos. Each task gets its spec f
 
 | Task | Spec | Status | Needs |
 |---|---|---|---|
-| I3-700 Physics base | F3-060 | Done 2026-12-16 (Android 10 to 12 untried) | ADR3-005 |
+| I3-700 Physics base | F3-060 | Done 2026-12-16 | ADR3-005 |
 | I3-710 Queries, triggers and contacts | F3-061 | Open | I3-700 |
 | I3-720 Physics in levels and maps | F3-062 | Open | I3-700 |
 | I3-730 Joints and moving platforms | F3-063 | Open | I3-700 |
