@@ -274,3 +274,76 @@ It edits while the game is covered, never in release or Android builds. Each tas
   sockets that snap to cell edges, F3-035's checks shown as a list, and the generator using map rooms beside glTF ones.
 - **G3-4b Guide chapter** `04b-map-and-prefab-editor.md`: making a prefab and a room in the editor and playing them.
   Its approval and the roadmap's exit gate complete the phase.
+
+## Phase 5 — Physics and platformers (proposed 2026-12-16, waits for the developer's approval)
+Listed after spikes S3-02 (physics) and S3-03 (animation), both run 2026-12-16. Jolt through xJolt takes about 2 ms a
+step on the phone with 200 bodies, queries and a character; games that use it need Android 10 (minSdk 29), everything
+else stays on 23 (ADR3-005, ADR3-004). Blending, layers, root motion and events need our own pose blender. Physics and
+animation do not depend on each other until the demos. Each task gets its spec first.
+**At a glance:**
+
+| Task | Spec | Status | Needs |
+|---|---|---|---|
+| I3-700 Physics base | F3-060 | Proposed | ADR3-005 |
+| I3-710 Queries, triggers and contacts | F3-061 | Proposed | I3-700 |
+| I3-720 Physics in levels and maps | F3-062 | Proposed | I3-700 |
+| I3-730 Joints and moving platforms | F3-063 | Proposed | I3-700 |
+| I3-740 The capsule character | F3-064 | Proposed | I3-710, I3-730 |
+| I3-750 Platformer abilities | F3-065 | Proposed | I3-740 |
+| I3-760 Follow and side-view cameras | F3-066 | Proposed | I3-710 |
+| I3-770 Pose blender | F3-067 | Proposed | S3-03 |
+| I3-780 Layers, root motion and events | F3-068 | Proposed | I3-770 |
+| I3-790 Animation state machine | F3-069 | Proposed | I3-780 |
+| I3-800 demo-platformer25d | F3-070 | Proposed | I3-720, I3-750, I3-760, I3-790 |
+| I3-810 demo-platformer3d | F3-071 | Proposed | I3-800 |
+| G3-5 Guide chapter 05 | — | Proposed | I3-810 |
+
+- **I3-700 Physics base** (F3-060, new module `ember-physics`): static, moving and kinematic bodies as components with
+  box, sphere, capsule, hull and mesh shapes, mass, friction and layers; stepped in `FIXED` without worker threads;
+  memory freed with the scene; no xJolt type in the API. A game that uses the module gets minSdk 29 and the R8 rules
+  from the build. **Bodies at rest must fall asleep:** in S3-02, 188 of 200 were still awake after 10 s.
+- **I3-710 Queries, triggers and contacts** (F3-061, `ember-physics`): rays, shape sweeps and overlaps with layer masks;
+  trigger and contact events on the event bus, sent on the game's own thread.
+- **I3-720 Physics in levels and maps** (F3-062, `ember-physics`, `ember.scene3d`, `ember-devtools`): collision shapes
+  from glTF levels, prefabs and map files, with a level's mesh as ground; shapes shown by the debug drawing; set and
+  saved in the map and prefab editor. The flat colliders keep working as they do.
+- **I3-730 Joints and moving platforms** (F3-063, `ember-physics`): fixed, hinge, slider and distance joints with
+  limits; kinematic platforms that follow a path from the level or map.
+- **I3-740 The capsule character** (F3-064, new module `kit-physics`, `kit.character`): walking, slopes, steps, gravity,
+  falling and pushing bodies, for any camera. It is carried and turned by platforms, and keeps a platform's speed when
+  the platform starts down (S3-02's trap). It can be moved by an animation's root motion, also when turned or stopped
+  by a wall, which S3-03 left open.
+- **I3-750 Platformer abilities** (F3-065, `kit.character`, `kit-physics`): jumps with coyote time, buffering and
+  variable height, double jumps, wall slides and wall jumps, ledge hanging and climbing. Each is a component that can be
+  used alone. Ember2D's kit is the model for the feel.
+- **I3-760 Follow and side-view cameras** (F3-066, `ember.camera`, `kit-physics`): a third-person follow rig and a
+  side-view rig with look-ahead and limits; camera collision through a probe interface, so `ember.camera` does not need
+  `ember-physics`.
+- **I3-770 Pose blender** (F3-067, `ember.animation`): S3-03's blender behind today's `Animator`, whose API stays;
+  clips stored once per model and shared by its characters (S3-03: 0.17 ms and 33 KB a character instead of about 2 ms
+  and 141 KB); blending by weight with the steps in time. Ember Shooter and the demos must look as before, except for
+  bones that libGDX distorts by up to 4 cm.
+- **I3-780 Layers, root motion and events** (F3-068, `ember.animation`): a second clip on part of the body by bone mask,
+  root motion as movement per step, and events at marked times that fire exactly once.
+- **I3-790 Animation state machine** (F3-069, `ember.animation`): states, blends by a parameter such as speed, and
+  transitions, in a JSON file with hot reload; the character's speed, ground contact and jumps drive it.
+- **I3-800 demo-platformer25d** (F3-070): a side-view level with moving platforms, wall jumps, ledges, pickups and
+  checkpoints; made in the map editor; keyboard, gamepad and touch.
+- **I3-810 demo-platformer3d** (F3-071): a third-person level with slopes, platforms, pushable crates and hinged doors,
+  and camera collision; the same character and abilities as the first demo.
+- **G3-5 Guide chapter** `05-physics-and-platformers.md`, written from the two demos. Its approval completes the phase.
+
+**Order:** as listed. I3-770 to I3-790 can come first or in between, as they touch neither new module.
+
+**Budgets:** 60 FPS on the phone in both demos, release build; physics and animation timed in the running demo, since
+the phone slows its processor in small test scenes (S3-03).
+
+**Left out, with a proposed place:** ragdolls, destructible props, explosions and the shooter's systems on physics
+(Phase 5b, GD3-002); vehicles (Phase 8); additive clips, inverse kinematics and clips from another model's file (when a
+game needs them; F3-026 had put both kinds of clips in Phase 5).
+
+**To decide with the approval:**
+1. Is the scope right, above all what is left out?
+2. **Android 10 to 12.** The phone runs Android 13, and the library was never tried on API 29 to 32, which physics games
+   promise to support. Proposal: the phone for every task, and one run on an API 29 emulator at the end of I3-700 and at
+   the phase gate. The emulator image is a download and waits for the developer's yes.
