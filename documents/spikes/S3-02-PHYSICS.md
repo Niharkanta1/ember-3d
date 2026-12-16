@@ -85,7 +85,8 @@ A game with xJolt that keeps minSdk 23 would install on API 23 to 28 and fail wh
 
 On the phone bodies, queries, poses and character together take about 2 ms (the goal was 4). Worker threads do not help
 there, and using all cores makes it slower: the step should run without workers. At rest the cost stays (1.3 ms): 188 of
-200 bodies were still awake after 10 s in this heap. The character was timed in an almost empty scene.
+200 bodies were still awake after 10 s in this heap (they sleep later; causes and cure in
+`../specs/F3-060-PHYSICS-BASE.md`). The character was timed in an almost empty scene.
 
 ### The rest
 - **Character:** walks up 30 and 45 degrees and not 60, takes steps of 0.2 and 0.4 m and not 0.8, does not slide on

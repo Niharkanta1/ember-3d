@@ -275,7 +275,7 @@ It edits while the game is covered, never in release or Android builds. Each tas
 - **G3-4b Guide chapter** `04b-map-and-prefab-editor.md`: making a prefab and a room in the editor and playing them.
   Its approval and the roadmap's exit gate complete the phase.
 
-## Phase 5 — Physics and platformers (proposed 2026-12-16, waits for the developer's approval)
+## Phase 5 — Physics and platformers (approved by the developer 2026-12-16)
 Listed after spikes S3-02 (physics) and S3-03 (animation), both run 2026-12-16. Jolt through xJolt takes about 2 ms a
 step on the phone with 200 bodies, queries and a character; games that use it need Android 10 (minSdk 29), everything
 else stays on 23 (ADR3-005, ADR3-004). Blending, layers, root motion and events need our own pose blender. Physics and
@@ -284,22 +284,22 @@ animation do not depend on each other until the demos. Each task gets its spec f
 
 | Task | Spec | Status | Needs |
 |---|---|---|---|
-| I3-700 Physics base | F3-060 | Proposed | ADR3-005 |
-| I3-710 Queries, triggers and contacts | F3-061 | Proposed | I3-700 |
-| I3-720 Physics in levels and maps | F3-062 | Proposed | I3-700 |
-| I3-730 Joints and moving platforms | F3-063 | Proposed | I3-700 |
-| I3-740 The capsule character | F3-064 | Proposed | I3-710, I3-730 |
-| I3-750 Platformer abilities | F3-065 | Proposed | I3-740 |
-| I3-760 Follow and side-view cameras | F3-066 | Proposed | I3-710 |
-| I3-770 Pose blender | F3-067 | Proposed | S3-03 |
-| I3-780 Layers, root motion and events | F3-068 | Proposed | I3-770 |
-| I3-790 Animation state machine | F3-069 | Proposed | I3-780 |
-| I3-792 Sky and environment files | F3-072 | Proposed | — |
-| I3-794 Fog and shadows | F3-073 | Proposed | I3-792 |
-| I3-796 Weather and ambient effects | F3-074 | Proposed | I3-792 |
-| I3-800 demo-platformer25d | F3-070 | Proposed | I3-720, I3-750, I3-760, I3-790, I3-794, I3-796 |
-| I3-810 demo-platformer3d | F3-071 | Proposed | I3-800 |
-| G3-5 Guide chapter 05 | — | Proposed | I3-810 |
+| I3-700 Physics base | F3-060 | Spec written, waits for approval | ADR3-005 |
+| I3-710 Queries, triggers and contacts | F3-061 | Open | I3-700 |
+| I3-720 Physics in levels and maps | F3-062 | Open | I3-700 |
+| I3-730 Joints and moving platforms | F3-063 | Open | I3-700 |
+| I3-740 The capsule character | F3-064 | Open | I3-710, I3-730 |
+| I3-750 Platformer abilities | F3-065 | Open | I3-740 |
+| I3-760 Follow and side-view cameras | F3-066 | Open | I3-710 |
+| I3-770 Pose blender | F3-067 | Open | S3-03 |
+| I3-780 Layers, root motion and events | F3-068 | Open | I3-770 |
+| I3-790 Animation state machine | F3-069 | Open | I3-780 |
+| I3-792 Sky and environment files | F3-072 | Open | — |
+| I3-794 Fog and shadows | F3-073 | Open | I3-792 |
+| I3-796 Weather and ambient effects | F3-074 | Open | I3-792 |
+| I3-800 demo-platformer25d | F3-070 | Open | I3-720, I3-750, I3-760, I3-790, I3-794, I3-796 |
+| I3-810 demo-platformer3d | F3-071 | Open | I3-800 |
+| G3-5 Guide chapter 05 | — | Open | I3-810 |
 
 - **I3-700 Physics base** (F3-060, new module `ember-physics`): static, moving and kinematic bodies as components with
   box, sphere, capsule, hull and mesh shapes, mass, friction and layers; stepped in `FIXED` without worker threads;
@@ -358,8 +358,8 @@ destructible props, explosions and the shooter's systems on physics (Phase 5b, G
 clips, inverse kinematics and clips from another model's file (when a game needs them; F3-026 had put both kinds of
 clips in Phase 5).
 
-**To decide with the approval:**
-1. Is the scope right, above all what is left out?
-2. **Android 10 to 12.** The phone runs Android 13, and the library was never tried on API 29 to 32, which physics games
-   promise to support. Proposal: the phone for every task, and one run on an API 29 emulator at the end of I3-700 and at
+**Decided with the approval (the developer, 2026-12-16):**
+1. The scope stands as listed, with what is left out, and I3-700 comes first.
+2. **Android 10 to 12, still open.** The phone runs Android 13, and the library was never tried on API 29 to 32,
+   which physics games promise to support. Proposal: the phone for every task, and one run on an API 29 emulator at the end of I3-700 and at
    the phase gate. The emulator image is a download and waits for the developer's yes.

@@ -60,6 +60,7 @@
 | F3-057 | Map files: placed objects in JSON over a glTF base, loaded as a level (`F3-057-MAP-FILES.md`) | 4b | `ember-core` (`ember.scene3d`), `tools/asset-tools` | Implemented (I3-630, 2026-12-15) |
 | F3-058 | The map editor: place, change, save and play maps in a dev build (`F3-058-MAP-EDITOR.md`) | 4b | `ember-devtools`, `ember-core` (`ember.scene3d`, `ember.app`), `games/ember-shooter` | Implemented (I3-640, 2026-12-16) |
 | F3-059 | Rooms in the editor: size, role, door sockets and checks; maps as room modules (`F3-059-ROOMS-IN-THE-EDITOR.md`) | 4b | `ember-core` (`ember.scene3d`), `ember-devtools`, `games/ember-shooter` | Implemented (I3-650, 2026-12-16) |
+| F3-060 | Physics base: rigid bodies on Jolt (`F3-060-PHYSICS-BASE.md`) | 5 | `ember-physics`, `ember-core` (`ember.ecs`), `demos/demo-physics` | Draft 2026-12-16, waits for approval |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |
