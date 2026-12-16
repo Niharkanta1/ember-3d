@@ -6,8 +6,8 @@
   different props and items on it**. Everything else here is a proposal
 - Phase: 5b (proposed), after Phase 5
 - Module: `games/<name>`; Android minSdk 29 (ADR3-004, amended)
-- Depends on: ADR3-005 (amended: Jolt through xJolt), Phase 5 (`ember-physics`, `kit-physics`, animation), spikes S3-09 and
-  S3-10
+- Depends on: ADR3-005 (amended: Jolt through xJolt), Phase 5 (`ember-physics`, `kit-physics`, animation), spikes
+  S3-09 and S3-10
 
 ## The game in one paragraph
 A single-player top-down shooter with a cartoon look in which the place is the weapon. The world is generated from a
@@ -38,9 +38,9 @@ Ember Shooter is not changed and stays playable on API 23.
 - **Plan first, ground second.** Today's generator (`kit.procgen`, ADR3-006) makes a plan of areas, paths, gates, keys
   and special places from the seed. It is kept; what is new is how an area is built: ground instead of a floor, and
   cliffs, rocks and water instead of walls.
-- **The ground** is one height for every spot, computed from the seed and the place, so neighbouring areas meet without a
-  step in whatever order they load. Paths and gates are smoothed. Slopes are either walkable (up to 45 degrees) or clearly
-  cliffs, nothing between.
+- **The ground** is one height for every spot, computed from the seed and the place, so neighbouring areas meet
+  without a step in whatever order they load. Paths and gates are smoothed. Slopes are either walkable (up to 45
+  degrees) or clearly cliffs, nothing between.
 - **Every area has a theme** (for example forest, quarry, ruins) that sets its ground colours, how rough it is, and its
   list of props.
 - **Props and items are scattered** by rules from data: how many, how far apart, on which slope, near what. Barrels like
@@ -94,7 +94,8 @@ Bodies that rest should fall asleep. In S3-02 they mostly did not, which must be
    question. Fallback: a fall animation with a single thrown body.
 2. **Heights from above** are hard to judge. Shadows, ledge colours and a landing marker help; a prototype decides.
 3. **Physics and saving:** the exact place of every crate is not saved; a visited room keeps broken props broken and
-   puts the rest back, as Ember Shooter saves its world. Items taken stay taken. Results differ slightly between devices (S3-02), so no replays across them.
+   puts the rest back, as Ember Shooter saves its world. Items taken stay taken. Results differ slightly between
+   devices (S3-02), so no replays across them.
 4. **Not Ember Shooter twice:** without places made for physics it would feel the same. Hence pillar 1.
 5. **Everything rolls downhill.** On slopes loose props must be at rest when placed and fall asleep, or they wander off
    and cost time. Round ones are placed in hollows or flat spots.
