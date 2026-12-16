@@ -1,6 +1,6 @@
 # F3-061 — Physics queries, triggers and contacts
 
-- Status: Draft at template depth 2026-12-16, waits for the developer's approval
+- Status: Approved by the developer and implemented 2026-12-16 (I3-710)
 - Phase: 5
 - Module / package: `ember-physics` (`dev.ember3d.physics`); Javadoc of two events in `ember.collision`;
   `demos/demo-physics`
@@ -225,3 +225,48 @@ On the phone, release build, in the heap of 200 bodies:
 4. **Two constructors of `Physics` change.** Only `demo-physics` uses them. The API is not fixed before the phase gate.
 5. **The cost of contact callbacks on the phone** is not known: calls from the library into Java are dearer there than
    on desktop. If the budget fails, `hitSpeed` stays but its price is written into the Javadoc and the guide.
+
+## Implementation notes (2026-12-16)
+The four proposals under "Risks/open questions" are approved with the spec. All criteria are met, with two limits: the
+budget for zones is met with nothing to spare, and a sleeping scene with 50 zones costs 0.004 ms more than one without.
+Screenshot: `F3-061-queries.png` (the phone, release build, after a throw and a blast).
+
+**Measured** ("Measure" in `demo-physics`: the heap of 200 in a world of its own, no drawing; medians)
+
+| | Desktop | Phone, release (3 runs) | Budget on the phone |
+|---|---|---|---|
+| 100 rays into the heap | 0.12 ms | 0.19 to 0.21 ms | 0.5 ms |
+| 20 capsule casts into the heap | 0.07 ms | 0.14 to 0.15 ms | 0.5 ms |
+| A falling step, alone | 0.68 ms | 1.30 to 1.31 ms | |
+| Contacts reported, added to it | 0.05 ms | 0.13 to 0.20 ms | 0.5 ms |
+| 50 zones, 10 in the heap, added to it | 0.14 ms | 0.29 to 0.30 ms | 0.3 ms |
+| All asleep, without / with 50 zones | 0.004 / 0.005 ms | 0.024 / 0.028 ms | no more than without |
+
+- **Zones** first took 0.30 to 0.33 ms. Now their place is handed to the library only when it changes. The rest is the
+  library's own search in the heap. What is left asleep is the look whether each zone's entity still lives.
+- **In the running demo** a step takes 3.5 to 3.9 ms while the heap falls and up to 5 ms after a blast, over the 3 ms of
+  F3-060 as before, for the reason given there.
+- **Queries on desktop** (`QueryBudgetTest`): ray 0.7 us, sphere and capsule cast 2.8 us, overlap in the heap 2.9 us.
+
+**What was found on the way**
+- **The library never lets go of a contact listener's Java object,** also after `dispose`. One per scene kept every
+  scene's arrays and ended a run of some 2500 scenes out of memory. There is now one listener for the whole program that
+  passes its calls to the scene that steps (`HitListener`). 20 000 scenes then ran without growth.
+- `LifecycleTest` did not see this, as it left out the Java heap. It now measures that too (2 MB allowed). The scenes
+  became larger and with them the noise, up to 6 MB, so it runs 3000 scenes instead of 500 and allows 10 MB for 2000,
+  the same per scene as before: nine runs gave 0 to 0.5 MB.
+- `Reset` of the library's cast collector keeps the old hit, so each cast makes a new one.
+- A contact with a mesh may lie a little ahead of a rolling ball, where its surface does move towards the ground: 0.5
+  m/s for a ball rolling at 5 m/s. A ball's spin is therefore left out of the hit speed. A capsule rolling on its side
+  can still report such hits; a `hitSpeed` of 1 and more is safe.
+
+**Deviations**
+1. Casts of shapes make 384 bytes of garbage a call, not about 100: the wrappers of the library's results count too.
+2. Moving bodies may have 127 different pairs of layer and mask, not 128: one is now kept for queries.
+3. The demo's zone is a see-through box of its real size, not a flat square. The flash is a light.
+4. The tests for rays and for casts are one class, `CastTest`.
+5. A ray from inside a solid body finds that body at distance 0, as specified. A blast whose middle is inside a body
+   must therefore ignore that body; the demo shows how.
+6. A refresh of a zone reports nothing anew: what is in it stays in it.
+
+**Not done:** the Android 10 emulator was not run again; it is due at the phase gate.

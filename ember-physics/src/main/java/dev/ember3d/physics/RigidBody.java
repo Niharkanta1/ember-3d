@@ -80,6 +80,20 @@ public final class RigidBody {
     /** For small quick bodies: checked along the whole way of a step, so it does not pass through thin walls. */
     public boolean fast;
 
+    /**
+     * A zone instead of a solid body: it stops nothing, and {@code TriggerEntered} and {@code TriggerExited} of
+     * {@code ember.collision} tell which dynamic and kinematic bodies come and go, sleeping ones too. A {@code STATIC}
+     * zone stays where it was made, a {@code KINEMATIC} one follows its {@code Transform}; not for {@code DYNAMIC} and
+     * {@code MESH}. Rays and overlaps do not find zones.
+     */
+    public boolean trigger;
+    /**
+     * Above 0, {@link BodiesHit} is sent when this body strikes another one, or is struck, at this speed or faster, in
+     * metres per second along the direction of the blow: sliding is no hit. As soon as one body uses it, every contact
+     * in the scene costs a little.
+     */
+    public float hitSpeed;
+
     /** Velocity when the body is made, in metres per second; dynamic bodies only. */
     public final Vector3 startVelocity = new Vector3();
     /** Spin when the body is made, in degrees per second around X, Y and Z; dynamic bodies only. */

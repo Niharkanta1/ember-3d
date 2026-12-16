@@ -6,6 +6,9 @@ import dev.ember3d.core.Phase;
 import dev.ember3d.core.internal.TimeState;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.event.internal.DefaultEventBus;
+import java.util.ArrayList;
+import java.util.List;
 
 /** A world with physics for the tests, stepped the way a game steps it. */
 final class Scene implements AutoCloseable {
@@ -14,6 +17,9 @@ final class Scene implements AutoCloseable {
 
     final World world = new World(true);
     final Physics physics;
+    /** Null without events. */
+    final DefaultEventBus events;
+    final List<Object> sent = new ArrayList<>();
     private final TimeState time = new TimeState(STEP);
 
     Scene() {
@@ -21,13 +27,30 @@ final class Scene implements AutoCloseable {
     }
 
     Scene(PhysicsConfig config) {
-        physics = new Physics(world, config);
+        this(config, null);
+    }
+
+    private Scene(PhysicsConfig config, DefaultEventBus events) {
+        this.events = events;
+        physics = new Physics(config, world, null, events);
         world.addSystem(new PhysicsSystem(world, physics));
+        if (events != null) {
+            events.monitor(sent::add);
+        }
+    }
+
+    /** A scene whose events are handled after each step and kept in {@link #sent}. */
+    static Scene withEvents() {
+        return new Scene(new PhysicsConfig(), new DefaultEventBus(true));
     }
 
     Scene steps(int count) {
         for (int i = 0; i < count; i++) {
             world.runPhase(Phase.FIXED, time);
+            if (events != null) {
+                events.beginFrame();
+                events.flush();
+            }
         }
         return this;
     }

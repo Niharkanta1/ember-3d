@@ -5,6 +5,7 @@
     { "id": "model.sphere", "path": "models/sphere.gltf", "type": "model", "group": "global" },
     { "id": "model.barrel", "path": "models/barrel.gltf", "type": "model", "group": "global" },
     { "id": "model.ground", "path": "models/ground.gltf", "type": "model", "group": "global" },
+    { "id": "model.zone", "path": "models/zone.gltf", "type": "model", "group": "global" },
     { "id": "prefab.crate", "path": "prefabs/crate.json", "type": "json", "group": "global" },
     { "id": "prefab.ball", "path": "prefabs/ball.json", "type": "json", "group": "global" },
     { "id": "prefab.barrel", "path": "prefabs/barrel.json", "type": "json", "group": "global" },

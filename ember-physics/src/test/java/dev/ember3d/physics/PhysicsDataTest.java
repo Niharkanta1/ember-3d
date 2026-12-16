@@ -17,6 +17,6 @@ class PhysicsDataTest {
         assertThat(registry.fields("RigidBody")).extracting(FieldInfo::name).containsExactlyInAnyOrder(
                 "type", "shape", "halfExtents", "radius", "height", "model", "vertices", "offset", "density", "mass",
                 "friction", "bounce", "linearDamping", "angularDamping", "gravityScale", "lockRotation", "fast",
-                "startVelocity", "startSpin", "layer", "mask");
+                "startVelocity", "startSpin", "layer", "mask", "trigger", "hitSpeed");
     }
 }

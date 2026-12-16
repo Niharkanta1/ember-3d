@@ -287,6 +287,7 @@ itself, but 3.4 to 3.7 ms inside the running demo. Screenshot: `F3-060-heap.png`
 5. Forces and impulses on static and kinematic bodies do nothing. Numbers that are not finite throw
    `IllegalArgumentException`; a broken `Transform` is logged once. `bounce` is held at 1 at most.
 6. At most 127 different pairs of layer and mask for static bodies and 128 for moving ones; further ones are refused.
+   (127 for both since F3-061.)
 7. `MESH` with `vertices` and no `indices` takes the points three by three.
 8. The demo has a "Measure" button: it steps the same heap in a world of its own without drawing.
 

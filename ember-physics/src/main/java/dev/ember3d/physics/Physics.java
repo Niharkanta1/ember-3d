@@ -14,8 +14,10 @@ import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.Family;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.event.EventBus;
 import dev.ember3d.physics.internal.BodyData;
 import dev.ember3d.physics.internal.PhysicsScene;
+import dev.ember3d.physics.internal.SceneQueries;
 import dev.ember3d.physics.internal.ShapeData;
 import java.util.Objects;
 
@@ -24,8 +26,12 @@ import java.util.Objects;
  * them, and lets games push them.
  *
  * <pre>{@code
- * Physics physics = new Physics(world(), context.assets());
+ * Physics physics = new Physics(world(), context.assets(), context.events());
  * world().addSystem(new PhysicsSystem(world(), physics));   // steps it, and frees it when the scene ends
+ *
+ * if (physics.raycast(muzzle, direction, 50f, mask, shooter, hit)) {   // the first body a shot meets
+ *     physics.addImpulseAt(hit.entity, push.x, push.y, push.z, hit.point.x, hit.point.y, hit.point.z);
+ * }
  * }</pre>
  *
  * <ul>
@@ -35,7 +41,16 @@ import java.util.Objects;
  *   <li>A <b>kinematic</b> body goes where its {@code Transform} says within the next step and pushes what is in its
  *       way. After {@code teleport} it is placed there without pushing.</li>
  *   <li>A <b>static</b> body is read once: call {@link #refresh} after moving it.</li>
+ *   <li>A <b>trigger</b> ({@link RigidBody#trigger}) is a zone and no body: it reports what is in it.</li>
  * </ul>
+ *
+ * <p><b>Rays, casts and overlaps</b> (F3-061) find the bodies whose layer is in {@code mask} (bit
+ * {@code 1 << layer}), as they were after the last step; the bodies' own masks are not asked. Meshes are hit from both
+ * sides, but have no inside. {@code ignore} is an entity to leave out, or {@code World.NONE}. Casts of shapes make
+ * about 400 bytes of garbage each.
+ *
+ * <p><b>Events</b> are queued during the step and handled after it: {@code TriggerEntered}, {@code TriggerExited} and
+ * {@link BodiesHit}. When the scene ends nothing is sent.
  *
  * <p>Components added or removed and entities destroyed are noticed at the next step; the calls for an entity notice an
  * added component at once. Calls that push do nothing for static and kinematic bodies. Metres, kilograms, seconds,
@@ -52,6 +67,9 @@ public final class Physics implements Disposable {
     private static final float TURNED = 1e-6f;
     /** From this many new bodies in one step the search for pairs is set up anew. */
     private static final int MANY = 64;
+    /** The limits of a cast in metres: the library cannot cast over no distance, and is not exact over a huge one. */
+    private static final float SHORTEST = 1e-5f;
+    private static final float LONGEST = 1e5f;
 
     /** One entity's body. */
     private static final class Entry {
@@ -73,6 +91,10 @@ public final class Physics implements Disposable {
         /** A kinematic body that moved in the last step. */
         boolean moving;
         boolean warnedNumbers;
+        /** Set for a trigger, which has no body. */
+        Zones.Zone zone;
+        /** The last overlap that found it, so it is listed once. */
+        int found;
 
         Entry(int entity) {
             this.entity = entity;
@@ -91,6 +113,15 @@ public final class Physics implements Disposable {
     private final Array<Entry> entries = new Array<>(false, 64);
     /** The entry of each body by the physics library's number, to go through the awake ones only. */
     private final Entry[] byIndex;
+    /** The same as entity numbers. */
+    private final int[] entityByIndex;
+    /** Null: nothing is reported. */
+    private final EventBus events;
+    private final Zones zones;
+    private final Vector3 path = new Vector3();
+    private final Quaternion turn = new Quaternion();
+    private int search;
+    private boolean warnedNoEvents;
     private final BodyData data = new BodyData();
     private final Vector3 position = new Vector3();
     private final Quaternion rotation = new Quaternion();
@@ -103,25 +134,40 @@ public final class Physics implements Disposable {
     private boolean warnedNoSystem;
     private final long madeInFrame = frame();
 
-    /** Physics with the default settings, for bodies without model shapes. */
+    /** Physics with the default settings, for bodies without model shapes; without events. */
     public Physics(World world) {
-        this(world, null, new PhysicsConfig());
+        this(new PhysicsConfig(), world, null, null);
     }
 
-    /** Physics with the default settings; {@code assets} gives the models of {@code HULL} and {@code MESH} bodies. */
-    public Physics(World world, Assets assets) {
-        this(world, Objects.requireNonNull(assets, "assets"), new PhysicsConfig());
-    }
-
+    /** For bodies without model shapes; without events. */
     public Physics(World world, PhysicsConfig config) {
-        this(world, null, config);
+        this(config, world, null, null);
     }
 
     /**
-     * @param assets gives the models of {@code HULL} and {@code MESH} bodies; may be null
+     * Physics with the default settings.
+     *
+     * @param assets gives the models of {@code HULL} and {@code MESH} bodies
+     * @param events gets the events of triggers and hits
      * @throws IllegalStateException if the physics library does not load, for example below Android 10
      */
-    public Physics(World world, Assets assets, PhysicsConfig config) {
+    public Physics(World world, Assets assets, EventBus events) {
+        this(world, assets, events, new PhysicsConfig());
+    }
+
+    /**
+     * @param assets gives the models of {@code HULL} and {@code MESH} bodies
+     * @param events gets the events of triggers and hits
+     * @throws IllegalStateException if the physics library does not load, for example below Android 10
+     */
+    public Physics(World world, Assets assets, EventBus events, PhysicsConfig config) {
+        this(config, world, Objects.requireNonNull(assets, "assets"), Objects.requireNonNull(events, "events"));
+    }
+
+    /** For the others and tests: {@code assets} and {@code events} may be null. */
+    Physics(PhysicsConfig config, World world, Assets assets, EventBus events) {
+        this.events = events;
+        zones = new Zones(events);
         this.world = Objects.requireNonNull(world, "world");
         Objects.requireNonNull(config, "config");
         if (config.maxMovingBodies < 1 || config.maxMovingBodies > 65536) {
@@ -137,6 +183,7 @@ public final class Physics implements Disposable {
         maxMovingBodies = config.maxMovingBodies;
         fallLimit = config.fallLimit;
         byIndex = new Entry[maxBodies];
+        entityByIndex = new int[maxBodies];
         shapes = new ShapeReader(assets);
         family = world.family(RigidBody.class, Transform.class);
         scene = new PhysicsScene(maxBodies, maxMovingBodies);
@@ -219,6 +266,222 @@ public final class Physics implements Disposable {
         }
     }
 
+    // ---- rays, casts, overlaps ----------------------------------------------------------------------------------
+
+    /** The first body along a ray; see {@link #raycast(Vector3, Vector3, float, int, int, CastHit)}. */
+    public boolean raycast(Vector3 from, Vector3 direction, float maxDistance, int mask, CastHit out) {
+        return raycast(from, direction, maxDistance, mask, World.NONE, out);
+    }
+
+    /**
+     * Finds the first body along a ray and writes it into {@code out}; false if there is none.
+     *
+     * @param direction   of any length; with length 0 nothing is found
+     * @param maxDistance in metres; more than 100 km counts as that
+     * @param ignore      an entity the ray passes through, such as the shooter, or {@code World.NONE}
+     */
+    public boolean raycast(Vector3 from, Vector3 direction, float maxDistance, int mask, int ignore, CastHit out) {
+        if (!prepare("raycast", from, direction, maxDistance, out)) {
+            return false;
+        }
+        int index;
+        do {
+            scene.queries.ignore(body(ignore));
+            index = scene.queries.ray(from, path, mask);
+        } while (gone(index));
+        return result(index, out);
+    }
+
+    /** Finds the first body a ball touches when its centre moves from {@code from}. */
+    public boolean sphereCast(Vector3 from, float radius, Vector3 direction, float maxDistance, int mask, int ignore,
+            CastHit out) {
+        size("sphereCast", "radius", radius);
+        if (!prepare("sphereCast", from, direction, maxDistance, out)) {
+            return false;
+        }
+        int index;
+        do {
+            scene.queries.ignore(body(ignore));
+            index = scene.queries.castBall(from, radius, path, mask);
+        } while (gone(index));
+        return result(index, out);
+    }
+
+    /** Finds the first body a box touches when its centre moves from {@code from}; {@code rotation} may be null. */
+    public boolean boxCast(Vector3 from, Vector3 halfExtents, Quaternion rotation, Vector3 direction,
+            float maxDistance, int mask, int ignore, CastHit out) {
+        sizes("boxCast", halfExtents);
+        turn("boxCast", rotation);
+        if (!prepare("boxCast", from, direction, maxDistance, out)) {
+            return false;
+        }
+        int index;
+        do {
+            scene.queries.ignore(body(ignore));
+            index = scene.queries.castBox(from, halfExtents, turn, path, mask);
+        } while (gone(index));
+        return result(index, out);
+    }
+
+    /**
+     * Finds the first body a capsule along Y touches when its centre moves from {@code from}; {@code height} is the
+     * whole height with both round ends, {@code rotation} null: upright. The last few sizes are kept, so calls with
+     * ever new sizes are slower.
+     */
+    public boolean capsuleCast(Vector3 from, float radius, float height, Quaternion rotation, Vector3 direction,
+            float maxDistance, int mask, int ignore, CastHit out) {
+        size("capsuleCast", "radius", radius);
+        size("capsuleCast", "height", height);
+        turn("capsuleCast", rotation);
+        if (!prepare("capsuleCast", from, direction, maxDistance, out)) {
+            return false;
+        }
+        int index;
+        do {
+            scene.queries.ignore(body(ignore));
+            index = scene.queries.castCapsule(from, radius, height, turn, path, mask);
+        } while (gone(index));
+        return result(index, out);
+    }
+
+    /** Finds the bodies that overlap a ball: clears {@code out}, adds each entity once, returns how many. */
+    public int overlapSphere(Vector3 centre, float radius, int mask, IntArray out) {
+        place("overlapSphere", centre, out);
+        size("overlapSphere", "radius", radius);
+        return list(scene.queries.overlapBall(centre, radius, mask), out);
+    }
+
+    /** Finds the bodies that overlap a box; {@code rotation} null: not turned. */
+    public int overlapBox(Vector3 centre, Vector3 halfExtents, Quaternion rotation, int mask, IntArray out) {
+        place("overlapBox", centre, out);
+        sizes("overlapBox", halfExtents);
+        turn("overlapBox", rotation);
+        return list(scene.queries.overlapBox(centre, halfExtents, turn, mask), out);
+    }
+
+    /** Finds the bodies that overlap a capsule along Y of a whole height; {@code rotation} null: upright. */
+    public int overlapCapsule(Vector3 centre, float radius, float height, Quaternion rotation, int mask,
+            IntArray out) {
+        place("overlapCapsule", centre, out);
+        size("overlapCapsule", "radius", radius);
+        size("overlapCapsule", "height", height);
+        turn("overlapCapsule", rotation);
+        return list(scene.queries.overlapCapsule(centre, radius, height, turn, mask), out);
+    }
+
+    /**
+     * Writes the entities a trigger held after the last step into {@code out} (cleared first) and returns how many;
+     * none for an entity that is no trigger.
+     */
+    public int inside(int trigger, IntArray out) {
+        Objects.requireNonNull(out, "out");
+        scene();
+        out.clear();
+        Entry entry = byEntity.get(trigger);
+        if (entry != null && entry.zone != null) {
+            out.addAll(entry.zone.inside);
+        }
+        return out.size;
+    }
+
+    /** Checks a cast and sets {@link #path}; false if it cannot hit anything. */
+    private boolean prepare(String call, Vector3 from, Vector3 direction, float maxDistance, CastHit out) {
+        place(call, from, out);
+        if (!Float.isFinite(direction.x) || !Float.isFinite(direction.y) || !Float.isFinite(direction.z)) {
+            throw new IllegalArgumentException(call + ": direction " + direction + " is not finite");
+        }
+        if (!(maxDistance >= 0f)) {
+            throw new IllegalArgumentException(call + ": maxDistance is " + maxDistance + " and must be 0 or more");
+        }
+        float largest = Math.max(Math.abs(direction.x), Math.max(Math.abs(direction.y), Math.abs(direction.z)));
+        if (largest == 0f) {
+            return false;
+        }
+        path.set(direction.x / largest, direction.y / largest, direction.z / largest).nor()
+                .scl(MathUtils.clamp(maxDistance, SHORTEST, LONGEST));
+        return true;
+    }
+
+    private void place(String call, Vector3 at, Object out) {
+        Objects.requireNonNull(out, "out");
+        numbers(call, at.x, at.y, at.z);
+        scene();
+    }
+
+    private static void size(String call, String name, float value) {
+        if (!(value > 0f) || !Float.isFinite(value)) {
+            throw new IllegalArgumentException(call + ": " + name + " is " + value + " and must be above 0");
+        }
+    }
+
+    private static void sizes(String call, Vector3 halfExtents) {
+        size(call, "halfExtents.x", halfExtents.x);
+        size(call, "halfExtents.y", halfExtents.y);
+        size(call, "halfExtents.z", halfExtents.z);
+    }
+
+    /** Sets {@link #turn}. */
+    private void turn(String call, Quaternion rotation) {
+        if (rotation == null) {
+            turn.idt();
+            return;
+        }
+        float length = rotation.len2();
+        if (!(length > 1e-12f) || !Float.isFinite(length)) {
+            throw new IllegalArgumentException(call + ": " + rotation + " is not a rotation");
+        }
+        turn.set(rotation).nor();
+    }
+
+    private PhysicsScene.Body body(int entity) {
+        Entry entry = entity == World.NONE ? null : byEntity.get(entity);
+        return entry == null ? null : entry.body;
+    }
+
+    /**
+     * Whether the body found belongs to an entity that was destroyed, or lost its component, since the last step. It
+     * is taken away then, and the caller asks again.
+     */
+    private boolean gone(int index) {
+        if (index < 0 || current(byIndex[index])) {
+            return false;
+        }
+        detach(byIndex[index]);
+        return true;
+    }
+
+    private boolean current(Entry entry) {
+        return world.isAlive(entry.entity) && world.get(entry.entity, RigidBody.class) == entry.component
+                && world.get(entry.entity, Transform.class) != null;
+    }
+
+    private boolean result(int index, CastHit out) {
+        if (index < 0) {
+            return false;
+        }
+        out.entity = entityByIndex[index];
+        out.distance = path.len() * scene.queries.fraction;
+        if (out.distance <= SHORTEST) {
+            out.distance = 0f;
+        }
+        out.point.set(scene.queries.point);
+        out.normal.set(scene.queries.normal);
+        return true;
+    }
+
+    private int list(int found, IntArray out) {
+        out.clear();
+        search++;
+        for (int i = 0; i < found; i++) {
+            Entry entry = byIndex[scene.queries.found(i)];
+            if (entry.found != search && current(entry)) {
+                out.add(entry.entity);
+            }
+            entry.found = search;
+        }
+        return out.size;
+    }
+
     // ---- asking -------------------------------------------------------------------------------------------------
 
     /** Kilograms; 0 for static and kinematic bodies. */
@@ -226,7 +489,7 @@ public final class Physics implements Disposable {
         return entry(body, "getMass").body.mass;
     }
 
-    /** Whether the entity has a body, or gets one for its {@code RigidBody} now. */
+    /** Whether the entity has a body, or gets one for its {@code RigidBody} now. False for a trigger. */
     public boolean hasBody(int entity) {
         scene();
         Entry entry = find(entity);
@@ -256,6 +519,20 @@ public final class Physics implements Disposable {
             return;   // a body that is left over goes at the next step
         }
         Entry entry = byEntity.get(entity);
+        if (entry != null && entry.zone != null) {
+            // What it holds stays in it if it still is a zone, so nothing is reported twice.
+            Zones.Zone old = entry.zone;
+            entry.zone = null;
+            zones.remove(old, scene);
+            detach(entry);
+            Entry made = attach(entity, component, transform);
+            if (made.zone != null) {
+                made.zone.inside = old.inside;
+            } else {
+                zones.leave(old);
+            }
+            return;
+        }
         if (entry == null || entry.body == null || entry.type != RigidBody.Type.DYNAMIC) {
             if (entry != null) {
                 detach(entry);
@@ -279,7 +556,7 @@ public final class Physics implements Disposable {
         }
     }
 
-    /** Bodies of all types. */
+    /** Bodies of all types; triggers are none. */
     public int bodyCount() {
         return bodies;
     }
@@ -307,6 +584,9 @@ public final class Physics implements Disposable {
         }
         for (int i = 0; i < entries.size; i++) {
             Entry entry = entries.get(i);
+            if (entry.zone != null && entry.type == RigidBody.Type.KINEMATIC) {
+                moveZone(entry);
+            }
             if (entry.body == null) {
                 continue;
             }
@@ -316,9 +596,14 @@ public final class Physics implements Disposable {
                 move(entry, delta);
             }
         }
-        if (scene.awakeCount() == 0) {
-            return;   // everything sleeps, so a step would change nothing
+        boolean moves = scene.awakeCount() > 0;
+        if (moves) {   // else everything sleeps, and a step would change nothing
+            moveBodies(delta);
         }
+        zones.update(scene, entityByIndex, moves);
+    }
+
+    private void moveBodies(float delta) {
         scene.step(delta, Math.max(1, Math.round(delta / PART)));
         int awake = scene.listAwake();
         for (int i = 0; i < awake; i++) {
@@ -339,6 +624,41 @@ public final class Physics implements Disposable {
                 entry.awake = false;
             }
         }
+        if (events != null) {
+            queueHits();
+        }
+    }
+
+    private void queueHits() {
+        for (int i = 0; i < scene.hitCount(); i++) {
+            int one = scene.hitFirst(i);
+            int two = scene.hitSecond(i);
+            float speed = scene.hitNumber(i, 6);
+            int a = entityByIndex[one];
+            int b = entityByIndex[two];
+            float side = -1f;   // the normal goes from the first to the second, the event's from b to a
+            if (asked(two, speed) && (!asked(one, speed) || b < a)) {
+                int swap = a;
+                a = b;
+                b = swap;
+                side = 1f;
+            }
+            events.queue(new BodiesHit(a, b, scene.hitNumber(i, 0), scene.hitNumber(i, 1), scene.hitNumber(i, 2),
+                    side * scene.hitNumber(i, 3), side * scene.hitNumber(i, 4), side * scene.hitNumber(i, 5), speed));
+        }
+    }
+
+    private boolean asked(int index, float speed) {
+        return scene.asked(index) > 0f && speed >= scene.asked(index);
+    }
+
+    /** Takes a zone to its entity's place. */
+    private void moveZone(Entry entry) {
+        entry.transform = world.get(entry.entity, Transform.class);
+        if (readPose(entry) && !(same(position, entry.zone.position) && same(rotation, entry.zone.rotation))) {
+            entry.zone.place(scene, position, rotation);
+            zones.lookAgain();
+        }
     }
 
     /** Frees every body; {@link PhysicsSystem} calls it when the scene ends. A second call does nothing. */
@@ -353,6 +673,7 @@ public final class Physics implements Disposable {
                 entry.body = null;
             }
         }
+        zones.close(scene);
         entries.clear();
         byEntity.clear();
         bodies = 0;
@@ -484,11 +805,29 @@ public final class Physics implements Disposable {
         entries.add(entry);
         entry.rejected = make(entry);
         if (entry.rejected != null) {
-            LOG.error(name(entity) + " gets no physics body: " + entry.rejected);
+            LOG.error(name(entity) + " gets no physics " + (component.trigger ? "zone: " : "body: ") + entry.rejected);
             return entry;
         }
+        if (events == null && !warnedNoEvents && (entry.zone != null || component.hitSpeed > 0f)) {
+            warnedNoEvents = true;
+            LOG.warn(name(entity) + " has RigidBody." + (entry.zone != null ? "trigger" : "hitSpeed")
+                    + ", and nothing will be reported, as this Physics has no events: "
+                    + "new Physics(world, assets, events)");
+        }
+        if (entry.zone != null) {
+            zones.add(entry.zone);
+            return entry;
+        }
+        zones.lookAgain();
         bodies++;
         byIndex[entry.body.index] = entry;
+        entityByIndex[entry.body.index] = entity;
+        if (!(component.hitSpeed >= 0f) || !Float.isFinite(component.hitSpeed)) {
+            LOG.error(name(entity) + " reports no hits: RigidBody.hitSpeed is " + component.hitSpeed
+                    + " and must be 0 or more");
+        } else if (component.hitSpeed > 0f && events != null) {
+            scene.report(entry.body, component.hitSpeed);
+        }
         if (entry.type != RigidBody.Type.STATIC) {
             moving++;
             entry.awake = true;
@@ -505,6 +844,9 @@ public final class Physics implements Disposable {
         }
         if (c.layer < 0 || c.layer > 31) {
             return "RigidBody.layer is " + c.layer + " and must be 0 to 31";
+        }
+        if (c.trigger) {
+            return makeZone(entry);
         }
         if (!(c.mass > 0f || c.density > 0f) || !Float.isFinite(c.density) || !Float.isFinite(c.mass)) {
             return "RigidBody.density is " + c.density + " and mass " + c.mass + "; one of them must be above 0";
@@ -559,12 +901,41 @@ public final class Physics implements Disposable {
         return null;
     }
 
+    private String makeZone(Entry entry) {
+        RigidBody c = entry.component;
+        if (c.type == RigidBody.Type.DYNAMIC) {
+            return "RigidBody.type DYNAMIC is not for a trigger, which would fall through everything; use STATIC, or "
+                    + "KINEMATIC to follow the Transform";
+        }
+        if (!readPose(entry)) {
+            return "its Transform has a number that is not finite";
+        }
+        readScale(entry.transform);
+        ShapeData shape = shapes.read(c, scale);
+        if (shape == null) {
+            return shapes.error;
+        }
+        SceneQueries.Zone made = scene.addZone(shape, c.layer, c.mask);
+        if (made == null) {
+            return scene.error;
+        }
+        entry.zone = new Zones.Zone(entry.entity, made);
+        entry.zone.place(scene, position, rotation);
+        return null;
+    }
+
     private static float atLeast0(float value) {
         return value > 0f && Float.isFinite(value) ? value : 0f;
     }
 
     private void detach(Entry entry) {
+        if (entry.zone != null) {
+            zones.remove(entry.zone, scene);
+            zones.leave(entry.zone);
+            entry.zone = null;
+        }
         if (entry.body != null) {
+            zones.lookAgain();
             byIndex[entry.body.index] = null;
             scene.remove(entry.body);
             entry.body = null;
@@ -589,10 +960,10 @@ public final class Physics implements Disposable {
         }
         float length = rotation.len2();
         if (!finite(position) || !Float.isFinite(length)) {
-            if (entry.body != null && !entry.warnedNumbers) {
+            if ((entry.body != null || entry.zone != null) && !entry.warnedNumbers) {
                 entry.warnedNumbers = true;
                 LOG.error(name(entry.entity) + " has a Transform with numbers that are not finite: position " + position
-                        + ", rotation " + rotation + "; its body stays where it is (logged once)");
+                        + ", rotation " + rotation + "; it stays where it is (logged once)");
             }
             return false;
         }
@@ -672,7 +1043,7 @@ public final class Physics implements Disposable {
 
     private String why(int entity, Entry entry) {
         if (entry != null) {
-            return entry.rejected;
+            return entry.zone != null ? "it is a trigger, which is a zone and no body" : entry.rejected;
         }
         if (!world.isAlive(entity)) {
             return "the entity does not exist (any more)";

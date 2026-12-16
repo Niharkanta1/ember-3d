@@ -4,7 +4,8 @@ import dev.ember3d.core.PublicApi;
 
 /**
  * A trigger area with filters (F3-029; Ember2D F-021): pickups, checkpoints, doors, room entrances. The entity also
- * needs a trigger {@code Collider} (its mask filters by layer); {@link TriggerZoneSystem} publishes
+ * needs a trigger {@code Collider}, or in a game with physics a {@code RigidBody} that is a trigger (their masks filter
+ * by layer); {@link TriggerZoneSystem} publishes
  * {@link ZoneEntered} and {@link ZoneExited} for entities that pass the filters.
  */
 @PublicApi

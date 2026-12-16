@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-16)
+- 1317 JVM tests, 1312 passed and 5 skipped (`gradlew -q build`, 2026-12-16 after I3-710): `ember-physics` 68
+  (`CastTest`, `OverlapTest`, `TriggerTest`, `HitTest`, `QueryMisuseTest`, `QueryBudgetTest`; `LifecycleTest` also
+  watches the Java heap), `demos/demo-physics` 9 (`KitZoneTest`); the others as below. Manual: `demo-physics` on desktop
+  and on the phone in debug and release, `F3-061-queries.png`.
 - 1291 JVM tests, 1286 passed and 5 skipped (`gradlew -q build`, 2026-12-16 after I3-700): `ember-physics` 43 (new
   module, with the real desktop natives), `demos/demo-physics` 8 (new), `ember-core` 791 (+3: `EntitySystemTest`,
   `TransformTest`, `ModelAssetsTest`); the others as below. Manual: `demo-physics` on desktop, on the phone and

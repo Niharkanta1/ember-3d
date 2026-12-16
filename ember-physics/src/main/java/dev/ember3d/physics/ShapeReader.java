@@ -32,6 +32,9 @@ final class ShapeReader {
         if (c.shape == null) {
             return fail("RigidBody.shape is null");
         }
+        if (c.trigger && c.shape == RigidBody.Shape.MESH) {
+            return fail("RigidBody.shape MESH is not for a trigger, as a surface has no inside; use HULL");
+        }
         float sx = Math.abs(scale.x);
         float sy = Math.abs(scale.y);
         float sz = Math.abs(scale.z);
@@ -141,7 +144,7 @@ final class ShapeReader {
 
     private ModelGeometry model(String id) {
         if (assets == null) {
-            fail("RigidBody.model is '" + id + "' and this Physics has no assets: new Physics(world, assets)");
+            fail("RigidBody.model is '" + id + "' and this Physics has no assets: new Physics(world, assets, events)");
             return null;
         }
         if (assets.generation() != generation) {

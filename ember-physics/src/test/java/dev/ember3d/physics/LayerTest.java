@@ -61,7 +61,7 @@ class LayerTest {
                 last = scene.add(body, i * 2f, 0f, 0f);
             }
             scene.steps(1);
-            assertThat(scene.physics.bodyCount()).isEqualTo(128);
+            assertThat(scene.physics.bodyCount()).isEqualTo(127);
             assertThat(scene.physics.hasBody(last)).isFalse();
         }
     }

@@ -22,7 +22,7 @@ ember-3d/
 ├── ember-desktop/               # LWJGL3 launcher helpers, DesktopGraphics (I3-050)
 ├── ember-android/               # Android base launcher, ES 3.0 manifest (I3-050)
 ├── ember-devtools/              # ImGui dev tools, hot-reload watcher (I3-060); holds the in-game editor (Phase 4b)
-├── ember-physics/               # rigid bodies on Jolt (I3-700, F3-060); more in Phase 5
+├── ember-physics/               # rigid bodies on Jolt (F3-060), queries and events (F3-061); more in Phase 5
 ├── ember-nav/                   # planned (Phase 6)
 ├── kits/                        # kit-gameplay (feature packages dev.ember3d.kit.*; kit.common since I3-080),
 │                                #          bridges kit-physics (Phase 5) and kit-nav (Phase 6)

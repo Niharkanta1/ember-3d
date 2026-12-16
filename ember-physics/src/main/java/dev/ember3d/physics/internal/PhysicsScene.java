@@ -27,7 +27,9 @@ import jolt.physics.body.BodyID;
 import jolt.physics.body.BodyIDVector;
 import jolt.physics.body.BodyInterface;
 import jolt.physics.body.MassProperties;
+import jolt.physics.collision.ContactListener;
 import jolt.physics.collision.DefaultObjectLayerFilter;
+import jolt.physics.collision.ObjectLayerFilter;
 import jolt.physics.collision.ObjectLayerPairFilterTable;
 import jolt.physics.collision.broadphase.BroadPhaseLayer;
 import jolt.physics.collision.broadphase.BroadPhaseLayerInterfaceTable;
@@ -50,7 +52,8 @@ import jolt.physics.collision.shape.SphereShape;
  *   <li>shapes are counted by the library: kept with AddRef, let go with Release and never disposed;</li>
  *   <li>an object a getter returns is a view the next call overwrites, so its numbers are read at once.</li>
  * </ul>
- * No worker threads: the contact callbacks of later tasks crash with them, and one thread is fast enough (S3-02).
+ * No worker threads: the contact callbacks of {@link HitListener} crash with them, and one thread is fast enough
+ * (S3-02).
  */
 public final class PhysicsScene {
 
@@ -83,6 +86,8 @@ public final class PhysicsScene {
     private static final float SLEEP_SECONDS = 0.5f;
     /** How deep resting bodies sink into each other, in metres; the library's own value is 2 cm. */
     private static final float SINK = 0.01f;
+    private static final String TOO_MANY_LAYERS =
+            "more than " + Layers.MOST + " different pairs of layer and mask are in use";
     /** X, Y and Z translation, the library's bits for the allowed movements. */
     private static final int NO_ROTATION = 1 | 2 | 4;
     /** The round edge the library gives boxes; thin boxes need a smaller one. */
@@ -98,6 +103,8 @@ public final class PhysicsScene {
     public float qw;
     /** Why the last {@link #add} returned null. */
     public String error;
+    /** Rays, casts and overlaps. */
+    public final SceneQueries queries;
 
     private final List<IDLBase> owned = new ArrayList<>();
     private final Map<Object, Shape> shared = new HashMap<>();
@@ -110,6 +117,10 @@ public final class PhysicsScene {
     private final DefaultBroadPhaseLayerFilter searchBroad;
     private final DefaultObjectLayerFilter searchLayer;
     private final BodyIDVector active;
+    private final Map<Integer, ObjectLayerFilter> zoneLayers = new HashMap<>();
+    private final HitListener hits;
+    /** How many bodies ask for their hits; without any the library is not asked to report contacts. */
+    private int asking;
     private final Vec3 v;
     private final Vec3 w;
     private final Quat q;
@@ -148,6 +159,8 @@ public final class PhysicsScene {
         system.SetPhysicsSettings(settings);
         bodies = system.GetBodyInterfaceNoLock();   // one thread, so nothing to lock
         active = own(new BodyIDVector());
+        hits = new HitListener(maxBodies);
+        queries = new SceneQueries(system, bodies, layers, versus, searchBroad);
     }
 
     private static void coarse(ObjectLayerPairFilterTable pairs, boolean on) {
@@ -175,8 +188,7 @@ public final class PhysicsScene {
         boolean moves = body.motion != 0;
         int layer = layers.of(body.layer, body.mask, moves);
         if (layer < 0) {
-            error = "more than " + (moves ? Layers.HALF : Layers.HALF - 1)
-                    + " different pairs of layer and mask are in use";
+            error = TOO_MANY_LAYERS;
             return null;
         }
         Shape shape = shape(data);
@@ -228,15 +240,42 @@ public final class PhysicsScene {
             error = "there is no room for another body (PhysicsConfig.maxBodies)";
             return null;
         }
-        return new Body(new BodyID(number), moves, mass);
+        Body result = new Body(new BodyID(number), moves, mass);
+        hits.round(result.index, data.kind == ShapeData.Kind.SPHERE);
+        return result;
     }
 
     private static EMotionType motion(int motion) {
         return motion == 0 ? EMotionType.Static : motion == 1 ? EMotionType.Kinematic : EMotionType.Dynamic;
     }
 
+    /** Makes a zone; null when that is not possible, with the reason in {@link #error}. */
+    public SceneQueries.Zone addZone(ShapeData data, int layer, int mask) {
+        int objectLayer = layers.of(layer, mask, false);   // like a static body, it meets moving ones only
+        if (objectLayer < 0) {
+            error = TOO_MANY_LAYERS;
+            return null;
+        }
+        Shape shape = shape(data);
+        if (shape == null) {
+            return null;
+        }
+        ObjectLayerFilter filter = zoneLayers.get(objectLayer);
+        if (filter == null) {
+            filter = own(new DefaultObjectLayerFilter(layers.pairs, objectLayer));
+            zoneLayers.put(objectLayer, filter);
+        }
+        return new SceneQueries.Zone(shape, filter);
+    }
+
+    public void removeZone(SceneQueries.Zone zone) {
+        zone.shape.Release();
+        zone.place.dispose();
+    }
+
     /** Removes a body and wakes the ones that touched it. */
     public void remove(Body body) {
+        report(body, 0f);
         wakeAround(body);
         bodies.RemoveBody(body.id);
         bodies.DestroyBody(body.id);
@@ -368,11 +407,51 @@ public final class PhysicsScene {
     }
 
     public void step(float delta, int parts) {
+        hits.begin();
         system.Update(delta, parts, temp, jobs);
+        hits.end();
     }
 
-    /** Frees the scene. Every body must have been given to {@link #forget}. */
+    // ---- hits ---------------------------------------------------------------------------------------------------
+
+    /** Notes the body's hits from this speed on, in m/s; 0 for none. */
+    public void report(Body body, float speed) {
+        float before = hits.asked(body.index);
+        hits.ask(body.index, speed);
+        asking += (speed > 0f ? 1 : 0) - (before > 0f ? 1 : 0);
+        if (speed > 0f != before > 0f) {
+            system.SetContactListener(asking > 0 ? HitListener.library() : ContactListener.NULL);
+        }
+    }
+
+    /** The hits of the last step: for each {@link #hitFirst}, {@link #hitSecond} and {@link #hitNumber}. */
+    public int hitCount() {
+        return hits.count;
+    }
+
+    /** The index of one of the two bodies. */
+    public int hitFirst(int hit) {
+        return hits.first(hit);
+    }
+
+    public int hitSecond(int hit) {
+        return hits.second(hit);
+    }
+
+    /** 0 to 2 the point, 3 to 5 the normal from the first body to the second, 6 the speed. */
+    public float hitNumber(int hit, int number) {
+        return hits.numbers[hit * HitListener.NUMBERS + number];
+    }
+
+    /** The speed from which the body with this index asked for its hits; 0 if it did not. */
+    public float asked(int index) {
+        return hits.asked(index);
+    }
+
+    /** Frees the scene. Every body must have been given to {@link #forget}, every zone to {@link #removeZone}. */
     public void close() {
+        system.SetContactListener(ContactListener.NULL);
+        queries.close();
         system.dispose();
         for (Shape shape : shared.values()) {
             shape.Release();
