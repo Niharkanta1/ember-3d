@@ -1,0 +1,138 @@
+# F3-068 — Animation layers, root motion and events
+
+- Status: Draft (2026-12-16), for the developer's review
+- Phase: 5
+- Module / package: `ember-core` (`ember.animation`, `ember.assets`), `kit-gameplay` (`kit.character`)
+- Depends on: F3-067, F3-064 (`takeMotion`), S3-03
+- Tasks: I3-780
+
+## Goal
+A character shoots while it runs, a dodge or a climb moves it exactly as far as the clip shows, and a footstep is heard
+when the foot comes down.
+
+## Scope
+- **`AnimationLayer`:** a second clip on part of the body, over what `Animator` plays.
+- **Root motion:** the movement of a clip's root bone, given to the game for each fixed step instead of being drawn.
+- **Events:** names at moments of a clip, sent once on every pass.
+- **Clip files:** `*.clips.json` beside a model says where events are, which clips have root motion and which bones make
+  up a mask.
+
+## Non-goals
+- More than one layer on a character; additive layers; blending root motion of two layers.
+- Editing clip files with a timeline in the editor. They are written by hand, with hot reload.
+- Inverse kinematics: feet on slopes are not bent to the ground.
+
+## User-facing behaviour
+```json
+{ "version": 1, "model": "model.dummy",
+  "masks": { "upper": { "from": ["spine"] }, "arms": { "from": ["upperarm.l", "upperarm.r"] } },
+  "clips": {
+    "Running_A":      { "events": [ { "at": 0.10, "name": "step" }, { "at": 0.45, "name": "step" } ] },
+    "Dodge_Forward":  { "rootMotion": true },
+    "Throw":          { "events": [ { "at": 0.35, "name": "release" } ] } } }
+```
+```java
+AnimationLayer upper = world.add(hero, new AnimationLayer("upper"));
+upper.play("1H_Ranged_Shoot");                         // fades in, plays once, fades out; the legs run on
+events.on(AnimationEvent.class, e -> { if (e.name().equals("step")) sound.play("step"); });
+```
+
+## API sketch
+```java
+@PublicApi public final class AnimationLayer {
+    public AnimationLayer() { }
+    public AnimationLayer(String mask) { this.mask = mask; }
+    /** A mask of the model's clip file, or the name of a bone: that bone and all below it. */
+    public String mask;
+    public String clip;             // null: the layer fades out
+    public boolean loop;
+    public float speed = 1f, fadeIn = 0.1f, fadeOut = 0.15f;
+    public float weight = 1f;       // of the whole layer
+    public boolean finished;        // written by the engine
+    /** Plays a clip once from its start, also when it is the one playing. */
+    public void play(String clip);
+}
+/** Takes the root motion of the entity's clips out of the picture and collects it per fixed step. */
+@PublicApi public final class RootMotion {
+    public String bone;                              // null: the clip file's, or the topmost bone of the skin
+    public boolean vertical;                         // whether up and down belong to it too
+    /** Written every fixed step: movement in the entity's own space, in metres, and turn around Y in degrees. */
+    public final Vector3 step = new Vector3();
+    public float turn;
+    public boolean active;                           // a clip with root motion is playing
+}
+/** A named moment of a clip was passed. Layers send them as well. */
+@PublicApi public record AnimationEvent(int entity, String clip, String name) { }
+```
+`CharacterControllerSystem` uses it by itself: while `RootMotion.active`, it calls `takeMotion` with `step` and `turn`.
+
+## API review (`CODING_GUIDELINES.md`, "API design")
+- **Happy path:** a layer is one component and `play`; root motion one component and a word in the clip file.
+- **Names:** layer, mask, root motion and event as elsewhere.
+- **Units and conventions:** `at` in seconds of the clip; `step` in metres in the entity's space, scale included.
+- **Per-frame calls:** `play` any time; no allocation except the event when it is sent.
+- **Cost:** a layer costs one more clip and a mix; S3-03: 0.52 ms for 30 characters at full speed with everything on.
+- **Internal state:** masks are shared and not handed out.
+- **Misuse:** see "Error handling".
+
+## How it works
+- **Order:** clip and blend (F3-067), then the layer over its bones by weight, then root motion is taken out.
+- **Root motion belongs to the fixed step,** but poses are made when drawing. For an entity with `RootMotion` the clock
+  therefore runs in `FIXED`, before the character; drawing shows the pose between two steps, as transforms are shown.
+  Other characters keep the frame's clock, as today.
+- **The movement of a step** is the root's place at its end less that at its start, through the end of a loop if needed.
+  So the sum is exact at any frame rate, as measured in S3-03.
+- **In a fade** the movements are mixed by the same weight as the poses.
+- **The drawn root** stays at its first place on X and Z, and on Y with `vertical`.
+- **Events:** each pass from one time to the next sends the marks in between, also backwards, over the loop and with a
+  long frame. The start belongs to the pass, the end to the next one. In a blend only the heavier clip sends; in a fade
+  the new one.
+- **Characters out of sight** send events and move too.
+
+## Data model
+- Manifest type `clips` (exists since Ember2D, with no loader in Ember3D yet): `*.clips.json`, found by its `model`.
+  Read with checks and all problems at once, as other data files. Hot reload.
+- Components `AnimationLayer` and `RootMotion`.
+
+## Dependencies
+No new libraries. `kit.character` reads `RootMotion` from `ember.animation`.
+
+## Lifecycle/resource ownership
+Clip files belong to their asset group. A mask is worked out once per model and file.
+
+## Error handling
+- Clip file, all at once, with the file's name: unknown model, clip, bone or key; a time outside the clip; two masks
+  with one name; another version.
+- Logged once: a mask that is neither in the file nor a bone (with the names there are), an unknown clip in a layer,
+  root motion without a bone to take it from.
+
+## Performance considerations
+On the phone, release, beside 6 ms of other work: 30 characters with clip, blend, layer and root motion at most 2.5 ms a
+frame (S3-03 measured 1.8). No garbage from poses.
+
+## Worked example
+A dummy in `demo-physics`' "Works" runs and throws balls from its upper body; its dodge uses root motion, also towards a
+wall. Steps make dust.
+
+## Acceptance criteria
+1. With a layer on "upper", leg bones are exactly as without it, and arm bones exactly as in the layer's clip at weight
+   1.
+2. Fading a layer in and out moves no bone by jumps. `play` during a play starts again.
+3. A dodge moves the character by the clip's distance within 1 mm at 30, 60 and 144 frames a second, over loops and at
+   any facing; with a scale of 1.3, 1.3 times as far.
+4. Root motion along a wall and into it ends at the wall, on slopes it follows the ground (F3-064).
+5. In 100 000 passes at random frame times every event is sent exactly once, also backwards and for long frames.
+6. Events and root motion work for characters out of sight.
+7. All problems under "Error handling" are reported as described; a changed clip file works at once.
+8. The budget holds on the phone. Characters without the new components cost and look as after F3-067.
+9. `gradlew build` passes.
+
+## Tests
+`LayerTest` (1, 2), `RootMotionTest` (3, 6), `AnimationEventTest` (5, 6), `ClipFileTest` (7) in `ember-core`;
+`RootMotionMoveTest` in `kit-physics` (4). By hand: 8 and the demo.
+
+## Risks/open questions
+1. **One layer only.** **Proposed: yes.** Two need rules for who wins; nothing planned needs them.
+2. **Events in a file beside the model** rather than markers in Blender: glTF does not carry pose markers. **Proposed:
+   yes.** The add-on could write the file from Blender's markers later.
+3. **A clock in `FIXED`** for characters with root motion is the one thing the spike did not try in this form.

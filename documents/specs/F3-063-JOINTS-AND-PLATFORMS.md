@@ -1,6 +1,6 @@
 # F3-063 — Joints and moving platforms
 
-- Status: Draft (2026-12-16), for the developer's approval
+- Status: Approved by the developer 2026-12-16
 - Phase: 5
 - Module / package: `ember-physics`, `ember-core` (`ember.scene3d`), `demos/demo-physics`
 - Depends on: F3-060, F3-061, F3-062 (physics), F3-021 and F3-057 (levels and maps)
@@ -13,7 +13,7 @@ ask how far a door is open, stop a lift and hear when it arrives.
 ## Scope
 - **`Joint`,** a component that holds a body to another one or to the world: `FIXED`, `HINGE`, `SLIDER` and `DISTANCE`,
   with limits, friction and a spring that brings it back.
-- **`Mover`,** a component that moves a kinematic body: there and back, or along a path of points, with waits, smooth
+- **`PathMover`,** a component that moves a kinematic body: there and back, or along a path of points, with waits, smooth
   starts and stops, and steady turning.
 - **`PathPoint`,** a component that makes a level node or map object a point of a path.
 - **Names inside one level:** `Level.of` finds the level an entity came from, so a door in a room that was placed ten
@@ -45,8 +45,8 @@ Door.hinge Joint.type = HINGE    Joint.body = Door    Joint.min = -100    Joint.
 **A lift** and **a platform along a path:**
 ```json
 { "name": "lift", "prefab": "prefab.platform", "position": [0, 0, 4],
-  "set": { "Mover.by": [0, 3, 0], "Mover.speed": 2, "Mover.wait": 1 } },
-{ "name": "ferry", "prefab": "prefab.platform", "position": [6, 1, 0], "set": { "Mover.path": "ferry" } },
+  "set": { "PathMover.by": [0, 3, 0], "PathMover.speed": 2, "PathMover.wait": 1 } },
+{ "name": "ferry", "prefab": "prefab.platform", "position": [6, 1, 0], "set": { "PathMover.path": "ferry" } },
 { "name": "ferry-1", "position": [6, 1, 8], "set": { "PathPoint.path": "ferry", "PathPoint.order": 1 } },
 { "name": "ferry-2", "position": [12, 3, 8], "set": { "PathPoint.path": "ferry", "PathPoint.order": 2 } }
 ```
@@ -102,7 +102,7 @@ starts with.
 }
 
 /** Moves a KINEMATIC body. The body carries what stands on it. */
-@PublicApi public final class Mover {
+@PublicApi public final class PathMover {
     public enum Mode { BACK_AND_FORTH, LOOP, ONCE }
     public Mode mode = Mode.BACK_AND_FORTH;
     /** There and back by this many metres, in the directions of the entity's start pose; used without a path. */
@@ -132,7 +132,7 @@ starts with.
 }
 
 /** A mover reached a point, 0 being its start. On the event bus of Physics. */
-@PublicApi public record MoverArrived(int entity, int point) { }
+@PublicApi public record PathMoverArrived(int entity, int point) { }
 
 @PublicApi public final class Physics {
     /** HINGE: degrees from the start; SLIDER: metres from the start; DISTANCE: metres; FIXED: 0. */
@@ -149,14 +149,14 @@ starts with.
 ```
 
 ## API review (`CODING_GUIDELINES.md`, "API design")
-- **Happy path:** components in data only; a lift is one field (`Mover.by`), a door three or four.
-- **Names:** hinge, slider, fixed and distance as in other engines. `Mover` rather than "platform", a genre word, as it
-  also moves doors and wheels.
+- **Happy path:** components in data only; a lift is one field (`PathMover.by`), a door three or four.
+- **Names:** hinge, slider, fixed and distance as in other engines. `PathMover` rather than "platform", as it
+  also moves doors and wheels. (`Mover`, its name in the approved text, belongs to `ember.collision` already.)
 - **Units and conventions:** metres, degrees, seconds; `min`, `max` and `getJointPosition` count from the start pose.
 - **Per-frame calls:** only `getJointPosition`, without allocation. Stepping joints and movers allocates nothing, apart
   from the event when a mover arrives.
 - **Cost:** joints and paths are read when they are made; `refresh` says so already.
-- **Internal state:** none handed out. `Mover.running` and `time` are read every step, the other fields once.
+- **Internal state:** none handed out. `PathMover.running` and `time` are read every step, the other fields once.
 - **Misuse:** see "Error handling".
 
 ## Data model
@@ -215,8 +215,8 @@ Logged once with the entity's name; the joint or mover is left out and the body 
 - neither body is `DYNAMIC`, or a body is joined to itself;
 - limits outside the table above, `min` above `max`, an axis of length 0, numbers that are not finite;
 - `friction` or `spring` below 0;
-- `Mover` on a body that is not `KINEMATIC`, or without a body;
-- `Mover` without `by`, `path` or `spin`; a path without points; two points with the same `order` (both named);
+- `PathMover` on a body that is not `KINEMATIC`, or without a body;
+- `PathMover` without `by`, `path` or `spin`; a path without points; two points with the same `order` (both named);
 - `speed` or `acceleration` not above 0.
 
 `getJointPosition` for an entity without a joint throws, naming the reason, as `getMass` does without a body.
@@ -227,7 +227,7 @@ On the phone, release build:
 - 100 joints made in at most 10 ms while loading;
 - 100 movers at most 0.3 ms a step besides their bodies.
 
-`JointTest` and `MoverTest` check that stepping allocates nothing; "Measure" in the demo gives the phone's numbers.
+`JointTest` and `PathMoverTest` check that stepping allocates nothing; "Measure" in the demo gives the phone's numbers.
 
 ## Worked example
 `demo-physics` gets a third scene, "Works" (key L goes round the three), from `maps/works.map.json` on the yard's
@@ -244,7 +244,7 @@ thrown at everything. The lift is on call: the button "Lift" sends it. F2 opens 
 6. `refresh`, removing the component, destroying either body and `Level.unload` leave nothing behind. Limits stay where
    they were after `refresh`.
 7. A crate stays on a lift (up and down) and on a ferry at 4 m/s with the default acceleration, slipping less than 5 cm.
-8. All modes, waits, `turn`, `spin`, `onCall` and `running` do what they say; `MoverArrived` comes once at each point.
+8. All modes, waits, `turn`, `spin`, `onCall` and `running` do what they say; `PathMoverArrived` comes once at each point.
 9. A mover with a saved `time` goes on from the same place; after an hour it is where the timetable says, within 1 cm.
 10. Every problem under "Error handling" gives its message with the entity's name.
 11. The editor and the running game draw joints (anchor, axis, limits, line to the other body) and paths with their
@@ -253,7 +253,7 @@ thrown at everything. The lift is on call: the button "Lift" sends it. F2 opens 
 13. `gradlew build` passes, the Android API check included; tests of F3-060 to F3-062 pass untouched.
 
 ## Tests
-- `ember-physics`, headless with the real natives: `JointTest` (1, 2, 5, 6), `JointLevelTest` (3, 4), `MoverTest` (7, 8,
+- `ember-physics`, headless with the real natives: `JointTest` (1, 2, 5, 6), `JointLevelTest` (3, 4), `PathMoverTest` (7, 8,
   9), `JointMisuseTest` (10), `JointDrawingTest` (11); more in `LifecycleTest` (joints do not grow the process).
 - `ember-core`: `LevelTest` for `Level.of`, also after `unload` and with entity numbers used again.
 - By hand: 11 in the editor, 12.

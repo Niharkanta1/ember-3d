@@ -1,0 +1,131 @@
+# F3-073 — Fog and shadows
+
+- Status: Draft (2026-12-16), for the developer's review
+- Phase: 5
+- Module / package: `ember-core` (`ember.render`), `kit-physics`, `kit-gameplay` (`kit.character`)
+- Depends on: F3-072, F3-013, F3-064 (what is below a character)
+- Tasks: I3-794
+
+## Goal
+Mist lies in valleys, far hills fade into the sky, shadows have soft edges when a game wants them, and a round shadow
+below a jumping character shows where it will land.
+
+## Scope
+- **Low fog:** thicker below a height, thin above it.
+- **Fog in the sky's colour:** far things take the colour of the sky behind them, with a glow around the sun.
+- **Soft shadow edges:** a setting with three steps.
+- **Shadow distance per environment,** and shadows that fade out at their edge instead of ending in a line.
+- **`GroundShadow`:** a round dark spot on the ground below a character.
+
+## Non-goals
+- Light shafts and fog that is lit or moves (volumes); F3-074's light cones are separate.
+- Several shadow maps for near and far (cascades), shadows from point and spot lights (Phase 10).
+- Edges that get softer with distance from the thing that casts them.
+
+## User-facing behaviour
+```json
+"fog":     { "color": "sky", "start": 25, "end": 90,
+             "low": { "top": 1.5, "bottom": -2, "amount": 0.8, "color": "#dfe8ee" } },
+"shadows": { "softness": 2, "distance": 35, "strength": 0.9 }
+```
+```java
+world().add(hero, new GroundShadow());        // with CharacterController its place is found by itself
+```
+| `softness` | Samples a pixel | For |
+|---|---|---|
+| 0 | 4 (as today) | the default; pixel art |
+| 1 | 9 | soft edges on the phone |
+| 2 | 16, turned by a pattern | desktop |
+
+## API sketch
+```java
+@PublicApi public final class Lighting {
+    public float fogLowTop, fogLowBottom = -1f, fogLowAmount;   // metres; amount 0 (default): no low fog
+    public final Color fogLowColor = new Color(0, 0, 0, 0);     // alpha 0: the fog's colour
+    public boolean fogSky;                                      // take the sky's colour; needs a sky
+    public int shadowSoftness;                                  // 0 to 2
+    public float shadowStrength = 1f;                           // 0: no shadow, 1: no sunlight in it
+}
+/** A round shadow on the ground below an entity. */
+@PublicApi public final class GroundShadow {
+    public float radius = 0.45f;
+    public float strength = 0.55f;
+    /** Metres above the ground at which it has vanished; it grows softer and wider on the way. */
+    public float maxHeight = 6f;
+    /** Where the ground is: written by the kit, or by the game. */
+    public final Vector3 point = new Vector3();
+    public final Vector3 normal = new Vector3(0, 1, 0);
+    public boolean onGround;                                    // false: nothing is drawn
+}
+// kit.character: fills GroundShadow for entities with a CharacterController through CharacterBackend.cast
+@PublicApi public final class GroundShadowSystem extends EntitySystem { }
+```
+
+## API review (`CODING_GUIDELINES.md`, "API design")
+- **Happy path:** words in the environment file; one component for the round shadow.
+- **Names:** "low fog" says what it looks like, better than "height fog" for who writes the file.
+- **Units and conventions:** heights in metres in the world; strengths from 0 to 1.
+- **Per-frame calls:** none new.
+- **Cost:** turning low fog, sky fog or softness on or off compiles shader variants once, as `fog` does today.
+- **Internal state:** none handed out.
+- **Misuse:** `fogSky` without a sky uses `fogColor` and says so once. Other values are checked by `Lighting.problem()`.
+
+## How it works
+- **Low fog** adds up the thickness along the line from the eye to the point, for a fog that is full at `bottom` and
+  gone at `top`. This has a formula, so it costs a few operations and stays right when the camera itself is in the mist.
+- **In the sky's colour:** the fog chunk calls the sky's colour function (F3-072) for the pixel's direction. With a
+  picture for a sky a small blurred copy made at loading is read.
+- **Custom shaders** that call `ember_applyFog` get all of it without a change. The fog then also covers decals,
+  particles and instanced models where it does today.
+- **Soft edges:** more samples in a wider circle of the same shadow map. At softness 2 the circle is turned by a fixed
+  pattern of 4 × 4 pixels.
+- **Fading out:** over the last tenth of `shadowDistance` the shadow goes to light.
+- **The round shadow** is a flat quad, turned to the ground's normal, drawn with the decals and darkening what is below.
+  It is moved from the last step's place to this one's, as transforms are, so it does not shake. It is drawn only where
+  the ground is found, so over a pit there is none, which is the point of it.
+- **Beside the sun's shadow** it would double the darkness when standing; it fades in with the height above the ground
+  when the entity's model casts a shadow.
+
+## Data model
+The parts `fog.low`, `fog.color: "sky"` and `shadows` in environment files; component `GroundShadow` in the core.
+
+## Dependencies
+No new libraries.
+
+## Lifecycle/resource ownership
+The renderer owns the quad and its picture. A `GroundShadow` is plain data.
+
+## Error handling
+`bottom` not below `top`, amounts outside 0 to 1, a softness that is not 0, 1 or 2: in files with the file's problems,
+in `Lighting` as F3-013 does (an error in dev runs, clamped and logged in a release).
+
+## Performance considerations
+On the phone at 1600 × 900: low fog at most 0.3 ms of GPU time, softness 1 at most 0.6 ms more than 0, 20 round shadows
+at most 0.2 ms with their rays. With all of it off, the same shader source as before is compiled.
+
+## Worked example
+The yard of `demo-physics` with mist in its hollows; the viewer's dusk with fog in the sky's colour; the platformer
+demos.
+
+## Acceptance criteria
+1. Games that set none of it draw the same pictures as before, pixel by pixel.
+2. Low fog: full below `bottom`, none above `top` for a level view, no edge where the camera enters it.
+3. Far hills against a gradient sky differ from the sky behind them by at most 2 of 255 steps beyond `end`.
+4. Softness 1 and 2 give edges of about 2 and 4 map pixels, without stripes on lit ground, in PBR; toon keeps its
+   stepped edge.
+5. No line is seen where the shadows end.
+6. The round shadow lies on slopes, steps and moving platforms, vanishes over a pit and at `maxHeight`, and is where the
+   character lands from a straight fall within 2 cm.
+7. Environment blends (F3-072) include all of it.
+8. Works on desktop and phone, and the budgets hold. `gradlew build` passes.
+
+## Tests
+Formula tests for low fog in Java beside the shader's (2), `LightingTest` for the checks, `EnvironmentFileTest` grows,
+`GroundShadowTest` in `kit-physics` (6); picture comparison by script (1, 3, 4, 5). By hand: 8.
+
+## Risks/open questions
+1. **Toon shading** keeps its hard shadow edge, as that is its look. **Proposed: yes.**
+2. **The round shadow as a quad** can stick out over an edge it stands on. **Proposed:** it is cut where the depth below
+   differs on desktop and phones that can read it, otherwise it is made smaller near an edge.
+3. **More samples on the phone:** F3-052 found that the phone's GPU is limited by its pixels. The default stays at 0,
+   and the demos use 1 only if 60 FPS hold.

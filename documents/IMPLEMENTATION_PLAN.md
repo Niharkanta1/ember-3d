@@ -287,18 +287,18 @@ animation do not depend on each other until the demos. Each task gets its spec f
 | I3-700 Physics base | F3-060 | Done 2026-12-16 | ADR3-005 |
 | I3-710 Queries, triggers and contacts | F3-061 | Done 2026-12-16 | I3-700 |
 | I3-720 Physics in levels and maps | F3-062 | Done 2026-12-16 | I3-700 |
-| I3-730 Joints and moving platforms | F3-063 | Spec written 2026-12-16, for approval | I3-700 |
-| I3-740 The capsule character | F3-064 | Open | I3-710, I3-730 |
-| I3-750 Platformer abilities | F3-065 | Open | I3-740 |
-| I3-760 Follow and side-view cameras | F3-066 | Open | I3-710 |
-| I3-770 Pose blender | F3-067 | Open | S3-03 |
-| I3-780 Layers, root motion and events | F3-068 | Open | I3-770 |
-| I3-790 Animation state machine | F3-069 | Open | I3-780 |
-| I3-792 Sky and environment files | F3-072 | Open | — |
-| I3-794 Fog and shadows | F3-073 | Open | I3-792 |
-| I3-796 Weather and ambient effects | F3-074 | Open | I3-792 |
-| I3-800 demo-platformer25d | F3-070 | Open | I3-720, I3-750, I3-760, I3-790, I3-794, I3-796 |
-| I3-810 demo-platformer3d | F3-071 | Open | I3-800 |
+| I3-730 Joints and moving platforms | F3-063 | Approved 2026-12-16, in progress | I3-700 |
+| I3-740 The capsule character | F3-064 | Spec written 2026-12-16, for review | I3-710, I3-730 |
+| I3-750 Platformer abilities | F3-065 | Spec written 2026-12-16, for review | I3-740 |
+| I3-760 Follow and side-view cameras | F3-066 | Spec written 2026-12-16, for review | I3-710 |
+| I3-770 Pose blender | F3-067 | Spec written 2026-12-16, for review | S3-03 |
+| I3-780 Layers, root motion and events | F3-068 | Spec written 2026-12-16, for review | I3-770 |
+| I3-790 Animation state machine | F3-069 | Spec written 2026-12-16, for review | I3-780 |
+| I3-792 Sky and environment files | F3-072 | Spec written 2026-12-16, for review | — |
+| I3-794 Fog and shadows | F3-073 | Spec written 2026-12-16, for review | I3-792 |
+| I3-796 Weather and ambient effects | F3-074 | Spec written 2026-12-16, for review | I3-792 |
+| I3-800 demo-platformer25d | F3-070 | Spec written 2026-12-16, for review | I3-720, I3-750, I3-760, I3-790, I3-794, I3-796 |
+| I3-810 demo-platformer3d | F3-071 | Spec written 2026-12-16, for review | I3-800 |
 | G3-5 Guide chapter 05 | — | Open | I3-810 |
 
 - **I3-700 Physics base** (F3-060, new module `ember-physics`): static, moving and kinematic bodies as components with
