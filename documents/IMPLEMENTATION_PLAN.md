@@ -289,16 +289,16 @@ animation do not depend on each other until the demos. Each task gets its spec f
 | I3-720 Physics in levels and maps | F3-062 | Done 2026-12-16 | I3-700 |
 | I3-730 Joints and moving platforms | F3-063 | Done 2026-12-16 | I3-700 |
 | I3-740 The capsule character | F3-064 | Done 2026-12-17 | I3-710, I3-730 |
-| I3-750 Platformer abilities | F3-065 | Spec written 2026-12-16, for review | I3-740 |
-| I3-760 Follow and side-view cameras | F3-066 | Spec written 2026-12-16, for review | I3-710 |
-| I3-770 Pose blender | F3-067 | Spec written 2026-12-16, for review | S3-03 |
-| I3-780 Layers, root motion and events | F3-068 | Spec written 2026-12-16, for review | I3-770 |
-| I3-790 Animation state machine | F3-069 | Spec written 2026-12-16, for review | I3-780 |
+| I3-750 Platformer abilities | F3-065 | Ready, approved 2026-12-17 | I3-740 |
+| I3-760 Follow and side-view cameras | F3-066 | Ready, approved 2026-12-17 | I3-710 |
+| I3-770 Pose blender | F3-067 | Ready, approved 2026-12-17 | S3-03 |
+| I3-780 Layers, root motion and events | F3-068 | Ready, approved 2026-12-17 | I3-770 |
+| I3-790 Animation state machine | F3-069 | Ready, approved 2026-12-17 | I3-780 |
 | I3-792 Sky and environment files | F3-072 | Spec written 2026-12-16, for review | — |
 | I3-794 Fog and shadows | F3-073 | Spec written 2026-12-16, for review | I3-792 |
 | I3-796 Weather and ambient effects | F3-074 | Spec written 2026-12-16, for review | I3-792 |
-| I3-800 demo-platformer25d | F3-070 | Spec written 2026-12-16, for review | I3-720, I3-750, I3-760, I3-790, I3-794, I3-796 |
-| I3-810 demo-platformer3d | F3-071 | Spec written 2026-12-16, for review | I3-800 |
+| I3-800 demo-platformer25d | F3-070 | Ready, approved 2026-12-17 | I3-720, I3-750, I3-760, I3-790, I3-794, I3-796 |
+| I3-810 demo-platformer3d | F3-071 | Ready, approved 2026-12-17 | I3-800 |
 | G3-5 Guide chapter 05 | — | Open | I3-810 |
 
 - **I3-700 Physics base** (F3-060, new module `ember-physics`): static, moving and kinematic bodies as components with
@@ -348,6 +348,27 @@ animation do not depend on each other until the demos. Each task gets its spec f
 
 **Order:** as listed. I3-770 to I3-796 can come first or in between, as they touch neither new module. Games that set
 none of the new environment settings must look as before.
+
+**Handing over (2026-12-17):** the developer approved F3-065 to F3-071; another coding agent implements them. For that
+agent:
+- **Order:** I3-750, I3-760, I3-770, I3-780, I3-790. Then I3-792, I3-794 and I3-796, whose specs F3-072 to F3-074 are
+  still drafts and need the developer's approval first. Then I3-800 and I3-810. One task per session; I3-770 does not
+  need I3-750 or I3-760 and can come earlier.
+- **The specs are approved with the proposals under "Risks/open questions",** so those are decided. Each ends with "Notes
+  for the implementer": where the code is, and what was settled after F3-064. Names there that are not in the code yet
+  belong to the task. If the code contradicts a spec, follow `SPEC_DRIVEN_WORKFLOW.md` and ask.
+- **Read before I3-750, I3-760 and I3-780:** F3-064's implementation notes. They say how the character differs from its
+  sketch.
+- **Physics library:** what it returns is overwritten by the next call; what is made with `new` is disposed; everything
+  runs on one thread; listeners are one per process, never freed. No type of it leaves `ember-physics`.
+- **A step allocates nothing.** New systems get a test as `CharacterAllocationTest`; new native memory one as
+  `CapsuleTest`'s loop over many scenes.
+- **Checks for a task:** `./gradlew -q build` from the root, failures read from the XML reports; the demo on the desktop;
+  the phone in release for budgets, with `tools/dev-scripts/`. Budgets on the phone are measured three times and all
+  three are written down. If the phone is locked or missing, say so and leave the criterion open; do not enter a PIN.
+- **At the end of a task:** implementation notes in the spec, its status, the tables here and in `specs/README.md`,
+  `TEST_PLAN.md`, the status in `README.md`, then the report of `CLAUDE.md`. Commit when the developer approves, without
+  any attribution line; do not push. Ask before any download or before deleting a spike.
 
 **Budgets:** 60 FPS on the phone in both demos, release build; physics and animation timed in the running demo, since
 the phone slows its processor in small test scenes (S3-03).

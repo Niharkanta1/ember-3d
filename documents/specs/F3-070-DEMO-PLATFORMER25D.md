@@ -1,9 +1,10 @@
 # F3-070 — demo-platformer25d
 
-- Status: Draft (2026-12-16), for the developer's review
+- Status: Ready (2026-12-17), approved by the developer with its proposals; not started. Waits for F3-072 to F3-074
+  (not approved yet)
 - Phase: 5
 - Module / package: `demos/demo-platformer25d` (`core`, `desktop`, `android`), package `dev.ember3d.demo.platformer25d`;
-  `demos/platformer-common` (below)
+  `demos/platformer-common/core` (below)
 - Depends on: F3-062 to F3-069, F3-072 to F3-074; F3-058 (map editor), F3-046 (pickups)
 - Tasks: I3-800
 
@@ -32,7 +33,7 @@ played with keyboard, gamepad and touch on desktop and phone. It shows that the 
 |---|---|---|---|
 | Run | A, D or arrows | left stick | stick, left |
 | Jump | Space | A | button, right |
-| Let go, drop through | S | stick down | stick down |
+| Let go, drop through | S | stick down, B | stick down |
 | Call a lift | E | X | button, shown when near |
 | Pause | Escape | Start | button, top |
 
@@ -49,8 +50,9 @@ final class Checkpoints                        // zones with "Checkpoint.order";
 final class Hazards                            // zones with "Hazard.damage"; pits
 final class Coins                              // picks up, counts, remembers by name for the run
 ```
-`demos/platformer-common` holds what both demos share: hero prefab, its state machine and clip files, these classes, the
-screens and sounds. The module rules allow a demo to use it by a new line in the root build's check.
+`demos/platformer-common/core` holds what both demos share: these classes, the screens, and **all assets of both
+demos**: hero prefab, its state machine and clip files, sounds, models and both maps. The module rules allow
+a demo's core to use it by an addition to the root build's check.
 
 ## API review (`CODING_GUIDELINES.md`, "API design")
 Not an API. The review is the other way round: every place where the demo needs more code than the specs promised is
@@ -108,3 +110,31 @@ scripted input through the first part (5), `ResetTest` (7). By hand: 1, 2, 6, 8,
    jump clip's poses stand in.
 4. **Size of the task:** the largest of the phase. It is done in three steps that each leave something playable: meadow
    and hero; the other parts; screens, weather and phone.
+
+## Notes for the implementer (2026-12-17)
+Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
+
+**Do not start before** I3-750 to I3-790 **and** I3-792 to I3-796 are done. F3-072 to F3-074 (sky, fog, weather) were
+not part of the approval of 2026-12-17. If they are still drafts, stop and ask the developer.
+
+**Settled here**
+- **The shared module** is `:demos:platformer-common:core`, so the module check's pattern for demo cores covers it and
+  `assetManifest -Pgame=platformer-common` finds its assets. In the root `build.gradle` the cores of demos get
+  `:demos:platformer-common:core` as allowed. `ARCHITECTURE.md` rule 9 and `PROJECT_STRUCTURE.md` name the exception.
+- **One assets folder for both demos:** a launcher takes one folder only (`app.assets` on Android, `resources.srcDir`
+  and `ember.assetsDir` on desktop), and there is one `manifest.json` in it. Both demos point to
+  `demos/platformer-common/core/assets`. Each package then holds both levels; that fits the 45 MB.
+- **The launchers** are made after those of `demos/demo-physics`, which has the physics library's natives, minSdk 29
+  and the arguments for the editor. `ModuleUse` finds physics through the shared module by itself.
+- **Let go and drop:** the action `drop` of F3-065. On the stick, down lets go, and down with jump drops through.
+
+**Where things are:** `WorksScene` and `works.map.json` in `demo-physics` (character, ferry, lift, doors, editor and
+F5); `WorksWalkTest` for a run without a window; Ember Shooter's `SettingsMenu`, `TitleScene` and `RunSave` for screens
+and saving (copy the idea, a demo may not depend on a game); `make_sounds.py` in `demo-arena`; `assets-src/blender` and
+`demos/*/make_*.py` for models by script. KayKit's pieces are in `assests/` (the folder is spelled so). Nothing is
+downloaded.
+
+**Loose bodies:** crates do not push the hero and hit instead (F3-064). A crate that is to be pushed needs a mass up to
+`CapsuleBody.pushMass` (80 kg).
+
+**The steps of risk 4 are three commits,** each reported, so that the developer can play in between.

@@ -1,6 +1,6 @@
 # F3-069 — The animation state machine
 
-- Status: Draft (2026-12-16), for the developer's review
+- Status: Ready (2026-12-17), approved by the developer with its proposals; not started
 - Phase: 5
 - Module / package: `ember-core` (`ember.animation`, `ember.assets`), `kit-gameplay` (`kit.character`)
 - Depends on: F3-067, F3-068, F3-064, F3-065; Ember2D's F-007 (its state machine and file format)
@@ -69,6 +69,7 @@ The character's speed, its contact with the ground and its jumps drive it.
 // kit.character: sets speed, rise, grounded, slide, hang, climb, climbProgress, and the triggers jump, airJump,
 // wallJump, land; only those the file declares
 @PublicApi public final class CharacterAnimation { public float landSpeed = 4f; }
+@PublicApi public final class CharacterAnimationSystem extends EntitySystem { }    // UPDATE, before the one above
 ```
 
 ## API review (`CODING_GUIDELINES.md`, "API design")
@@ -124,8 +125,8 @@ The dummy as the platformers' hero: the file above with wall slide and climb. Us
 8. The budget holds; `gradlew build` passes.
 
 ## Tests
-`AsmFileTest` (4), `ConditionTest` (ported), `AnimationStatesTest` (1, 3, 5), `FootSlideTest` (2) in `ember-core`;
-`CharacterAnimationTest` (6) in `kit-gameplay`. By hand: 7.
+`AsmFileTest` (4), `ConditionTest` (from `AsmTest`), `AnimationStatesTest` (1, 3, 5), `FootSlideTest` (2) in
+`ember-core`; `CharacterAnimationTest` (6) in `kit-gameplay`. By hand: 7.
 
 ## Risks/open questions
 1. **Order of the file instead of priorities.** Ember2D has `priority` numbers. **Proposed: order,** which needs no
@@ -133,3 +134,28 @@ The dummy as the platformers' hero: the file above with wall slide and climb. Us
 2. **Ember Shooter** keeps choosing its clips in code. **Proposed: yes;** changing it gains nothing for the player.
 3. **Walking sideways and backwards** (blends along two parameters) will be wanted by GD3-002, a shooter that aims one
    way and walks another. It can be added to the file later; the layer of F3-068 covers a part.
+
+## Notes for the implementer (2026-12-17)
+Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
+
+**Where things are**
+- Ember2D's version is in `D:\Coding\AI\ember-2d` (read only): `AsmDefinition`, `AsmLibrary`, `AsmSystem` and
+  `AnimationStateMachine` in `ember-core/.../dev/ember2d/animation`, their test `AsmTest`, and
+  `documents/specs/F-007-ANIMATION.md`. What is ported gets its line in `TRANSFER.md`.
+- `AssetManifest.Type.ASM` loads a `JsonValue`, and `ManifestTool` gives `hero.asm.json` the ID `asm.hero`. Both stay.
+- The dev tools' panels are in `ember-devtools`, `devtools/internal/Panels`.
+
+**Settled here**
+- **`Ledge_Hang` does not exist** in the dummy's 76 clips; F3-070 makes it. The tests give it the name of a clip that
+  does, and criterion 1 checks states, not pictures.
+- **Where the parameters come from:** `speed` is the length of `CharacterController.velocity` on X and Z, without the
+  platform's part; `rise` is `velocity.y`; `slide` and `hang`, `climb`, `climbProgress` are F3-065's
+  `WallMoves.sliding` and `LedgeGrab`. `jump`, `airJump` and `wallJump` come from `Jumped`, `land` from `Landed` with
+  at least `landSpeed`.
+- **Triggers and fixed steps:** events of several steps in one frame set a trigger once. A trigger that no transition
+  used is gone after that evaluation.
+- **Off the ground for a moment:** `grounded` can turn false for a step or two at a sharp edge. `fall` should wait
+  (`after`, about 0.08 s) so the hero does not flicker; add it to the file of the worked example.
+- **Conditions in `ember.animation`** may not use `ember.data`; the parser has no dependencies of its own.
+
+**Who comes first:** this task needs F3-065 for the abilities' state. If F3-065 is not done yet, stop and ask.

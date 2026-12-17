@@ -1,9 +1,9 @@
 # F3-071 — demo-platformer3d
 
-- Status: Draft (2026-12-16), for the developer's review
+- Status: Ready (2026-12-17), approved by the developer with its proposals; not started. Waits for I3-800
 - Phase: 5
 - Module / package: `demos/demo-platformer3d` (`core`, `desktop`, `android`), package `dev.ember3d.demo.platformer3d`;
-  `demos/platformer-common`
+  `demos/platformer-common/core`
 - Depends on: F3-070 (hero, screens, shared classes), F3-066 (follow camera)
 - Tasks: I3-810
 
@@ -52,7 +52,7 @@ As F3-070: what needs more code than promised is written down.
 
 ## Data model
 `maps/valley.map.json` over `level.valley` (ground, ruin and tower from a script in `assets-src/blender`), two
-environment files (valley, ruin). Component `Crystal`.
+environment files (valley, ruin), all in the shared assets folder (F3-070). Component `Crystal`.
 
 ## Dependencies
 As F3-070. No downloads.
@@ -96,3 +96,24 @@ the ruin (2). By hand: 1, 5, 7, 8, 9.
    developer does not like it.
 3. **The whole valley in view on the phone:** culling works by object, so the ground is cut into pieces of 20 m.
 4. **After this task** comes G3-5, the guide chapter from both demos, which completes the phase.
+
+## Notes for the implementer (2026-12-17)
+Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
+
+**Do not start before** I3-800 is done and the developer has played it: what they say about the feel changes the shared
+hero, and this demo uses the same files.
+
+**Settled here**
+- **`PlatformerBase`** is the part of F3-070's `PlatformerScene` that both demos need; it moves to the shared module
+  when this task starts, with F3-070's tests unchanged.
+- **Mouse:** `Input.setMouseCaught` and `lookDelta` (F3-066). It is let go in menus and when the window loses the
+  focus.
+- **Let go, drop through** is the action `drop` (F3-065), on Ctrl and B here.
+- **The gate** is a `PathMover` that waits for a call, as the lift in "Works".
+- **Easing along narrow boards** is the demo's own code over `Intent`, not a part of the kit.
+
+**Ground made of triangles:** F3-064 measured at most 3 mm of shaking over inner edges of a mesh with half-metre cells.
+The ground in pieces of 20 m has outer edges where pieces meet; `GroundWalkTest` crosses them in both directions.
+
+**What is left of the phase afterwards:** G3-5, the guide chapter `05-physics-and-platformers.md`, and the API 29
+emulator run of both demos. The emulator `ember-api29` exists; nothing needs a download.

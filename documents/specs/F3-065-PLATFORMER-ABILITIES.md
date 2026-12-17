@@ -1,6 +1,6 @@
 # F3-065 — Platformer abilities
 
-- Status: Draft (2026-12-16), for the developer's review
+- Status: Ready (2026-12-17), approved by the developer with its proposals; not started
 - Phase: 5
 - Module / package: `kit-gameplay` (`kit.character`), `kit-physics`, `ember-physics` (one-way bodies)
 - Depends on: F3-064; Ember2D's F-015 as the model for the feel
@@ -40,8 +40,8 @@ climbing up. Each is a component that can be used alone, in a platformer or in t
 | `WallMoves` | pushes towards a wall while falling | slides at `slideSpeed` |
 | | presses jump at a wall | jumps up and away; the stick towards the wall is ignored for 0.15 s |
 | `LedgeGrab` | falls past an edge while moving towards it | hangs; feet and hands are placed by the capsule |
-| | pushes forward or jump / back or down | climbs up in `climbSeconds` / lets go |
-| One-way body | jumps from below / presses down and jump on it | passes through / drops through |
+| | pushes forward or jump / back or drop | climbs up in `climbSeconds` / lets go |
+| One-way body | jumps from below / presses drop on it | passes through / drops through |
 
 ## API sketch
 ```java
@@ -80,6 +80,9 @@ climbing up. Each is a component that can be used alone, in a platformer or in t
 @PublicApi public record Jumped(int entity, Kind kind) { public enum Kind { GROUND, COYOTE, AIR, WALL, LEDGE, LAUNCH } }
 @PublicApi public record LedgeGrabbed(int entity, int ledge) { }
 
+public final class CharacterControls { public String dropAction = "drop"; }   // may be missing in input.json
+public final class Intent { public boolean drop; }    // a one-step request, as jump
+
 /** What a character can reach, from its components. */
 @PublicApi public final class JumpReach {
     public static JumpReach of(CharacterController c, Jump jump);
@@ -112,13 +115,13 @@ public final class RigidBody { public boolean oneWay; }   // characters pass fro
   that the standing capsule fits there. A top steeper than `maxSlope` is no ledge. The body it belongs to carries the
   hanging character.
 - **A one-way body** is left out of the character's movement while its feet are below the top, while it rises, and for a
-  moment after dropping through. The library asks for each body through a filter called from the one physics thread, the
-  same kind of callback that F3-061 showed to be safe.
+  moment after dropping through. The library asks for each body through the body filter that `SceneCapsules` already
+  hands to every move.
 - **A game's own ability** is a system before the controller that reads the state and writes `velocity`, or calls
   `takeMotion`.
 
 ## Data model
-Three components in `CharacterKit`, one field in `RigidBody`. `Intent` gains nothing beyond F3-064.
+Three components in `CharacterKit`, one field in `RigidBody`, one each in `Intent` and `CharacterControls`.
 
 ## Dependencies
 No new libraries. `kit.character` uses `CharacterBackend` (F3-064) only.
@@ -165,3 +168,36 @@ The "Works" scene's character gets all abilities, and a corner of the map a wall
 3. **Ledges on uneven ground** (the yard's hills) may be caught where none is meant. `mask` can leave the ground out;
    criterion 5's angles are the first guess.
 4. **A dash** is left out, as F3-028's dodge exists for the planar character. **Proposed: yes,** unless a demo needs it.
+
+## Notes for the implementer (2026-12-17)
+Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
+
+**What F3-064 gives**
+- `CharacterControllerSystem.process` is the place for the abilities: after the `Intent` is read, before `steer`.
+  Writing `velocity.y` above 0 leaves the ground by itself, and `leave` adds a platform's rise. `steer` applies the
+  gravity; `fallGravity` goes there.
+- `CharacterBackend.cast` and `fits` are enough to find a ledge. `c.wall` and `c.wallNormal` tell of a wall that is
+  touched; whether they stay steady during a slide is to be checked, else a short sweep is needed.
+- `takeMotion(x, y, z, turn)` is in the character's own space and replaces walking **and falling** for one step.
+  Hanging is a `takeMotion` of 0 every step, climbing one of the way for the step.
+- `SceneCapsules` already leaves one body out of a move (`lower`, for a platform that goes down). One-way bodies can
+  use the same filter. The inner body of the capsule is not part of it: check that it does not touch the board either.
+
+**Settled here, as the sketch left it open**
+- **The jump key:** the controller's system has no `Input`. `CharacterControlsSystem` (phase `INPUT`) reads
+  `Jump.action` and `dropAction` and writes `Intent.jump`, `jumpHeld` and `drop`, or without an `Intent`
+  package-private fields. A press is kept until a fixed step has taken it, as a frame may have none or several.
+- **Drop** lets go of a ledge and drops through a one-way body. With `sideAxis` set, the stick held down with jump
+  drops through too, and the stick down alone lets go of a ledge.
+- **A ledge that moves:** `CharacterBackend` gets `boolean speedAt(int entity, Vector3 point, Vector3 out)`, fulfilled
+  by `PhysicsCharacters` with the body's velocity and spin. Platforms have their speed for the step only once the first
+  character moved (`Physics.prepare`); the first step of a start is the case to test.
+- **`oneWay`** is also a field in the component schema, so the editor and levels show it with no further work; check
+  it.
+
+**To read:** Ember2D's `kits/kit-platformer` (`PlatformerSystem`, `JumpReachability` and their tests) and
+`documents/specs/F-015-PLATFORMER.md`, in `D:\Coding\AI\ember-2d`. It is read only, and its units are ticks and speeds.
+
+**Tests:** the flat backend is `ControllerTest.Flat` in `kit-gameplay`; move it to a class of its own for the new
+tests. With real physics: `Ground` and `CharacterMoves` in `kit-physics`. `CharacterAllocationTest` gets the abilities.
+The demo's map is `works.map.json`; `WorksWalkTest` walks it and must still pass.

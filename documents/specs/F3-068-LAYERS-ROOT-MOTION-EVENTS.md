@@ -1,6 +1,6 @@
 # F3-068 — Animation layers, root motion and events
 
-- Status: Draft (2026-12-16), for the developer's review
+- Status: Ready (2026-12-17), approved by the developer with its proposals; not started
 - Phase: 5
 - Module / package: `ember-core` (`ember.animation`, `ember.assets`), `kit-gameplay` (`kit.character`)
 - Depends on: F3-067, F3-064 (`takeMotion`), S3-03
@@ -64,7 +64,8 @@ events.on(AnimationEvent.class, e -> { if (e.name().equals("step")) sound.play("
 /** A named moment of a clip was passed. Layers send them as well. */
 @PublicApi public record AnimationEvent(int entity, String clip, String name) { }
 ```
-`CharacterControllerSystem` uses it by itself: while `RootMotion.active`, it calls `takeMotion` with `step` and `turn`.
+`CharacterControllerSystem` uses it by itself: while `RootMotion.active`, it moves by `step` and `turn` as with
+`takeMotion`. Without `vertical` gravity goes on, so a dodge over an edge falls.
 
 ## API review (`CODING_GUIDELINES.md`, "API design")
 - **Happy path:** a layer is one component and `play`; root motion one component and a word in the clip file.
@@ -90,7 +91,7 @@ events.on(AnimationEvent.class, e -> { if (e.name().equals("step")) sound.play("
 - **Characters out of sight** send events and move too.
 
 ## Data model
-- Manifest type `clips` (exists since Ember2D, with no loader in Ember3D yet): `*.clips.json`, found by its `model`.
+- Manifest type `clips` (exists since Ember2D, loaded as plain JSON so far): `*.clips.json`, found by its `model`.
   Read with checks and all problems at once, as other data files. Hot reload.
 - Components `AnimationLayer` and `RootMotion`.
 
@@ -136,3 +137,25 @@ wall. Steps make dust.
 2. **Events in a file beside the model** rather than markers in Blender: glTF does not carry pose markers. **Proposed:
    yes.** The add-on could write the file from Blender's markers later.
 3. **A clock in `FIXED`** for characters with root motion is the one thing the spike did not try in this form.
+
+## Notes for the implementer (2026-12-17)
+Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
+
+**Where things are**
+- `AssetManifest.Type.CLIPS` loads a `JsonValue`, and `ManifestTool` gives `hero.clips.json` the ID `anim.hero`. Both
+  stay. What is missing is the reader with its checks. `ember.animation` may use `ember.assets`, not `ember.data`.
+- The spike's layer, root motion and events are in `Rig` and its `Player` (see F3-067's notes).
+- `CharacterController.takeMotion` is in the character's own space, +Z forward, as `step` is. Walls, slopes and steps
+  count in it already; `ControllerTest` and `WallTest` have cases.
+
+**Settled here**
+- **Falling during root motion:** `takeMotion` replaces falling too, and climbing needs that. So the controller treats
+  a clip's motion without `vertical` on its own: the way over the ground from the clip, the height by gravity. With
+  `vertical` it is `takeMotion` as it is. A call to `takeMotion` by the game in the same step wins.
+- **Order in `FIXED`:** the system that runs the clock and writes `step` comes before `CharacterControllerSystem`,
+  which comes before `PhysicsSystem`. Systems of one phase run in the order they were added; say so in the Javadoc.
+- **`step` is a movement of one step.** A frame with no step sends none, one with several sends each.
+- **Test data** are the KayKit dummy's dodge clips; the bone `root` carries their movement.
+
+**Tests:** criterion 4 uses `Ground` and `CharacterMoves` of `kit-physics`. The allocation test of F3-067 is extended.
+**After this task** ask the developer whether `demos/spike-s3-03` may be deleted.

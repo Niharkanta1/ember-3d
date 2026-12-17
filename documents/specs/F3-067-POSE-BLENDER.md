@@ -1,6 +1,6 @@
 # F3-067 — The pose blender
 
-- Status: Draft (2026-12-16), for the developer's review
+- Status: Ready (2026-12-17), approved by the developer with its proposals; not started
 - Phase: 5
 - Module / package: `ember-core` (`ember.animation`, `ember.render.internal`)
 - Depends on: S3-03 (its blender and its numbers), F3-026 (`Animator`), F3-024 (model part merging)
@@ -112,7 +112,7 @@ Warden fight before and after.
 ## Acceptance criteria
 1. All 76 clips of the dummy equal libGDX's pose within 4 cm, and within 1 mm where neighbouring keys are less than 10
    degrees apart.
-2. Every test of F3-026 passes untouched.
+2. Every test of F3-026 passes with its checks untouched; only the lines that make the player may change.
 3. Fades, also interrupted ones, never move a bone by more than the faster of the two clips does in the same time.
 4. Walk and run at `blend` 0.5 with `syncBlend`: steps between those of the two clips; without feet sliding at the speed
    in between.
@@ -133,3 +133,27 @@ Warden fight before and after.
 2. **Merged model parts** (F3-024) share skins; the spike did not use them. To be checked first.
 3. **Other models than the dummy** were not tried in the spike. The gdx-gltf sample models in the repository are added
    to the tests as far as they are skinned.
+
+## Notes for the implementer (2026-12-17)
+Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
+
+**Where things are**
+- The blender to bring over is `SpikeAnimator` and `Rig` in `demos/spike-s3-03/core` (`dev.ember3d.spike.s303`), with
+  the spike's checks in the first. It is throwaway code: take the method, not the files. The module stays until I3-780
+  is done; deleting it needs the developer's yes.
+- Today: `animation/internal/AnimationPlayer` behind `render/internal/ModelAnimator`. The hook hands over libGDX's
+  `AnimationController`, and `AnimationPlayerTest` makes one. Both change here; what the test checks does not.
+- `WorldPass` calls the hook for **drawn** entities only. For characters out of sight the clock and `AnimationFinished`
+  must run as well; that needs a pass over all `Animator` entities.
+- Clips are copied in `ModelInstances` when an instance is made; `NodeModels` places parts that hang on bones.
+
+**Order that keeps the risk small**
+1. Risk 2 first: check with `demo-arena` and Ember Shooter how merged parts share skins. If they cannot work with the
+   shared pose, stop and say so before replacing anything.
+2. Take pictures and times of today's state in Ember Shooter, `demo-arena`, `demo-world` and `demo-viewer`; they cannot
+   be taken afterwards.
+3. The blender beside the old player, with `PoseTest` against libGDX. Then replace the player.
+
+**Limits to keep:** `ember-core` stays on minSdk 23 and Java as in `CODING_GUIDELINES.md`. `ember.animation` may use
+`ember.render` and not the other way round; the hook stays an interface of the renderer. Models with morph targets or
+animated nodes without a skin stay on libGDX's controller (criterion 9).

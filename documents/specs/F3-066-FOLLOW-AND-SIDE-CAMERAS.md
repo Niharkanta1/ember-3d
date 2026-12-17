@@ -1,6 +1,6 @@
 # F3-066 — Follow and side-view cameras
 
-- Status: Draft (2026-12-16), for the developer's review
+- Status: Ready (2026-12-17), approved by the developer with its proposals; not started
 - Phase: 5
 - Module / package: `ember-core` (`ember.camera`), `kit-physics`
 - Depends on: F3-019 (camera rigs), F3-061 (sphere casts), F3-064
@@ -37,8 +37,8 @@ shows where a platformer's hero is going.
 // Happy path
 FollowCamera rig = world().add(cameraEntity, new FollowCamera());
 rig.target = world().ref(hero);
-world().addSystem(new FollowCameraSystem(world(), context.renderer(), context.input(),
-        new PhysicsCameraProbe(physics)));
+world().addSystem(new FollowCameraSystem(world(), context.renderer().camera(), context.time(), context.input(),
+        new PhysicsCameraProbe(physics)));          // the arguments of the other rigs, and the probe
 
 @PublicApi public final class FollowCamera {
     public EntityRef target;
@@ -49,11 +49,13 @@ world().addSystem(new FollowCameraSystem(world(), context.renderer(), context.in
     public float smoothing = 12f;                    // of the focus, per second
     public String lookAxis = "look";                 // a 2D axis in input.json; null: the game turns it
     public float lookSpeed = 160f;                   // degrees a second at a full stick
+    public float dragSpeed = 0.2f;                   // degrees a pixel of mouse or finger
     public float returnDelay = 1.5f, returnSpeed = 90f;   // 0 speed: never by itself
     public float probeRadius = 0.25f;
     public int probeMask = ~0;
     public float hideCloser = 0.9f;                  // metres; hides the target's model when closer
     public float actualDistance;                     // written by the system
+    public boolean returning;                        // written: it swings behind the target by itself
 }
 @PublicApi public final class SideCamera {
     public EntityRef target;
@@ -63,8 +65,16 @@ world().addSystem(new FollowCameraSystem(world(), context.renderer(), context.in
     public float lookAhead = 2.5f, lookAheadSeconds = 0.6f;
     public float smoothing = 6f, verticalSmoothing = 4f;
     public boolean waitForLanding = true;
+    public boolean targetGrounded = true;                 // written by the game, or by CharacterControllerSystem
     /** Limits of the picture along axis and Y, in metres; null: none. */
     public Rectangle bounds;
+}
+// ember.input: what turns a camera besides a stick
+public interface Input {
+    /** Pixels of this frame from the caught mouse, or a finger that went down on the right half beside the controls. */
+    Vector2 lookDelta(Vector2 out);
+    /** Hides the mouse and keeps it in the window; no effect on Android. Let go while a menu is open. */
+    void setMouseCaught(boolean caught);
 }
 /** Tells a rig how far it can move back from a point. */
 @PublicApi public interface CameraProbe {
@@ -143,3 +153,26 @@ At most 0.1 ms a frame on the phone with the probe. No garbage.
 2. **Returning by itself** is a matter of taste. It is on by default and a setting can switch it off in the demos.
 3. **Touch:** the right half of the screen turns the camera, beside the jump button. The regions are to be tried on the
    phone.
+
+## Notes for the implementer (2026-12-17)
+Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
+
+**Settled here, as the sketch left it open**
+- **Mouse and touch:** an axis in `input.json` cannot name the mouse's movement, and `Input.dragDelta` is the first
+  finger's only, which is the thumb on the stick. Hence `lookDelta` and `setMouseCaught` above. The rig adds
+  `lookDelta` to `lookAxis`. Other implementations of `Input` (test fakes) need the two methods as well.
+- **Landing:** `ember.camera` cannot know the character. `SideCamera.targetGrounded` is written each step by
+  `CharacterControllerSystem` for rigs that follow its character; a kit may use `ember.camera`. Without a character the
+  field stays true and the camera follows every height through the dead zone.
+- **Walking straight while the camera returns** (criterion 8): `CharacterControlsSystem` keeps the yaw it used when the
+  stick was pushed for as long as `FollowCamera.returning` is true and the stick keeps its direction within 15 degrees.
+- **Interpolation:** `LATE` systems see positions between two steps through `Time.alpha()`, as `TopDownCameraSystem`
+  does.
+- **The planar probe** is `PlanarCameraProbe` in `ember.camera`; the package may use `ember.collision`
+  (`ARCHITECTURE.md`, rule 3). `ember.input` is allowed already, as `OrbitCameraSystem` uses it.
+
+**To read:** `TopDownCameraSystem`, `OrbitCameraSystem`, `CameraPose` and `RigGuard` for how a rig is built;
+`PhysicsCharacters` for the way from an entity to a cast that leaves the entity itself out.
+
+**Tests:** `WorksWalkTest` shows how the demo's map is run without a window, which criterion 2 can use. Criterion 7 is
+checked from the numbers of `CameraPose`, not from pictures.
