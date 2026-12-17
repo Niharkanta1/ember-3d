@@ -7,6 +7,7 @@ import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.demo.platformer.component.Checkpoint;
 import dev.ember3d.demo.platformer.component.Coin;
 import dev.ember3d.demo.platformer.component.EnvironmentZone;
+import dev.ember3d.demo.platformer.fixture.HeadlessLevel;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.kit.character.Jump;
 import dev.ember3d.kit.character.JumpReach;

@@ -17,7 +17,7 @@ public final class Platformer25dDemo {
             List.of(RebindMenu.axis("move", "left", "Run left"), RebindMenu.axis("move", "right", "Run right"),
                     RebindMenu.action("jump", "Jump"), RebindMenu.action("drop", "Let go, drop through"),
                     RebindMenu.action("call", "Call a lift"), RebindMenu.action("pause", "Pause")),
-            Platformer25dDemo::mapScene);
+            false, Platformer25dDemo::mapScene);
 
     private Platformer25dDemo() {
     }

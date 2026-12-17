@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.crystal"},
+  "RigidBody": {"type": "KINEMATIC", "shape": "SPHERE", "radius": 0.9, "trigger": true},
+  "PathMover": {"spin": [0, 60, 0]},
+  "Crystal": {},
+  "PointLight": {"color": "#70d8ff", "intensity": 3, "range": 5}
+ }
+}

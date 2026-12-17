@@ -17,10 +17,11 @@ import java.util.function.Function;
  * @param map the level's asset ID
  * @param inputBindings the input file's asset ID
  * @param keys what the player can bind to other keys
+ * @param turnsCamera whether the player turns the camera, and the settings have a page for it
  * @param levelScene makes the scene that plays a map
  */
 public record PlatformerGame(String name, String title, String goal, String map, String inputBindings,
-        List<RebindMenu.Entry> keys, Function<String, Scene> levelScene) {
+        List<RebindMenu.Entry> keys, boolean turnsCamera, Function<String, Scene> levelScene) {
 
     private static final String BEST_TIME_SUFFIX = ".bestSeconds";
 

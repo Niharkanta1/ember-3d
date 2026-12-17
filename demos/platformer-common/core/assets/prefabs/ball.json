@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.ball"},
+  "RigidBody": {"type": "DYNAMIC", "shape": "SPHERE", "radius": 0.6, "mass": 12, "friction": 0.5, "bounce": 0.5}
+ }
+}

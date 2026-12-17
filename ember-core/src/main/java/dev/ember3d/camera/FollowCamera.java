@@ -42,6 +42,8 @@ public final class FollowCamera {
     public float lookSpeed = 160f;
     /** Degrees a pixel of the caught mouse or the finger; 0 ignores both. */
     public float dragSpeed = 0.2f;
+    /** Up and down the other way round, with stick, mouse and finger. */
+    public boolean invertPitch;
     /** Seconds without a turn by the player before the camera goes back behind a moving target. */
     public float returnDelay = 1.5f;
     /** Degrees a second at most on that way; 0: never by itself. */

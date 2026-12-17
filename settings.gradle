@@ -63,6 +63,9 @@ include 'demos:platformer-common:core'   // what both platformer demos share, wi
 include 'demos:demo-platformer25d:core'  // Phase 5 exit demo, side view (I3-800, F3-070)
 include 'demos:demo-platformer25d:desktop'
 include 'demos:demo-platformer25d:android'
+include 'demos:demo-platformer3d:core'   // Phase 5 exit demo, seen from behind (I3-810, F3-071)
+include 'demos:demo-platformer3d:desktop'
+include 'demos:demo-platformer3d:android'
 include 'demos:spike-s3-01:core'      // spike S3-01, kept as a demo at the developer's request (2026-12-04)
 include 'demos:spike-s3-01:desktop'
 include 'demos:spike-s3-01:android'

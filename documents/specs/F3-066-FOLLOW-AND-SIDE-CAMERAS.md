@@ -211,3 +211,6 @@ steady target changes with the length of each frame.
 - Loose bodies stop the camera like walls. Give them a layer and leave it out of `probeMask` where that disturbs.
 - The planar probe looks at the height of the focus only.
 - Turning a stick more than 15 degrees while the camera has swung changes the walking direction to the camera's, at once.
+
+**Changed with I3-810 (2026-12-17):** `FollowCamera.invertPitch`; `Input.setMouseCaught` is ignored where there is no
+mouse (Android), as its description always said.

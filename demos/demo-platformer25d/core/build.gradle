@@ -6,9 +6,6 @@ description = 'Side-view platformer (F3-070): game code shared by all launchers.
 
 dependencies {
     api project(':demos:platformer-common:core')
-    testImplementation project(':kits:kit-physics')
+    testImplementation testFixtures(project(':demos:platformer-common:core'))
     testImplementation testFixtures(project(':ember-core'))
-    testImplementation libs.gdx.backend.headless   // models for the level's tests
-    testRuntimeOnly libs.xjolt.desktop
-    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
 }

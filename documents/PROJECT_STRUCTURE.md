@@ -27,7 +27,7 @@ ember-3d/
 ├── kits/                        # kit-gameplay (feature packages dev.ember3d.kit.*; kit.common since I3-080),
 │                                #          bridges kit-physics (I3-740) and kit-nav (planned, Phase 6)
 ├── games/                       # real games, created by `gradlew newGame` (I3-095); each has core/desktop/android; ember-shooter since I3-510
-├── demos/                       # feature demos per phase (ROADMAP.md); core/desktop/android; demo-empty since I3-090; spike-s3-01 (S3-01); demo-shaders since I3-100; demo-viewer since I3-220; demo-arena since I3-390; demo-physics since I3-700; demo-platformer25d since I3-800, with platformer-common (core only: rules, hero, screens and all assets of both platformer demos)
+├── demos/                       # feature demos per phase (ROADMAP.md); core/desktop/android; demo-empty since I3-090; spike-s3-01 (S3-01); demo-shaders since I3-100; demo-viewer since I3-220; demo-arena since I3-390; demo-physics since I3-700; demo-platformer25d since I3-800 and demo-platformer3d since I3-810, with platformer-common (core only: rules, hero, screens and all assets of both platformer demos)
 ├── tools/                       # android-api-check, asset-tools (I3-070), new-game (I3-095), dev-scripts (device
 │                                #          runs and screenshots for development); planned:
 │                                #          blender-addon (Phase 3)

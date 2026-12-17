@@ -158,7 +158,8 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   shadows, F3-073) and I3-796 (weather and ambient effects, F3-074) implemented 2026-12-17; on the phone soft shadows
   and 600 particles at once are over their budgets, see the specs. I3-800 (the side-view platformer
   `demo-platformer25d`, F3-070) implemented 2026-12-17: playable from start to flag, waits for the developer's
-  judgement. The
+  judgement. I3-810 (the third-person platformer `demo-platformer3d`, F3-071) implemented 2026-12-17: 60 FPS on the
+  phone, waits for the same. What is left of the phase is G3-5, the guide chapter. The
   specs F3-065 to F3-074 are
   approved (2026-12-17) and will be implemented by another coding agent, starting with I3-750; what it needs to know is
   under "Handing over" in `IMPLEMENTATION_PLAN.md`.

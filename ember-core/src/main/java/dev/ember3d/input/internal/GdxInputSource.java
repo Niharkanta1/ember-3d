@@ -133,6 +133,11 @@ public final class GdxInputSource extends InputAdapter {
         return touches;
     }
 
+    /** Whether there is a mouse: on Android pointer 0 is a finger. */
+    boolean hasMouse() {
+        return mouseButtons;
+    }
+
     /** Whether the mouse is caught: then its movement is summed for {@link #takeLook} (F3-066). */
     void setCaught(boolean caught) {
         this.caught = caught;

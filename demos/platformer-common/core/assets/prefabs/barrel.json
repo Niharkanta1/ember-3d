@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.barrel"},
+  "RigidBody": {"type": "DYNAMIC", "shape": "HULL", "model": "model.barrel", "mass": 30, "friction": 0.5}
+ }
+}

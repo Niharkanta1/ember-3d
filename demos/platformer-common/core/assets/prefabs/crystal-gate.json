@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.block-steel" },
+  "RigidBody": { "type": "KINEMATIC", "shape": "BOX" },
+  "PathMover": { "by": [0, 2.7, 0], "speed": 1.2, "onCall": true, "running": false },
+  "CrystalGate": {}
+ }
+}

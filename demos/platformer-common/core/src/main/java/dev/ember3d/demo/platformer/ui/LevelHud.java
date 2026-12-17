@@ -15,18 +15,24 @@ public final class LevelHud {
     private final HudCounter hearts;
     private final HudCounter coins;
     private final HudCounter time;
+    private final HudCounter crystals;
     private final Label message;
     private final Table messagePanel;
     private float messageLeft;
 
-    public LevelHud(Ui ui) {
+    /** @param withCrystals whether the level has crystals to count */
+    public LevelHud(Ui ui, boolean withCrystals) {
         hearts = new HudCounter(ui.skin(), "Hearts", null);
         coins = new HudCounter(ui.skin(), "Coins", null);
         time = new HudCounter(ui.skin(), "Time", null);
+        crystals = withCrystals ? new HudCounter(ui.skin(), "Crystals", null) : null;
         Table counters = new Table();
         counters.setBackground(ui.skin().getDrawable("panel"));
         counters.pad(ui.dp(6f), ui.dp(12f), ui.dp(6f), ui.dp(12f));
         counters.add(hearts).padRight(ui.dp(16f));
+        if (withCrystals) {
+            counters.add(crystals).padRight(ui.dp(16f));
+        }
         counters.add(coins).padRight(ui.dp(16f));
         counters.add(time);
         message = new Label("", ui.skin());
@@ -54,6 +60,9 @@ public final class LevelHud {
         hearts.setValue(run.hearts());
         coins.setValue(run.coins());
         time.setSeconds(run.seconds());
+        if (crystals != null) {
+            crystals.setValue(run.crystals());
+        }
         messageLeft -= delta;
         if (messageLeft <= 0f) {
             messagePanel.setVisible(false);

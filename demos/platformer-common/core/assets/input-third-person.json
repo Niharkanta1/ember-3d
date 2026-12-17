@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "contexts": {
+    "gameplay": {
+      "actions": {
+        "jump": ["SPACE", "PAD_A"],
+        "drop": ["L_CTRL", "C", "PAD_B"],
+        "call": ["E", "PAD_X"],
+        "pause": ["ESCAPE", "BACK", "P", "PAD_START"]
+      },
+      "axes": {
+        "move": {"left": ["A", "PAD_LSTICK_LEFT"], "right": ["D", "PAD_LSTICK_RIGHT"], "up": ["W", "PAD_LSTICK_UP"], "down": ["S", "PAD_LSTICK_DOWN"]},
+        "look": {"left": ["LEFT", "PAD_RSTICK_LEFT"], "right": ["RIGHT", "PAD_RSTICK_RIGHT"], "up": ["UP", "PAD_RSTICK_UP"], "down": ["DOWN", "PAD_RSTICK_DOWN"]}
+      }
+    },
+    "ui": {
+      "actions": {
+        "ui_confirm": ["ENTER", "SPACE", "PAD_A"],
+        "ui_back": ["ESCAPE", "BACK", "PAD_B"]
+      },
+      "axes": {
+        "ui_nav": {"left": ["LEFT", "A", "PAD_LEFT", "PAD_LSTICK_LEFT"], "right": ["RIGHT", "D", "PAD_RIGHT", "PAD_LSTICK_RIGHT"], "up": ["UP", "W", "PAD_UP", "PAD_LSTICK_UP"], "down": ["DOWN", "S", "PAD_DOWN", "PAD_LSTICK_DOWN"]}
+      }
+    }
+  },
+  "touchControls": {
+    "joystick": {"axis": "move", "mode": "floating"},
+    "buttons": [
+      {"action": "jump", "label": "Jump", "x": 80, "y": 90, "radius": 44},
+      {"action": "call", "label": "Call", "x": 180, "y": 80, "radius": 30},
+      {"action": "drop", "label": "Drop", "x": 80, "y": 190, "radius": 30},
+      {"action": "pause", "label": "II", "x": 40, "y": -40, "radius": 24} ]
+  }
+}

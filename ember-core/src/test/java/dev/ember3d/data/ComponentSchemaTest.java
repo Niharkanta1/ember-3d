@@ -184,6 +184,7 @@ class ComponentSchemaTest {
                       "lookAxis": { "kind": "string", "default": "look" },
                       "lookSpeed": { "kind": "float", "default": 160 },
                       "dragSpeed": { "kind": "float", "default": 0.2 },
+                      "invertPitch": { "kind": "boolean", "default": false },
                       "returnDelay": { "kind": "float", "default": 1.5 },
                       "returnSpeed": { "kind": "float", "default": 90 },
                       "probeRadius": { "kind": "float", "default": 0.25 },

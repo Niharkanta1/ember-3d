@@ -3,6 +3,7 @@ package dev.ember3d.demo.platformer.rules;
 import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
+import dev.ember3d.demo.platformer.component.CrystalGate;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.physics.PathMover;
@@ -42,6 +43,9 @@ final class PropReset {
         }
         IntArray moving = world.family(PathMover.class).entities();
         for (int i = 0; i < moving.size; i++) {
+            if (world.has(moving.get(i), CrystalGate.class)) {
+                continue;   // opened once, it stays open
+            }
             PathMover mover = world.get(moving.get(i), PathMover.class);
             movers.add(new Mover(moving.get(i), mover.time, mover.running));
         }

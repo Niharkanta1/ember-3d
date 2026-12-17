@@ -35,11 +35,13 @@
   the reason in the report.
 
 ## Current state (2026-12-17)
-- 1697 JVM tests, 1692 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-800): `demo-platformer25d` 11
-  (`LevelTest`, `RunTest`: a scripted hero plays the whole level), `ember-core` 955
+- 1717 JVM tests, 1712 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-810): `demo-platformer25d` 11
+  (`LevelTest`, `RunTest`: a scripted hero plays the whole level), `demo-platformer3d` 19 (`ValleyLevelTest`,
+  `GroundWalkTest`, `CameraWalkTest`), `ember-core` 956
   (`GroundFogTest`), `kits/kit-physics` 83 (`GroundShadowTest`). `LifecycleTest.levelsHullsAndDrawingsDoNotGrowTheProcess`
   failed once in a full parallel build (11 MB of the process against 5) and passed in four runs after it: it measures
-  the whole process, so a busy computer can upset it.
+  the whole process, so a busy computer can upset it. So can
+  `PickingTest.aPickOverFourHundredModelsTakesUnderATenthOfAMillisecond` (0.106 ms once, against 0.1).
 - 1639 JVM tests, 1634 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-792): `ember-core` 920
   (`EnvironmentFileTest`, `EnvironmentBlendTest`, `LevelEnvironmentTest`), `ember-devtools` 74 (`EnvironmentPanelTest`).
   By script: 16 pictures of six games at fixed frames, before and after. Open: the sky's cost on the phone.

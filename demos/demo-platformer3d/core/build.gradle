@@ -1,0 +1,12 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Third-person platformer (F3-071): game code shared by all launchers.'
+
+dependencies {
+    api project(':demos:platformer-common:core')
+    implementation project(':kits:kit-physics')   // the camera's way past walls
+    testImplementation testFixtures(project(':demos:platformer-common:core'))
+    testImplementation testFixtures(project(':ember-core'))
+}

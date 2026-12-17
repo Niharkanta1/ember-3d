@@ -91,26 +91,26 @@ class GltfFile:
         self._views, self._accessors, self._meshes, self._materials, self._nodes = [], [], [], [], []
         self._palette = []
 
-    def material(self, name, color, emissive=None):
-        """A surface for mesh(): a colour of the palette, or a material of its own if it glows."""
-        if not emissive:
+    def material(self, name, color, emissive=None, asset=None):
+        """A surface for mesh(): a colour of the palette, or a material of its own if it glows or names an asset."""
+        if not emissive and not asset:
             if color not in self._palette:
                 self._palette.append(color)
             return {"pixel": self._palette.index(color)}
         self._materials.append({"name": name, "pbrMetallicRoughness": {
             "baseColorFactor": list(color) + [1.0], "metallicFactor": 0.0, "roughnessFactor": 0.9},
-            "emissiveFactor": list(emissive), "extras": {"ember": {"material": MATERIAL}}})
-        return {"glowing": len(self._materials) - 1}
+            "emissiveFactor": list(emissive or (0, 0, 0)), "extras": {"ember": {"material": asset or MATERIAL}}})
+        return {"own": len(self._materials) - 1}
 
     def mesh(self, *parts):
-        """One mesh of (shape, material) pairs; everything that does not glow becomes one draw."""
+        """One mesh of (shape, material) pairs; all colours of the palette become one draw."""
         primitives = []
         plain_positions, plain_normals, plain_uvs = [], [], []
         for (positions, normals), material in parts:
-            if "glowing" in material:
+            if "own" in material:
                 primitives.append({"attributes": {"POSITION": self._accessor(positions),
                                                   "NORMAL": self._accessor(normals)},
-                                   "material": material["glowing"]})
+                                   "material": material["own"]})
             else:
                 plain_positions += positions
                 plain_normals += normals

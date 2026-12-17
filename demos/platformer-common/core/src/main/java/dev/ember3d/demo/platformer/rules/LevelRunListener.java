@@ -10,6 +10,9 @@ public interface LevelRunListener {
 
     void coinTaken(Vector3 place);
 
+    /** @param left how many crystals there are still; at 0 the gate opens */
+    void crystalTaken(Vector3 place, int left);
+
     void checkpointReached(int checkpoint);
 
     /** The hero was hurt and is gone; a new one comes within a second. */

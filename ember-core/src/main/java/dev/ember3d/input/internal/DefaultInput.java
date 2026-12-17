@@ -612,7 +612,7 @@ public final class DefaultInput implements Input {
 
     /** Catches the mouse or lets it go, when what the game wants and what is open say so. */
     private void catchMouse() {
-        boolean now = stack.size <= catchAt && !pointerCaptured;
+        boolean now = source.hasMouse() && stack.size <= catchAt && !pointerCaptured;
         if (now == caught) {
             return;
         }

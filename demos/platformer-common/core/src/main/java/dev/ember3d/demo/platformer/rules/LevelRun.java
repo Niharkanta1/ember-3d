@@ -7,6 +7,8 @@ import dev.ember3d.collision.TriggerExited;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.demo.platformer.component.Checkpoint;
 import dev.ember3d.demo.platformer.component.Coin;
+import dev.ember3d.demo.platformer.component.Crystal;
+import dev.ember3d.demo.platformer.component.CrystalGate;
 import dev.ember3d.demo.platformer.component.EnvironmentZone;
 import dev.ember3d.demo.platformer.component.Goal;
 import dev.ember3d.demo.platformer.component.Hazard;
@@ -15,10 +17,12 @@ import dev.ember3d.demo.platformer.component.SpringPad;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.EventBus;
+import dev.ember3d.kit.character.CharacterController;
 import dev.ember3d.kit.character.Crushed;
 import dev.ember3d.kit.character.Jump;
 import dev.ember3d.physics.PathMover;
 import dev.ember3d.physics.Physics;
+import dev.ember3d.physics.RigidBody;
 import dev.ember3d.scene3d.Level;
 
 /**
@@ -41,24 +45,34 @@ public final class LevelRun {
     private static final float SPAWN_CLEARANCE = 0.05f;
     /** Below the lowest hazard, loose bodies come back by themselves; in metres. */
     private static final float LOST_DEPTH = 5f;
+    /** Seconds between two looks at where the hero stands; the last but one is the bank it comes back to. */
+    private static final float BANK_INTERVAL = 0.4f;
 
     private final World world;
     private final PrefabLibrary prefabs;
     private final Level level;
     private final LevelRunListener listener;
     private final PropReset props;
+    private final Vector3 checkpointPlace = new Vector3();
     private final Vector3 returnPoint = new Vector3();
+    private final Vector3 bank = new Vector3();
+    private final Vector3 newestBank = new Vector3();
+    private final IntArray environments = new IntArray();
     private final float lostHeight;
     private final int coinCount;
     private final int hiddenCoinCount;
+    private final int crystalCount;
 
     private int hero = World.NONE;
-    private int checkpointOrder = Integer.MIN_VALUE;
+    private int checkpoint = World.NONE;
+    private int checkpointOrder;
     private int liftCall = World.NONE;
     private float returnIn;
+    private float bankIn;
     private int hearts = MAX_HEARTS;
     private int coins;
     private int hiddenCoins;
+    private int crystals;
     private int falls;
     private float seconds;
     private boolean finished;
@@ -80,7 +94,8 @@ public final class LevelRun {
         if (world.family(Goal.class).entities().size == 0) {
             throw new IllegalArgumentException("The level " + level.asset() + " has no Goal");
         }
-        returnPoint.set(world.get(starts.first(), Transform.class).position);
+        checkpointPlace.set(world.get(starts.first(), Transform.class).position);
+        returnPoint.set(checkpointPlace);
         props = new PropReset(world, physics);
         lostHeight = lowestHazard() - LOST_DEPTH;
         IntArray all = world.family(Coin.class).entities();
@@ -90,11 +105,12 @@ public final class LevelRun {
         }
         coinCount = all.size;
         hiddenCoinCount = hidden;
+        crystalCount = world.family(Crystal.class).entities().size;
         events.on(TriggerEntered.class, e -> entered(e.trigger(), e.entity()));
         events.on(TriggerExited.class, e -> left(e.trigger(), e.entity()));
         events.on(Crushed.class, e -> {
             if (e.entity() == hero) {
-                hurt(1);
+                hurt(1, checkpointPlace);
             }
         });
     }
@@ -115,6 +131,7 @@ public final class LevelRun {
 
     /** Starts the run somewhere else than at the spawn point, for playing from the editor. */
     public void startAt(Vector3 place) {
+        checkpointPlace.set(place);
         returnPoint.set(place);
         spawnHero();
     }
@@ -126,9 +143,11 @@ public final class LevelRun {
         }
         props.restoreFallen(lostHeight);
         if (hero != World.NONE && world.get(hero, Transform.class).position.y < lostHeight) {
-            hurt(1);
+            hurt(1, checkpointPlace);
         }
-        if (hero == World.NONE) {
+        if (hero != World.NONE) {
+            rememberBank(delta);
+        } else {
             returnIn -= delta;
             if (returnIn <= 0f) {
                 props.restoreAll();
@@ -139,8 +158,22 @@ public final class LevelRun {
 
     private void spawnHero() {
         liftCall = World.NONE;
+        environments.clear();
+        bank.set(returnPoint);
+        newestBank.set(returnPoint);
         hero = prefabs.spawn(world, HERO_PREFAB, returnPoint.x, returnPoint.y + SPAWN_CLEARANCE, returnPoint.z);
         listener.heroSpawned(hero);
+    }
+
+    private void rememberBank(float delta) {
+        bankIn -= delta;
+        CharacterController controller = world.get(hero, CharacterController.class);
+        RigidBody ground = controller.ground == World.NONE ? null : world.get(controller.ground, RigidBody.class);
+        if (bankIn <= 0f && controller.grounded && ground != null && ground.type == RigidBody.Type.STATIC) {
+            bankIn = BANK_INTERVAL;
+            bank.set(newestBank);
+            newestBank.set(world.get(hero, Transform.class).position);
+        }
     }
 
     private void entered(int zone, int entity) {
@@ -152,12 +185,17 @@ public final class LevelRun {
             take(zone, coin);
             return;
         }
-        Checkpoint checkpoint = world.get(zone, Checkpoint.class);
-        if (checkpoint != null && checkpoint.order > checkpointOrder) {
-            reach(zone, checkpoint);
+        if (world.has(zone, Crystal.class)) {
+            takeCrystal(zone);
+            return;
+        }
+        Checkpoint reached = world.get(zone, Checkpoint.class);
+        if (reached != null && zone != checkpoint && (reached.order == 0 || reached.order > checkpointOrder)) {
+            reach(zone, reached.order);
         }
         EnvironmentZone environment = world.get(zone, EnvironmentZone.class);
         if (environment != null) {
+            environments.add(zone);
             listener.environmentEntered(environment.environment, environment.blendSeconds);
         }
         SpringPad spring = world.get(zone, SpringPad.class);
@@ -175,13 +213,24 @@ public final class LevelRun {
         }
         Hazard hazard = world.get(zone, Hazard.class);
         if (hazard != null) {
-            hurt(hazard.damage);
+            hurt(hazard.damage, hazard.returnsToBank ? bank : checkpointPlace);
         }
     }
 
     private void left(int zone, int entity) {
-        if (entity == hero && zone == liftCall) {
+        if (entity != hero) {
+            return;
+        }
+        if (zone == liftCall) {
             liftCall = World.NONE;
+        }
+        int index = environments.indexOf(zone);
+        if (index >= 0) {
+            environments.removeIndex(index);
+            if (index == environments.size && index > 0) {   // the one shown: back to the one around it
+                EnvironmentZone around = world.get(environments.peek(), EnvironmentZone.class);
+                listener.environmentEntered(around.environment, around.blendSeconds);
+            }
         }
     }
 
@@ -192,16 +241,31 @@ public final class LevelRun {
         world.destroy(zone);
     }
 
-    private void reach(int zone, Checkpoint checkpoint) {
-        checkpointOrder = checkpoint.order;
-        returnPoint.set(world.get(zone, Transform.class).position);
+    private void takeCrystal(int zone) {
+        crystals++;
+        Vector3 place = world.get(zone, Transform.class).position;
+        if (crystals == crystalCount) {
+            IntArray gates = world.family(CrystalGate.class, PathMover.class).entities();
+            for (int i = 0; i < gates.size; i++) {
+                world.get(gates.get(i), PathMover.class).running = true;
+            }
+        }
+        listener.crystalTaken(place, crystalCount - crystals);
+        world.destroy(zone);
+    }
+
+    private void reach(int zone, int order) {
+        checkpoint = zone;
+        checkpointOrder = order;
+        checkpointPlace.set(world.get(zone, Transform.class).position);
         listener.checkpointReached(zone);
     }
 
-    private void hurt(int damage) {
+    private void hurt(int damage, Vector3 comesBackTo) {
         if (hero == World.NONE || finished) {
             return;
         }
+        returnPoint.set(comesBackTo);
         falls++;
         hearts -= damage;
         if (hearts <= 0) {
@@ -215,7 +279,7 @@ public final class LevelRun {
 
     /** Gives the hero back to the last checkpoint at the price of a heart: for a player who is stuck. */
     public void giveUp() {
-        hurt(1);
+        hurt(1, checkpointPlace);
     }
 
     /** Whether a lift can be called from where the hero stands. */
@@ -260,6 +324,15 @@ public final class LevelRun {
 
     public int hiddenCoinCount() {
         return hiddenCoinCount;
+    }
+
+    public int crystals() {
+        return crystals;
+    }
+
+    /** 0 in a level without crystals. */
+    public int crystalCount() {
+        return crystalCount;
     }
 
     public int falls() {

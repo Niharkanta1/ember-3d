@@ -2,6 +2,7 @@ package dev.ember3d.demo.platformer25d;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.ember3d.demo.platformer.fixture.HeadlessLevel;
 import dev.ember3d.demo.platformer.rules.LevelRun;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.character.LedgeGrab;

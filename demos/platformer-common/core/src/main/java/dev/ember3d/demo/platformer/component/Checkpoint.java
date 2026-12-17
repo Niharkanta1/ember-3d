@@ -4,6 +4,9 @@ package dev.ember3d.demo.platformer.component;
  * which is on the ground. */
 public final class Checkpoint {
 
-    /** Its place along the level. A checkpoint before the one already reached changes nothing. */
+    /**
+     * Its place along the level: a checkpoint before the one already reached changes nothing. 0, in a level without an
+     * order, counts whenever the hero comes in.
+     */
     public int order;
 }

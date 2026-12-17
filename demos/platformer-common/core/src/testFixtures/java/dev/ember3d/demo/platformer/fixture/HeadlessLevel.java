@@ -1,4 +1,4 @@
-package dev.ember3d.demo.platformer25d;
+package dev.ember3d.demo.platformer.fixture;
 
 import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
@@ -38,24 +38,25 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /** The real level with its physics and rules, without a window, and a hero steered by the test. */
-final class HeadlessLevel implements AutoCloseable, LevelRunListener {
+public final class HeadlessLevel implements AutoCloseable, LevelRunListener {
 
     private static final float STEP = 1f / 60f;
     private static final Path ASSETS = Path.of("../../platformer-common/core/assets");
 
-    final World world = new World(true);
-    final Level level;
-    final Physics physics;
-    final LevelRun run;
-    final List<String> environments = new ArrayList<>();
-    final List<Integer> checkpoints = new ArrayList<>();
+    public final World world = new World(true);
+    public final Level level;
+    public final Physics physics;
+    public final LevelRun run;
+    public final List<String> environments = new ArrayList<>();
+    public final List<Integer> checkpoints = new ArrayList<>();
 
     private final GdxAssets assets;
     private final DefaultEventBus events = new DefaultEventBus(true);
     private final TimeState time = new TimeState(STEP);
+    private Runnable afterStep = () -> { };
     private Intent intent;
 
-    HeadlessLevel(String map) throws Exception {
+    public HeadlessLevel(String map) throws Exception {
         GdxNativesLoader.load();
         Gdx.files = new HeadlessFiles();
         Gdx.graphics = new MockGraphics();
@@ -88,22 +89,32 @@ final class HeadlessLevel implements AutoCloseable, LevelRunListener {
         }));
     }
 
-    void step() {
+    public void step() {
         world.runPhase(Phase.FIXED, time);
         events.beginFrame();
         events.flush();
         run.update(STEP);
+        afterStep.run();
     }
 
-    Intent intent() {
+    /** Runs after every step, also after those of the helpers below. */
+    public void afterEachStep(Runnable check) {
+        afterStep = check;
+    }
+
+    public TimeState time() {
+        return time;
+    }
+
+    public Intent intent() {
         return intent;
     }
 
-    Vector3 feet() {
+    public Vector3 feet() {
         return place(run.hero());
     }
 
-    Vector3 place(String name) {
+    public Vector3 place(String name) {
         return place(level.find(name));
     }
 
@@ -111,17 +122,17 @@ final class HeadlessLevel implements AutoCloseable, LevelRunListener {
         return world.get(entity, Transform.class).position;
     }
 
-    CharacterController controller() {
+    public CharacterController controller() {
         return world.get(run.hero(), CharacterController.class);
     }
 
-    String ground() {
+    public String ground() {
         int ground = controller().ground;
         return ground == World.NONE ? "nothing" : world.name(ground);
     }
 
     /** Steps until something is so, or fails with what was waited for and where the hero was. */
-    void until(String what, float seconds, BooleanSupplier reached) {
+    public void until(String what, float seconds, BooleanSupplier reached) {
         int falls = run.falls();
         for (int i = 0; i < seconds * 60f; i++) {
             if (reached.getAsBoolean()) {
@@ -135,23 +146,39 @@ final class HeadlessLevel implements AutoCloseable, LevelRunListener {
         throw new AssertionError("not in " + seconds + " s: " + what + "; the hero is at " + feet() + " on " + ground());
     }
 
+    /** Runs along the ground to a place, over steps and through doors; straight, in any direction. */
+    public void runTo(float x, float z) {
+        until("running to " + x + ", " + z, 30f, () -> {
+            float wayX = x - feet().x;
+            float wayZ = z - feet().z;
+            float distance = (float) Math.hypot(wayX, wayZ);
+            float speed = Math.min(1f, distance * 2f);
+            intent.moveX = wayX / Math.max(distance, 0.001f) * speed;
+            intent.moveZ = wayZ / Math.max(distance, 0.001f) * speed;
+            return distance < 0.25f;
+        });
+        intent.moveX = 0f;
+        intent.moveZ = 0f;
+    }
+
     /** Runs along the ground to {@code x}, over steps and through doors. */
-    void runTo(float x) {
+    public void runTo(float x) {
         float way = Math.signum(x - feet().x);
         intent.moveX = way;
         until("running to " + x, 20f, () -> (x - feet().x) * way <= 0f);
         intent.moveX = 0f;
     }
 
-    void rest(float seconds) {
+    public void rest(float seconds) {
         intent.moveX = 0f;
+        intent.moveZ = 0f;
         for (int i = 0; i < seconds * 60f; i++) {
             step();
         }
     }
 
     /** Jumps in direction {@code way} (-1, 0 or 1), a second time at the top if asked, until it stands or hangs. */
-    void jump(float way, boolean twice) {
+    public void jump(float way, boolean twice) {
         intent.moveX = way;
         intent.jump = true;
         intent.jumpHeld = true;
@@ -164,7 +191,7 @@ final class HeadlessLevel implements AutoCloseable, LevelRunListener {
         }
     }
 
-    void jumpOnto(String ground, float way, boolean twice) {
+    public void jumpOnto(String ground, float way, boolean twice) {
         jump(way, twice);
         until("standing on " + ground, 5f, () -> controller().grounded && ground().equals(ground));
         intent.moveX = 0f;
@@ -198,6 +225,11 @@ final class HeadlessLevel implements AutoCloseable, LevelRunListener {
     @Override
     public void environmentEntered(String environment, float blendSeconds) {
         environments.add(environment);
+    }
+
+    @Override
+    public void crystalTaken(Vector3 place, int left) {
+        // Counted by the run.
     }
 
     @Override

@@ -1,9 +1,12 @@
 package dev.ember3d.demo.platformer.scene;
 
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.animation.AnimationStatesSystem;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
+import dev.ember3d.demo.platformer.component.Crystal;
+import dev.ember3d.demo.platformer.component.EnvironmentZone;
 import dev.ember3d.demo.platformer.hero.HeroEffects;
 import dev.ember3d.demo.platformer.rules.LevelRun;
 import dev.ember3d.demo.platformer.rules.LevelRunListener;
@@ -17,6 +20,7 @@ import dev.ember3d.kit.character.CharacterAnimationSystem;
 import dev.ember3d.kit.character.CharacterControllerSystem;
 import dev.ember3d.kit.character.CharacterControlsSystem;
 import dev.ember3d.kit.character.GroundShadowSystem;
+import dev.ember3d.kit.character.LedgeGrab;
 import dev.ember3d.kit.physics.PhysicsCharacters;
 import dev.ember3d.physics.Physics;
 import dev.ember3d.physics.PhysicsSystem;
@@ -33,6 +37,7 @@ public abstract class LevelScene extends Scene implements LevelRunListener {
 
     private static final String PAUSE_ACTION = "pause";
     private static final String CALL_ACTION = "call";
+    private static final String DROP_ACTION = "drop";
     private static final String CHECKPOINT_LIT_MODEL = "model.checkpoint-lit";
 
     private final PlatformerGame game;
@@ -61,6 +66,11 @@ public abstract class LevelScene extends Scene implements LevelRunListener {
         // Nothing by default.
     }
 
+    /** A menu was opened or closed over the level; the settings may have changed. */
+    protected void menuChanged(boolean open) {
+        // Nothing by default.
+    }
+
     @Override
     protected final void enter(EngineContext context) {
         context.time().setPaused(false);
@@ -74,7 +84,7 @@ public abstract class LevelScene extends Scene implements LevelRunListener {
         physics.makeBodies();
         addCamera(context, physics);
         effects = new HeroEffects(context, world());
-        hud = new LevelHud(ui());
+        hud = new LevelHud(ui(), world().family(Crystal.class).entities().size > 0);
         try {
             run = new LevelRun(world(), physics, context.events(), context.prefabs(), level, this);
         } catch (IllegalArgumentException e) {
@@ -82,6 +92,17 @@ public abstract class LevelScene extends Scene implements LevelRunListener {
             return;
         }
         run.start();
+        prepareShaders(context, level.environment());
+    }
+
+    /** Compiles the shaders of every environment the hero can come to, so that entering a zone does not stutter. */
+    private void prepareShaders(EngineContext context, String first) {
+        IntArray zones = world().family(EnvironmentZone.class).entities();
+        for (int i = 0; i < zones.size; i++) {
+            context.renderer().environment().show(world().get(zones.get(i), EnvironmentZone.class).environment);
+            context.renderer().materials().warmUp(world());
+        }
+        context.renderer().environment().show(first);
         context.renderer().materials().warmUp(world());
     }
 
@@ -111,6 +132,8 @@ public abstract class LevelScene extends Scene implements LevelRunListener {
             run.callLift();
             context().audio().play("sfx.call");
         }
+        LedgeGrab ledge = run.hero() == World.NONE ? null : world().get(run.hero(), LedgeGrab.class);
+        context().input().setTouchButtonVisible(DROP_ACTION, ledge != null && ledge.hanging);
         hud.update(run, delta);
         updateLevel(delta);
     }
@@ -129,6 +152,7 @@ public abstract class LevelScene extends Scene implements LevelRunListener {
         context().time().setPaused(true);
         context().input().pushContext(MenuPanel.INPUT_CONTEXT);
         panel = new MenuPanel(ui(), title, menu, 0, lines);
+        menuChanged(true);
     }
 
     private void closePanel() {
@@ -137,6 +161,7 @@ public abstract class LevelScene extends Scene implements LevelRunListener {
         panelJustClosed = true;
         context().input().popContext();
         context().time().setPaused(false);
+        menuChanged(false);
     }
 
     private void showPause() {
@@ -150,7 +175,7 @@ public abstract class LevelScene extends Scene implements LevelRunListener {
         }
         menu.add("Settings", () -> {
             panel.close();
-            new SettingsMenu(context(), ui(), game.keys(), () -> {
+            new SettingsMenu(context(), ui(), game.keys(), game.turnsCamera(), () -> {
                 context().input().popContext();
                 showPause();
             });
@@ -172,9 +197,9 @@ public abstract class LevelScene extends Scene implements LevelRunListener {
         menu.add("Play again", () -> context().scenes().replace(game.levelScene().apply(map)));
         menu.add("Title", this::quit);
         menu.onBack(this::quit);
-        open("Finished!", menu, "Time: " + TimeText.of(run.seconds()) + (best ? "  (your best)" : ""),
-                "Coins: " + run.coins() + " of " + run.coinCount() + ", hidden ones: " + run.hiddenCoins() + " of "
-                        + run.hiddenCoinCount(),
+        String coins = "Coins: " + run.coins() + " of " + run.coinCount() + (run.hiddenCoinCount() == 0 ? ""
+                : ", hidden ones: " + run.hiddenCoins() + " of " + run.hiddenCoinCount());
+        open("Finished!", menu, "Time: " + TimeText.of(run.seconds()) + (best ? "  (your best)" : ""), coins,
                 "Falls: " + run.falls());
     }
 
@@ -199,6 +224,13 @@ public abstract class LevelScene extends Scene implements LevelRunListener {
     public final void coinTaken(Vector3 place) {
         context().audio().playVaried("sfx.coin", 0.05f);
         context().particles().burst("effect.coin", place.x, place.y, place.z, 0f, 1f, 0f);
+    }
+
+    @Override
+    public final void crystalTaken(Vector3 place, int left) {
+        context().audio().play("sfx.crystal");
+        context().particles().burst("effect.crystal", place.x, place.y, place.z, 0f, 1f, 0f);
+        hud.show(left == 0 ? "The gate on the tower is open" : left == 1 ? "One crystal left" : left + " crystals left");
     }
 
     @Override

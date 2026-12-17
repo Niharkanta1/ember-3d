@@ -19,6 +19,7 @@ public final class SettingsMenu {
     private final EngineContext context;
     private final Ui ui;
     private final List<RebindMenu.Entry> keys;
+    private final boolean turnsCamera;
     private final Runnable closed;
     private final GameSettings settings;
     private final MenuPanel panel;
@@ -27,12 +28,14 @@ public final class SettingsMenu {
      * Opens the menu.
      *
      * @param keys what the player can bind to other keys
+     * @param turnsCamera whether there is a camera to set
      * @param closed runs after Back
      */
-    public SettingsMenu(EngineContext context, Ui ui, List<RebindMenu.Entry> keys, Runnable closed) {
+    public SettingsMenu(EngineContext context, Ui ui, List<RebindMenu.Entry> keys, boolean turnsCamera, Runnable closed) {
         this.context = context;
         this.ui = ui;
         this.keys = keys;
+        this.turnsCamera = turnsCamera;
         this.closed = closed;
         this.settings = GameSettings.read(context.saves().settings());
         this.panel = new MenuPanel(ui, "Settings", menu(), 0);
@@ -44,6 +47,14 @@ public final class SettingsMenu {
         addVolume(menu, "Effects", AudioCategory.SFX);
         addToggle(menu, settings::resolutionText, settings::nextResolution);
         addToggle(menu, settings::shadowsText, settings::toggleShadows);
+        if (turnsCamera) {
+            menu.addValue("Camera speed", settings::cameraSpeed, percent -> {
+                settings.setCameraSpeed(percent);
+                settings.write(context.saves().settings());
+            }, GameSettings.SLOWEST_CAMERA, GameSettings.FASTEST_CAMERA, GameSettings.CAMERA_SPEED_STEP);
+            addToggle(menu, settings::cameraInvertedText, settings::toggleCameraInverted);
+            addToggle(menu, settings::cameraReturnsText, settings::toggleCameraReturns);
+        }
         menu.add("Change keys", () -> RebindMenu.open(ui, keys, () -> { }));
         if (context.input().touchControlsActive()) {
             menu.add("Touch controls", () -> TouchLayoutEditor.open(ui, context.input(), () -> { }));

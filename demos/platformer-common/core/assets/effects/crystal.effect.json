@@ -1,0 +1,2 @@
+{ "version": 1, "additive": true, "count": 30, "speed": [1, 5], "spread": 180, "lifetime": [0.4, 0.9],
+  "size": [0.18, 0.02], "colors": ["#a0e8ffff", "#2080ff00"] }

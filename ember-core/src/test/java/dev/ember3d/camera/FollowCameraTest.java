@@ -92,6 +92,21 @@ class FollowCameraTest {
         assertThat(rig.pitch).isCloseTo(62f, within(1e-3f));
         drag(300, 50, -40);
         assertThat(rig.yaw).as("the left half is for walking").isCloseTo(yaw - 10f, within(1e-3f));
+        rig.invertPitch = true;
+        drag(900, 0, -40);
+        assertThat(rig.pitch).as("inverted, the same finger brings it back").isCloseTo(70f, within(1e-3f));
+    }
+
+    @Test
+    void withoutAMouseCatchingItLeavesTheFingersAsTheyAre() {
+        h.source.setMouseButtons(false);   // Android
+        h.input.setMouseCaught(true);
+        h.frame(FRAME);
+        drag(300, 50, -40);
+        assertThat(rig.yaw).as("the finger on the stick").isZero();
+        assertThat(rig.pitch).isEqualTo(15f);
+        drag(900, 50, -40);
+        assertThat(rig.yaw).as("the finger on the right").isCloseTo(-10f, within(1e-3f));
     }
 
     @Test

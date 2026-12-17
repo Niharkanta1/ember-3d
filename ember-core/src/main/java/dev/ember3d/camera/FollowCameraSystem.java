@@ -155,7 +155,8 @@ public final class FollowCameraSystem extends EntitySystem {
         if (!rig.view.fixedYaw) {
             rig.yaw -= look.x * rig.lookSpeed * delta + drag.x;   // seen from behind, right is -X
         }
-        rig.pitch += drag.y - look.y * rig.lookSpeed * delta;     // looking up takes the camera down
+        float turn = drag.y - look.y * rig.lookSpeed * delta;     // looking up takes the camera down
+        rig.pitch += rig.invertPitch ? -turn : turn;
         return true;
     }
 

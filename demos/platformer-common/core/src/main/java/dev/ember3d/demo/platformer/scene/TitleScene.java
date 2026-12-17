@@ -41,7 +41,7 @@ final class TitleScene extends Scene {
         menu.add("Play", () -> context().scenes().replace(game.playLevel()));
         menu.add("Settings", () -> {
             panel.close();
-            new SettingsMenu(context(), ui(), game.keys(), () -> showMenu(SETTINGS_ENTRY));
+            new SettingsMenu(context(), ui(), game.keys(), game.turnsCamera(), () -> showMenu(SETTINGS_ENTRY));
         });
         menu.add("Quit", () -> Gdx.app.exit());
         menu.onBack(() -> Gdx.app.exit());

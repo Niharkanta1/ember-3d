@@ -96,6 +96,52 @@ def wheel():
     file.write(MODELS / "wheel.gltf")
 
 
+def crystal():
+    file = GltfFile()
+    up = cone(0, 0, 0, 0.75, 0.38, 6)
+    down = ([v for i in range(0, len(up[0]), 3) for v in (up[0][i], -up[0][i + 1], -up[0][i + 2])],
+            [v for i in range(0, len(up[1]), 3) for v in (up[1][i], -up[1][i + 1], -up[1][i + 2])])
+    file.node("crystal", file.mesh((join(up, down), file.material("crystal", (0.35, 0.8, 1.0), (0.1, 0.45, 0.7)))))
+    file.write(MODELS / "crystal.gltf")
+
+
+def barrel():
+    file = GltfFile()
+    sides, rings = 10, ((-0.55, 0.34), (-0.2, 0.42), (0.2, 0.42), (0.55, 0.34))
+    staves = []
+    for (low, wide), (high, narrow) in zip(rings, rings[1:]):
+        staves.append(cone(0, 0, low, high, wide, sides, narrow))
+    floor = polygon([[0.34 * math.sin(-2 * math.pi * i / sides), -0.55, 0.34 * math.cos(2 * math.pi * i / sides)]
+                     for i in range(sides)])
+    hoops = [cone(0, 0, y - 0.04, y + 0.04, 0.44, sides, 0.44) for y in (-0.2, 0.2)]
+    file.node("barrel", file.mesh((join(*staves, floor), file.material("wood", WOOD)),
+                                  (join(*hoops), file.material("hoop", GREY))))
+    file.write(MODELS / "barrel.gltf")
+
+
+def ball():
+    """A sphere of 12 slices in two colours."""
+    file = GltfFile()
+    radius, slices, stacks = 0.6, 12, 8
+
+    def point(i, k):
+        around, down = 2 * math.pi * i / slices, math.pi * k / stacks
+        return [radius * math.sin(down) * math.sin(around), radius * math.cos(down),
+                radius * math.sin(down) * math.cos(around)]
+    halves = ([], [])
+    for i in range(slices):
+        for k in range(stacks):
+            corners = [point(i, k), point(i, k + 1), point(i + 1, k + 1), point(i + 1, k)]
+            if k == 0:
+                corners = corners[:3]
+            elif k == stacks - 1:
+                corners = [corners[0], corners[1], corners[3]]
+            halves[i // 2 % 2].append(polygon(corners))
+    file.node("ball", file.mesh((join(*halves[0]), file.material("red", RED)),
+                                (join(*halves[1]), file.material("white", WHITE))))
+    file.write(MODELS / "ball.gltf")
+
+
 def forward(shape):
     """Lays a hanging shape along +Z, the way lights shine."""
     def lay(values):
@@ -121,6 +167,9 @@ if __name__ == "__main__":
         unit_block(block, block_color)
     crate()
     coin()
+    crystal()
+    barrel()
+    ball()
     spikes()
     spring_pad()
     checkpoint("checkpoint", GREY, None)
