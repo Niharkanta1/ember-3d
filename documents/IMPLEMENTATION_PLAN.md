@@ -288,7 +288,7 @@ animation do not depend on each other until the demos. Each task gets its spec f
 | I3-710 Queries, triggers and contacts | F3-061 | Done 2026-12-16 | I3-700 |
 | I3-720 Physics in levels and maps | F3-062 | Done 2026-12-16 | I3-700 |
 | I3-730 Joints and moving platforms | F3-063 | Done 2026-12-16 | I3-700 |
-| I3-740 The capsule character | F3-064 | Spec written 2026-12-16, for review | I3-710, I3-730 |
+| I3-740 The capsule character | F3-064 | Done 2026-12-17 | I3-710, I3-730 |
 | I3-750 Platformer abilities | F3-065 | Spec written 2026-12-16, for review | I3-740 |
 | I3-760 Follow and side-view cameras | F3-066 | Spec written 2026-12-16, for review | I3-710 |
 | I3-770 Pose blender | F3-067 | Spec written 2026-12-16, for review | S3-03 |

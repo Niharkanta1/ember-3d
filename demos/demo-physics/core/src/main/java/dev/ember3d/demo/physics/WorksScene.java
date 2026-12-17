@@ -1,22 +1,32 @@
 package dev.ember3d.demo.physics;
 
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
+import dev.ember3d.core.Phase;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.kit.character.CharacterController;
+import dev.ember3d.kit.character.CharacterControllerSystem;
+import dev.ember3d.kit.character.CharacterControlsSystem;
+import dev.ember3d.kit.character.Crushed;
+import dev.ember3d.kit.character.Landed;
+import dev.ember3d.kit.physics.PhysicsCharacters;
 import dev.ember3d.physics.Joint;
 import dev.ember3d.physics.PathMover;
 import dev.ember3d.physics.PathMoverArrived;
 import dev.ember3d.physics.Physics;
 import dev.ember3d.physics.RigidBody;
+import dev.ember3d.scene3d.LevelLoader;
 import java.util.Locale;
 
 /**
- * Doors that close, a hanging bridge, a lamp on a rope, a plate on a spring, a lift on call, a ferry and a wheel
- * (F3-063). All of it is in the map {@code map.works}; the code only has the button that calls the lift (E) and the
- * caption. Open the map in the editor (F2) to change it, and play it there (F5).
+ * A character to walk with (WASD or the stick, F3-064) among doors that close, a hanging bridge, a lamp on a rope, a
+ * plate on a spring, a lift on call, a ferry and a wheel (F3-063). All of it is in the map {@code map.works}; the code
+ * has the character's systems, the button that calls the lift (E), the camera's target and the caption. Open the map in
+ * the editor (F2) to change it, and play it there (F5).
  */
 final class WorksScene extends YardScene {
 
@@ -24,8 +34,17 @@ final class WorksScene extends YardScene {
     private static final float STEP = 1f / 60f;
     private static final String LIFT = "lift";
     private static final String DOOR = "door-l";
+    private static final String WALKER = "walker";
+    private static final int WALKERS = 20;
+    private static final int PROPS = 200;
+    /** Below this the character is put back, in metres. */
+    private static final float LOST = -15f;
 
     private int arrived = -1;
+    private int walker = World.NONE;
+    private final Vector3 start = new Vector3();
+    private float landed;
+    private int crushed;
 
     WorksScene(String map) {
         super(map);
@@ -38,6 +57,15 @@ final class WorksScene extends YardScene {
                 arrived = a.point();
             }
         });
+        context.events().on(Landed.class, l -> landed = l.speed());
+        context.events().on(Crushed.class, c -> crushed++);
+        orbit.focusOffset.set(0f, 1f, 0f);
+    }
+
+    @Override
+    void addSystems(EngineContext context) {
+        world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
+        world().addSystem(new CharacterControllerSystem(world(), context.events(), new PhysicsCharacters(physics)));
     }
 
     @Override
@@ -49,6 +77,17 @@ final class WorksScene extends YardScene {
     void control() {
         if (context().input().justPressed("lift")) {
             callLift();
+        }
+        int now = level.find(WALKER);
+        if (now != walker) {   // also after "Again"
+            walker = now;
+            orbit.target = now == World.NONE ? null : world().ref(now);
+            if (now != World.NONE) {
+                start.set(world().get(now, Transform.class).position);
+            }
+        }
+        if (walker != World.NONE && world().get(walker, Transform.class).position.y < LOST) {
+            world().get(walker, Transform.class).teleport(start.x, start.y, start.z);
         }
     }
 
@@ -66,7 +105,19 @@ final class WorksScene extends YardScene {
         String open = door == World.NONE || !world().has(door, Joint.class) ? "no door"
                 : String.format(Locale.ROOT, "the left door is %.0f degrees open",
                         Math.abs(physics.getJointPosition(door)));
-        return open + "   |   the lift " + (arrived < 0 ? "waits" : arrived == 0 ? "is down" : "is up");
+        return open + "   |   the lift " + (arrived < 0 ? "waits" : arrived == 0 ? "is down" : "is up")
+                + walking();
+    }
+
+    private String walking() {
+        CharacterController c = walker == World.NONE ? null : world().get(walker, CharacterController.class);
+        if (c == null) {
+            return "";
+        }
+        String on = c.ground == World.NONE ? null : world().name(c.ground);
+        return String.format(Locale.ROOT, "\nWASD or stick: walk   |   %s, %.1f m/s   |   last landing %.1f m/s%s",
+                c.grounded ? "on " + (on == null ? "the ground" : on) : "in the air",
+                Math.hypot(c.velocity.x, c.velocity.z), landed, crushed == 0 ? "" : "   |   crushed " + crushed);
     }
 
     @Override
@@ -79,7 +130,7 @@ final class WorksScene extends YardScene {
         return "Heap";
     }
 
-    /** 100 doors swinging, what making them costs, and what 100 movers cost besides their bodies. */
+    /** 100 doors swinging, what making them costs, and what 100 movers cost besides their bodies; and walkers. */
     @Override
     String measure() {
         doors();
@@ -89,8 +140,46 @@ final class WorksScene extends YardScene {
         float plain = platforms(false);
         return String.format(Locale.ROOT,
                 "Measured: %d doors swinging %.2f ms a step\nmade with joints in %.2f ms, joints alone %.2f\n"
-                        + "%d movers %.3f ms a step, moved by code %.3f", MANY, doors[0], doors[1],
-                doors[1] - doors[2], MANY, moved, plain);
+                        + "%d movers %.3f ms a step, moved by code %.3f\n%s", MANY, doors[0], doors[1],
+                doors[1] - doors[2], MANY, moved, plain, walkers());
+    }
+
+    /** The time of characters that walk about among crates, barrels and balls on the yard's ground. */
+    private String walkers() {
+        World lab = new World(false);
+        Physics physics = new Physics(lab, context().assets(), context().events());
+        new LevelLoader(context().assets(), context().prefabs()).load(lab, GROUND);
+        for (int i = 0; i < PROPS; i++) {
+            context().prefabs().spawn(lab, PREFABS[i % PREFABS.length], i % 20 - 10f, 2f, i / 20 * 1.5f - 7f);
+        }
+        CharacterController[] all = new CharacterController[WALKERS];
+        for (int i = 0; i < WALKERS; i++) {
+            int entity = context().prefabs().spawn(lab, "prefab.walker", i % 5 * 4f - 8.5f, 3f, i / 5 * 4f - 6.5f);
+            all[i] = lab.get(entity, CharacterController.class);
+        }
+        StepTimer characters = new StepTimer();
+        long[] bodies = new long[480];
+        lab.addSystem(new StepTimer.Start(lab, characters));
+        lab.addSystem(new CharacterControllerSystem(lab, context().events(), new PhysicsCharacters(physics)));
+        lab.addSystem(new StepTimer.Stop(lab, characters));
+        for (int step = 0; step < bodies.length; step++) {
+            for (int i = 0; i < WALKERS; i++) {
+                float way = i * 70f + step / 90 * 130f;
+                all[i].moveX = MathUtils.sinDeg(way);
+                all[i].moveZ = MathUtils.cosDeg(way);
+            }
+            if (step == 120) {   // the props have come down
+                characters.finish();
+            }
+            lab.runPhase(Phase.FIXED, context().time());
+            long start = System.nanoTime();
+            physics.step(STEP);
+            bodies[step] = System.nanoTime() - start;
+        }
+        characters.finish();
+        physics.dispose();
+        return String.format(Locale.ROOT, "%d characters among %d bodies %.2f ms a step, the bodies %.2f", WALKERS,
+                PROPS, characters.average(), percentile(bodies, 120, bodies.length, 50));
     }
 
     private static int box(World lab, RigidBody.Type type, float x, float y, float z) {

@@ -24,5 +24,7 @@ class PhysicsDataTest {
                 "path", "turn", "speed", "acceleration", "wait", "spin", "running", "onCall", "time");
         assertThat(registry.fields("PathPoint")).extracting(FieldInfo::name).containsExactlyInAnyOrder("path", "order",
                 "wait");
+        assertThat(registry.fields("CapsuleBody")).extracting(FieldInfo::name).containsExactlyInAnyOrder("radius",
+                "height", "maxSlope", "stepHeight", "mass", "pushMass", "layer", "mask");
     }
 }

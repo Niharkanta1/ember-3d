@@ -2,4 +2,9 @@
   "contexts": {
     "gameplay": {
       "actions": {
-        "throw": ["TAP"], "reset": ["R"], "blast": ["B"], "change": ["L"], "lift": ["E"] } } } }
+        "throw": ["TAP"], "reset": ["R"], "blast": ["B"], "change": ["L"], "lift": ["E"] },
+      "axes": {
+        "move": { "left": ["A", "PAD_LSTICK_LEFT"], "right": ["D", "PAD_LSTICK_RIGHT"],
+                  "up": ["W", "PAD_LSTICK_UP"], "down": ["S", "PAD_LSTICK_DOWN"] } } } },
+  "touchControls": {
+    "joystick": { "axis": "move", "x": 110, "y": 190, "radius": 64 } } }

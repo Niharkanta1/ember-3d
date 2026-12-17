@@ -1,0 +1,14 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Ember3D bridge: kit features on ember-physics (ADR3-007); characters first (F3-064).'
+
+dependencies {
+    api project(':kits:kit-gameplay')
+    api project(':ember-physics')
+
+    testImplementation testFixtures(project(':ember-core'))
+    testRuntimeOnly libs.xjolt.desktop
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+}

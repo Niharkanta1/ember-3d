@@ -34,7 +34,12 @@
 - **Carried-over tests** keep passing; when a ported package changes behaviour, its tests change in the same task with
   the reason in the report.
 
-## Current state (2026-12-16)
+## Current state (2026-12-17)
+- 1446 JVM tests, 1441 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-740): `ember-physics` 129
+  (`CapsuleTest`), `kit-gameplay` 170 (`ControllerTest`, with a flat backend and no physics), `kits/kit-physics` 41 (new:
+  `SlopeAndStepTest`, `PlatformRideTest`, `PushTest`, `WallTest`, `CharacterEventTest`, with the real desktop natives),
+  `demos/demo-physics` 12 (`WorksWalkTest`, which walks the real map without a window); the others as below. Manual: the
+  character in "Works" on desktop and on the phone in release, `F3-064-works.png`.
 - 1390 JVM tests, 1385 passed and 5 skipped (`gradlew -q build`, 2026-12-16 after I3-730): `ember-core` 803,
   `ember-physics` 125 (`JointTest`, `PathMoverTest`, `JointMisuseTest`, `JointDrawingTest`, `JointLevelTest`); the
   others as below. Manual: the demo's third scene "Works" and its map in the editor on desktop, the

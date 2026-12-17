@@ -7,7 +7,9 @@ description = 'Physics demo (F3-060): game code shared by all launchers.'
 dependencies {
     api project(':ember-core')
     implementation project(':ember-physics')
-    testImplementation project(':kits:kit-gameplay')
+    implementation project(':kits:kit-physics')
     testImplementation testFixtures(project(':ember-core'))
+    testImplementation libs.gdx.backend.headless   // models for WorksWalkTest
     testRuntimeOnly libs.xjolt.desktop
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
 }

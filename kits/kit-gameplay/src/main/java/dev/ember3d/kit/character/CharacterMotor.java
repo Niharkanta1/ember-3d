@@ -6,7 +6,8 @@ import dev.ember3d.core.PublicApi;
  * Moves an entity on the ground plane at the fixed step (F3-028): walks towards {@code move × speed}, turns towards
  * {@code face} (or its motion), dodges and takes knockback, through {@code Collision.move} when the entity has a
  * {@code Mover}. Gameplay, AI or {@link TwinStickControl} write the control fields; {@link CharacterSystem} writes the
- * state. Starting values are GD3-001's.
+ * state. Starting values are GD3-001's. {@link CharacterController} is the other one: for uneven ground, steps and
+ * platforms on a physics library.
  */
 @PublicApi
 public final class CharacterMotor {

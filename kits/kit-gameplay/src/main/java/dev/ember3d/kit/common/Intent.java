@@ -22,4 +22,8 @@ public final class Intent {
     public boolean firing;
     /** A one-step request to dodge, cleared by whoever acts on it. */
     public boolean dodge;
+    /** A one-step request to jump, cleared by whoever acts on it (F3-064). */
+    public boolean jump;
+    /** The jump is held: a higher one. */
+    public boolean jumpHeld;
 }

@@ -21,8 +21,8 @@ import java.util.Locale;
  */
 class YardScene extends ThrowScene {
 
-    private static final String GROUND = "level.yard";
-    private static final String[] PREFABS = {"prefab.crate", "prefab.ball", "prefab.barrel"};
+    static final String GROUND = "level.yard";
+    static final String[] PREFABS = {"prefab.crate", "prefab.ball", "prefab.barrel"};
     private static final float STEP = 1f / 60f;
 
     private final String map;

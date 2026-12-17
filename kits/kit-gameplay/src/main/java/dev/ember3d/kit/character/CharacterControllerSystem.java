@@ -1,0 +1,275 @@
+package dev.ember3d.kit.character;
+
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector3;
+import dev.ember3d.core.Log;
+import dev.ember3d.core.Phase;
+import dev.ember3d.core.PublicApi;
+import dev.ember3d.ecs.EntitySystem;
+import dev.ember3d.ecs.Transform;
+import dev.ember3d.ecs.World;
+import dev.ember3d.event.EventBus;
+import dev.ember3d.kit.common.Intent;
+import java.util.Objects;
+
+/**
+ * Moves every {@link CharacterController} at the fixed step through a {@link CharacterBackend} (F3-064).
+ *
+ * <pre>{@code
+ * world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
+ * world().addSystem(new CharacterControllerSystem(world(), context.events(), new PhysicsCharacters(physics)));
+ * world().addSystem(new PhysicsSystem(world(), physics));   // after it
+ * }</pre>
+ *
+ * <p>An {@code Intent} (kit.common) on the entity steers it, so AI works with it as with {@link CharacterMotor}. Sends
+ * {@link Landed} and {@link Crushed}.
+ */
+@PublicApi
+public final class CharacterControllerSystem extends EntitySystem {
+
+    private static final Log LOG = Log.get("kit.character");
+    /** Below this speed (m/s) it keeps its facing. */
+    private static final float TURN_MIN_SPEED = 0.1f;
+    /** An upward speed (m/s) from which it leaves the ground. */
+    private static final float LEAVES = 0.01f;
+
+    private final EventBus events;
+    private final CharacterBackend backend;
+    private final CharacterMove out = new CharacterMove();
+    private final Vector3 ask = new Vector3();
+    private final Vector3 forward = new Vector3();
+
+    public CharacterControllerSystem(World world, EventBus events, CharacterBackend backend) {
+        super(Phase.FIXED, world.family(Transform.class, CharacterController.class));
+        this.events = Objects.requireNonNull(events, "events");
+        this.backend = Objects.requireNonNull(backend, "backend");
+    }
+
+    @Override
+    protected void process(int entity, float delta) {
+        CharacterController c = world().get(entity, CharacterController.class);
+        Transform t = world().get(entity, Transform.class);
+        if (!c.started) {
+            if (c.refused || !ready(entity, c)) {
+                return;
+            }
+            t.getForward(forward);
+            if (forward.x != 0f || forward.z != 0f) {
+                c.yaw = MathUtils.atan2(forward.x, forward.z) * MathUtils.radiansToDegrees;
+            }
+        }
+        Intent intent = world().get(entity, Intent.class);
+        if (intent != null) {
+            c.moveX = intent.moveX;
+            c.moveZ = intent.moveZ;
+            c.faceX = intent.faceX;
+            c.faceZ = intent.faceZ;
+        }
+        boolean takes = c.takes;
+        // At its first step it looks for the ground under it, so it does not land where it was placed.
+        boolean stick = (c.grounded || !c.started) && !(c.velocity.y > LEAVES && !takes);
+        if (c.grounded && !stick) {
+            leave(c);
+        }
+        if (takes) {
+            c.yaw = wrap(c.yaw + c.takenTurn);
+            float sin = MathUtils.sinDeg(c.yaw);
+            float cos = MathUtils.cosDeg(c.yaw);
+            ask.set(cos * c.taken.x + sin * c.taken.z, c.taken.y, cos * c.taken.z - sin * c.taken.x).scl(1f / delta);
+            stick &= !(ask.y > LEAVES);
+        } else {
+            steer(c, stick, delta);
+            ask.set(c.velocity);
+            if (stick) {
+                alongGround(c, ask);
+            }
+        }
+        ask.add(c.added.x / delta, c.added.y / delta, c.added.z / delta);
+        stick &= !(c.added.y > LEAVES * delta);
+        if (c.grounded && !stick && (takes || c.added.y > 0f)) {
+            leave(c);
+        }
+        if (!stick) {
+            ask.add(c.platformVelocity);
+        }
+        c.added.setZero();
+        c.taken.setZero();
+        c.takenTurn = 0f;
+        c.takes = false;
+
+        if (!backend.move(entity, ask, stick, delta, out)) {
+            c.refused = !c.started;
+            return;
+        }
+        arrive(entity, c, stick, takes, delta);
+        if (!takes) {
+            turn(c, delta);
+        }
+        c.yaw = wrap(c.yaw + out.turned);
+        t.setRotation(c.yaw, 0f, 0f);
+        c.started = true;
+    }
+
+    private boolean ready(int entity, CharacterController c) {
+        if (!world().has(entity, backend.marker())) {
+            c.refused = true;
+            LOG.error(name(entity) + " has a CharacterController and does not move: it needs a "
+                    + backend.marker().getSimpleName() + " too");
+            return false;
+        }
+        if (world().has(entity, CharacterMotor.class)) {
+            c.refused = true;
+            LOG.error(name(entity) + " has a CharacterController and a CharacterMotor, which would both move it: "
+                    + "remove one; the motor is for a flat plane without physics");
+            return false;
+        }
+        return true;
+    }
+
+    /** Changes the velocity towards what it wants, and lets it fall. */
+    private static void steer(CharacterController c, boolean stick, float delta) {
+        float x = c.moveX;
+        float z = c.moveZ;
+        float length = (float) Math.sqrt(x * x + z * z);
+        float speed = Math.max(0f, c.speed) / Math.max(1f, length);
+        x *= speed;
+        z *= speed;
+        float changeX = x - c.velocity.x;
+        float changeZ = z - c.velocity.z;
+        float change = (float) Math.sqrt(changeX * changeX + changeZ * changeZ);
+        boolean slower = x * x + z * z < c.velocity.x * c.velocity.x + c.velocity.z * c.velocity.z;
+        float rate = !stick ? c.airAcceleration : slower ? c.deceleration : c.acceleration;
+        float most = rate * delta;
+        if (stick && !(rate > 0f) || change <= most) {
+            c.velocity.x = x;
+            c.velocity.z = z;
+        } else {
+            c.velocity.x += changeX / change * Math.max(0f, most);
+            c.velocity.z += changeZ / change * Math.max(0f, most);
+        }
+        c.velocity.y = stick ? 0f : Math.max(c.velocity.y - c.gravity * delta, -Math.max(0f, c.maxFall));
+    }
+
+    /** Turns a speed over the plane into the same speed along the ground. */
+    private static void alongGround(CharacterController c, Vector3 v) {
+        Vector3 n = c.groundNormal;
+        float flat = v.x * v.x + v.z * v.z;
+        if (n.y < 0.1f || flat == 0f) {
+            return;
+        }
+        float y = -(n.x * v.x + n.z * v.z) / n.y;
+        float scale = (float) Math.sqrt(flat / (flat + y * y));
+        v.set(v.x * scale, y * scale, v.z * scale);
+    }
+
+    /** It is in the air from now on and keeps a platform's speed; its rise or fall becomes its own. */
+    private static void leave(CharacterController c) {
+        c.grounded = false;
+        if (c.keepPlatformSpeed) {
+            c.velocity.y += Math.max(0f, c.platformVelocity.y);
+            c.platformVelocity.y = 0f;
+        } else {
+            c.platformVelocity.setZero();
+        }
+    }
+
+    /** Takes over what the backend found. */
+    private void arrive(int entity, CharacterController c, boolean stick, boolean takes, float delta) {
+        if (takes) {   // walking goes on from there
+            c.velocity.set(stick || out.grounded ? ask.x : ask.x - c.platformVelocity.x, 0f,
+                    stick || out.grounded ? ask.z : ask.z - c.platformVelocity.z);
+        } else if (out.sliding) {
+            c.velocity.x = out.moved.x / delta - (stick ? 0f : c.platformVelocity.x);
+            c.velocity.z = out.moved.z / delta - (stick ? 0f : c.platformVelocity.z);
+            c.velocity.y = Math.max(c.velocity.y, Math.min(0f, out.moved.y / delta));
+        } else {
+            blocked(c, delta);
+        }
+        if (out.grounded) {
+            if (!stick) {
+                if (!takes && c.velocity.y <= 0f) {
+                    events.queue(new Landed(entity, Math.max(0f, out.groundVelocity.y - c.velocity.y)));
+                }
+                c.velocity.x += c.platformVelocity.x - out.groundVelocity.x;
+                c.velocity.z += c.platformVelocity.z - out.groundVelocity.z;
+            }
+            c.velocity.y = 0f;
+            c.grounded = true;
+            c.airTime = 0f;
+            c.platformVelocity.set(out.groundVelocity);
+        } else {
+            if (stick) {
+                c.velocity.y = 0f;
+                leave(c);
+            }
+            if (out.ceiling && c.velocity.y > 0f) {
+                c.velocity.y = 0f;
+            }
+            c.airTime += delta;
+        }
+        c.ground = out.ground;
+        c.groundNormal.set(out.groundNormal);
+        c.wall = out.wall;
+        c.wallNormal.set(out.wallNormal);
+        if (out.crushedBy != World.NONE && !c.crushed) {
+            events.queue(new Crushed(entity, out.crushedBy));
+        }
+        c.crushed = out.crushedBy != World.NONE;
+    }
+
+    /** Loses the speed that something in the way took, so it does not shoot off at the wall's end. */
+    private void blocked(CharacterController c, float delta) {
+        float lostX = ask.x - out.moved.x / delta;
+        float lostZ = ask.z - out.moved.z / delta;
+        float before = (float) Math.sqrt(c.velocity.x * c.velocity.x + c.velocity.z * c.velocity.z);
+        if (before == 0f) {
+            return;
+        }
+        float x = c.velocity.x - lostX;
+        float z = c.velocity.z - lostZ;
+        float after = (float) Math.sqrt(x * x + z * z);
+        if (x * c.velocity.x + z * c.velocity.z <= 0f) {
+            x = 0f;
+            z = 0f;
+        } else if (after > before) {
+            x *= before / after;
+            z *= before / after;
+        }
+        c.velocity.x = x;
+        c.velocity.z = z;
+    }
+
+    private void turn(CharacterController c, float delta) {
+        if (out.turned != 0f) {   // on a turning platform its way turns too
+            float sin = MathUtils.sinDeg(out.turned);
+            float cos = MathUtils.cosDeg(out.turned);
+            c.velocity.set(cos * c.velocity.x + sin * c.velocity.z, c.velocity.y,
+                    cos * c.velocity.z - sin * c.velocity.x);
+        }
+        float x = c.faceX;
+        float z = c.faceZ;
+        if (x == 0f && z == 0f) {
+            if (c.moveX == 0f && c.moveZ == 0f || c.velocity.x * c.velocity.x + c.velocity.z * c.velocity.z
+                    < TURN_MIN_SPEED * TURN_MIN_SPEED) {
+                return;
+            }
+            x = c.velocity.x;
+            z = c.velocity.z;
+        }
+        float target = MathUtils.atan2(x, z) * MathUtils.radiansToDegrees;
+        float change = wrap(target - c.yaw);
+        float most = c.turnSpeed * delta;
+        c.yaw = !(c.turnSpeed > 0f) || Math.abs(change) <= most ? wrap(target)
+                : wrap(c.yaw + Math.signum(change) * most);
+    }
+
+    private static float wrap(float degrees) {
+        float d = degrees % 360f;
+        return d >= 180f ? d - 360f : d < -180f ? d + 360f : d;
+    }
+
+    private String name(int entity) {
+        String name = world().name(entity);
+        return "entity " + entity + (name == null ? "" : " (" + name + ")");
+    }
+}

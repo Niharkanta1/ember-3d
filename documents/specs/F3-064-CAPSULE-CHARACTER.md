@@ -1,6 +1,6 @@
 # F3-064 — The capsule character
 
-- Status: Draft (2026-12-16), for the developer's review
+- Status: Implemented (2026-12-17), approved the same day
 - Phase: 5
 - Module / package: `kit-gameplay` (`kit.character`, `kit.common`), `ember-physics`, new module `kit-physics`
 - Depends on: F3-061 (queries), F3-063 (platforms), F3-028 (the planar character stays as it is), S3-02
@@ -185,3 +185,49 @@ with a simple follow of the orbit camera. The full cameras come with F3-066.
    shakes, they are kept apart as `Swarm` does it. To be tried first.
 5. **Small triangles:** the capsule may catch on inner edges of a mesh ground. Jolt has an option against it, which is
    to be measured on the yard's ground.
+
+## Implementation notes (2026-12-17)
+The proposals under "Risks/open questions" are approved with the spec. Criteria 1 to 10 are met by tests with the real
+physics; criterion 11 on the desktop, and on the phone as described below. Screenshot: `F3-064-works.png`.
+
+**Measured** ("Measure" in "Works": 20 characters that walk about among 200 crates, barrels and balls on the yard's
+ground; the desktop figures come from a dev build)
+
+| | Desktop | Phone, release (3 runs) | Budget on the phone |
+|---|---|---|---|
+| 20 characters, a step | 0.28 ms | 0.63, 0.75, 0.72 ms | 1 ms |
+| The 200 bodies, a step | 0.41 ms | 0.78, 0.98, 0.98 ms | |
+
+- **No growth, no garbage:** 2000 scenes with 20 capsules each left the process as large as it was (`CapsuleTest`), and
+  so did runs of 8000. A step allocates nothing.
+- **Riding is exact:** the place on a lift at 2, 6 and 12 m/s, a ferry and a wheel does not change measurably. A
+  character on a crate that rides a lift is within 3 cm of the crate, as loose bodies lag a little themselves.
+- **"Works"** has the character (`prefab.walker`), stairs to the bridge, a ramp down from it, and the ferry docks at the
+  tower now. `WorksWalkTest` walks the real map without a window: stairs, bridge and ramp; the doors; lift, tower and
+  ferry. On the desktop it was also steered by keys, and played from the map editor (F5).
+- **On the phone** in release: walking with the stick, and the measurement. The way over the stairs and the lift was not
+  walked by hand there.
+- **Risk 4** (two characters): they stop at each other's inner bodies and do not shake. **Risk 5** (inner edges of a
+  mesh): with the library's option on, the speed and height over a mesh of half-metre cells stay within 3 mm a step.
+
+**How it differs from "How it works"**
+- **No 0.1 s window when a platform starts down.** The platforms are moved and their speed is set before the first
+  character moves in a step (`Physics.moveCapsule`), so the character has the coming speed, not the last one. The part of
+  a move that goes down with a platform leaves that platform out, as it is still in the way then.
+- **An edge is no steep ground.** The round end on the edge of a step touches it like a slope. A ray behind the edge
+  looks whether what is there can be stood on; without it the character left the ground on every stair.
+- **Pushing is our own,** not the library's, which would push any mass: a body up to `pushMass` gets the character's
+  speed by an impulse at the height of its centre, so it does not tip over.
+- **Loose bodies do not push the character.** The library would move it out of the way of any thrown ball, and no hit
+  would be reported. Now they hit it, bounce off and send `BodiesHit`. Platforms push it as described.
+
+**Additions to the sketch**
+- `CharacterController`: `moveX`, `moveZ`, `faceX` and `faceZ` (as in `CharacterMotor`), `platformVelocity`, `yaw`.
+- `Physics`: `moveCapsule`, `capsuleFits`, `hasCapsule` and `hasSystem`. `awakeCount` counts every capsule, as its inner
+  body never sleeps; `bodyCount` does not.
+- `takeMotion` is in the character's own space (+Z is forward), as root motion is (F3-068); `addMotion` in the world's.
+
+**Known limits**
+- A heavy body that is thrown at a character stops at it as at a wall. Games that want it knocked over use `BodiesHit`
+  and `addMotion`.
+- A character does not turn over or lean; on a platform that tilts it stays upright.

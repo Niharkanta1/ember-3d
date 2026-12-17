@@ -8,6 +8,7 @@
     { "id": "model.zone", "path": "models/zone.gltf", "type": "model", "group": "global" },
     { "id": "model.table", "path": "models/table.gltf", "type": "model", "group": "global" },
     { "id": "model.wheel", "path": "models/wheel.gltf", "type": "model", "group": "global" },
+    { "id": "model.walker", "path": "models/walker.gltf", "type": "model", "group": "global" },
     { "id": "level.yard", "path": "models/yard.glb", "type": "model", "group": "global" },
     { "id": "map.yard", "path": "maps/yard.map.json", "type": "json", "group": "global" },
     { "id": "map.works", "path": "maps/works.map.json", "type": "json", "group": "global" },
@@ -15,6 +16,7 @@
     { "id": "prefab.ball", "path": "prefabs/ball.json", "type": "json", "group": "global" },
     { "id": "prefab.barrel", "path": "prefabs/barrel.json", "type": "json", "group": "global" },
     { "id": "prefab.thrown", "path": "prefabs/thrown.json", "type": "json", "group": "global" },
+    { "id": "prefab.walker", "path": "prefabs/walker.json", "type": "json", "group": "global" },
     { "id": "input.physics", "path": "input.json", "type": "json", "group": "global" }
   ]
 }

@@ -1,0 +1,424 @@
+package dev.ember3d.physics;
+
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.IntMap;
+import dev.ember3d.core.Log;
+import dev.ember3d.ecs.Family;
+import dev.ember3d.ecs.Transform;
+import dev.ember3d.ecs.World;
+import dev.ember3d.physics.internal.PhysicsScene;
+import dev.ember3d.physics.internal.SceneCapsules;
+
+/** The {@link CapsuleBody}s of a {@link Physics} (F3-064). */
+final class Capsules {
+
+    private static final Log LOG = Log.get("physics");
+
+    /** How near a surface counts as touched, in metres. */
+    private static final float TOUCH = 0.015f;
+    /** A surface whose normal rises or falls less than this is a wall, and one that falls more a ceiling. */
+    private static final float WALL = 0.5f;
+    /** Pressed in by this share of the radius it is crushed. */
+    private static final float CRUSHED = 0.3f;
+    /** m/s² it can give to the heaviest body it pushes; lighter ones are quicker. */
+    private static final float PUSH = 10f;
+    private static final float LEAST_SPEED = 1e-3f;
+    /** A body that comes faster than this (m/s) hits it first and is pushed afterwards. */
+    private static final float COMES = -0.5f;
+    /** How far behind the edge of a step its top is looked at, in metres. */
+    private static final float BEHIND = 0.02f;
+    private static final Vector3 DOWN = new Vector3(0f, -1f, 0f);
+
+    /** One entity's capsule. */
+    static final class Held {
+        final int entity;
+        final CapsuleBody component;
+        /** Null when it was rejected for {@link #rejected}. */
+        SceneCapsules.Capsule capsule;
+        String rejected;
+        float radius;
+        float height;
+        float slope;
+        /** The world position it has, as last written or read. */
+        final Vector3 position = new Vector3();
+        /** The kinematic body it stood on after the last move, and that body's entity. */
+        int groundIndex = -1;
+        int groundEntity = World.NONE;
+        boolean warnedNumbers;
+        int stamp;
+
+        Held(int entity, CapsuleBody component) {
+            this.entity = entity;
+            this.component = component;
+        }
+    }
+
+    private final World world;
+    private final Physics physics;
+    private final Family family;
+    private final IntMap<Held> byEntity = new IntMap<>();
+    private final Array<Held> all = new Array<>(false, 8);
+    private int stamp;
+    private final Vector3 position = new Vector3();
+    private final Vector3 scale = new Vector3();
+    private final Vector3 asked = new Vector3();
+    private final Vector3 other = new Vector3();
+    private final CastHit under = new CastHit();
+    private final IntArray found = new IntArray();
+
+    Capsules(World world, Physics physics) {
+        this.world = world;
+        this.physics = physics;
+        family = world.family(CapsuleBody.class, Transform.class);
+    }
+
+    int count() {
+        return all.size;
+    }
+
+    // ---- making -------------------------------------------------------------------------------------------------
+
+    void sync(PhysicsScene scene) {
+        stamp++;
+        IntArray members = family.entities();
+        for (int i = 0; i < members.size; i++) {
+            find(members.get(i), scene).stamp = stamp;
+        }
+        if (all.size > members.size) {
+            for (int i = all.size - 1; i >= 0; i--) {
+                if (all.get(i).stamp != stamp) {
+                    remove(all.get(i), scene, true);
+                }
+            }
+        }
+    }
+
+    /** Puts capsules where the game put their entities, also those nobody moves. */
+    void follow(PhysicsScene scene) {
+        for (int i = 0; i < all.size; i++) {
+            follow(all.get(i), scene);
+        }
+    }
+
+    /** The entity's capsule, made now if the component is new; null without one. */
+    Held find(int entity, PhysicsScene scene) {
+        CapsuleBody component = world.isAlive(entity) ? world.get(entity, CapsuleBody.class) : null;
+        if (component == null || world.get(entity, Transform.class) == null) {
+            return null;
+        }
+        Held held = byEntity.get(entity);
+        if (held != null && held.component == component) {
+            return held;
+        }
+        if (held != null) {
+            remove(held, scene, true);
+        }
+        held = new Held(entity, component);
+        held.stamp = stamp;
+        held.rejected = make(held, scene);
+        byEntity.put(entity, held);
+        all.add(held);
+        if (held.rejected != null) {
+            LOG.error(physics.name(entity) + " gets no capsule: " + held.rejected);
+        } else {
+            physics.capsuleAdded(held);
+        }
+        return held;
+    }
+
+    private String make(Held held, PhysicsScene scene) {
+        CapsuleBody c = held.component;
+        if (world.has(held.entity, RigidBody.class)) {
+            return "it has a RigidBody as well; a character needs the CapsuleBody only";
+        }
+        Physics.worldScale(world, world.get(held.entity, Transform.class), scale);
+        held.radius = c.radius * Math.max(Math.abs(scale.x), Math.abs(scale.z));
+        held.height = c.height * Math.abs(scale.y);
+        if (!(held.radius > 0f) || !(held.height > 0f) || !Float.isFinite(held.radius)
+                || !Float.isFinite(held.height)) {
+            return "CapsuleBody.radius is " + c.radius + " and height " + c.height + " with the scale " + scale
+                    + "; both must be above 0";
+        }
+        if (held.height < 2f * held.radius) {
+            return "CapsuleBody.height is " + held.height + " and must be at least twice the radius of " + held.radius;
+        }
+        if (!(c.maxSlope >= 0f && c.maxSlope <= 89f)) {
+            return "CapsuleBody.maxSlope is " + c.maxSlope + " and must be 0 to 89 degrees";
+        }
+        if (!(c.stepHeight >= 0f && c.stepHeight <= held.height / 2f)) {
+            return "CapsuleBody.stepHeight is " + c.stepHeight + " and must be 0 to half the height, "
+                    + held.height / 2f;
+        }
+        if (!(c.mass > 0f) || !Float.isFinite(c.mass) || !(c.pushMass >= 0f)) {
+            return "CapsuleBody.mass is " + c.mass + " and must be above 0, and pushMass " + c.pushMass
+                    + ", 0 or more";
+        }
+        if (c.layer < 0 || c.layer > 31) {
+            return "CapsuleBody.layer is " + c.layer + " and must be 0 to 31";
+        }
+        world.transforms().getWorldPosition(held.entity, held.position);
+        if (!Physics.finite(held.position)) {
+            return "its Transform has a number that is not finite";
+        }
+        String full = physics.noRoom();
+        if (full != null) {
+            return full;
+        }
+        held.slope = c.maxSlope;
+        held.capsule = scene.addCapsule(held.radius, held.height, c.maxSlope * MathUtils.degreesToRadians, c.mass,
+                c.layer, c.mask, held.position.x, held.position.y, held.position.z);
+        return held.capsule == null ? scene.error : null;
+    }
+
+    void remove(Held held, PhysicsScene scene, boolean wake) {
+        if (held.capsule != null) {
+            physics.capsuleRemoved(held);
+            scene.removeCapsule(held.capsule, wake);
+            held.capsule = null;
+        }
+        byEntity.remove(held.entity);
+        all.removeValue(held, true);
+    }
+
+    void refresh(int entity, PhysicsScene scene) {
+        Held held = byEntity.get(entity);
+        if (held != null) {
+            remove(held, scene, true);
+        }
+        find(entity, scene);
+    }
+
+    void close(PhysicsScene scene) {
+        while (all.size > 0) {
+            remove(all.peek(), scene, false);
+        }
+    }
+
+    /** The body others meet, or null. */
+    PhysicsScene.Body inner(int entity) {
+        Held held = byEntity.get(entity);
+        return held == null || held.capsule == null ? null : held.capsule.inner;
+    }
+
+    boolean current(Held held) {
+        return world.isAlive(held.entity) && world.get(held.entity, CapsuleBody.class) == held.component
+                && world.get(held.entity, Transform.class) != null;
+    }
+
+    // ---- moving -------------------------------------------------------------------------------------------------
+
+    private void follow(Held held, PhysicsScene scene) {
+        if (held.capsule == null) {
+            return;
+        }
+        world.transforms().getWorldPosition(held.entity, position);
+        if (!Physics.finite(position)) {
+            if (!held.warnedNumbers) {
+                held.warnedNumbers = true;
+                LOG.error(physics.name(held.entity) + " has a Transform with a position that is not finite: " + position
+                        + "; its capsule stays where it is (logged once)");
+            }
+            return;
+        }
+        if (!position.epsilonEquals(held.position, 1e-5f)) {
+            held.position.set(position);
+            held.groundIndex = -1;
+            scene.capsules.place(held.capsule, position.x, position.y, position.z);
+        }
+    }
+
+    void move(Held held, Vector3 velocity, boolean stick, float gravity, float fallLimit, float delta,
+            CapsuleMove out, PhysicsScene scene) {
+        CapsuleBody c = held.component;
+        SceneCapsules s = scene.capsules;
+        follow(held, scene);
+        if (c.maxSlope != held.slope && c.maxSlope >= 0f && c.maxSlope <= 89f) {
+            held.slope = c.maxSlope;
+            s.maxSlope(held.capsule, c.maxSlope * MathUtils.degreesToRadians);
+        }
+        out.turned = 0f;
+        asked.set(velocity);
+        float carriedX = 0f;
+        float carriedY = 0f;
+        float carriedZ = 0f;
+        if (stick) {
+            s.readGroundVelocity(held.capsule);
+            carriedX = s.groundX * delta;
+            carriedY = s.groundY * delta;
+            carriedZ = s.groundZ * delta;
+            asked.add(s.groundX, s.groundY, s.groundZ);
+            out.turned = turned(held, scene, delta);
+        }
+        float step = c.stepHeight >= 0f ? Math.min(c.stepHeight, held.height / 2f) : 0f;
+        float oldX = held.position.x;
+        float oldY = held.position.y;
+        float oldZ = held.position.z;
+        s.move(held.capsule, velocity.x, velocity.y, velocity.z, stick, step, gravity, delta);
+        if (s.y < fallLimit) {
+            LOG.debug(physics.name(held.entity) + " fell below PhysicsConfig.fallLimit and was stopped");
+            s.place(held.capsule, oldX, oldY, oldZ);
+            s.x = oldX;
+            s.y = oldY;
+            s.z = oldZ;
+        }
+        out.moved.set(s.x - oldX - carriedX, s.y - oldY - carriedY, s.z - oldZ - carriedZ);
+        held.position.set(s.x, s.y, s.z);
+        Transform t = world.get(held.entity, Transform.class);
+        if (t.getParent() == World.NONE) {
+            t.position.set(held.position);
+        } else {
+            world.transforms().setWorldPosition(held.entity, s.x, s.y, s.z);
+            world.transforms().getWorldPosition(held.entity, held.position);
+        }
+        if (stick && s.steep && s.ground >= 0) {
+            edge(held, s);
+        }
+        out.grounded = s.ground >= 0 && !s.steep;
+        out.sliding = s.ground >= 0 && s.steep;
+        out.ground = physics.entityAt(s.ground);
+        held.groundIndex = out.grounded && physics.kinematicAt(s.ground) ? s.ground : -1;
+        held.groundEntity = out.ground;
+        if (s.ground >= 0) {
+            out.groundNormal.set(s.normalX, s.normalY, s.normalZ).nor();
+        } else {
+            out.groundNormal.set(0f, 1f, 0f);
+        }
+        out.groundVelocity.set(s.groundX, s.groundY, s.groundZ);
+        meet(held, out, s);
+        push(held, scene, delta);
+    }
+
+    /**
+     * The round end on the edge of a step touches it like steep ground. If what is behind the edge can be stood on, so
+     * can the edge: it takes that ground's normal.
+     */
+    private void edge(Held held, SceneCapsules s) {
+        for (int i = 0; i < s.contacts; i++) {
+            if (s.contact(i) != s.ground) {
+                continue;
+            }
+            float nx = s.number(i, 0);
+            float nz = s.number(i, 2);
+            float flat = (float) Math.sqrt(nx * nx + nz * nz);
+            if (s.number(i, 1) < 0.01f || flat < 0.01f) {
+                continue;
+            }
+            other.set(s.number(i, 6) - nx / flat * BEHIND, s.number(i, 7) + BEHIND,
+                    s.number(i, 8) - nz / flat * BEHIND);
+            if (physics.raycast(other, DOWN, 3f * BEHIND, held.component.mask, held.entity, under)
+                    && under.normal.y >= MathUtils.cosDeg(held.slope)) {
+                s.steep = false;
+                s.normalX = under.normal.x;
+                s.normalY = under.normal.y;
+                s.normalZ = under.normal.z;
+                return;
+            }
+        }
+    }
+
+    /** Degrees around Y that the kinematic body under it turns in the next step. */
+    private float turned(Held held, PhysicsScene scene, float delta) {
+        if (held.groundIndex < 0 || physics.entityAt(held.groundIndex) != held.groundEntity
+                || !physics.kinematicAt(held.groundIndex)) {
+            return 0f;
+        }
+        scene.readSpin(physics.bodyAt(held.groundIndex));
+        return scene.y * MathUtils.radiansToDegrees * delta;
+    }
+
+    /** Finds the wall, the ceiling and what crushes it among the contacts. */
+    private void meet(Held held, CapsuleMove out, SceneCapsules s) {
+        out.wall = World.NONE;
+        out.wallNormal.setZero();
+        out.ceiling = false;
+        out.crushedBy = World.NONE;
+        float most = Float.MAX_VALUE;
+        for (int i = 0; i < s.contacts; i++) {
+            float distance = s.number(i, 9);
+            int index = s.contact(i);
+            if (distance < -CRUSHED * held.radius && out.crushedBy == World.NONE && physics.kinematicAt(index)) {
+                physics.pointVelocity(index, s.number(i, 6), s.number(i, 7), s.number(i, 8), other);
+                if (other.x * s.number(i, 0) + other.y * s.number(i, 1) + other.z * s.number(i, 2) > LEAST_SPEED) {
+                    out.crushedBy = physics.entityAt(index);
+                }
+            }
+            if (!s.touched(i) && distance > TOUCH) {
+                continue;
+            }
+            float ny = s.number(i, 4);
+            if (ny < -WALL) {
+                out.ceiling |= s.touched(i);
+            } else if (ny < WALL) {
+                float against = asked.x * s.number(i, 3) + asked.z * s.number(i, 5) + distance;
+                if (against < most) {
+                    most = against;
+                    out.wall = physics.entityAt(index);
+                    out.wallNormal.set(s.number(i, 3), ny, s.number(i, 5));
+                }
+            }
+        }
+    }
+
+    /**
+     * Gives the dynamic bodies in its way the speed it wanted to go, as far as its strength allows: at the height of
+     * their centre, so they slide and do not tip over.
+     */
+    private void push(Held held, PhysicsScene scene, float delta) {
+        SceneCapsules s = scene.capsules;
+        float most = held.component.pushMass;
+        if (!(most > 0f)) {
+            return;
+        }
+        for (int i = 0; i < s.contacts; i++) {
+            int index = s.contact(i);
+            PhysicsScene.Body body = physics.bodyAt(index);
+            if (body == null || !(body.mass > 0f) || body.mass > most || !s.touched(i) && s.number(i, 9) > TOUCH
+                    || pushed(s, index, i)) {
+                continue;
+            }
+            float nx = -s.number(i, 0);
+            float nz = -s.number(i, 2);
+            float flat = (float) Math.sqrt(nx * nx + nz * nz);
+            if (flat < WALL) {
+                continue;   // it stands on it, or it is above
+            }
+            nx /= flat;
+            nz /= flat;
+            scene.readVelocity(body);
+            float wanted = asked.x * nx + asked.z * nz;
+            float has = scene.x * nx + scene.z * nz;
+            float more = wanted - has;
+            if (wanted <= LEAST_SPEED || more <= LEAST_SPEED || has < COMES) {
+                continue;
+            }
+            float impulse = Math.min(more * body.mass, most * PUSH * delta);
+            scene.readCentre(body);
+            scene.addImpulse(body, nx * impulse, 0f, nz * impulse, s.number(i, 6), scene.y, s.number(i, 8));
+        }
+    }
+
+    private static boolean pushed(SceneCapsules s, int index, int before) {
+        for (int i = 0; i < before; i++) {
+            if (s.contact(i) == index) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether nothing is where the capsule would stand. */
+    boolean fits(Held held, Vector3 feet) {
+        float gap = Math.min(0.02f, 0.1f * held.radius);
+        position.set(feet.x, feet.y + held.height / 2f, feet.z);
+        physics.overlapCapsule(position, held.radius - gap, held.height - 2f * gap, null, held.component.mask, found);
+        for (int i = 0; i < found.size; i++) {
+            if (found.get(i) != held.entity) {
+                return false;
+            }
+        }
+        return true;
+    }
+}

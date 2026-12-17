@@ -98,6 +98,8 @@ public final class PhysicsScene {
     public final SceneQueries queries;
     /** What holds bodies to each other (F3-063). */
     public final SceneJoints joints;
+    /** Capsules the game moves (F3-064). */
+    public final SceneCapsules capsules;
 
     private final List<IDLBase> owned = new ArrayList<>();
     private final Shapes shapes;
@@ -156,6 +158,7 @@ public final class PhysicsScene {
         hits = new HitListener(maxBodies);
         queries = new SceneQueries(system, bodies, layers, versus, searchBroad);
         joints = new SceneJoints(system, bodies);
+        capsules = new SceneCapsules(system, layers, versus, temp, maxBodies);
     }
 
     private static void coarse(ObjectLayerPairFilterTable pairs, boolean on) {
@@ -238,6 +241,7 @@ public final class PhysicsScene {
         }
         Body result = new Body(new BodyID(number), moves, mass);
         hits.round(result.index, data.kind == ShapeData.Kind.SPHERE);
+        capsules.loose[result.index] = body.motion == 2;
         return result;
     }
 
@@ -268,6 +272,46 @@ public final class PhysicsScene {
     public void removeZone(SceneQueries.Zone zone) {
         zone.shape.Release();
         zone.place.dispose();
+    }
+
+    /**
+     * Makes a capsule with its feet at a place, the slope in radians; null when that is not possible, with the reason
+     * in {@link #error}.
+     */
+    public SceneCapsules.Capsule addCapsule(float radius, float height, float maxSlope, float mass, int layer, int mask,
+            float x, float y, float z) {
+        int objectLayer = layers.of(layer, mask, true);
+        if (objectLayer < 0) {
+            error = TOO_MANY_LAYERS;
+            return null;
+        }
+        float gap = SceneCapsules.gap(radius);
+        ShapeData data = new ShapeData(ShapeData.Kind.CAPSULE);
+        data.a = radius - gap;
+        data.b = height - 2f * gap;
+        data.offsetY = height / 2f - gap;   // the library lifts the shape by the gap itself
+        Shape shape = shapes.shape(data);
+        if (shape == null) {
+            error = shapes.error;
+            return null;
+        }
+        SceneCapsules.Capsule made = capsules.add(shape, objectLayer, radius, maxSlope, mass, x, y, z);
+        shape.Release();
+        if (made == null) {
+            error = "there is no room for another body (PhysicsConfig.maxBodies)";
+            return null;
+        }
+        hits.round(made.inner.index, false);
+        capsules.loose[made.inner.index] = false;
+        return made;
+    }
+
+    /** Removes a capsule; {@code wake}: and wakes what leaned on it. */
+    public void removeCapsule(SceneCapsules.Capsule capsule, boolean wake) {
+        if (wake) {
+            wakeAround(capsule.inner);
+        }
+        capsules.remove(capsule);
     }
 
     /** Removes a body with its joints and wakes the ones that touched it or were held by it. */
@@ -312,6 +356,23 @@ public final class PhysicsScene {
         qy = q.GetY();
         qz = q.GetZ();
         qw = q.GetW();
+    }
+
+    /** Reads the centre of mass into {@link #x}, {@link #y} and {@link #z}. */
+    public void readCentre(Body body) {
+        Vec3 centre = bodies.GetCenterOfMassTransform(body.id).GetTranslation();
+        x = centre.GetX();
+        y = centre.GetY();
+        z = centre.GetZ();
+    }
+
+    /** Reads the velocity in m/s of a place on the body into {@link #x}, {@link #y} and {@link #z}. */
+    public void readVelocityAt(Body body, float atX, float atY, float atZ) {
+        v.Set(atX, atY, atZ);
+        Vec3 there = bodies.GetPointVelocity(body.id, v);
+        x = there.GetX();
+        y = there.GetY();
+        z = there.GetZ();
     }
 
     /** Reads the velocity in m/s into {@link #x}, {@link #y} and {@link #z}. */
@@ -452,6 +513,7 @@ public final class PhysicsScene {
         system.SetContactListener(ContactListener.NULL);
         queries.close();
         joints.close();
+        capsules.close();
         system.dispose();
         shapes.close();
         for (int i = owned.size() - 1; i >= 0; i--) {

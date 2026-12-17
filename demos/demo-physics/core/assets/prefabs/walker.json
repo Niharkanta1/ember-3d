@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.walker" },
+  "CapsuleBody": { "radius": 0.35, "height": 1.7 },
+  "CharacterController": { "speed": 4 },
+  "CharacterControls": { "moveAxis": "move" }
+ }
+}

@@ -48,6 +48,7 @@ abstract class ThrowScene extends Scene {
 
     final StepTimer timer = new StepTimer();
     Physics physics;
+    OrbitCamera orbit;
 
     private final IntArray thrown = new IntArray();
     private final Ray ray = new Ray();
@@ -82,6 +83,11 @@ abstract class ThrowScene extends Scene {
 
     abstract String otherName();
 
+    /** Systems that move bodies before the physics does. */
+    void addSystems(EngineContext context) {
+        // None.
+    }
+
     /** Buttons that only this scene has. */
     void addButtons(Table row) {
         // None.
@@ -96,6 +102,7 @@ abstract class ThrowScene extends Scene {
     protected final void enter(EngineContext context) {
         physics = new Physics(world(), context.assets(), context.events());
         world().addSystem(new StepTimer.Start(world(), timer));
+        addSystems(context);
         world().addSystem(new PhysicsSystem(world(), physics));
         world().addSystem(new StepTimer.Stop(world(), timer));
         addLightAndCamera(context);
@@ -113,7 +120,7 @@ abstract class ThrowScene extends Scene {
         t.position.set(8f, 16f, 10f);
         t.lookAt(0f, 0f, 0f);
         world().add(sun, new DirectionalLight()).intensity = 3f;
-        OrbitCamera orbit = world().add(world().create(), new OrbitCamera());
+        orbit = world().add(world().create(), new OrbitCamera());
         orbit.distance = 18f;
         orbit.pitch = 30f;
         orbit.focus.set(0f, 1f, 0f);
@@ -147,8 +154,9 @@ abstract class ThrowScene extends Scene {
         physics.overlapSphere(HEART, BLAST_RANGE, ALL, found);
         for (int i = 0; i < found.size; i++) {
             int entity = found.get(i);
-            if (world().get(entity, RigidBody.class).type != RigidBody.Type.DYNAMIC) {
-                continue;
+            RigidBody body = world().get(entity, RigidBody.class);
+            if (body == null || body.type != RigidBody.Type.DYNAMIC) {
+                continue;   // a character has no RigidBody
             }
             way.set(world().get(entity, Transform.class).position).sub(HEART);
             float distance = way.len();

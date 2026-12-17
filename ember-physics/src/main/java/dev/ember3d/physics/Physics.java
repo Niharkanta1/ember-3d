@@ -44,6 +44,7 @@ import java.util.Objects;
  *   <li>A <b>trigger</b> ({@link RigidBody#trigger}) is a zone and no body: it reports what is in it.</li>
  *   <li>A {@link Joint} holds a body to another one or to the world, and a {@link PathMover} moves a kinematic one
  *       along its way (F3-063).</li>
+ *   <li>A {@link CapsuleBody} is moved by the game with {@link #moveCapsule}: the body of a character (F3-064).</li>
  * </ul>
  *
  * <p><b>Rays, casts and overlaps</b> (F3-061) find the bodies whose layer is in {@code mask} (bit
@@ -100,6 +101,10 @@ public final class Physics implements Disposable {
         Zones.Zone zone;
         /** The last overlap that found it, so it is listed once. */
         int found;
+        /** A kinematic body that has its velocity for the coming step already: {@link Physics#prepare}. */
+        boolean sent;
+        /** Set for the inner body of a capsule, which is in {@link #byIndex} only. */
+        Capsules.Held capsule;
 
         Entry(int entity) {
             this.entity = entity;
@@ -112,6 +117,7 @@ public final class Physics implements Disposable {
     private final int maxBodies;
     private final int maxMovingBodies;
     private final float fallLimit;
+    private float gravityY;
     /** Null once disposed. */
     private PhysicsScene scene;
     private final IntMap<Entry> byEntity = new IntMap<>();
@@ -125,6 +131,9 @@ public final class Physics implements Disposable {
     private final Zones zones;
     private final Joints joints;
     private final Movers movers;
+    private final Capsules capsules;
+    /** The platforms were moved for the coming step: a capsule asked how fast they will be. */
+    private boolean prepared;
     private final Vector3 path = new Vector3();
     private final Quaternion turn = new Quaternion();
     private int search;
@@ -197,7 +206,9 @@ public final class Physics implements Disposable {
         family = world.family(RigidBody.class, Transform.class);
         joints = new Joints(world, this);
         movers = new Movers(world, this, events);
+        capsules = new Capsules(world, this);
         scene = new PhysicsScene(maxBodies, maxMovingBodies);
+        gravityY = config.gravity.y;
         scene.setGravity(config.gravity.x, config.gravity.y, config.gravity.z);
     }
 
@@ -207,6 +218,7 @@ public final class Physics implements Disposable {
     public void setGravity(float x, float y, float z) {
         numbers("setGravity", x, y, z);
         scene().setGravity(x, y, z);
+        gravityY = y;
         for (int i = 0; i < entries.size; i++) {
             Entry entry = entries.get(i);
             if (entry.type == RigidBody.Type.DYNAMIC && entry.body != null) {
@@ -446,7 +458,7 @@ public final class Physics implements Disposable {
 
     private PhysicsScene.Body body(int entity) {
         Entry entry = entity == World.NONE ? null : byEntity.get(entity);
-        return entry == null ? null : entry.body;
+        return entry != null ? entry.body : entity == World.NONE ? null : capsules.inner(entity);
     }
 
     /**
@@ -457,11 +469,18 @@ public final class Physics implements Disposable {
         if (index < 0 || current(byIndex[index])) {
             return false;
         }
-        detach(byIndex[index]);
+        if (byIndex[index].capsule != null) {
+            capsules.remove(byIndex[index].capsule, scene, true);
+        } else {
+            detach(byIndex[index]);
+        }
         return true;
     }
 
     private boolean current(Entry entry) {
+        if (entry.capsule != null) {
+            return capsules.current(entry.capsule);
+        }
         return world.isAlive(entry.entity) && world.get(entry.entity, RigidBody.class) == entry.component
                 && world.get(entry.entity, Transform.class) != null;
     }
@@ -491,6 +510,117 @@ public final class Physics implements Disposable {
             entry.found = search;
         }
         return out.size;
+    }
+
+    // ---- capsules -----------------------------------------------------------------------------------------------
+
+    /**
+     * Moves a {@link CapsuleBody} by its velocity for {@code delta} seconds, along everything in its way, and writes
+     * what it met into {@code out} and its place into the {@code Transform}. Call it once each fixed step, before the
+     * {@link PhysicsSystem}; gravity is part of the velocity.
+     *
+     * @param velocity metres per second
+     * @param stick    true on the ground: the velocity is then relative to what it stands on, which carries it, and it
+     *                 keeps to the ground down slopes and steps. False in the air and to leave the ground
+     * @throws IllegalArgumentException if the entity has no capsule, with the reason, or a number is not finite
+     */
+    public void moveCapsule(int entity, Vector3 velocity, boolean stick, float delta, CapsuleMove out) {
+        Objects.requireNonNull(out, "out");
+        numbers("moveCapsule", velocity.x, velocity.y, velocity.z);
+        size("moveCapsule", "delta", delta);
+        scene();
+        prepare(delta);
+        capsules.move(capsule(entity, "moveCapsule"), velocity, stick, gravityY, fallLimit, delta, out, scene);
+        zones.lookAgain();
+    }
+
+    /** Whether the entity has a capsule, or gets one for its {@link CapsuleBody} now. */
+    public boolean hasCapsule(int entity) {
+        Capsules.Held held = capsules.find(entity, scene());
+        return held != null && held.capsule != null;
+    }
+
+    /** Whether a {@link CapsuleBody} has room with its feet at a place; bodies in its {@code mask} count. */
+    public boolean capsuleFits(int entity, Vector3 feet) {
+        numbers("capsuleFits", feet.x, feet.y, feet.z);
+        scene();
+        return capsules.fits(capsule(entity, "capsuleFits"), feet);
+    }
+
+    /** Whether a {@link PhysicsSystem} was made for it: systems that move things must be added before that one. */
+    public boolean hasSystem() {
+        return hasSystem;
+    }
+
+    private Capsules.Held capsule(int entity, String call) {
+        Capsules.Held held = capsules.find(entity, scene);
+        if (held == null || held.capsule == null) {
+            throw new IllegalArgumentException(call + "(): " + name(entity) + " has no capsule: "
+                    + (held != null ? held.rejected : !world.isAlive(entity) ? "the entity does not exist (any more)"
+                    : "it needs a CapsuleBody and a Transform"));
+        }
+        return held;
+    }
+
+    /**
+     * Moves the platforms for the coming step and gives kinematic bodies their velocity, so a capsule goes with the
+     * one it stands on and not a step behind it.
+     */
+    private void prepare(float delta) {
+        if (prepared) {
+            return;
+        }
+        sync();
+        movers.move(delta);
+        prepared = true;
+        for (int i = 0; i < entries.size; i++) {
+            Entry entry = entries.get(i);
+            if (entry.type == RigidBody.Type.KINEMATIC && entry.body != null) {
+                move(entry, delta);
+            }
+        }
+    }
+
+    void capsuleAdded(Capsules.Held held) {
+        PhysicsScene.Body body = held.capsule.inner;
+        Entry entry = new Entry(held.entity);
+        entry.type = RigidBody.Type.KINEMATIC;
+        entry.body = body;
+        entry.capsule = held;
+        byIndex[body.index] = entry;
+        entityByIndex[body.index] = held.entity;
+        zones.lookAgain();
+    }
+
+    void capsuleRemoved(Capsules.Held held) {
+        byIndex[held.capsule.inner.index] = null;
+        zones.lookAgain();
+    }
+
+    /** Why another capsule cannot be made, or null. */
+    String noRoom() {
+        return bodies + capsules.count() >= maxBodies
+                ? "there are already " + maxBodies + " bodies; raise PhysicsConfig.maxBodies" : null;
+    }
+
+    /** The entity of the body with this index, or {@code World.NONE}. */
+    int entityAt(int index) {
+        return index < 0 || byIndex[index] == null ? World.NONE : entityByIndex[index];
+    }
+
+    /** The body with this index; null for a capsule. */
+    PhysicsScene.Body bodyAt(int index) {
+        Entry entry = index < 0 ? null : byIndex[index];
+        return entry == null || entry.capsule != null ? null : entry.body;
+    }
+
+    boolean kinematicAt(int index) {
+        return bodyAt(index) != null && byIndex[index].type == RigidBody.Type.KINEMATIC;
+    }
+
+    void pointVelocity(int index, float x, float y, float z, Vector3 out) {
+        scene.readVelocityAt(bodyAt(index), x, y, z);
+        out.set(scene.x, scene.y, scene.z);
     }
 
     // ---- asking -------------------------------------------------------------------------------------------------
@@ -532,7 +662,8 @@ public final class Physics implements Disposable {
      * after moving or scaling a static body. A dynamic body keeps its velocity and spin.
      *
      * <p>The entity's {@link Joint} and {@link PathMover} are made anew from their components too. They keep the start
-     * they count from, as do joints that hold the body to others. Does nothing for an entity without any of them.
+     * they count from, as do joints that hold the body to others. A {@link CapsuleBody} is made anew where it is. Does
+     * nothing for an entity without any of them.
      */
     public void refresh(int entity) {
         scene();
@@ -540,6 +671,7 @@ public final class Physics implements Disposable {
         joints.refresh(entity, scene);
         joints.sync(scene);
         movers.refresh(entity);
+        capsules.refresh(entity, scene);
     }
 
     private void refreshBody(int entity) {
@@ -591,7 +723,7 @@ public final class Physics implements Disposable {
         return bodies;
     }
 
-    /** Dynamic and kinematic bodies that are awake. */
+    /** Dynamic and kinematic bodies that are awake; every {@link CapsuleBody} counts too, as it never sleeps. */
     public int awakeCount() {
         return scene().awakeCount();
     }
@@ -609,7 +741,11 @@ public final class Physics implements Disposable {
         if (!(delta > 0f)) {
             return;
         }
-        movers.move(delta);   // before the bodies follow their transforms
+        if (!prepared) {
+            movers.move(delta);   // before the bodies follow their transforms
+        }
+        prepared = false;
+        capsules.follow(scene);
         if (many || unsorted >= MANY) {
             sort();
         }
@@ -721,6 +857,7 @@ public final class Physics implements Disposable {
                 entry.body = null;
             }
         }
+        capsules.close(scene);
         zones.close(scene);
         entries.clear();
         byEntity.clear();
@@ -770,6 +907,7 @@ public final class Physics implements Disposable {
         }
         joints.sync(scene);
         movers.sync();
+        capsules.sync(scene);
         return added >= MANY;
     }
 
@@ -815,10 +953,11 @@ public final class Physics implements Disposable {
             scene.moveTo(entry.body, position.x, position.y, position.z, rotation.x, rotation.y, rotation.z, rotation.w,
                     delta);
             entry.moving = true;
-        } else if (entry.moving) {
+        } else if (entry.moving && !entry.sent) {
             scene.still(entry.body);
             entry.moving = false;
         }
+        entry.sent = prepared;
         remember(entry);
     }
 
@@ -908,7 +1047,7 @@ public final class Physics implements Disposable {
         if (!(c.mass > 0f || c.density > 0f) || !Float.isFinite(c.density) || !Float.isFinite(c.mass)) {
             return "RigidBody.density is " + c.density + " and mass " + c.mass + "; one of them must be above 0";
         }
-        if (bodies >= maxBodies) {
+        if (bodies + capsules.count() >= maxBodies) {
             return "there are already " + maxBodies + " bodies; raise PhysicsConfig.maxBodies";
         }
         if (c.type != RigidBody.Type.STATIC && moving >= maxMovingBodies) {
