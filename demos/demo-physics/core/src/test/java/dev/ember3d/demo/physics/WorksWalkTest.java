@@ -1,6 +1,7 @@
 package dev.ember3d.demo.physics;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
@@ -22,6 +23,8 @@ import dev.ember3d.kit.character.CharacterController;
 import dev.ember3d.kit.character.CharacterControllerSystem;
 import dev.ember3d.kit.character.Crushed;
 import dev.ember3d.kit.character.Landed;
+import dev.ember3d.kit.character.LedgeGrab;
+import dev.ember3d.kit.common.Intent;
 import dev.ember3d.kit.physics.PhysicsCharacters;
 import dev.ember3d.physics.PathMover;
 import dev.ember3d.physics.Physics;
@@ -142,6 +145,48 @@ class WorksWalkTest {
         walk(6.5f, 2.6f);
         assertThat(at(hero).y).isLessThan(0.6f);
         assertThat(sent).as("without a fall").isEmpty();
+    }
+
+    @Test
+    void upTheShaftOrTheBoardsOntoTheTower() {
+        Intent intent = world.add(hero, new Intent());
+        world.get(hero, Transform.class).teleport(-7.5f, 1f, -7f);
+        intent.moveX = 1f;
+        for (int i = 0; i < 900 && !(walker.grounded && at(hero).y > 4.9f); i++) {
+            LedgeGrab ledge = world.get(hero, LedgeGrab.class);
+            boolean wall = !walker.grounded && walker.wall != World.NONE && walker.velocity.y < 1f;
+            if (wall && at(hero).y < 3f) {
+                intent.moveX = walker.wallNormal.x;
+            }
+            if (walker.grounded || wall || ledge.hanging) {
+                intent.jump = true;
+                intent.jumpHeld = true;
+            }
+            step();
+        }
+        assertThat(world.name(walker.ground)).as("at " + at(hero)).isEqualTo("shaft-tower");
+        assertThat(at(hero).y).isCloseTo(5f, within(0.03f));
+
+        world.get(hero, Transform.class).teleport(-4.1f, 1f, -7f);
+        intent.moveX = 0f;
+        for (int i = 0; i < 60; i++) {
+            step();
+        }
+        for (int board = 1; board <= 2; board++) {
+            intent.jump = true;
+            for (int i = 0; i < 90; i++) {
+                step();
+            }
+            if (board == 1) {
+                assertThat(world.name(walker.ground)).isEqualTo("board-1");
+            }
+        }
+        assertThat(world.name(walker.ground)).isEqualTo("board-2");
+        intent.drop = true;
+        for (int i = 0; i < 60; i++) {
+            step();
+        }
+        assertThat(world.name(walker.ground)).isEqualTo("board-1");
     }
 
     @Test

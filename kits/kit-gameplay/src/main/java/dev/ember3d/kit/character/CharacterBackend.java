@@ -22,6 +22,43 @@ public interface CharacterBackend {
      */
     boolean move(int entity, Vector3 velocity, boolean stick, float delta, CharacterMove out);
 
+    /**
+     * The same, going through one body: a ledge the character holds on to, which is moved only after it and would be in
+     * the way (F3-065).
+     */
+    default boolean move(int entity, Vector3 velocity, boolean stick, float delta, int through, CharacterMove out) {
+        return move(entity, velocity, stick, delta, out);
+    }
+
+    /** The character's radius in metres. */
+    float radius(int entity);
+
+    /** The character's height in metres. */
+    float height(int entity);
+
+    /** Degrees; it can stand on ground up to this steep. */
+    float maxSlope(int entity);
+
+    /** Lets it fall through the one-way body it stands on (F3-065); false if it stands on none. */
+    default boolean dropThrough(int entity) {
+        return false;
+    }
+
+    /**
+     * Where a point in the world is on a body that a {@link #cast} met, for {@link #follow}.
+     *
+     * @return false if the entity has no body to hold on to
+     */
+    boolean hold(int body, Vector3 point, Vector3 local);
+
+    /**
+     * Where that point of the body will be in the world after the step of {@code delta} seconds that begins now, also
+     * when the body moves and turns.
+     *
+     * @return false if the body is gone
+     */
+    boolean follow(int body, Vector3 local, float delta, Vector3 out);
+
     /** Whether the character has room with its feet at a place. */
     boolean fits(int entity, Vector3 feet);
 

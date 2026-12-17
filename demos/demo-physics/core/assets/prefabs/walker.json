@@ -5,6 +5,9 @@
   "Model": { "asset": "model.walker" },
   "CapsuleBody": { "radius": 0.35, "height": 1.7 },
   "CharacterController": { "speed": 4 },
-  "CharacterControls": { "moveAxis": "move" }
+  "CharacterControls": { "moveAxis": "move" },
+  "Jump": { "height": 1.8, "airJumps": 1 },
+  "WallMoves": {},
+  "LedgeGrab": {}
  }
 }

@@ -6,6 +6,7 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.app.EngineConfig;
 import dev.ember3d.data.ComponentRegistry;
+import dev.ember3d.input.InputBindings;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -32,5 +33,12 @@ class PhysicsDemoTest {
         for (JsonValue a = manifest.get("assets").child; a != null; a = a.next) {
             assertThat(Path.of("assets", a.getString("path"))).exists();
         }
+    }
+
+    @Test
+    void theControlsAreValidAndHaveTheActionsOfTheWalker() throws IOException {
+        InputBindings bindings = InputBindings.parse(new JsonReader().parse(Files.readString(
+                Path.of("assets/input.json"), StandardCharsets.UTF_8)), "input.json");
+        assertThat(bindings.actions()).contains("jump", "drop", "lift");
     }
 }

@@ -254,7 +254,7 @@ public final class DefaultInput implements Input {
     @Override
     public List<String> actionInputs(String action) {
         if (!bindings.actions().contains(action)) {
-            throw new IllegalArgumentException("Unknown action \"" + action + "\"");
+            throw new IllegalArgumentException("Unknown action \"" + action + "\"; defined: " + bindings.actions());
         }
         return bindings.actionInputs(action);
     }

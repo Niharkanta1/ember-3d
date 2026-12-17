@@ -2,9 +2,12 @@
   "contexts": {
     "gameplay": {
       "actions": {
-        "throw": ["TAP"], "reset": ["R"], "blast": ["B"], "change": ["L"], "lift": ["E"] },
+        "throw": ["TAP"], "reset": ["R"], "blast": ["B"], "change": ["L"], "lift": ["E"],
+        "jump": ["SPACE", "PAD_A"], "drop": ["C", "PAD_B"] },
       "axes": {
         "move": { "left": ["A", "PAD_LSTICK_LEFT"], "right": ["D", "PAD_LSTICK_RIGHT"],
                   "up": ["W", "PAD_LSTICK_UP"], "down": ["S", "PAD_LSTICK_DOWN"] } } } },
   "touchControls": {
-    "joystick": { "axis": "move", "x": 110, "y": 190, "radius": 64 } } }
+    "joystick": { "axis": "move", "x": 110, "y": 190, "radius": 64 },
+    "buttons": [ { "action": "jump", "label": "Jump", "x": 72, "y": 210, "radius": 36 },
+                 { "action": "drop", "label": "Drop", "x": 150, "y": 160, "radius": 28 } ] } }

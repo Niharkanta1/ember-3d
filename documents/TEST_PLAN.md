@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-17)
+- 1506 JVM tests, 1501 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-750): `kit-gameplay` 209
+  (`JumpTest`, `WallMovesTest`, `JumpReachTest`, `CharacterControlsTest`), `kits/kit-physics` 68 (`LedgeTest`,
+  `OneWayTest`, `AbilitiesTogetherTest`), `demos/demo-physics` 14; the others as below. Manual: "Works" on the phone in
+  release, `F3-065-works.png`.
 - 1446 JVM tests, 1441 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-740): `ember-physics` 129
   (`CapsuleTest`), `kit-gameplay` 170 (`ControllerTest`, with a flat backend and no physics), `kits/kit-physics` 41 (new:
   `SlopeAndStepTest`, `PlatformRideTest`, `PushTest`, `WallTest`, `CharacterEventTest`, with the real desktop natives),

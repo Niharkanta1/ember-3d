@@ -98,6 +98,12 @@ public final class RigidBody {
      */
     public boolean trigger;
     /**
+     * A {@link CapsuleBody} passes it from below and stands on it from above, and can drop through it
+     * ({@link Physics#dropThrough}): a board to jump up through (F3-065). Its highest point counts as its top, so it
+     * should be flat. Everything else meets it as any body, from below too. Not for {@code DYNAMIC} bodies.
+     */
+    public boolean oneWay;
+    /**
      * Above 0, {@link BodiesHit} is sent when this body strikes another one, or is struck, at this speed or faster, in
      * metres per second along the direction of the blow: sliding is no hit. As soon as one body uses it, every contact
      * in the scene costs a little.

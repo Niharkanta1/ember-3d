@@ -1,6 +1,6 @@
 # F3-065 — Platformer abilities
 
-- Status: Ready (2026-12-17), approved by the developer with its proposals; not started
+- Status: Implemented 2026-12-17; the feel (criterion 11) is open for the developer's judgement
 - Phase: 5
 - Module / package: `kit-gameplay` (`kit.character`), `kit-physics`, `ember-physics` (one-way bodies)
 - Depends on: F3-064; Ember2D's F-015 as the model for the feel
@@ -201,3 +201,31 @@ Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
 **Tests:** the flat backend is `ControllerTest.Flat` in `kit-gameplay`; move it to a class of its own for the new
 tests. With real physics: `Ground` and `CharacterMoves` in `kit-physics`. `CharacterAllocationTest` gets the abilities.
 The demo's map is `works.map.json`; `WorksWalkTest` walks it and must still pass.
+
+## Implementation notes (2026-12-17)
+Criteria 1 to 10 and 12 are met by tests: jumps, walls and `JumpReach` on the flat backend; ledges, one-way bodies and
+everything together with the real physics. Criterion 11: "Works" has a shaft, its edge and two boards; on the phone in
+release the touch button "Jump" was tried, not the gamepad, and how it feels is for the developer to judge.
+Screenshot: `F3-065-works.png`.
+
+**Measured** ("Measure" in "Works", release build on the phone: 20 characters with all abilities that run and jump among
+200 bodies, walls and boards, 38 % of the time in the air): 0.74, 0.65 and 0.63 ms a step, budget 1.5 ms. A character
+in the air costs less than one that walks. A step allocates nothing.
+
+**How it differs from the sketch**
+- `CharacterBackend` got `radius`, `height`, `maxSlope`, `dropThrough`, `hold` and `follow`, and a `move` that goes
+  through one body. `hold` and `follow` keep a place in the space of a body: adding only the body's velocity each step
+  drifts on ledges that turn. The ledge itself is left out of the move, as it is moved after the characters.
+- **Walls:** the speed away from the wall is kept while the steering is locked; without it one wall alone could be
+  climbed. A wall still counts for 0.1 s after it was touched. The same wall gives air jumps back once only.
+- **Ledges:** forward climbs only after the stick was let go once since the edge was caught, otherwise running at a
+  ledge would always climb; jump climbs at once. Pulling back and jumping together jumps off (`LEDGE`). Where the wall
+  under the edge leans forward, the character hangs a little farther out.
+- **Running up a steep hill** (8 m/s at 44 degrees) the ground rises as fast as a jump; touching it while the jump still
+  rises is no landing.
+- An unknown action in `input.json` is now reported with the ones there are (`Input.actionInputs`).
+
+**Known limits**
+- One-way bodies are meant to be flat boxes; what counts is the highest point. They cannot be stepped onto from the side.
+- `JumpReach` covers one jump from the ground, not air jumps.
+- No clips for hanging and climbing yet (risk 2, F3-070).

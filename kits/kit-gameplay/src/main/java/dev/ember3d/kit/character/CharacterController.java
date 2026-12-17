@@ -13,7 +13,7 @@ import dev.ember3d.ecs.World;
  * <p>From data: {@code "CharacterController": { "speed": 5 }}. Input ({@link CharacterControls}), AI (through
  * {@code Intent}) or the game write where it wants to go; {@link CharacterControllerSystem} writes the state. A game's
  * own ability is a system before that one which reads the state and writes {@link #velocity}, or calls
- * {@link #takeMotion}. Metres, seconds, degrees; the entity's position is at the feet, +Z is its front.
+ * {@link #takeMotion}; {@link Jump}, {@link WallMoves} and {@link LedgeGrab} are there already (F3-065). Metres, seconds, degrees; the entity's position is at the feet, +Z is its front.
  */
 @PublicApi
 public final class CharacterController {
@@ -72,6 +72,32 @@ public final class CharacterController {
     boolean started;
     boolean crushed;
     boolean refused;
+
+    // ---- for the abilities (F3-065) ----
+    /** Asked for since the last step, by {@link CharacterControlsSystem}, when there is no {@code Intent}. */
+    boolean jumpAsked;
+    boolean jumpHeld;
+    boolean dropAsked;
+    /** The stick in a side view, up or down. */
+    float stickY;
+    /** Seconds since jump was last asked for and not used. */
+    float sincePress = Float.MAX_VALUE;
+    /** It walked off the ground, or let go of a ledge, and has not jumped since. */
+    boolean coyote;
+    boolean leftLedge;
+    /** {@link #moveX} and {@link #moveZ} as the step uses them. */
+    float wantX;
+    float wantZ;
+    /** Gravity on the way down, and the fastest fall, in this step. */
+    float fallGravity = 1f;
+    float slowest = Float.MAX_VALUE;
+    /** Held by a ledge in this step: the way to go in the world instead of walking. */
+    boolean held;
+    final Vector3 heldMotion = new Vector3();
+    float heldYaw;
+    int heldBy = World.NONE;
+    /** It stands on top of a ledge after this step. */
+    boolean climbed;
 
     /**
      * Moves the character by this many metres in the world in the next step, on top of walking; walls and ground still

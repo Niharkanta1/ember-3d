@@ -65,6 +65,11 @@ public final class PhysicsScene {
             this.index = id.GetIndex();
             this.mass = mass;
         }
+
+        /** Not static: it has a velocity. */
+        public boolean movesByItself() {
+            return moves;
+        }
     }
 
     /** Contacts reserved for each allowed moving body; 1000 boxes pressed into each other needed less (F3-060). */
@@ -356,6 +361,19 @@ public final class PhysicsScene {
         qy = q.GetY();
         qz = q.GetZ();
         qw = q.GetW();
+    }
+
+    /** Reads the box around the body in the world: {@link #x} to {@link #z} its least corner, qx to qz its greatest. */
+    public void readBounds(Body body) {
+        AABox box = bodies.GetTransformedShape(body.id).GetWorldSpaceBounds();
+        Vec3 least = box.get_mMin();
+        x = least.GetX();
+        y = least.GetY();
+        z = least.GetZ();
+        Vec3 most = box.get_mMax();
+        qx = most.GetX();
+        qy = most.GetY();
+        qz = most.GetZ();
     }
 
     /** Reads the centre of mass into {@link #x}, {@link #y} and {@link #z}. */

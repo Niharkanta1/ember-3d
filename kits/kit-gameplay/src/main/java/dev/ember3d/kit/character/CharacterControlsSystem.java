@@ -2,23 +2,33 @@ package dev.ember3d.kit.character;
 
 import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.math.Vector2;
+import dev.ember3d.core.Log;
 import dev.ember3d.core.Phase;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.EntitySystem;
 import dev.ember3d.ecs.World;
 import dev.ember3d.input.Input;
 import dev.ember3d.kit.common.Intent;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
  * Turns {@link CharacterControls} into where their {@link CharacterController}s want to go (F3-064), in the
  * {@code INPUT} phase so that the fixed steps of the frame use it. With an {@code Intent} (kit.common) on the entity it
- * writes that, else the controller.
+ * writes that, else the controller. It also reads the actions for {@link Jump} and for dropping (F3-065); a press is
+ * kept until a fixed step has used it.
  */
 @PublicApi
 public final class CharacterControlsSystem extends EntitySystem {
 
+    private static final Log LOG = Log.get("kit.character");
+    /** The stick is held down from here. */
+    private static final float DOWN = -0.5f;
+
     private final Input input;
+    /** Whether {@code input.json} has an action. */
+    private final Map<String, Boolean> known = new HashMap<>();
     private final Camera camera;
     private final Vector2 axis = new Vector2();
 
@@ -58,14 +68,55 @@ public final class CharacterControlsSystem extends EntitySystem {
                 }
             }
         }
+        CharacterController controller = world().get(entity, CharacterController.class);
+        Jump jump = world().get(entity, Jump.class);
+        boolean can = jump != null || world().has(entity, WallMoves.class) || world().has(entity, LedgeGrab.class);
+        String action = jump != null ? jump.action : "jump";
+        boolean reads = can && !c.locked && has(entity, action, true);
+        boolean pressed = reads && input.justPressed(action);
+        boolean held = reads && input.pressed(action);
+        boolean drops = !c.locked && has(entity, c.dropAction, false) && input.justPressed(c.dropAction);
+        controller.stickY = c.locked || c.sideAxis.isZero() ? 0f : axis.y;
+        if (pressed && controller.stickY < DOWN && controller.grounded) {
+            pressed = false;
+            drops = true;
+        }
         Intent intent = world().get(entity, Intent.class);
         if (intent != null) {
             intent.moveX = x;
             intent.moveZ = z;
+            intent.jump |= pressed;
+            intent.jumpHeld = held;
+            intent.drop |= drops;
             return;
         }
-        CharacterController controller = world().get(entity, CharacterController.class);
         controller.moveX = x;
         controller.moveZ = z;
+        controller.jumpAsked |= pressed;
+        controller.jumpHeld = held;
+        controller.dropAsked |= drops;
+    }
+
+    /** Whether the bindings have the action; one that is needed and missing is logged once. */
+    private boolean has(int entity, String action, boolean needed) {
+        if (action == null || action.isEmpty()) {
+            return false;
+        }
+        Boolean is = known.get(action);
+        if (is == null) {
+            try {
+                input.actionInputs(action);
+                is = true;
+            } catch (IllegalArgumentException e) {
+                is = false;
+                if (needed) {
+                    String name = world().name(entity);
+                    LOG.error("entity " + entity + (name == null ? "" : " (" + name + ")") + " cannot jump: "
+                            + e.getMessage());
+                }
+            }
+            known.put(action, is);
+        }
+        return is;
     }
 }

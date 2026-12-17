@@ -12,7 +12,11 @@ import dev.ember3d.kit.character.CharacterController;
 import dev.ember3d.kit.character.CharacterControllerSystem;
 import dev.ember3d.kit.character.CharacterControlsSystem;
 import dev.ember3d.kit.character.Crushed;
+import dev.ember3d.kit.character.Jumped;
 import dev.ember3d.kit.character.Landed;
+import dev.ember3d.kit.character.LedgeGrab;
+import dev.ember3d.kit.character.WallMoves;
+import dev.ember3d.kit.common.Intent;
 import dev.ember3d.kit.physics.PhysicsCharacters;
 import dev.ember3d.physics.Joint;
 import dev.ember3d.physics.PathMover;
@@ -23,10 +27,11 @@ import dev.ember3d.scene3d.LevelLoader;
 import java.util.Locale;
 
 /**
- * A character to walk with (WASD or the stick, F3-064) among doors that close, a hanging bridge, a lamp on a rope, a
- * plate on a spring, a lift on call, a ferry and a wheel (F3-063). All of it is in the map {@code map.works}; the code
- * has the character's systems, the button that calls the lift (E), the camera's target and the caption. Open the map in
- * the editor (F2) to change it, and play it there (F5).
+ * A character to walk with (WASD or the stick, F3-064), that jumps, climbs a shaft between two walls, hangs on its edge
+ * and goes through boards (F3-065), among doors that close, a hanging bridge, a lamp on a rope, a plate on a spring, a
+ * lift on call, a ferry and a wheel (F3-063). All of it is in the map {@code map.works}; the code has the character's
+ * systems, the button that calls the lift (E), the camera's target and the caption. Open the map in the editor (F2) to
+ * change it, and play it there (F5).
  */
 final class WorksScene extends YardScene {
 
@@ -44,6 +49,7 @@ final class WorksScene extends YardScene {
     private int walker = World.NONE;
     private final Vector3 start = new Vector3();
     private float landed;
+    private String jumped = "";
     private int crushed;
 
     WorksScene(String map) {
@@ -59,6 +65,7 @@ final class WorksScene extends YardScene {
         });
         context.events().on(Landed.class, l -> landed = l.speed());
         context.events().on(Crushed.class, c -> crushed++);
+        context.events().on(Jumped.class, j -> jumped = ", last jump " + j.kind());
         orbit.focusOffset.set(0f, 1f, 0f);
     }
 
@@ -115,9 +122,17 @@ final class WorksScene extends YardScene {
             return "";
         }
         String on = c.ground == World.NONE ? null : world().name(c.ground);
-        return String.format(Locale.ROOT, "\nWASD or stick: walk   |   %s, %.1f m/s   |   last landing %.1f m/s%s",
-                c.grounded ? "on " + (on == null ? "the ground" : on) : "in the air",
-                Math.hypot(c.velocity.x, c.velocity.z), landed, crushed == 0 ? "" : "   |   crushed " + crushed);
+        return String.format(Locale.ROOT,
+                "\nSPACE: jump, C: drop   |   %s, %.1f m/s\nlast landing %.1f m/s%s%s",
+                c.grounded ? "on " + (on == null ? "the ground" : on) : inTheAir(),
+                Math.hypot(c.velocity.x, c.velocity.z), landed, jumped, crushed == 0 ? "" : "   |   crushed " + crushed);
+    }
+
+    private String inTheAir() {
+        LedgeGrab ledge = world().get(walker, LedgeGrab.class);
+        WallMoves walls = world().get(walker, WallMoves.class);
+        return ledge != null && ledge.hanging ? "hanging" : ledge != null && ledge.climbing ? "climbing"
+                : walls != null && walls.sliding ? "sliding down a wall" : "in the air";
     }
 
     @Override
@@ -144,7 +159,7 @@ final class WorksScene extends YardScene {
                 doors[1] - doors[2], MANY, moved, plain, walkers());
     }
 
-    /** The time of characters that walk about among crates, barrels and balls on the yard's ground. */
+    /** The time of characters that run and jump about among crates, barrels, balls, walls and boards in the yard. */
     private String walkers() {
         World lab = new World(false);
         Physics physics = new Physics(lab, context().assets(), context().events());
@@ -152,13 +167,23 @@ final class WorksScene extends YardScene {
         for (int i = 0; i < PROPS; i++) {
             context().prefabs().spawn(lab, PREFABS[i % PREFABS.length], i % 20 - 10f, 2f, i / 20 * 1.5f - 7f);
         }
-        CharacterController[] all = new CharacterController[WALKERS];
+        for (int i = 0; i < 8; i++) {
+            box(lab, RigidBody.Type.STATIC, i % 4 * 5f - 8f, 1f, i / 4 * 6f - 3f);
+            int board = box(lab, RigidBody.Type.STATIC, i % 4 * 5f - 6f, 0.05f, i / 4 * 6f - 3f);
+            lab.get(board, RigidBody.class).oneWay = true;
+        }
+        Intent[] all = new Intent[WALKERS];
+        CharacterController[] controllers = new CharacterController[WALKERS];
+        Transform[] places = new Transform[WALKERS];
         for (int i = 0; i < WALKERS; i++) {
             int entity = context().prefabs().spawn(lab, "prefab.walker", i % 5 * 4f - 8.5f, 3f, i / 5 * 4f - 6.5f);
-            all[i] = lab.get(entity, CharacterController.class);
+            all[i] = lab.add(entity, new Intent());
+            controllers[i] = lab.get(entity, CharacterController.class);
+            places[i] = lab.get(entity, Transform.class);
         }
         StepTimer characters = new StepTimer();
         long[] bodies = new long[480];
+        int inAir = 0;
         lab.addSystem(new StepTimer.Start(lab, characters));
         lab.addSystem(new CharacterControllerSystem(lab, context().events(), new PhysicsCharacters(physics)));
         lab.addSystem(new StepTimer.Stop(lab, characters));
@@ -167,6 +192,8 @@ final class WorksScene extends YardScene {
                 float way = i * 70f + step / 90 * 130f;
                 all[i].moveX = MathUtils.sinDeg(way);
                 all[i].moveZ = MathUtils.cosDeg(way);
+                all[i].jump |= (step + i * 7) % 150 == 0;
+                all[i].jumpHeld = true;
             }
             if (step == 120) {   // the props have come down
                 characters.finish();
@@ -175,11 +202,19 @@ final class WorksScene extends YardScene {
             long start = System.nanoTime();
             physics.step(STEP);
             bodies[step] = System.nanoTime() - start;
+            for (CharacterController c : controllers) {
+                inAir += step >= 120 && !c.grounded ? 1 : 0;
+            }
         }
         characters.finish();
+        int there = 0;
+        for (Transform place : places) {
+            there += place.position.y > LOST ? 1 : 0;
+        }
         physics.dispose();
-        return String.format(Locale.ROOT, "%d characters among %d bodies %.2f ms a step, the bodies %.2f", WALKERS,
-                PROPS, characters.average(), percentile(bodies, 120, bodies.length, 50));
+        return String.format(Locale.ROOT, "%d characters (%d %% in the air) among %d bodies %.2f ms, the bodies %.2f",
+                there, inAir * 100 / (WALKERS * (bodies.length - 120)), PROPS, characters.average(),
+                percentile(bodies, 120, bodies.length, 50));
     }
 
     private static int box(World lab, RigidBody.Type type, float x, float y, float z) {

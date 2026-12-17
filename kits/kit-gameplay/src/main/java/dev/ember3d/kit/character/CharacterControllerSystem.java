@@ -22,7 +22,8 @@ import java.util.Objects;
  * }</pre>
  *
  * <p>An {@code Intent} (kit.common) on the entity steers it, so AI works with it as with {@link CharacterMotor}. Sends
- * {@link Landed} and {@link Crushed}.
+ * {@link Landed} and {@link Crushed}. It also runs {@link Jump}, {@link WallMoves} and {@link LedgeGrab} (F3-065),
+ * which send {@link Jumped} and {@link LedgeGrabbed}.
  */
 @PublicApi
 public final class CharacterControllerSystem extends EntitySystem {
@@ -38,11 +39,18 @@ public final class CharacterControllerSystem extends EntitySystem {
     private final CharacterMove out = new CharacterMove();
     private final Vector3 ask = new Vector3();
     private final Vector3 forward = new Vector3();
+    private final Abilities abilities;
 
     public CharacterControllerSystem(World world, EventBus events, CharacterBackend backend) {
         super(Phase.FIXED, world.family(Transform.class, CharacterController.class));
         this.events = Objects.requireNonNull(events, "events");
         this.backend = Objects.requireNonNull(backend, "backend");
+        abilities = new Abilities(world, events, backend);
+    }
+
+    @Override
+    protected void begin() {
+        abilities.check();
     }
 
     @Override
@@ -65,13 +73,20 @@ public final class CharacterControllerSystem extends EntitySystem {
             c.faceX = intent.faceX;
             c.faceZ = intent.faceZ;
         }
-        boolean takes = c.takes;
+        abilities.step(entity, c, intent, delta);
+        boolean takes = c.takes || c.held;
         // At its first step it looks for the ground under it, so it does not land where it was placed.
         boolean stick = (c.grounded || !c.started) && !(c.velocity.y > LEAVES && !takes);
         if (c.grounded && !stick) {
             leave(c);
         }
-        if (takes) {
+        if (c.held) {
+            float change = wrap(c.heldYaw - c.yaw);
+            float most = c.turnSpeed * delta;
+            c.yaw = wrap(c.yaw + (c.turnSpeed > 0f ? MathUtils.clamp(change, -most, most) : change));
+            ask.set(c.heldMotion).scl(1f / delta);
+            stick = false;
+        } else if (takes) {
             c.yaw = wrap(c.yaw + c.takenTurn);
             float sin = MathUtils.sinDeg(c.yaw);
             float cos = MathUtils.cosDeg(c.yaw);
@@ -96,14 +111,22 @@ public final class CharacterControllerSystem extends EntitySystem {
         c.taken.setZero();
         c.takenTurn = 0f;
         c.takes = false;
+        int through = c.held ? c.heldBy : World.NONE;
+        c.held = false;
 
-        if (!backend.move(entity, ask, stick, delta, out)) {
+        if (!backend.move(entity, ask, stick, delta, through, out)) {
             c.refused = !c.started;
             return;
         }
         arrive(entity, c, stick, takes, delta);
         if (!takes) {
             turn(c, delta);
+        }
+        if (c.climbed) {
+            c.climbed = false;
+            c.velocity.setZero();
+            c.grounded = true;
+            c.ground = through;
         }
         c.yaw = wrap(c.yaw + out.turned);
         t.setRotation(c.yaw, 0f, 0f);
@@ -128,12 +151,9 @@ public final class CharacterControllerSystem extends EntitySystem {
 
     /** Changes the velocity towards what it wants, and lets it fall. */
     private static void steer(CharacterController c, boolean stick, float delta) {
-        float x = c.moveX;
-        float z = c.moveZ;
-        float length = (float) Math.sqrt(x * x + z * z);
-        float speed = Math.max(0f, c.speed) / Math.max(1f, length);
-        x *= speed;
-        z *= speed;
+        float speed = Math.max(0f, c.speed);
+        float x = c.wantX * speed;
+        float z = c.wantZ * speed;
         float changeX = x - c.velocity.x;
         float changeZ = z - c.velocity.z;
         float change = (float) Math.sqrt(changeX * changeX + changeZ * changeZ);
@@ -147,7 +167,9 @@ public final class CharacterControllerSystem extends EntitySystem {
             c.velocity.x += changeX / change * Math.max(0f, most);
             c.velocity.z += changeZ / change * Math.max(0f, most);
         }
-        c.velocity.y = stick ? 0f : Math.max(c.velocity.y - c.gravity * delta, -Math.max(0f, c.maxFall));
+        float gravity = c.velocity.y > 0f ? c.gravity : c.gravity * c.fallGravity;
+        c.velocity.y = stick ? 0f : Math.max(c.velocity.y - gravity * delta,
+                -Math.min(c.slowest, Math.max(0f, c.maxFall)));
     }
 
     /** Turns a speed over the plane into the same speed along the ground. */
@@ -185,9 +207,11 @@ public final class CharacterControllerSystem extends EntitySystem {
         } else {
             blocked(c, delta);
         }
-        if (out.grounded) {
+        // Running up a steep hill, the ground comes as fast as a jump rises: touching it then is no landing.
+        boolean rises = !stick && !takes && c.velocity.y > Math.max(0f, out.groundVelocity.y);
+        if (out.grounded && !rises) {
             if (!stick) {
-                if (!takes && c.velocity.y <= 0f) {
+                if (!takes) {
                     events.queue(new Landed(entity, Math.max(0f, out.groundVelocity.y - c.velocity.y)));
                 }
                 c.velocity.x += c.platformVelocity.x - out.groundVelocity.x;
@@ -249,7 +273,7 @@ public final class CharacterControllerSystem extends EntitySystem {
         float x = c.faceX;
         float z = c.faceZ;
         if (x == 0f && z == 0f) {
-            if (c.moveX == 0f && c.moveZ == 0f || c.velocity.x * c.velocity.x + c.velocity.z * c.velocity.z
+            if (c.wantX == 0f && c.wantZ == 0f || c.velocity.x * c.velocity.x + c.velocity.z * c.velocity.z
                     < TURN_MIN_SPEED * TURN_MIN_SPEED) {
                 return;
             }

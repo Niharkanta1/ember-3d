@@ -289,7 +289,7 @@ animation do not depend on each other until the demos. Each task gets its spec f
 | I3-720 Physics in levels and maps | F3-062 | Done 2026-12-16 | I3-700 |
 | I3-730 Joints and moving platforms | F3-063 | Done 2026-12-16 | I3-700 |
 | I3-740 The capsule character | F3-064 | Done 2026-12-17 | I3-710, I3-730 |
-| I3-750 Platformer abilities | F3-065 | Ready, approved 2026-12-17 | I3-740 |
+| I3-750 Platformer abilities | F3-065 | Done 2026-12-17 (feel: the developer's judgement) | I3-740 |
 | I3-760 Follow and side-view cameras | F3-066 | Ready, approved 2026-12-17 | I3-710 |
 | I3-770 Pose blender | F3-067 | Ready, approved 2026-12-17 | S3-03 |
 | I3-780 Layers, root motion and events | F3-068 | Ready, approved 2026-12-17 | I3-770 |

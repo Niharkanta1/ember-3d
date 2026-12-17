@@ -26,4 +26,9 @@ public final class Intent {
     public boolean jump;
     /** The jump is held: a higher one. */
     public boolean jumpHeld;
+    /**
+     * A one-step request to drop: through the one-way body it stands on, or off the ledge it hangs on; cleared by
+     * whoever acts on it (F3-065).
+     */
+    public boolean drop;
 }

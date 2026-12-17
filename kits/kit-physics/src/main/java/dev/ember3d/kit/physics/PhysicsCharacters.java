@@ -3,6 +3,7 @@ package dev.ember3d.kit.physics;
 import com.badlogic.gdx.math.Vector3;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.PublicApi;
+import dev.ember3d.ecs.World;
 import dev.ember3d.kit.character.CharacterBackend;
 import dev.ember3d.kit.character.CharacterHit;
 import dev.ember3d.kit.character.CharacterMove;
@@ -42,10 +43,15 @@ public final class PhysicsCharacters implements CharacterBackend {
 
     @Override
     public boolean move(int entity, Vector3 velocity, boolean stick, float delta, CharacterMove out) {
+        return move(entity, velocity, stick, delta, World.NONE, out);
+    }
+
+    @Override
+    public boolean move(int entity, Vector3 velocity, boolean stick, float delta, int through, CharacterMove out) {
         if (!physics.hasCapsule(entity)) {
             return false;
         }
-        physics.moveCapsule(entity, velocity, stick, delta, met);
+        physics.moveCapsule(entity, velocity, stick, delta, through, met);
         out.grounded = met.grounded;
         out.sliding = met.sliding;
         out.ground = met.ground;
@@ -57,6 +63,44 @@ public final class PhysicsCharacters implements CharacterBackend {
         out.wallNormal.set(met.wallNormal);
         out.ceiling = met.ceiling;
         out.crushedBy = met.crushedBy;
+        return true;
+    }
+
+    @Override
+    public float radius(int entity) {
+        return physics.capsuleRadius(entity);
+    }
+
+    @Override
+    public float height(int entity) {
+        return physics.capsuleHeight(entity);
+    }
+
+    @Override
+    public float maxSlope(int entity) {
+        return physics.capsuleMaxSlope(entity);
+    }
+
+    @Override
+    public boolean dropThrough(int entity) {
+        return physics.dropThrough(entity);
+    }
+
+    @Override
+    public boolean hold(int body, Vector3 point, Vector3 local) {
+        if (!physics.hasBody(body)) {
+            return false;
+        }
+        physics.toBody(body, point, local);
+        return true;
+    }
+
+    @Override
+    public boolean follow(int body, Vector3 local, float delta, Vector3 out) {
+        if (!physics.hasBody(body)) {
+            return false;
+        }
+        physics.placeAhead(body, local, delta, out);
         return true;
     }
 

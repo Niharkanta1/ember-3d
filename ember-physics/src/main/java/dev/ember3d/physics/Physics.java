@@ -525,12 +525,23 @@ public final class Physics implements Disposable {
      * @throws IllegalArgumentException if the entity has no capsule, with the reason, or a number is not finite
      */
     public void moveCapsule(int entity, Vector3 velocity, boolean stick, float delta, CapsuleMove out) {
+        moveCapsule(entity, velocity, stick, delta, World.NONE, out);
+    }
+
+    /**
+     * The same, going through one body.
+     *
+     * @param ignore an entity it passes through, such as a moving ledge it holds on to: that is moved only in the
+     *               physics step after this and would be in the way; or {@code World.NONE}
+     */
+    public void moveCapsule(int entity, Vector3 velocity, boolean stick, float delta, int ignore, CapsuleMove out) {
         Objects.requireNonNull(out, "out");
         numbers("moveCapsule", velocity.x, velocity.y, velocity.z);
         size("moveCapsule", "delta", delta);
         scene();
         prepare(delta);
-        capsules.move(capsule(entity, "moveCapsule"), velocity, stick, gravityY, fallLimit, delta, out, scene);
+        capsules.move(capsule(entity, "moveCapsule"), velocity, stick, gravityY, fallLimit, delta, body(ignore), out,
+                scene);
         zones.lookAgain();
     }
 
@@ -545,6 +556,72 @@ public final class Physics implements Disposable {
         numbers("capsuleFits", feet.x, feet.y, feet.z);
         scene();
         return capsules.fits(capsule(entity, "capsuleFits"), feet);
+    }
+
+    /** The radius of the entity's capsule in metres, with the scale of its {@code Transform}. */
+    public float capsuleRadius(int entity) {
+        scene();
+        return capsule(entity, "capsuleRadius").radius;
+    }
+
+    /** The height of the entity's capsule in metres, with the scale of its {@code Transform}. */
+    public float capsuleHeight(int entity) {
+        scene();
+        return capsule(entity, "capsuleHeight").height;
+    }
+
+    /** The steepest ground in degrees that the entity's capsule stands on. */
+    public float capsuleMaxSlope(int entity) {
+        scene();
+        return capsule(entity, "capsuleMaxSlope").slope;
+    }
+
+    /**
+     * Lets a capsule fall through the {@link RigidBody#oneWay} body it stands on; the next {@link #moveCapsule} must
+     * not stick to the ground. False if it stands on none.
+     */
+    public boolean dropThrough(int entity) {
+        scene();
+        return capsules.drop(capsule(entity, "dropThrough"));
+    }
+
+    /**
+     * Where a point in the world is on a body, to find it again with {@link #placeAhead} after the body moved and
+     * turned. In metres along the body's own axes; its scale is left out.
+     */
+    public Vector3 toBody(int body, Vector3 point, Vector3 out) {
+        scene.readPose(entry(body, "toBody").body);
+        turn.set(scene.qx, scene.qy, scene.qz, scene.qw).conjugate();
+        return turn.transform(out.set(point).sub(scene.x, scene.y, scene.z));
+    }
+
+    /**
+     * Where a point of a body (from {@link #toBody}) will be in the world after the coming step of {@code delta}
+     * seconds. Platforms are moved for that step now, so call it from the fixed step only. What holds on to a body
+     * moves with it this way and not a step behind (F3-065).
+     */
+    public Vector3 placeAhead(int body, Vector3 local, float delta, Vector3 out) {
+        size("placeAhead", "delta", delta);
+        scene();
+        prepare(delta);
+        Entry entry = entry(body, "placeAhead");
+        if (entry.type == RigidBody.Type.DYNAMIC) {
+            scene.readPose(entry.body);
+            turn.set(scene.qx, scene.qy, scene.qz, scene.qw).transform(out.set(local)).add(scene.x, scene.y, scene.z);
+            scene.readVelocityAt(entry.body, out.x, out.y, out.z);
+            return out.add(scene.x * delta, scene.y * delta, scene.z * delta);
+        }
+        return entry.rotation.transform(out.set(local)).add(entry.position);   // where it is sent to
+    }
+
+    /** Whether a capsule with its feet at this height goes through the body because it is one-way. */
+    boolean passes(int entity, float feet) {
+        Entry entry = byEntity.get(entity);
+        if (entry == null || entry.body == null || !entry.component.oneWay) {
+            return false;
+        }
+        scene.readBounds(entry.body);
+        return scene.qy > feet;
     }
 
     /** Whether a {@link PhysicsSystem} was made for it: systems that move things must be added before that one. */
@@ -579,6 +656,7 @@ public final class Physics implements Disposable {
                 move(entry, delta);
             }
         }
+        capsules.measureBoards(scene);
     }
 
     void capsuleAdded(Capsules.Held held) {
@@ -1044,6 +1122,9 @@ public final class Physics implements Disposable {
         if (c.trigger) {
             return makeZone(entry);
         }
+        if (c.oneWay && c.type == RigidBody.Type.DYNAMIC) {
+            return "RigidBody.oneWay is not for a DYNAMIC body; use STATIC or KINEMATIC";
+        }
         if (!(c.mass > 0f || c.density > 0f) || !Float.isFinite(c.density) || !Float.isFinite(c.mass)) {
             return "RigidBody.density is " + c.density + " and mass " + c.mass + "; one of them must be above 0";
         }
@@ -1093,6 +1174,9 @@ public final class Physics implements Disposable {
         if (entry.body == null) {
             return scene.error;
         }
+        if (c.oneWay) {
+            capsules.addBoard(entry.body, scene);
+        }
         remember(entry);
         return null;
     }
@@ -1132,6 +1216,9 @@ public final class Physics implements Disposable {
         if (entry.body != null) {
             zones.lookAgain();
             byIndex[entry.body.index] = null;
+            if (entry.component.oneWay) {
+                capsules.removeBoard(entry.body);
+            }
             scene.remove(entry.body);
             entry.body = null;
             bodies--;

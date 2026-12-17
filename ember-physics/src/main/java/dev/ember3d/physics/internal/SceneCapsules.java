@@ -91,6 +91,8 @@ public final class SceneCapsules {
     private final TempAllocatorImpl temp;
     private final BroadPhaseLayerFilter broad;
     private final IgnoreMultipleBodiesFilter bodies;
+    /** The bodies the next move or placing goes through. */
+    private final List<PhysicsScene.Body> through = new ArrayList<>();
     private final ShapeFilter parts;
     private final Vec3 v;
     private final Vec3 up;
@@ -167,6 +169,20 @@ public final class SceneCapsules {
         capsule.inner.id.dispose();
     }
 
+    /** From now on every capsule goes through this body too, until {@link #passAll}. */
+    public void pass(PhysicsScene.Body body) {
+        through.add(body);
+        bodies.IgnoreBody(body.id);
+    }
+
+    /** Ends what {@link #pass} began. */
+    public void passAll() {
+        if (!through.isEmpty()) {
+            through.clear();
+            bodies.Clear();
+        }
+    }
+
     /** Puts it somewhere without a way; what it stands on is looked for there. */
     public void place(Capsule capsule, float x, float y, float z) {
         CapsuleListener.library().begin(loose, system.GetBodyInterfaceNoLock());
@@ -238,6 +254,9 @@ public final class SceneCapsules {
         gravity.Set(0f, 0f, 0f);
         c.Update(delta, gravity, broad, capsule.layers, bodies, parts, temp);
         bodies.Clear();
+        for (int i = 0; i < through.size(); i++) {
+            bodies.IgnoreBody(through.get(i).id);
+        }
         c.SetLinearVelocity(v);
         c.RefreshContacts(broad, capsule.layers, bodies, parts, temp);
     }

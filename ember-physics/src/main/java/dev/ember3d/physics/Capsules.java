@@ -31,6 +31,27 @@ final class Capsules {
     /** How far behind the edge of a step its top is looked at, in metres. */
     private static final float BEHIND = 0.02f;
     private static final Vector3 DOWN = new Vector3(0f, -1f, 0f);
+    /** Feet this far below the top of a one-way body still stand on it, in metres. */
+    private static final float SUNK = 0.03f;
+    /** How long a capsule that drops goes through one-way bodies, and how far below the one it left they still count. */
+    private static final float DROPS = 0.2f;
+    private static final float DROPS_BELOW = 0.1f;
+
+    /** A body with {@link RigidBody#oneWay}, with the box around it at the start of the step. */
+    static final class Board {
+        final PhysicsScene.Body body;
+        float minX;
+        float minZ;
+        float maxX;
+        float maxZ;
+        float top;
+        /** How fast it rises in this step, in m/s. */
+        float rises;
+
+        Board(PhysicsScene.Body body) {
+            this.body = body;
+        }
+    }
 
     /** One entity's capsule. */
     static final class Held {
@@ -49,6 +70,12 @@ final class Capsules {
         int groundEntity = World.NONE;
         boolean warnedNumbers;
         int stamp;
+        /** The one-way body it stood on after the last move, or null. */
+        Board board;
+        /** Seconds it still goes through the body it {@link #dropped} through and others from {@link #dropTop} up. */
+        float drops;
+        Board dropped;
+        float dropTop;
 
         Held(int entity, CapsuleBody component) {
             this.entity = entity;
@@ -68,6 +95,7 @@ final class Capsules {
     private final Vector3 other = new Vector3();
     private final CastHit under = new CastHit();
     private final IntArray found = new IntArray();
+    private final Array<Board> boards = new Array<>(false, 8);
 
     Capsules(World world, Physics physics) {
         this.world = world;
@@ -208,6 +236,98 @@ final class Capsules {
                 && world.get(held.entity, Transform.class) != null;
     }
 
+    // ---- one-way bodies -----------------------------------------------------------------------------------------
+
+    void addBoard(PhysicsScene.Body body, PhysicsScene scene) {
+        Board board = new Board(body);
+        boards.add(board);
+        measure(board, scene);
+    }
+
+    void removeBoard(PhysicsScene.Body body) {
+        for (int i = boards.size - 1; i >= 0; i--) {
+            if (boards.get(i).body == body) {
+                Board gone = boards.removeIndex(i);
+                for (int k = 0; k < all.size; k++) {
+                    if (all.get(k).board == gone) {
+                        all.get(k).board = null;
+                    }
+                }
+            }
+        }
+    }
+
+    /** Looks where the one-way bodies are and how fast they rise: once a step, when their velocity is set. */
+    void measureBoards(PhysicsScene scene) {
+        for (int i = 0; i < boards.size; i++) {
+            measure(boards.get(i), scene);
+        }
+    }
+
+    private static void measure(Board board, PhysicsScene scene) {
+        scene.readBounds(board.body);
+        board.minX = scene.x;
+        board.minZ = scene.z;
+        board.maxX = scene.qx;
+        board.maxZ = scene.qz;
+        board.top = scene.qy;
+        if (board.body.movesByItself()) {
+            scene.readVelocity(board.body);
+            board.rises = scene.y;
+        }
+    }
+
+    /**
+     * Chooses the one-way bodies it goes through in this step: all near it whose top is above its feet, or that it
+     * leaves upwards or drops through. {@link SceneCapsules#passAll} ends it.
+     */
+    private void passBoards(Held held, Vector3 feet, Vector3 velocity, boolean stick, float delta,
+            SceneCapsules capsules) {
+        for (int i = 0; i < boards.size; i++) {
+            Board board = boards.get(i);
+            float near = held.radius + 0.5f + (velocity == null ? 0f
+                    : delta * Math.max(Math.abs(velocity.x), Math.abs(velocity.z)));
+            if (feet.x < board.minX - near || feet.x > board.maxX + near || feet.z < board.minZ - near
+                    || feet.z > board.maxZ + near) {
+                continue;
+            }
+            boolean on;
+            if (held.drops > 0f && (board == held.dropped || board.top > held.dropTop - DROPS_BELOW)) {
+                on = false;
+            } else if (stick && held.board == board) {
+                on = true;
+            } else if (velocity != null && !stick && velocity.y > Math.max(0f, board.rises)) {
+                on = false;
+            } else {
+                on = feet.y >= board.top - SUNK - 1.5f * Math.max(0f, board.rises) * delta;
+            }
+            if (!on) {
+                capsules.pass(board.body);
+            }
+        }
+    }
+
+    private Board board(int index) {
+        for (int i = 0; i < boards.size; i++) {
+            if (boards.get(i).body.index == index) {
+                return boards.get(i);
+            }
+        }
+        return null;
+    }
+
+    /** Lets it fall through the one-way body it stands on. */
+    boolean drop(Held held) {
+        if (held.board == null) {
+            return false;
+        }
+        held.drops = DROPS;
+        held.dropTop = held.board.top;
+        held.dropped = held.board;
+        held.board = null;
+        return true;
+    }
+
     // ---- moving -------------------------------------------------------------------------------------------------
 
     private void follow(Held held, PhysicsScene scene) {
@@ -226,12 +346,16 @@ final class Capsules {
         if (!position.epsilonEquals(held.position, 1e-5f)) {
             held.position.set(position);
             held.groundIndex = -1;
+            held.board = null;
+            held.drops = 0f;
+            passBoards(held, position, null, false, 0f, scene.capsules);
             scene.capsules.place(held.capsule, position.x, position.y, position.z);
+            scene.capsules.passAll();
         }
     }
 
     void move(Held held, Vector3 velocity, boolean stick, float gravity, float fallLimit, float delta,
-            CapsuleMove out, PhysicsScene scene) {
+            PhysicsScene.Body ignore, CapsuleMove out, PhysicsScene scene) {
         CapsuleBody c = held.component;
         SceneCapsules s = scene.capsules;
         follow(held, scene);
@@ -256,6 +380,11 @@ final class Capsules {
         float oldX = held.position.x;
         float oldY = held.position.y;
         float oldZ = held.position.z;
+        passBoards(held, held.position, velocity, stick, delta, s);
+        if (ignore != null) {
+            s.pass(ignore);
+        }
+        held.drops -= delta;
         s.move(held.capsule, velocity.x, velocity.y, velocity.z, stick, step, gravity, delta);
         if (s.y < fallLimit) {
             LOG.debug(physics.name(held.entity) + " fell below PhysicsConfig.fallLimit and was stopped");
@@ -264,6 +393,7 @@ final class Capsules {
             s.y = oldY;
             s.z = oldZ;
         }
+        s.passAll();
         out.moved.set(s.x - oldX - carriedX, s.y - oldY - carriedY, s.z - oldZ - carriedZ);
         held.position.set(s.x, s.y, s.z);
         Transform t = world.get(held.entity, Transform.class);
@@ -281,6 +411,7 @@ final class Capsules {
         out.ground = physics.entityAt(s.ground);
         held.groundIndex = out.grounded && physics.kinematicAt(s.ground) ? s.ground : -1;
         held.groundEntity = out.ground;
+        held.board = out.grounded && boards.size > 0 ? board(s.ground) : null;
         if (s.ground >= 0) {
             out.groundNormal.set(s.normalX, s.normalY, s.normalZ).nor();
         } else {
@@ -415,7 +546,7 @@ final class Capsules {
         position.set(feet.x, feet.y + held.height / 2f, feet.z);
         physics.overlapCapsule(position, held.radius - gap, held.height - 2f * gap, null, held.component.mask, found);
         for (int i = 0; i < found.size; i++) {
-            if (found.get(i) != held.entity) {
+            if (found.get(i) != held.entity && !physics.passes(found.get(i), feet.y + SUNK)) {
                 return false;
             }
         }

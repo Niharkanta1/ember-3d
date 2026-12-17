@@ -19,66 +19,9 @@ class ControllerTest {
 
     private static final float STEP = 1f / 60f;
 
-    /** What the flat backend needs; any component would do. */
-    public static final class Feet {
-    }
-
-    /** A plane at y = 0 that ends at x = 10, may move along X, and has a wall at z = 5. */
-    private static final class Flat implements CharacterBackend {
-        final World world;
-        float carries;
-        float turns;
-
-        Flat(World world) {
-            this.world = world;
-        }
-
-        @Override
-        public Class<?> marker() {
-            return Feet.class;
-        }
-
-        @Override
-        public boolean move(int entity, Vector3 velocity, boolean stick, float delta, CharacterMove out) {
-            Vector3 p = world.get(entity, Transform.class).position;
-            float x = p.x;
-            float y = p.y;
-            float z = p.z;
-            p.mulAdd(velocity, delta);
-            p.x += stick ? carries * delta : 0f;
-            out.wall = World.NONE;
-            out.wallNormal.setZero();
-            if (p.z > 5f) {
-                p.z = 5f;
-                out.wall = 99;
-                out.wallNormal.set(0f, 0f, -1f);
-            }
-            boolean over = p.x < 10f;
-            out.grounded = over && p.y <= (stick ? 0.3f : 0f);
-            if (out.grounded) {
-                p.y = 0f;
-            }
-            out.ground = out.grounded ? 7 : World.NONE;
-            out.groundVelocity.set(out.grounded ? carries : 0f, 0f, 0f);
-            out.turned = stick ? turns : 0f;
-            out.moved.set(p.x - x - (stick ? carries * delta : 0f), p.y - y, p.z - z);
-            return true;
-        }
-
-        @Override
-        public boolean fits(int entity, Vector3 feet) {
-            return true;
-        }
-
-        @Override
-        public boolean cast(int entity, Vector3 from, Vector3 to, float radius, int mask, CharacterHit out) {
-            return false;
-        }
-    }
-
     private final World world = new World(false);
     private final DefaultEventBus events = new DefaultEventBus(false);
-    private final Flat flat = new Flat(world);
+    private final FlatGround flat = new FlatGround(world);
     private final TimeState time = new TimeState(STEP);
     private final List<Object> seen = new ArrayList<>();
     private final CharacterController c = new CharacterController();
@@ -86,7 +29,7 @@ class ControllerTest {
 
     ControllerTest() {
         world.add(hero, new Transform());
-        world.add(hero, new Feet());
+        world.add(hero, new FlatGround.Feet());
         world.add(hero, c);
         world.addSystem(new CharacterControllerSystem(world, events, flat));
         events.onGlobal(Landed.class, seen::add);
