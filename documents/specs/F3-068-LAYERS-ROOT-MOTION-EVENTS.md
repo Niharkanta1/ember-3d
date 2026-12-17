@@ -162,7 +162,7 @@ Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
 
 ## Implementation notes (2026-12-17)
 - **Where it is:** `AnimationLayer`, `RootMotion`, `AnimationEvent` and `RootMotionSystem` in `ember.animation`. Behind
-  them in `animation.internal`: `Characters` (one per world, shared by the fixed step and the drawing), `Character` (what
+  them in `animation.internal`: `Characters` (one per world, shared by the fixed step and the drawing), `Animated` (what
   one entity plays), `ClipFile` and `ClipFiles` (reading, masks), `RootBone`. `AnimationPlayer` now only joins them to
   the renderer.
 - **A game adds `RootMotionSystem`** before `CharacterControllerSystem`. Without it the clips of an entity with

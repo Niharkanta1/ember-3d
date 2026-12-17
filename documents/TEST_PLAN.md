@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-17)
+- 1608 JVM tests, 1603 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-790): `ember-core` 892
+  (`AsmFileTest`, `ConditionTest`, `AnimationStatesTest`, `FootSlideTest`), `kits/kit-gameplay` 212
+  (`CharacterAnimationTest`), `demo-physics` 15; the others as below. Manual: 50 state machines on the phone in
+  release, three runs; the dev panel "Animation" on the desktop.
 - 1578 JVM tests, 1573 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-780): `ember-core` 866
   (`LayerTest`, `RootMotionTest`, `AnimationEventTest`, `ClipFileTest`), `kits/kit-physics` 77 (`RootMotionMoveTest`);
   the others as below. Manual: 30 characters with everything on, on the phone in release, three runs; the dummy in

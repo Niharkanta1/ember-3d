@@ -74,7 +74,7 @@ public final class AnimationPlayer implements ModelAnimator {
         if (a == null) {
             return;
         }
-        Character c = characters.character(entity);
+        Animated c = characters.character(entity);
         RootMotion motion = anyMotion ? world.get(entity, RootMotion.class) : null;
         c.fixed &= motion != null;
         boolean fresh = c.skeleton == null || c.skeleton.instance != instance;

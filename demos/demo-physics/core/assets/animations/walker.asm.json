@@ -1,0 +1,40 @@
+{
+ "version": 1,
+ "parameters": {
+  "speed": "float", "rise": "float", "grounded": "bool", "slide": "bool", "hang": "bool", "climb": "bool",
+  "airJump": "trigger", "wallJump": "trigger", "land": "trigger", "dodge": "trigger"
+ },
+ "initial": "move",
+ "states": {
+  "move": { "blend": "speed", "clips": [
+   { "at": 0, "clip": "Idle" },
+   { "at": 1.05, "clip": "Walking_A", "speed": 1.86 },
+   { "at": 3.19, "clip": "Running_A", "speed": 0.9 },
+   { "at": 5.25, "clip": "Running_A", "speed": 1.55 } ] },
+  "rise": { "clip": "Jump_Start", "loop": false, "fade": 0.05 },
+  "fall": { "clip": "Jump_Idle" },
+  "land": { "clip": "Jump_Land", "loop": false, "fade": 0.05 },
+  "slide": { "clip": "Jump_Idle", "speed": 0.3 },
+  "hang": { "clip": "Spellcast_Raise", "loop": false },
+  "climb": { "clip": "Jump_Land", "speed": 1.5, "loop": false },
+  "dodge": { "clip": "Dodge_Backward", "loop": false, "fade": 0.05 }
+ },
+ "transitions": [
+  { "from": "*", "to": "hang", "when": "hang" },
+  { "from": "*", "to": "climb", "when": "climb" },
+  { "from": "climb", "to": "move", "when": "!climb" },
+  { "from": "hang", "to": "rise", "when": "rise > 0.5" },
+  { "from": "hang", "to": "fall" , "when": "!hang" },
+  { "from": ["rise", "fall", "slide"], "to": "rise", "when": "airJump || wallJump" },
+  { "from": ["rise", "fall", "slide"], "to": "land", "when": "land" },
+  { "from": ["rise", "fall", "slide"], "to": "move", "when": "grounded" },
+  { "from": ["rise", "fall"], "to": "slide", "when": "slide" },
+  { "from": "slide", "to": "fall", "when": "!slide" },
+  { "from": "move", "to": "dodge", "when": "dodge && grounded" },
+  { "from": ["move", "land"], "to": "rise", "when": "!grounded && rise > 0.5" },
+  { "from": ["move", "land"], "to": "fall", "when": "!grounded", "after": 0.08 },
+  { "from": "rise", "to": "fall", "when": "finished || rise < 0" },
+  { "from": "land", "to": "move", "when": "finished || speed > 1" },
+  { "from": "dodge", "to": "move", "when": "finished" }
+ ]
+}

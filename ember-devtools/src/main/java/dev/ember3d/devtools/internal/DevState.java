@@ -30,6 +30,7 @@ public final class DevState {
     final ImBoolean debugOpen = new ImBoolean(false);
     final ImBoolean eventsOpen = new ImBoolean(false);
     final ImBoolean assetsOpen = new ImBoolean(false);
+    final ImBoolean animationOpen = new ImBoolean(false);   // F3-069
     // F3-020: render panels and debug draw options
     final ImBoolean cameraOpen = new ImBoolean(false);
     final ImBoolean lightingOpen = new ImBoolean(false);

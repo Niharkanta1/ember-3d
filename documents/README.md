@@ -153,7 +153,8 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   phone. I3-740 (the capsule character, F3-064) done 2026-12-17, on desktop and on the phone: `kit.character` walks on
   uneven ground through the new module `kits/kit-physics`. I3-750 (platformer abilities, F3-065) done 2026-12-17:
   jumps, wall moves, ledges and one-way boards. I3-760 (follow and side-view cameras, F3-066), I3-770 (the
-  engine's own pose blender, F3-067) and I3-780 (layers, root motion and events, F3-068) done 2026-12-17. The
+  engine's own pose blender, F3-067), I3-780 (layers, root motion and events, F3-068) and I3-790 (the animation state
+  machine, F3-069) done 2026-12-17. The
   specs F3-065 to F3-074 are
   approved (2026-12-17) and will be implemented by another coding agent, starting with I3-750; what it needs to know is
   under "Handing over" in `IMPLEMENTATION_PLAN.md`.

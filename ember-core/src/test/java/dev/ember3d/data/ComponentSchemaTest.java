@@ -254,6 +254,9 @@ class ComponentSchemaTest {
                       "turn": { "kind": "float", "default": 0 },
                       "active": { "kind": "boolean", "default": false }
                     },
+                    "AnimationStates": {
+                      "states": { "kind": "string", "default": null }
+                    },
                     "ParticleEmitter": {
                       "effect": { "kind": "string", "default": null },
                       "rate": { "kind": "float", "default": 10 },

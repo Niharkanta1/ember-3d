@@ -1,6 +1,6 @@
 # F3-069 — The animation state machine
 
-- Status: Ready (2026-12-17), approved by the developer with its proposals; not started
+- Status: Implemented 2026-12-17 (I3-790)
 - Phase: 5
 - Module / package: `ember-core` (`ember.animation`, `ember.assets`), `kit-gameplay` (`kit.character`)
 - Depends on: F3-067, F3-068, F3-064, F3-065; Ember2D's F-007 (its state machine and file format)
@@ -159,3 +159,35 @@ Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
 - **Conditions in `ember.animation`** may not use `ember.data`; the parser has no dependencies of its own.
 
 **Who comes first:** this task needs F3-065 for the abilities' state. If F3-065 is not done yet, stop and ask.
+
+## Implementation notes (I3-790, 2026-12-17)
+**What is where**
+- `ember.animation`: `AnimationStates`, `AnimationStatesSystem`, `AnimationStateChanged`; in `internal` `AsmFile` (a file
+  read and checked), `AsmFiles` (one per asset ID, reload) and `Condition` (parser and evaluation, one bit a value).
+- `kit.character`: `CharacterAnimation`, `CharacterAnimationSystem`. Dev tools: panel "Animation" (`Panels`).
+- "Works" in `demo-physics` runs on `animations/walker.asm.json`; `WalkerMotions` no longer chooses clips.
+
+**Added to the API sketch**
+- `AnimationStates.has(parameter)`: how `CharacterAnimation` sets only what is declared, for any game that wants that.
+- `parameters()` and `lastChange()` for tools; `lastChange()` gives `fall -> land by transitions[6]: land`.
+
+**Decided on the way**
+- The first update only enters `initial`; transitions count from the second. Parameters are set before they matter.
+- Parameters set before the file is known are kept and checked when it is.
+- A trigger in a transition with `after` is a problem of the file: it is true for one evaluation and can never wait.
+- A file that has problems after a hot reload is not taken; the version before stays, as in Ember2D.
+- Two neighbours with the same clip are one clip: `Running_A` at 3.19 and at 5.25 m/s only changes the playback speed.
+- The internal class `Character` of F3-068 is now `Animated`; its name hid `java.lang.Character` in the package.
+
+**Blend points for the dummy at scale 1** (least slide, from the feet of the blended clips): idle at 0, walking at
+1.4 m/s with speed 1.86, running at 4.25 with 0.9, running at 7 with 1.55. Distances and speeds scale with the model.
+A foot slides less than 5 cm a step in all of 1, 1.5 ... 6 m/s (`FootSlideTest`). Below walking speed the blend with
+the idle clip drags the feet a little, which the criterion leaves out.
+
+**Measured** on the phone, release, 50 characters with every parameter, walking, jumping and landing:
+0.038, 0.037 and 0.037 ms a frame (budget 0.2). An update allocates nothing.
+
+**Criteria:** 1 to 6 by tests, 7 by hand on the desktop, 8 by the measurement and `gradlew build`.
+
+**Deviations:** the dummy's wall slide, hang and climb show clips made for something else (`Jump_Idle` slowed,
+`Spellcast_Raise`, `Jump_Land`), because it has none; F3-070 makes `Ledge_Hang`.

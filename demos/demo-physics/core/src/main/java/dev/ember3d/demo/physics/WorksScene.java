@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import dev.ember3d.animation.AnimationStatesSystem;
 import dev.ember3d.animation.RootMotionSystem;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
@@ -14,6 +15,7 @@ import dev.ember3d.camera.SideCameraSystem;
 import dev.ember3d.core.Phase;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.kit.character.CharacterAnimationSystem;
 import dev.ember3d.kit.character.CharacterController;
 import dev.ember3d.kit.character.CharacterControllerSystem;
 import dev.ember3d.kit.character.CharacterControls;
@@ -51,6 +53,7 @@ final class WorksScene extends YardScene {
     private static final String DOOR = "door-l";
     private static final String WALKER = "walker";
     private static final int WALKERS = 20;
+    private static final int MACHINES = 50;
     private static final int PROPS = 200;
     /** Below this the character is put back, in metres. */
     private static final float LOST = -15f;
@@ -89,6 +92,8 @@ final class WorksScene extends YardScene {
         world().addSystem(new FollowCameraSystem(world(), context.renderer().camera(), context.time(), context.input(),
                 new PhysicsCameraProbe(physics)));
         world().addSystem(new SideCameraSystem(world(), context.renderer().camera(), context.time()));
+        world().addSystem(new CharacterAnimationSystem(world(), context.events()));
+        world().addSystem(new AnimationStatesSystem(world(), context.assets(), context.events()));
     }
 
     @Override
@@ -202,8 +207,9 @@ final class WorksScene extends YardScene {
         return String.format(Locale.ROOT,
                 "Measured: %d doors swinging %.2f ms a step, the camera %.3f a frame\n"
                         + "made with joints in %.2f ms, joints alone %.2f\n"
-                        + "%d movers %.3f ms a step, moved by code %.3f\n%s", MANY, doors[0],
-                walker == World.NONE ? 0f : camera(), doors[1], doors[1] - doors[2], MANY, moved, plain, walkers());
+                        + "%d movers %.3f ms a step, by code %.3f, %d animators %.3f\n%s", MANY, doors[0],
+                walker == World.NONE ? 0f : camera(), doors[1], doors[1] - doors[2], MANY, moved, plain, MACHINES,
+                machines(), walkers());
     }
 
     /** The median frame of a follow camera that turns around where the character stands, in this scene; in ms. */
@@ -225,6 +231,29 @@ final class WorksScene extends YardScene {
             time[i] = System.nanoTime() - start;
         }
         return percentile(time, 500, time.length, 50);
+    }
+
+    /** The median frame of characters' state machines while they walk, run, jump and land; in ms (F3-069). */
+    private float machines() {
+        World lab = new World(false);
+        CharacterController[] all = new CharacterController[MACHINES];
+        for (int i = 0; i < MACHINES; i++) {
+            all[i] = lab.get(context().prefabs().spawn(lab, "prefab.walker", i, 0f, 0f), CharacterController.class);
+        }
+        lab.addSystem(new CharacterAnimationSystem(lab, context().events()));
+        lab.addSystem(new AnimationStatesSystem(lab, context().assets(), context().events()));
+        long[] time = new long[1000];
+        for (int frame = 0; frame < time.length; frame++) {
+            for (int i = 0; i < MACHINES; i++) {
+                int at = (frame + i * 7) % 120;
+                all[i].grounded = at < 80;
+                all[i].velocity.set(at * 0.05f, at < 80 ? 0f : 100f - at, 0f).scl(1f, 0.2f, 1f);
+            }
+            long start = System.nanoTime();
+            lab.runPhase(Phase.UPDATE, context().time());
+            time[frame] = System.nanoTime() - start;
+        }
+        return percentile(time, 200, time.length, 50);
     }
 
     /** The time of characters that run and jump about among crates, barrels, balls, walls and boards in the yard. */

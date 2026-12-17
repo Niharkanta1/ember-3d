@@ -32,7 +32,7 @@ public final class Characters {
     final Playback.Scratch scratch = new Playback.Scratch();
     final Playback.Scratch layerScratch = new Playback.Scratch();
     private final Assets assets;
-    private final IntMap<Character> characters = new IntMap<>();
+    private final IntMap<Animated> characters = new IntMap<>();
     private final ObjectSet<String> reported = new ObjectSet<>();
 
     private Characters(Assets assets, EventBus events) {
@@ -65,7 +65,7 @@ public final class Characters {
     }
 
     void step(World world, int entity, Animator a, RootMotion motion, ClipSet set, String asset, float delta) {
-        Character c = character(entity);
+        Animated c = character(entity);
         c.fixed = true;
         c.bind(set, asset, a, false);
         c.update(world, a, world.get(entity, AnimationLayer.class), motion, delta);
@@ -73,10 +73,10 @@ public final class Characters {
         c.writeMotion(motion, t == null ? Vector3.Zero : t.scale);
     }
 
-    Character character(int entity) {
-        Character c = characters.get(entity);
+    Animated character(int entity) {
+        Animated c = characters.get(entity);
         if (c == null) {
-            c = new Character(this, entity);
+            c = new Animated(this, entity);
             characters.put(entity, c);
         }
         return c;

@@ -50,7 +50,7 @@ Package names were changed from `dev.ember2d` to `dev.ember3d`; nothing else was
 ## Not copied
 | Ember2D part | Why | Ember3D plan |
 |---|---|---|
-| `ember.render`, `ember.camera`, `ember.particles`, `ember.light`, `ember.tilemap`, `ember.collision`, `ember.animation` | 2D rendering, cameras, lighting, tiles, collision and sprite animation | rewritten for 3D (Phases 1–4); the designs carry over: render passes, post-processing, materials, the animation state machine |
+| `ember.render`, `ember.camera`, `ember.particles`, `ember.light`, `ember.tilemap`, `ember.collision`, `ember.animation` | 2D rendering, cameras, lighting, tiles, collision and sprite animation | rewritten for 3D (Phases 1–4); the designs carry over: render passes, post-processing, materials. The animation state machine (`AsmDefinition`, `AsmLibrary`, `AsmSystem`, F-007) was ported in I3-790 (F3-069, 2026-12-17): its file checks, reload and triggers; `priority` gave way to the order of the file, conditions got `\|\|` and brackets, states got blends |
 | `ember.data` | depends on the 2D packages (sprite, collider, Tiled spawner) | ported in I3-030 (F3-003, 2026-12-03) without the Tiled spawner and type generator |
 | `ember.app` | wires the 2D renderer and lighting | ported in I3-040 (F3-004, 2026-12-03) over a minimal 3D `Renderer`, without climate, lighting and post-processing |
 | `ember-desktop`, `ember-android` | depend on `ember.app` | ported in I3-050 (2026-12-03); GL 3.3 / ES 3.0 settings added (F3-005) |

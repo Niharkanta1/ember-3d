@@ -16,7 +16,7 @@ import java.util.Objects;
  * collects root motion, and makes the pose. Either the frame moves its clocks or, with {@link RootMotion}, the fixed
  * step.
  */
-final class Character implements Playback.Passing {
+final class Animated implements Playback.Passing {
 
     /** A change of the pair that moves no more than this share of the pose needs no fade. */
     private static final float SMALL_CHANGE = 0.25f;
@@ -61,7 +61,7 @@ final class Character implements Playback.Passing {
     private final Vector3 p0 = new Vector3();
     private final Vector3 p1 = new Vector3();
 
-    Character(Characters all, int entity) {
+    Animated(Characters all, int entity) {
         this.all = all;
         this.entity = entity;
     }

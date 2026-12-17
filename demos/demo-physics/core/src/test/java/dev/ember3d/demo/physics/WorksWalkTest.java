@@ -10,6 +10,9 @@ import com.badlogic.gdx.backends.headless.mock.graphics.MockGraphics;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.GdxNativesLoader;
+import dev.ember3d.animation.AnimationStateChanged;
+import dev.ember3d.animation.AnimationStates;
+import dev.ember3d.animation.AnimationStatesSystem;
 import dev.ember3d.assets.internal.AssetManifest;
 import dev.ember3d.assets.internal.GdxAssets;
 import dev.ember3d.core.Phase;
@@ -19,6 +22,7 @@ import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.internal.DefaultEventBus;
+import dev.ember3d.kit.character.CharacterAnimationSystem;
 import dev.ember3d.kit.character.CharacterController;
 import dev.ember3d.kit.character.CharacterControllerSystem;
 import dev.ember3d.kit.character.Crushed;
@@ -48,6 +52,7 @@ class WorksWalkTest {
     private final DefaultEventBus events = new DefaultEventBus(true);
     private final TimeState time = new TimeState(1f / 60f);
     private final List<Object> sent = new ArrayList<>();
+    private final List<String> states = new ArrayList<>();
     private final Level level;
     private final int hero;
     private final CharacterController walker;
@@ -68,6 +73,9 @@ class WorksWalkTest {
         Physics physics = new Physics(world, assets, events);
         world.addSystem(new CharacterControllerSystem(world, events, new PhysicsCharacters(physics)));
         world.addSystem(new PhysicsSystem(world, physics));
+        world.addSystem(new CharacterAnimationSystem(world, events));
+        world.addSystem(new AnimationStatesSystem(world, assets, events));
+        events.onGlobal(AnimationStateChanged.class, c -> states.add(c.to()));
         events.onGlobal(Landed.class, sent::add);
         events.onGlobal(Crushed.class, sent::add);
         level = new LevelLoader(assets, new PrefabLibrary(registry, assets, events)).load(world, "map.works");
@@ -103,6 +111,7 @@ class WorksWalkTest {
         world.runPhase(Phase.FIXED, time);
         events.beginFrame();
         events.flush();
+        world.runPhase(Phase.UPDATE, time);
     }
 
     private void rest(float seconds) {
@@ -145,6 +154,7 @@ class WorksWalkTest {
         walk(6.5f, 2.6f);
         assertThat(at(hero).y).isLessThan(0.6f);
         assertThat(sent).as("without a fall").isEmpty();
+        assertThat(states).as("nor the look of one").containsExactly("move");
     }
 
     @Test
@@ -165,6 +175,8 @@ class WorksWalkTest {
             step();
         }
         assertThat(world.name(walker.ground)).as("at " + at(hero)).isEqualTo("shaft-tower");
+        assertThat(states).contains("rise", "fall").containsAnyOf("hang", "climb");
+        assertThat(world.get(hero, AnimationStates.class).state()).isIn("move", "land", "climb");
         assertThat(at(hero).y).isCloseTo(5f, within(0.03f));
 
         world.get(hero, Transform.class).teleport(-4.1f, 1f, -7f);
@@ -187,6 +199,20 @@ class WorksWalkTest {
             step();
         }
         assertThat(world.name(walker.ground)).isEqualTo("board-1");
+    }
+
+    @Test
+    void downAWallItSlidesUntilItStands() {
+        Intent intent = world.add(hero, new Intent());
+        world.get(hero, Transform.class).teleport(-7.5f, 1f, -7f);
+        intent.moveX = 1f;
+        intent.jumpHeld = true;
+        for (int i = 0; i < 240; i++) {
+            intent.jump = i == 60;
+            step();
+        }
+        assertThat(states).containsSubsequence("rise", "slide", "move");
+        assertThat(states).last().isEqualTo("move");
     }
 
     @Test

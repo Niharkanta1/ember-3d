@@ -5,7 +5,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.animation.AnimationEvent;
 import dev.ember3d.animation.AnimationLayer;
-import dev.ember3d.animation.Animator;
+import dev.ember3d.animation.AnimationStates;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
@@ -14,18 +14,13 @@ import dev.ember3d.particles.ParticleEffect;
 import dev.ember3d.physics.RigidBody;
 
 /**
- * What the character of "Works" shows (F3-068): idle, and walk and run mixed by its speed; throwing with the upper body
- * while the legs run on, the ball leaving the hand at the clip's {@code release}; a dodge that goes as far as its clip;
- * dust at every {@code step}. The moments and the dodge's root motion are in {@code anim.dummy}.
+ * What the character of "Works" does besides moving (F3-068): throwing with the upper body while the legs run on, the
+ * ball leaving the hand at the clip's {@code release}; a dodge that goes as far as its clip; dust at every {@code step}.
+ * The moments and the dodge's root motion are in {@code anim.dummy}; which clip plays when is in {@code asm.walker}
+ * (F3-069).
  */
 final class WalkerMotions {
 
-    private static final String WALK = "Walking_A";
-    private static final String RUN = "Running_A";
-    private static final String DODGE = "Dodge_Backward";
-    /** Metres per second at which the feet do not slide, at the character's scale. */
-    private static final float WALK_SPEED = 0.62f;
-    private static final float RUN_SPEED = 3.4f;
     private static final float THROW_SPEED = 9f;
     private static final int MOST_BALLS = 12;
 
@@ -76,41 +71,12 @@ final class WalkerMotions {
         if (walker == World.NONE) {
             return;
         }
-        Animator a = world.get(walker, Animator.class);
-        AnimationLayer upper = world.get(walker, AnimationLayer.class);
-        CharacterController c = world.get(walker, CharacterController.class);
         if (context.input().justPressed("pitch")) {
-            upper.play("Throw");
+            world.get(walker, AnimationLayer.class).play("Throw");
         }
-        boolean dodging = DODGE.equals(a.clip) && !a.finished;
-        if (context.input().justPressed("dodge") && c.grounded && !dodging) {
-            show(a, DODGE, null, 0f, 1f);
-            a.loop = false;
-            a.fade = 0.05f;
-            a.restart();
-            return;
+        if (context.input().justPressed("dodge")) {
+            world.get(walker, AnimationStates.class).trigger("dodge");
         }
-        if (dodging) {
-            return;
-        }
-        float speed = (float) Math.hypot(c.velocity.x, c.velocity.z);
-        a.fade = 0.15f;
-        a.loop = true;
-        if (!c.grounded && c.airTime > 0.08f) {
-            show(a, "Jump_Idle", null, 0f, 1f);
-        } else if (speed < 0.15f) {
-            show(a, "Idle", null, 0f, 1f);
-        } else {
-            float run = Math.max(0f, Math.min(1f, (speed - WALK_SPEED) / (RUN_SPEED - WALK_SPEED)));
-            show(a, WALK, RUN, run, speed / (WALK_SPEED + (RUN_SPEED - WALK_SPEED) * run));
-        }
-    }
-
-    private static void show(Animator a, String clip, String blendClip, float blend, float speed) {
-        a.clip = clip;
-        a.blendClip = blendClip;
-        a.blend = blend;
-        a.speed = speed;
     }
 
     /** Takes the balls away. */

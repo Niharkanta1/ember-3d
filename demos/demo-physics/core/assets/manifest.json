@@ -11,6 +11,7 @@
     { "id": "model.walker", "path": "models/walker.gltf", "type": "model", "group": "global" },
     { "id": "model.dummy", "path": "models/dummy.glb", "type": "model", "group": "global" },
     { "id": "anim.dummy", "path": "animations/dummy.clips.json", "type": "clips", "group": "global" },
+    { "id": "asm.walker", "path": "animations/walker.asm.json", "type": "asm", "group": "global" },
     { "id": "level.yard", "path": "models/yard.glb", "type": "model", "group": "global" },
     { "id": "map.yard", "path": "maps/yard.map.json", "type": "json", "group": "global" },
     { "id": "map.works", "path": "maps/works.map.json", "type": "json", "group": "global" },

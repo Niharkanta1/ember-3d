@@ -7,6 +7,7 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
+import dev.ember3d.animation.AnimationStates;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.core.Time;
 import dev.ember3d.data.ComponentRegistry;
@@ -92,6 +93,9 @@ final class Panels {
         if (state.assetsOpen.get()) {
             assets();
         }
+        if (state.animationOpen.get()) {
+            animation();
+        }
     }
 
     private void menuBar() {
@@ -104,6 +108,7 @@ final class Panels {
                 ImGui.menuItem("Debug draw", "", state.debugOpen);
                 ImGui.menuItem("Events", "", state.eventsOpen);
                 ImGui.menuItem("Assets", "", state.assetsOpen);
+                ImGui.menuItem("Animation", "", state.animationOpen);
                 ImGui.separator();
                 ImGui.menuItem("Camera", "", state.cameraOpen);
                 ImGui.menuItem("Lighting", "", state.lightingOpen);
@@ -118,6 +123,58 @@ final class Panels {
                     ? "Right mouse + WASD/QE flies, middle pans, wheel zooms; F frames the selection, Home everything"
                     : "F1 hides the dev tools; Ctrl + click selects a model");
             ImGui.endMainMenuBar();
+        }
+    }
+
+    // ---- Animation ----
+
+    /** The state machine of the selected entity, or all of them when it has none, or the only one (F3-069). */
+    private void animation() {
+        ImGui.setNextWindowPos(710, 30, ImGuiCond.FirstUseEver);
+        ImGui.setNextWindowSize(380, 300, ImGuiCond.FirstUseEver);
+        if (ImGui.begin("Animation", state.animationOpen)) {
+            World world = state.world();
+            int selected = state.selection();
+            AnimationStates one = world == null || selected == World.NONE ? null
+                    : world.get(selected, AnimationStates.class);
+            ids.clear();
+            if (world != null && one == null) {
+                world.entities(ids);
+                for (int i = ids.size - 1; i >= 0; i--) {
+                    if (!world.has(ids.get(i), AnimationStates.class)) {
+                        ids.removeIndex(i);
+                    }
+                }
+                if (ids.size == 0) {
+                    ImGui.textDisabled("No entity has AnimationStates");
+                } else if (ids.size == 1) {
+                    one = world.get(ids.first(), AnimationStates.class);
+                }
+            }
+            for (int i = 0; i < ids.size && one == null; i++) {
+                int e = ids.get(i);
+                AnimationStates s = world.get(e, AnimationStates.class);
+                if (ImGui.selectable(String.format(Locale.ROOT, "%d %s: %s, %.2f s##%d", e & 0xFFFFF,
+                        world.name(e) == null ? "" : world.name(e), s.state(), s.timeInState(), e))) {
+                    state.selected = e;
+                }
+            }
+            if (one != null) {
+                machine(one);
+            }
+        }
+        ImGui.end();
+    }
+
+    private static void machine(AnimationStates s) {
+        ImGui.text(s.states + ": " + s.state());
+        ImGui.text(String.format(Locale.ROOT, "for %.2f s", s.timeInState()));
+        ImGui.textWrapped("Last change: " + s.lastChange());
+        ImGui.separator();
+        for (String parameter : s.parameters()) {   // "speed: float"
+            float value = s.get(parameter.substring(0, parameter.indexOf(':')));
+            ImGui.text(parameter + " = " + (parameter.endsWith("float") ? String.format(Locale.ROOT, "%.2f", value)
+                    : String.valueOf(value != 0f)));
         }
     }
 

@@ -3,7 +3,9 @@
  "components": {
   "Transform": { "scale": [0.75, 0.75, 0.75] },
   "Model": { "asset": "model.dummy" },
-  "Animator": { "clip": "Idle" },
+  "Animator": {},
+  "AnimationStates": { "states": "asm.walker" },
+  "CharacterAnimation": {},
   "AnimationLayer": { "mask": "upper" },
   "RootMotion": {},
   "CapsuleBody": { "radius": 0.4667, "height": 2.2667 },
