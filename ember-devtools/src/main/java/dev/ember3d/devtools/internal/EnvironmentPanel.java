@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.JsonWriter;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.render.EnvironmentValues;
 import dev.ember3d.render.Environments;
@@ -223,6 +224,12 @@ final class EnvironmentPanel {
             b.append(",\n  \"grade\": { \"exposure\": ").append(number(v.exposure)).append(", \"contrast\": ")
                     .append(number(v.contrast)).append(", \"saturation\": ").append(number(v.saturation))
                     .append(", \"tint\": ").append(hex(v.tint)).append(" }");
+        }
+        for (String part : new String[] {"air", "wind"}) {   // not among the values: as the file has them (F3-074)
+            JsonValue kept = file == null ? null : file.get(part);
+            if (kept != null) {
+                b.append(",\n  \"").append(part).append("\": ").append(kept.toJson(JsonWriter.OutputType.json));
+            }
         }
         return b.append("\n}\n").toString();
     }

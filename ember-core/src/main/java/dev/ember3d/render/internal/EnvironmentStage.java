@@ -57,6 +57,8 @@ public final class EnvironmentStage implements Environments {
 
     /** Pictures a sky can be mixed of: a blend between two, and a third when it is turned around on the way. */
     static final int MAX_PICTURES = 3;
+    /** Effects in the air of one file (F3-074); in a blend there can be more. */
+    static final int MAX_AIR = 8;
 
     private static final Log LOG = Log.get("render");
 
@@ -73,8 +75,55 @@ public final class EnvironmentStage implements Environments {
         final SkyPicture[] pictures = new SkyPicture[MAX_PICTURES];
         final float[] weights = new float[MAX_PICTURES];
         int pictureCount;
+        /** Effects in the air and how many particles of each (F3-074). */
+        final EnvironmentFile.Air[] air = new EnvironmentFile.Air[3 * MAX_AIR];
+        final float[] airAmounts = new float[3 * MAX_AIR];
+        int airCount;
+        /** Metres per second along X and Z, and the share that gusts change. */
+        boolean wind;
+        float windX;
+        float windZ;
+        float gusts;
+
+        void clearAir() {
+            Arrays.fill(air, null);
+            airCount = 0;
+            wind = false;
+            windX = 0f;
+            windZ = 0f;
+            gusts = 0f;
+        }
+
+        /** Adds some of an effect; one that is there already keeps its box and direction. */
+        void addAir(EnvironmentFile.Air effect, float amount) {
+            if (amount <= 0f) {
+                return;
+            }
+            for (int i = 0; i < airCount; i++) {
+                if (air[i].effect().equals(effect.effect())) {
+                    airAmounts[i] += amount;
+                    return;
+                }
+            }
+            if (airCount < air.length) {
+                air[airCount] = effect;
+                airAmounts[airCount++] = amount;
+            }
+        }
+
+        void setAir(Look o) {
+            clearAir();
+            for (int i = 0; i < o.airCount; i++) {
+                addAir(o.air[i], o.airAmounts[i]);
+            }
+            wind = o.wind;
+            windX = o.windX;
+            windZ = o.windZ;
+            gusts = o.gusts;
+        }
 
         void set(Look o) {
+            setAir(o);
             System.arraycopy(o.v, 0, v, 0, COUNT);
             sky = o.sky;
             sun = o.sun;
@@ -330,6 +379,17 @@ public final class EnvironmentStage implements Environments {
         fill();
     }
 
+    /** Tells what is in the air now, blended (F3-074). */
+    void air(AirSink sink) {
+        sink.beginAir();
+        for (int i = 0; i < mixed.airCount; i++) {
+            EnvironmentFile.Air a = mixed.air[i];
+            sink.air(a.effect(), mixed.airAmounts[i], a.box(), a.direction());
+        }
+        sink.endAir();
+        sink.wind(mixed.wind, mixed.windX, mixed.windZ, mixed.gusts);
+    }
+
     /** Whether the renderer draws from {@link Lighting} alone, as without this class. */
     boolean plain() {
         return plain;
@@ -395,6 +455,7 @@ public final class EnvironmentStage implements Environments {
         v[SHADOW_SOFTNESS] = lighting.shadowSoftness;
         out.shadowFade = false;
         out.clearPictures();
+        out.clearAir();
         if (file != null) {
             side(file, out);
         }
@@ -459,6 +520,17 @@ public final class EnvironmentStage implements Environments {
                 v[SHADOW_DISTANCE] = f.shadows.distance();
             }
         }
+        if (f.air != null) {
+            for (int i = 0; i < f.air.size(); i++) {
+                out.addAir(f.air.get(i), f.air.get(i).amount());
+            }
+        }
+        if (f.wind != null) {
+            out.wind = true;
+            out.windX = f.wind.x();
+            out.windZ = f.wind.z();
+            out.gusts = f.wind.gusts();
+        }
         if (f.grade != null) {
             out.grade = true;
             v[EXPOSURE] = f.grade.exposure();
@@ -502,6 +574,17 @@ public final class EnvironmentStage implements Environments {
         out.sun = a.sun || b.sun;
         out.fog = a.fog || b.fog;
         out.grade = a.grade || b.grade;
+        out.clearAir();
+        for (int i = 0; i < b.airCount; i++) {
+            out.addAir(b.air[i], b.airAmounts[i] * t);
+        }
+        for (int i = 0; i < a.airCount; i++) {
+            out.addAir(a.air[i], a.airAmounts[i] * (1f - t));
+        }
+        out.wind = a.wind || b.wind;
+        out.windX = a.windX + (b.windX - a.windX) * t;
+        out.windZ = a.windZ + (b.windZ - a.windZ) * t;
+        out.gusts = a.wind && b.wind ? a.gusts + (b.gusts - a.gusts) * t : a.wind ? a.gusts : b.gusts;
         out.clearPictures();
         for (int i = 0; i < b.pictureCount; i++) {
             out.add(b.pictures[i], b.weights[i] * t);

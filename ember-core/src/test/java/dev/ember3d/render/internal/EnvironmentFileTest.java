@@ -105,7 +105,7 @@ class EnvironmentFileTest {
                 + "'ambient': { 'sky': 'blue', 'intensity': -1 }, 'grade': 5 }")).isNull();
         assertThat(problems).containsExactly(
                 "sun: unknown key \"colour\" (known: yaw, pitch, color, intensity)",
-                "unknown key \"clouds\" (known: version, sky, sun, ambient, fog, grade, shadows)",
+                "unknown key \"clouds\" (known: version, sky, sun, ambient, fog, grade, shadows, air, wind)",
                 "grade: must be an object ({ ... })",
                 "version 2 is not supported (current is 1)",
                 "sun: \"yaw\" is required",
@@ -140,5 +140,28 @@ class EnvironmentFileTest {
         refused("'shadows': { 'softness': 1.5, 'strength': 3 }",
                 "shadows: \"softness\" must be 0, 1 or 2 (was 1.5)",
                 "shadows: \"strength\" must be from 0 to 1 (was 3)");
+    }
+
+    @Test
+    void airAndWindAreRead() {
+        EnvironmentFile f = read("{ 'version': 1, 'air': [ { 'effect': 'ember.rain', 'amount': 600 }, "
+                + "{ 'effect': 'effect.x', 'amount': 5, 'box': [1, 2, 3], 'direction': [1, 0, 0] } ], "
+                + "'wind': { 'yaw': 90, 'speed': 5 } }");
+        assertThat(problems).isEmpty();
+        assertThat(f.air).hasSize(2);
+        assertThat(f.air.get(0).box()).containsExactly(16f, 10f, 16f);
+        assertThat(f.air.get(0).direction()).containsExactly(0f, -1f, 0f);
+        assertThat(f.air.get(1).box()).containsExactly(1f, 2f, 3f);
+        assertThat(f.wind.x()).as("yaw 90 blows along X").isEqualTo(5f, org.assertj.core.api.Assertions.within(1e-4f));
+        assertThat(f.wind.gusts()).isEqualTo(0.3f);
+
+        refused("'air': [ { 'amount': -1, 'box': [1, 2] }, { 'effect': 'a', 'amount': 1 }, "
+                        + "{ 'effect': 'a', 'amount': 1, 'direction': 'down' } ], 'wind': { 'yaw': 0 }",
+                "air[0]: \"effect\" is required",
+                "air[0]: \"amount\" must be from 0 to 100000 (was -1)",
+                "air[0]: \"box\" must be three numbers of 0.1 or more ([x, y, z])",
+                "air[2]: \"effect\" names 'a' a second time",
+                "air[2]: \"direction\" must be three numbers ([x, y, z])",
+                "wind: \"speed\" is required");
     }
 }

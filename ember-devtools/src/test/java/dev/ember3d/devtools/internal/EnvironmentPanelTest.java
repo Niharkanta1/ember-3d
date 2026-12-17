@@ -51,6 +51,9 @@ class EnvironmentPanelTest {
         assertThat(plain.has("grade")).isFalse();
         assertThat(plain.has("shadows")).isFalse();
         assertThat(plain.has("ambient")).isTrue();
+        assertThat(plain.has("air")).isFalse();
+        assertThat(json("{ \"air\": [ { \"effect\": \"ember.rain\", \"amount\": 9 } ] }").get("air").get(0)
+                .getString("effect")).isEqualTo("ember.rain");
 
         JsonValue sky = json("{ \"sky\": { \"picture\": \"texture.hills\", \"turn\": 90 } }").get("sky");
         assertThat(sky.getString("picture")).isEqualTo("texture.hills");

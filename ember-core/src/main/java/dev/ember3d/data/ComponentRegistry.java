@@ -19,7 +19,9 @@ import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.particles.ParticleEmitter;
 import dev.ember3d.render.DirectionalLight;
+import dev.ember3d.render.Flicker;
 import dev.ember3d.render.GroundShadow;
+import dev.ember3d.render.LightCone;
 import dev.ember3d.render.MaterialParams;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.Outline;
@@ -106,6 +108,8 @@ public final class ComponentRegistry {
         register(SpotLight.class, SpotLight::new);
         register(Outline.class, Outline::new);
         register(GroundShadow.class, GroundShadow::new);   // F3-073
+        register(Flicker.class, Flicker::new);   // F3-074
+        register(LightCone.class, LightCone::new);
         register(TopDownCamera.class, TopDownCamera::new);   // F3-019
         register(OrbitCamera.class, OrbitCamera::new);
         register(CameraShake.class, CameraShake::new);

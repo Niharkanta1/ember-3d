@@ -1,0 +1,2 @@
+{ "version": 1, "additive": false, "speed": [0.02, 0.1], "spread": 180, "lifetime": [6, 10], "size": [0.028, 0.028],
+  "colors": ["#fff4dc90", "#fff4dc00"], "fadeIn": 0.3, "windShare": 0.15, "wander": 0.12 }

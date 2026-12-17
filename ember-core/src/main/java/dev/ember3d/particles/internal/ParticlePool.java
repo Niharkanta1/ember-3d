@@ -3,16 +3,13 @@ package dev.ember3d.particles.internal;
 import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.RandomXS128;
+import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
-import dev.ember3d.core.Log;
+import dev.ember3d.assets.Assets;
 import dev.ember3d.particles.ParticleEffect;
 import dev.ember3d.particles.Particles;
 import dev.ember3d.render.internal.BillboardSource;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 
 /**
  * The particles (F3-031), without GL: emitting, moving, ageing and removing them in reused arrays (live particles are
@@ -26,9 +23,8 @@ public final class ParticlePool implements Particles, BillboardSource {
     /** Particles at most: 4 vertices each must fit short indices. */
     public static final int MAX_CAPACITY = 1 << 14;
 
-    private static final Log LOG = Log.get("particles");
-    /** Below this speed (m/s) a stretched particle is drawn as a plain quad. */
-    private static final float STILL = 1e-3f;
+    /** The engine's picture of a leaf, as a texture of an effect (F3-074). */
+    public static final String LEAF = BillboardSource.LEAF;
 
     private int capacity;
     private int count;
@@ -43,6 +39,10 @@ public final class ParticlePool implements Particles, BillboardSource {
     private float[] rotation;   // angle, spin (degrees, degrees per second)
     private float[] motion;     // gravity, drag, stretch
     private int[] group;
+    private float[] air;        // wind share, wander, floor (F3-074)
+    private float[] fadeIn;
+    private float[] phase;      // of its wandering
+    private int phases;
 
     /** Groups met so far: texture (null for the built-in dot) and blend mode. Grow, never shrink. */
     private final Array<String> groupTextures = new Array<>(true, 4);
@@ -51,8 +51,11 @@ public final class ParticlePool implements Particles, BillboardSource {
     private int[] groupStart = new int[4];
     private int[] groupCursor = new int[4];
 
-    private final Map<String, ParticleEffect> effects = new HashMap<>();
-    private final Set<String> warned = new HashSet<>();
+    private final EffectLibrary effects = new EffectLibrary();
+    private final Wind wind = new Wind();
+    private final QuadWriter quads = new QuadWriter();
+    private final SurroundPool surrounding = new SurroundPool(effects, wind);
+    private double time;
     private final RandomXS128 random = new RandomXS128();
 
     public ParticlePool() {
@@ -70,6 +73,9 @@ public final class ParticlePool implements Particles, BillboardSource {
         rotation = new float[n * 2];
         motion = new float[n * 3];
         group = new int[n];
+        air = new float[n * 3];
+        fadeIn = new float[n];
+        phase = new float[n];
         count = 0;
     }
 
@@ -81,7 +87,7 @@ public final class ParticlePool implements Particles, BillboardSource {
     public void define(String name, ParticleEffect effect) {
         Objects.requireNonNull(name, "name");
         check(effect);
-        effects.put(name, effect);
+        effects.define(name, effect);
     }
 
     @Override
@@ -107,12 +113,62 @@ public final class ParticlePool implements Particles, BillboardSource {
         return effect == null ? 0 : emit(effect, x, y, z, dirX, dirY, dirZ, n);
     }
 
-    private ParticleEffect named(String name) {
-        ParticleEffect effect = effects.get(name);
-        if (effect == null && warned.add(String.valueOf(name))) {
-            LOG.warn("Unknown particle effect \"" + name + "\"; defined: " + effects.keySet());
+    /** Gives it the game's assets, for effect files; {@code strict} makes a file with problems throw (dev runs). */
+    public void bind(Assets assets, boolean strict) {
+        effects.bind(assets, strict);
+    }
+
+    /** The particles around the camera (F3-074), which are drawn beside these. */
+    public SurroundPool surrounding() {
+        return surrounding;
+    }
+
+    @Override
+    public void surround(String effect, int amount) {
+        surrounding.surround(effect, amount, SurroundPool.BOX, SurroundPool.DOWN);
+    }
+
+    @Override
+    public void surround(String effect, int amount, Vector3 box, Vector3 direction) {
+        surrounding.surround(effect, amount, box, direction);
+    }
+
+    @Override
+    public Vector3 wind() {
+        return wind.steady;
+    }
+
+    @Override
+    public void setGusts(float share) {
+        if (!(share >= 0f && share <= 1f)) {
+            throw new IllegalArgumentException("Gusts must be from 0 to 1, got " + share);
         }
-        return effect;
+        wind.gusts = share;
+    }
+
+    @Override
+    public void setDensity(float share) {
+        surrounding.setDensity(share);
+    }
+
+    @Override
+    public float density() {
+        return surrounding.density();
+    }
+
+    /**
+     * Moves what is at {@code p} in {@code xyz} by about {@code way} metres on a path of its own. Three slow waves;
+     * {@code phase} tells one path from another.
+     */
+    static void wander(float[] xyz, int p, float way, double time, float phase) {
+        float t = (float) (time % 6283.1853);   // whole turns of all three waves
+        xyz[p] += way * MathUtils.sin(t * 1.1f + phase);
+        xyz[p + 1] += way * 0.6f * MathUtils.sin(t * 1.7f + phase * 1.3f + 2f);
+        xyz[p + 2] += way * MathUtils.sin(t * 0.9f + phase * 1.7f + 4f);
+    }
+
+    private ParticleEffect named(String name) {
+        return effects.named(name);
     }
 
     @Override
@@ -190,6 +246,11 @@ public final class ParticlePool implements Particles, BillboardSource {
             motion[p + 1] = Math.max(0f, effect.drag);
             motion[p + 2] = Math.max(0f, effect.stretch);
             group[i] = g;
+            air[p] = effect.windShare;
+            air[p + 1] = effect.wander;
+            air[p + 2] = effect.floor;
+            fadeIn[i] = effect.fadeIn;
+            phase[i] = phases++ % 1000 * 2.4f;
         }
         return emitted;
     }
@@ -199,7 +260,7 @@ public final class ParticlePool implements Particles, BillboardSource {
     }
 
     /** Throws when the effect cannot be emitted, naming the value. */
-    private static void check(ParticleEffect e) {
+    static void check(ParticleEffect e) {
         if (e == null) {
             throw new IllegalArgumentException("Particle effect is null");
         }
@@ -217,6 +278,10 @@ public final class ParticlePool implements Particles, BillboardSource {
         if (!(e.startSize >= 0f) || !(e.endSize >= 0f)) {
             throw new IllegalArgumentException("ParticleEffect sizes must be >= 0, got " + e.startSize + " and "
                     + e.endSize);
+        }
+        if (!(e.wander >= 0f) || !(e.windShare >= 0f) || !(e.fadeIn >= 0f && e.fadeIn <= 1f)) {
+            throw new IllegalArgumentException("ParticleEffect.wander and windShare must be >= 0 and fadeIn 0 to 1, got "
+                    + e.wander + ", " + e.windShare + " and " + e.fadeIn);
         }
         if (!(e.maxSpin >= e.minSpin)) {
             throw new IllegalArgumentException("ParticleEffect spin must have min <= max, got " + e.minSpin + " to "
@@ -276,6 +341,9 @@ public final class ParticlePool implements Particles, BillboardSource {
         float[] oldRotation = rotation;
         float[] oldMotion = motion;
         int[] oldGroup = group;
+        float[] oldAir = air;
+        float[] oldFadeIn = fadeIn;
+        float[] oldPhase = phase;
         allocate(capacity);
         System.arraycopy(oldPosition, 0, position, 0, keep * 3);
         System.arraycopy(oldVelocity, 0, velocity, 0, keep * 3);
@@ -286,6 +354,9 @@ public final class ParticlePool implements Particles, BillboardSource {
         System.arraycopy(oldRotation, 0, rotation, 0, keep * 2);
         System.arraycopy(oldMotion, 0, motion, 0, keep * 3);
         System.arraycopy(oldGroup, 0, group, 0, keep);
+        System.arraycopy(oldAir, 0, air, 0, keep * 3);
+        System.arraycopy(oldFadeIn, 0, fadeIn, 0, keep);
+        System.arraycopy(oldPhase, 0, phase, 0, keep);
         count = keep;
     }
 
@@ -308,6 +379,8 @@ public final class ParticlePool implements Particles, BillboardSource {
         if (!(delta > 0f)) {
             return;
         }
+        wind.advance(delta);
+        time += delta;
         int i = 0;
         while (i < count) {
             age[i] += delta;
@@ -327,6 +400,17 @@ public final class ParticlePool implements Particles, BillboardSource {
             position[p] += velocity[p] * delta;
             position[p + 1] += velocity[p + 1] * delta;
             position[p + 2] += velocity[p + 2] * delta;
+            if (air[p] > 0f) {
+                position[p] += wind.now.x * air[p] * delta;
+                position[p + 1] += wind.now.y * air[p] * delta;
+                position[p + 2] += wind.now.z * air[p] * delta;
+            }
+            if (air[p + 1] > 0f) {
+                wander(position, p, air[p + 1] * delta, time, phase[i]);
+            }
+            if (position[p + 1] < air[p + 2]) {
+                age[i] = life[i];   // gone in the next step
+            }
             rotation[i * 2] += rotation[i * 2 + 1] * delta;
             i++;
         }
@@ -348,6 +432,9 @@ public final class ParticlePool implements Particles, BillboardSource {
         rotation[to * 2 + 1] = rotation[from * 2 + 1];
         System.arraycopy(motion, from * 3, motion, to * 3, 3);
         group[to] = group[from];
+        System.arraycopy(air, from * 3, air, to * 3, 3);
+        fadeIn[to] = fadeIn[from];
+        phase[to] = phase[from];
     }
 
     @Override
@@ -390,109 +477,22 @@ public final class ParticlePool implements Particles, BillboardSource {
             groupCursor[g] = start;
             start += groupCount[g];
         }
-        // the view: d forward, r right = d × up, u up = r × d
-        float fx = camera.direction.x;
-        float fy = camera.direction.y;
-        float fz = camera.direction.z;
-        float rx = fy * camera.up.z - fz * camera.up.y;
-        float ry = fz * camera.up.x - fx * camera.up.z;
-        float rz = fx * camera.up.y - fy * camera.up.x;
-        float rl = (float) Math.sqrt(rx * rx + ry * ry + rz * rz);
-        if (rl < 1e-6f) {
-            rx = 1f;
-            ry = 0f;
-            rz = 0f;
-        } else {
-            rx /= rl;
-            ry /= rl;
-            rz /= rl;
-        }
-        float ux = ry * fz - rz * fy;
-        float uy = rz * fx - rx * fz;
-        float uz = rx * fy - ry * fx;
-
+        quads.look(camera);
         for (int i = 0; i < count; i++) {
             float t = Math.min(1f, age[i] / life[i]);
             float half = 0.5f * (size[i * 2] + (size[i * 2 + 1] - size[i * 2]) * t);
             int p = i * 3;
-            float ax;
-            float ay;
-            float az;
-            float bx;
-            float by;
-            float bz;
-            float stretch = motion[p + 2];
-            float vx = velocity[p];
-            float vy = velocity[p + 1];
-            float vz = velocity[p + 2];
-            boolean stretched = false;
-            if (stretch > 0f) {
-                // the motion across the view
-                float along = vx * fx + vy * fy + vz * fz;
-                float sx = vx - fx * along;
-                float sy = vy - fy * along;
-                float sz = vz - fz * along;
-                float across = (float) Math.sqrt(sx * sx + sy * sy + sz * sz);
-                if (across > STILL) {
-                    float speed = (float) Math.sqrt(vx * vx + vy * vy + vz * vz);
-                    float length = half + 0.5f * speed * stretch;
-                    sx /= across;
-                    sy /= across;
-                    sz /= across;
-                    ax = sx * length;
-                    ay = sy * length;
-                    az = sz * length;
-                    // across the motion, in the view plane: d × s
-                    bx = (fy * sz - fz * sy) * half;
-                    by = (fz * sx - fx * sz) * half;
-                    bz = (fx * sy - fy * sx) * half;
-                    stretched = true;
-                } else {
-                    ax = ay = az = bx = by = bz = 0f;
-                }
-            } else {
-                ax = ay = az = bx = by = bz = 0f;
-            }
-            if (!stretched) {
-                float angle = rotation[i * 2];
-                float cos = MathUtils.cosDeg(angle);
-                float sin = MathUtils.sinDeg(angle);
-                ax = (rx * cos + ux * sin) * half;
-                ay = (ry * cos + uy * sin) * half;
-                az = (rz * cos + uz * sin) * half;
-                bx = (ux * cos - rx * sin) * half;
-                by = (uy * cos - ry * sin) * half;
-                bz = (uz * cos - rz * sin) * half;
-            }
             int c = i * 8;
             float r = color[c] + (color[c + 4] - color[c]) * t;
             float gr = color[c + 1] + (color[c + 5] - color[c + 1]) * t;
             float b = color[c + 2] + (color[c + 6] - color[c + 2]) * t;
             float a = color[c + 3] + (color[c + 7] - color[c + 3]) * t;
-            float px = position[p];
-            float py = position[p + 1];
-            float pz = position[p + 2];
-            int o = groupCursor[group[i]]++ * 4 * VERTEX_FLOATS;
-            o = vertex(out, o, px - ax - bx, py - ay - by, pz - az - bz, 0f, 1f, r, gr, b, a);
-            o = vertex(out, o, px + ax - bx, py + ay - by, pz + az - bz, 1f, 1f, r, gr, b, a);
-            o = vertex(out, o, px + ax + bx, py + ay + by, pz + az + bz, 1f, 0f, r, gr, b, a);
-            vertex(out, o, px - ax + bx, py - ay + by, pz - az + bz, 0f, 0f, r, gr, b, a);
+            float shown = fadeIn[i] > 0f ? Math.min(1f, t / fadeIn[i]) : 1f;
+            quads.write(out, groupCursor[group[i]]++, position[p], position[p + 1], position[p + 2],
+                    velocity[p], velocity[p + 1], velocity[p + 2], motion[p + 2], half, rotation[i * 2], r, gr, b,
+                    a * shown);
         }
         return count;
-    }
-
-    private static int vertex(float[] out, int o, float x, float y, float z, float u, float v, float r, float g,
-            float b, float a) {
-        out[o] = x;
-        out[o + 1] = y;
-        out[o + 2] = z;
-        out[o + 3] = u;
-        out[o + 4] = v;
-        out[o + 5] = r;
-        out[o + 6] = g;
-        out[o + 7] = b;
-        out[o + 8] = a;
-        return o + VERTEX_FLOATS;
     }
 
     // ---------------------------------------------------------------------------------------------------------------

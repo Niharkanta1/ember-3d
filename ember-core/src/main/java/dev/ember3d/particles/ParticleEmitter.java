@@ -10,7 +10,7 @@ import dev.ember3d.core.PublicApi;
 @PublicApi
 public final class ParticleEmitter {
 
-    /** The name of an effect defined with {@link Particles#define}. */
+    /** The name of an effect defined with {@link Particles#define}, or the ID of an effect file (F3-074). */
     public String effect;
     /** Particles per second. */
     public float rate = 10f;

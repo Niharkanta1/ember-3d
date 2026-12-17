@@ -1,6 +1,6 @@
 # F3-072 — Sky and environment files
 
-- Status: Implemented 2026-12-17 (I3-792); the phone budget and the phone after the background (criterion 8) are open
+- Status: Implemented 2026-12-17 (I3-792); the phone after the background (criterion 8) is open
 - Phase: 5
 - Module / package: `ember-core` (`ember.render`, `ember.assets`, `ember.scene3d`), `ember-devtools`
 - Depends on: F3-013 (lights, shadows, fog), F3-011 (shaders), F3-014 (post effects), F3-057 (maps)
@@ -212,3 +212,7 @@ Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
    measurement) and coming back from the background. 9. `gradlew build` passes.
 
 **Deviations:** none beyond the open checks.
+
+**Phone budget** (release, with I3-796, 2026-12-17, about 1600 x 900): the day's sky costs 0.38 ms where it fills a
+little less than half the picture (40 more of them: 29.7 to 44.7 ms, twice). The budget is 0.4 ms for half, so it is
+right at it.

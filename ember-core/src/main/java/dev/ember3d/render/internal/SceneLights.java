@@ -20,6 +20,7 @@ import dev.ember3d.core.Log;
 import dev.ember3d.ecs.Family;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.render.Flicker;
 import dev.ember3d.render.Lighting;
 import dev.ember3d.render.PointLight;
 import dev.ember3d.render.QualityTier;
@@ -70,6 +71,9 @@ public final class SceneLights implements Disposable {
 
     private static final Log LOG = Log.get("render");
     private static final Vector3 FORWARD = new Vector3(0f, 0f, 1f);
+
+    /** Seconds of the game's time, for {@link Flicker}. */
+    private double time;
 
     private final Slots slots;
     private final IntFunction<DirectionalShadowLight> shadowFactory;
@@ -209,6 +213,45 @@ public final class SceneLights implements Disposable {
         }
     }
 
+    /** Moves {@link Flicker} on. */
+    public void advance(float delta) {
+        time += delta;
+    }
+
+    /** What is left of an entity's light in this moment, 0 to 1: less than 1 while it has a {@link Flicker}. */
+    float flicker(World world, int entity) {
+        Flicker f = world.get(entity, Flicker.class);
+        if (f == null) {
+            return 1f;
+        }
+        if (!(f.amount >= 0f && f.amount <= 1f) || !(f.speed >= 0f) || !(f.move >= 0f)) {
+            String name = world.name(entity);
+            String message = "Flicker on entity " + entity + (name == null ? "" : " ('" + name + "')")
+                    + ": amount must be from 0 to 1, speed and move 0 or more, got " + f.amount + ", " + f.speed
+                    + " and " + f.move;
+            if (reported.add(message)) {
+                LOG.error(message + "; it does not flicker");
+            }
+            return 1f;
+        }
+        // slow breathing with quick licks on it
+        double at = time * f.speed;
+        return 1f - f.amount * (0.6f * SmoothNoise.at(entity * 5, at * 0.4) + 0.4f * SmoothNoise.at(entity * 5 + 1, at));
+    }
+
+    /** The light of an entity with a {@link Flicker}: as strong as it is now, and where it is now. */
+    private float flicker(World world, int entity, Vector3 position) {
+        float left = flicker(world, entity);
+        Flicker f = world.get(entity, Flicker.class);
+        if (f != null && f.move > 0f && f.speed >= 0f) {
+            double at = time * f.speed * 0.6;
+            position.add((2f * SmoothNoise.at(entity * 5 + 2, at) - 1f) * f.move,
+                    (2f * SmoothNoise.at(entity * 5 + 3, at) - 1f) * f.move,
+                    (2f * SmoothNoise.at(entity * 5 + 4, at) - 1f) * f.move);
+        }
+        return left;
+    }
+
     private void check(Lighting lighting, boolean devMode) {
         String problem = lighting.problem();
         if (problem != null) {
@@ -282,7 +325,7 @@ public final class SceneLights implements Disposable {
             world.transforms().getInterpolatedWorldMatrix(e, alpha, matrix);
             matrix.getTranslation(light.position);
             light.color.set(c.color);
-            light.intensity = c.intensity;
+            light.intensity = c.intensity * flicker(world, e, light.position);
             points.add(light);
             pointRanges.add(c.range);
         }
@@ -320,7 +363,7 @@ public final class SceneLights implements Disposable {
             matrix.getTranslation(light.position);
             light.direction.set(FORWARD).rot(matrix).nor();
             light.color.set(c.color);
-            light.intensity = c.intensity;
+            light.intensity = c.intensity * flicker(world, e, light.position);
             light.setConeDeg(c.outerAngle, Math.min(c.innerAngle, c.outerAngle * 0.999f));
             spots.add(light);
             spotRanges.add(c.range);

@@ -85,6 +85,8 @@ class ViewerDemoTest {
         assertThat(actions.get("scorch").asStringArray()).containsExactly("TAP");   // a desktop click is a TAP too
         assertThat(actions.get("shake").asStringArray()).contains("X");
         assertThat(actions.get("sky").asStringArray()).contains("E");
+        assertThat(actions.get("air").asStringArray()).contains("W");
+        assertThat(ViewerScene.AIR).hasSameSizeAs(ViewerScene.AMOUNTS);
         for (String environment : ViewerScene.ENVIRONMENTS) {
             assertThat(environment == null || manifest().containsKey(environment)).as(environment).isTrue();
         }

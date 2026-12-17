@@ -1,0 +1,3 @@
+{ "version": 1, "texture": "ember.leaf", "additive": false, "speed": [0.3, 0.8], "spread": 40, "lifetime": [6, 9],
+  "size": [0.1, 0.1], "colors": ["#f0a0b8ff", "#e8809800"], "spin": [-120, 120], "fadeIn": 0.1, "windShare": 1,
+  "wander": 0.5 }

@@ -218,6 +218,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     private DecalDraw decals;
     private final GroundShadowDraw groundShadows;
     private final SkyBlurs blurs = new SkyBlurs();
+    private final LightConeDraw lightCones;
     /** Camera-facing quads such as particles (F3-031), one draw helper per source. */
     private final Array<BillboardDraw> billboards = new Array<>(true, 2);
     private final Matrix4 scratch = new Matrix4();
@@ -270,6 +271,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         this.stage = Objects.requireNonNull(stage, "stage");
         this.sky = new SkyDraw(library::glsl, stage);
         this.groundShadows = new GroundShadowDraw(library);
+        this.lightCones = new LightConeDraw(library);
         this.frame.look = stage.look;
         this.frame.blurs = blurs;
         this.lights = new SceneLights(library.tier(), size -> new DirectionalShadowLight(size, size));
@@ -306,6 +308,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         this.camera = camera;
         frame.advance(delta, screenWidth, screenHeight, camera.near, camera.far);
         culling.begin(camera);
+        lights.advance(delta);
         if (!prepare(world, assets)) {
             drawCalls = 0;
             drewSceneDepth = false;
@@ -422,6 +425,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             if (b.prepare(delta, camera, libraryStamp, assets.generation())) {
                 providers.add(b);
             }
+        }
+        if (lightCones.prepare(world, alpha, lights, culling, libraryStamp,
+                library.depthFetch() || drewSceneDepth && frame.sceneDepthReady.getAsBoolean())) {
+            providers.add(lightCones);
+            sceneDepth = true;   // from the next frame on there is a copy to read, where one is needed
         }
         scenes.renderColors();
         drawOutlines(assets.generation());
@@ -618,7 +626,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     }
 
     /** Where {@code sceneDepth} shaders get the scene depth from (F3-016); the supplier returns null for none. */
-    public void setSceneDepth(java.util.function.Supplier<com.badlogic.gdx.graphics.Texture> sceneDepth) {
+    public void setSceneDepth(java.util.function.Supplier<com.badlogic.gdx.graphics.Texture> sceneDepth,
+            java.util.function.BooleanSupplier ready) {
+        frame.sceneDepthReady = Objects.requireNonNull(ready, "ready");
         frame.sceneDepth = Objects.requireNonNull(sceneDepth, "sceneDepth");
     }
 
@@ -1085,6 +1095,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         lights.dispose();
         sky.dispose();
         groundShadows.dispose();
+        lightCones.dispose();
         blurs.dispose();
         outlineMeshes.dispose();
         if (outlineBatch != null) {

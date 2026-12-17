@@ -294,6 +294,11 @@ public final class PostChain implements PostEffects, Disposable {
         }
     }
 
+    /** Whether {@link #sceneDepth} can give a picture this frame; makes none, as it is too early for one (F3-074). */
+    public boolean hasSceneDepth() {
+        return active && targets != null && targets.scene.depthTexture != null;
+    }
+
     /**
      * The scene depth for {@code sceneDepth} shaders (F3-016): at the first call of a frame, copies the scene target's
      * depth into the depth copy target and binds the scene target again. Null when this frame has no scene target or

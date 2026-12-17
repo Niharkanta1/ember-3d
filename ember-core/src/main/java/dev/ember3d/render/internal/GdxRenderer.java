@@ -46,6 +46,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private final MaterialLibrary materials;
     private final PostChain post;
     private final EnvironmentStage environment;
+    private AirSink air;
     private final Runnable rebindScene;
     private WorldPass worldPass;
     private boolean viewCulling = true;
@@ -162,6 +163,9 @@ public final class GdxRenderer implements Renderer, Disposable {
         materials.setDevMode(devMode);
         worldPass();
         environment.advance(delta);
+        if (air != null) {
+            environment.air(air);
+        }
         // the scene target's size: smaller than the window while ember.pixelate is on
         worldPass.draw(world, assets, camera, lighting, clearColor, alpha, delta, post.sceneWidth(),
                 post.sceneHeight(), rebindScene);
@@ -181,6 +185,11 @@ public final class GdxRenderer implements Renderer, Disposable {
         if (worldPass != null) {
             worldPass.addBillboards(source);
         }
+    }
+
+    /** Where the environment's effects and wind go each frame (F3-074); the app sets it at boot. Null is nowhere. */
+    public void setAir(AirSink air) {
+        this.air = air;
     }
 
     /** Installs the animation hook (F3-026) for the world pass; the app calls it at boot. Null removes it. */
@@ -206,7 +215,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private WorldPass worldPass() {
         if (worldPass == null) {
             worldPass = new WorldPass(materials, environment);
-            worldPass.setSceneDepth(post::sceneDepth);
+            worldPass.setSceneDepth(post::sceneDepth, post::hasSceneDepth);
             worldPass.setDecals(decals);
             for (BillboardSource source : billboards) {
                 worldPass.addBillboards(source);

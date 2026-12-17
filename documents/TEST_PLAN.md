@@ -35,10 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-17)
-- 1652 JVM tests, 1647 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-794): `ember-core` 927
+- 1680 JVM tests, 1675 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-796): `ember-core` 955
   (`GroundFogTest`), `kits/kit-physics` 83 (`GroundShadowTest`). `LifecycleTest.levelsHullsAndDrawingsDoNotGrowTheProcess`
   failed once in a full parallel build (11 MB of the process against 5) and passed in four runs after it: it measures
-  the whole process, so a busy computer can upset it. Open: the phone budgets of F3-072 and F3-073.
+  the whole process, so a busy computer can upset it.
 - 1639 JVM tests, 1634 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-792): `ember-core` 920
   (`EnvironmentFileTest`, `EnvironmentBlendTest`, `LevelEnvironmentTest`), `ember-devtools` 74 (`EnvironmentPanelTest`).
   By script: 16 pictures of six games at fixed frames, before and after. Open: the sky's cost on the phone.
@@ -187,3 +187,6 @@
 - `ember-android`: 3 local JVM unit tests (`AndroidLauncherConfigTest`); Android lint reports no issues.
 - **The API 23 emulator** (`ember-api23`) must be started with `-gpu host -feature GLESDynamicVersion`; without the
   feature flag the guest offers only OpenGL ES 2.0 and Ember3D stops at boot (F3-009).
+
+- The memory tests of `LifecycleTest` (levels, joints) measure up to three times and count the least since I3-796: other
+  programs and Java itself move the process's memory by some MB, while a leak grows every time.

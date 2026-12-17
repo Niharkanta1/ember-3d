@@ -72,9 +72,9 @@
 | F3-069 | The animation state machine (`F3-069-ANIMATION-STATE-MACHINE.md`) | 5 | `ember-core` (`ember.animation`), `kit-gameplay` | Implemented 2026-12-17 |
 | F3-070 | The side-view platformer demo (`F3-070-DEMO-PLATFORMER25D.md`) | 5 | `demos/demo-platformer25d`, `demos/platformer-common` | Ready, approved 2026-12-17 |
 | F3-071 | The third-person platformer demo (`F3-071-DEMO-PLATFORMER3D.md`) | 5 | `demos/demo-platformer3d` | Ready, approved 2026-12-17 |
-| F3-072 | Sky and environment files (`F3-072-SKY-AND-ENVIRONMENT.md`) | 5 | `ember-core` (`ember.render`, `ember.scene3d`), `ember-devtools` | Implemented 2026-12-17, phone budget open |
-| F3-073 | Fog and shadows (`F3-073-FOG-AND-SHADOWS.md`) | 5 | `ember-core` (`ember.render`), `kit-gameplay`, `kit-physics` | Implemented 2026-12-17, phone budgets open |
-| F3-074 | Weather and ambient effects (`F3-074-WEATHER-AND-AMBIENCE.md`) | 5 | `ember-core` (`ember.particles`, `ember.render`) | Ready, approved 2026-12-17 |
+| F3-072 | Sky and environment files (`F3-072-SKY-AND-ENVIRONMENT.md`) | 5 | `ember-core` (`ember.render`, `ember.scene3d`), `ember-devtools` | Implemented 2026-12-17 |
+| F3-073 | Fog and shadows (`F3-073-FOG-AND-SHADOWS.md`) | 5 | `ember-core` (`ember.render`), `kit-gameplay`, `kit-physics` | Implemented 2026-12-17 |
+| F3-074 | Weather and ambient effects (`F3-074-WEATHER-AND-AMBIENCE.md`) | 5 | `ember-core` (`ember.particles`, `ember.render`) | Implemented 2026-12-17, 600 particles over the phone budget |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

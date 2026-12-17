@@ -94,6 +94,7 @@ public final class EngineContext {
         this.saves = saves;
         this.flags = flags;
         this.strings = strings;
+        particles.bind(assets, config.devMode);   // effect files (F3-074)
         this.services = Collections.unmodifiableMap(new LinkedHashMap<>(services));
         Set<Object> seen = Collections.newSetFromMap(new IdentityHashMap<>());
         List<Object> ordered = new ArrayList<>();

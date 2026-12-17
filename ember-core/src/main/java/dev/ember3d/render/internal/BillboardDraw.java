@@ -41,6 +41,8 @@ final class BillboardDraw implements RenderableProvider, Disposable {
     private int materialGeneration = Integer.MIN_VALUE;
     private Pixmap dotPixmap;
     private Texture dot;
+    private Pixmap leafPixmap;
+    private Texture leaf;
     private int draws;
 
     BillboardDraw(MaterialLibrary library, BillboardSource source) {
@@ -57,6 +59,7 @@ final class BillboardDraw implements RenderableProvider, Disposable {
      * Needs GL when there are quads.
      */
     boolean prepare(float delta, Camera camera, int libraryStamp, int generation) {
+        source.look(camera);
         source.update(delta);
         draws = 0;
         if (source.count() == 0) {
@@ -140,7 +143,8 @@ final class BillboardDraw implements RenderableProvider, Disposable {
         String textureId = source.groupTexture(g);
         m = new Material("billboards:" + (textureId == null ? "dot" : textureId));
         materials.set(g, m);
-        Texture texture = textureId == null ? dot() : library.texture(textureId);   // dev runs throw, naming it
+        Texture texture = textureId == null ? dot()
+                : textureId.equals(BillboardSource.LEAF) ? leaf() : library.texture(textureId);   // dev runs throw, naming it
         ShaderEntry entry = texture == null ? null : library.entry(DecalDraw.SHADER);
         if (texture == null || entry == null) {
             return null;   // an empty material marks the group as skipped until the next reload
@@ -165,6 +169,34 @@ final class BillboardDraw implements RenderableProvider, Disposable {
             dot.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         }
         return dot;
+    }
+
+    /** The built-in leaf: pointed at both ends, white with a darker rib, so that effects can colour it. */
+    private Texture leaf() {
+        if (leaf == null) {
+            leafPixmap = leafPixmap(DOT_SIZE);
+            leaf = new Texture(new PixmapTextureData(leafPixmap, null, false, false, true));
+            leaf.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        }
+        return leaf;
+    }
+
+    static Pixmap leafPixmap(int size) {
+        Pixmap p = new Pixmap(size, size, Pixmap.Format.RGBA8888);
+        p.setBlending(Pixmap.Blending.None);
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
+                float along = (x + 0.5f) / size * 2f - 1f;
+                float across = Math.abs((y + 0.5f) / size * 2f - 1f);
+                float edge = 0.42f * (1f - along * along) * (1f - 0.35f * along);   // wider towards its stem
+                float alpha = Math.max(0f, Math.min(1f, (edge - across) * size * 0.4f + 0.5f));
+                float stem = along < -0.75f && across < 0.04f ? 1f : 0f;
+                int light = across < 0.045f ? 175 : 255 - Math.round(30f * across / 0.42f);
+                p.drawPixel(x, y, light << 24 | light << 16 | light << 8
+                        | Math.round(255f * Math.max(alpha, stem)));
+            }
+        }
+        return p;
     }
 
     /** A white square pixmap whose alpha is a smooth round falloff (1 at the centre, 0 at the edge). */
@@ -202,6 +234,12 @@ final class BillboardDraw implements RenderableProvider, Disposable {
         if (dotPixmap != null) {
             dotPixmap.dispose();
             dotPixmap = null;
+        }
+        if (leaf != null) {
+            leaf.dispose();
+            leaf = null;
+            leafPixmap.dispose();
+            leafPixmap = null;
         }
         materials.clear();
         meshCapacity = 0;

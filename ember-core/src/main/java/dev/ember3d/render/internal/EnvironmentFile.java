@@ -4,6 +4,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.internal.ShaderFiles;
 import dev.ember3d.assets.internal.ShaderFiles.ParamType;
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -40,6 +41,14 @@ final class EnvironmentFile {
     record Shadows(int softness, float distance, float strength) {
     }
 
+    /** An effect in the air (F3-074); box and direction have three numbers. */
+    record Air(String effect, float amount, float[] box, float[] direction) {
+    }
+
+    /** The wind (F3-074): metres per second along X and Z; {@code gusts} is a share of it. */
+    record Wind(float x, float z, float gusts) {
+    }
+
     record Grade(float exposure, float contrast, float saturation, float[] tint) {
     }
 
@@ -49,14 +58,20 @@ final class EnvironmentFile {
     final Fog fog;
     final Grade grade;
     final Shadows shadows;
+    /** Empty without any; null when the file says nothing. */
+    final List<Air> air;
+    final Wind wind;
 
-    private EnvironmentFile(Sky sky, Sun sun, Ambient ambient, Fog fog, Grade grade, Shadows shadows) {
+    private EnvironmentFile(Sky sky, Sun sun, Ambient ambient, Fog fog, Grade grade, Shadows shadows,
+            List<Air> air, Wind wind) {
         this.sky = sky;
         this.sun = sun;
         this.ambient = ambient;
         this.fog = fog;
         this.grade = grade;
         this.shadows = shadows;
+        this.air = air;
+        this.wind = wind;
     }
 
     /** Reads a file; null when it has problems, which are all added to {@code problems}. */
@@ -73,6 +88,8 @@ final class EnvironmentFile {
         Part fog = null;
         Part grade = null;
         Part shadows = null;
+        JsonValue air = null;
+        Part wind = null;
         for (JsonValue v = root.child; v != null; v = v.next) {
             switch (v.name) {
                 case "version" -> version = v;
@@ -83,8 +100,10 @@ final class EnvironmentFile {
                 case "fog" -> fog = new Part(v, problems, "color", "start", "end", "low");
                 case "grade" -> grade = new Part(v, problems, "exposure", "contrast", "saturation", "tint");
                 case "shadows" -> shadows = new Part(v, problems, "softness", "distance", "strength");
+                case "air" -> air = v;
+                case "wind" -> wind = new Part(v, problems, "yaw", "speed", "gusts");
                 default -> problems.add("unknown key \"" + v.name
-                        + "\" (known: version, sky, sun, ambient, fog, grade, shadows)");
+                        + "\" (known: version, sky, sun, ambient, fog, grade, shadows, air, wind)");
             }
         }
         if (version == null || !version.isLong()) {
@@ -100,7 +119,9 @@ final class EnvironmentFile {
                 grade == null ? null : new Grade(grade.number("exposure", 1f, 0f, 100f),
                         grade.number("contrast", 1f, 0f, 100f), grade.number("saturation", 1f, 0f, 100f),
                         grade.color("tint", false)),
-                shadows == null ? null : shadows(shadows));
+                shadows == null ? null : shadows(shadows),
+                air == null ? null : air(air, problems),
+                wind == null ? null : wind(wind));
         return problems.size() > before ? null : file;
     }
 
@@ -173,6 +194,45 @@ final class EnvironmentFile {
         }
         return new Low(top, bottom, p.number("amount", 0.5f, 0f, 1f),
                 p.value("color") == null ? null : p.color("color", false));
+    }
+
+    private static List<Air> air(JsonValue list, List<String> problems) {
+        List<Air> all = new ArrayList<>();
+        if (!list.isArray()) {
+            problems.add("air: must be a list of effects ([ { \"effect\": ..., \"amount\": ... } ])");
+            return all;
+        }
+        if (list.size > EnvironmentStage.MAX_AIR) {
+            problems.add("air: has " + list.size + " effects; " + EnvironmentStage.MAX_AIR + " is the most");
+        }
+        int i = 0;
+        for (JsonValue v = list.child; v != null; v = v.next, i++) {
+            Part p = Part.within(v, problems, "air[" + i + "]", "effect", "amount", "box", "direction");
+            p.required("effect");
+            p.required("amount");
+            JsonValue effect = p.value("effect");
+            String name = effect != null && effect.isString() && !effect.asString().isBlank() ? effect.asString() : "";
+            if (effect != null && name.isEmpty()) {
+                p.problem("\"effect\" must be the name of a particle effect");
+            }
+            for (Air other : all) {
+                if (other.effect.equals(name) && !name.isEmpty()) {
+                    p.problem("\"effect\" names '" + name + "' a second time");
+                }
+            }
+            all.add(new Air(name, p.number("amount", 0f, 0f, 1e5f), p.three("box", 0.1f, 16f, 10f, 16f),
+                    p.three("direction", -1e5f, 0f, -1f, 0f)));
+        }
+        return all;
+    }
+
+    private static Wind wind(Part p) {
+        p.required("yaw");
+        p.required("speed");
+        float yaw = p.number("yaw", 0f, -360f, 360f);
+        float speed = p.number("speed", 0f, 0f, 1000f);
+        return new Wind(MathUtils.sinDeg(yaw) * speed, MathUtils.cosDeg(yaw) * speed,
+                p.number("gusts", 0.3f, 0f, 1f));
     }
 
     private static Shadows shadows(Part p) {
@@ -270,6 +330,26 @@ final class EnvironmentFile {
 
         private static String text(float n) {
             return n == Math.rint(n) ? Long.toString((long) n) : Float.toString(n);
+        }
+
+        /** Three numbers of at least {@code min}. */
+        float[] three(String key, float min, float x, float y, float z) {
+            float[] out = {x, y, z};
+            JsonValue v = value(key);
+            if (v == null) {
+                return out;
+            }
+            int i = 0;
+            for (JsonValue n = v.child; n != null && v.isArray() && v.size == 3; n = n.next) {
+                if (n.isNumber() && n.asFloat() >= min) {
+                    out[i++] = n.asFloat();
+                }
+            }
+            if (i < 3) {
+                problem("\"" + key + "\" must be three numbers"
+                        + (min > 0f ? " of " + text(min) + " or more" : "") + " ([x, y, z])");
+            }
+            return out;
         }
 
         /** A colour as linear light, white when it is left out. */

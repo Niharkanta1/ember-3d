@@ -154,8 +154,9 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   uneven ground through the new module `kits/kit-physics`. I3-750 (platformer abilities, F3-065) done 2026-12-17:
   jumps, wall moves, ledges and one-way boards. I3-760 (follow and side-view cameras, F3-066), I3-770 (the
   engine's own pose blender, F3-067), I3-780 (layers, root motion and events, F3-068) and I3-790 (the animation state
-  machine, F3-069) done 2026-12-17. I3-792 (sky and environment files, F3-072) and I3-794 (fog and
-  shadows, F3-073) implemented 2026-12-17; their phone budgets are not measured yet. The
+  machine, F3-069) done 2026-12-17. I3-792 (sky and environment files, F3-072), I3-794 (fog and
+  shadows, F3-073) and I3-796 (weather and ambient effects, F3-074) implemented 2026-12-17; on the phone soft shadows
+  and 600 particles at once are over their budgets, see the specs. The
   specs F3-065 to F3-074 are
   approved (2026-12-17) and will be implemented by another coding agent, starting with I3-750; what it needs to know is
   under "Handing over" in `IMPLEMENTATION_PLAN.md`.

@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "ember/light_cone.frag",
+  "features": ["transparent", "sceneDepth"],
+  "params": {
+    "coneColor": { "type": "color", "default": "#ffffff" },
+    "conePoint": { "type": "vec3", "default": [0, 0, 0] },
+    "coneAxis": { "type": "vec3", "default": [0, -1, 0] },
+    "coneShape": { "type": "vec4", "default": [4, 0.5, 0.25, 0.6] }
+  },
+  "tiers": ["LOW_POLY", "SEMIREALISTIC"]
+}

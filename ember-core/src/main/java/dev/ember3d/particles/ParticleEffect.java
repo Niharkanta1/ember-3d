@@ -6,7 +6,7 @@ import dev.ember3d.core.PublicApi;
 /**
  * One kind of particle and how a burst of it is thrown (F3-031): texture and blending, how many, how fast, how long,
  * size and colour over life. Made once (at load) and passed to {@link Particles#burst} or named with
- * {@link Particles#define}. Values are copied into each particle when it is emitted, so later edits change only new
+ * {@link Particles#define}; or a file, {@code *.effect.json}, whose ID is its name (F3-074). Values are copied into each particle when it is emitted, so later edits change only new
  * particles.
  *
  * <pre>{@code
@@ -17,7 +17,7 @@ import dev.ember3d.core.PublicApi;
 @PublicApi
 public final class ParticleEffect {
 
-    /** The manifest ID of a {@code "texture"} asset, or null for the built-in soft round dot. */
+    /** The manifest ID of a {@code "texture"} asset, {@code "ember.leaf"}, or null for the built-in soft round dot. */
     public String texture;
     /** True: added to the colour behind (sparks, flashes); false: alpha blended (smoke, debris). */
     public boolean additive = true;
@@ -48,6 +48,14 @@ public final class ParticleEffect {
     public float maxSpin;
     /** Seconds; above 0 each quad is stretched along its motion by speed × stretch metres (sparks, streaks). */
     public float stretch;
+    /** How much of the wind ({@link Particles#wind}) it has (F3-074): 0 none, 1 all. */
+    public float windShare;
+    /** Speed of a slow drifting to and fro, in m/s. */
+    public float wander;
+    /** Share of its lifetime, 0 to 1, over which its alpha comes up from 0. */
+    public float fadeIn;
+    /** It vanishes below this height in the world, in metres: the surface of water, or a floor without holes. */
+    public float floor = Float.NEGATIVE_INFINITY;
 
     /** A white soft dot fading out, 12 per burst in all directions. */
     public ParticleEffect() {

@@ -1,6 +1,6 @@
 # F3-073 — Fog and shadows
 
-- Status: Implemented 2026-12-17 (I3-794); the phone budgets (criterion 8) are open
+- Status: Implemented 2026-12-17 (I3-794); softness 1 is slightly over its phone budget
 - Phase: 5
 - Module / package: `ember-core` (`ember.render`), `kit-physics`, `kit-gameplay` (`kit.character`)
 - Depends on: F3-072, F3-013, F3-064 (what is below a character)
@@ -182,10 +182,14 @@ taken before the first change, as in F3-072.
 1. By script: the 16 pictures of six games are the same but for the time readout. 2. `GroundFogTest`.
 3. By script: the whole picture at the fog's end differs from the sky alone by at most 2 of 255. 4 and 5. By pictures in
 `ember.pbr` and toon, also with a map of 14 metres, whose edge was in view. 6. `GroundShadowTest` and pictures of a jump.
-7. `EnvironmentBlendTest`. 8. `gradlew build` passes and the desktop was looked at; **open:** all phone budgets and
-whether the yard holds 60 FPS with softness 1 there, as the phone was not connected.
+7. `EnvironmentBlendTest`. 8. `gradlew build` passes and the desktop was looked at; the phone was measured with
+I3-796 (below); **open:** whether the yard itself holds 60 FPS with softness 1 there.
 
 **Deviations**
 - Risk 2 proposed to cut the round shadow by the depth picture where a GPU can read it. It is made smaller near an edge
   everywhere instead: reading the depth costs a copy of the whole picture each frame for one small spot.
 - The example in the spec shows the viewer's dusk; it has had fog in the sky's colour since the file says so.
+
+**Phone** (release, with I3-796, 2026-12-17, the viewer's room at about 1600 x 900, the same numbers twice): low fog
+0.2 ms (budget 0.3), softness 1 0.7 ms (budget 0.6, **slightly missed**), softness 2 0.7 ms, 20 round shadows under
+0.05 ms without their rays (budget 0.2 with them).

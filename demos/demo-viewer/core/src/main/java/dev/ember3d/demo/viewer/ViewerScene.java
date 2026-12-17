@@ -23,11 +23,16 @@ import dev.ember3d.camera.TopDownCameraSystem;
 import dev.ember3d.core.Log;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.particles.Particles;
 import dev.ember3d.render.DecalStyle;
 import dev.ember3d.render.Decals;
 import dev.ember3d.render.DirectionalLight;
+import dev.ember3d.render.Flicker;
+import dev.ember3d.render.LightCone;
 import dev.ember3d.render.PickHit;
 import dev.ember3d.render.Picking;
+import dev.ember3d.render.PointLight;
+import dev.ember3d.render.SpotLight;
 import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelLoader;
 import java.util.Locale;
@@ -39,7 +44,8 @@ import java.util.Locale;
  * camera following. Scorch decals start on the {@code scorch} points; a click or tap puts one on the picked surface.
  * X (or a double tap) shakes the camera. E (or the button) goes round the environments (F3-072): none, day, dusk, night
  * and one with a picture; with one the camera looks low enough to see its sky, and the level's sun is taken away,
- * because the file has its own. Every 5 seconds it logs the average frame time, for the budgets.
+ * because the file has its own. W (or the button) goes round the engine's particles in the air (F3-074). The level's
+ * lamps flicker, and a spot light hangs from the ceiling with its cone to be seen. Every 5 seconds it logs the average frame time, for the budgets.
  */
 final class ViewerScene extends Scene {
 
@@ -51,6 +57,9 @@ final class ViewerScene extends Scene {
     /** The environments E goes round; none at first. */
     static final String[] ENVIRONMENTS = {null, "env.day", "env.dusk", "env.night", "env.hills"};
     static final float BLEND_SECONDS = 3f;
+    /** What W goes round (F3-074), and how many of each. */
+    static final String[] AIR = {null, "ember.dust", "ember.leaves", "ember.rain", "ember.snow", "ember.fireflies"};
+    static final int[] AMOUNTS = {0, 400, 90, 1200, 700, 60};
     private static final Log LOG = Log.get("demo");
 
     private final DecalStyle scorch = new DecalStyle(SCORCH).setSize(1.2f);
@@ -70,6 +79,8 @@ final class ViewerScene extends Scene {
     private int sun = World.NONE;
     private DirectionalLight sunLight;
     private TextButton skyButton;
+    private int air;
+    private TextButton airButton;
     private Label caption;
     private int scorches;
     private float frameSeconds;
@@ -88,6 +99,7 @@ final class ViewerScene extends Scene {
         }
         addPawn(context);
         addCamera(context);
+        addLights();
         Decals decals = context.renderer().decals();
         decals.setCapacity(MAX_SCORCHES);
         IntArray marks = level.spawnPoints("scorch", new IntArray());
@@ -119,6 +131,28 @@ final class ViewerScene extends Scene {
             points[i * 2 + 1] = at.z;
         }
         patrol = new Patrol(points, WALK_SPEED);
+    }
+
+    /** Flames for the level's lamps, and a lamp whose light can be seen (F3-074). */
+    private void addLights() {
+        IntArray lamps = world().family(PointLight.class).entities();
+        for (int i = 0; i < lamps.size; i++) {
+            Flicker flicker = new Flicker();
+            flicker.amount = 0.35f;
+            flicker.move = 0.04f;
+            world().add(lamps.get(i), flicker);
+        }
+        int lamp = world().create();
+        world().setName(lamp, "ceiling lamp");
+        Transform at = world().add(lamp, new Transform());
+        at.position.set(-2.5f, 4.2f, 1f);
+        at.rotation.set(Vector3.X, 90f);   // shines down
+        SpotLight light = world().add(lamp, new SpotLight());
+        light.color.set(1f, 0.86f, 0.6f, 1f);
+        light.intensity = 14f;
+        light.outerAngle = 26f;
+        light.innerAngle = 18f;
+        world().add(lamp, new LightCone()).length = 4.4f;
     }
 
     /** The top-down rig (F3-019) behind the low south wall, following the pawn, kept over the rooms. */
@@ -155,8 +189,34 @@ final class ViewerScene extends Scene {
                 nextEnvironment();
             }
         });
+        airButton = new TextButton(airText(), ui().skin());
+        airButton.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                nextAir();
+            }
+        });
         ui().root().bottom().add(panel).padBottom(ui().dp(12f));
         ui().root().add(skyButton).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
+        ui().root().add(airButton).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
+    }
+
+    private String airText() {
+        return "W: air " + (air == 0 ? "clear" : AIR[air].substring("ember.".length()));
+    }
+
+    /** Takes the effect in the air away over its lifetime and lets the next one come. */
+    void nextAir() {
+        Particles particles = context().particles();
+        if (AIR[air] != null) {
+            particles.surround(AIR[air], 0);
+        }
+        air = (air + 1) % AIR.length;
+        if (AIR[air] != null) {
+            particles.surround(AIR[air], AMOUNTS[air]);
+        }
+        particles.wind().set(air == 2 || air == 3 ? 1.6f : 0f, 0f, 0.5f);
+        airButton.setText(airText());
     }
 
     private String skyText() {
@@ -195,6 +255,9 @@ final class ViewerScene extends Scene {
         }
         if (context().input().justPressed("sky")) {
             nextEnvironment();
+        }
+        if (context().input().justPressed("air")) {
+            nextAir();
         }
         countFrame(Gdx.graphics.getDeltaTime());
     }

@@ -15,6 +15,7 @@
     { "id": "env.dusk", "path": "environments/dusk.env.json", "type": "environment", "group": "global" },
     { "id": "env.night", "path": "environments/night.env.json", "type": "environment", "group": "global" },
     { "id": "env.hills", "path": "environments/hills.env.json", "type": "environment", "group": "global" },
+    { "id": "effect.petals", "path": "effects/petals.effect.json", "type": "effect", "group": "global" },
     { "id": "input.viewer", "path": "input.json", "type": "json", "group": "global" }
   ]
 }

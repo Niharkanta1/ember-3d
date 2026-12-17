@@ -51,6 +51,7 @@ class BuiltInShadersTest {
         List<String> ids = new ArrayList<>(MaterialLibrary.BUILT_IN);
         ids.add(MaterialLibrary.ERROR_SHADER);
         ids.add(MaterialLibrary.OUTLINE_SHADER);
+        ids.add(MaterialLibrary.LIGHT_CONE_SHADER);
         return ids.stream().map(id -> DynamicTest.dynamicTest(id, () -> {
             ShaderEntry entry = library.entry(id);
             assertThat(entry.problem).as(id + " assembles").isNull();
@@ -86,6 +87,7 @@ class BuiltInShadersTest {
         List<String> ids = new ArrayList<>(MaterialLibrary.BUILT_IN);
         ids.add(MaterialLibrary.ERROR_SHADER);
         ids.add(MaterialLibrary.OUTLINE_SHADER);
+        ids.add(MaterialLibrary.LIGHT_CONE_SHADER);
         Pattern varying = Pattern.compile("^\\s*varying\\s+(?:\\w+\\s+)?\\w+\\s+(v_\\w+)\\s*;", Pattern.MULTILINE);
         Stream<DynamicTest> models = ids.stream().map(id -> DynamicTest.dynamicTest(id, () -> {
             ShaderEntry entry = library.entry(id);

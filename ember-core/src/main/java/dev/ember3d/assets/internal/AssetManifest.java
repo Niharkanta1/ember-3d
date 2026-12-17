@@ -58,6 +58,8 @@ public final class AssetManifest {
         MATERIAL("material", JsonValue.class),
         /** An environment file, {@code *.env.json}: sky, sun, ambient light, fog and grading (F3-072). */
         ENVIRONMENT("environment", JsonValue.class),
+        /** An effect file, {@code *.effect.json}: one kind of particle (F3-074). */
+        EFFECT("effect", JsonValue.class),
         /** A glTF 2.0 model, {@code .gltf} (with its buffers and images) or {@code .glb} (F3-010). */
         MODEL("model", SceneAsset.class);
 

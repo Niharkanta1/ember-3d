@@ -51,6 +51,7 @@ class AssetToolsTest {
         write("anim/bat.clips.json", "{}");
         write("anim/bat.asm.json", "{}");
         write("environments/dusk.env.json", "{}");
+        write("effects/rain.effect.json", "{}");
         write("ink/intro.ink.json", "{}");
         write("weapons/bow.json", "{}");
         write("i18n/de.json", "{}");
@@ -61,7 +62,8 @@ class AssetToolsTest {
         Map<String, JsonValue> m = byPath(dir);
         assertThat(m.keySet()).containsExactlyInAnyOrder("input.json", "gfx/hero/Idle Strip.png", "bg/forest.png",
                 "sfx/jump.wav", "music/theme.ogg", "maps/level1.tmx", "maps/yard.map.json", "gfx/ui.atlas", "fx/spark.p", "fonts/Pixel.ttf",
-                "prefabs/enemy/bat.json", "anim/bat.clips.json", "anim/bat.asm.json", "environments/dusk.env.json", "ink/intro.ink.json",
+                "prefabs/enemy/bat.json", "anim/bat.clips.json", "anim/bat.asm.json", "environments/dusk.env.json",
+                "effects/rain.effect.json", "ink/intro.ink.json",
                 "weapons/bow.json", "i18n/de.json", "ink/intro.de.ink.json", "fonts/tiny.fnt");
         assertEntry(m, "fonts/tiny.fnt", "font.tiny", "font");
         assertEntry(m, "gfx/hero/Idle Strip.png", "tex.hero_idle_strip", "texture");
@@ -80,11 +82,12 @@ class AssetToolsTest {
         assertEntry(m, "anim/bat.clips.json", "anim.bat", "clips");
         assertEntry(m, "anim/bat.asm.json", "asm.bat", "asm");
         assertEntry(m, "environments/dusk.env.json", "env.dusk", "environment");
+        assertEntry(m, "effects/rain.effect.json", "effect.rain", "effect");
         assertEntry(m, "ink/intro.ink.json", "ink.intro", "json");
         assertEntry(m, "weapons/bow.json", "weapon.bow", "json");
         assertEntry(m, "i18n/de.json", "strings.de", "json");
         assertEntry(m, "ink/intro.de.ink.json", "ink.intro.de", "json");
-        assertThat(result.added()).hasSize(18);
+        assertThat(result.added()).hasSize(19);
 
         // Running again changes nothing.
         assertThat(ManifestTool.update(dir, false).written()).isFalse();

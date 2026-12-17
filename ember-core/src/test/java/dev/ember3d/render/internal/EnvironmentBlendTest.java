@@ -313,4 +313,46 @@ class EnvironmentBlendTest {
         }
         assertThat(allocated).isZero();
     }
+
+    @Test
+    void theAirAndTheWindAreBlendedAndTheSameEffectIsShared() {
+        file("env.rain", "{ \"version\": 1, \"air\": [ { \"effect\": \"rain\", \"amount\": 400 }, "
+                + "{ \"effect\": \"dust\", \"amount\": 100 } ], \"wind\": { \"yaw\": 0, \"speed\": 4 } }");
+        file("env.drizzle", "{ \"version\": 1, \"air\": [ { \"effect\": \"rain\", \"amount\": 200 } ] }");
+        assertThat(air()).isEqualTo("no wind");
+        stage.show("env.rain");
+        assertThat(air()).isEqualTo("rain 400 dust 100 wind 4.0");
+        stage.show("env.drizzle", 2f);
+        frame(1f);
+        assertThat(air()).isEqualTo("rain 300 dust 50 wind 2.0");
+        frame(1f);
+        assertThat(air()).isEqualTo("rain 200 no wind");
+        stage.show(null, 2f);
+        frame(1f);
+        assertThat(air()).isEqualTo("rain 100 no wind");
+    }
+
+    private String air() {
+        StringBuilder b = new StringBuilder();
+        stage.air(new AirSink() {
+            @Override
+            public void beginAir() {
+            }
+
+            @Override
+            public void air(String effect, float amount, float[] box, float[] direction) {
+                b.append(effect).append(' ').append(Math.round(amount)).append(' ');
+            }
+
+            @Override
+            public void endAir() {
+            }
+
+            @Override
+            public void wind(boolean has, float x, float z, float gusts) {
+                b.append(has ? "wind " + z : "no wind");
+            }
+        });
+        return b.toString();
+    }
 }

@@ -13,6 +13,13 @@ public interface BillboardSource {
     /** Floats per vertex: position (3), texture coordinates (2), colour (4), as {@link DecalPool#VERTEX_FLOATS}. */
     int VERTEX_FLOATS = DecalPool.VERTEX_FLOATS;
 
+    /** A {@link #groupTexture} that is no asset: the engine's picture of a leaf (F3-074). */
+    String LEAF = "ember.leaf";
+
+    /** The camera of the coming frame; called before {@link #update}. */
+    default void look(Camera camera) {
+    }
+
     /** Advances the quads by {@code delta} seconds (the scaled frame delta). */
     void update(float delta);
 

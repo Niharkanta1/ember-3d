@@ -135,6 +135,8 @@ public class EmberGame implements ApplicationListener {
             if (renderer != null) {
                 renderer.setModelAnimator(new AnimationPlayer(context.events(), assets));   // F3-026
                 renderer.addBillboards(context.particlePool());   // F3-031
+                renderer.addBillboards(context.particlePool().surrounding());   // F3-074
+                renderer.setAir(context.particlePool().surrounding());
             }
             if (assets.manifest().group(GLOBAL_GROUP) != null) {
                 assets.loadGroup(GLOBAL_GROUP).finish();
@@ -177,6 +179,9 @@ public class EmberGame implements ApplicationListener {
         }
         boolean touchDevice = Gdx.app != null && (Gdx.app.getType() == Application.ApplicationType.Android
                 || Gdx.app.getType() == Application.ApplicationType.iOS);
+        if (Gdx.app != null && Gdx.app.getType() == Application.ApplicationType.Android) {
+            context.particles().setDensity(0.4f);   // before the first scene, which may have its own setting
+        }
         input.setAutoHide(config.touchControls == TouchControlsMode.AUTO);
         input.setTouchControlsVisible(config.touchControls == TouchControlsMode.ALWAYS
                 || (config.touchControls == TouchControlsMode.AUTO && touchDevice));

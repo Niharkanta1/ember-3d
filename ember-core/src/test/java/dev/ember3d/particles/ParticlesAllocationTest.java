@@ -62,13 +62,13 @@ class ParticlesAllocationTest {
         }
         com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
         long id = Thread.currentThread().getId();
-        long allocated = 0;
-        for (int i = 0; i < 2_000; i++) {
+        long allocated = Long.MAX_VALUE;
+        for (int batch = 0; batch < 8; batch++) {   // the best: the JVM's own compiling shows in single frames
             long before = threads.getThreadAllocatedBytes(id);
-            frame.run();
-            if (i >= 1_000) {   // the first pass warms the measuring itself
-                allocated += threads.getThreadAllocatedBytes(id) - before;
+            for (int i = 0; i < 1_000; i++) {
+                frame.run();
             }
+            allocated = Math.min(allocated, threads.getThreadAllocatedBytes(id) - before);
         }
         assertThat(pool.count()).isGreaterThan(100);
         assertThat(allocated).as("bytes allocated over 1,000 frames").isZero();

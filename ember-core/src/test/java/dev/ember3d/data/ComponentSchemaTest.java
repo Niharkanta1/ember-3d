@@ -116,6 +116,18 @@ class ComponentSchemaTest {
                       "normal": { "kind": "vector3", "default": [0, 1, 0] },
                       "onGround": { "kind": "boolean", "default": false }
                     },
+                    "Flicker": {
+                      "amount": { "kind": "float", "default": 0.3 },
+                      "speed": { "kind": "float", "default": 6 },
+                      "move": { "kind": "float", "default": 0 }
+                    },
+                    "LightCone": {
+                      "length": { "kind": "float", "default": 4 },
+                      "angle": { "kind": "float", "default": 0 },
+                      "color": { "kind": "color", "default": "#00000000" },
+                      "strength": { "kind": "float", "default": 0.25 },
+                      "softness": { "kind": "float", "default": 0.6 }
+                    },
                     "TopDownCamera": {
                       "focusOffset": { "kind": "vector3", "default": [0, 0, 0] },
                       "distance": { "kind": "float", "default": 14 },

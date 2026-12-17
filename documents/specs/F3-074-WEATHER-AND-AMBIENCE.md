@@ -1,6 +1,6 @@
 # F3-074 — Weather and ambient effects
 
-- Status: Ready (2026-12-17), approved by the developer with its proposals; not started. Waits for I3-792
+- Status: Implemented 2026-12-17 (I3-796); 600 particles at once miss the phone's processor budget (see the notes)
 - Phase: 5
 - Module / package: `ember-core` (`ember.particles`, `ember.render`, `ember.assets`)
 - Depends on: F3-072 (environment files), F3-031 (particles), F3-013 (lights); Ember2D's F-039 as a reference
@@ -179,3 +179,50 @@ Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
 - **`Flicker.move`** moves the light as drawn, not the entity's `Transform`.
 
 **Budgets** are measured beside a game's load: S3-03 found that this phone slows down in small scenes.
+
+## Implementation notes (I3-796, 2026-12-17)
+**What is where**
+- `ember.particles`: `Particles.surround`, `wind`, `setGusts`, `setDensity`; `windShare`, `wander`, `fadeIn` and `floor`
+  of `ParticleEffect`. In `internal`: `SurroundPool` (the box around the camera), `EffectFile` and `EffectLibrary`
+  (`*.effect.json`, the five built-in `ember.*` effects in `ember/effects/`), `Wind`, `QuadWriter`.
+- `ember.render`: `Flicker`, `LightCone`. In `internal`: `LightConeDraw` with the shader `ember.light_cone`,
+  `SmoothNoise`, `AirSink` (how `air` and `wind` of an environment reach the particles, joined by `EmberGame`).
+- `demo-viewer`: W goes through the five effects, the level's lamps flicker, a spot light hangs with its cone; dusk has
+  petals (an effect file of the demo's own) and wind, night has fireflies.
+
+**Decided on the way**
+- Of one effect, the game's `surround` goes before the environment's. A game's effects end with its scene, also when
+  another scene is put on top.
+- Particles come up within a second and go over their lifetime. One whose effect does not fade lives on in its place.
+- The cone is worked out in the shader: the smallest angle to its axis along the line of sight. It has no fog. Until a
+  copy of the depth exists, in the first frame, its near side is used. Its angle is the spot light's, else 30, at most 80.
+- Flicker only takes light away, so `intensity` is the most a light gives.
+- `setDensity` is 0.4 on Android and 1 on the desktop.
+- Particles out of the picture are moved but not written.
+
+**Checked**
+- `SurroundTest`, `EffectFileTest`, `FlickerTest`, `EnvironmentFileTest`, `EnvironmentBlendTest`, allocation tests.
+- By script before the demo was changed: 16 pictures of six games without the new things are the same as before.
+- By pictures on the desktop: the five effects, the cone from outside, from above and from inside, against walls and
+  sky, dusk and night with their air; no shader error in the logs.
+- Desktop: 3000 surrounding particles 0.09 ms a frame of processor time (budget 1).
+- Phone (release, 2408 x 1080 at 0.744, about 1600 x 900 pixels, a still camera, frames filled up with sky so that the
+  GPU sets their length):
+
+| | Measured | Budget |
+|---|---|---|
+| 600 in rain, processor | about 0.6 ms (ten spans of 300 frames: 0.48 to 0.66); 0.87 before the work on it | 0.4 ms, **missed** |
+| 240, what a game asking for 600 gets on a phone | about 0.25 ms, worked out from it | 0.4 ms |
+| 600 in rain, GPU | 0.1 ms (twice) | 0.8 ms |
+| 4 cones | 0.3 ms (twice) | 0.6 ms |
+| 10 flickering lights | 0.03 ms at most (one takes 0.0006 to 0.0032 ms) | 0.05 ms |
+
+  The phone ran its processor at 1.36 GHz, about half of what it can, because the frame leaves it idle. The demo held
+  60 FPS with the 600.
+- **Open:** the 600 in 0.4 ms. The next step would be to let the vertex shader turn the quads.
+
+**Deviations**
+- The spec's rain example has no `spread`, and the default of 180 would fly all ways; the engine's rain has 1.5.
+- The leaf's picture is made in code, not by a script; snow uses the soft dot.
+- `setGusts` and `density` were added to `Particles`.
+- The environment panel keeps `air` and `wind` when it writes JSON, but has no controls for them.
