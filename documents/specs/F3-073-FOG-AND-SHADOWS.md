@@ -1,6 +1,6 @@
 # F3-073 — Fog and shadows
 
-- Status: Draft (2026-12-16), for the developer's review
+- Status: Ready (2026-12-17), approved by the developer with its proposals; not started. Waits for I3-792
 - Phase: 5
 - Module / package: `ember-core` (`ember.render`), `kit-physics`, `kit-gameplay` (`kit.character`)
 - Depends on: F3-072, F3-013, F3-064 (what is below a character)
@@ -129,3 +129,29 @@ Formula tests for low fog in Java beside the shader's (2), `LightingTest` for th
    differs on desktop and phones that can read it, otherwise it is made smaller near an edge.
 3. **More samples on the phone:** F3-052 found that the phone's GPU is limited by its pixels. The default stays at 0,
    and the demos use 1 only if 60 FPS hold.
+
+## Notes for the implementer (2026-12-17)
+Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
+
+**Do not start before** I3-792 is done: the sky's colour function and the environment files come from there.
+
+**Where things are**
+- `fog.glsl` (`ember_applyFog`), `shadows.glsl`, `toon.glsl`; the shadow's place and size in `SceneLights.placeShadow`.
+- `DecalDraw` for how flat quads on the ground are drawn; `scene_depth.glsl` and the feature `sceneDepth` (F3-016) for
+  reading the depth, with its fallback where a GPU cannot.
+- `CharacterBackend.cast` with radius 0 is the ray. F3-064's notes say where a character's feet are.
+
+**Settled here**
+- **`GroundShadowSystem`** runs in `FIXED` after `CharacterControllerSystem`, so `point` belongs to the same step as
+  the character's place. The core keeps the last step's place for drawing between two steps.
+- **What counts as ground:** static and kinematic bodies and loose ones alike, with the character's own mask; a zone
+  (trigger) does not. One-way bodies (F3-065) count when they are below the feet.
+- **The ray starts** a little above the feet and is `maxHeight` long. While the character stands, `c.groundNormal` and
+  the feet are used without a ray.
+- **`kit.character` may use `ember.render`;** the component is in the core, so a game without the kit can fill it.
+- **Softness 0 is today's shader,** source and all (criterion 1). The other steps are variants of their own.
+- **`shadows.distance`** in a file is `Lighting.shadowDistance`. `SceneLights` sizes the map by it, so a blend between
+  two distances moves the edges of shadows; change it at the start of the blend if that can be seen.
+
+**Tests:** `GroundShadowTest` can use `Ground` and `CharacterMoves` of `kit-physics`. The pictures for criterion 1 are
+taken before the first change, as in F3-072.

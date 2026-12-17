@@ -1,7 +1,6 @@
 # F3-070 — demo-platformer25d
 
-- Status: Ready (2026-12-17), approved by the developer with its proposals; not started. Waits for F3-072 to F3-074
-  (not approved yet)
+- Status: Ready (2026-12-17), approved by the developer with its proposals; not started. Waits for the tasks before it
 - Phase: 5
 - Module / package: `demos/demo-platformer25d` (`core`, `desktop`, `android`), package `dev.ember3d.demo.platformer25d`;
   `demos/platformer-common/core` (below)
@@ -114,8 +113,7 @@ scripted input through the first part (5), `ResetTest` (7). By hand: 1, 2, 6, 8,
 ## Notes for the implementer (2026-12-17)
 Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
 
-**Do not start before** I3-750 to I3-790 **and** I3-792 to I3-796 are done. F3-072 to F3-074 (sky, fog, weather) were
-not part of the approval of 2026-12-17. If they are still drafts, stop and ask the developer.
+**Do not start before** I3-750 to I3-790 **and** I3-792 to I3-796 are done.
 
 **Settled here**
 - **The shared module** is `:demos:platformer-common:core`, so the module check's pattern for demo cores covers it and

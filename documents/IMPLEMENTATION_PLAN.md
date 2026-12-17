@@ -294,9 +294,9 @@ animation do not depend on each other until the demos. Each task gets its spec f
 | I3-770 Pose blender | F3-067 | Ready, approved 2026-12-17 | S3-03 |
 | I3-780 Layers, root motion and events | F3-068 | Ready, approved 2026-12-17 | I3-770 |
 | I3-790 Animation state machine | F3-069 | Ready, approved 2026-12-17 | I3-780 |
-| I3-792 Sky and environment files | F3-072 | Spec written 2026-12-16, for review | — |
-| I3-794 Fog and shadows | F3-073 | Spec written 2026-12-16, for review | I3-792 |
-| I3-796 Weather and ambient effects | F3-074 | Spec written 2026-12-16, for review | I3-792 |
+| I3-792 Sky and environment files | F3-072 | Ready, approved 2026-12-17 | — |
+| I3-794 Fog and shadows | F3-073 | Ready, approved 2026-12-17 | I3-792 |
+| I3-796 Weather and ambient effects | F3-074 | Ready, approved 2026-12-17 | I3-792 |
 | I3-800 demo-platformer25d | F3-070 | Ready, approved 2026-12-17 | I3-720, I3-750, I3-760, I3-790, I3-794, I3-796 |
 | I3-810 demo-platformer3d | F3-071 | Ready, approved 2026-12-17 | I3-800 |
 | G3-5 Guide chapter 05 | — | Open | I3-810 |
@@ -349,11 +349,10 @@ animation do not depend on each other until the demos. Each task gets its spec f
 **Order:** as listed. I3-770 to I3-796 can come first or in between, as they touch neither new module. Games that set
 none of the new environment settings must look as before.
 
-**Handing over (2026-12-17):** the developer approved F3-065 to F3-071; another coding agent implements them. For that
+**Handing over (2026-12-17):** the developer approved F3-065 to F3-074; another coding agent implements them. For that
 agent:
-- **Order:** I3-750, I3-760, I3-770, I3-780, I3-790. Then I3-792, I3-794 and I3-796, whose specs F3-072 to F3-074 are
-  still drafts and need the developer's approval first. Then I3-800 and I3-810. One task per session; I3-770 does not
-  need I3-750 or I3-760 and can come earlier.
+- **Order:** I3-750, I3-760, I3-770, I3-780, I3-790, I3-792, I3-794, I3-796, I3-800, I3-810. One task per session.
+  I3-770 and I3-792 need none of the tasks before them and can come earlier.
 - **The specs are approved with the proposals under "Risks/open questions",** so those are decided. Each ends with "Notes
   for the implementer": where the code is, and what was settled after F3-064. Names there that are not in the code yet
   belong to the task. If the code contradicts a spec, follow `SPEC_DRIVEN_WORKFLOW.md` and ask.

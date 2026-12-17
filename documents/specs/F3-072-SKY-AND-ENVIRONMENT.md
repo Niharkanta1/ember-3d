@@ -1,6 +1,6 @@
 # F3-072 — Sky and environment files
 
-- Status: Draft (2026-12-16), for the developer's review
+- Status: Ready (2026-12-17), approved by the developer with its proposals; not started
 - Phase: 5
 - Module / package: `ember-core` (`ember.render`, `ember.assets`, `ember.scene3d`), `ember-devtools`
 - Depends on: F3-013 (lights, shadows, fog), F3-011 (shaders), F3-014 (post effects), F3-057 (maps)
@@ -99,7 +99,7 @@ public interface Renderer { Environments environment(); }
 ## Data model
 - Manifest type `environment` for `*.env.json`, `version` 1, colours as `#rrggbb`, read with all problems at once.
 - Map files: the key `environment` (version stays 1, as with `body`). glTF: the property `environment` on one node.
-- The asset tool gives such files the ID `env.<name>`.
+- The asset tool gives such files the ID `env.<name>`; `ManifestTool` needs a line for it.
 
 ## Dependencies
 No new libraries. `ember.render` reads the files through `ember.assets`.
@@ -147,3 +147,33 @@ scene light tests for the ambient pair; picture comparison by script (1, 2, 3, 5
 2. **Grading through the post chain** costs a full-screen pass on the phone. Files for the phone can leave the part out;
    Ember Shooter's measurements (F3-052) showed that full-screen passes are what hurts there.
 3. **Free sky pictures** would be a download. The demos use gradients and one small picture made by a script.
+
+## Notes for the implementer (2026-12-17)
+Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
+
+**Where things are**
+- `Lighting` is read once a frame by `SceneLights.update`, which fills the frame's environment and makes the default
+  sun. `ModelLights` keeps a copy of that environment for each model (`sync`), so new values must reach it as well.
+  `WorldPass` has a second way for views without a scene's frame (`viewLighting`), which the editor uses.
+- Ambient light is `u_ambientLight` in `lights.glsl`, `pbr.glsl` (with and without image-based light) and `water.frag`;
+  declared in `env.glsl`. Fog is `fog.glsl`. Those two files come from gdx-gltf: note a change in their head and
+  `NOTICE`.
+- Maps: `MapFile.read` knows `version`, `base` and `objects`; `MapDocument` in `ember-devtools` reads and writes the
+  same keys and must keep the new one. Levels: the words in `LevelLoader`. The Lighting panel: `RenderPanels.lighting`.
+- `ember.grade` (`grade.shader.json`) has exposure, contrast, saturation and tint already.
+
+**Settled here**
+- **Order of work:** take the pictures for criterion 1 first; they cannot be taken afterwards.
+- **Colours:** `Lighting` and the light components hold linear values. The reader of environment files turns `#rrggbb`
+  into them; `values()` is linear, the `tint` too. The sky goes through the same output step as models, so a colour in
+  a file is the colour on the screen when no grading is on.
+- **Two suns:** the file's sun takes the place of the default sun, also when the level has `DirectionalLight`s. A level
+  with a sun of its own should name a file without `sun`. `LOW_POLY` has 2 slots for such lights. If no light of the
+  level casts the shadow, the file's sun does.
+- **`demo-viewer`** has a sun in its level. The demo takes that entity's light away while one of the new files is
+  shown, and without a file the demo looks as before (criterion 1).
+- **Warm-up:** `Materials.warmUp` in a scene's `enter` must see the variants of the environment that is shown, so
+  `show` comes before it.
+- **Map keys:** version stays 1. A map without the key loads and saves unchanged, byte for byte.
+- **The Blender add-on** needs nothing: custom properties come through by themselves. Its checks (`blenderCheck`) must
+  accept the name.

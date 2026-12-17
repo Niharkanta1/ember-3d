@@ -1,6 +1,6 @@
 # F3-074 — Weather and ambient effects
 
-- Status: Draft (2026-12-16), for the developer's review
+- Status: Ready (2026-12-17), approved by the developer with its proposals; not started. Waits for I3-792
 - Phase: 5
 - Module / package: `ember-core` (`ember.particles`, `ember.render`, `ember.assets`)
 - Depends on: F3-072 (environment files), F3-031 (particles), F3-013 (lights); Ember2D's F-039 as a reference
@@ -150,3 +150,32 @@ The platformer demos take their weather from here.
    environment for the inside, shown by the game); a height map of the level from above could come later.
 2. **Pictures for leaves and flakes** are made by a script. No download.
 3. **No sound here:** loops for rain and wind are the game's, through `ember.audio`. **Proposed: yes.**
+
+## Notes for the implementer (2026-12-17)
+Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
+
+**Do not start before** I3-792 is done. I3-794 is not needed.
+
+**Where things are**
+- `Particles` and `ParticleEffect` in `ember.particles`, the pool and its simulation in `internal/ParticlePool`, the
+  quads in `render/internal/BillboardDraw` through `BillboardSource`. The app joins the two in `EmberGame`.
+- Ember2D's version: `documents/specs/F-039-DAY-WEATHER-SEASONS.md` in `D:\Coding\AI\ember-2d` (read only).
+
+**Settled here**
+- **Keys of an effect file:** pairs stand for two fields of `ParticleEffect`: `lifetime` and `speed` for min and max,
+  `size` and `colors` for start and end, `spin` for min and max. All others have the field's name. A key left out has
+  the field's default, and `"texture": null` is the soft dot, as today.
+- **Names:** a file has the ID `effect.<name>` (a line in `ManifestTool`); the five of the engine are `ember.<name>`
+  and always there. `define` with the name of a file or of one of the five is an error.
+- **Colours** are used as in `ParticleEffect` today, without a change of space; only environment files turn theirs.
+- **`count`** of an effect is for bursts; `surround` uses its `amount`.
+- **The box's middle** is where the camera looks, half the box's depth in front of it. A camera jump is a move of more
+  than half a box in one frame.
+- **Time:** surrounding particles and `Flicker` use scaled time, as `ParticlePool` does, so a paused game stands still.
+- **Density** starts at 0.4 on Android and 1 on desktop; `ember.app` sets it, as `ember.particles` does not know the
+  platform. A game's setting is the game's to save.
+- **`air` and `wind` by way of `ember.app`:** `ember.render` hands them out as plain numbers and names. No type of
+  `ember.particles` in `ember.render`; the architecture test checks it.
+- **`Flicker.move`** moves the light as drawn, not the entity's `Transform`.
+
+**Budgets** are measured beside a game's load: S3-03 found that this phone slows down in small scenes.
