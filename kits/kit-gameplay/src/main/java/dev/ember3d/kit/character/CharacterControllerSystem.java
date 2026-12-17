@@ -2,6 +2,7 @@ package dev.ember3d.kit.character;
 
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
+import dev.ember3d.animation.RootMotion;
 import dev.ember3d.camera.FollowCamera;
 import dev.ember3d.camera.SideCamera;
 import dev.ember3d.core.Log;
@@ -81,6 +82,12 @@ public final class CharacterControllerSystem extends EntitySystem {
             c.faceZ = intent.faceZ;
         }
         abilities.step(entity, c, intent, delta);
+        RootMotion motion = world().get(entity, RootMotion.class);
+        boolean clip = motion != null && motion.active && !c.takes && !c.held;
+        if (clip && motion.vertical) {
+            c.takeMotion(motion.step.x, motion.step.y, motion.step.z, motion.turn);
+            clip = false;
+        }
         boolean takes = c.takes || c.held;
         // At its first step it looks for the ground under it, so it does not land where it was placed.
         boolean stick = (c.grounded || !c.started) && !(c.velocity.y > LEAVES && !takes);
@@ -100,7 +107,12 @@ public final class CharacterControllerSystem extends EntitySystem {
             ask.set(cos * c.taken.x + sin * c.taken.z, c.taken.y, cos * c.taken.z - sin * c.taken.x).scl(1f / delta);
             stick &= !(ask.y > LEAVES);
         } else {
-            steer(c, stick, delta);
+            if (clip) {
+                follow(c, motion, delta);
+            } else {
+                steer(c, stick, delta);
+            }
+            fall(c, stick, delta);
             ask.set(c.velocity);
             if (stick) {
                 alongGround(c, ask);
@@ -127,7 +139,7 @@ public final class CharacterControllerSystem extends EntitySystem {
         }
         arrive(entity, c, stick, takes, delta);
         if (!takes) {
-            turn(c, delta);
+            turn(c, !clip, delta);
         }
         if (c.climbed) {
             c.climbed = false;
@@ -173,7 +185,16 @@ public final class CharacterControllerSystem extends EntitySystem {
         return true;
     }
 
-    /** Changes the velocity towards what it wants, and lets it fall. */
+    /** The way over the ground comes from a clip (F3-068); its height stays the ground's and gravity's. */
+    private static void follow(CharacterController c, RootMotion motion, float delta) {
+        c.yaw = wrap(c.yaw + motion.turn);
+        float sin = MathUtils.sinDeg(c.yaw);
+        float cos = MathUtils.cosDeg(c.yaw);
+        c.velocity.x = (cos * motion.step.x + sin * motion.step.z) / delta;
+        c.velocity.z = (cos * motion.step.z - sin * motion.step.x) / delta;
+    }
+
+    /** Changes the velocity towards what it wants. */
     private static void steer(CharacterController c, boolean stick, float delta) {
         float speed = Math.max(0f, c.speed);
         float x = c.wantX * speed;
@@ -191,6 +212,9 @@ public final class CharacterControllerSystem extends EntitySystem {
             c.velocity.x += changeX / change * Math.max(0f, most);
             c.velocity.z += changeZ / change * Math.max(0f, most);
         }
+    }
+
+    private static void fall(CharacterController c, boolean stick, float delta) {
         float gravity = c.velocity.y > 0f ? c.gravity : c.gravity * c.fallGravity;
         c.velocity.y = stick ? 0f : Math.max(c.velocity.y - gravity * delta,
                 -Math.min(c.slowest, Math.max(0f, c.maxFall)));
@@ -287,12 +311,15 @@ public final class CharacterControllerSystem extends EntitySystem {
         c.velocity.z = z;
     }
 
-    private void turn(CharacterController c, float delta) {
+    private void turn(CharacterController c, boolean faces, float delta) {
         if (out.turned != 0f) {   // on a turning platform its way turns too
             float sin = MathUtils.sinDeg(out.turned);
             float cos = MathUtils.cosDeg(out.turned);
             c.velocity.set(cos * c.velocity.x + sin * c.velocity.z, c.velocity.y,
                     cos * c.velocity.z - sin * c.velocity.x);
+        }
+        if (!faces) {
+            return;
         }
         float x = c.faceX;
         float z = c.faceZ;

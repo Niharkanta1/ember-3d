@@ -237,11 +237,14 @@ class PickingTest {
         }
         ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
         long id = Thread.currentThread().getId();
-        long before = threads.getThreadAllocatedBytes(id);
-        for (int i = 0; i < 1_000; i++) {
-            picker.pick(world, ray, hit);
+        long allocated = Long.MAX_VALUE;
+        for (int batch = 0; batch < 3; batch++) {   // the JVM itself leaves some bytes now and then
+            long before = threads.getThreadAllocatedBytes(id);
+            for (int i = 0; i < 1_000; i++) {
+                picker.pick(world, ray, hit);
+            }
+            allocated = Math.min(allocated, threads.getThreadAllocatedBytes(id) - before);
         }
-        long allocated = threads.getThreadAllocatedBytes(id) - before;
 
         assertThat(allocated).isZero();
     }

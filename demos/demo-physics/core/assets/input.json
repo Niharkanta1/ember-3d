@@ -4,6 +4,7 @@
       "actions": {
         "throw": ["TAP"], "reset": ["R"], "blast": ["B"], "change": ["L"], "lift": ["E"],
         "jump": ["SPACE", "PAD_A"], "drop": ["C", "PAD_B"],
+        "pitch": ["F", "PAD_X"], "dodge": ["Q", "PAD_R1"],
         "view": ["V", "PAD_Y"], "mouse": ["M"] },
       "axes": {
         "move": { "left": ["A", "PAD_LSTICK_LEFT"], "right": ["D", "PAD_LSTICK_RIGHT"],
@@ -13,4 +14,6 @@
   "touchControls": {
     "joystick": { "axis": "move", "x": 110, "y": 190, "radius": 64 },
     "buttons": [ { "action": "jump", "label": "Jump", "x": 72, "y": 210, "radius": 36 },
-                 { "action": "drop", "label": "Drop", "x": 150, "y": 160, "radius": 28 } ] } }
+                 { "action": "drop", "label": "Drop", "x": 150, "y": 160, "radius": 28 },
+                 { "action": "pitch", "label": "Throw", "x": 160, "y": 240, "radius": 28 },
+                 { "action": "dodge", "label": "Dodge", "x": 72, "y": 290, "radius": 28 } ] } }

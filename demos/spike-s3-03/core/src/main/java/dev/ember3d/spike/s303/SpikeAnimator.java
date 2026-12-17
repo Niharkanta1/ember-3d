@@ -13,10 +13,14 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.IntMap;
 import dev.ember3d.ecs.Transform;
+import dev.ember3d.assets.Assets;
 import dev.ember3d.ecs.World;
-import dev.ember3d.animation.Animator;
-import dev.ember3d.animation.internal.AnimationPlayer;
+import dev.ember3d.event.EventBus;
 import dev.ember3d.event.internal.DefaultEventBus;
+import dev.ember3d.animation.AnimationLayer;
+import dev.ember3d.animation.Animator;
+import dev.ember3d.animation.RootMotion;
+import dev.ember3d.animation.internal.AnimationPlayer;
 import dev.ember3d.render.internal.ModelAnimator;
 import java.util.Arrays;
 import java.util.Locale;
@@ -36,7 +40,8 @@ final class SpikeAnimator implements ModelAnimator {
     private static final String DODGE = "Dodge_Forward";
     /** All but the first beside 6 ms of other work, as a game has it. Engine: what F3-067 made of the spike. */
     private static final String[] MODES = {"no animation", "libGDX: one clip", "engine: one clip",
-        "libGDX: cross-fade", "engine: cross-fade", "engine: walk-run blend", "spike: blend + layer + root motion"};
+        "libGDX: cross-fade", "engine: cross-fade", "engine: walk-run blend", "spike: blend + layer + root motion",
+        "engine: blend + layer + root motion (F3-068)"};
     private static final int WARM_UP = 90;
     private static final int FRAMES = 240;
 
@@ -70,7 +75,9 @@ final class SpikeAnimator implements ModelAnimator {
         final Animator animator = new Animator();
     }
 
-    private final AnimationPlayer engine = new AnimationPlayer(new DefaultEventBus(false));
+    private final AnimationPlayer engine;
+    /** What the fixed steps since the last frame took; the scene adds it up. */
+    long stepNanos;
 
     private final Consumer<String> report;
     private final IntMap<Actor> actors = new IntMap<>();
@@ -95,8 +102,9 @@ final class SpikeAnimator implements ModelAnimator {
     boolean tested;
     boolean showing;
 
-    SpikeAnimator(Consumer<String> report) {
+    SpikeAnimator(Consumer<String> report, Assets assets, EventBus events) {
         this.report = report;
+        engine = new AnimationPlayer(events, assets);
     }
 
     private static String f(String format, Object... args) {
@@ -104,7 +112,7 @@ final class SpikeAnimator implements ModelAnimator {
     }
 
     @Override
-    public void beginFrame(World world, float gameDelta) {
+    public void beginFrame(World world, float gameDelta, float alpha) {
         this.world = world;
         long now = System.nanoTime();
         delta = frameStart == 0L ? 0f : Math.min(0.1f, (now - frameStart) / 1e9f);
@@ -112,10 +120,11 @@ final class SpikeAnimator implements ModelAnimator {
             interval[frame - WARM_UP - 1] = (now - frameStart) / 1e6f;
         }
         frameStart = now;
-        nanos = 0L;
+        nanos = stepNanos;
+        stepNanos = 0L;
         matrixNanos = 0L;
         drawn = 0;
-        engine.beginFrame(world, delta);
+        engine.beginFrame(world, delta, 1f);
         if (tested && !showing && mode > 0) {
             while (System.nanoTime() - now < 6_000_000L) {
                 spin++;
@@ -204,13 +213,20 @@ final class SpikeAnimator implements ModelAnimator {
             e.clip = mode == 4 ? RUN : WALK;
             e.blendClip = mode == 5 ? RUN : null;
             e.blend = 0.3f + 0.02f * actor.index;
-            if (mode == 2) {
+            if (mode == 2 || mode == 7) {
                 e.fade = 0f;
+            }
+            if (mode == 7) {
+                e.blendClip = RUN;
+                AnimationLayer upperBody = world.add(entity, new AnimationLayer("upper"));
+                upperBody.clip = SHOOT;
+                upperBody.loop = true;
+                world.add(entity, new RootMotion());
             }
         }
         switch (mode) {
             case 1, 3 -> actor.controller.update(delta);
-            case 2, 4, 5 -> engine.animate(entity, actor.instance, null, true);
+            case 2, 4, 5, 7 -> engine.animate(entity, actor.instance, null, true);
             case 6 -> {
                 blendWalkRun(actor, 0.3f + 0.02f * actor.index);
                 actor.shoot.advance(delta);
@@ -454,7 +470,7 @@ final class SpikeAnimator implements ModelAnimator {
                 entities[i] = lab.create();
                 lab.add(entities[i], new Animator(WALK));
             }
-            player.beginFrame(lab, 0.01f);
+            player.beginFrame(lab, 0.01f, 1f);
             long b0 = SpikeDemo.allocatedBytes.getAsLong();
             long t0 = System.nanoTime();
             for (int i = 0; i < CROWD; i++) {

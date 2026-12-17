@@ -1,9 +1,12 @@
 {
  "version": 1,
  "components": {
-  "Transform": {},
-  "Model": { "asset": "model.walker" },
-  "CapsuleBody": { "radius": 0.35, "height": 1.7 },
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.dummy" },
+  "Animator": { "clip": "Idle" },
+  "AnimationLayer": { "mask": "upper" },
+  "RootMotion": {},
+  "CapsuleBody": { "radius": 0.4667, "height": 2.2667 },
   "CharacterController": { "speed": 4 },
   "CharacterControls": { "moveAxis": "move" },
   "Jump": { "height": 1.8, "airJumps": 1 },

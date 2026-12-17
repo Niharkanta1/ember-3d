@@ -9,23 +9,27 @@ import com.badlogic.gdx.utils.Array;
 import dev.ember3d.HeadlessGdx;
 import dev.ember3d.assets.internal.ClipSet;
 import net.mgsx.gltf.loaders.glb.GLBLoader;
+import net.mgsx.gltf.scene3d.scene.SceneAsset;
 
 /** The KayKit dummy of demo-arena, loaded without a window: 41 joints, 76 clips. */
 final class Dummy {
 
-    private static Model model;
+    private static SceneAsset asset;
 
     private Dummy() {
     }
 
     static Model model() {
-        if (model == null) {
+        return asset().scene.model;
+    }
+
+    static SceneAsset asset() {
+        if (asset == null) {
             HeadlessGdx.install();
-            model = new GLBLoader().load(Gdx.files.internal("../demos/demo-arena/core/assets/models/dummy.glb"))
-                    .scene.model;
+            asset = new GLBLoader().load(Gdx.files.internal("../demos/demo-arena/core/assets/models/dummy.glb"));
             HeadlessGdx.clear();   // other tests start from nothing
         }
-        return model;
+        return asset;
     }
 
     static Vector3[] positions(ModelInstance instance) {

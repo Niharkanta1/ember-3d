@@ -35,12 +35,17 @@ final class Pose {
         System.arraycopy(other.s, 0, s, 0, nodes * 3);
     }
 
-    /** The clip's pose at {@code time} (0 to its duration); what it does not move has the model's rest pose. */
-    void sample(ClipSet set, Clip clip, float time) {
+    /** The model's rest pose. */
+    void rest(ClipSet set) {
         size(set.nodes);
         System.arraycopy(set.restTranslation, 0, t, 0, set.nodes * 3);
         System.arraycopy(set.restRotation, 0, r, 0, set.nodes * 4);
         System.arraycopy(set.restScale, 0, s, 0, set.nodes * 3);
+    }
+
+    /** The clip's pose at {@code time} (0 to its duration); what it does not move has the model's rest pose. */
+    void sample(ClipSet set, Clip clip, float time) {
+        rest(set);
         for (Channel c : clip.translations) {
             channel(c, time, t, c.node * 3);
         }

@@ -1,6 +1,6 @@
 # F3-068 — Animation layers, root motion and events
 
-- Status: Ready (2026-12-17), approved by the developer with its proposals; not started
+- Status: Implemented 2026-12-17
 - Phase: 5
 - Module / package: `ember-core` (`ember.animation`, `ember.assets`), `kit-gameplay` (`kit.character`)
 - Depends on: F3-067, F3-064 (`takeMotion`), S3-03
@@ -159,3 +159,41 @@ Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
 
 **Tests:** criterion 4 uses `Ground` and `CharacterMoves` of `kit-physics`. The allocation test of F3-067 is extended.
 **After this task** ask the developer whether `demos/spike-s3-03` may be deleted.
+
+## Implementation notes (2026-12-17)
+- **Where it is:** `AnimationLayer`, `RootMotion`, `AnimationEvent` and `RootMotionSystem` in `ember.animation`. Behind
+  them in `animation.internal`: `Characters` (one per world, shared by the fixed step and the drawing), `Character` (what
+  one entity plays), `ClipFile` and `ClipFiles` (reading, masks), `RootBone`. `AnimationPlayer` now only joins them to
+  the renderer.
+- **A game adds `RootMotionSystem`** before `CharacterControllerSystem`. Without it the clips of an entity with
+  `RootMotion` run with the frame, nothing moves, and one line in the log says so.
+- **Every stretch a clock covers** is told to the character once, split at the end of a loop. Events and root motion
+  both come from these stretches, so neither can be lost or counted twice.
+- **`step` is in the entity's space after `turn`,** as `takeMotion` expects it.
+
+**Measured** with the spike's app on the phone, release, 30 dummies beside 6 ms of other work, the fixed steps included;
+median, three runs:
+
+| | Now | Budget, or F3-067 |
+|---|---|---|
+| Walk and run mixed, layer, root motion, events | 1.68, 1.66, 1.69 ms | 2.5 ms |
+| Walk and run mixed | 1.26, 1.26, 1.26 ms | F3-067: 1.21, 1.19, 1.19 |
+| Cross-fade | 1.01, 1.03, 1.01 ms | F3-067: 0.98, 0.96, 0.96 |
+| One clip | 0.67, 0.66, 0.67 ms | F3-067: 0.59, 0.60, 0.59 |
+
+**Criteria**
+- 8: the budget holds. Characters without the new components cost 2 to 3 microseconds more each than after F3-067; the
+  clips measured now also have events.
+- The others are covered by `LayerTest`, `RootMotionTest`, `AnimationEventTest`, `ClipFileTest` and
+  `RootMotionMoveTest`. Over an edge, the round foot of the capsule costs about 15 mm of the way.
+
+**How it differs from the spec**
+- **In a fade** movements are mixed only between clips that have root motion. Otherwise a dodge that fades in from a run
+  would go less far than its clip, against criterion 3.
+- `active` is true in the step in which the clip ends, and false from the next one on.
+- **The clip file may have `"root": "bone"`.** The spec names it under `RootMotion.bone` but not in the file's format.
+- **A clip file with problems is still used** without the parts that are wrong; the log lists all of them at once.
+- At the end of a loop, marks at 0 and at the clip's full length are the same moment. Both are sent there.
+- The worked example dodges backwards: in KayKit's clips that one goes furthest (0.65 m; forward is 0.25 m).
+
+**After this task:** `demos/spike-s3-03` has served. Deleting it needs the developer's yes.

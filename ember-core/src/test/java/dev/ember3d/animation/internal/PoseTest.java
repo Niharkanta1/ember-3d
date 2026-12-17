@@ -123,7 +123,7 @@ class PoseTest {
     private final ModelInstance hero = new ModelInstance(model);
 
     private void frame(float delta) {
-        player.beginFrame(world, delta);
+        player.beginFrame(world, delta, 1f);
         player.animate(entity, hero, null, true);
         player.endFrame();
     }
@@ -234,7 +234,7 @@ class PoseTest {
         frame(0.1f);
         Vector3[] seen = Dummy.positions(hero);
         for (int i = 0; i < 10; i++) {
-            player.beginFrame(world, 0.05f);
+            player.beginFrame(world, 0.05f, 1f);
             player.animate(entity, hero, null, false);
             player.endFrame();
         }

@@ -2,7 +2,9 @@ package dev.ember3d.data;
 
 import com.badlogic.gdx.utils.reflect.ClassReflection;
 import com.badlogic.gdx.utils.reflect.Field;
+import dev.ember3d.animation.AnimationLayer;
 import dev.ember3d.animation.Animator;
+import dev.ember3d.animation.RootMotion;
 import dev.ember3d.audio.SoundEmitter;
 import dev.ember3d.camera.CameraShake;
 import dev.ember3d.camera.CameraZone;
@@ -111,6 +113,8 @@ public final class ComponentRegistry {
         register(Collider.class, Collider::new);   // F3-023
         register(Mover.class, Mover::new);
         register(Animator.class, Animator::new);   // F3-026
+        register(AnimationLayer.class, AnimationLayer::new);   // F3-068
+        register(RootMotion.class, RootMotion::new);
         register(ParticleEmitter.class, ParticleEmitter::new);   // F3-031
         register(SoundEmitter.class, SoundEmitter::new);   // F3-032
     }

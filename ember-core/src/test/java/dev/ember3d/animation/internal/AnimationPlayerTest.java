@@ -165,7 +165,7 @@ class AnimationPlayerTest {
         frame(0.1f);
         assertThat(player.stateCount()).isEqualTo(1);
         world.destroy(entity);
-        player.beginFrame(world, 0f);
+        player.beginFrame(world, 0f, 1f);
         player.endFrame();
         assertThat(player.stateCount()).isZero();
     }
@@ -194,7 +194,7 @@ class AnimationPlayerTest {
     /** One frame as the world pass runs it: the hook, then the controller advances. */
     private void frame(float delta) {
         assertThat(ClipSet.of(model).posable()).isEqualTo(posed());
-        player.beginFrame(world, delta);
+        player.beginFrame(world, delta, 1f);
         if (world.isAlive(entity)) {
             player.animate(entity, instance, posed() ? null : controller, true);
         }

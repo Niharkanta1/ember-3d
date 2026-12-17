@@ -292,7 +292,7 @@ animation do not depend on each other until the demos. Each task gets its spec f
 | I3-750 Platformer abilities | F3-065 | Done 2026-12-17 (feel: the developer's judgement) | I3-740 |
 | I3-760 Follow and side-view cameras | F3-066 | Done 2026-12-17 | I3-710 |
 | I3-770 Pose blender | F3-067 | Done 2026-12-17 | S3-03 |
-| I3-780 Layers, root motion and events | F3-068 | Ready, approved 2026-12-17 | I3-770 |
+| I3-780 Layers, root motion and events | F3-068 | Done 2026-12-17 | I3-770 |
 | I3-790 Animation state machine | F3-069 | Ready, approved 2026-12-17 | I3-780 |
 | I3-792 Sky and environment files | F3-072 | Ready, approved 2026-12-17 | — |
 | I3-794 Fog and shadows | F3-073 | Ready, approved 2026-12-17 | I3-792 |

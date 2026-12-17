@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import dev.ember3d.animation.RootMotionSystem;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
 import dev.ember3d.camera.FollowCamera;
@@ -39,7 +40,8 @@ import java.util.Locale;
  * lift on call, a ferry and a wheel (F3-063). All of it is in the map {@code map.works}; the code has the character's
  * systems, the button that calls the lift (E), the cameras and the caption. The camera follows from behind, is turned
  * with the arrows, the right stick, a drag on the right half of the screen or the mouse (M catches it), and changes to
- * a side view with V (F3-066). Open the map in the editor (F2) to change it, and play it there (F5).
+ * a side view with V (F3-066). It is the dummy of KayKit, which throws with F and dodges with Q (F3-068, see
+ * {@link WalkerMotions}). Open the map in the editor (F2) to change it, and play it there (F5).
  */
 final class WorksScene extends YardScene {
 
@@ -62,6 +64,7 @@ final class WorksScene extends YardScene {
     private float landed;
     private String jumped = "";
     private int crushed;
+    private WalkerMotions motions;
 
     WorksScene(String map) {
         super(map);
@@ -77,6 +80,7 @@ final class WorksScene extends YardScene {
         context.events().on(Landed.class, l -> landed = l.speed());
         context.events().on(Crushed.class, c -> crushed++);
         context.events().on(Jumped.class, j -> jumped = ", last jump " + j.kind());
+        motions = new WalkerMotions(context, world());
         orbit.enabled = false;
         follow = world().add(world().create(), new FollowCamera());
         side = world().add(world().create(), new SideCamera());
@@ -90,6 +94,7 @@ final class WorksScene extends YardScene {
     @Override
     void addSystems(EngineContext context) {
         world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
+        world().addSystem(new RootMotionSystem(world(), context.assets(), context.events()));   // before the next
         world().addSystem(new CharacterControllerSystem(world(), context.events(), new PhysicsCharacters(physics)));
     }
 
@@ -113,6 +118,7 @@ final class WorksScene extends YardScene {
         }
         int now = level.find(WALKER);
         if (now != walker) {   // also after "Again"
+            motions.clear();
             walker = now;
             follow.target = now == World.NONE ? null : world().ref(now);
             side.target = follow.target;
@@ -122,6 +128,7 @@ final class WorksScene extends YardScene {
                 start.set(world().get(now, Transform.class).position);
             }
         }
+        motions.update(walker);
         if (walker != World.NONE && world().get(walker, Transform.class).position.y < LOST) {
             world().get(walker, Transform.class).teleport(start.x, start.y, start.z);
         }
@@ -161,7 +168,7 @@ final class WorksScene extends YardScene {
         }
         String on = c.ground == World.NONE ? null : world().name(c.ground);
         return String.format(Locale.ROOT,
-                "\nSPACE: jump, C: drop, V: view   |   %s, %.1f m/s\nlast landing %.1f m/s%s%s",
+                "\nSPACE: jump, C: drop, F: throw, Q: dodge, V: view   |   %s, %.1f m/s\nlast landing %.1f m/s%s%s",
                 c.grounded ? "on " + (on == null ? "the ground" : on) : inTheAir(),
                 Math.hypot(c.velocity.x, c.velocity.z), landed, jumped, crushed == 0 ? "" : "   |   crushed " + crushed);
     }

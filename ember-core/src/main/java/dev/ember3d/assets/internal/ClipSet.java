@@ -5,10 +5,12 @@ import com.badlogic.gdx.graphics.g3d.model.Animation;
 import com.badlogic.gdx.graphics.g3d.model.Node;
 import com.badlogic.gdx.graphics.g3d.model.NodeAnimation;
 import com.badlogic.gdx.graphics.g3d.model.NodeKeyframe;
+import com.badlogic.gdx.graphics.g3d.model.NodePart;
 import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
+import dev.ember3d.assets.Assets;
 import dev.ember3d.core.Log;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -17,6 +19,7 @@ import net.mgsx.gltf.loaders.shared.animation.Interpolation;
 import net.mgsx.gltf.scene3d.animation.NodeAnimationHack;
 import net.mgsx.gltf.scene3d.model.CubicQuaternion;
 import net.mgsx.gltf.scene3d.model.CubicVector3;
+import net.mgsx.gltf.scene3d.scene.SceneAsset;
 
 /**
  * A model's skeleton and animation clips in flat arrays (F3-067), made once when the model loads and shared by all its
@@ -55,14 +58,17 @@ public final class ClipSet implements Disposable {
     /** One clip: the channels that move something; everything else keeps the rest pose. */
     public static final class Clip {
         public final String name;
+        /** Its place among the set's clips. */
+        public final int index;
         /** Seconds. */
         public final float duration;
         public final Channel[] translations;
         public final Channel[] rotations;
         public final Channel[] scales;
 
-        Clip(String name, float duration, Array<Channel> t, Array<Channel> r, Array<Channel> s) {
+        Clip(String name, int index, float duration, Array<Channel> t, Array<Channel> r, Array<Channel> s) {
             this.name = name;
+            this.index = index;
             this.duration = duration;
             translations = t.toArray(Channel[]::new);
             rotations = r.toArray(Channel[]::new);
@@ -78,6 +84,8 @@ public final class ClipSet implements Disposable {
     public final float[] restTranslation;
     public final float[] restRotation;
     public final float[] restScale;
+    /** The topmost bone of the model's skins, or -1 without a skin. */
+    public final int topJoint;
     private final String[] names;
     private final Map<String, Clip> clips = new LinkedHashMap<>();
     private boolean morphs;
@@ -100,6 +108,7 @@ public final class ClipSet implements Disposable {
             put(restRotation, i * 4, n.rotation);
             put(restScale, i * 3, n.scale);
         }
+        topJoint = topJoint(order, index);
         for (Animation a : model.animations) {
             String problem = problem(a);
             if (problem == null) {
@@ -108,6 +117,26 @@ public final class ClipSet implements Disposable {
                 LOG.error("The clip '" + a.id + "' of " + asset + " cannot be used: " + problem);
             }
         }
+    }
+
+    private static int topJoint(Array<Node> nodes, Map<Node, Integer> index) {
+        int top = -1;
+        for (Node n : nodes) {
+            for (NodePart part : n.parts) {
+                for (int i = 0; part.invBoneBindTransforms != null && i < part.invBoneBindTransforms.size; i++) {
+                    Integer joint = index.get(part.invBoneBindTransforms.getKeyAt(i));
+                    if (joint != null && (top < 0 || joint < top)) {
+                        top = joint;
+                    }
+                }
+            }
+        }
+        return top;
+    }
+
+    /** The clips of a loaded model asset; null when it is not loaded. */
+    public static ClipSet ofAsset(Assets assets, String id) {
+        return assets.isLoaded(id) ? of(assets.get(id, SceneAsset.class).scene.model) : null;
     }
 
     /** The model's clips, made now if they were not made when it loaded. */
@@ -224,7 +253,8 @@ public final class ClipSet implements Disposable {
             add(r, n.rotation, node, 4, modes == null ? null : modes.rotationMode, restRotation);
             add(s, n.scaling, node, 3, modes == null ? null : modes.scalingMode, restScale);
         }
-        return new Clip(a.id, a.duration, t, r, s);
+        Clip same = clips.get(a.id);   // of two clips with one name the later one is used
+        return new Clip(a.id, same == null ? clips.size() : same.index, a.duration, t, r, s);
     }
 
     private static <T> void add(Array<Channel> to, Array<NodeKeyframe<T>> keys, int node, int size,

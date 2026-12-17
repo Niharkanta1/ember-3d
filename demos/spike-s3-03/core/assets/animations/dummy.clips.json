@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "model": "model.dummy",
+ "masks": { "upper": { "from": ["spine"] } },
+ "clips": {
+  "Walking_A": { "rootMotion": true, "events": [ { "at": 0.02, "name": "step" }, { "at": 0.55, "name": "step" } ] },
+  "Running_A": { "rootMotion": true, "events": [ { "at": 0.15, "name": "step" }, { "at": 0.55, "name": "step" } ] }
+ }
+}

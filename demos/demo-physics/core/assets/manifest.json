@@ -9,6 +9,8 @@
     { "id": "model.table", "path": "models/table.gltf", "type": "model", "group": "global" },
     { "id": "model.wheel", "path": "models/wheel.gltf", "type": "model", "group": "global" },
     { "id": "model.walker", "path": "models/walker.gltf", "type": "model", "group": "global" },
+    { "id": "model.dummy", "path": "models/dummy.glb", "type": "model", "group": "global" },
+    { "id": "anim.dummy", "path": "animations/dummy.clips.json", "type": "clips", "group": "global" },
     { "id": "level.yard", "path": "models/yard.glb", "type": "model", "group": "global" },
     { "id": "map.yard", "path": "maps/yard.map.json", "type": "json", "group": "global" },
     { "id": "map.works", "path": "maps/works.map.json", "type": "json", "group": "global" },

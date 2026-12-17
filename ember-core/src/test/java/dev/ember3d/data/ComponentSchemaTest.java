@@ -237,6 +237,23 @@ class ComponentSchemaTest {
                       "duration": { "kind": "float", "default": 0 },
                       "finished": { "kind": "boolean", "default": false }
                     },
+                    "AnimationLayer": {
+                      "mask": { "kind": "string", "default": null },
+                      "clip": { "kind": "string", "default": null },
+                      "loop": { "kind": "boolean", "default": false },
+                      "speed": { "kind": "float", "default": 1 },
+                      "fadeIn": { "kind": "float", "default": 0.1 },
+                      "fadeOut": { "kind": "float", "default": 0.15 },
+                      "weight": { "kind": "float", "default": 1 },
+                      "finished": { "kind": "boolean", "default": false }
+                    },
+                    "RootMotion": {
+                      "bone": { "kind": "string", "default": null },
+                      "vertical": { "kind": "boolean", "default": false },
+                      "step": { "kind": "vector3", "default": [0, 0, 0] },
+                      "turn": { "kind": "float", "default": 0 },
+                      "active": { "kind": "boolean", "default": false }
+                    },
                     "ParticleEmitter": {
                       "effect": { "kind": "string", "default": null },
                       "rate": { "kind": "float", "default": 10 },

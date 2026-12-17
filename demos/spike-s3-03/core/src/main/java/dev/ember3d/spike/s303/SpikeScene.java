@@ -4,12 +4,16 @@ import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.utils.Align;
+import dev.ember3d.animation.RootMotionSystem;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
 import dev.ember3d.camera.OrbitCamera;
 import dev.ember3d.camera.OrbitCameraSystem;
 import dev.ember3d.core.Log;
+import dev.ember3d.core.Phase;
+import dev.ember3d.ecs.EntitySystem;
 import dev.ember3d.ecs.Transform;
+import dev.ember3d.ecs.World;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.Outline;
@@ -56,9 +60,44 @@ final class SpikeScene extends Scene {
         root.bottom().add(panel).growX().pad(ui().dp(4f));
         root.setTouchable(Touchable.disabled);
         ui().stage().addActor(root);
-        animator = new SpikeAnimator(this::report);
+        animator = new SpikeAnimator(this::report, context.assets(), context.events());
+        world().addSystem(new Before(world()));
+        world().addSystem(new RootMotionSystem(world(), context.assets(), context.events()));
+        world().addSystem(new After(world()));
         ((GdxRenderer) context.renderer()).setModelAnimator(animator);
         dummy();
+    }
+
+    /** Before and after the fixed step's animation. */
+    private class Clock extends EntitySystem {
+        private final int sign;
+
+        Clock(World world, int sign) {
+            super(Phase.FIXED, world.family(dev.ember3d.render.PointLight.class));
+            this.sign = sign;
+        }
+
+        @Override
+        protected void begin() {
+            animator.stepNanos += sign * System.nanoTime();
+        }
+
+        @Override
+        protected void process(int entity, float delta) {
+            // Nobody: only the time counts.
+        }
+    }
+
+    private final class Before extends Clock {
+        Before(World world) {
+            super(world, -1);
+        }
+    }
+
+    private final class After extends Clock {
+        After(World world) {
+            super(world, 1);
+        }
     }
 
     private void report(String line) {

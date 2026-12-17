@@ -1,6 +1,7 @@
 {
   "version": 1,
   "assets": [
-    { "id": "model.dummy", "path": "models/dummy.glb", "type": "model", "group": "global" }
+    { "id": "model.dummy", "path": "models/dummy.glb", "type": "model", "group": "global" },
+    { "id": "anim.dummy", "path": "animations/dummy.clips.json", "type": "clips", "group": "global" }
   ]
 }

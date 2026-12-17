@@ -311,7 +311,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         activeGroups.clear();
         instances.beginFrame(assets.generation());
         if (animator != null) {
-            animator.beginFrame(world, delta);
+            animator.beginFrame(world, delta, alpha);
         }
         IntArray entities = family.entities();
         for (int i = 0; i < entities.size; i++) {

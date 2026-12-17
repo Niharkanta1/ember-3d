@@ -12,8 +12,11 @@ import dev.ember3d.ecs.World;
  */
 public interface ModelAnimator {
 
-    /** Before the first {@link #animate} of a frame; {@code delta} is the frame's scaled time. */
-    void beginFrame(World world, float delta);
+    /**
+     * Before the first {@link #animate} of a frame; {@code delta} is the frame's scaled time, {@code alpha} its place
+     * between the last two fixed steps, as for transforms.
+     */
+    void beginFrame(World world, float delta, float alpha);
 
     /**
      * One entity and its model instance, with the instance's animation controller or null; {@code seen}: it is in view

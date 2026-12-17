@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-17)
+- 1578 JVM tests, 1573 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-780): `ember-core` 866
+  (`LayerTest`, `RootMotionTest`, `AnimationEventTest`, `ClipFileTest`), `kits/kit-physics` 77 (`RootMotionMoveTest`);
+  the others as below. Manual: 30 characters with everything on, on the phone in release, three runs; the dummy in
+  "Works" on desktop and phone, running, throwing and dodging.
 - 1551 JVM tests, 1546 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-770): `ember-core` 844 (`PoseTest`,
   `ClipSetTest`, `AnimationPlayerTest` now also as `MorphAnimationPlayerTest`); the others as below. Manual: the engine's
   blender against libGDX's on the phone in release, three runs; pictures of the games and demos before and after.
