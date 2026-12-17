@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-17)
+- 1534 JVM tests, 1529 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-760): `ember-core` 827
+  (`FollowCameraTest`, `SideCameraTest`, `CameraZoneTest`, `PlanarCameraProbeTest`), `kits/kit-physics` 72
+  (`CameraProbeTest`); the others as below. Manual: both cameras in "Works" on desktop and on the phone in release,
+  `F3-066-follow.png`, `F3-066-side.png`.
 - 1506 JVM tests, 1501 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-750): `kit-gameplay` 209
   (`JumpTest`, `WallMovesTest`, `JumpReachTest`, `CharacterControlsTest`), `kits/kit-physics` 68 (`LedgeTest`,
   `OneWayTest`, `AbilitiesTogetherTest`), `demos/demo-physics` 14; the others as below. Manual: "Works" on the phone in

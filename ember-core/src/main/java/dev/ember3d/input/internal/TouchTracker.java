@@ -129,6 +129,16 @@ final class TouchTracker {
         return -1;
     }
 
+    /** The lowest pointer that is dragging and went down at {@code fromX} or right of it, or -1 (F3-066). */
+    int dragPointer(float fromX) {
+        for (int p = 0; p < N; p++) {
+            if (down[p] && moved[p] && startX[p] >= fromX) {
+                return p;
+            }
+        }
+        return -1;
+    }
+
     private void down(int p, int px, int py, double now, boolean captured, Sink sink) {
         if (down[p]) {
             return;

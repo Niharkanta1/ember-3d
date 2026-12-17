@@ -1,6 +1,6 @@
 # F3-066 — Follow and side-view cameras
 
-- Status: Ready (2026-12-17), approved by the developer with its proposals; not started
+- Status: Implemented 2026-12-17
 - Phase: 5
 - Module / package: `ember-core` (`ember.camera`), `kit-physics`
 - Depends on: F3-019 (camera rigs), F3-061 (sphere casts), F3-064
@@ -176,3 +176,38 @@ Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
 
 **Tests:** `WorksWalkTest` shows how the demo's map is run without a window, which criterion 2 can use. Criterion 7 is
 checked from the numbers of `CameraPose`, not from pictures.
+
+## Implementation notes (2026-12-17)
+Criteria 1 to 9 are met by tests: the rigs with real input events and a fake probe in `ember-core`; a walk through a
+room, a corridor and beside a pillar, a ride at 4 m/s and the straight walk with a character and real bodies
+(`CameraProbeTest`). Criterion 10: "Works" on the phone in release (stick, drag, "View") and on the desktop (keys). The
+right stick of a pad and the caught mouse were tested with events only, not by hand. Screenshots: `F3-066-follow.png`,
+`F3-066-side.png`.
+
+**Measured** on the phone in release ("Measure" in "Works", a camera that turns around the character): 0.022, 0.017 and
+0.015 ms a frame, budget 0.1 ms.
+
+**How it differs from the sketch**
+- `CameraZone` has `fixedYaw` beside `yaw`, and 0 leaves the pitch as it is. NaN as "unchanged" cannot be edited in the
+  map editor nor written in Blender.
+- `CameraZone.limits`: the side camera's picture stays inside the zone's box. The text under "Scope" promised limits, the
+  sketch had no field for them.
+- `FollowCamera.targetCarried` is the speed of what carries the target, written by the character kit. Without it a ride
+  turned the camera.
+- `focusOffset` of the follow camera is turned with the view, so a little X looks over a shoulder.
+- `minDistance` limits what `distance` and zones may ask for. A wall still brings the camera closer, else criterion 2
+  fails in a narrow room.
+- `returning` stays true until the player turns the camera, not only during the swing. A held stick keeps its way for as
+  long; otherwise it would turn round when the camera arrives.
+- Both rigs have `enabled`, `pixelSnap` and `focus`, as the older rigs do. A target that moves more than 5 m in one frame
+  was put there, and the camera goes along at once.
+- The second, larger ball starts to bring the camera in before a wall is in the way, so door frames do not make it jump.
+- The side camera keeps the target in the picture when it climbs or falls far without landing.
+
+**Easing without shaking:** `CameraPose.follow` takes the target's speed into account. With plain easing the lag behind a
+steady target changes with the length of each frame.
+
+**Known limits**
+- Loose bodies stop the camera like walls. Give them a layer and leave it out of `probeMask` where that disturbs.
+- The planar probe looks at the height of the focus only.
+- Turning a stick more than 15 degrees while the camera has swung changes the walking direction to the camera's, at once.

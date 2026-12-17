@@ -5,9 +5,12 @@ import com.badlogic.gdx.utils.reflect.Field;
 import dev.ember3d.animation.Animator;
 import dev.ember3d.audio.SoundEmitter;
 import dev.ember3d.camera.CameraShake;
+import dev.ember3d.camera.CameraZone;
+import dev.ember3d.camera.FollowCamera;
 import dev.ember3d.collision.Collider;
 import dev.ember3d.collision.Mover;
 import dev.ember3d.camera.OrbitCamera;
+import dev.ember3d.camera.SideCamera;
 import dev.ember3d.camera.TopDownCamera;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.Transform;
@@ -101,6 +104,10 @@ public final class ComponentRegistry {
         register(TopDownCamera.class, TopDownCamera::new);   // F3-019
         register(OrbitCamera.class, OrbitCamera::new);
         register(CameraShake.class, CameraShake::new);
+        register(FollowCamera.class, FollowCamera::new);   // F3-066
+        register(SideCamera.class, SideCamera::new);
+        register(CameraZone.class, CameraZone::new);
+        registerDrawing(CameraZone.class, new CameraZoneDrawing());
         register(Collider.class, Collider::new);   // F3-023
         register(Mover.class, Mover::new);
         register(Animator.class, Animator::new);   // F3-026

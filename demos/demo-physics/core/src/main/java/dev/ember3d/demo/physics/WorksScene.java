@@ -1,15 +1,21 @@
 package dev.ember3d.demo.physics;
 
+import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
+import dev.ember3d.camera.FollowCamera;
+import dev.ember3d.camera.FollowCameraSystem;
+import dev.ember3d.camera.SideCamera;
+import dev.ember3d.camera.SideCameraSystem;
 import dev.ember3d.core.Phase;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.character.CharacterController;
 import dev.ember3d.kit.character.CharacterControllerSystem;
+import dev.ember3d.kit.character.CharacterControls;
 import dev.ember3d.kit.character.CharacterControlsSystem;
 import dev.ember3d.kit.character.Crushed;
 import dev.ember3d.kit.character.Jumped;
@@ -17,6 +23,7 @@ import dev.ember3d.kit.character.Landed;
 import dev.ember3d.kit.character.LedgeGrab;
 import dev.ember3d.kit.character.WallMoves;
 import dev.ember3d.kit.common.Intent;
+import dev.ember3d.kit.physics.PhysicsCameraProbe;
 import dev.ember3d.kit.physics.PhysicsCharacters;
 import dev.ember3d.physics.Joint;
 import dev.ember3d.physics.PathMover;
@@ -30,8 +37,9 @@ import java.util.Locale;
  * A character to walk with (WASD or the stick, F3-064), that jumps, climbs a shaft between two walls, hangs on its edge
  * and goes through boards (F3-065), among doors that close, a hanging bridge, a lamp on a rope, a plate on a spring, a
  * lift on call, a ferry and a wheel (F3-063). All of it is in the map {@code map.works}; the code has the character's
- * systems, the button that calls the lift (E), the camera's target and the caption. Open the map in the editor (F2) to
- * change it, and play it there (F5).
+ * systems, the button that calls the lift (E), the cameras and the caption. The camera follows from behind, is turned
+ * with the arrows, the right stick, a drag on the right half of the screen or the mouse (M catches it), and changes to
+ * a side view with V (F3-066). Open the map in the editor (F2) to change it, and play it there (F5).
  */
 final class WorksScene extends YardScene {
 
@@ -47,6 +55,9 @@ final class WorksScene extends YardScene {
 
     private int arrived = -1;
     private int walker = World.NONE;
+    private FollowCamera follow;
+    private SideCamera side;
+    private boolean caught;
     private final Vector3 start = new Vector3();
     private float landed;
     private String jumped = "";
@@ -66,7 +77,14 @@ final class WorksScene extends YardScene {
         context.events().on(Landed.class, l -> landed = l.speed());
         context.events().on(Crushed.class, c -> crushed++);
         context.events().on(Jumped.class, j -> jumped = ", last jump " + j.kind());
-        orbit.focusOffset.set(0f, 1f, 0f);
+        orbit.enabled = false;
+        follow = world().add(world().create(), new FollowCamera());
+        side = world().add(world().create(), new SideCamera());
+        side.enabled = false;
+        side.distance = 14f;
+        world().addSystem(new FollowCameraSystem(world(), context.renderer().camera(), context.time(), context.input(),
+                new PhysicsCameraProbe(physics)));
+        world().addSystem(new SideCameraSystem(world(), context.renderer().camera(), context.time()));
     }
 
     @Override
@@ -78,6 +96,7 @@ final class WorksScene extends YardScene {
     @Override
     void addButtons(Table row) {
         row.add(button("Lift", this::callLift)).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
+        row.add(button("View", () -> setSideView(!side.enabled))).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
     }
 
     @Override
@@ -85,16 +104,35 @@ final class WorksScene extends YardScene {
         if (context().input().justPressed("lift")) {
             callLift();
         }
+        if (context().input().justPressed("view")) {
+            setSideView(!side.enabled);
+        }
+        if (context().input().justPressed("mouse")) {
+            caught = !caught;
+            context().input().setMouseCaught(caught);
+        }
         int now = level.find(WALKER);
         if (now != walker) {   // also after "Again"
             walker = now;
-            orbit.target = now == World.NONE ? null : world().ref(now);
+            follow.target = now == World.NONE ? null : world().ref(now);
+            side.target = follow.target;
             if (now != World.NONE) {
+                setSideView(side.enabled);
+                follow.yaw = 100f;   // behind the character is the bridge
                 start.set(world().get(now, Transform.class).position);
             }
         }
         if (walker != World.NONE && world().get(walker, Transform.class).position.y < LOST) {
             world().get(walker, Transform.class).teleport(start.x, start.y, start.z);
+        }
+    }
+
+    private void setSideView(boolean on) {
+        side.enabled = on;
+        follow.enabled = !on;
+        CharacterControls controls = walker == World.NONE ? null : world().get(walker, CharacterControls.class);
+        if (controls != null) {
+            controls.sideAxis.set(on ? side.axis : Vector3.Zero);
         }
     }
 
@@ -123,7 +161,7 @@ final class WorksScene extends YardScene {
         }
         String on = c.ground == World.NONE ? null : world().name(c.ground);
         return String.format(Locale.ROOT,
-                "\nSPACE: jump, C: drop   |   %s, %.1f m/s\nlast landing %.1f m/s%s%s",
+                "\nSPACE: jump, C: drop, V: view   |   %s, %.1f m/s\nlast landing %.1f m/s%s%s",
                 c.grounded ? "on " + (on == null ? "the ground" : on) : inTheAir(),
                 Math.hypot(c.velocity.x, c.velocity.z), landed, jumped, crushed == 0 ? "" : "   |   crushed " + crushed);
     }
@@ -137,6 +175,7 @@ final class WorksScene extends YardScene {
 
     @Override
     Scene other() {
+        context().input().setMouseCaught(false);
         return new HeapScene();
     }
 
@@ -154,9 +193,31 @@ final class WorksScene extends YardScene {
         float moved = platforms(true);
         float plain = platforms(false);
         return String.format(Locale.ROOT,
-                "Measured: %d doors swinging %.2f ms a step\nmade with joints in %.2f ms, joints alone %.2f\n"
-                        + "%d movers %.3f ms a step, moved by code %.3f\n%s", MANY, doors[0], doors[1],
-                doors[1] - doors[2], MANY, moved, plain, walkers());
+                "Measured: %d doors swinging %.2f ms a step, the camera %.3f a frame\n"
+                        + "made with joints in %.2f ms, joints alone %.2f\n"
+                        + "%d movers %.3f ms a step, moved by code %.3f\n%s", MANY, doors[0],
+                walker == World.NONE ? 0f : camera(), doors[1], doors[1] - doors[2], MANY, moved, plain, walkers());
+    }
+
+    /** The median frame of a follow camera that turns around where the character stands, in this scene; in ms. */
+    private float camera() {
+        World lab = new World(false);
+        int stand = lab.create();
+        lab.add(stand, new Transform()).teleport(world().get(walker, Transform.class).position);
+        FollowCamera rig = lab.add(lab.create(), new FollowCamera());
+        rig.target = lab.ref(stand);
+        PhysicsCameraProbe probe = new PhysicsCameraProbe(physics);
+        lab.addSystem(new FollowCameraSystem(lab, new PerspectiveCamera(60f, 1280f, 720f), context().time(),
+                context().input(), (from, way, distance, radius, mask, ignore) ->
+                probe.free(from, way, distance, radius, mask, walker)));
+        long[] time = new long[2000];
+        for (int i = 0; i < time.length; i++) {
+            rig.yaw = i;
+            long start = System.nanoTime();
+            lab.runPhase(Phase.LATE, context().time());
+            time[i] = System.nanoTime() - start;
+        }
+        return percentile(time, 500, time.length, 50);
     }
 
     /** The time of characters that run and jump about among crates, barrels, balls, walls and boards in the yard. */

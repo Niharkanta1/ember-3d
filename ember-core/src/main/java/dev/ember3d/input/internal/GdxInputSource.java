@@ -2,6 +2,7 @@ package dev.ember3d.input.internal;
 
 import com.badlogic.gdx.Input.Buttons;
 import com.badlogic.gdx.InputAdapter;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.IntArray;
 
 /**
@@ -30,6 +31,10 @@ public final class GdxInputSource extends InputAdapter {
     private int pointerX;
     private int pointerY;
     private float scrolled;
+    private boolean caught;
+    private boolean settled;
+    private float lookX;
+    private float lookY;
 
     /**
      * Whether pointer 0 presses drive the {@code MOUSE_*} bindings. True on desktop; false on Android, where libGDX
@@ -128,7 +133,29 @@ public final class GdxInputSource extends InputAdapter {
         return touches;
     }
 
+    /** Whether the mouse is caught: then its movement is summed for {@link #takeLook} (F3-066). */
+    void setCaught(boolean caught) {
+        this.caught = caught;
+        settled = false;   // catching the mouse may move it once
+        lookX = 0f;
+        lookY = 0f;
+    }
+
+    /** The caught mouse's movement since the last call in {@code out}, then zero. */
+    void takeLook(Vector2 out) {
+        out.set(lookX, lookY);
+        lookX = 0f;
+        lookY = 0f;
+    }
+
     private void moved(int x, int y) {
+        if (caught) {
+            if (settled) {
+                lookX += x - pointerX;
+                lookY += y - pointerY;
+            }
+            settled = true;
+        }
         pointerX = x;
         pointerY = y;
     }

@@ -2,10 +2,13 @@ package dev.ember3d.kit.character;
 
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
+import dev.ember3d.camera.FollowCamera;
+import dev.ember3d.camera.SideCamera;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.Phase;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.EntitySystem;
+import dev.ember3d.ecs.Family;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.EventBus;
@@ -40,12 +43,16 @@ public final class CharacterControllerSystem extends EntitySystem {
     private final Vector3 ask = new Vector3();
     private final Vector3 forward = new Vector3();
     private final Abilities abilities;
+    private final Family sides;
+    private final Family follows;
 
     public CharacterControllerSystem(World world, EventBus events, CharacterBackend backend) {
         super(Phase.FIXED, world.family(Transform.class, CharacterController.class));
         this.events = Objects.requireNonNull(events, "events");
         this.backend = Objects.requireNonNull(backend, "backend");
         abilities = new Abilities(world, events, backend);
+        sides = world.family(SideCamera.class);
+        follows = world.family(FollowCamera.class);
     }
 
     @Override
@@ -131,6 +138,23 @@ public final class CharacterControllerSystem extends EntitySystem {
         c.yaw = wrap(c.yaw + out.turned);
         t.setRotation(c.yaw, 0f, 0f);
         c.started = true;
+        tellCameras(entity, c, through != World.NONE);
+    }
+
+    /** What a camera cannot know by itself: whether its target stands, and what carries it (F3-066). */
+    private void tellCameras(int entity, CharacterController c, boolean holds) {
+        for (int i = 0; i < sides.entities().size; i++) {
+            SideCamera rig = world().get(sides.entities().get(i), SideCamera.class);
+            if (rig != null && rig.target != null && rig.target.entity(world()) == entity) {
+                rig.targetGrounded = c.grounded || holds;
+            }
+        }
+        for (int i = 0; i < follows.entities().size; i++) {
+            FollowCamera rig = world().get(follows.entities().get(i), FollowCamera.class);
+            if (rig != null && rig.target != null && rig.target.entity(world()) == entity) {
+                rig.targetCarried.set(c.platformVelocity);
+            }
+        }
     }
 
     private boolean ready(int entity, CharacterController c) {

@@ -226,7 +226,7 @@ class LevelWordTest {
 
         registry.registerDrawing(Coat.class, (w, e, coat, a, debug) -> "nothing to draw");
 
-        assertThat(registry.drawnComponents()).containsExactly(Coat.class);
+        assertThat(registry.drawnComponents()).contains(Coat.class);
         assertThat(registry.drawing(Coat.class).draw(world, 0, new Coat(), assets, null)).isEqualTo("nothing to draw");
         assertThatThrownBy(() -> registry.registerDrawing(Coat.class, (w, e, coat, a, debug) -> null))
                 .isInstanceOf(IllegalArgumentException.class);

@@ -152,7 +152,8 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   in levels, maps, the editor and the Blender add-on, shapes in the debug drawing, and a second scene in the demo. I3-730 (joints and moving platforms, F3-063), done 2026-12-16, on desktop and on the
   phone. I3-740 (the capsule character, F3-064) done 2026-12-17, on desktop and on the phone: `kit.character` walks on
   uneven ground through the new module `kits/kit-physics`. I3-750 (platformer abilities, F3-065) done 2026-12-17:
-  jumps, wall moves, ledges and one-way boards. The specs F3-065 to F3-074 are
+  jumps, wall moves, ledges and one-way boards. I3-760 (follow and side-view cameras, F3-066) done 2026-12-17. The
+  specs F3-065 to F3-074 are
   approved (2026-12-17) and will be implemented by another coding agent, starting with I3-750; what it needs to know is
   under "Handing over" in `IMPLEMENTATION_PLAN.md`.
   Open with the developer: whether `demos/spike-s3-02` is deleted.

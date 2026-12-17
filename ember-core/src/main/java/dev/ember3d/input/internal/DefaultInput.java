@@ -49,6 +49,10 @@ public final class DefaultInput implements Input {
     private final EventBus events;
     private final GdxInputSource source = new GdxInputSource();
     private float frameScrolled;
+    private final Vector2 frameLook = new Vector2();
+    /** The stack's size when the mouse was to be caught, or 0: it is not (F3-066). */
+    private int catchAt;
+    private boolean caught;
     private final TouchTracker touch = new TouchTracker();
     private final TouchControls controls = new TouchControls();
     private int stickAxis = -1;
@@ -435,6 +439,8 @@ public final class DefaultInput implements Input {
         recorded.clear();
         float wheel = source.takeScrolled();
         frameScrolled = pointerCaptured ? 0f : wheel;
+        catchMouse();
+        source.takeLook(frameLook);
         pollGamepad();
         if (controls.autoHidden() && hasTouchDown(source.touches())) {
             controls.setAutoHidden(false);   // a touch brings them back; the touch itself acts normally
@@ -584,6 +590,37 @@ public final class DefaultInput implements Input {
             return out.setZero();
         }
         return out.set(touch.x(p) - touch.previousX(p), touch.y(p) - touch.previousY(p));
+    }
+
+    @Override
+    public Vector2 lookDelta(Vector2 out) {
+        if (caught) {
+            return out.set(frameLook);
+        }
+        int p = pointerCaptured ? -1 : touch.dragPointer(controls.screenWidth() / 2f);
+        if (p < 0) {
+            return out.setZero();
+        }
+        return out.set(touch.x(p) - touch.previousX(p), touch.y(p) - touch.previousY(p));
+    }
+
+    @Override
+    public void setMouseCaught(boolean caught) {
+        catchAt = caught ? stack.size : 0;
+        catchMouse();
+    }
+
+    /** Catches the mouse or lets it go, when what the game wants and what is open say so. */
+    private void catchMouse() {
+        boolean now = stack.size <= catchAt && !pointerCaptured;
+        if (now == caught) {
+            return;
+        }
+        caught = now;
+        source.setCaught(now);
+        if (Gdx.input != null) {
+            Gdx.input.setCursorCatched(now);
+        }
     }
 
     @Override

@@ -2,10 +2,12 @@ package dev.ember3d.kit.character;
 
 import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.math.Vector2;
+import dev.ember3d.camera.FollowCamera;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.Phase;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.EntitySystem;
+import dev.ember3d.ecs.Family;
 import dev.ember3d.ecs.World;
 import dev.ember3d.input.Input;
 import dev.ember3d.kit.common.Intent;
@@ -25,23 +27,30 @@ public final class CharacterControlsSystem extends EntitySystem {
     private static final Log LOG = Log.get("kit.character");
     /** The stick is held down from here. */
     private static final float DOWN = -0.5f;
+    /** The stick is held from here. */
+    private static final float HELD = 0.2f;
+    /** The cosine of the 15 degrees within which the stick keeps its direction. */
+    private static final float SAME_WAY = 0.966f;
 
     private final Input input;
     /** Whether {@code input.json} has an action. */
     private final Map<String, Boolean> known = new HashMap<>();
     private final Camera camera;
     private final Vector2 axis = new Vector2();
+    private final Family rigs;
 
     /** {@code camera} is usually {@code context.renderer().camera()}; null is for side views only. */
     public CharacterControlsSystem(World world, Input input, Camera camera) {
         super(Phase.INPUT, world.family(CharacterController.class, CharacterControls.class));
         this.input = Objects.requireNonNull(input, "input");
         this.camera = camera;
+        this.rigs = world.family(FollowCamera.class);
     }
 
     @Override
     protected void process(int entity, float delta) {
         CharacterControls c = world().get(entity, CharacterControls.class);
+        CharacterController controller = world().get(entity, CharacterController.class);
         float x = 0f;
         float z = 0f;
         if (!c.locked) {
@@ -63,12 +72,15 @@ public final class CharacterControlsSystem extends EntitySystem {
                 if (length > 0f) {
                     fx /= length;
                     fz /= length;
+                    if (keepsWay(entity, controller, fx, fz)) {
+                        fx = controller.wayX;
+                        fz = controller.wayZ;
+                    }
                     x = fx * axis.y - fz * axis.x;
                     z = fz * axis.y + fx * axis.x;
                 }
             }
         }
-        CharacterController controller = world().get(entity, CharacterController.class);
         Jump jump = world().get(entity, Jump.class);
         boolean can = jump != null || world().has(entity, WallMoves.class) || world().has(entity, LedgeGrab.class);
         String action = jump != null ? jump.action : "jump";
@@ -95,6 +107,40 @@ public final class CharacterControlsSystem extends EntitySystem {
         controller.jumpAsked |= pressed;
         controller.jumpHeld = held;
         controller.dropAsked |= drops;
+    }
+
+    /**
+     * Whether a held stick goes on where it went (F3-066). A {@link FollowCamera} that swings behind the character by
+     * itself would else turn its way with it, and it would walk in circles.
+     */
+    private boolean keepsWay(int entity, CharacterController c, float fx, float fz) {
+        float length = axis.len();
+        if (length < HELD) {
+            c.keepsWay = false;
+            return false;
+        }
+        float x = axis.x / length;
+        float y = axis.y / length;
+        if (c.keepsWay && swings(entity) && x * c.stickAtX + y * c.stickAtY >= SAME_WAY) {
+            return true;
+        }
+        c.keepsWay = true;
+        c.wayX = fx;
+        c.wayZ = fz;
+        c.stickAtX = x;
+        c.stickAtY = y;
+        return false;
+    }
+
+    private boolean swings(int entity) {
+        for (int i = 0; i < rigs.entities().size; i++) {
+            FollowCamera rig = world().get(rigs.entities().get(i), FollowCamera.class);
+            if (rig != null && rig.enabled && rig.returning && rig.target != null
+                    && rig.target.entity(world()) == entity) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether the bindings have the action; one that is needed and missing is logged once. */

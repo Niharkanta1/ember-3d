@@ -110,6 +110,21 @@ public interface Input {
     Vector2 dragDelta(Vector2 out);
 
     /**
+     * What turns a camera besides a stick, in window pixels of this frame (F3-066; x right, y down): the caught mouse
+     * ({@link #setMouseCaught}), or the first finger that went down on the right half of the screen, beside the
+     * on-screen controls; with a free mouse a drag with the left button counts as that finger. Zero while the UI
+     * captures the pointer. Returns {@code out}.
+     */
+    Vector2 lookDelta(Vector2 out);
+
+    /**
+     * Hides the mouse and keeps it in the window, to turn a camera with it (F3-066); nothing on Android. While a context
+     * is on the stack that was not there when this was called, such as a menu's, or the UI captures the pointer, the
+     * mouse is let go, and caught again afterwards.
+     */
+    void setMouseCaught(boolean caught);
+
+    /**
      * Mouse-wheel steps this frame (F3-019): positive towards the user (libGDX's {@code amountY}), summed over the
      * frame; 0 on touch screens and while the UI captures the pointer.
      */

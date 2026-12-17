@@ -15,15 +15,25 @@ final class RigGuard {
     private final World world;
     private final Family topDown;
     private final Family orbit;
+    private final Family follow;
+    private final Family side;
     private boolean warned;
 
     RigGuard(World world) {
         this.world = world;
         this.topDown = world.family(TopDownCamera.class);
         this.orbit = world.family(OrbitCamera.class);
+        this.follow = world.family(FollowCamera.class);
+        this.side = world.family(SideCamera.class);
     }
 
-    /** After a system's run: counts the enabled rigs of both kinds and warns the first time there are several. */
+    /** How messages name an entity. */
+    static String name(World world, int entity) {
+        String name = world.name(entity);
+        return "entity " + entity + (name == null ? "" : " (" + name + ")");
+    }
+
+    /** After a system's run: counts the enabled rigs of all kinds and warns the first time there are several. */
     void end() {
         if (warned) {
             return;
@@ -37,6 +47,18 @@ final class RigGuard {
         }
         for (int i = 0; i < orbit.entities().size; i++) {
             OrbitCamera rig = world.get(orbit.entities().get(i), OrbitCamera.class);
+            if (rig != null && rig.enabled) {
+                enabled++;
+            }
+        }
+        for (int i = 0; i < follow.entities().size; i++) {
+            FollowCamera rig = world.get(follow.entities().get(i), FollowCamera.class);
+            if (rig != null && rig.enabled) {
+                enabled++;
+            }
+        }
+        for (int i = 0; i < side.entities().size; i++) {
+            SideCamera rig = world.get(side.entities().get(i), SideCamera.class);
             if (rig != null && rig.enabled) {
                 enabled++;
             }

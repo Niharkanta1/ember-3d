@@ -96,6 +96,12 @@ public final class CharacterController {
     final Vector3 heldMotion = new Vector3();
     float heldYaw;
     int heldBy = World.NONE;
+    /** Where up on the stick goes, and where the stick pointed, while the camera swings by itself (F3-066). */
+    boolean keepsWay;
+    float wayX;
+    float wayZ;
+    float stickAtX;
+    float stickAtY;
     /** It stands on top of a ledge after this step. */
     boolean climbed;
 

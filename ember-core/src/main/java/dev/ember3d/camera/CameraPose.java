@@ -71,6 +71,32 @@ final class CameraPose {
         return up;
     }
 
+    /**
+     * Moves {@code value} after a target that went from {@code before} to {@code now} in this frame, easing with a rate
+     * per second. Unlike {@link #blend} alone, uneven frames do not shake a target that moves steadily.
+     */
+    static void follow(Vector3 value, Vector3 before, Vector3 now, float rate, float delta) {
+        if (rate <= 0f || !(delta > 0f)) {
+            value.set(now);
+            return;
+        }
+        float keep = (float) Math.exp(-rate * delta);
+        float lag = 1f / (rate * delta);
+        value.set(follow(value.x, before.x, now.x, keep, lag), follow(value.y, before.y, now.y, keep, lag),
+                follow(value.z, before.z, now.z, keep, lag));
+    }
+
+    private static float follow(float value, float before, float now, float keep, float lag) {
+        float behind = (now - before) * lag;   // how far it stays behind a target of this speed
+        return now - behind + (value - before + behind) * keep;
+    }
+
+    /** An angle in degrees as -180 to 180. */
+    static float wrap(float degrees) {
+        float turned = degrees % 360f;
+        return turned > 180f ? turned - 360f : turned <= -180f ? turned + 360f : turned;
+    }
+
     /** Exponential easing factor for a rate per second: frame-rate independent; rate 0 means instant. */
     static float blend(float rate, float delta) {
         if (rate <= 0f) {
