@@ -52,7 +52,10 @@ import java.util.Set;
  *       overrides;</li>
  *   <li>an empty node without properties: nothing (its children are still read).</li>
  * </ul>
- * A map is a JSON asset, {@code maps/<name>.map.json}: objects placed over an optional glTF base. An object has a
+ * One node, whatever else it is, may have the property {@code environment}, the level's environment file (F3-072,
+ * {@link Level#environment()}); a map has it as a key beside {@code base}.
+ *
+ * <p> * A map is a JSON asset, {@code maps/<name>.map.json}: objects placed over an optional glTF base. An object has a
  * {@code name}, a pose and at most one of {@code prefab}, {@code spawn} and {@code model}; its {@code set} holds the
  * {@code Component.field} values and its {@code properties} the game's own keys. They work as the glTF properties above.
  *
@@ -153,7 +156,7 @@ public final class LevelLoader {
                 LOG.error(p + " (skipped)");
             }
         }
-        return new Level(build.world, id, build.entities, build.markers.toArray(new LevelNode[0]), build.byNode,
+        return new Level(build.world, id, build.environment, build.entities, build.markers.toArray(new LevelNode[0]), build.byNode,
                 build.problems);
     }
 
@@ -165,9 +168,24 @@ public final class LevelLoader {
         final ObjectIntMap<String> byNode = new ObjectIntMap<>();
         final List<String> problems = new ArrayList<>();
         final Set<String> names = new HashSet<>();
+        String environment;
+        private String environmentWhere;
 
         Build(World world) {
             this.world = world;
+        }
+
+        /** Takes the level's environment (F3-072), which everything that names one must agree on. */
+        void environment(Assets assets, String id, String where) {
+            if (!assets.contains(id) || !"environment".equals(assets.type(id))) {
+                problems.add(where + ": the manifest has no environment '" + id + "'");
+            } else if (environment != null && !environment.equals(id)) {
+                problems.add(where + ": names the environment '" + id + "', but " + environmentWhere + " names '"
+                        + environment + "'");
+            } else if (environment == null) {
+                environment = id;
+                environmentWhere = where;
+            }
         }
     }
 
@@ -183,6 +201,9 @@ public final class LevelLoader {
                 continue;
             }
             Properties props = Properties.of(node.extras, prefabs.registry());
+            if (props.environment != null) {
+                build.environment(assets, props.environment, where);
+            }
             Model model = null;
             if (node.mesh && !props.hidden) {
                 model = new Model(asset);
@@ -195,6 +216,9 @@ public final class LevelLoader {
 
     private void loadMap(Build build, String id, JsonValue json, Matrix4 placement) {
         MapFile map = MapFile.read(id, json, prefabs.registry().levelWords(), build.problems);
+        if (map.environment() != null) {
+            build.environment(assets, map.environment(), id);
+        }
         if (map.base() != null) {
             List<ModelNodes.NodeData> nodes = null;
             try {
@@ -455,6 +479,7 @@ public final class LevelLoader {
         /** Values of the registry's level words, by key. */
         final Map<String, String> words = new LinkedHashMap<>();
         boolean hidden;
+        String environment;
         /** Whether the node has any property. */
         boolean any;
         final Map<String, Object> fields = new LinkedHashMap<>();
@@ -485,6 +510,7 @@ public final class LevelLoader {
                     case "prefab" -> p.prefab = v.asString();
                     case "spawn" -> p.spawn = v.asString();
                     case "collider" -> p.collider = v.asString();
+                    case "environment" -> p.environment = v.asString();
                     case "hidden" -> p.hidden = v.isBoolean() ? v.asBoolean() : v.isNumber() && v.asFloat() != 0f;
                     default -> {
                         int dot = key.indexOf('.');

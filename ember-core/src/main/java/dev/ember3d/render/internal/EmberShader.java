@@ -36,6 +36,7 @@ final class EmberShader extends PBRShader {
     private int uCameraNearFar;
     private int uModelFlash;
     private int uSceneDepth;
+    private int uAmbientBelow;
 
     EmberShader(Renderable renderable, PBRShaderConfig config, String prefix, ShaderEntry key, ShaderEntry source,
             EmberShaderProvider provider) {
@@ -56,6 +57,7 @@ final class EmberShader extends PBRShader {
         uCameraNearFar = program.fetchUniformLocation("u_cameraNearFar", false);
         uModelFlash = program.fetchUniformLocation("u_modelFlash", false);
         uSceneDepth = program.fetchUniformLocation("u_sceneDepth", false);
+        uAmbientBelow = program.fetchUniformLocation("u_ambientBelow", false);
         paramLocations = new int[params.size()];
         for (int i = 0; i < paramLocations.length; i++) {
             paramLocations[i] = program.fetchUniformLocation("u_" + params.get(i).name(), false);
@@ -99,6 +101,12 @@ final class EmberShader extends PBRShader {
                 program.setUniformf(uModelFlash, 0f, 0f, 0f, 0f);
             } else {
                 program.setUniformf(uModelFlash, f.r, f.g, f.b, Math.max(0f, Math.min(1f, f.a)));
+            }
+        }
+        if (uAmbientBelow >= 0) {
+            AmbientBelowAttribute below = (AmbientBelowAttribute) combinedAttributes.get(AmbientBelowAttribute.TYPE);
+            if (below != null) {
+                program.setUniformf(uAmbientBelow, below.value);
             }
         }
         if (uSceneDepth >= 0) {

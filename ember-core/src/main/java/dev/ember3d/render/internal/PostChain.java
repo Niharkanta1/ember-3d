@@ -35,6 +35,9 @@ public final class PostChain implements PostEffects, Disposable {
     /** The built-in effect that makes the world and the effects before it draw at a lower resolution (ADR3-011). */
     static final String PIXELATE = "ember.pixelate";
 
+    /** The built-in effect that grades for the environment (F3-072). */
+    static final String GRADE = "ember.grade";
+
     private static final Log LOG = Log.get("render");
     private static final int UNIT_SOURCE = 0;
     private static final int UNIT_DEPTH = 1;
@@ -91,6 +94,10 @@ public final class PostChain implements PostEffects, Disposable {
     private final Map<ShaderEntry, Program> programs = new IdentityHashMap<>();
     private final Map<ShaderEntry, Program> brightPrograms = new IdentityHashMap<>();
     private final Map<ShaderEntry, Program> blurPrograms = new IdentityHashMap<>();
+    private EnvironmentStage environment;
+    /** The environment's own grading, after the game's effects and not in their list; null until it is needed. */
+    private PostEffect grade;
+    private final Color tint = new Color();
     private RenderTargets targets;
     private float renderScale = 1f;
     private Program errorProgram;
@@ -108,6 +115,11 @@ public final class PostChain implements PostEffects, Disposable {
 
     public PostChain(MaterialLibrary library) {
         this.library = Objects.requireNonNull(library, "library");
+    }
+
+    /** Grades at the end of the chain while the environment asks for it (F3-072). */
+    void setEnvironment(EnvironmentStage environment) {
+        this.environment = environment;
     }
 
     // ---- PostEffects ----
@@ -178,15 +190,13 @@ public final class PostChain implements PostEffects, Disposable {
         planned.clear();
         plannedEntries.clear();
         for (int i = 0; i < effects.size; i++) {
-            PostEffect e = effects.get(i);
-            if (!e.enabled) {
-                continue;
+            plan(effects.get(i));
+        }
+        if (environment != null && environment.grades()) {
+            if (grade == null) {
+                grade = RenderAccess.hooks().newPostEffect(library.postShader(GRADE));
             }
-            ShaderEntry entry = library.postEntry(e.shader());
-            if (entry != null) {
-                planned.add(e);
-                plannedEntries.add(entry);
-            }
+            plan(grade);
         }
         pixelIndex = -1;
         for (int i = 0; i < plannedEntries.size; i++) {
@@ -196,6 +206,25 @@ public final class PostChain implements PostEffects, Disposable {
             }
         }
         return planned.size;
+    }
+
+    private void plan(PostEffect e) {
+        if (!e.enabled) {
+            return;
+        }
+        ShaderEntry entry = library.postEntry(e.shader());
+        if (entry != null) {
+            planned.add(e);
+            plannedEntries.add(entry);
+        }
+    }
+
+    /** Gives the environment's grading this frame's numbers. */
+    private void setGrade() {
+        float[] v = environment.look.v;
+        grade.set("exposure", v[EnvironmentStage.EXPOSURE]).set("contrast", v[EnvironmentStage.CONTRAST])
+                .set("saturation", v[EnvironmentStage.SATURATION])
+                .set("tint", environment.screen(EnvironmentStage.TINT, tint));
     }
 
     /** The effects {@link #plan()} chose (tests). */
@@ -349,6 +378,9 @@ public final class PostChain implements PostEffects, Disposable {
             return;
         }
         active = false;
+        if (planned.size > 0 && planned.peek() == grade) {
+            setGrade();
+        }
         frame.advance(delta, width, height, near, far);
         GL20 gl = Gdx.gl;
         gl.glDisable(GL20.GL_DEPTH_TEST);
@@ -643,12 +675,18 @@ public final class PostChain implements PostEffects, Disposable {
     private void reload() {
         disposePrograms();
         for (int i = 0; i < effects.size; i++) {
-            PostEffect e = effects.get(i);
-            try {
-                RenderAccess.hooks().setShader(e, library.postShader(e.shader()));
-            } catch (RuntimeException ex) {
-                LOG.error("Post effect keeps its old shader '" + e.shader() + "': " + ex.getMessage());
-            }
+            reload(effects.get(i));
+        }
+        if (grade != null) {
+            reload(grade);
+        }
+    }
+
+    private void reload(PostEffect e) {
+        try {
+            RenderAccess.hooks().setShader(e, library.postShader(e.shader()));
+        } catch (RuntimeException ex) {
+            LOG.error("Post effect keeps its old shader '" + e.shader() + "': " + ex.getMessage());
         }
     }
 

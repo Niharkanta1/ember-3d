@@ -42,6 +42,9 @@ final class EmberShaderProvider extends PBRShaderProvider {
     @Override
     public String createPrefixBase(Renderable renderable, PBRShaderConfig config) {
         String prefix = super.createPrefixBase(renderable, config);
+        if (renderable.environment != null && renderable.environment.has(AmbientBelowAttribute.TYPE)) {
+            prefix += "#define ambientBelowFlag\n";   // F3-072
+        }
         return instanced(renderable) ? prefix + "#define " + INSTANCED_FLAG + "\n" : prefix;
     }
 

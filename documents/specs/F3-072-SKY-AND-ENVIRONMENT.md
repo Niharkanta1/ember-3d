@@ -1,6 +1,6 @@
 # F3-072 — Sky and environment files
 
-- Status: Ready (2026-12-17), approved by the developer with its proposals; not started
+- Status: Implemented 2026-12-17 (I3-792); the phone budget and the phone after the background (criterion 8) are open
 - Phase: 5
 - Module / package: `ember-core` (`ember.render`, `ember.assets`, `ember.scene3d`), `ember-devtools`
 - Depends on: F3-013 (lights, shadows, fog), F3-011 (shaders), F3-014 (post effects), F3-057 (maps)
@@ -177,3 +177,38 @@ Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
 - **Map keys:** version stays 1. A map without the key loads and saves unchanged, byte for byte.
 - **The Blender add-on** needs nothing: custom properties come through by themselves. Its checks (`blenderCheck`) must
   accept the name.
+
+## Implementation notes (I3-792, 2026-12-17)
+**What is where**
+- `ember.render`: `Environments` (`Renderer.environment()`), `EnvironmentValues`. In `internal`: `EnvironmentFile` (read
+  and checked), `EnvironmentStage` (what is shown, the blend), `SkyPicture`, `SkyDraw`, `SkyUniforms`,
+  `AmbientBelowAttribute`. Shaders: `sky.glsl` (the sky's colour function, for F3-073), `sky.vert`, `sky.frag`.
+- `ember.scene3d`: `Level.environment()`; the word `environment` on a level's nodes and in maps. `ManifestTool` makes
+  `env.<name>` of `*.env.json`. Dev tools: the part in the Lighting panel, and the map editor's "Change".
+- Demos: key E in `demo-viewer` goes round none, day, dusk, night and a picture (`make_sky.py`); the yard of
+  `demo-physics` names `env.day` in its map.
+
+**Decided on the way**
+- Each value is a place in one array, so a blend is one loop. Every frame the blend starts from what is on the screen,
+  also when a new one begins in the middle. It runs on game time and stands still while the game is paused.
+- The ground's ambient light is a shader variant of its own (`ambientBelowFlag`), compiled only when sky and ground
+  differ. As a plain uniform that was 0 it changed single pixels in every game.
+- **The shadow map's turn** came from gdx-gltf's camera, which keeps the turn of the sun before: after a scene with
+  another sun, shadow edges were up to one map pixel elsewhere. It is now set from the sun's direction each frame, on
+  the same axes the map snaps to.
+- An environment outlives the scene. A scene that wants none calls `show(null)`.
+- The sun's disc is added to the glow instead of replacing it; at dusk it was darker than the sky around it.
+
+**Checked**
+1. By script: 16 pictures of six games at fixed frames; the only differences are the viewer's new button and the
+   time readout in `demo-physics`. The script needs sequential hash codes (`-XX:hashCode=3`) and a render sorter that
+   does not order by identity hash, as the draw order of equal things otherwise changes between builds.
+2. By pictures: the disc is in the middle when looking along yaw and pitch, the picture's middle at `turn`, a quarter
+   of it 90 degrees to the right, and the seam does not show. Shadows fall away from the sun.
+3. The light pair by `SceneLightsTest`, its use in every shading model by `BuiltInShadersTest`; seen in toon.
+4. `EnvironmentBlendTest`. 5. By pictures: pixelation, glow with vignette, half render scale, outlines, 600 x 900 and
+   1600 x 500. 6 and 7 by tests. The panel and the editor's button were not clicked by hand on the desktop.
+8. Phone (release): all skies draw as on the desktop. **Open:** the GPU budget (the phone was disconnected during the
+   measurement) and coming back from the background. 9. `gradlew build` passes.
+
+**Deviations:** none beyond the open checks.

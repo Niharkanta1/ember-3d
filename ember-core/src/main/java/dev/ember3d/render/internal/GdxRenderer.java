@@ -11,6 +11,7 @@ import com.badlogic.gdx.utils.Disposable;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.core.Log;
 import dev.ember3d.ecs.World;
+import dev.ember3d.render.Environments;
 import dev.ember3d.render.Lighting;
 import dev.ember3d.render.Materials;
 import dev.ember3d.render.Picking;
@@ -44,6 +45,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private final Batch batch;
     private final MaterialLibrary materials;
     private final PostChain post;
+    private final EnvironmentStage environment;
     private final Runnable rebindScene;
     private WorldPass worldPass;
     private boolean viewCulling = true;
@@ -67,7 +69,9 @@ public final class GdxRenderer implements Renderer, Disposable {
         this.clearColor = new Color(Objects.requireNonNull(background, "background"));
         this.batch = Objects.requireNonNull(batch, "batch");
         this.materials = new MaterialLibrary(tier, false);
+        this.environment = new EnvironmentStage(lighting, clearColor, materials::assets, materials::devMode);
         this.post = new PostChain(materials);
+        post.setEnvironment(environment);
         this.rebindScene = post::rebind;
         this.camera = new PerspectiveCamera(FIELD_OF_VIEW, 1f, 1f);
         camera.near = NEAR;
@@ -157,9 +161,11 @@ public final class GdxRenderer implements Renderer, Disposable {
     public void drawWorld(World world, Assets assets, float alpha, float delta, boolean devMode) {
         materials.setDevMode(devMode);
         worldPass();
+        environment.advance(delta);
         // the scene target's size: smaller than the window while ember.pixelate is on
         worldPass.draw(world, assets, camera, lighting, clearColor, alpha, delta, post.sceneWidth(),
                 post.sceneHeight(), rebindScene);
+        environment.endFrame();
     }
 
     /**
@@ -199,7 +205,7 @@ public final class GdxRenderer implements Renderer, Disposable {
 
     private WorldPass worldPass() {
         if (worldPass == null) {
-            worldPass = new WorldPass(materials);
+            worldPass = new WorldPass(materials, environment);
             worldPass.setSceneDepth(post::sceneDepth);
             worldPass.setDecals(decals);
             for (BillboardSource source : billboards) {
@@ -230,6 +236,11 @@ public final class GdxRenderer implements Renderer, Disposable {
     @Override
     public Lighting lighting() {
         return lighting;
+    }
+
+    @Override
+    public Environments environment() {
+        return environment;
     }
 
     @Override

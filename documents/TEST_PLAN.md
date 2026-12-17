@@ -35,6 +35,9 @@
   the reason in the report.
 
 ## Current state (2026-12-17)
+- 1639 JVM tests, 1634 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-792): `ember-core` 920
+  (`EnvironmentFileTest`, `EnvironmentBlendTest`, `LevelEnvironmentTest`), `ember-devtools` 74 (`EnvironmentPanelTest`).
+  By script: 16 pictures of six games at fixed frames, before and after. Open: the sky's cost on the phone.
 - 1608 JVM tests, 1603 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-790): `ember-core` 892
   (`AsmFileTest`, `ConditionTest`, `AnimationStatesTest`, `FootSlideTest`), `kits/kit-gameplay` 212
   (`CharacterAnimationTest`), `demo-physics` 15; the others as below. Manual: 50 state machines on the phone in

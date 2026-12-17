@@ -13,6 +13,7 @@
     { "id": "anim.dummy", "path": "animations/dummy.clips.json", "type": "clips", "group": "global" },
     { "id": "asm.walker", "path": "animations/walker.asm.json", "type": "asm", "group": "global" },
     { "id": "level.yard", "path": "models/yard.glb", "type": "model", "group": "global" },
+    { "id": "env.day", "path": "environments/day.env.json", "type": "environment", "group": "global" },
     { "id": "map.yard", "path": "maps/yard.map.json", "type": "json", "group": "global" },
     { "id": "map.works", "path": "maps/works.map.json", "type": "json", "group": "global" },
     { "id": "prefab.crate", "path": "prefabs/crate.json", "type": "json", "group": "global" },

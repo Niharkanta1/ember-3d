@@ -10,6 +10,7 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.physics.CastHit;
 import dev.ember3d.physics.Physics;
 import dev.ember3d.physics.RigidBody;
+import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelLoader;
 import java.util.Locale;
@@ -49,6 +50,10 @@ class YardScene extends ThrowScene {
         long start = System.nanoTime();
         level = new LevelLoader(context().assets(), context().prefabs()).load(world(), map);
         long loaded = System.nanoTime();
+        context().renderer().environment().show(level.environment());
+        if (level.environment() != null && world().has(sun, DirectionalLight.class)) {
+            world().remove(sun, DirectionalLight.class);   // the file has its own
+        }
         physics.makeBodies();
         loading = (loaded - start) / 1e6f;
         bodies = (System.nanoTime() - loaded) / 1e6f;

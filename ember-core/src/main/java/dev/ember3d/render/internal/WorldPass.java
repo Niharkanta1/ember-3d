@@ -140,6 +140,12 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     /** Counts the renderables of the colour pass (one draw call each) and orders by material queue. */
     private static final class Sorter extends SceneRenderableSorter {
         int count;
+        /** Comes after everything solid (F3-072). */
+        private final SkyDraw sky;
+
+        Sorter(SkyDraw sky) {
+            this.sky = sky;
+        }
 
         @Override
         public void sort(Camera camera, Array<Renderable> renderables) {
@@ -173,7 +179,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             return b != null && b.blended;
         }
 
-        private static int queue(Renderable r) {
+        private int queue(Renderable r) {
+            if (sky.is(r)) {
+                return Integer.MAX_VALUE;
+            }
             EmberMaterialAttribute a = (EmberMaterialAttribute) r.material.get(EmberMaterialAttribute.TYPE);
             return a == null ? 0 : a.queue;
         }
@@ -199,6 +208,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
 
     private final MaterialLibrary library;
     private final SceneLights lights;
+    private final EnvironmentStage stage;
+    private final SkyDraw sky;
     /** Instanced groups by asset, then by material ("" for none) (F3-018). */
     private final ObjectMap<String, ObjectMap<String, InstancedGroup>> groups = new ObjectMap<>();
     private final Array<InstancedGroup> activeGroups = new Array<>(false, 8);
@@ -251,9 +262,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     /** The shadow pass's shaders, kept for the warm-up (F3-026). */
     private com.badlogic.gdx.graphics.g3d.utils.DepthShaderProvider depthShaders;
 
-    /** A world pass drawing with the library's shaders and materials. */
-    public WorldPass(MaterialLibrary library) {
+    /** A world pass drawing with the library's shaders and materials, in the environment {@code stage} works out. */
+    public WorldPass(MaterialLibrary library, EnvironmentStage stage) {
         this.library = Objects.requireNonNull(library, "library");
+        this.stage = Objects.requireNonNull(stage, "stage");
+        this.sky = new SkyDraw(library::glsl, stage);
         this.lights = new SceneLights(library.tier(), size -> new DirectionalShadowLight(size, size));
         library.setWarmUp(this::warmUp);
     }
@@ -265,7 +278,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
 
     /** For tests of the resolver: a library for the LOW_POLY tier. */
     WorldPass(boolean devMode) {
-        this(new MaterialLibrary(dev.ember3d.render.QualityTier.LOW_POLY, devMode));
+        this(new MaterialLibrary(dev.ember3d.render.QualityTier.LOW_POLY, devMode),
+                new EnvironmentStage(new Lighting(), Color.BLACK, () -> null, () -> devMode));
     }
 
     /**
@@ -290,10 +304,15 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         if (!prepare(world, assets)) {
             drawCalls = 0;
             drewSceneDepth = false;
+            stage.resolve(null, null);
+            if (sky.prepare()) {
+                sky.drawAlone(camera);
+                drawCalls = 1;
+            }
             return;
         }
         boolean sceneDepth = false;
-        lights.update(world, alpha, lighting, camera, clearColor, library.devMode(), scenes.environment);
+        lights.update(world, alpha, lighting, camera, clearColor, library.devMode(), scenes.environment, stage);
         DirectionalShadowLight shadowLight = lights.shadowLightThisFrame();
         if (shadowLight != null) {
             culling.shadow(shadowLight.getCamera(), shadowLight.direction, shadowLight.getCenter(shadowCenter));
@@ -379,6 +398,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         // after the shadow pass: instanced models and decals cast no shadow (F3-018)
         if (activeGroups.size > 0) {
             providers.add(instanced);
+        }
+        if (sky.prepare()) {
+            providers.add(sky);
         }
         if (decals == null) {
             decals = new DecalDraw(library, decalPool);
@@ -711,7 +733,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             return;
         }
         if (viewLighting != null) {   // the lights decide the variants (counts, shadow map)
-            lights.update(world, 1f, viewLighting, camera, viewClearColor, library.devMode(), scenes.environment);
+            lights.update(world, 1f, viewLighting, camera, viewClearColor, library.devMode(), scenes.environment,
+                    stage);
+            sky.prepare();
             scenes.environment.shadowMap = lights.shadowLightThisFrame();   // as the shadow pass sets it
         }
         Array<Renderable> renderables = new Array<>();
@@ -1018,7 +1042,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         config.numDirectionalLights = slots.directional;
         config.numPointLights = slots.point;
         config.numSpotLights = slots.spot;
-        sorter = new Sorter();
+        sorter = new Sorter(sky);
         shaders = new EmberShaderProvider(config, library, frame);
         library.setVariantCounter(shaders::variantCount);
         depthShaders = PBRShaderProvider.createDefaultDepth(config.numBones);
@@ -1041,6 +1065,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             scenes.environment.clear();   // the shadow light is the lights' to dispose
         }
         lights.dispose();
+        sky.dispose();
         outlineMeshes.dispose();
         if (outlineBatch != null) {
             outlineBatch.dispose();

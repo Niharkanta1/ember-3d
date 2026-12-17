@@ -194,6 +194,9 @@ public final class ManifestTool {
         } else if (lower.endsWith(".asm.json")) {
             type = "asm";
             id = "asm." + name(file, ".asm.json");
+        } else if (lower.endsWith(".env.json")) {
+            type = "environment";   // F3-072
+            id = "env." + name(file, ".env.json");
         } else if (lower.endsWith(".material.json")) {
             type = "material";   // F3-011
             id = "material." + name(file, ".material.json");

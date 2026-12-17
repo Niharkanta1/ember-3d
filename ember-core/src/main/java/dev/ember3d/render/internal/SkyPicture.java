@@ -1,0 +1,108 @@
+package dev.ember3d.render.internal;
+
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.TextureData;
+import com.badlogic.gdx.utils.GdxRuntimeException;
+import dev.ember3d.core.Log;
+
+/**
+ * A sky's picture (F3-072): a texture all around from top to bottom, and its average colours, which stand in for it
+ * when its group is unloaded and give the fog its colour.
+ */
+final class SkyPicture {
+
+    private static final Log LOG = Log.get("render");
+    /** Points looked at in each direction for the averages. */
+    private static final int GRID = 64;
+
+    final String id;
+    /** Degrees; the direction of the picture's middle. */
+    final float turn;
+    /** Average colours above, at the horizon and below, linear: three times r, g, b. Null until it was loaded. */
+    float[] average;
+    /** The texture of this frame; null while it is not loaded. */
+    Texture texture;
+    private Texture measured;
+    private boolean missingReported;
+
+    SkyPicture(String id, float turn) {
+        this.id = id;
+        this.turn = turn;
+    }
+
+    /** Takes this frame's texture, null when it is not loaded. */
+    void use(Texture now) {
+        texture = now;
+        if (now == null) {
+            if (!missingReported) {
+                missingReported = true;
+                LOG.warn("The sky's picture '" + id + "' is not loaded; the sky is drawn in "
+                        + (average == null ? "the clear colour" : "its average colours"));
+            }
+            return;
+        }
+        missingReported = false;
+        if (now == measured) {
+            return;
+        }
+        measured = now;
+        now.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.ClampToEdge);
+        now.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+        if (now.getWidth() != 2 * now.getHeight()) {
+            LOG.warn("The sky's picture '" + id + "' is " + now.getWidth() + " x " + now.getHeight()
+                    + "; a picture all around is twice as wide as high");
+        }
+        average = read(now.getTextureData());
+    }
+
+    private float[] read(TextureData data) {
+        try {
+            if (data.getType() == TextureData.TextureDataType.Pixmap) {
+                if (!data.isPrepared()) {
+                    data.prepare();
+                }
+                Pixmap pixels = data.consumePixmap();
+                try {
+                    return averages(pixels);
+                } finally {
+                    if (data.disposePixmap()) {
+                        pixels.dispose();
+                    }
+                }
+            }
+        } catch (GdxRuntimeException e) {
+            LOG.warn("The sky's picture '" + id + "' cannot be read again for its average colours: " + e.getMessage());
+        }
+        return average != null ? average : new float[] {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};
+    }
+
+    /** The averages of the upper and lower quarter, and of the rows within 8 degrees of the middle. */
+    static float[] averages(Pixmap p) {
+        float[] out = new float[9];
+        rows(p, 0f, 0.25f, out, 0);
+        rows(p, 0.5f - 8f / 180f, 0.5f + 8f / 180f, out, 3);
+        rows(p, 0.75f, 1f, out, 6);
+        return out;
+    }
+
+    private static void rows(Pixmap p, float from, float to, float[] out, int at) {
+        double r = 0;
+        double g = 0;
+        double b = 0;
+        for (int j = 0; j < GRID / 4; j++) {
+            int y = Math.min(p.getHeight() - 1,
+                    (int) ((from + (to - from) * (j + 0.5f) / (GRID / 4f)) * p.getHeight()));
+            for (int i = 0; i < GRID; i++) {
+                int c = p.getPixel((int) ((i + 0.5f) / GRID * p.getWidth()), y);
+                r += EnvironmentFile.linear((c >>> 24) / 255f);
+                g += EnvironmentFile.linear((c >>> 16 & 255) / 255f);
+                b += EnvironmentFile.linear((c >>> 8 & 255) / 255f);
+            }
+        }
+        double n = GRID * (GRID / 4);
+        out[at] = (float) (r / n);
+        out[at + 1] = (float) (g / n);
+        out[at + 2] = (float) (b / n);
+    }
+}

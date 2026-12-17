@@ -2,4 +2,4 @@
   "contexts": {
     "gameplay": {
       "actions": {
-        "scorch": ["TAP"], "shake": ["X", "DOUBLE_TAP"] } } } }
+        "scorch": ["TAP"], "shake": ["X", "DOUBLE_TAP"], "sky": ["E"] } } } }

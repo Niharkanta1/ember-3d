@@ -84,5 +84,9 @@ class ViewerDemoTest {
         JsonValue actions = json("input.json").get("contexts").get("gameplay").get("actions");
         assertThat(actions.get("scorch").asStringArray()).containsExactly("TAP");   // a desktop click is a TAP too
         assertThat(actions.get("shake").asStringArray()).contains("X");
+        assertThat(actions.get("sky").asStringArray()).contains("E");
+        for (String environment : ViewerScene.ENVIRONMENTS) {
+            assertThat(environment == null || manifest().containsKey(environment)).as(environment).isTrue();
+        }
     }
 }

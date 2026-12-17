@@ -1,6 +1,7 @@
 // Ember3D shader chunk "ember/pbr.glsl" (F3-011): glTF metal-rough PBR lighting, fragment stage.
 // Vendored from gdx-gltf 2.3.0 (pbr.fs.glsl), Copyright mgsx-dev, Apache License 2.0; see NOTICE in this folder.
-// Changes: main() became ember_pbrColor(baseColor); the shadow goes through the hook EMBER_SHADOW_TERM.
+// Changes: main() became ember_pbrColor(baseColor); the shadow goes through the hook EMBER_SHADOW_TERM;
+// ambient light comes from EMBER_AMBIENT (F3-072).
 #include "ember/functions.glsl"
 
 // force unlitFlag when there is no lighting
@@ -130,9 +131,9 @@ vec3 ember_pbrColor(vec4 baseColor)
 
 #if defined(USE_IBL) && defined(ambientLightFlag)
     PBRLightContribs contribIBL = getIBLContribution(pbrSurface, n, reflection);
-    f_diffuse += contribIBL.diffuse * u_ambientLight;
-    f_specular += contribIBL.specular * u_ambientLight;
-    f_transmission += contribIBL.transmission * u_ambientLight;
+    f_diffuse += contribIBL.diffuse * EMBER_AMBIENT(n);
+    f_specular += contribIBL.specular * EMBER_AMBIENT(n);
+    f_transmission += contribIBL.transmission * EMBER_AMBIENT(n);
     vec3 ambientColor = vec3(0.0, 0.0, 0.0);
 #elif defined(USE_IBL)
     PBRLightContribs contribIBL = getIBLContribution(pbrSurface, n, reflection);
@@ -141,7 +142,7 @@ vec3 ember_pbrColor(vec4 baseColor)
     f_transmission += contribIBL.transmission;
     vec3 ambientColor = vec3(0.0, 0.0, 0.0);
 #elif defined(ambientLightFlag)
-    vec3 ambientColor = u_ambientLight * pbrSurface.diffuseColor;
+    vec3 ambientColor = EMBER_AMBIENT(n) * pbrSurface.diffuseColor;
 #else
     vec3 ambientColor = vec3(0.0, 0.0, 0.0);
 #endif

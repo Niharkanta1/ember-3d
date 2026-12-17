@@ -294,7 +294,7 @@ animation do not depend on each other until the demos. Each task gets its spec f
 | I3-770 Pose blender | F3-067 | Done 2026-12-17 | S3-03 |
 | I3-780 Layers, root motion and events | F3-068 | Done 2026-12-17 | I3-770 |
 | I3-790 Animation state machine | F3-069 | Done 2026-12-17 | I3-780 |
-| I3-792 Sky and environment files | F3-072 | Ready, approved 2026-12-17 | — |
+| I3-792 Sky and environment files | F3-072 | Implemented 2026-12-17, phone budget open | — |
 | I3-794 Fog and shadows | F3-073 | Ready, approved 2026-12-17 | I3-792 |
 | I3-796 Weather and ambient effects | F3-074 | Ready, approved 2026-12-17 | I3-792 |
 | I3-800 demo-platformer25d | F3-070 | Ready, approved 2026-12-17 | I3-720, I3-750, I3-760, I3-790, I3-794, I3-796 |

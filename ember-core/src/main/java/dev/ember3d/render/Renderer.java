@@ -52,6 +52,12 @@ public interface Renderer {
     Lighting lighting();
 
     /**
+     * The environment (F3-072): sky, sun, ambient light, fog and grading from an {@code *.env.json} file, with blends
+     * from one to the next. None is shown at start.
+     */
+    Environments environment();
+
+    /**
      * The post effect chain (F3-014): full-screen effects drawn after the world and before the UI, such as
      * {@code ember.glow}, {@code ember.vignette} or a game's own post shader. Empty at start; with no enabled effect
      * the world draws straight to the window.

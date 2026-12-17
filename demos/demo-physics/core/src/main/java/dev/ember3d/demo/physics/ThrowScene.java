@@ -49,6 +49,8 @@ abstract class ThrowScene extends Scene {
     final StepTimer timer = new StepTimer();
     Physics physics;
     OrbitCamera orbit;
+    /** The sun of scenes without an environment. */
+    int sun;
 
     private final IntArray thrown = new IntArray();
     private final Ray ray = new Ray();
@@ -114,8 +116,9 @@ abstract class ThrowScene extends Scene {
     }
 
     private void addLightAndCamera(EngineContext context) {
+        context.renderer().environment().show(null);   // the yard's map names one
         context.renderer().lighting().ambientIntensity = 0.45f;
-        int sun = world().create();
+        sun = world().create();
         Transform t = world().add(sun, new Transform());
         t.position.set(8f, 16f, 10f);
         t.lookAt(0f, 0f, 0f);

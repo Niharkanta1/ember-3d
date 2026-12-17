@@ -64,6 +64,7 @@ public final class SceneLights implements Disposable {
     /** Direction of the default sun. */
     static final Vector3 SUN_DIRECTION = new Vector3(-0.5f, -1f, -0.35f).nor();
     static final float SUN_INTENSITY = 3f;
+    static final Color SUN_COLOR = new Color(1f, 0.97f, 0.92f, 1f);
     /** Depth beyond the shadow square that still casts into it (tall things, the light's slant), metres. */
     static final float SHADOW_DEPTH_MARGIN = 60f;
 
@@ -107,7 +108,10 @@ public final class SceneLights implements Disposable {
     private Family pointFamily;
     private Family spotFamily;
     private final Matrix4 matrix = new Matrix4();
-    private final Vector3 v = new Vector3();
+    private final Vector3 center = new Vector3();
+    private final AmbientBelowAttribute ambientBelow = new AmbientBelowAttribute();
+    /** What ambient light on faces that look down has more than on those that look up (F3-072); may be negative. */
+    final Vector3 below = ambientBelow.value;
     private final Vector3 right = new Vector3();
     private final Vector3 up = new Vector3();
     private final int[] bestIndex = new int[16];
@@ -117,9 +121,6 @@ public final class SceneLights implements Disposable {
     public SceneLights(QualityTier tier, IntFunction<DirectionalShadowLight> shadowFactory) {
         this.slots = slots(tier);
         this.shadowFactory = shadowFactory;
-        sun.direction.set(SUN_DIRECTION);
-        sun.color.set(1f, 0.97f, 0.92f, 1f);
-        sun.intensity = SUN_INTENSITY;
     }
 
     public Slots slots() {
@@ -128,12 +129,13 @@ public final class SceneLights implements Disposable {
 
     /**
      * Reads the world's lights and the settings for this frame and fills {@code env}; {@code camera} places the shadow
-     * map; {@code clearColor} is the fog colour when {@code lighting.fogColor} has alpha 0.
+     * map; {@code clearColor} is the fog colour when {@code lighting.fogColor} has alpha 0. {@code stage} gives the
+     * environment (F3-072); it is worked out here, because it needs to know whether the level has a sun.
      *
      * @throws IllegalStateException in dev runs, for an invalid setting or light (the message names it)
      */
     public void update(World world, float alpha, Lighting lighting, Camera camera, Color clearColor, boolean devMode,
-            Environment env) {
+            Environment env, EnvironmentStage stage) {
         check(lighting, devMode);
         if (world != familiesOf) {
             familiesOf = world;
@@ -144,8 +146,16 @@ public final class SceneLights implements Disposable {
         gatherDirectional(world, alpha, devMode);
         gatherPoints(world, alpha, devMode);
         gatherSpots(world, alpha, devMode);
-        if (directional.size == 0 && lighting.defaultSun) {
-            directional.add(sun);
+        DirectionalLight level = directional.size == 0 ? null : directional.first();
+        stage.resolve(level == null ? null : level.direction, level == null ? null : level.color);
+        float[] v = stage.look.v;
+        if (stage.look.sun) {   // the default sun, or the environment's, which shines beside the level's lights
+            sun.direction.set(v[EnvironmentStage.SUN_DIRECTION], v[EnvironmentStage.SUN_DIRECTION + 1],
+                    v[EnvironmentStage.SUN_DIRECTION + 2]);
+            sun.color.set(v[EnvironmentStage.SUN_COLOR], v[EnvironmentStage.SUN_COLOR + 1],
+                    v[EnvironmentStage.SUN_COLOR + 2], 1f);
+            sun.intensity = v[EnvironmentStage.SUN_INTENSITY];
+            directional.insert(firstCasts ? 1 : 0, sun);
             firstCasts = true;
         }
         placeShadow(lighting, camera);
@@ -153,22 +163,35 @@ public final class SceneLights implements Disposable {
             directional.pop();
         }
 
-        ambient.color.set(lighting.ambientColor).mul(lighting.ambientIntensity);
+        float bright = v[EnvironmentStage.AMBIENT_INTENSITY];
+        ambient.color.set(v[EnvironmentStage.AMBIENT_SKY], v[EnvironmentStage.AMBIENT_SKY + 1],
+                v[EnvironmentStage.AMBIENT_SKY + 2], 1f).mul(bright);
         ambient.color.a = 1f;
+        below.set((v[EnvironmentStage.AMBIENT_GROUND] - v[EnvironmentStage.AMBIENT_SKY]) * bright,
+                (v[EnvironmentStage.AMBIENT_GROUND + 1] - v[EnvironmentStage.AMBIENT_SKY + 1]) * bright,
+                (v[EnvironmentStage.AMBIENT_GROUND + 2] - v[EnvironmentStage.AMBIENT_SKY + 2]) * bright);
         env.set(ambient);
+        if (below.isZero()) {
+            env.remove(AmbientBelowAttribute.TYPE);
+        } else {
+            env.set(ambientBelow);
+        }
         directionalAttribute.lights.clear();
         directionalAttribute.lights.addAll(directional);
         env.set(directionalAttribute);
         env.set(noPoints);
         env.set(noSpots);
-        if (lighting.fog) {
-            if (lighting.fogColor.a > 0f) {
+        if (stage.look.fog) {
+            if (!stage.plain()) {
+                stage.screen(EnvironmentStage.FOG_COLOR, fogColor.color);   // fog is mixed in after gamma
+                fogColor.color.a = v[EnvironmentStage.FOG_COLOR + 3];
+            } else if (lighting.fogColor.a > 0f) {
                 fogColor.color.set(lighting.fogColor);
             } else {
                 fogColor.color.set(clearColor);
                 fogColor.color.a = 1f;
             }
-            fogEquation.set(lighting.fogStart, lighting.fogEnd, lighting.fogExponent);
+            fogEquation.set(v[EnvironmentStage.FOG_START], v[EnvironmentStage.FOG_END], lighting.fogExponent);
             env.set(fogColor);
             env.set(fogEquation);
         } else {
@@ -362,11 +385,20 @@ public final class SceneLights implements Disposable {
         shadowLight.intensity = caster instanceof DirectionalLightEx ex ? ex.intensity : 1f;
         float d = lighting.shadowDistance;
         shadowLight.setViewport(d, d, 0.1f, d + SHADOW_DEPTH_MARGIN);
-        v.set(camera.direction).scl(d * 0.5f).add(camera.position);
-        snap(v, shadowLight.direction, d / size, right, up);
-        shadowLight.setCenter(v);
+        center.set(camera.direction).scl(d * 0.5f).add(camera.position);
+        snap(center, shadowLight.direction, d / size, right, up);
+        shadowLight.getCamera().up.set(above(shadowLight.direction));
+        shadowLight.setCenter(center);
         directional.set(0, shadowLight);
         shadowing = true;
+    }
+
+    /**
+     * What is up on a shadow map seen along {@code direction}. The map's camera gets it every frame: left alone, it
+     * would keep the turn of the sun before, and the edges of shadows would depend on that (F3-072).
+     */
+    static Vector3 above(Vector3 direction) {
+        return Math.abs(direction.y) > 0.99f ? Vector3.X : Vector3.Y;
     }
 
     /**
@@ -374,8 +406,7 @@ public final class SceneLights implements Disposable {
      * not shimmer as the camera moves. {@code texel} is metres per texel; {@code right} and {@code up} are scratch.
      */
     static void snap(Vector3 center, Vector3 direction, float texel, Vector3 right, Vector3 up) {
-        Vector3 helper = Math.abs(direction.y) > 0.99f ? Vector3.X : Vector3.Y;
-        right.set(helper).crs(direction).nor();
+        right.set(above(direction)).crs(direction).nor();
         up.set(direction).crs(right).nor();
         float r = center.dot(right);
         float u = center.dot(up);

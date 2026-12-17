@@ -116,7 +116,7 @@ final class MapDocument {
     }
 
     /** The whole map at one moment. */
-    record State(String base, List<Item> items) {
+    record State(String base, String environment, List<Item> items) {
 
         /** The object with this number, or null. */
         Item item(int number) {
@@ -129,7 +129,12 @@ final class MapDocument {
         }
 
         State withBase(String base) {
-            return new State(base, items);
+            return new State(base, environment, items);
+        }
+
+        /** With this environment file (F3-072), or null for none. */
+        State withEnvironment(String environment) {
+            return new State(base, environment, items);
         }
 
         /** With this object changed, or added at the end. */
@@ -138,17 +143,17 @@ final class MapDocument {
             for (int i = 0; i < out.size(); i++) {
                 if (out.get(i).number() == item.number()) {
                     out.set(i, item);
-                    return new State(base, List.copyOf(out));
+                    return new State(base, environment, List.copyOf(out));
                 }
             }
             out.add(item);
-            return new State(base, List.copyOf(out));
+            return new State(base, environment, List.copyOf(out));
         }
 
         State without(Collection<Integer> numbers) {
             List<Item> out = new ArrayList<>(items);
             out.removeIf(item -> numbers.contains(item.number()));
-            return new State(base, List.copyOf(out));
+            return new State(base, environment, List.copyOf(out));
         }
     }
 
@@ -170,7 +175,8 @@ final class MapDocument {
             throw new IllegalArgumentException("it is not a map of version 1");
         }
         for (JsonValue v = json.child; v != null; v = v.next) {
-            if (!v.name.equals("version") && !v.name.equals("base") && !v.name.equals("objects")) {
+            if (!v.name.equals("version") && !v.name.equals("base")
+                    && !v.name.equals("environment") && !v.name.equals("objects")) {
                 others.addChild(v.name, PrefabDocument.copy(v));
             }
         }
@@ -178,6 +184,10 @@ final class MapDocument {
         JsonValue base = value(json, "base");
         if (base != null && !base.isString()) {
             mistakes.add("\"base\" must be text");
+        }
+        JsonValue environment = value(json, "environment");
+        if (environment != null && !environment.isString()) {
+            mistakes.add("\"environment\" must be text");
         }
         List<Item> items = new ArrayList<>();
         Set<String> names = new HashSet<>();
@@ -197,15 +207,23 @@ final class MapDocument {
         if (!mistakes.isEmpty()) {
             throw new IllegalArgumentException("repair the file first: " + String.join("; ", mistakes));
         }
-        state = new State(base == null ? null : base.asString(), List.copyOf(items));
+        state = new State(base == null ? null : base.asString(),
+                environment == null ? null : environment.asString(), List.copyOf(items));
     }
 
     /** A new map's data. */
     static JsonValue empty(String base) {
+        return empty(base, null);
+    }
+
+    private static JsonValue empty(String base, String environment) {
         JsonValue out = new JsonValue(JsonValue.ValueType.object);
         out.addChild("version", new JsonValue(1L));
         if (base != null) {
             out.addChild("base", new JsonValue(base));
+        }
+        if (environment != null) {
+            out.addChild("environment", new JsonValue(environment));
         }
         out.addChild("objects", new JsonValue(JsonValue.ValueType.array));
         return out;
@@ -238,12 +256,12 @@ final class MapDocument {
 
     /** The whole map, as Save writes it. */
     JsonValue json() {
-        return json(state.base(), state.items());
+        return json(state.base(), state.environment(), state.items());
     }
 
     /** A map with these objects. */
-    JsonValue json(String base, List<Item> items) {
-        JsonValue out = empty(base);
+    JsonValue json(String base, String environment, List<Item> items) {
+        JsonValue out = empty(base, environment);
         for (Item item : items) {
             out.get("objects").addChild(PrefabDocument.copy(item.json()));
         }

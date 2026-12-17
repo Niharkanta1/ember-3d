@@ -69,6 +69,8 @@ final class MapEditor {
     private int shownRevision;
     private int checkedRevision;
     private List<String> problems = List.of();
+    /** Why the environment cannot be shown, or null. */
+    private String environmentProblem;
 
     /** Numbers of the selected objects; the last one is the main one, which has the handles and the panel. */
     private final List<Integer> selected = new ArrayList<>();
@@ -150,7 +152,20 @@ final class MapEditor {
         if (shownRevision != document.revision()) {
             shownRevision = document.revision();
             view.follow(document.state());
+            showEnvironment();
             selected.removeIf(number -> document.state().item(number) == null);
+        }
+    }
+
+    /** Shows the world in the map's environment or its base's (F3-072); one that cannot be shown is a problem. */
+    private void showEnvironment() {
+        String id = document.state().environment() == null ? view.baseEnvironment() : document.state().environment();
+        environmentProblem = null;
+        try {
+            renderer.environment().show(id);
+        } catch (RuntimeException e) {
+            environmentProblem = e.getMessage();
+            renderer.environment().show(null);
         }
     }
 
@@ -160,6 +175,10 @@ final class MapEditor {
             checkedRevision = document.revision();
             Set<String> all = new LinkedHashSet<>(view.problems());
             all.addAll(roomProblems());
+            if (environmentProblem != null && document.state().environment() != null
+                    && context.assets().contains(document.state().environment())) {   // the loader names an unknown one
+                all.add(environmentProblem);
+            }
             problems = List.copyOf(all);
         }
     }
@@ -495,6 +514,26 @@ final class MapEditor {
                 if (chosen != null) {
                     String base = chosen.equals("(none)") ? null : chosen;
                     changes.change("base", "Change the base", s -> s.withBase(base));
+                }
+                ImGui.endPopup();
+            }
+            ImGui.text("Environment: " + (state.environment() != null ? state.environment()
+                    : view.baseEnvironment() != null ? view.baseEnvironment() + " (the base's)" : "none"));
+            ImGui.sameLine();
+            if (ImGui.smallButton("Change##environment")) {
+                ImGui.openPopup("environment");
+            }
+            if (ImGui.beginPopup("environment")) {
+                List<String> ids = new ArrayList<>(List.of("(none)"));
+                for (String id : context.assets().ids()) {
+                    if ("environment".equals(context.assets().type(id)) && context.assets().isLoaded(id)) {
+                        ids.add(id);
+                    }
+                }
+                String chosen = components.choose(ids);
+                if (chosen != null) {
+                    String environment = chosen.equals("(none)") ? null : chosen;
+                    changes.change("environment", "Change the environment", s -> s.withEnvironment(environment));
                 }
                 ImGui.endPopup();
             }

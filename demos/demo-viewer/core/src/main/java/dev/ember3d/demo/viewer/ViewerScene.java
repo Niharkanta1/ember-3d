@@ -7,9 +7,12 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.BoundingBox;
 import com.badlogic.gdx.math.collision.Ray;
+import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.app.EngineContext;
@@ -19,8 +22,10 @@ import dev.ember3d.camera.TopDownCamera;
 import dev.ember3d.camera.TopDownCameraSystem;
 import dev.ember3d.core.Log;
 import dev.ember3d.ecs.Transform;
+import dev.ember3d.ecs.World;
 import dev.ember3d.render.DecalStyle;
 import dev.ember3d.render.Decals;
+import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.PickHit;
 import dev.ember3d.render.Picking;
 import dev.ember3d.scene3d.Level;
@@ -32,7 +37,9 @@ import java.util.Locale;
  * the platform from mesh nodes, crates and barrels from prefab nodes, the sun and lamps from glTF lights), spawns the
  * pawn at the {@code player} spawn point and walks it round the {@code waypoint} spawn points, with the top-down
  * camera following. Scorch decals start on the {@code scorch} points; a click or tap puts one on the picked surface.
- * X (or a double tap) shakes the camera. Every 5 seconds it logs the average frame time, for the budgets.
+ * X (or a double tap) shakes the camera. E (or the button) goes round the environments (F3-072): none, day, dusk, night
+ * and one with a picture; with one the camera looks low enough to see its sky, and the level's sun is taken away,
+ * because the file has its own. Every 5 seconds it logs the average frame time, for the budgets.
  */
 final class ViewerScene extends Scene {
 
@@ -41,6 +48,9 @@ final class ViewerScene extends Scene {
     static final float WALK_SPEED = 2.5f;
     static final int MAX_SCORCHES = 64;
     static final float LOG_SECONDS = 5f;
+    /** The environments E goes round; none at first. */
+    static final String[] ENVIRONMENTS = {null, "env.day", "env.dusk", "env.night", "env.hills"};
+    static final float BLEND_SECONDS = 3f;
     private static final Log LOG = Log.get("demo");
 
     private final DecalStyle scorch = new DecalStyle(SCORCH).setSize(1.2f);
@@ -55,6 +65,11 @@ final class ViewerScene extends Scene {
     private Patrol patrol;
     private Transform pawn;
     private CameraShake shake;
+    private TopDownCamera rig;
+    private int environment;
+    private int sun = World.NONE;
+    private DirectionalLight sunLight;
+    private TextButton skyButton;
     private Label caption;
     private int scorches;
     private float frameSeconds;
@@ -62,9 +77,15 @@ final class ViewerScene extends Scene {
 
     @Override
     protected void enter(EngineContext context) {
+        context.renderer().environment().show(ENVIRONMENTS[0]);
         context.renderer().lighting().ambientIntensity = 0.35f;   // the sun and lamps come from the level
         level = new LevelLoader(context.assets(), context.prefabs()).setStrict(context.config().devMode)
                 .load(world(), LEVEL);
+        IntArray suns = world().family(DirectionalLight.class).entities();
+        if (suns.size > 0) {
+            sun = suns.first();
+            sunLight = world().get(sun, DirectionalLight.class);
+        }
         addPawn(context);
         addCamera(context);
         Decals decals = context.renderer().decals();
@@ -104,7 +125,7 @@ final class ViewerScene extends Scene {
     private void addCamera(EngineContext context) {
         int camera = world().create();
         world().setName(camera, "camera");
-        TopDownCamera rig = world().add(camera, new TopDownCamera());
+        rig = world().add(camera, new TopDownCamera());
         rig.target = world().ref(world().findByName("pawn"));
         rig.focusOffset.set(0f, 0.8f, 0f);
         rig.yaw = 180f;   // looks along -Z, from the south wall's side
@@ -127,7 +148,34 @@ final class ViewerScene extends Scene {
         panel.setBackground(ui().skin().getDrawable("panel"));
         panel.add(caption).pad(ui().dp(6f), ui().dp(12f), ui().dp(6f), ui().dp(12f));
         panel.setTouchable(Touchable.disabled);
+        skyButton = new TextButton(skyText(), ui().skin());
+        skyButton.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                nextEnvironment();
+            }
+        });
         ui().root().bottom().add(panel).padBottom(ui().dp(12f));
+        ui().root().add(skyButton).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
+    }
+
+    private String skyText() {
+        return "E: sky " + (environment == 0 ? "none" : ENVIRONMENTS[environment].substring("env.".length()));
+    }
+
+    /** Blends to the next environment and turns the camera to where its sky can be seen. */
+    void nextEnvironment() {
+        environment = (environment + 1) % ENVIRONMENTS.length;
+        context().renderer().environment().show(ENVIRONMENTS[environment], BLEND_SECONDS);
+        if (sunLight != null) {
+            if (environment == 1) {
+                world().remove(sun, DirectionalLight.class);
+            } else if (environment == 0) {
+                world().add(sun, sunLight);
+            }
+        }
+        rig.pitch = environment == 0 ? 58f : 14f;
+        skyButton.setText(skyText());
     }
 
     String captionText() {
@@ -144,6 +192,9 @@ final class ViewerScene extends Scene {
         }
         if (context().input().justPressed("shake")) {
             shake.addTrauma(0.6f);
+        }
+        if (context().input().justPressed("sky")) {
+            nextEnvironment();
         }
         countFrame(Gdx.graphics.getDeltaTime());
     }

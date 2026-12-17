@@ -2,6 +2,7 @@ package dev.ember3d.render.internal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
@@ -36,6 +37,7 @@ class SceneLightsTest {
     final Lighting lighting = new Lighting();
     final PerspectiveCamera camera = new PerspectiveCamera(60f, 16f, 9f);
     final Environment env = new Environment();
+    final EnvironmentStage stage = new EnvironmentStage(lighting, Color.SKY, () -> null, () -> true);
     final SceneLights lights = new SceneLights(QualityTier.LOW_POLY, size -> {
         throw new AssertionError("no shadow map in headless tests");
     });
@@ -55,7 +57,7 @@ class SceneLightsTest {
     }
 
     private void update(boolean devMode) {
-        lights.update(world, 1f, lighting, camera, Color.SKY, devMode, env);
+        lights.update(world, 1f, lighting, camera, Color.SKY, devMode, env, stage);
     }
 
     private int entity(String name, float x, float y, float z, Object component) {
@@ -172,6 +174,22 @@ class SceneLightsTest {
     }
 
     @Test
+    void theShadowMapIsTurnedByItsOwnSunAloneAndLiesOnTheTexelsItSnapsTo() {
+        org.assertj.core.data.Offset<Float> e = org.assertj.core.data.Offset.offset(1e-5f);
+        for (Vector3 dir : new Vector3[] {new Vector3(-0.5f, -1f, -0.35f).nor(), new Vector3(0f, -1f, 0f)}) {
+            com.badlogic.gdx.graphics.OrthographicCamera map = new com.badlogic.gdx.graphics.OrthographicCamera();
+            map.up.set(0.3f, 0.2f, -0.9f);   // left by the sun before
+            map.up.set(SceneLights.above(dir));
+            map.direction.set(dir);
+            map.normalizeUp();
+            Vector3 r = new Vector3();
+            Vector3 u = new Vector3();
+            SceneLights.snap(new Vector3(), dir, 0.03f, r, u);
+            assertThat(map.up.dot(u)).as("up for " + dir).isCloseTo(1f, e);
+        }
+    }
+
+    @Test
     void fogAndAmbientGoIntoTheEnvironmentAndEveryModelEnvironmentKeepsItsAttributeTypes() {
         lighting.ambientColor.set(1f, 0.5f, 0.5f, 1f);
         lighting.ambientIntensity = 0.5f;
@@ -222,6 +240,51 @@ class SceneLightsTest {
         entity("lamp", 0f, 0f, 0f, spot);
         assertThatThrownBy(() -> update(true))
                 .hasMessageEndingWith("innerAngle must be from 0 to outerAngle (30.0), got 40.0");
+    }
+
+    @Test
+    void ambientLightHasAColourFromAboveAndOneFromBelow() {
+        lighting.ambientColor.set(0.8f, 0.6f, 0.4f, 1f);
+        lighting.ambientIntensity = 0.5f;
+        update(true);
+        assertThat(lights.below.isZero()).as("exactly, so that nothing changes without an environment").isTrue();
+        stage.endFrame();
+
+        stage.values().ambientGround.set(0.2f, 0.6f, 1f, 1f);
+        update(true);
+        com.badlogic.gdx.graphics.Color above = ((com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute)
+                env.get(com.badlogic.gdx.graphics.g3d.attributes.ColorAttribute.AmbientLight)).color;
+        assertThat(above.r).isEqualTo(0.4f);
+        assertThat(above.r + lights.below.x).isCloseTo(0.1f, within(1e-6f));
+        assertThat(above.g + lights.below.y).isCloseTo(0.3f, within(1e-6f));
+        assertThat(above.b + lights.below.z).isCloseTo(0.5f, within(1e-6f));
+    }
+
+    @Test
+    void theEnvironmentsSunShinesBesideTheLevelsAndCastsTheShadowIfNoneOfThemDoes() {
+        DirectionalLight quiet = new DirectionalLight();
+        quiet.castsShadows = false;
+        entity("lamp", 0f, 5f, 0f, quiet);
+        update(true);
+        assertThat(lights.directional).hasSize(1);
+
+        stage.values().sunIntensity = 2f;   // as a file with a sun does
+        update(true);
+        assertThat(lights.directional).hasSize(2);
+        assertThat(intensity(0)).as("first: it casts the shadow").isEqualTo(2f);
+
+        DirectionalLight caster = new DirectionalLight();
+        caster.castsShadows = true;
+        caster.intensity = 7f;
+        entity("sun", 0f, 5f, 0f, caster);
+        update(true);
+        assertThat(lights.directional).as("the slots of the tier").hasSize(2);
+        assertThat(intensity(0)).as("the level's keeps it").isEqualTo(7f);
+        assertThat(intensity(1)).isEqualTo(2f);
+    }
+
+    private float intensity(int index) {
+        return ((net.mgsx.gltf.scene3d.lights.DirectionalLightEx) lights.directional.get(index)).intensity;
     }
 
     @Test

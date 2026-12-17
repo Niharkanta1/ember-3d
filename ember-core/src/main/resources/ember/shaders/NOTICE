@@ -19,5 +19,5 @@ CONDITIONS OF ANY KIND, either express or implied. See the License for the
 specific language governing permissions and limitations under the License.
 
 The other files in this folder (common.glsl, instancing.glsl, noise.glsl,
-post.glsl, post.vert, screen.glsl, toon.glsl, uv.glsl, the *.frag files other
+post.glsl, post.vert, screen.glsl, sky.glsl, sky.vert, toon.glsl, uv.glsl, the *.frag files other
 than those listed above, and the *.shader.json files) are Ember3D's own.

@@ -16,15 +16,17 @@ public final class Level {
 
     private final World world;
     private final String asset;
+    private final String environment;
     private final IntArray entities;
     private final LevelNode[] markers;
     private final ObjectIntMap<String> byNode;
     private final List<String> problems;
 
-    Level(World world, String asset, IntArray entities, LevelNode[] markers, ObjectIntMap<String> byNode,
+    Level(World world, String asset, String environment, IntArray entities, LevelNode[] markers, ObjectIntMap<String> byNode,
             List<String> problems) {
         this.world = world;
         this.asset = asset;
+        this.environment = environment;
         this.entities = entities;
         this.markers = markers;
         this.byNode = byNode;
@@ -46,6 +48,14 @@ public final class Level {
     /** The manifest ID of the level: its model asset, or its map (F3-057). */
     public String asset() {
         return asset;
+    }
+
+    /**
+     * The asset ID of the environment the level names (F3-072), for {@code renderer.environment().show(...)}: the key
+     * {@code environment} of its map, or that property of a node; null when it names none. Loading shows nothing.
+     */
+    public String environment() {
+        return environment;
     }
 
     /** The created entities in creation order (parents before children). Do not change the array. */

@@ -56,6 +56,8 @@ public final class AssetManifest {
         SHADER("shader", JsonValue.class),
         /** A material file, {@code *.material.json}: a shader, parameter values and render state (F3-011). */
         MATERIAL("material", JsonValue.class),
+        /** An environment file, {@code *.env.json}: sky, sun, ambient light, fog and grading (F3-072). */
+        ENVIRONMENT("environment", JsonValue.class),
         /** A glTF 2.0 model, {@code .gltf} (with its buffers and images) or {@code .glb} (F3-010). */
         MODEL("model", SceneAsset.class);
 

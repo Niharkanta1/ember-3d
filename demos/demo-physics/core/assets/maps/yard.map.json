@@ -1,6 +1,7 @@
 {
   "version": 1,
   "base": "level.yard",
+  "environment": "env.day",
   "objects": [
     { "name": "table-1", "model": "model.table", "position": [-2.2, 0, -1.6], "rotation": [20, 0, 0], "body": "hulls",
       "set": { "RigidBody.type": "DYNAMIC", "RigidBody.density": 500 } },

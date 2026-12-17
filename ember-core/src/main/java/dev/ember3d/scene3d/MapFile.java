@@ -19,7 +19,7 @@ final class MapFile {
 
     static final int VERSION = 1;
 
-    private static final String FILE_KEYS = "version, base, objects";
+    private static final String FILE_KEYS = "version, base, environment, objects";
     private static final String OBJECT_KEYS =
             "name, position, rotation, scale, prefab, spawn, model, collider, set, properties";
     /** Keys of an object that game properties may not repeat, because {@link LevelNode#properties} has both. */
@@ -38,16 +38,23 @@ final class MapFile {
     }
 
     private final String base;
+    private final String environment;
     private final List<MapObject> objects;
 
-    private MapFile(String base, List<MapObject> objects) {
+    private MapFile(String base, String environment, List<MapObject> objects) {
         this.base = base;
+        this.environment = environment;
         this.objects = objects;
     }
 
     /** The model asset below the objects, or null for none. */
     String base() {
         return base;
+    }
+
+    /** The asset ID of the environment (F3-072), or null for none. */
+    String environment() {
+        return environment;
     }
 
     /** The objects that can be placed, in file order. */
@@ -65,11 +72,13 @@ final class MapFile {
     static MapFile read(String id, JsonValue root, Set<String> words, List<String> problems) {
         JsonValue version = null;
         JsonValue base = null;
+        JsonValue environment = null;
         JsonValue objects = null;
         for (JsonValue v = root != null && root.isObject() ? root.child : null; v != null; v = v.next) {
             switch (v.name) {
                 case "version" -> version = v;
                 case "base" -> base = v;
+                case "environment" -> environment = v;
                 case "objects" -> objects = v;
                 default -> problems.add(id + ": unknown key \"" + v.name + "\" (known: " + FILE_KEYS + ")");
             }
@@ -95,7 +104,8 @@ final class MapFile {
                 out.add(object);
             }
         }
-        return new MapFile(base == null ? null : text(base, id, problems), out);
+        return new MapFile(base == null ? null : text(base, id, problems),
+                environment == null ? null : text(environment, id, problems), out);
     }
 
     /** Reads one object, or returns null when it has no usable name, pose or kind. */

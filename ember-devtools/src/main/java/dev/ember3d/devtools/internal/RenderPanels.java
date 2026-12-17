@@ -66,6 +66,7 @@ final class RenderPanels {
     private final float[] f1 = new float[1];
     private final float[] f3 = new float[3];
     private final float[] f4 = new float[4];
+    private final EnvironmentPanel environment = new EnvironmentPanel();
 
     RenderPanels(DevState state) {
         this.state = state;
@@ -342,6 +343,12 @@ final class RenderPanels {
             if (renderer == null) {
                 ImGui.textDisabled("No renderer");
             } else {
+                if (ImGui.collapsingHeader("Environment")) {
+                    environment.draw(renderer.environment(), state.context.assets());
+                }
+                if (renderer.environment().current() != null) {
+                    ImGui.textDisabled("The environment's file goes before these:");
+                }
                 Lighting l = renderer.lighting();
                 colour("Ambient colour", l.ambientColor);
                 f1[0] = l.ambientIntensity;

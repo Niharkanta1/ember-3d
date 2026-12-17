@@ -34,7 +34,8 @@ class MaterialSelectionTest {
     GdxAssets assets;
     final World world = new World(false);
     final MaterialLibrary library = new MaterialLibrary(QualityTier.LOW_POLY, true);
-    final WorldPass pass = new WorldPass(library);
+    final WorldPass pass = new WorldPass(library, new EnvironmentStage(
+            new dev.ember3d.render.Lighting(), com.badlogic.gdx.graphics.Color.BLACK, () -> null, () -> true));
 
     @BeforeAll
     static void headlessLibgdx() {

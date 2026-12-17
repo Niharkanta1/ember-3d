@@ -118,6 +118,6 @@ class MapFileTest {
         assertThat(problems).isEmpty();
         MapFile.read("map.yard", json("{ 'version': 1, 'base': 4, 'extra': 1, 'objects': [] }"), Set.of(), problems);
         assertThat(problems).containsExactlyInAnyOrder("map.yard: \"base\" must be text",
-                "map.yard: unknown key \"extra\" (known: version, base, objects)");
+                "map.yard: unknown key \"extra\" (known: version, base, environment, objects)");
     }
 }

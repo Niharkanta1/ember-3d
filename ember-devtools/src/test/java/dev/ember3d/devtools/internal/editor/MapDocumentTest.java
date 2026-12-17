@@ -51,6 +51,22 @@ class MapDocumentTest {
     }
 
     @Test
+    void theEnvironmentStaysBesideTheBaseAndCanBeChanged() {
+        String dusk = YARD.replace("  \"objects\"", "  \"environment\": \"env.dusk\",\n  \"objects\"");
+        assertThat(MapFiles.text(new MapDocument("map.yard", json(dusk)).json())).isEqualTo(dusk);
+
+        MapDocument.State before = map.state();
+        assertThat(before.environment()).isNull();
+        history.run(map.edit(before, before.withEnvironment("env.dusk"), "Change the environment"));
+        assertThat(MapFiles.text(map.json())).isEqualTo(dusk);
+        assertThat(map.state().withBase("level.other").without(Set.of()).environment()).isEqualTo("env.dusk");
+        history.undo();
+        assertThat(MapFiles.text(map.json())).isEqualTo(YARD);
+        assertThatThrownBy(() -> new MapDocument("map.yard", json(dusk.replace("\"env.dusk\"", "3"))))
+                .hasMessageContaining("\"environment\" must be text");
+    }
+
+    @Test
     void everyChangeIsUndoneExactly() {
         MapDocument.State before = map.state();
         history.run(map.edit(before, before.withBase(null), "Take the base away"));

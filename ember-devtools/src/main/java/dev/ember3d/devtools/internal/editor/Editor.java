@@ -143,6 +143,7 @@ public final class Editor {
     private float gameNear;
     private float gameFar;
     private boolean gameOverlay;
+    private String gameEnvironment;
     private final List<PostEffect> switchedOff = new ArrayList<>();
 
     // Toolbar settings; kept until the game closes.
@@ -274,6 +275,7 @@ public final class Editor {
         camera.fieldOfView = 50f;
         camera.near = 0.1f;
         camera.far = 1000f;
+        gameEnvironment = renderer.environment().current();
         gameOverlay = context.debug().isVisible();
         context.debug().setVisible(true);   // the grid, the markers and the selection are debug shapes
         usePostEffects(postEffects);
@@ -293,6 +295,7 @@ public final class Editor {
         camera.fieldOfView = gameFieldOfView;
         camera.near = gameNear;
         camera.far = gameFar;
+        renderer.environment().show(gameEnvironment);
         context.debug().setVisible(gameOverlay);
         usePostEffects(true);
         select.accept(World.NONE);

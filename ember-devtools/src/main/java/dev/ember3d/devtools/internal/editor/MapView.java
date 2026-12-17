@@ -76,6 +76,11 @@ final class MapView {
         }
     }
 
+    /** The environment the base names (F3-072), or null. */
+    String baseEnvironment() {
+        return baseLevel == null ? null : baseLevel.environment();
+    }
+
     /** Removes everything; the next {@link #follow} makes it again (an asset changed on disk). */
     void clear() {
         for (Shown s : shown.values()) {
@@ -151,7 +156,7 @@ final class MapView {
 
     /** The object's entity, made as a map with only this object; {@link World#NONE} when the loader cannot make it. */
     int load(MapDocument.Item item) {
-        JsonValue alone = document.json(null, List.of(item));
+        JsonValue alone = document.json(null, null, List.of(item));
         IntArray made;
         try {
             made = loader.setStrict(true).loadData(world, document.id(), alone).entities();

@@ -22,7 +22,7 @@ vec3 ember_waterLight(vec3 n)
 #endif
 	light /= M_PI;
 #ifdef ambientLightFlag
-	light += u_ambientLight;
+	light += EMBER_AMBIENT(n);
 #endif
 	return light;
 }

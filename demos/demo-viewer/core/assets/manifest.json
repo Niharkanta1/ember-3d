@@ -10,6 +10,11 @@
     { "id": "prefab.pawn", "path": "prefabs/pawn.json", "type": "json", "group": "global" },
     { "id": "material.lamp", "path": "materials/lamp.material.json", "type": "material", "group": "global" },
     { "id": "texture.scorch", "path": "textures/scorch.png", "type": "texture", "group": "global" },
+    { "id": "texture.sky_hills", "path": "textures/sky-hills.png", "type": "texture", "group": "global" },
+    { "id": "env.day", "path": "environments/day.env.json", "type": "environment", "group": "global" },
+    { "id": "env.dusk", "path": "environments/dusk.env.json", "type": "environment", "group": "global" },
+    { "id": "env.night", "path": "environments/night.env.json", "type": "environment", "group": "global" },
+    { "id": "env.hills", "path": "environments/hills.env.json", "type": "environment", "group": "global" },
     { "id": "input.viewer", "path": "input.json", "type": "json", "group": "global" }
   ]
 }

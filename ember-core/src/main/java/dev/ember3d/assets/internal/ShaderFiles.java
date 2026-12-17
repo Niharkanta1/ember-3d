@@ -43,7 +43,10 @@ public final class ShaderFiles {
      * ({@code ember/shaders}). A parameter with one of these names would declare its uniform twice.
      */
     public static final Set<String> ENGINE_UNIFORMS = Set.of("time", "deltaTime", "screenSize", "cameraNearFar",
-            "modelFlash", "sceneDepth",
+            "modelFlash", "sceneDepth", "ambientBelow",
+            "emberSkyTop", "emberSkyHorizon", "emberSkyGround", "emberToSun", "emberSunColor", "emberSunShape",
+            "emberSkyPicture0", "emberSkyPicture0Shape", "emberSkyPicture1", "emberSkyPicture1Shape",
+            "emberSkyPicture2", "emberSkyPicture2Shape", "emberSkyRight", "emberSkyUp", "emberSkyForward",
             "source", "depth", "texelSize", "glow", "blurStep",
             "BaseColorFactor", "DiffuseEnvSampler", "MetallicRoughnessSampler", "MetallicRoughnessValues",
             "NormalScale", "OcclusionSampler", "OcclusionStrength", "SpecularEnvSampler", "alphaTest", "ambientLight",

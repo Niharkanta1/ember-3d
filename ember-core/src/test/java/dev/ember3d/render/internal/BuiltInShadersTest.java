@@ -113,6 +113,23 @@ class BuiltInShadersTest {
     }
 
     @Test
+    void theSkysStagesArePortableForEveryNumberOfPictures() {
+        String vs = SkyDraw.source(true, library::glsl);
+        String fs = SkyDraw.source(false, library::glsl);
+        for (String stage : List.of(vs, fs)) {
+            assertThat(stage).doesNotContain("#include").doesNotContain("\r");
+            assertThat(count(stage, "^\\s*#\\s*endif", true)).isEqualTo(count(stage, "^\\s*#\\s*if", true));
+        }
+        assertThat(vs).contains("varying vec3 v_direction;");
+        assertThat(fs).contains("varying vec3 v_direction;").contains("vec3 ember_skyGradient(vec3 dir)");
+        assertThat(SkyDraw.prefix(2)).contains("#define GAMMA_CORRECTION 2.2\n#define EMBER_SKY_PICTURES 2\n");
+        for (String id : List.of("ember.pbr", "ember.toon", "ember.water")) {
+            assertThat(library.entry(id).fragment.text).as(id).contains("EMBER_AMBIENT(n)")
+                    .contains("uniform vec3 u_ambientBelow;");
+        }
+    }
+
+    @Test
     void sceneDepthShadersGetTheDepthAndEveryMaterialStageGetsTheModelFlash() {
         ShaderEntry water = library.entry("ember.water");
         assertThat(water.file.readsSceneDepth()).isTrue();
