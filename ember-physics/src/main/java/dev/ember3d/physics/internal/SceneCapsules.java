@@ -45,11 +45,19 @@ public final class SceneCapsules {
         final ObjectLayerFilter layers;
         /** What others meet; it follows the capsule. */
         public final PhysicsScene.Body inner;
+        private final float radius;
+        /** Metres from the edge of a step to where its round end stands on it and not on a steep edge. */
+        float overEdge;
 
-        Capsule(CharacterVirtual character, ObjectLayerFilter layers, PhysicsScene.Body inner) {
+        Capsule(CharacterVirtual character, ObjectLayerFilter layers, PhysicsScene.Body inner, float radius) {
+            this.radius = radius;
             this.character = character;
             this.layers = layers;
             this.inner = inner;
+        }
+
+        void maxSlope(float angle) {
+            overEdge = radius * (1f - (float) Math.sin(angle)) + GAP;
         }
     }
 
@@ -161,7 +169,9 @@ public final class SceneCapsules {
             filter = own(new DefaultObjectLayerFilter(layers.pairs, objectLayer));
             filters.put(objectLayer, filter);
         }
-        return new Capsule(character, filter, new PhysicsScene.Body(new BodyID(number), true, 0f));
+        Capsule capsule = new Capsule(character, filter, new PhysicsScene.Body(new BodyID(number), true, 0f), radius);
+        capsule.maxSlope(maxSlope);
+        return capsule;
     }
 
     void remove(Capsule capsule) {
@@ -195,6 +205,7 @@ public final class SceneCapsules {
     /** Radians. */
     public void maxSlope(Capsule capsule, float angle) {
         capsule.character.SetMaxSlopeAngle(angle);
+        capsule.maxSlope(angle);
     }
 
     /** Reads how fast the ground under the feet will move in the next step into {@link #groundX} and so on. */
@@ -293,7 +304,12 @@ public final class SceneCapsules {
             test.Set(dirX * AHEAD, 0f, dirZ * AHEAD);
         }
         up.Set(0f, height, 0f);
-        c.WalkStairs(delta, up, forward, test, zero, broad, capsule.layers, bodies, parts, temp);
+        if (!c.WalkStairs(delta, up, forward, test, zero, broad, capsule.layers, bodies, parts, temp)
+                && step < capsule.overEdge) {
+            // From a stand the way is too short to get off the edge of a step, again in every step.
+            forward.Set(dirX * capsule.overEdge, 0f, dirZ * capsule.overEdge);
+            c.WalkStairs(delta, up, forward, test, zero, broad, capsule.layers, bodies, parts, temp);
+        }
     }
 
     private void read(CharacterVirtual c) {

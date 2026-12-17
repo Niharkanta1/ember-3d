@@ -178,3 +178,11 @@ two ledges, wall jumps, roof at 24 m). Five crystals, three checkpoints, 28 coin
   "Back to the checkpoint" in the pause menu always helps.
 - **Water** needs `"blend": "alpha", "depthWrite": false`; without them light cones shine through walls. The engine
   warns of it in a development build.
+
+**Found by the developer and repaired (2026-12-17)**
+- The side-view demo ended on entering its level: `LevelScene` switched the on-screen button "Drop", which only the
+  valley's input file has. It is `ValleyScene`'s matter now. `InputFilesTest` checks the buttons of both files. The
+  side-view demo had not been started again after the shared code changed; tests without a window do not run scenes.
+- The hero stuck on the ruin's stairs: a fault of the character in the engine, see F3-064.
+- The walled yard beside the stairs, into which one can fall from the landing, can be left by its walls
+  (`ValleyLevelTest.theYardBesideTheStairsIsNoTrap`).

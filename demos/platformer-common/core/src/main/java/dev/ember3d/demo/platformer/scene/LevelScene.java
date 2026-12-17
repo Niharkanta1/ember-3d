@@ -20,7 +20,6 @@ import dev.ember3d.kit.character.CharacterAnimationSystem;
 import dev.ember3d.kit.character.CharacterControllerSystem;
 import dev.ember3d.kit.character.CharacterControlsSystem;
 import dev.ember3d.kit.character.GroundShadowSystem;
-import dev.ember3d.kit.character.LedgeGrab;
 import dev.ember3d.kit.physics.PhysicsCharacters;
 import dev.ember3d.physics.Physics;
 import dev.ember3d.physics.PhysicsSystem;
@@ -37,7 +36,6 @@ public abstract class LevelScene extends Scene implements LevelRunListener {
 
     private static final String PAUSE_ACTION = "pause";
     private static final String CALL_ACTION = "call";
-    private static final String DROP_ACTION = "drop";
     private static final String CHECKPOINT_LIT_MODEL = "model.checkpoint-lit";
 
     private final PlatformerGame game;
@@ -132,8 +130,6 @@ public abstract class LevelScene extends Scene implements LevelRunListener {
             run.callLift();
             context().audio().play("sfx.call");
         }
-        LedgeGrab ledge = run.hero() == World.NONE ? null : world().get(run.hero(), LedgeGrab.class);
-        context().input().setTouchButtonVisible(DROP_ACTION, ledge != null && ledge.hanging);
         hud.update(run, delta);
         updateLevel(delta);
     }

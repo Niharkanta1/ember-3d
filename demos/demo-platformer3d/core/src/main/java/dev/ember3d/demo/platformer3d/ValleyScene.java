@@ -6,12 +6,15 @@ import dev.ember3d.camera.FollowCameraSystem;
 import dev.ember3d.demo.platformer.scene.LevelScene;
 import dev.ember3d.demo.platformer.scene.PlatformerGame;
 import dev.ember3d.demo.platformer.ui.GameSettings;
+import dev.ember3d.ecs.World;
+import dev.ember3d.kit.character.LedgeGrab;
 import dev.ember3d.kit.physics.PhysicsCameraProbe;
 import dev.ember3d.physics.Physics;
 
 /** Plays a level from behind the hero, with a camera that the player turns. */
 final class ValleyScene extends LevelScene {
 
+    private static final String DROP_ACTION = "drop";
     private static final float CAMERA_DISTANCE = 6f;
     private static final float CAMERA_PITCH = 20f;
 
@@ -36,6 +39,14 @@ final class ValleyScene extends LevelScene {
     @Override
     protected void followHero(int hero) {
         camera.target = world().ref(hero);
+    }
+
+    /** The on-screen button to let go is there while the hero hangs on a ledge. */
+    @Override
+    protected void updateLevel(float delta) {
+        int hero = run().hero();
+        LedgeGrab ledge = hero == World.NONE ? null : world().get(hero, LedgeGrab.class);
+        context().input().setTouchButtonVisible(DROP_ACTION, ledge != null && ledge.hanging);
     }
 
     @Override

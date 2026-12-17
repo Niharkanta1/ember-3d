@@ -119,6 +119,13 @@ class ValleyLevelTest {
         assertThat(play.environments).last().isEqualTo("env.valley");
     }
 
+    @Test
+    void theYardBesideTheStairsIsNoTrap() {
+        place(-25, 1.5f, 22.5f);
+        ledge("ruin-stairs-south", 1f);
+        assertThat(play.feet().y).isGreaterThan(4.9f);
+    }
+
     private void overTheBridge() {
         play.runTo(2, -20);
         play.runTo(10, -14);
@@ -153,9 +160,9 @@ class ValleyLevelTest {
             return play.controller().grounded && play.ground().equals("tower-north-west");
         });
         play.runTo(14.4f, 25.6f);
-        ledge("tower-west-low");
+        ledge("tower-west-low", -1f);
         play.runTo(14.4f, 21.5f);
-        ledge("tower-west-high");
+        ledge("tower-west-high", -1f);
         play.runTo(15.3f, 18.5f);
         walls();
         play.runTo(19, 24.9f);
@@ -200,10 +207,10 @@ class ValleyLevelTest {
         play.rest(0.3f);
     }
 
-    /** Up to a ledge to the south, with the second jump. */
-    private void ledge(String block) {
+    /** Up to a ledge in the south (way -1) or north (1), with the second jump. */
+    private void ledge(String block, float way) {
         play.jump(0f, false);
-        play.intent().moveZ = -1f;
+        play.intent().moveZ = way;
         play.until("the top of the jump", 2f, () -> play.controller().velocity.y < 1f);
         play.intent().jump = true;
         climbOnto(block);

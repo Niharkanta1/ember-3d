@@ -231,3 +231,9 @@ ground; the desktop figures come from a dev build)
 - A heavy body that is thrown at a character stops at it as at a wall. Games that want it knocked over use `BodiesHit`
   and `addMotion`.
 - A character does not turn over or lean; on a platform that tilts it stays upright.
+
+**Repaired 2026-12-17, after the developer's run of F3-071:** a character that stopped on the edge of a step could not
+go up any more; sideways and back still worked. From a stand the way of one step is 2 cm, and the library climbs only
+where the round end comes off the steep edge, up to 8 cm on. `SceneCapsules` now tries that way when the short one is
+refused. `SlopeAndStepTest.itGoesOnFromEveryPlaceOnStairs` stops every 2 cm on four kinds of stairs; all four failed
+before. The older test only ran over stairs without stopping.

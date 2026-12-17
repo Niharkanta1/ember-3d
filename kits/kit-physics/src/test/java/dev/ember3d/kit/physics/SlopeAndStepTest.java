@@ -7,8 +7,11 @@ import com.badlogic.gdx.math.Vector3;
 import dev.ember3d.kit.character.Landed;
 import dev.ember3d.physics.CapsuleBody;
 import dev.ember3d.physics.RigidBody;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 /** Slopes and steps (F3-064, criteria 1 and 2). */
@@ -139,6 +142,40 @@ class SlopeAndStepTest {
             assertThat(top).isCloseTo(2.4f, within(0.02f));
             assertThat(steps).as("a run of 11 m over 2.4 m").isLessThan(240);
         }
+    }
+
+    /** It stops anywhere on the stairs, on the edge of a step too, goes sideways, and must still get up and down. */
+    @ParameterizedTest
+    @CsvSource({"0.2, 0.3", "0.25, 0.375", "0.3, 0.3", "0.15, 0.5"})
+    void itGoesOnFromEveryPlaceOnStairs(float rise, float depth) {
+        List<String> stuck = new ArrayList<>();
+        try (Ground g = new Ground()) {
+            g.floor();
+            for (int i = 0; i < 16; i++) {
+                float top = rise * (i + 1);
+                g.box(RigidBody.Type.STATIC, 2f, top / 2f, depth / 2f, 0f, top / 2f, 3f + i * depth);
+            }
+            int hero = g.hero(0f, 0f, 0f);
+            for (float z = 3f + 2f * depth; z < 3f + 5f * depth; z += 0.02f) {
+                for (int side = -1; side <= 1; side++) {
+                    for (int way = -1; way <= 1; way += 2) {
+                        g.walk(hero, 0f, 0f);
+                        g.at(hero).teleport(0f, rise * ((z - 3f) / depth + 1.5f) + 0.1f, z);
+                        g.seconds(0.4f);
+                        g.walk(hero, side, 0f);
+                        g.seconds(0.2f);
+                        Vector3 from = new Vector3(g.pos(hero));
+                        g.walk(hero, 0f, way);
+                        g.seconds(0.5f);
+                        if ((g.pos(hero).z - from.z) * way < 1f) {
+                            stuck.add("from " + from + " after going " + side + " sideways, " + way + " along, to "
+                                    + g.pos(hero));
+                        }
+                    }
+                }
+            }
+        }
+        assertThat(stuck).isEmpty();
     }
 
     @Test
