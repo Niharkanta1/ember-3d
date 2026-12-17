@@ -14,6 +14,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
 import dev.ember3d.animation.AnimationFinished;
 import dev.ember3d.animation.Animator;
+import dev.ember3d.assets.internal.ClipSet;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.internal.DefaultEventBus;
 import java.util.ArrayList;
@@ -21,7 +22,10 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
-/** Animation playback (F3-026, criteria 1-7) on a model built in code: one node, two clips of one second. */
+/**
+ * Animation playback (F3-026, criteria 1-7) on a model built in code: one node, two clips of one second. Played by the
+ * engine's blender (F3-067) here, and by libGDX's controllers in {@link MorphAnimationPlayerTest}.
+ */
 class AnimationPlayerTest {
 
     private final World world = new World(true);
@@ -37,13 +41,13 @@ class AnimationPlayerTest {
     void setUp() {
         bus.onGlobal(AnimationFinished.class, finished::add);
         model = new Model();
-        Node bone = new Node();
+        Node bone = node();
         bone.id = "bone";
         model.nodes.add(bone);
         model.animations.add(clip("Move", bone, new Vector3(1f, 0f, 0f)));
         model.animations.add(clip("Up", bone, new Vector3(0f, 1f, 0f)));
-        instance = new ModelInstance(model);
-        controller = new AnimationController(instance);
+        instance = instance(model);
+        controller = controller(instance);
         entity = world.create();
     }
 
@@ -149,8 +153,8 @@ class AnimationPlayerTest {
     void aNewInstanceStartsTheClipAgainAndRecordsAreDropped() {
         Animator a = world.add(entity, new Animator("Move"));
         frame(0.7f);
-        instance = new ModelInstance(model);
-        controller = new AnimationController(instance);
+        instance = instance(model);
+        controller = controller(instance);
         frame(0.2f);
         assertThat(x()).isCloseTo(0.2f, within(1e-4f));
         assertThat(player.stateCount()).isEqualTo(1);
@@ -161,16 +165,38 @@ class AnimationPlayerTest {
         frame(0.1f);
         assertThat(player.stateCount()).isEqualTo(1);
         world.destroy(entity);
-        player.beginFrame(world);
+        player.beginFrame(world, 0f);
         player.endFrame();
         assertThat(player.stateCount()).isZero();
     }
 
+    /** Whether the blender poses the model; else it has a controller. */
+    boolean posed() {
+        return true;
+    }
+
+    Node node() {
+        return new Node();
+    }
+
+    NodeAnimation nodeAnimation() {
+        return new NodeAnimation();
+    }
+
+    ModelInstance instance(Model model) {
+        return new ModelInstance(model);
+    }
+
+    AnimationController controller(ModelInstance instance) {
+        return new AnimationController(instance);
+    }
+
     /** One frame as the world pass runs it: the hook, then the controller advances. */
     private void frame(float delta) {
-        player.beginFrame(world);
+        assertThat(ClipSet.of(model).posable()).isEqualTo(posed());
+        player.beginFrame(world, delta);
         if (world.isAlive(entity)) {
-            player.animate(entity, instance, controller);
+            player.animate(entity, instance, posed() ? null : controller, true);
         }
         player.endFrame();
         controller.update(delta);
@@ -186,11 +212,11 @@ class AnimationPlayerTest {
     }
 
     /** A one-second clip moving the node's translation from 0 to {@code to}. */
-    private static Animation clip(String id, Node node, Vector3 to) {
+    private Animation clip(String id, Node node, Vector3 to) {
         Animation a = new Animation();
         a.id = id;
         a.duration = 1f;
-        NodeAnimation na = new NodeAnimation();
+        NodeAnimation na = nodeAnimation();
         na.node = node;
         na.translation = new Array<>();
         na.translation.add(new NodeKeyframe<>(0f, new Vector3()));

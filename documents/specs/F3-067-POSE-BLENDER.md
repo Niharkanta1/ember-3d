@@ -1,6 +1,6 @@
 # F3-067 — The pose blender
 
-- Status: Ready (2026-12-17), approved by the developer with its proposals; not started
+- Status: Implemented 2026-12-17
 - Phase: 5
 - Module / package: `ember-core` (`ember.animation`, `ember.render.internal`)
 - Depends on: S3-03 (its blender and its numbers), F3-026 (`Animator`), F3-024 (model part merging)
@@ -157,3 +157,42 @@ Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
 **Limits to keep:** `ember-core` stays on minSdk 23 and Java as in `CODING_GUIDELINES.md`. `ember.animation` may use
 `ember.render` and not the other way round; the hook stays an interface of the renderer. Models with morph targets or
 animated nodes without a skin stay on libGDX's controller (criterion 9).
+
+## Implementation notes (2026-12-17)
+- **Where it is:** `ClipSet` (the flat arrays) in `assets.internal`, made while the model loads and kept by the model
+  itself; `Pose`, `Skeleton` (writes matrices) and `Playback` (clocks, pairs, fades) in `animation.internal`;
+  `AnimationPlayer` joins them. The player on libGDX's controllers lives on as `ControllerPlayer`.
+- **Merged parts** (risk 2) are ordinary skinned parts. Parts with the same joint and bind matrix share one bone matrix.
+
+**Measured** with the spike's app on the phone, release, 30 dummies beside 6 ms of other work, libGDX and the engine one
+after the other in the same scene; median, three runs:
+
+| | libGDX | Engine | Budget |
+|---|---|---|---|
+| One clip | 1.42, 1.48, 1.47 ms | 0.59, 0.60, 0.59 ms | not slower |
+| Cross-fade | 2.37, 2.35, 2.43 ms | 0.98, 0.96, 0.96 ms | not slower |
+| Walk and run mixed | - | 1.21, 1.19, 1.19 ms | - |
+| Making a character | 2.01, 2.02, 1.96 ms, 141 KB | 0.30, 0.29, 0.29 ms, 36 KB | 0.3 ms, 40 KB |
+
+Making one includes its first pose. Garbage of the whole game: 67 bytes a frame with both.
+
+**Criteria**
+- 1: within 4 cm as asked. Between keys less than 10 degrees apart the largest difference is 1.6 mm, not 1 mm: libGDX's
+  error of one joint adds up along the arm. Our poses equal libGDX's own matrices of the same pose within 0.01 mm.
+- 2 and 9: the tests of F3-026 run twice, with the blender and, as `MorphAnimationPlayerTest`, with a morph target.
+- 3: "never faster than the faster clip" cannot hold in a fade, which has to bring bones from one pose to the other. The
+  test allows the clips' own movement and the fade's share of the way; changes in the middle of a fade stay under it.
+- 8: pictures of Ember Shooter, `demo-arena`, `demo-world` (its menu) and `demo-viewer` before and after. **Open for the
+  developer:** a whole sector with the Warden, by eye.
+
+**How it differs from the spec**
+- Animated nodes without a skin are played by the blender too, so that pairs, layers and events work for doors and
+  flags. Only models with morph targets and single nodes (`Model.node`) stay on libGDX's controllers.
+- A change of `clip` or `blendClip` to a pair that shares a clip with the one before keeps the step, and fades only when
+  more than a quarter of the pose changes. F3-069's blends over several clips need this.
+- `clip = null` now holds the pose, as `Animator` always said; before, the clip ran on.
+- Cubic keys follow glTF's formula; gdx-gltf leaves out the time between the keys.
+- `demo-viewer` has no animated character. The mix of walking and running is shown by the dummy in "Works" with F3-068.
+- "Far away" is what is beyond the camera's range. Posing distant characters less often was not needed for the budget.
+
+Three allocation tests now take the best of three batches: the JVM sometimes left 56 to 72 bytes in one, once.

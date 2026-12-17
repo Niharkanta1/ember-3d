@@ -59,6 +59,13 @@ final class ModelLoading {
     /** Merges the parts that can be drawn together (F3-024), then trims the glTF description. */
     static SceneAsset merged(SceneAsset asset, String fileName) {
         ModelPartMerger.merge(asset, fileName);
+        if (asset != null && asset.scenes != null) {
+            for (SceneModel scene : asset.scenes) {
+                if (scene.model.animations.size > 0) {
+                    ClipSet.of(scene.model, fileName);   // now, not when the first character appears (F3-067)
+                }
+            }
+        }
         return keepMaterials(asset);
     }
 

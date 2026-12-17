@@ -24,6 +24,7 @@ import com.badlogic.gdx.utils.ObjectMap;
 import com.badlogic.gdx.utils.ObjectSet;
 import com.badlogic.gdx.utils.Pool;
 import dev.ember3d.assets.Assets;
+import dev.ember3d.assets.internal.ClipSet;
 import dev.ember3d.core.Log;
 import dev.ember3d.ecs.Family;
 import dev.ember3d.ecs.Transform;
@@ -84,6 +85,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         final String node;
         /** Skinned: culled with a wider sphere (F3-036), since animation reaches past the bind pose. */
         final boolean skinned;
+        /** Posed by the animation hook from the model's shared clips (F3-067), without a controller. */
+        boolean posed;
 
         Drawn(SceneAsset asset) {
             this(asset, null);
@@ -109,12 +112,28 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         /** A new scene of the asset, or of only its node (an empty one when the asset has no such node). */
         Scene newScene() {
             if (node == null) {
+                if (ClipSet.of(asset.scene.model).posable()) {
+                    posed = true;
+                    return new Scene(new PosedInstance(asset.scene.model), false);
+                }
                 return new Scene(asset.scene);
             }
             com.badlogic.gdx.graphics.g3d.ModelInstance instance = NodeModels.instance(asset.scene.model, node);
             return new Scene(instance == null
                     ? new com.badlogic.gdx.graphics.g3d.ModelInstance(new com.badlogic.gdx.graphics.g3d.Model())
                     : instance);
+        }
+    }
+
+    /** An instance without its own copy of the model's clips, which take most of the time and memory of a copy. */
+    private static final class PosedInstance extends com.badlogic.gdx.graphics.g3d.ModelInstance {
+        PosedInstance(com.badlogic.gdx.graphics.g3d.Model model) {
+            super(model);
+        }
+
+        @Override
+        public void copyAnimation(com.badlogic.gdx.graphics.g3d.model.Animation source, boolean shareKeyframes) {
+            // ClipSet has them
         }
     }
 
@@ -292,7 +311,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         activeGroups.clear();
         instances.beginFrame(assets.generation());
         if (animator != null) {
-            animator.beginFrame(world);
+            animator.beginFrame(world, delta);
         }
         IntArray entities = family.entities();
         for (int i = 0; i < entities.size; i++) {
@@ -305,9 +324,6 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             Drawn drawn = instances.update(entity, model, this);
             if (drawn == null || !parts(entity, drawn, model, stamp) || !model.visible) {
                 continue;
-            }
-            if (animator != null && drawn.scene.animationController != null) {
-                animator.animate(entity, drawn.scene.modelInstance, drawn.scene.animationController);
             }
             Matrix4 m = drawn.scene.modelInstance.transform;
             world.transforms().getInterpolatedWorldMatrix(entity, alpha, m);
@@ -322,6 +338,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             boolean inView = !model.cull || culling.inView(ml.x, ml.y, ml.z, cullRadius);
             boolean casts = shadowLight != null
                     && (!model.cull || culling.castsShadow(ml.x, ml.y, ml.z, cullRadius));
+            if (animator != null && (drawn.posed || drawn.scene.animationController != null)) {
+                animator.animate(entity, drawn.scene.modelInstance, drawn.scene.animationController, inView || casts);
+            }
             if (casts) {
                 shadowCasters.add(drawn.scene);
             }

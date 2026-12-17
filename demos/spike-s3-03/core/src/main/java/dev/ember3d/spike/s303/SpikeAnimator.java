@@ -14,6 +14,9 @@ import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.IntMap;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.animation.Animator;
+import dev.ember3d.animation.internal.AnimationPlayer;
+import dev.ember3d.event.internal.DefaultEventBus;
 import dev.ember3d.render.internal.ModelAnimator;
 import java.util.Arrays;
 import java.util.Locale;
@@ -31,9 +34,9 @@ final class SpikeAnimator implements ModelAnimator {
     private static final String RUN = "Running_A";
     private static final String SHOOT = "1H_Ranged_Shooting";
     private static final String DODGE = "Dodge_Forward";
-    private static final String[] MODES = {"no animation", "today: one clip", "today: cross-fade", "blender: one clip",
-        "blender: walk-run blend + layer + root motion", "the same with each bone matrix once",
-        "the same after 6 ms of busy work"};
+    /** All but the first beside 6 ms of other work, as a game has it. Engine: what F3-067 made of the spike. */
+    private static final String[] MODES = {"no animation", "libGDX: one clip", "engine: one clip",
+        "libGDX: cross-fade", "engine: cross-fade", "engine: walk-run blend", "spike: blend + layer + root motion"};
     private static final int WARM_UP = 90;
     private static final int FRAMES = 240;
 
@@ -63,7 +66,11 @@ final class SpikeAnimator implements ModelAnimator {
         Rig.Skin skin;
         Animation upperOnly;
         int mode = -1;
+        AnimationController controller;
+        final Animator animator = new Animator();
     }
+
+    private final AnimationPlayer engine = new AnimationPlayer(new DefaultEventBus(false));
 
     private final Consumer<String> report;
     private final IntMap<Actor> actors = new IntMap<>();
@@ -97,7 +104,7 @@ final class SpikeAnimator implements ModelAnimator {
     }
 
     @Override
-    public void beginFrame(World world) {
+    public void beginFrame(World world, float gameDelta) {
         this.world = world;
         long now = System.nanoTime();
         delta = frameStart == 0L ? 0f : Math.min(0.1f, (now - frameStart) / 1e9f);
@@ -108,7 +115,8 @@ final class SpikeAnimator implements ModelAnimator {
         nanos = 0L;
         matrixNanos = 0L;
         drawn = 0;
-        if (tested && !showing && mode == 6) {
+        engine.beginFrame(world, delta);
+        if (tested && !showing && mode > 0) {
             while (System.nanoTime() - now < 6_000_000L) {
                 spin++;
             }
@@ -116,9 +124,10 @@ final class SpikeAnimator implements ModelAnimator {
     }
 
     @Override
-    public void animate(int entity, ModelInstance instance, AnimationController controller) {
+    public void animate(int entity, ModelInstance instance, AnimationController none, boolean seen) {
         if (!tested) {
-            test(instance, controller);
+            ModelInstance own = new ModelInstance(instance.model);
+            test(own, new AnimationController(own));
             tested = true;
             frame = 0;
             return;
@@ -132,6 +141,9 @@ final class SpikeAnimator implements ModelAnimator {
             actor.phase = actor.index * 0.137f % 1f;
             actor.shoot = new Rig.Player(rig, SHOOT, 0.2f);
             actor.dodge = new Rig.Player(rig, DODGE);
+            actor.skin = new Rig.Skin(rig, instance);
+            actor.controller = new AnimationController(new ModelInstance(instance.model));
+            world.add(entity, actor.animator);
             actors.put(entity, actor);
         }
         drawn++;
@@ -139,7 +151,7 @@ final class SpikeAnimator implements ModelAnimator {
         if (showing) {
             show(entity, actor);
         } else {
-            crowd(actor, controller);
+            crowd(entity, actor);
         }
         nanos += System.nanoTime() - t0;
     }
@@ -176,59 +188,40 @@ final class SpikeAnimator implements ModelAnimator {
 
     // ---- the ways to animate --------------------------------------------------------------------------------------
 
-    private void crowd(Actor actor, AnimationController controller) {
+    private void crowd(int entity, Actor actor) {
+        Animator e = actor.animator;
         if (actor.mode != mode) {
             actor.mode = mode;
-            for (Node n : actor.nodes) {
-                n.isAnimated = false;
+            actor.controller.allowSameAnimation = true;
+            if (mode == 1 || mode == 3) {
+                actor.controller.setAnimation(WALK, -1, 1f, null);
+                actor.controller.update(actor.phase);
             }
-            actor.instance.calculateTransforms();
-            controller.allowSameAnimation = true;
-            controller.paused = false;
-            if (mode == 1 || mode == 2) {
-                controller.setAnimation(WALK, -1, 1f, null);
-                controller.update(actor.phase);
+            if (mode == 3) {
+                actor.controller.animate(RUN, -1, 1f, null, 1e6f);   // a fade that lasts the whole measurement
             }
+            e.fade = 1e6f;
+            e.clip = mode == 4 ? RUN : WALK;
+            e.blendClip = mode == 5 ? RUN : null;
+            e.blend = 0.3f + 0.02f * actor.index;
             if (mode == 2) {
-                controller.animate(RUN, -1, 1f, null, 1e6f);   // a fade that lasts the whole measurement
+                e.fade = 0f;
             }
         }
         switch (mode) {
-            case 1, 2 -> {
-                controller.paused = false;
-                controller.update(delta);
-            }
-            case 3 -> {
-                Rig.Clip clip = rig.clips.get(RUN);
-                actor.phase = (actor.phase + delta / clip.duration) % 1f;
-                rig.sample(clip, actor.phase * clip.duration, a);
-                apply(actor);
-            }
-            case 4, 5, 6 -> {
+            case 1, 3 -> actor.controller.update(delta);
+            case 2, 4, 5 -> engine.animate(entity, actor.instance, null, true);
+            case 6 -> {
                 blendWalkRun(actor, 0.3f + 0.02f * actor.index);
                 actor.shoot.advance(delta);
                 actor.dodge.advance(delta);   // the cost of its root motion; it is not shown here
                 rig.sample(actor.shoot.clip, actor.shoot.time, c);
                 Rig.blend(a, c, 1f, upper);
                 actor.dodge.inPlace(a);
-                apply(actor);
+                actor.skin.apply(a);
             }
             default -> { }
         }
-        controller.paused = true;   // the world pass advances controllers again after this
-    }
-
-    private void apply(Actor actor) {
-        long t0 = System.nanoTime();
-        if (mode >= 5) {
-            if (actor.skin == null) {
-                actor.skin = new Rig.Skin(rig, actor.instance);
-            }
-            actor.skin.apply(a);
-        } else {
-            Rig.apply(a, actor.nodes, actor.instance);
-        }
-        matrixNanos += System.nanoTime() - t0;
     }
 
     /** Into pose a: both clips at the same part of their stride, which takes a time between theirs. */
@@ -256,16 +249,6 @@ final class SpikeAnimator implements ModelAnimator {
                     Rig.blend(a, c, 1f, upper);
                 }
                 Rig.apply(a, actor.nodes, actor.instance);
-            }
-            case 4 -> {
-                if (actor.gdx == null) {
-                    actor.gdx = new GdxBlend(actor.instance);
-                    actor.upperOnly = upperOnly(actor.instance, actor.nodes);
-                }
-                Animation run = actor.instance.getAnimation(RUN);
-                actor.phase = (actor.phase + delta / run.duration) % 1f;
-                actor.shoot.advance(delta);
-                actor.gdx.two(run, actor.phase * run.duration, actor.upperOnly, actor.shoot.time);
             }
             case 5 -> {
                 actor.dodge.advance(delta);
@@ -295,6 +278,7 @@ final class SpikeAnimator implements ModelAnimator {
         Array<Node> nodes = Rig.nodesOf(instance.nodes);
         report.accept(f("Model: %d nodes, %d clips; flat arrays made in %.1f ms", nodes.size, rig.clips.size(), bake));
         report.accept(instances(model));
+        report.accept(engineCharacters(model));
         controller.allowSameAnimation = true;
         report.accept(samePose(instance, controller, nodes));
         report.accept(blending(instance, nodes));
@@ -453,6 +437,35 @@ final class SpikeAnimator implements ModelAnimator {
         return f("2 Blend: stride of the walk %.2f m, of the run %.2f, of half and half %.2f in time and %.2f out of "
                         + "time %s. Speeds without sliding feet: walk %.2f m/s, run %.2f", walk, run, half, bad,
                 right ? "RIGHT" : "WRONG", speed(instance, nodes, WALK), speed(instance, nodes, RUN));
+    }
+
+    /** What a character costs to make today: an instance without clips, and the engine's first frame with it. */
+    private static String engineCharacters(Model model) {
+        Array<Animation> clips = new Array<>(model.animations);
+        dev.ember3d.assets.internal.ClipSet.of(model);
+        model.animations.clear();
+        World lab = new World(false);
+        AnimationPlayer player = new AnimationPlayer(new DefaultEventBus(false));
+        double ms = 0;
+        long bytes = 0;
+        for (int round = 0; round < 2; round++) {
+            int[] entities = new int[CROWD];
+            for (int i = 0; i < CROWD; i++) {
+                entities[i] = lab.create();
+                lab.add(entities[i], new Animator(WALK));
+            }
+            player.beginFrame(lab, 0.01f);
+            long b0 = SpikeDemo.allocatedBytes.getAsLong();
+            long t0 = System.nanoTime();
+            for (int i = 0; i < CROWD; i++) {
+                player.animate(entities[i], new ModelInstance(model), null, true);
+            }
+            ms = (System.nanoTime() - t0) / 1e6 / CROWD;
+            bytes = (SpikeDemo.allocatedBytes.getAsLong() - b0) / CROWD;
+            player.endFrame();
+        }
+        model.animations.addAll(clips);
+        return f("Making a character with the engine: %.2f ms and %d KB, its first pose included", ms, bytes / 1024);
     }
 
     private Animation upperOnly(ModelInstance instance, Array<Node> nodes) {
