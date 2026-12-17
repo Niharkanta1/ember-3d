@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.spikes" },
+  "RigidBody": { "shape": "BOX", "halfExtents": [0.9, 0.2, 0.9], "offset": [0, 0.25, 0], "trigger": true },
+  "Hazard": {}
+ }
+}

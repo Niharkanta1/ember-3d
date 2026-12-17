@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.6, 0.6, 0.6] },
+  "Model": { "asset": "model.coin" },
+  "RigidBody": { "type": "KINEMATIC", "shape": "SPHERE", "radius": 0.9, "trigger": true },
+  "PathMover": { "spin": [0, 150, 0] },
+  "Coin": {}
+ }
+}

@@ -35,7 +35,8 @@
   the reason in the report.
 
 ## Current state (2026-12-17)
-- 1680 JVM tests, 1675 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-796): `ember-core` 955
+- 1697 JVM tests, 1692 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-800): `demo-platformer25d` 11
+  (`LevelTest`, `RunTest`: a scripted hero plays the whole level), `ember-core` 955
   (`GroundFogTest`), `kits/kit-physics` 83 (`GroundShadowTest`). `LifecycleTest.levelsHullsAndDrawingsDoNotGrowTheProcess`
   failed once in a full parallel build (11 MB of the process against 5) and passed in four runs after it: it measures
   the whole process, so a busy computer can upset it.

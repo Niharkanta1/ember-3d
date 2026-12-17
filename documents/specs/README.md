@@ -70,7 +70,7 @@
 | F3-067 | The pose blender (`F3-067-POSE-BLENDER.md`) | 5 | `ember-core` (`ember.animation`) | Implemented 2026-12-17 |
 | F3-068 | Animation layers, root motion and events (`F3-068-LAYERS-ROOT-MOTION-EVENTS.md`) | 5 | `ember-core` (`ember.animation`), `kit-gameplay` | Implemented 2026-12-17 |
 | F3-069 | The animation state machine (`F3-069-ANIMATION-STATE-MACHINE.md`) | 5 | `ember-core` (`ember.animation`), `kit-gameplay` | Implemented 2026-12-17 |
-| F3-070 | The side-view platformer demo (`F3-070-DEMO-PLATFORMER25D.md`) | 5 | `demos/demo-platformer25d`, `demos/platformer-common` | Ready, approved 2026-12-17 |
+| F3-070 | The side-view platformer demo (`F3-070-DEMO-PLATFORMER25D.md`) | 5 | `demos/demo-platformer25d`, `demos/platformer-common` | Implemented 2026-12-17 (I3-800); one budget missed, the developer's judgement open |
 | F3-071 | The third-person platformer demo (`F3-071-DEMO-PLATFORMER3D.md`) | 5 | `demos/demo-platformer3d` | Ready, approved 2026-12-17 |
 | F3-072 | Sky and environment files (`F3-072-SKY-AND-ENVIRONMENT.md`) | 5 | `ember-core` (`ember.render`, `ember.scene3d`), `ember-devtools` | Implemented 2026-12-17 |
 | F3-073 | Fog and shadows (`F3-073-FOG-AND-SHADOWS.md`) | 5 | `ember-core` (`ember.render`), `kit-gameplay`, `kit-physics` | Implemented 2026-12-17 |

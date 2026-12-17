@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.lamp" },
+  "SpotLight": { "color": "#ffd9a0", "intensity": 12, "range": 12, "outerAngle": 32, "innerAngle": 20 },
+  "LightCone": { "length": 6, "strength": 0.2 }
+ }
+}

@@ -1,5 +1,5 @@
-# Saves a PNG of the first window whose title contains -Title (PrintWindow, so it works behind other windows),
-# then closes that window unless -KeepOpen. Used for desktop screenshots of demos and spikes.
+# Saves a PNG of the first Java window (never another program's) whose title contains -Title, then closes it unless
+# -KeepOpen. PrintWindow works behind other windows. Used for desktop screenshots of demos and spikes.
 param([Parameter(Mandatory)][string]$Title, [Parameter(Mandatory)][string]$Out, [switch]$KeepOpen)
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Drawing
@@ -12,7 +12,7 @@ public class EmberWin {
   public struct RECT { public int L, T, R, B; }
 }
 "@
-$p = Get-Process | Where-Object { $_.MainWindowTitle -like "*$Title*" } | Select-Object -First 1
+$p = Get-Process | Where-Object { $_.ProcessName -like 'java*' -and $_.MainWindowTitle -like "*$Title*" } | Select-Object -First 1
 if (-not $p) { Write-Error "No window titled *$Title*"; exit 1 }
 $r = New-Object EmberWin+RECT
 [EmberWin]::GetWindowRect($p.MainWindowHandle, [ref]$r) | Out-Null

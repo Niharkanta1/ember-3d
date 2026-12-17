@@ -1,0 +1,17 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'What both platformer demos share (F3-070): level rules, hero, screens and all assets.'
+
+// Not the group of the other modules: Gradle would take this 'core' for the 'core' of the demo that uses it.
+group = 'dev.ember3d.demo.platformer'
+base { archivesName = 'platformer-common' }   // a package of a demo holds both jars
+
+dependencies {
+    api project(':ember-core')
+    api project(':ember-physics')
+    api project(':kits:kit-gameplay')
+    implementation project(':kits:kit-physics')
+    testImplementation testFixtures(project(':ember-core'))
+}

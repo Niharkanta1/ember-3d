@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.spring-pad" },
+  "RigidBody": { "shape": "BOX", "halfExtents": [0.55, 0.25, 1.5], "offset": [0, 0.3, 0], "trigger": true },
+  "SpringPad": {}
+ }
+}

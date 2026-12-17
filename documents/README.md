@@ -156,7 +156,9 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   engine's own pose blender, F3-067), I3-780 (layers, root motion and events, F3-068) and I3-790 (the animation state
   machine, F3-069) done 2026-12-17. I3-792 (sky and environment files, F3-072), I3-794 (fog and
   shadows, F3-073) and I3-796 (weather and ambient effects, F3-074) implemented 2026-12-17; on the phone soft shadows
-  and 600 particles at once are over their budgets, see the specs. The
+  and 600 particles at once are over their budgets, see the specs. I3-800 (the side-view platformer
+  `demo-platformer25d`, F3-070) implemented 2026-12-17: playable from start to flag, waits for the developer's
+  judgement. The
   specs F3-065 to F3-074 are
   approved (2026-12-17) and will be implemented by another coding agent, starting with I3-750; what it needs to know is
   under "Handing over" in `IMPLEMENTATION_PLAN.md`.

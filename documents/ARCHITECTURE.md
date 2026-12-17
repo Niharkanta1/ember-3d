@@ -98,7 +98,8 @@ Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-0
 8. Optional engine modules (`ember-physics`, `ember-nav`) depend only on `ember-core`. Kit code that needs them goes in
    a bridge module (`kit-physics`, `kit-nav`), as Ember2D's `kit-platformer-box2d`. The kit has an
    interface for it (`CharacterBackend`), which the bridge fulfils and a test can replace.
-9. Games and demos may depend on any engine module and kit. Nothing depends on a game or a demo.
+9. Games and demos may depend on any engine module and kit. Nothing depends on a game or a demo, with one exception:
+   the cores of demos may use `demos/platformer-common/core`, what both platformer demos share (F3-070).
 10. Android-safe Java only in `ember-core`, the kits and game and demo cores; file access only in `ember.assets` and
     `ember.save`; reflection only in `ember.data`.
 11. `internal` packages are not public API; public types carry `@PublicApi`.

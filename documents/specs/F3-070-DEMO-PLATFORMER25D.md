@@ -1,6 +1,7 @@
 # F3-070 — demo-platformer25d
 
-- Status: Ready (2026-12-17), approved by the developer with its proposals; not started. Waits for the tasks before it
+- Status: Implemented 2026-12-17 (I3-800). Open: the developer's run and judgement (criteria 1 with a gamepad, 3 and
+  10); the processor budget is missed (below)
 - Phase: 5
 - Module / package: `demos/demo-platformer25d` (`core`, `desktop`, `android`), package `dev.ember3d.demo.platformer25d`;
   `demos/platformer-common/core` (below)
@@ -136,3 +137,54 @@ downloaded.
 `CapsuleBody.pushMass` (80 kg).
 
 **The steps of risk 4 are three commits,** each reported, so that the developer can play in between.
+
+## Implementation notes (2026-12-17)
+**How it is built**
+- `demos/platformer-common/core`, package `dev.ember3d.demo.platformer`, one package per responsibility: `component`
+  (what a map says: `Checkpoint`, `Hazard`, `Coin`, `Goal`, `SpringPad`, `LiftCall`, `EnvironmentZone`), `rules`
+  (`LevelRun` with `LevelRunListener`, and `PropReset`; no pictures, sound or input), `hero` (`HeroEffects`), `ui`
+  (`MenuPanel`, `SettingsMenu`, `GameSettings`, `LevelHud`) and `scene` (`PlatformerGame`, which describes a demo,
+  `TitleScene`, `LevelScene`). `demo-platformer25d` adds `Platformer25dDemo` and `SideViewScene`, the camera.
+- The module has a Gradle group of its own. With the common one Gradle took the shared `core` for the demo's `core`.
+- Scripts in `demos/platformer-common`: `make_models.py`, `make_sounds.py`, `add_ledge_clips.py` and
+  `make_side_level.py` (`terrain`, and `map` for the map's first version), on `gltf_writer.py`. All colours that do not
+  glow are pixels of one small palette, and scenery is joined to pieces of 24 m: 16 to 34 draws instead of 18 to 63.
+- `material.matte` is the cartoon shader without rim light, which whitened flat ground seen at a low angle.
+- The ground reaches only 1 m in front of the hero. With 2.5 m, walls hid the hero beside them.
+- `LevelScene` was meant to move into the shared module with I3-810; it is there from the start.
+
+**The level** is 250 m long with six checkpoints, 43 coins (4 hidden). The scripted
+hero of `RunTest` needs 88 s without looking for anything.
+
+**Checked**
+- `LevelTest` (2): strict loading, checkpoints in order, four environments, a hidden coin in each part; every jump of
+  the main way with 0.4 m to spare.
+- `RunTest` (3): the whole way from the start to the flag without a fall (crate, boards, lift on call, ferry, wheel,
+  doors, bridge, wall jumps, spring, ledges); hearts, checkpoint and the crate's return after a fall; a pit. This is
+  more than the first part the spec asked for, and it holds what `ResetTest` was to hold.
+- Desktop, by pictures: all parts, hanging and climbing, title, settings, pause and end. Keys in the real window.
+- Phone: touch, pause button, back from the background. Not played through by hand.
+- The API 29 emulator starts and plays it, with `-gpu swiftshader_indirect -feature GLESDynamicVersion`. With
+  `-gpu host` the emulator itself ended.
+
+**Phone** (release, 2408 x 1080 at 75 %, about 1800 x 810 pixels; 14 places of 6 s each, three rounds):
+
+| | Measured | Budget |
+|---|---|---|
+| Frames | 60 a second at every place; 8 of 18 945 took the display over 20 ms (0.04 %) | 60; 1 % |
+| Processor | 11.1, 11.2 and 11.1 ms a frame | 8 ms, **missed** |
+| Title to playing | 0.5 to 0.6 s | 4 s |
+| APK | 18.7 MB | 45 MB |
+
+  Of the 11 ms, drawing takes 7, the fixed step 2 and the rest 2. It is nearly the same at all places, and 9.3 ms
+  remain with everything but the hero switched off: the phone lowers its clock (1.5 to 1.8 GHz while playing) until the
+  work fills the frame, so the number says little about what is left. At 100 % resolution the phone falls to 40 FPS.
+
+**Deviations**
+- One commit instead of three: the parts were made by one script and came together.
+- Hidden coins and the main way need each feature once, except the swinging doors, which are only passed.
+- The ledge clips are made by a Python script from the skeleton, not in Blender.
+- F5 plays the level from its start; `EditorOptions` has no way to pass the camera's place. The editor was not tried
+  with this level.
+- `tools/dev-scripts/capture-window.ps1` now looks at Java windows only. By title alone it took, and closed, another
+  program's window.

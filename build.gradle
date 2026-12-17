@@ -58,7 +58,8 @@ def allowedModuleDependencies = [
         (':kits:kit-physics')       : [':ember-core', ':ember-physics', ':kits:kit-gameplay'],   // rule 8, a bridge
         (':tools:[^:]+')            : [],   // build tools depend on no engine module (F3-007)
         // Demos (rule 9): the core uses the engine and kits; each launcher its own core and its platform (F3-009).
-        (':demos:([^:]+):core')     : [':ember-core', ':ember-physics', ':kits:[^:]+'],
+        (':demos:([^:]+):core')     : [':ember-core', ':ember-physics', ':kits:[^:]+',
+                                       ':demos:platformer-common:core'],   // rule 9's one exception (F3-070)
         (':demos:([^:]+):desktop')  : [':demos:$1:core', ':ember-desktop', ':ember-devtools'],
         (':demos:([^:]+):android')  : [':demos:$1:core', ':ember-android'],
         // Games (rule 9, ADR3-007): the same rules as demos; `newGame` writes them (F3-007).

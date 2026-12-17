@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [1.1, 1.1, 1.1] },
+  "Model": { "asset": "model.crate" },
+  "RigidBody": { "type": "DYNAMIC", "shape": "BOX", "mass": 45, "friction": 0.35, "lockRotation": true }
+ }
+}

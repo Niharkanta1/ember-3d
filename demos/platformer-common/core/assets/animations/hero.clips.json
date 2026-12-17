@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "model": "model.hero",
+ "clips": {
+  "Walking_A": { "events": [ { "at": 0.02, "name": "step" }, { "at": 0.55, "name": "step" } ] },
+  "Running_A": { "events": [ { "at": 0.15, "name": "step" }, { "at": 0.55, "name": "step" } ] }
+ }
+}
