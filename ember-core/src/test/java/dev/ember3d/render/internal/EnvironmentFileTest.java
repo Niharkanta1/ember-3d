@@ -105,7 +105,7 @@ class EnvironmentFileTest {
                 + "'ambient': { 'sky': 'blue', 'intensity': -1 }, 'grade': 5 }")).isNull();
         assertThat(problems).containsExactly(
                 "sun: unknown key \"colour\" (known: yaw, pitch, color, intensity)",
-                "unknown key \"clouds\" (known: version, sky, sun, ambient, fog, grade)",
+                "unknown key \"clouds\" (known: version, sky, sun, ambient, fog, grade, shadows)",
                 "grade: must be an object ({ ... })",
                 "version 2 is not supported (current is 1)",
                 "sun: \"yaw\" is required",
@@ -123,5 +123,22 @@ class EnvironmentFileTest {
         refused("'fog': { 'color': 'sky', 'start': 1, 'end': 9 }",
                 "fog: \"color\" is \"sky\", but the file has no \"sky\"");
         refused("'fog': { 'start': 1, 'end': 9 }", "fog: \"color\" is required");
+    }
+
+    @Test
+    void lowFogAndShadowsAreRead() {
+        EnvironmentFile f = read("{ 'version': 1, 'fog': { 'color': '#ffffff', 'start': 1, 'end': 9, "
+                + "'low': { 'top': 1.5, 'bottom': -2, 'amount': 0.8 } }, "
+                + "'shadows': { 'softness': 2, 'distance': 35, 'strength': 0.9 } }");
+        assertThat(problems).isEmpty();
+        assertThat(f.fog.low()).isEqualTo(new EnvironmentFile.Low(1.5f, -2f, 0.8f, null));
+        assertThat(f.shadows).isEqualTo(new EnvironmentFile.Shadows(2, 35f, 0.9f));
+
+        refused("'fog': { 'color': '#ffffff', 'start': 1, 'end': 9, 'low': { 'top': 1, 'bottom': 1, 'amount': 2 } }",
+                "fog.low: \"bottom\" (1) must be below \"top\" (1)",
+                "fog.low: \"amount\" must be from 0 to 1 (was 2)");
+        refused("'shadows': { 'softness': 1.5, 'strength': 3 }",
+                "shadows: \"softness\" must be 0, 1 or 2 (was 1.5)",
+                "shadows: \"strength\" must be from 0 to 1 (was 3)");
     }
 }

@@ -570,6 +570,13 @@ public final class Physics implements Disposable {
         return capsule(entity, "capsuleHeight").height;
     }
 
+    /** The layers that the entity's capsule collides with, as they are in its {@link CapsuleBody} now. */
+    public int capsuleMask(int entity) {
+        scene();
+        capsule(entity, "capsuleMask");
+        return world.get(entity, CapsuleBody.class).mask;
+    }
+
     /** The steepest ground in degrees that the entity's capsule stands on. */
     public float capsuleMaxSlope(int entity) {
         scene();

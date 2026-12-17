@@ -88,7 +88,22 @@ final class EnvironmentPanel {
             colour("Fog", v.fogColor);
             v.fogStart = number("Fog from", v.fogStart, 0.5f, 10_000f);
             v.fogEnd = number("Fog to", v.fogEnd, 0.5f, 10_000f);
+            v.fogSky = number("Fog of the sky's colour", v.fogSky, 0.01f, 1f);
+            v.fogLowAmount = number("Low fog", v.fogLowAmount, 0.01f, 1f);
         }
+        if (v.fogLowAmount > 0f) {
+            f1[0] = v.fogLowTop;
+            if (ImGui.dragFloat("Low fog top", f1, 0.05f)) {
+                v.fogLowTop = f1[0];
+            }
+            f1[0] = v.fogLowBottom;
+            if (ImGui.dragFloat("Low fog bottom", f1, 0.05f)) {
+                v.fogLowBottom = f1[0];
+            }
+            colour("Low fog colour", v.fogLowColor);
+            v.fogLowColor.a = number("Low fog has that colour", v.fogLowColor.a, 0.01f, 1f);
+        }
+        v.shadowStrength = number("Shadow strength", v.shadowStrength, 0.01f, 1f);
         v.exposure = number("Exposure", v.exposure, 0.01f, 10f);
         v.contrast = number("Contrast", v.contrast, 0.01f, 10f);
         v.saturation = number("Saturation", v.saturation, 0.01f, 10f);
@@ -140,6 +155,12 @@ final class EnvironmentPanel {
         b.ambientIntensity = a.ambientIntensity;
         b.fogStart = a.fogStart;
         b.fogEnd = a.fogEnd;
+        b.fogSky = a.fogSky;
+        b.fogLowTop = a.fogLowTop;
+        b.fogLowBottom = a.fogLowBottom;
+        b.fogLowAmount = a.fogLowAmount;
+        b.fogLowColor.set(a.fogLowColor);
+        b.shadowStrength = a.shadowStrength;
         b.exposure = a.exposure;
         b.contrast = a.contrast;
         b.saturation = a.saturation;
@@ -176,9 +197,27 @@ final class EnvironmentPanel {
                 .append(hex(v.ambientGround)).append(", \"intensity\": ").append(number(v.ambientIntensity))
                 .append(" }");
         if (v.fogColor.a > 0f) {
-            boolean ofSky = sky != null && hex(v.fogColor).equals(hex(v.skyHorizon));
+            boolean ofSky = sky != null && v.fogSky >= 0.5f;
             b.append(",\n  \"fog\": { \"color\": ").append(ofSky ? "\"sky\"" : hex(v.fogColor)).append(", \"start\": ")
-                    .append(number(v.fogStart)).append(", \"end\": ").append(number(v.fogEnd)).append(" }");
+                    .append(number(v.fogStart)).append(", \"end\": ").append(number(v.fogEnd));
+            if (v.fogLowAmount > 0f) {
+                b.append(",\n    \"low\": { \"top\": ").append(number(v.fogLowTop)).append(", \"bottom\": ")
+                        .append(number(v.fogLowBottom)).append(", \"amount\": ").append(number(v.fogLowAmount));
+                if (v.fogLowColor.a >= 0.5f) {
+                    b.append(", \"color\": ").append(hex(v.fogLowColor));
+                }
+                b.append(" }");
+            }
+            b.append(" }");
+        }
+        JsonValue shadows = file == null ? null : file.get("shadows");
+        if (shadows != null || v.shadowStrength != 1f) {
+            b.append(",\n  \"shadows\": { \"softness\": ")
+                    .append(shadows == null ? 0 : shadows.getInt("softness", 0));
+            if (shadows != null && shadows.has("distance")) {
+                b.append(", \"distance\": ").append(number(shadows.getFloat("distance")));
+            }
+            b.append(", \"strength\": ").append(number(v.shadowStrength)).append(" }");
         }
         if (v.exposure != 1f || v.contrast != 1f || v.saturation != 1f || !hex(v.tint).equals("\"#ffffff\"")) {
             b.append(",\n  \"grade\": { \"exposure\": ").append(number(v.exposure)).append(", \"contrast\": ")

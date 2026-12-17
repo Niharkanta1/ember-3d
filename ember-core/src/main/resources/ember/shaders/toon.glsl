@@ -31,6 +31,7 @@ vec3 ember_rim(vec3 n, vec3 v, vec3 color, float width, float strength)
 #define EMBER_SPECULAR_TERM(x) (u_highlightStrength * ember_toonStep((x), u_highlightThreshold))
 #endif
 #ifndef EMBER_SHADOW_TERM
+#define EMBER_SHADOW_STEPPED   // the edge is cut at one half: no pattern in it (ember/shadows.glsl)
 #define EMBER_SHADOW_TERM(s) mix(u_shadowBrightness, 1.0, step(0.5, (s)))
 #endif
 

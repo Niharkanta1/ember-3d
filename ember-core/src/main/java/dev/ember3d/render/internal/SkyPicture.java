@@ -15,12 +15,17 @@ final class SkyPicture {
     private static final Log LOG = Log.get("render");
     /** Points looked at in each direction for the averages. */
     private static final int GRID = 64;
+    /** The blurred copy's size. */
+    static final int SMALL_WIDTH = 64;
+    static final int SMALL_HEIGHT = 32;
 
     final String id;
     /** Degrees; the direction of the picture's middle. */
     final float turn;
     /** Average colours above, at the horizon and below, linear: three times r, g, b. Null until it was loaded. */
     float[] average;
+    /** A small blurred copy for fog (F3-073), {@code rrggbbaa}; null until the picture was loaded. */
+    int[] small;
     /** The texture of this frame; null while it is not loaded. */
     Texture texture;
     private Texture measured;
@@ -64,6 +69,7 @@ final class SkyPicture {
                 }
                 Pixmap pixels = data.consumePixmap();
                 try {
+                    small = blurred(pixels);
                     return averages(pixels);
                 } finally {
                     if (data.disposePixmap()) {
@@ -75,6 +81,32 @@ final class SkyPicture {
             LOG.warn("The sky's picture '" + id + "' cannot be read again for its average colours: " + e.getMessage());
         }
         return average != null ? average : new float[] {0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f};
+    }
+
+    /** The picture at {@link #SMALL_WIDTH} x {@link #SMALL_HEIGHT}; each point is the average of 64 around it. */
+    static int[] blurred(Pixmap p) {
+        int[] out = new int[SMALL_WIDTH * SMALL_HEIGHT];
+        for (int i = 0; i < out.length; i++) {
+            double r = 0;
+            double g = 0;
+            double b = 0;
+            for (int s = 0; s < 64; s++) {   // twice as wide and high as the point itself
+                float u = (i % SMALL_WIDTH + (s % 8 - 3) / 4f) / SMALL_WIDTH;
+                float v = (i / SMALL_WIDTH + (s / 8 - 3) / 4f) / SMALL_HEIGHT;
+                int x = Math.floorMod((int) Math.floor(u * p.getWidth()), p.getWidth());
+                int y = Math.max(0, Math.min(p.getHeight() - 1, (int) (v * p.getHeight())));
+                int c = p.getPixel(x, y);
+                r += EnvironmentFile.linear((c >>> 24) / 255f);
+                g += EnvironmentFile.linear((c >>> 16 & 255) / 255f);
+                b += EnvironmentFile.linear((c >>> 8 & 255) / 255f);
+            }
+            out[i] = part(r) << 24 | part(g) << 16 | part(b) << 8 | 255;
+        }
+        return out;
+    }
+
+    private static int part(double sum) {
+        return Math.min(255, Math.round(EnvironmentFile.screen((float) (sum / 64)) * 255f));
     }
 
     /** The averages of the upper and lower quarter, and of the rows within 8 degrees of the middle. */

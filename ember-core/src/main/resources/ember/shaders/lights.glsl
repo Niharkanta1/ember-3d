@@ -300,7 +300,7 @@ vec3 ember_diffuseLight(vec3 n)
 	for(int i=0 ; i<numDirectionalLights ; i++){
 		float d = EMBER_DIFFUSE_TERM(clamp(dot(n, normalize(-u_dirLights[i].direction)), 0.0, 1.0));
 #ifdef shadowMapFlag
-		if(i == 0) d *= getShadow();
+		if(i == 0) d *= EMBER_SHADOW_FADE(getShadow());
 #endif
 		light += u_dirLights[i].color * d;
 	}

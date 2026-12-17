@@ -43,7 +43,17 @@ public final class EnvironmentStage implements Environments {
     static final int EXPOSURE = 34;
     static final int CONTRAST = 35;
     static final int SATURATION = 36;
-    static final int COUNT = 37;
+    static final int FOG_SKY = 37;
+    static final int FOG_LOW_TOP = 38;
+    static final int FOG_LOW_BOTTOM = 39;
+    static final int FOG_LOW_AMOUNT = 40;
+    /** Four: alpha 0 is the fog's colour. */
+    static final int FOG_LOW_COLOR = 41;
+    static final int SHADOW_STRENGTH = 45;
+    /** These two change at the start of a blend: moving the map's edge on each frame would make shadows swim. */
+    static final int SHADOW_DISTANCE = 46;
+    static final int SHADOW_SOFTNESS = 47;
+    static final int COUNT = 48;
 
     /** Pictures a sky can be mixed of: a blend between two, and a third when it is turned around on the way. */
     static final int MAX_PICTURES = 3;
@@ -58,6 +68,8 @@ public final class EnvironmentStage implements Environments {
         boolean sun;
         boolean fog;
         boolean grade;
+        /** Shadows go to light at the edge of their map (F3-073). */
+        boolean shadowFade;
         final SkyPicture[] pictures = new SkyPicture[MAX_PICTURES];
         final float[] weights = new float[MAX_PICTURES];
         int pictureCount;
@@ -68,6 +80,7 @@ public final class EnvironmentStage implements Environments {
             sun = o.sun;
             fog = o.fog;
             grade = o.grade;
+            shadowFade = o.shadowFade;
             clearPictures();
             for (int i = 0; i < o.pictureCount; i++) {
                 add(o.pictures[i], o.weights[i]);
@@ -136,6 +149,7 @@ public final class EnvironmentStage implements Environments {
     private final Vector3 levelDirection = new Vector3();
     private final Color levelColor = new Color();
     private boolean nonsenseReported;
+    private boolean noSkyReported;
 
     /** {@code assets} may give null until the game's assets are there. */
     public EnvironmentStage(Lighting lighting, Color clearColor, Supplier<Assets> assets, BooleanSupplier devMode) {
@@ -302,6 +316,13 @@ public final class EnvironmentStage implements Environments {
         look.set(mixed);
         boolean wrote = readWritten();
         plain = current == null && !blending && !wrote;
+        if (!look.sky && look.v[FOG_SKY] > 0f) {
+            look.v[FOG_SKY] = 0f;
+            if (!noSkyReported) {
+                noSkyReported = true;
+                LOG.warn("Fog is to have the sky's colour (Lighting.fogSky), and there is no sky; it has its own");
+            }
+        }
     }
 
     /** Puts what was drawn, without the game's changes, into {@link #values()} for the next frame. */
@@ -363,6 +384,16 @@ public final class EnvironmentStage implements Environments {
         out.sky = false;
         out.fog = lighting.fog;
         out.grade = false;
+        v[FOG_SKY] = lighting.fogSky ? 1f : 0f;
+        v[FOG_LOW_TOP] = lighting.fogLowTop;
+        v[FOG_LOW_BOTTOM] = lighting.fogLowBottom;
+        v[FOG_LOW_AMOUNT] = lighting.fogLowAmount;
+        linear(v, FOG_LOW_COLOR, lighting.fogLowColor);
+        v[FOG_LOW_COLOR + 3] = lighting.fogLowColor.a;
+        v[SHADOW_STRENGTH] = lighting.shadowStrength;
+        v[SHADOW_DISTANCE] = lighting.shadowDistance;
+        v[SHADOW_SOFTNESS] = lighting.shadowSoftness;
+        out.shadowFade = false;
         out.clearPictures();
         if (file != null) {
             side(file, out);
@@ -408,6 +439,25 @@ public final class EnvironmentStage implements Environments {
             v[FOG_COLOR + 3] = 1f;
             v[FOG_START] = f.fog.start();
             v[FOG_END] = f.fog.end();
+            v[FOG_SKY] = f.fog.color() == null ? 1f : 0f;
+            EnvironmentFile.Low low = f.fog.low();
+            v[FOG_LOW_AMOUNT] = low == null ? 0f : low.amount();
+            if (low != null) {
+                v[FOG_LOW_TOP] = low.top();
+                v[FOG_LOW_BOTTOM] = low.bottom();
+                v[FOG_LOW_COLOR + 3] = low.color() == null ? 0f : 1f;
+                if (low.color() != null) {
+                    System.arraycopy(low.color(), 0, v, FOG_LOW_COLOR, 3);
+                }
+            }
+        }
+        if (f.shadows != null) {
+            out.shadowFade = true;
+            v[SHADOW_SOFTNESS] = f.shadows.softness();
+            v[SHADOW_STRENGTH] = f.shadows.strength();
+            if (f.shadows.distance() > 0f) {
+                v[SHADOW_DISTANCE] = f.shadows.distance();
+            }
         }
         if (f.grade != null) {
             out.grade = true;
@@ -432,11 +482,22 @@ public final class EnvironmentStage implements Environments {
             without.v[FOG_COLOR + 3] = 0f;
             without.v[FOG_START] = with.v[FOG_START];
             without.v[FOG_END] = with.v[FOG_END];
+            without.v[FOG_SKY] = with.v[FOG_SKY];
+        }
+        if (a.v[FOG_LOW_AMOUNT] > 0f != b.v[FOG_LOW_AMOUNT] > 0f) {
+            float[] with = a.v[FOG_LOW_AMOUNT] > 0f ? a.v : b.v;
+            float[] without = with == a.v ? b.v : a.v;
+            without[FOG_LOW_TOP] = with[FOG_LOW_TOP];
+            without[FOG_LOW_BOTTOM] = with[FOG_LOW_BOTTOM];
+            System.arraycopy(with, FOG_LOW_COLOR, without, FOG_LOW_COLOR, 4);
         }
         for (int i = 0; i < COUNT; i++) {
             out.v[i] = a.v[i] + (b.v[i] - a.v[i]) * t;
         }
         turn(a.v, b.v, t, out.v);
+        out.v[SHADOW_DISTANCE] = b.v[SHADOW_DISTANCE];
+        out.v[SHADOW_SOFTNESS] = b.v[SHADOW_SOFTNESS];
+        out.shadowFade = a.shadowFade || b.shadowFade;
         out.sky = a.sky || b.sky;
         out.sun = a.sun || b.sun;
         out.fog = a.fog || b.fog;
@@ -527,6 +588,9 @@ public final class EnvironmentStage implements Environments {
             normalize(look.v);
         }
         look.v[FOG_END] = Math.max(look.v[FOG_END], look.v[FOG_START] + 0.001f);
+        look.v[FOG_LOW_BOTTOM] = Math.min(look.v[FOG_LOW_BOTTOM], look.v[FOG_LOW_TOP] - 0.001f);
+        look.v[FOG_SKY] = Math.max(0f, Math.min(1f, look.v[FOG_SKY]));
+        look.v[SHADOW_STRENGTH] = Math.max(0f, Math.min(1f, look.v[SHADOW_STRENGTH]));
         look.sun |= look.v[SUN_INTENSITY] > 0f;
         return true;
     }
@@ -552,6 +616,13 @@ public final class EnvironmentStage implements Environments {
         values.exposure = v[EXPOSURE];
         values.contrast = v[CONTRAST];
         values.saturation = v[SATURATION];
+        values.fogSky = v[FOG_SKY];
+        values.fogLowTop = v[FOG_LOW_TOP];
+        values.fogLowBottom = v[FOG_LOW_BOTTOM];
+        values.fogLowAmount = v[FOG_LOW_AMOUNT];
+        color(values.fogLowColor, v, FOG_LOW_COLOR);
+        values.fogLowColor.a = v[FOG_LOW_COLOR + 3];
+        values.shadowStrength = v[SHADOW_STRENGTH];
         copy(values, filled);
     }
 
@@ -575,6 +646,13 @@ public final class EnvironmentStage implements Environments {
         v[EXPOSURE] = e.exposure;
         v[CONTRAST] = e.contrast;
         v[SATURATION] = e.saturation;
+        v[FOG_SKY] = e.fogSky;
+        v[FOG_LOW_TOP] = e.fogLowTop;
+        v[FOG_LOW_BOTTOM] = e.fogLowBottom;
+        v[FOG_LOW_AMOUNT] = e.fogLowAmount;
+        color(v, FOG_LOW_COLOR, e.fogLowColor);
+        v[FOG_LOW_COLOR + 3] = e.fogLowColor.a;
+        v[SHADOW_STRENGTH] = e.shadowStrength;
     }
 
     private static void color(float[] v, int at, Color c) {

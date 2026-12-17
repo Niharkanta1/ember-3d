@@ -18,6 +18,11 @@ final class FrameUniforms {
     /** The scene depth copy for {@code sceneDepth} shaders (F3-016): returns null when there is none. */
     java.util.function.Supplier<com.badlogic.gdx.graphics.Texture> sceneDepth = () -> null;
 
+    /** This frame's fog and shadow extras, the sky, and its pictures' blurred copies (F3-073). */
+    ExtrasAttribute extras;
+    EnvironmentStage.Look look;
+    SkyBlurs blurs;
+
     void advance(float delta, int width, int height, float near, float far) {
         this.delta = delta;
         time += delta;

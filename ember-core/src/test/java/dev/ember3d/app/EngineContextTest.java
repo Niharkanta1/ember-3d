@@ -100,7 +100,7 @@ class EngineContextTest {
         EngineContext.Builder builder = new EngineContext.Builder(config);
 
         assertThat(builder.components().names()).containsExactly("Transform", "Model", "MaterialParams", "DirectionalLight",
-                "PointLight", "SpotLight", "Outline", "TopDownCamera", "OrbitCamera", "CameraShake",
+                "PointLight", "SpotLight", "Outline", "GroundShadow", "TopDownCamera", "OrbitCamera", "CameraShake",
                 "FollowCamera", "SideCamera", "CameraZone", "Collider", "Mover", "Animator", "AnimationLayer", "RootMotion",
                 "AnimationStates", "ParticleEmitter", "SoundEmitter", "LevelNode", "SpawnPoint", "Bolt");
         EngineContext context = builder.build();

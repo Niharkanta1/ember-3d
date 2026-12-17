@@ -8,7 +8,7 @@ import dev.ember3d.core.PublicApi;
  * and fog. The renderer reads them every frame, so changing a field takes effect on the next frame. They belong to the
  * renderer, not to a scene: set them in {@code Scene.enter}, and {@link #reset()} restores the defaults.
  *
- * <p>Turning {@link #shadows} or {@link #fog} on or off compiles new shader variants once (milliseconds); other
+ * <p>Turning {@link #shadows}, {@link #fog}, low fog, {@link #fogSky} or soft edges on or off compiles new shader variants once (milliseconds); other
  * changes cost nothing. Invalid values fail in dev runs, naming the field; release builds log once and clamp.
  */
 @PublicApi
@@ -44,6 +44,25 @@ public final class Lighting {
     /** Shape of the fog between start and end: 1 is linear, above 1 keeps near things clear longer. Above 0. */
     public float fogExponent = 1f;
 
+    /** Low fog (F3-073): metres above which there is none. It works without {@link #fog} too. */
+    public float fogLowTop;
+    /** Metres below which it is full; less than {@link #fogLowTop}. */
+    public float fogLowBottom = -1f;
+    /** How much of a thing 10 metres of full low fog hide, 0 (the default: no low fog) to 1. */
+    public float fogLowAmount;
+    /** Low fog's colour; alpha 0 (the default) is the fog's. */
+    public final Color fogLowColor = new Color(0f, 0f, 0f, 0f);
+    /** Fog takes the colour of the sky behind it (F3-073). It needs an environment with a sky. */
+    public boolean fogSky;
+
+    /**
+     * Width of the shadows' edges (F3-073): 0 (the default) is sharp with 4 samples, 1 about two map pixels with 9,
+     * 2 about four with 16. Toon shading keeps its hard edge.
+     */
+    public int shadowSoftness;
+    /** 1 (the default): no light of the sun in a shadow; 0: no shadow. */
+    public float shadowStrength = 1f;
+
     /** Settings with their defaults. */
     public Lighting() {
     }
@@ -62,6 +81,13 @@ public final class Lighting {
         fogStart = 20f;
         fogEnd = 80f;
         fogExponent = 1f;
+        fogLowTop = 0f;
+        fogLowBottom = -1f;
+        fogLowAmount = 0f;
+        fogLowColor.set(0f, 0f, 0f, 0f);
+        fogSky = false;
+        shadowSoftness = 0;
+        shadowStrength = 1f;
         return this;
     }
 
@@ -93,6 +119,18 @@ public final class Lighting {
         if (!(fogExponent > 0f)) {
             return "Lighting.fogExponent must be > 0, got " + fogExponent;
         }
+        if (!(fogLowBottom < fogLowTop)) {
+            return "Lighting.fogLowBottom (" + fogLowBottom + ") must be less than fogLowTop (" + fogLowTop + ")";
+        }
+        if (!(fogLowAmount >= 0f && fogLowAmount <= 1f)) {
+            return "Lighting.fogLowAmount must be from 0 to 1, got " + fogLowAmount;
+        }
+        if (shadowSoftness < 0 || shadowSoftness > 2) {
+            return "Lighting.shadowSoftness must be 0, 1 or 2, got " + shadowSoftness;
+        }
+        if (!(shadowStrength >= 0f && shadowStrength <= 1f)) {
+            return "Lighting.shadowStrength must be from 0 to 1, got " + shadowStrength;
+        }
         return null;
     }
 
@@ -120,5 +158,12 @@ public final class Lighting {
         if (!(fogExponent > 0f)) {
             fogExponent = 1f;
         }
+        if (!(fogLowBottom < fogLowTop)) {
+            fogLowTop = Float.isFinite(fogLowTop) ? fogLowTop : 0f;
+            fogLowBottom = fogLowTop - 1f;
+        }
+        fogLowAmount = fogLowAmount >= 0f ? Math.min(1f, fogLowAmount) : 0f;
+        shadowSoftness = Math.max(0, Math.min(2, shadowSoftness));
+        shadowStrength = shadowStrength >= 0f ? Math.min(1f, shadowStrength) : 0f;
     }
 }

@@ -107,6 +107,15 @@ class ComponentSchemaTest {
                       "color": { "kind": "color", "default": "#1a1420ff" },
                       "width": { "kind": "float", "default": 2 }
                     },
+                    "GroundShadow": {
+                      "radius": { "kind": "float", "default": 0.45 },
+                      "strength": { "kind": "float", "default": 0.55 },
+                      "maxHeight": { "kind": "float", "default": 6 },
+                      "fit": { "kind": "float", "default": 1 },
+                      "point": { "kind": "vector3", "default": [0, 0, 0] },
+                      "normal": { "kind": "vector3", "default": [0, 1, 0] },
+                      "onGround": { "kind": "boolean", "default": false }
+                    },
                     "TopDownCamera": {
                       "focusOffset": { "kind": "vector3", "default": [0, 0, 0] },
                       "distance": { "kind": "float", "default": 14 },

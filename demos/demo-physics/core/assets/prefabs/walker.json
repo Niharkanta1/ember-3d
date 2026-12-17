@@ -13,6 +13,7 @@
   "CharacterControls": { "moveAxis": "move" },
   "Jump": { "height": 1.8, "airJumps": 1 },
   "WallMoves": {},
-  "LedgeGrab": {}
+  "LedgeGrab": {},
+  "GroundShadow": {}
  }
 }

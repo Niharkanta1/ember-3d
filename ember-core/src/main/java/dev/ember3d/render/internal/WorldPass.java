@@ -216,6 +216,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     private final Instanced instanced = new Instanced();
     private DecalPool decalPool = new DecalPool();
     private DecalDraw decals;
+    private final GroundShadowDraw groundShadows;
+    private final SkyBlurs blurs = new SkyBlurs();
     /** Camera-facing quads such as particles (F3-031), one draw helper per source. */
     private final Array<BillboardDraw> billboards = new Array<>(true, 2);
     private final Matrix4 scratch = new Matrix4();
@@ -267,6 +269,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         this.library = Objects.requireNonNull(library, "library");
         this.stage = Objects.requireNonNull(stage, "stage");
         this.sky = new SkyDraw(library::glsl, stage);
+        this.groundShadows = new GroundShadowDraw(library);
+        this.frame.look = stage.look;
+        this.frame.blurs = blurs;
         this.lights = new SceneLights(library.tier(), size -> new DirectionalShadowLight(size, size));
         library.setWarmUp(this::warmUp);
     }
@@ -313,6 +318,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         }
         boolean sceneDepth = false;
         lights.update(world, alpha, lighting, camera, clearColor, library.devMode(), scenes.environment, stage);
+        extras();
         DirectionalShadowLight shadowLight = lights.shadowLightThisFrame();
         if (shadowLight != null) {
             culling.shadow(shadowLight.getCamera(), shadowLight.direction, shadowLight.getCenter(shadowCenter));
@@ -401,6 +407,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         }
         if (sky.prepare()) {
             providers.add(sky);
+        }
+        if (groundShadows.prepare(world, alpha, shadowLight != null, libraryStamp)) {
+            providers.add(groundShadows);
         }
         if (decals == null) {
             decals = new DecalDraw(library, decalPool);
@@ -566,6 +575,14 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             }
         }
         billboards.add(new BillboardDraw(library, source));
+    }
+
+    /** Hands this frame's fog and shadow extras to the shaders (F3-073). */
+    private void extras() {
+        frame.extras = lights.extras;
+        if ((lights.extras.bits & ExtrasAttribute.FOG_PICTURES) != 0) {
+            blurs.prepare(stage.look);
+        }
     }
 
     /** Where decals come from (F3-018); the renderer's, so they outlive the world pass's GL objects. */
@@ -735,6 +752,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         if (viewLighting != null) {   // the lights decide the variants (counts, shadow map)
             lights.update(world, 1f, viewLighting, camera, viewClearColor, library.devMode(), scenes.environment,
                     stage);
+            extras();
             sky.prepare();
             scenes.environment.shadowMap = lights.shadowLightThisFrame();   // as the shadow pass sets it
         }
@@ -1066,6 +1084,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         }
         lights.dispose();
         sky.dispose();
+        groundShadows.dispose();
+        blurs.dispose();
         outlineMeshes.dispose();
         if (outlineBatch != null) {
             outlineBatch.dispose();

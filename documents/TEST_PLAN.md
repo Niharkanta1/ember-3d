@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-17)
+- 1652 JVM tests, 1647 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-794): `ember-core` 927
+  (`GroundFogTest`), `kits/kit-physics` 83 (`GroundShadowTest`). `LifecycleTest.levelsHullsAndDrawingsDoNotGrowTheProcess`
+  failed once in a full parallel build (11 MB of the process against 5) and passed in four runs after it: it measures
+  the whole process, so a busy computer can upset it. Open: the phone budgets of F3-072 and F3-073.
 - 1639 JVM tests, 1634 passed and 5 skipped (`gradlew -q build`, 2026-12-17 after I3-792): `ember-core` 920
   (`EnvironmentFileTest`, `EnvironmentBlendTest`, `LevelEnvironmentTest`), `ember-devtools` 74 (`EnvironmentPanelTest`).
   By script: 16 pictures of six games at fixed frames, before and after. Open: the sky's cost on the phone.

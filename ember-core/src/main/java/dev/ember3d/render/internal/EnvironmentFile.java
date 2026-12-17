@@ -28,8 +28,16 @@ final class EnvironmentFile {
     record Ambient(float[] sky, float[] ground, float intensity) {
     }
 
-    /** The fog; a null colour is the sky's. */
-    record Fog(float[] color, float start, float end) {
+    /** The fog; a null colour is the sky's. {@code low} may be null. */
+    record Fog(float[] color, float start, float end, Low low) {
+    }
+
+    /** Fog that lies below a height (F3-073); a null colour is the fog's. */
+    record Low(float top, float bottom, float amount, float[] color) {
+    }
+
+    /** Shadows (F3-073); a distance of 0 leaves {@code Lighting.shadowDistance}. */
+    record Shadows(int softness, float distance, float strength) {
     }
 
     record Grade(float exposure, float contrast, float saturation, float[] tint) {
@@ -40,13 +48,15 @@ final class EnvironmentFile {
     final Ambient ambient;
     final Fog fog;
     final Grade grade;
+    final Shadows shadows;
 
-    private EnvironmentFile(Sky sky, Sun sun, Ambient ambient, Fog fog, Grade grade) {
+    private EnvironmentFile(Sky sky, Sun sun, Ambient ambient, Fog fog, Grade grade, Shadows shadows) {
         this.sky = sky;
         this.sun = sun;
         this.ambient = ambient;
         this.fog = fog;
         this.grade = grade;
+        this.shadows = shadows;
     }
 
     /** Reads a file; null when it has problems, which are all added to {@code problems}. */
@@ -62,6 +72,7 @@ final class EnvironmentFile {
         Part ambient = null;
         Part fog = null;
         Part grade = null;
+        Part shadows = null;
         for (JsonValue v = root.child; v != null; v = v.next) {
             switch (v.name) {
                 case "version" -> version = v;
@@ -69,10 +80,11 @@ final class EnvironmentFile {
                         "top", "horizon", "ground", "picture", "turn", "sunSize", "sunGlow");
                 case "sun" -> sun = new Part(v, problems, "yaw", "pitch", "color", "intensity");
                 case "ambient" -> ambient = new Part(v, problems, "sky", "ground", "intensity");
-                case "fog" -> fog = new Part(v, problems, "color", "start", "end");
+                case "fog" -> fog = new Part(v, problems, "color", "start", "end", "low");
                 case "grade" -> grade = new Part(v, problems, "exposure", "contrast", "saturation", "tint");
+                case "shadows" -> shadows = new Part(v, problems, "softness", "distance", "strength");
                 default -> problems.add("unknown key \"" + v.name
-                        + "\" (known: version, sky, sun, ambient, fog, grade)");
+                        + "\" (known: version, sky, sun, ambient, fog, grade, shadows)");
             }
         }
         if (version == null || !version.isLong()) {
@@ -87,7 +99,8 @@ final class EnvironmentFile {
                 fog == null ? null : fog(fog, sky != null),
                 grade == null ? null : new Grade(grade.number("exposure", 1f, 0f, 100f),
                         grade.number("contrast", 1f, 0f, 100f), grade.number("saturation", 1f, 0f, 100f),
-                        grade.color("tint", false)));
+                        grade.color("tint", false)),
+                shadows == null ? null : shadows(shadows));
         return problems.size() > before ? null : file;
     }
 
@@ -140,9 +153,35 @@ final class EnvironmentFile {
             if (!sky) {
                 p.problem("\"color\" is \"sky\", but the file has no \"sky\"");
             }
-            return new Fog(null, start, end);
+            return new Fog(null, start, end, low(p));
         }
-        return new Fog(p.color("color", true), start, end);
+        return new Fog(p.color("color", true), start, end, low(p));
+    }
+
+    private static Low low(Part fog) {
+        JsonValue v = fog.value("low");
+        if (v == null) {
+            return null;
+        }
+        Part p = Part.within(v, fog.problems, "fog.low", "top", "bottom", "amount", "color");
+        p.required("top");
+        p.required("bottom");
+        float top = p.number("top", 0f, -1e5f, 1e5f);
+        float bottom = p.number("bottom", -1f, -1e5f, 1e5f);
+        if (p.value("top") != null && p.value("bottom") != null && !(bottom < top)) {
+            p.problem("\"bottom\" (" + Part.text(bottom) + ") must be below \"top\" (" + Part.text(top) + ")");
+        }
+        return new Low(top, bottom, p.number("amount", 0.5f, 0f, 1f),
+                p.value("color") == null ? null : p.color("color", false));
+    }
+
+    private static Shadows shadows(Part p) {
+        float softness = p.number("softness", 0f, 0f, 2f);
+        if (softness != Math.rint(softness)) {
+            p.problem("\"softness\" must be 0, 1 or 2 (was " + softness + ")");
+        }
+        return new Shadows(Math.round(softness), p.number("distance", 0f, 1f, 10_000f),
+                p.number("strength", 1f, 0f, 1f));
     }
 
     /** The way the light of a sun standing at {@code yaw} and {@code pitch} falls; degrees, yaw 0 is +Z. */
@@ -164,11 +203,22 @@ final class EnvironmentFile {
     /** One part of the file, with its name in front of every problem. */
     private static final class Part {
         private final JsonValue json;
+        private final String name;
         private final List<String> problems;
         private final float[] four = new float[4];
 
         Part(JsonValue json, List<String> problems, String... known) {
+            this(json, problems, json.name, known);
+        }
+
+        /** A part within a part, by its whole name. */
+        static Part within(JsonValue json, List<String> problems, String name, String... known) {
+            return new Part(json, problems, name, known);
+        }
+
+        private Part(JsonValue json, List<String> problems, String name, String[] known) {
             this.json = json;
+            this.name = name;
             this.problems = problems;
             if (!json.isObject()) {
                 problem("must be an object ({ ... })");
@@ -182,7 +232,7 @@ final class EnvironmentFile {
         }
 
         void problem(String text) {
-            problems.add(json.name + ": " + text);
+            problems.add(name + ": " + text);
         }
 
         /** By exact name; {@code JsonValue.get} ignores upper and lower case. */

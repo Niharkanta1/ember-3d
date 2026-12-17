@@ -105,6 +105,11 @@ public final class PhysicsCharacters implements CharacterBackend {
     }
 
     @Override
+    public int mask(int entity) {
+        return physics.capsuleMask(entity);
+    }
+
+    @Override
     public boolean fits(int entity, Vector3 feet) {
         return physics.capsuleFits(entity, feet);
     }

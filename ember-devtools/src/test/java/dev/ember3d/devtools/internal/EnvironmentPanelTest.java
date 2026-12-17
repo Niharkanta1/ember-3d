@@ -23,6 +23,11 @@ class EnvironmentPanelTest {
         values.sunIntensity = 3.2f;
         values.fogColor.set(values.skyHorizon);
         values.fogEnd = 90f;
+        values.fogSky = 1f;
+        values.fogLowTop = 1.5f;
+        values.fogLowBottom = -2f;
+        values.fogLowAmount = 0.8f;
+        values.shadowStrength = 0.9f;
         values.contrast = 1.05f;
 
         JsonValue out = json("{ \"sky\": { \"top\": \"#000000\", \"horizon\": \"#000000\" } }");
@@ -31,6 +36,9 @@ class EnvironmentPanelTest {
         assertThat(out.get("sun").getFloat("pitch")).isEqualTo(30f);
         assertThat(out.get("fog").getString("color")).isEqualTo("sky");
         assertThat(out.get("fog").getFloat("end")).isEqualTo(90f);
+        assertThat(out.get("fog").get("low").getFloat("bottom")).isEqualTo(-2f);
+        assertThat(out.get("fog").get("low").has("color")).as("the fog's").isFalse();
+        assertThat(out.get("shadows").getFloat("strength")).isEqualTo(0.9f);
         assertThat(out.get("grade").getFloat("contrast")).isEqualTo(1.05f);
     }
 
@@ -41,6 +49,7 @@ class EnvironmentPanelTest {
         assertThat(plain.has("sun")).isFalse();
         assertThat(plain.has("fog")).isFalse();
         assertThat(plain.has("grade")).isFalse();
+        assertThat(plain.has("shadows")).isFalse();
         assertThat(plain.has("ambient")).isTrue();
 
         JsonValue sky = json("{ \"sky\": { \"picture\": \"texture.hills\", \"turn\": 90 } }").get("sky");

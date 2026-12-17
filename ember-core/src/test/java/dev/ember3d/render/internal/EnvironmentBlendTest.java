@@ -39,6 +39,10 @@ class EnvironmentBlendTest {
     EnvironmentBlendTest() {
         file("env.day", EnvironmentFileTest.DAY);
         file("env.dusk", DUSK);
+        file("env.mist", """
+                { "version": 1, "sky": { "top": "#202040", "horizon": "#e08040" },
+                  "fog": { "start": 5, "end": 50, "low": { "top": 2, "bottom": -2, "amount": 0.6, "color": "#ffffff" } },
+                  "shadows": { "softness": 1, "distance": 40, "strength": 0.8 } }""");
         file("env.cave", "{ \"version\": 1, \"fog\": { \"color\": \"#000000\", \"start\": 2, \"end\": 12 } }");
     }
 
@@ -78,12 +82,36 @@ class EnvironmentBlendTest {
         float fogB = b[EnvironmentStage.FOG_COLOR + 3];
         for (int i = 0; i < a.length; i++) {
             boolean distance = i == EnvironmentStage.FOG_START || i == EnvironmentStage.FOG_END;
-            boolean color = i >= EnvironmentStage.FOG_COLOR && i < EnvironmentStage.FOG_COLOR + 3;
+            boolean color = i >= EnvironmentStage.FOG_COLOR && i < EnvironmentStage.FOG_COLOR + 3
+                    || i == EnvironmentStage.FOG_SKY;
             float scale = distance ? 0.01f : 1f;
             float now = distance || color ? Math.abs(a[i] * fogA - b[i] * fogB) : Math.abs(a[i] - b[i]);
             most = Math.max(most, now * scale);
         }
         return most;
+    }
+
+    @Test
+    void lowFogAndShadowsBlendAndTheMapsSizeChangesAtTheStart() {
+        stage.show("env.mist", 2f);
+        frame(1f);
+        float[] v = stage.look.v;
+        assertThat(v[EnvironmentStage.FOG_LOW_AMOUNT]).isCloseTo(0.3f, within(1e-4f));
+        assertThat(v[EnvironmentStage.FOG_LOW_TOP]).as("where it will be, from the start").isEqualTo(2f);
+        assertThat(v[EnvironmentStage.SHADOW_STRENGTH]).isCloseTo(0.9f, within(1e-4f));
+        assertThat(v[EnvironmentStage.SHADOW_DISTANCE]).isEqualTo(40f);
+        assertThat(v[EnvironmentStage.SHADOW_SOFTNESS]).isEqualTo(1f);
+        assertThat(stage.look.shadowFade).isTrue();
+        assertThat(v[EnvironmentStage.FOG_SKY]).as("the other side has no fog to have a colour").isEqualTo(1f);
+
+        stage.show(null, 2f);
+        frame(2f);
+        frame(FRAME);
+        assertThat(stage.plain()).isTrue();
+        assertThat(stage.look.v[EnvironmentStage.FOG_LOW_AMOUNT]).isZero();
+        lighting.fogSky = true;
+        lighting.fog = true;
+        assertThat(frame(FRAME)[EnvironmentStage.FOG_SKY]).as("there is no sky").isZero();
     }
 
     @Test
@@ -218,7 +246,7 @@ class EnvironmentBlendTest {
     @Test
     void whatCannotBeShownIsSaid() {
         assertThatThrownBy(() -> stage.show("env.dawn")).isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("'env.dawn' (there are: env.day, env.dusk, env.cave)");
+                .hasMessageContaining("'env.dawn' (there are: env.day, env.dusk, env.mist, env.cave)");
         assertThatThrownBy(() -> stage.show("env.day", -1f)).isInstanceOf(IllegalArgumentException.class);
         file("env.bad", "{ \"version\": 1, \"fog\": { \"color\": \"#000000\", \"start\": 3, \"end\": 1 }, \"a\": 1 }");
         stage.show("env.day");

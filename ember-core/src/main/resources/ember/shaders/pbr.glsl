@@ -1,7 +1,7 @@
 // Ember3D shader chunk "ember/pbr.glsl" (F3-011): glTF metal-rough PBR lighting, fragment stage.
 // Vendored from gdx-gltf 2.3.0 (pbr.fs.glsl), Copyright mgsx-dev, Apache License 2.0; see NOTICE in this folder.
 // Changes: main() became ember_pbrColor(baseColor); the shadow goes through the hook EMBER_SHADOW_TERM;
-// ambient light comes from EMBER_AMBIENT (F3-072).
+// ambient light comes from EMBER_AMBIENT (F3-072); EMBER_SHADOW_FADE (F3-073).
 #include "ember/functions.glsl"
 
 // force unlitFlag when there is no lighting
@@ -159,7 +159,7 @@ vec3 ember_pbrColor(vec4 baseColor)
     // Directional lights calculation
     PBRLightContribs contrib0 = getDirectionalLightContribution(pbrSurface, u_dirLights[0]);
 #ifdef shadowMapFlag
-    float shadows = EMBER_SHADOW_TERM(getShadow());
+    float shadows = EMBER_SHADOW_FADE(EMBER_SHADOW_TERM(getShadow()));
     f_diffuse += contrib0.diffuse * shadows;
     f_specular += contrib0.specular * shadows;
     f_transmission += contrib0.transmission * shadows; // TODO does transmission affected by shadows ?

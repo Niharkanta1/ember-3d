@@ -109,9 +109,12 @@ public final class SceneLights implements Disposable {
     private Family spotFamily;
     private final Matrix4 matrix = new Matrix4();
     private final Vector3 center = new Vector3();
+    /** Low fog, fog in the sky's colour and soft shadows (F3-073); in the environment only while one is on. */
+    final ExtrasAttribute extras = new ExtrasAttribute();
     private final AmbientBelowAttribute ambientBelow = new AmbientBelowAttribute();
     /** What ambient light on faces that look down has more than on those that look up (F3-072); may be negative. */
     final Vector3 below = ambientBelow.value;
+    private final Color lowColor = new Color();
     private final Vector3 right = new Vector3();
     private final Vector3 up = new Vector3();
     private final int[] bestIndex = new int[16];
@@ -158,7 +161,7 @@ public final class SceneLights implements Disposable {
             directional.insert(firstCasts ? 1 : 0, sun);
             firstCasts = true;
         }
-        placeShadow(lighting, camera);
+        placeShadow(lighting, v[EnvironmentStage.SHADOW_DISTANCE], camera);
         while (directional.size > slots.directional) {
             directional.pop();
         }
@@ -181,6 +184,7 @@ public final class SceneLights implements Disposable {
         env.set(directionalAttribute);
         env.set(noPoints);
         env.set(noSpots);
+        extras(stage, env);
         if (stage.look.fog) {
             if (!stage.plain()) {
                 stage.screen(EnvironmentStage.FOG_COLOR, fogColor.color);   // fog is mixed in after gamma
@@ -359,7 +363,7 @@ public final class SceneLights implements Disposable {
     }
 
     /** Puts the shadow light in place of the caster, or turns shadows off for this frame. */
-    private void placeShadow(Lighting lighting, Camera camera) {
+    private void placeShadow(Lighting lighting, float distance, Camera camera) {
         shadowing = false;
         if (!lighting.shadows || shadowsBroken || directional.size == 0 || !firstCasts) {
             return;
@@ -383,7 +387,7 @@ public final class SceneLights implements Disposable {
         shadowLight.direction.set(caster.direction);
         shadowLight.color.set(caster.color);
         shadowLight.intensity = caster instanceof DirectionalLightEx ex ? ex.intensity : 1f;
-        float d = lighting.shadowDistance;
+        float d = distance;
         shadowLight.setViewport(d, d, 0.1f, d + SHADOW_DEPTH_MARGIN);
         center.set(camera.direction).scl(d * 0.5f).add(camera.position);
         snap(center, shadowLight.direction, d / size, right, up);
@@ -391,6 +395,47 @@ public final class SceneLights implements Disposable {
         shadowLight.setCenter(center);
         directional.set(0, shadowLight);
         shadowing = true;
+    }
+
+    /** Works out {@link #extras} for this frame. */
+    private void extras(EnvironmentStage stage, Environment env) {
+        EnvironmentStage.Look look = stage.look;
+        float[] v = look.v;
+        int bits = 0;
+        float sky = v[EnvironmentStage.FOG_SKY];
+        float amount = v[EnvironmentStage.FOG_LOW_AMOUNT];
+        boolean low = amount > 0f;
+        if (low) {
+            bits |= ExtrasAttribute.LOW_FOG;
+            extras.lowBottom = v[EnvironmentStage.FOG_LOW_BOTTOM];
+            extras.lowSlope = 1f / (v[EnvironmentStage.FOG_LOW_TOP] - extras.lowBottom);
+            extras.lowStrength = ExtrasAttribute.strength(amount);
+            float own = Math.max(0f, Math.min(1f, v[EnvironmentStage.FOG_LOW_COLOR + 3]));
+            stage.screen(EnvironmentStage.FOG_COLOR, extras.lowColor);
+            extras.lowColor.lerp(stage.screen(EnvironmentStage.FOG_LOW_COLOR, lowColor), own);
+            extras.lowColor.a = (1f - own) * sky;
+        }
+        if (sky > 0f && (low || look.fog)) {
+            bits |= ExtrasAttribute.FOG_SKY;
+            extras.fogSky = sky;
+            for (int i = 0; i < look.pictureCount; i++) {
+                bits |= look.pictures[i].small == null ? 0 : ExtrasAttribute.FOG_PICTURES;
+            }
+        }
+        if (shadowing) {
+            int softness = Math.round(v[EnvironmentStage.SHADOW_SOFTNESS]);
+            extras.shadowStrength = v[EnvironmentStage.SHADOW_STRENGTH];
+            bits += softness * ExtrasAttribute.SOFTNESS;
+            if (softness > 0 || extras.shadowStrength < 1f || look.shadowFade) {
+                bits |= ExtrasAttribute.SHADOW_FADE;
+            }
+        }
+        extras.bits = bits;
+        if (bits == 0) {
+            env.remove(ExtrasAttribute.TYPE);
+        } else {
+            env.set(extras);
+        }
     }
 
     /**

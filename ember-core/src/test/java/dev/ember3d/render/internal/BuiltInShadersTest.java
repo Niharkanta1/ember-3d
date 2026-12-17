@@ -130,6 +130,20 @@ class BuiltInShadersTest {
     }
 
     @Test
+    void fogAndShadowExtrasAreVariantsAndWithoutThemNothingIsDefined() {
+        assertThat(ExtrasAttribute.defines(0)).isEmpty();
+        assertThat(ExtrasAttribute.defines(ExtrasAttribute.LOW_FOG | ExtrasAttribute.FOG_SKY
+                | ExtrasAttribute.FOG_PICTURES | ExtrasAttribute.SHADOW_FADE | 2 * ExtrasAttribute.SOFTNESS))
+                .isEqualTo("#define emberLowFogFlag\n#define emberFogSkyFlag\n#define EMBER_SKY_PICTURES 2\n"
+                        + "#define emberShadowFadeFlag\n#define EMBER_SHADOW_SOFTNESS 2\n");
+        for (String id : List.of("ember.pbr", "ember.toon", "ember.water")) {
+            String text = library.entry(id).fragment.text;
+            assertThat(text).as(id).contains("#ifdef emberLowFogFlag").contains("vec3 ember_skyGradient(vec3 dir)");
+        }
+        assertThat(library.entry("ember.toon").fragment.text).contains("#define EMBER_SHADOW_STEPPED");
+    }
+
+    @Test
     void sceneDepthShadersGetTheDepthAndEveryMaterialStageGetsTheModelFlash() {
         ShaderEntry water = library.entry("ember.water");
         assertThat(water.file.readsSceneDepth()).isTrue();
@@ -152,7 +166,7 @@ class BuiltInShadersTest {
         String fs = toon.fragment.text;
         assertThat(fs).contains("#define EMBER_DIFFUSE_TERM(NdotL) ember_toonBands((NdotL), u_bands, u_bandSoftness)")
                 .contains("vec3 factor = color * EMBER_DIFFUSE_TERM(NdotL);")
-                .contains("float shadows = EMBER_SHADOW_TERM(getShadow());")
+                .contains("float shadows = EMBER_SHADOW_FADE(EMBER_SHADOW_TERM(getShadow()));")
                 .contains("color += ember_rim(n, v, u_rimColor.rgb, u_rimWidth, u_rimStrength);");
         assertThat(fs.indexOf("float ember_toonBands")).as("defined before the light chunk uses it")
                 .isLessThan(fs.indexOf("vec3 factor = color * EMBER_DIFFUSE_TERM(NdotL);"));

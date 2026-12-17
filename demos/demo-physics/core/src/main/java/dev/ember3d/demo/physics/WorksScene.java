@@ -21,6 +21,7 @@ import dev.ember3d.kit.character.CharacterControllerSystem;
 import dev.ember3d.kit.character.CharacterControls;
 import dev.ember3d.kit.character.CharacterControlsSystem;
 import dev.ember3d.kit.character.Crushed;
+import dev.ember3d.kit.character.GroundShadowSystem;
 import dev.ember3d.kit.character.Jumped;
 import dev.ember3d.kit.character.Landed;
 import dev.ember3d.kit.character.LedgeGrab;
@@ -100,7 +101,9 @@ final class WorksScene extends YardScene {
     void addSystems(EngineContext context) {
         world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
         world().addSystem(new RootMotionSystem(world(), context.assets(), context.events()));   // before the next
-        world().addSystem(new CharacterControllerSystem(world(), context.events(), new PhysicsCharacters(physics)));
+        PhysicsCharacters characters = new PhysicsCharacters(physics);
+        world().addSystem(new CharacterControllerSystem(world(), context.events(), characters));
+        world().addSystem(new GroundShadowSystem(world(), characters));
     }
 
     @Override

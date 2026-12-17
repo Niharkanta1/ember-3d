@@ -37,6 +37,13 @@ final class EmberShader extends PBRShader {
     private int uModelFlash;
     private int uSceneDepth;
     private int uAmbientBelow;
+    /** Fog and shadow extras it was compiled with (F3-073). */
+    private final int extras;
+    private int uFogSky;
+    private int uFogLow;
+    private int uFogLowColor;
+    private int uShadowStrength;
+    private SkyUniforms fogSky;
 
     EmberShader(Renderable renderable, PBRShaderConfig config, String prefix, ShaderEntry key, ShaderEntry source,
             EmberShaderProvider provider) {
@@ -46,6 +53,7 @@ final class EmberShader extends PBRShader {
         this.provider = provider;
         this.params = source.file.params();
         this.instanced = EmberShaderProvider.instanced(renderable);
+        this.extras = EmberShaderProvider.extras(renderable);
     }
 
     @Override
@@ -58,6 +66,11 @@ final class EmberShader extends PBRShader {
         uModelFlash = program.fetchUniformLocation("u_modelFlash", false);
         uSceneDepth = program.fetchUniformLocation("u_sceneDepth", false);
         uAmbientBelow = program.fetchUniformLocation("u_ambientBelow", false);
+        uFogSky = program.fetchUniformLocation("u_emberFogSky", false);
+        uFogLow = program.fetchUniformLocation("u_emberFogLow", false);
+        uFogLowColor = program.fetchUniformLocation("u_emberFogLowColor", false);
+        uShadowStrength = program.fetchUniformLocation("u_emberShadowStrength", false);
+        fogSky = (extras & ExtrasAttribute.FOG_SKY) != 0 ? new SkyUniforms(program) : null;
         paramLocations = new int[params.size()];
         for (int i = 0; i < paramLocations.length; i++) {
             paramLocations[i] = program.fetchUniformLocation("u_" + params.get(i).name(), false);
@@ -68,6 +81,7 @@ final class EmberShader extends PBRShader {
     public boolean canRender(Renderable renderable) {
         EmberMaterialAttribute a = (EmberMaterialAttribute) renderable.material.get(EmberMaterialAttribute.TYPE);
         return a != null && a.entry == key && instanced == EmberShaderProvider.instanced(renderable)
+                && extras == EmberShaderProvider.extras(renderable)
                 && super.canRender(renderable);
     }
 
@@ -86,6 +100,27 @@ final class EmberShader extends PBRShader {
         }
         if (uCameraNearFar >= 0) {
             program.setUniformf(uCameraNearFar, f.near, f.far);
+        }
+        if (extras != 0 && f.extras != null) {
+            setExtras(f.extras, f);
+        }
+    }
+
+    private void setExtras(ExtrasAttribute e, FrameUniforms f) {
+        if (uFogSky >= 0) {
+            program.setUniformf(uFogSky, e.fogSky);
+        }
+        if (uFogLow >= 0) {
+            program.setUniformf(uFogLow, e.lowBottom, e.lowSlope, e.lowStrength);
+        }
+        if (uFogLowColor >= 0) {
+            program.setUniformf(uFogLowColor, e.lowColor.r, e.lowColor.g, e.lowColor.b, e.lowColor.a);
+        }
+        if (uShadowStrength >= 0) {
+            program.setUniformf(uShadowStrength, e.shadowStrength);
+        }
+        if (fogSky != null && f.look != null) {
+            fogSky.setForFog(program, f.look, f.blurs);
         }
     }
 
@@ -113,6 +148,9 @@ final class EmberShader extends PBRShader {
             // bound per draw: the texture binder may hand the unit to another texture between draws
             Texture depth = provider.frame.sceneDepth.get();
             program.setUniformi(uSceneDepth, context.textureBinder.bind(depth != null ? depth : provider.white()));
+        }
+        if ((extras & ExtrasAttribute.FOG_PICTURES) != 0 && provider.frame.look != null) {
+            fogSky.bindForFog(program, provider.frame.look, provider.frame.blurs, context, provider.white());
         }
         super.render(renderable, combinedAttributes);
     }

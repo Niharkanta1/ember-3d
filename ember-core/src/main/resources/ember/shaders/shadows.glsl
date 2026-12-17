@@ -1,6 +1,7 @@
 // Ember3D shader chunk "ember/shadows.glsl" (F3-011).
 // Vendored from gdx-gltf 2.3.0 (net/mgsx/gltf/shaders/pbr/shadows.glsl), Copyright mgsx-dev, Apache License 2.0;
-// see NOTICE in this folder. Changes: the fragment part; the vertex part (ember_shadowVertex) is new.
+// see NOTICE in this folder. Changes: the fragment part; the vertex part (ember_shadowVertex) is new;
+// soft edges and the fade at the map's edge (F3-073).
 #ifdef EMBER_VERTEX
 #ifdef shadowMapFlag
 uniform mat4 u_shadowMapProjViewTrans;
@@ -98,6 +99,57 @@ float getShadow()
 	return getCSMShadow(u_shadowTexture, v_shadowMapUv, u_shadowPCFOffset);
 }
 
+#elif defined(EMBER_SHADOW_SOFTNESS)
+
+// Whether the light reaches the surface at the middle of a texel of the map. The surface goes on flat to there (slope:
+// its depth's change along u and v), so that a wide circle of samples makes no stripes on lit ground.
+float ember_shadowSample(vec2 texel, float size, vec2 slope)
+{
+    const vec4 bitShifts = vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0);
+    vec2 uv = (texel + 0.5) / size;
+    float z = v_shadowMapUv.z + clamp(dot(slope, uv - v_shadowMapUv.xy), -0.01, 0.01);
+    return step(z, dot(texture2D(u_shadowTexture, uv), bitShifts) + u_shadowBias);
+}
+
+vec2 ember_shadowSlope()
+{
+    vec3 dx = dFdx(v_shadowMapUv);
+    vec3 dy = dFdy(v_shadowMapUv);
+    float det = dx.x * dy.y - dx.y * dy.x;
+    return abs(det) < 1e-14 ? vec2(0.0) : vec2(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det;
+}
+
+float getShadow()
+{
+    float size = 0.5 / u_shadowPCFOffset;
+    vec2 slope = ember_shadowSlope();
+    float lit = 0.0;
+#if EMBER_SHADOW_SOFTNESS == 1 || defined(EMBER_SHADOW_STEPPED)
+    // nine samples: the part of a square of 2 x 2 texels that is lit
+    vec2 p = v_shadowMapUv.xy * size - 1.0;
+    vec2 base = floor(p);
+    vec2 part = p - base;
+    for (int y = 0; y < 3; y++) {
+        float wy = y == 0 ? 1.0 - part.y : y == 1 ? 1.0 : part.y;
+        for (int x = 0; x < 3; x++) {
+            float wx = x == 0 ? 1.0 - part.x : x == 1 ? 1.0 : part.x;
+            lit += wx * wy * ember_shadowSample(base + vec2(float(x), float(y)), size, slope);
+        }
+    }
+    return lit * 0.25;
+#else
+    // sixteen samples in a circle of 4 texels, turned by a pattern of 4 x 4 pixels
+    vec2 at = mod(floor(gl_FragCoord.xy), 4.0);
+    float turn = mod(at.x * 5.0 + at.y * 11.0, 16.0) * 0.39269908;
+    for (int i = 0; i < 16; i++) {
+        float angle = float(i) * 2.39996323 + turn;
+        float r = sqrt((float(i) + 0.5) / 16.0) * 2.0;
+        lit += ember_shadowSample(floor(v_shadowMapUv.xy * size + vec2(cos(angle), sin(angle)) * r), size, slope);
+    }
+    return lit / 16.0;
+#endif
+}
+
 #else
 
 float getShadowness(vec2 offset)
@@ -115,6 +167,19 @@ float getShadow()
 			getShadowness(vec2(-u_shadowPCFOffset, -u_shadowPCFOffset))) * 0.25;
 }
 
+#endif
+
+// EMBER_SHADOW_FADE(s): the shadow s (0 dark, 1 lit) with its strength, going to light over the last tenth of the map.
+#ifdef emberShadowFadeFlag
+uniform float u_emberShadowStrength;
+float ember_shadowFade(float s)
+{
+	vec2 d = abs(v_shadowMapUv.xy - 0.5) * 2.0;
+	return mix(1.0, s, (1.0 - smoothstep(0.9, 1.0, max(d.x, d.y))) * u_emberShadowStrength);
+}
+#define EMBER_SHADOW_FADE(s) ember_shadowFade(s)
+#else
+#define EMBER_SHADOW_FADE(s) (s)
 #endif
 
 #endif //shadowMapFlag

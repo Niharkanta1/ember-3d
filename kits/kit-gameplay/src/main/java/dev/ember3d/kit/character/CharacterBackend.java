@@ -39,6 +39,11 @@ public interface CharacterBackend {
     /** Degrees; it can stand on ground up to this steep. */
     float maxSlope(int entity);
 
+    /** The layers it collides with (bit {@code 1 << layer}); what it can stand on, for {@link GroundShadowSystem}. */
+    default int mask(int entity) {
+        return ~0;
+    }
+
     /** Lets it fall through the one-way body it stands on (F3-065); false if it stands on none. */
     default boolean dropThrough(int entity) {
         return false;

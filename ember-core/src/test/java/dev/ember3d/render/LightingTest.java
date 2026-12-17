@@ -35,6 +35,28 @@ class LightingTest {
     }
 
     @Test
+    void lowFogAndSoftShadowsAreCheckedToo() {
+        Lighting l = new Lighting();
+        l.fogLowTop = -3f;
+        assertThat(l.problem()).isEqualTo("Lighting.fogLowBottom (-1.0) must be less than fogLowTop (-3.0)");
+        l.clamp();
+        assertThat(l.fogLowBottom).isEqualTo(-4f);
+        l.fogLowAmount = 1.5f;
+        assertThat(l.problem()).isEqualTo("Lighting.fogLowAmount must be from 0 to 1, got 1.5");
+        l.clamp();
+        l.shadowSoftness = 3;
+        assertThat(l.problem()).isEqualTo("Lighting.shadowSoftness must be 0, 1 or 2, got 3");
+        l.clamp();
+        l.shadowStrength = Float.NaN;
+        assertThat(l.problem()).isEqualTo("Lighting.shadowStrength must be from 0 to 1, got NaN");
+        l.clamp();
+        assertThat(l.problem()).isNull();
+        assertThat(l.reset().fogLowAmount).isZero();
+        assertThat(l.shadowSoftness).isZero();
+        assertThat(l.shadowStrength).isEqualTo(1f);
+    }
+
+    @Test
     void namesTheFirstInvalidSettingAndClampsIt() {
         Lighting l = new Lighting();
         l.fogStart = 20f;

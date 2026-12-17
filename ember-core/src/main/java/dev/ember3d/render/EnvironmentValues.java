@@ -42,6 +42,18 @@ public final class EnvironmentValues {
     public float fogStart;
     /** Metres where fog is complete. */
     public float fogEnd;
+    /** How much of the colour of the sky behind it the fog has instead of its own, 0 to 1 (F3-073). */
+    public float fogSky;
+    /** Low fog (F3-073): metres above which there is none. */
+    public float fogLowTop;
+    /** Metres below which low fog is full. */
+    public float fogLowBottom = -1f;
+    /** How much of a thing 10 metres of full low fog hide; 0 without low fog. */
+    public float fogLowAmount;
+    /** Low fog's colour; alpha 0 is the fog's. */
+    public final Color fogLowColor = new Color(0f, 0f, 0f, 0f);
+    /** 1: no sunlight in a shadow, 0: no shadow (F3-073). */
+    public float shadowStrength = 1f;
     /** Grading: multiplies the picture's brightness; 1 changes nothing. */
     public float exposure = 1f;
     /** Grading: 1 changes nothing, above 1 is stronger. */

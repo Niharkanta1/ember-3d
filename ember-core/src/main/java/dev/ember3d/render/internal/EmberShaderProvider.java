@@ -45,7 +45,15 @@ final class EmberShaderProvider extends PBRShaderProvider {
         if (renderable.environment != null && renderable.environment.has(AmbientBelowAttribute.TYPE)) {
             prefix += "#define ambientBelowFlag\n";   // F3-072
         }
+        prefix += ExtrasAttribute.defines(extras(renderable));
         return instanced(renderable) ? prefix + "#define " + INSTANCED_FLAG + "\n" : prefix;
+    }
+
+    /** The bits of {@link ExtrasAttribute} that the renderable is drawn with. */
+    static int extras(Renderable renderable) {
+        ExtrasAttribute e = renderable.environment == null ? null
+                : (ExtrasAttribute) renderable.environment.get(ExtrasAttribute.TYPE);
+        return e == null ? 0 : e.bits;
     }
 
     /** Whether the renderable is an instanced draw (F3-018). */

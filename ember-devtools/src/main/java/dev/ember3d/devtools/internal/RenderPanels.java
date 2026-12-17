@@ -374,6 +374,14 @@ final class RenderPanels {
                 if (ImGui.dragFloat("Shadow bias", f1, 0.0001f, 0f, 0.1f, "%.4f")) {
                     l.shadowBias = f1[0];
                 }
+                intValue.set(l.shadowSoftness);
+                if (ImGui.sliderInt("Shadow softness", intValue.getData(), 0, 2)) {
+                    l.shadowSoftness = intValue.get();
+                }
+                f1[0] = l.shadowStrength;
+                if (ImGui.dragFloat("Shadow strength", f1, 0.01f, 0f, 1f)) {
+                    l.shadowStrength = f1[0];
+                }
                 ImGui.separator();
                 if (ImGui.checkbox("Fog", l.fog)) {
                     l.fog = !l.fog;
@@ -391,6 +399,22 @@ final class RenderPanels {
                 if (ImGui.dragFloat("Fog exponent", f1, 0.01f, 0.1f, 10f)) {
                     l.fogExponent = f1[0];
                 }
+                if (ImGui.checkbox("Fog in the sky's colour", l.fogSky)) {
+                    l.fogSky = !l.fogSky;
+                }
+                f1[0] = l.fogLowAmount;
+                if (ImGui.dragFloat("Low fog", f1, 0.01f, 0f, 1f)) {
+                    l.fogLowAmount = f1[0];
+                }
+                f1[0] = l.fogLowTop;
+                if (ImGui.dragFloat("Low fog top", f1, 0.05f)) {
+                    l.fogLowTop = f1[0];
+                }
+                f1[0] = l.fogLowBottom;
+                if (ImGui.dragFloat("Low fog bottom", f1, 0.05f)) {
+                    l.fogLowBottom = f1[0];
+                }
+                colour("Low fog colour (alpha 0: the fog's)", l.fogLowColor);
                 String problem = l.problem();
                 if (problem != null) {
                     ImGui.textColored(1f, 0.4f, 0.4f, 1f, problem);

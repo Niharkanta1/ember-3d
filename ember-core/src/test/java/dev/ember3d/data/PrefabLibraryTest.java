@@ -99,7 +99,7 @@ class PrefabLibraryTest {
     void registryListsComponentsAndTheirSettableFields() {
         assertThat(registry.names())
                 .containsExactly("Transform", "Model", "MaterialParams", "DirectionalLight", "PointLight", "SpotLight",
-                        "Outline", "TopDownCamera", "OrbitCamera", "CameraShake",
+                        "Outline", "GroundShadow", "TopDownCamera", "OrbitCamera", "CameraShake",
                         "FollowCamera", "SideCamera", "CameraZone", "Collider", "Mover", "Animator",
                         "AnimationLayer", "RootMotion", "AnimationStates", "ParticleEmitter", "SoundEmitter", "Kitchen", "Walker", "Glider", "Health",
                         "Coin");
@@ -232,7 +232,7 @@ class PrefabLibraryTest {
         assertThat(e.problems()).containsExactly(
                 "prefabs/broken.json: unknown field \"extra\" (expected version, components)",
                 "prefabs/broken.json: unknown component \"Ghost\" (registered: [Transform, Model, MaterialParams, "
-                        + "DirectionalLight, PointLight, SpotLight, Outline, TopDownCamera, OrbitCamera, CameraShake, FollowCamera, SideCamera, "
+                        + "DirectionalLight, PointLight, SpotLight, Outline, GroundShadow, TopDownCamera, OrbitCamera, CameraShake, FollowCamera, SideCamera, "
                         + "CameraZone, Collider, Mover, Animator, AnimationLayer, RootMotion, AnimationStates, ParticleEmitter, SoundEmitter, "
                         + "Kitchen, Walker, Glider, Health, Coin])",
                 "prefabs/broken.json: Kitchen.i: expected a whole number for int, got 1.5",

@@ -1,6 +1,6 @@
 # F3-073 — Fog and shadows
 
-- Status: Ready (2026-12-17), approved by the developer with its proposals; not started. Waits for I3-792
+- Status: Implemented 2026-12-17 (I3-794); the phone budgets (criterion 8) are open
 - Phase: 5
 - Module / package: `ember-core` (`ember.render`), `kit-physics`, `kit-gameplay` (`kit.character`)
 - Depends on: F3-072, F3-013, F3-064 (what is below a character)
@@ -155,3 +155,37 @@ Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
 
 **Tests:** `GroundShadowTest` can use `Ground` and `CharacterMoves` of `kit-physics`. The pictures for criterion 1 are
 taken before the first change, as in F3-072.
+
+## Implementation notes (I3-794, 2026-12-17)
+**What is where**
+- `ember.render`: the new fields of `Lighting` and `EnvironmentValues` (also `fogSky` and `shadowStrength`),
+  `GroundShadow`. In `internal`: `ExtrasAttribute` (which of it is on, as bits of one shader variant, and the values),
+  `SkyBlurs` (the blurred copies, 64 x 32), `GroundShadowDraw` (all round shadows in one draw call).
+- `fog.glsl`, `shadows.glsl` (`EMBER_SHADOW_SOFTNESS`, `EMBER_SHADOW_FADE`).
+- `kit.character`: `GroundShadowSystem`, `CharacterBackend.mask`; `Physics.capsuleMask`.
+- Demos: mist, sky-coloured fog and softness 1 in the yard of `demo-physics`; the dummy in "Works" has a round shadow.
+
+**Decided on the way**
+- **What an amount means:** low fog of `amount` 0.8 hides 80 % of a thing behind 10 metres of full fog.
+- Low fog works without distance fog. Distance fog is put over it, so that far things end in the sky's colour.
+- **Softness 1** weighs its nine samples by how much of a square of 2 x 2 map pixels they cover, which gives a smooth
+  edge without a pattern. Wider samples compare with the surface's plane, not with one depth, so lit ground has no
+  stripes. Toon uses the same at softness 2 and cuts it at one half: hard, without the jagged steps of softness 0.
+- **The fade at the map's edge** and `strength` come with softness above 0, a strength below 1 or a `shadows` part in
+  the file. A game that sets none of them keeps the old source and its pictures.
+- `softness` and `distance` change at the start of a blend; only the strength is blended.
+- `GroundShadow` gets its place through `place(point, normal)`, which keeps the step before for drawing.
+- On flat ground a standing character needs no ray; on a slope it does, because the lowest point of a capsule is not
+  on the slope. Edges are looked for in every fourth step.
+
+**Checked**
+1. By script: the 16 pictures of six games are the same but for the time readout. 2. `GroundFogTest`.
+3. By script: the whole picture at the fog's end differs from the sky alone by at most 2 of 255. 4 and 5. By pictures in
+`ember.pbr` and toon, also with a map of 14 metres, whose edge was in view. 6. `GroundShadowTest` and pictures of a jump.
+7. `EnvironmentBlendTest`. 8. `gradlew build` passes and the desktop was looked at; **open:** all phone budgets and
+whether the yard holds 60 FPS with softness 1 there, as the phone was not connected.
+
+**Deviations**
+- Risk 2 proposed to cut the round shadow by the depth picture where a GPU can read it. It is made smaller near an edge
+  everywhere instead: reading the depth costs a copy of the whole picture each frame for one small spot.
+- The example in the spec shows the viewer's dusk; it has had fog in the sky's colour since the file says so.
