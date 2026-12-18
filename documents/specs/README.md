@@ -78,7 +78,7 @@
 | F3-075 | Prototype: aiming and jumping from above (`F3-075-PROTO-HEIGHTS.md`) | 5b | `demos/proto-heights` | Implemented (I3-820, 2026-12-18); fixed after the developer played it |
 | F3-076 | Height-field and cylinder shapes (`F3-076-HEIGHT-FIELD-AND-CYLINDER.md`) | 5b | `ember-physics` | Implemented 2026-12-18, the first make on the phone about 3 ms (accepted) |
 | F3-077 | Render fixes: grey textures, blend while playing (`F3-077-RENDER-FIXES.md`) | 5b | `ember-core` (`ember.assets`, `ember.render`) | Implemented 2026-12-18 |
-| F3-078 | Generated ground (`F3-078-GENERATED-GROUND.md`) | 5b | `kit-gameplay` (`kit.procgen`), `ember-core`, `kit-physics` | Ready, approved 2026-12-18 |
+| F3-078 | Generated ground (`F3-078-GENERATED-GROUND.md`) | 5b | `kit-gameplay` (`kit.procgen`), `ember-core`, `kit-physics` | Implemented 2026-12-18 |
 | F3-079 | Scattering and the checks (`F3-079-SCATTERING-AND-CHECKS.md`) | 5b | `kit-gameplay` (`kit.procgen`) | Ready, approved 2026-12-18 |
 | F3-080 | Ground cover: grass and trees (`F3-080-GRASS-AND-TREES.md`) | 5b | `ember-core` (`ember.render`), `kit.procgen` | Ready, approved 2026-12-18 |
 | F3-081 | See-through window (`F3-081-SEE-THROUGH-WINDOW.md`) | 5b | `ember-core` (`ember.render`) | Ready, approved 2026-12-18 |

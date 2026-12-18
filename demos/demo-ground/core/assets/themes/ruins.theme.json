@@ -1,0 +1,4 @@
+{ "roughness": 0.5, "terraceHeight": 3.0, "waterLevel": 0.0,
+  "colours": { "low": "#7d8a63", "high": "#a7a98a", "slope": "#76705e", "cliff": "#615b52",
+               "path": "#a39a86", "shore": "#8f8c74" },
+  "props": "scatter.ruins", "grass": "cover.ruins-grass", "trees": "cover.ruins-trees" }

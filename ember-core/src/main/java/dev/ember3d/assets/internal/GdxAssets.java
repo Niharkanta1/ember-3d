@@ -24,12 +24,14 @@ import dev.ember3d.assets.AssetReloadFailed;
 import dev.ember3d.assets.AssetReloaded;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.assets.AsyncLoad;
+import dev.ember3d.assets.MeshData;
 import dev.ember3d.core.Log;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import net.mgsx.gltf.scene3d.scene.SceneAsset;
 
 /**
  * The engine's {@link Assets} over libGDX {@link AssetManager} (F-008). The engine calls {@link #update()} at the
@@ -88,6 +90,7 @@ public final class GdxAssets implements Assets, Disposable {
     private final ObjectMap<String, Object> fallbacks = new ObjectMap<>();
     private final ObjectMap<String, TextureRegion> regions = new ObjectMap<>();
     private final ObjectSet<String> warnedRegions = new ObjectSet<>();
+    private final ObjectMap<String, MadeModel> made = new ObjectMap<>();   // models made from code (F3-078)
     private Pixmap magentaPixmap;
     private Texture magentaTexture;
     private BitmapFont fallbackFont;
@@ -203,6 +206,14 @@ public final class GdxAssets implements Assets, Disposable {
 
     @Override
     public <T> T get(String id, Class<T> type) {
+        MadeModel model = made.get(id);
+        if (model != null) {
+            if (!type.isAssignableFrom(SceneAsset.class)) {
+                throw new IllegalArgumentException("Asset \"" + id + "\" is a model made from code, not a "
+                        + type.getSimpleName());
+            }
+            return type.cast(model.asset);
+        }
         AssetManifest.Entry entry = entry(id);
         if (!type.isAssignableFrom(entry.type().assetClass())) {
             throw new IllegalArgumentException("Asset \"" + id + "\" is a " + entry.type().assetClass().getSimpleName()
@@ -497,6 +508,9 @@ public final class GdxAssets implements Assets, Disposable {
 
     @Override
     public boolean isLoaded(String id) {
+        if (made.containsKey(id)) {
+            return true;
+        }
         AssetManifest.Entry entry = manifest.find(id);
         return entry != null && (fallbacks.containsKey(id) || manager.isLoaded(entry.key(), entry.type().assetClass()));
     }
@@ -509,6 +523,9 @@ public final class GdxAssets implements Assets, Disposable {
 
     @Override
     public String type(String id) {
+        if (made.containsKey(id)) {
+            return "model";
+        }
         AssetManifest.Entry entry = manifest.find(id);
         return entry == null ? null : entry.type().manifestName();
     }
@@ -524,11 +541,59 @@ public final class GdxAssets implements Assets, Disposable {
 
     @Override
     public boolean contains(String id) {
-        return manifest.find(id) != null;
+        return manifest.find(id) != null || made.containsKey(id);
+    }
+
+    @Override
+    public void createModel(String id, MeshData mesh) {
+        if (id == null || id.isBlank()) {
+            throw new IllegalArgumentException("A made model needs an id");
+        }
+        if (manifest.find(id) != null) {
+            throw new IllegalArgumentException("Model id \"" + id + "\" is taken by the manifest");
+        }
+        if (made.containsKey(id)) {
+            throw new IllegalArgumentException("Model id \"" + id + "\" is taken by a made model; unload it first");
+        }
+        made.put(id, new MadeModel(id, mesh));
+    }
+
+    @Override
+    public void updateModel(String id, MeshData mesh) {
+        MadeModel model = madeModel(id);
+        mesh.check(id);
+        String mismatch = model.mismatch(mesh);
+        if (mismatch != null) {
+            throw new IllegalArgumentException("Model \"" + id + "\" cannot be rewritten: " + mismatch);
+        }
+        model.write(mesh);
+    }
+
+    @Override
+    public void unload(String id) {
+        madeModel(id).dispose();
+        made.remove(id);
+    }
+
+    private MadeModel madeModel(String id) {
+        MadeModel model = made.get(id);
+        if (model == null) {
+            throw new IllegalArgumentException("No model was made under \"" + id + "\"");
+        }
+        return model;
+    }
+
+    /** GL meshes made for made models since start (tests: a pool makes none once warm). */
+    public static int madeMeshes() {
+        return MadeModel.meshesMade();
     }
 
     @Override
     public void dispose() {
+        for (MadeModel model : made.values()) {
+            model.dispose();
+        }
+        made.clear();
         manager.dispose();
         loadedGroups.clear();
         regions.clear();

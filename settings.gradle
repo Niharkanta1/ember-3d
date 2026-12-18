@@ -59,6 +59,9 @@ include 'demos:demo-world:android'
 include 'demos:demo-physics:core'    // physics: falling bodies, later queries, joints and more (I3-700, F3-060)
 include 'demos:demo-physics:desktop'
 include 'demos:demo-physics:android'
+include 'demos:demo-ground:core'     // generated ground: themed areas joined by paths, built while playing (I3-840, F3-078)
+include 'demos:demo-ground:desktop'
+include 'demos:demo-ground:android'
 include 'demos:platformer-common:core'   // what both platformer demos share, with all their assets (I3-800, F3-070)
 include 'demos:demo-platformer25d:core'  // Phase 5 exit demo, side view (I3-800, F3-070)
 include 'demos:demo-platformer25d:desktop'

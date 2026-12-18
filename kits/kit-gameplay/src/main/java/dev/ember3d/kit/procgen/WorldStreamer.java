@@ -27,6 +27,8 @@ import java.util.function.LongSupplier;
  * streamer.update(x, z);         // every frame, UPDATE phase
  * }</pre>
  *
+ * With a {@link StagedRoomBuilder} a room is built over several frames, one room at a time, at least one step a
+ * frame; {@link RoomLoaded} follows its last step, and a room dropped while it is built is cancelled (F3-078).
  * Publishes {@link SectorGenerated}, {@link RoomLoaded} and {@link RoomUnloading} synchronously. Single-threaded;
  * {@code update} allocates nothing when no room loads or unloads.
  */
@@ -66,6 +68,17 @@ public final class WorldStreamer {
         }
     }
 
+    /** A room being built over several frames by a {@link StagedRoomBuilder} (F3-078). */
+    private static final class Building {
+        final LoadedRoom room;
+        final StagedRoomBuilder.RoomJob job;
+
+        Building(LoadedRoom room, StagedRoomBuilder.RoomJob job) {
+            this.room = room;
+            this.job = job;
+        }
+    }
+
     /** A world cell edge, named by the cell on its -X or -Z side and side +Z (0) or +X (1). */
     private record Edge(int x, int z, int side) {
     }
@@ -97,6 +110,7 @@ public final class WorldStreamer {
     private final Matrix4 placement = new Matrix4();
     private final Vector3 position = new Vector3();
     private final IntArray scratch = new IntArray();
+    private Building building;
 
     // the nearest wanted room or missing sector, found by scan
     private Sector bestSector;
@@ -189,8 +203,16 @@ public final class WorldStreamer {
             generate(bestSx, bestSz);
         }
         boolean first = true;
-        while (findWantedRoom(x, z) && (first || clock.getAsLong() - start < budget)) {
-            load(bestSector, bestRoom);
+        while (first || clock.getAsLong() - start < budget) {
+            if (building == null) {
+                if (!findWantedRoom(x, z)) {
+                    break;
+                }
+                load(bestSector, bestRoom);
+            }
+            if (building != null) {
+                stepBuilding();   // a staged room's first step goes with its start
+            }
             first = false;
         }
         findWantedRoom(x, z);   // for stats().waitingRooms
@@ -205,14 +227,19 @@ public final class WorldStreamer {
         while (findMissingSector(x, z)) {
             generate(bestSx, bestSz);
         }
-        while (findWantedRoom(x, z)) {
-            load(bestSector, bestRoom);
+        while (building != null || findWantedRoom(x, z)) {
+            if (building != null) {
+                stepBuilding();
+            } else {
+                load(bestSector, bestRoom);
+            }
         }
         waiting = 0;
     }
 
     /** Unloads every room ({@link RoomUnloading} for each) and forgets every layout. */
     public void unloadAll() {
+        cancelBuilding();
         while (!loaded.isEmpty()) {
             unload(loaded.get(loaded.size() - 1));
         }
@@ -234,6 +261,12 @@ public final class WorldStreamer {
 
     private void unloadFar(float x, float z) {
         float limit = settings.unloadDistance() * settings.unloadDistance();
+        if (building != null) {
+            LoadedRoom r = building.room;
+            if (roomDistance2(r.sector.layout, r.sector.layout.room(r.index), x, z) > limit) {
+                cancelBuilding();
+            }
+        }
         for (int i = loaded.size() - 1; i >= 0; i--) {
             LoadedRoom r = loaded.get(i);
             if (roomDistance2(r.sector.layout, r.sector.layout.room(r.index), x, z) > limit) {
@@ -249,7 +282,7 @@ public final class WorldStreamer {
         for (LongMap.Entry<Sector> e : sectors.entries()) {
             Sector s = e.value;
             int d = Math.max(Math.abs(s.layout.sectorX() - px), Math.abs(s.layout.sectorZ() - pz));
-            if (d > settings.keepSectors() && s.loaded == 0) {
+            if (d > settings.keepSectors() && s.loaded == 0 && (building == null || building.room.sector != s)) {
                 scratch.add(s.layout.sectorX());
                 scratch.add(s.layout.sectorZ());
             }
@@ -297,7 +330,7 @@ public final class WorldStreamer {
             Sector s = e.value;
             SectorLayout layout = s.layout;
             for (int r = 0; r < s.rooms.length; r++) {
-                if (s.rooms[r] != null) {
+                if (s.rooms[r] != null || (building != null && building.room.sector == s && building.room.index == r)) {
                     continue;
                 }
                 float d = roomDistance2(layout, layout.room(r), x, z);
@@ -334,6 +367,7 @@ public final class WorldStreamer {
         events.publish(new SectorGenerated(layout));
     }
 
+    /** Builds a room now, or starts building it over the next frames with a {@link StagedRoomBuilder}. */
     private void load(Sector sector, int index) {
         SectorLayout layout = sector.layout;
         SectorLayout.Room room = layout.room(index);
@@ -342,12 +376,60 @@ public final class WorldStreamer {
         int wz = layout.worldCellZ(room);
         RoomGrid.placement(wx, wz, room.turns(), cell, placement);
         try {
+            if (builder instanceof StagedRoomBuilder staged) {
+                building = new Building(r, staged.start(world, layout, room, placement));
+                return;
+            }
             builder.buildRoom(world, layout, room, placement, r.entities);
         } catch (RuntimeException e) {
             destroy(r.entities);
-            throw new IllegalStateException("Room " + index + " (" + room.module().asset() + ") of sector "
-                    + layout.sectorX() + ", " + layout.sectorZ() + " could not be built: " + e.getMessage(), e);
+            throw failed(r, e);
         }
+        finish(r);
+    }
+
+    /** The next step of the room being built; when it is the last, the room is loaded. */
+    private void stepBuilding() {
+        Building b = building;
+        boolean done;
+        try {
+            done = b.job.step(b.room.entities);
+        } catch (RuntimeException e) {
+            building = null;
+            destroy(b.room.entities);
+            b.job.cancel();
+            throw failed(b.room, e);
+        }
+        if (done) {
+            building = null;
+            finish(b.room);
+        }
+    }
+
+    private void cancelBuilding() {
+        if (building != null) {
+            Building b = building;
+            building = null;
+            destroy(b.room.entities);
+            b.job.cancel();
+        }
+    }
+
+    private static IllegalStateException failed(LoadedRoom r, RuntimeException e) {
+        SectorLayout layout = r.sector.layout;
+        return new IllegalStateException("Room " + r.index + " (" + layout.room(r.index).module().asset()
+                + ") of sector " + layout.sectorX() + ", " + layout.sectorZ() + " could not be built: "
+                + e.getMessage(), e);
+    }
+
+    /** Puts the socket pieces of a built room, marks it loaded and publishes {@link RoomLoaded}. */
+    private void finish(LoadedRoom r) {
+        Sector sector = r.sector;
+        int index = r.index;
+        SectorLayout layout = sector.layout;
+        SectorLayout.Room room = layout.room(index);
+        int wx = layout.worldCellX(room);
+        int wz = layout.worldCellZ(room);
         RoomModule module = room.module();
         for (int s = 0; s < module.socketCount(); s++) {
             RoomBuilder.Piece kind = kindOf(layout, index, s);
@@ -396,6 +478,9 @@ public final class WorldStreamer {
         r.sector.rooms[r.index] = null;
         r.sector.loaded--;
         loaded.remove(r);
+        if (builder instanceof StagedRoomBuilder staged) {
+            staged.roomUnloaded(r.sector.layout, r.index);
+        }
     }
 
     private void destroy(IntArray entities) {

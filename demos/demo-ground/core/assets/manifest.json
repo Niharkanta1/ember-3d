@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "model.walker", "path": "models/walker.gltf", "type": "model", "group": "global" },
+    { "id": "material.ground", "path": "materials/ground.material.json", "type": "material", "group": "global" },
+    { "id": "world.areas", "path": "world/areas.json", "type": "json", "group": "global" },
+    { "id": "world.rules", "path": "world/rules.json", "type": "json", "group": "global" },
+    { "id": "theme.forest", "path": "themes/forest.theme.json", "type": "json", "group": "global" },
+    { "id": "theme.quarry", "path": "themes/quarry.theme.json", "type": "json", "group": "global" },
+    { "id": "theme.ruins", "path": "themes/ruins.theme.json", "type": "json", "group": "global" },
+    { "id": "input.ground", "path": "input.json", "type": "json", "group": "global" }
+  ]
+}

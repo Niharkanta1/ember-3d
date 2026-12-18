@@ -399,7 +399,7 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | I3-820 Prototype: aiming and jumping from above | F3-075 | Implemented 2026-12-18; fixed 2026-12-18 after the developer played it (shots up and down in sight, the pit a lower floor); mode 3 and the helpers approved with F3-084 and F3-091 | — |
 | I3-830 Height-field and cylinder shapes | F3-076 | Implemented 2026-12-18; on the phone one make in each first ten takes about 3 ms (budget 1.5, accepted by the developer 2026-12-18), the rest 0.7 to 1.5 | — |
 | I3-835 Render fixes: grey textures, blend while playing | F3-077 | Implemented 2026-12-18 | — |
-| I3-840 Generated ground | F3-078 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-830 |
+| I3-840 Generated ground | F3-078 | Implemented 2026-12-18; steps over 2 ms on the phone accepted | I3-830 |
 | I3-850 Scattering and the checks | F3-079 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-840 |
 | I3-860 Ground cover: grass and trees | F3-080 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-840, I3-835 |
 | I3-865 See-through window | F3-081 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-835 |

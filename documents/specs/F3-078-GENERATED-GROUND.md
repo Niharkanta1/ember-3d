@@ -1,7 +1,6 @@
 # F3-078 — Generated ground
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
-  proposal as written
+- Status: Implemented 2026-12-18 (I3-840); steps over 2 ms on the phone accepted by the developer 2026-12-18
 - Phase: 5b
 - Module / package: `kit-gameplay` (`kit.procgen`); `ember-core` (`ember.assets`, `ember.render`: models made from
   code); `kit-physics` (the height-field collision)
@@ -178,6 +177,58 @@ the field. A step that runs over budget is logged in dev mode with its name and 
                "path": "#b8a98a", "shore": "#a89d80" },
   "props": "scatter.quarry", "grass": "cover.quarry-grass", "trees": "cover.quarry-trees" }
 ```
+
+## Implementation notes (I3-840, 2026-12-18)
+**What is where**
+- `ember.assets`: `MeshData` (reusable arrays of positions, normals, colours, optional UVs and indices, with `check`);
+  `Assets.createModel`, `updateModel` and `unload` (defaults throw `UnsupportedOperationException`). In
+  `assets.internal`, `MadeModel` holds one dynamic GL mesh wrapped as a gdx-gltf `SceneAsset`, so the world pass draws
+  it like a loaded model, with `Model.material` as usual; `GdxAssets` keeps made models beside the manifest's.
+- `kit.procgen`: `Theme`/`Themes` (data), `AreaModules` (the area list), `AreaPlan`, `GroundRule` (integer-only
+  heights, rims, gates, paths, pads), `AreaGround` (one area's samples), `Ground` (queries over the loaded areas),
+  `GroundCollision`, `StagedRoomBuilder` and `GroundBuilder` (the steps and the pool). `WorldStreamer` builds a staged
+  room over several frames, one room at a time, and cancels it when the room is unloaded first.
+- `kit-physics`: `PhysicsGround`, static height fields of 33 x 33 samples (a quarter cell), one a step.
+- `demos/demo-ground` (core, desktop, Android "Ground"): the three themes, a capsule with a follow camera, "Camp",
+  "New world" and "Measure" (three rounds of 20 areas' length at 8 m/s with each step kind's worst time).
+
+**Decided on the way**
+- A made model's own material is matte (metallic 0, roughness 1): with glTF's defaults (fully metallic) the ground drew
+  black without a sky picture. Its bounds come from the positions; `MeshPart.update()` reads them back from the GL
+  buffer through every index, which took tens of milliseconds a ground on the phone.
+- Heights and mesh steps have a time budget (`GroundBuilder.setStepBudget`, 1 ms): a step ends at the end of the row
+  that used it, after at least one row and at most 17 (heights) or 33 (mesh) rows, so the ground is the same and a slow
+  device takes more steps. Tests use a large budget for a fixed count of nine steps.
+- Ground within 4 m of an area's edge is base noise with no terraces; the theme's roughness and terraces come in over
+  4 to 8 m, so neighbouring areas of different themes meet exactly. Footprints are at most 3 x 3 cells.
+
+**Checked**
+- `GroundRuleTest` 8, `GroundBuilderTest` 9, `GroundTest` 5, `ThemesTest` 6, `CreatedModelTest` 5,
+  `PhysicsGroundTest` 3, `demo-ground` 7 (`ArchitectureTest`, `GroundDataTest`); `WorldStreamerTest` 12 unchanged.
+  Full build: 1808 JVM tests, 0 failed, 5 skipped.
+- Slopes: about 3.7 % of ground cells between 45° and 60° (criterion 3). Height against a ray down: walkable ground
+  within 1.8 mm, everywhere within 7 mm. The capsule walks a 12-area sector's paths: 937 m, 89 waypoints, no jump.
+- Desktop pictures by script (forest camp, quarry, the sector from above); the pool made 19 GL meshes at the start and
+  none while walking.
+- Phone (release, three rounds of 27 areas at 8 m/s, 1083 to 1106 steps a round): median frame 19.3 to 19.4 ms with
+  steps against 19.4 to 19.5 without; streaming in a frame with steps median 1.3 ms, 90 % 2.5 to 2.8 ms. Worst steps:
+  heights 2.36, mesh 1.73, upload 4.86, collision 5.53, entity 0.47 ms; 120 to 125 steps a round over 2 ms (about 11 %).
+  Before the fixes above the upload took up to 55 ms and the collision (a whole area at once) up to 29 ms.
+
+**Deviations**
+- Criterion 5 is not met for single steps: on the phone a quarter-cell height field takes Jolt 2 to 5.5 ms to make and
+  the upload's copy loops about 3 to 5 ms; heights steps of 1 ms budget sometimes measure 2.3 ms (the phone pausing the
+  app). Frame time is not raised. Accepted by the developer 2026-12-18; making the Jolt shapes and the copy on another
+  thread is the way left if it matters.
+- `MeshData` is in `ember.assets`, not `ember.render` (`ember.assets` may only depend on `ember.core`).
+- `GroundCollision` is `pieces(area)` and `create(world, area, piece, out)` instead of `int create(world, area)`: the
+  collision is made in pieces, one a step, with several bodies an area. `PhysicsGround` allocates each piece's heights
+  (the body keeps its own copy), so steps are not free of allocation.
+- Pooled model ids are `ground.area-<n>`, not `ground.<sector>.<room>`: a slot is reused by other areas.
+- `Themes.load(assets, prefix)` takes an asset id prefix (`"theme."`), and its errors name the missing JSON asset.
+- `AreaPlan` also holds the hub (where the paths meet) and its height.
+- Height against ray (criterion 6): within 1.8 mm on walkable ground and 7 mm everywhere, not 1 mm: Jolt stores heights
+  in 8 bits per block of 2 x 2 samples.
 
 ## Acceptance criteria
 1. Heights of 20 fixed areas hash to fixed values in a test (`GroundRuleTest`); the same hash on desktop and the phone.

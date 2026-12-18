@@ -45,8 +45,41 @@ public interface Assets {
     /** Whether the asset is loaded (or replaced by its fallback). */
     boolean isLoaded(String id);
 
-    /** Whether the manifest lists this ID. */
+    /** Whether the manifest lists this ID, or a model made by {@link #createModel} has it. */
     boolean contains(String id);
+
+    /**
+     * Registers a model made from code under {@code id} (F3-078), loaded at once: a {@code Model} component can name
+     * it like a model of the manifest, with its material set on the component. Makes one GL mesh; release it with
+     * {@link #unload(String)}.
+     *
+     * @throws IllegalArgumentException if the id is taken (by the manifest or another made model) or the mesh does not
+     *     fit its counts
+     */
+    default void createModel(String id, MeshData mesh) {
+        throw new UnsupportedOperationException("these assets cannot make models");
+    }
+
+    /**
+     * Rewrites a made model's vertices and indices in its GL mesh; nothing is allocated. Entities that draw the model
+     * show the change at once; a {@code Model} component added after the call gets bounds that fit it.
+     *
+     * @throws IllegalArgumentException if no model was made under {@code id}, or the vertex or index count, or having
+     *     texture coordinates, differs from the made one
+     */
+    default void updateModel(String id, MeshData mesh) {
+        throw new UnsupportedOperationException("these assets cannot make models");
+    }
+
+    /**
+     * Releases a model made by {@link #createModel}; its id is free again. Entities that still name it are reported as
+     * missing their model.
+     *
+     * @throws IllegalArgumentException if no model was made under {@code id}
+     */
+    default void unload(String id) {
+        throw new UnsupportedOperationException("these assets cannot make models");
+    }
 
     /**
      * Increases with every hot reload (dev builds, F-008). Caches of resolved assets compare it to notice a reload;

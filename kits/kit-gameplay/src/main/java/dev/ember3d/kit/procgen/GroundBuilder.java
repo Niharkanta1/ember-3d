@@ -1,0 +1,430 @@
+package dev.ember3d.kit.procgen;
+
+import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.utils.IntArray;
+import dev.ember3d.assets.Assets;
+import dev.ember3d.assets.MeshData;
+import dev.ember3d.core.Log;
+import dev.ember3d.core.PublicApi;
+import dev.ember3d.ecs.Transform;
+import dev.ember3d.ecs.World;
+import dev.ember3d.render.Model;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+
+/**
+ * Builds the areas of a generated world as uneven ground (F3-078), over several frames each: the heights in strips of
+ * up to 17 rows, the mesh in strips of up to 33 rows, the upload, the collision in its {@linkplain
+ * GroundCollision#pieces pieces}, the entity. A strip ends early once its step has used the {@linkplain #setStepBudget
+ * budget} (1 ms), so one area of 1 x 1 cells takes at least nine steps, more on a slow device or with collision in
+ * pieces. Models and arrays come from a pool and are reused for areas of the same size, so no GL mesh is made while
+ * playing once the pool is warm ({@link #prepare}).
+ *
+ * <pre>{@code
+ * GroundBuilder builder = new GroundBuilder(assets, rule, ground, new PhysicsGround(physics), "material.ground");
+ * builder.prepare(5);
+ * WorldStreamer streamer = new WorldStreamer(world, events, generator, seed, builder, StreamSettings.defaults(32f));
+ * }</pre>
+ *
+ * Every socket piece is open ground or rim, so {@link #buildPiece} makes none. Single-threaded.
+ */
+@PublicApi
+public final class GroundBuilder implements StagedRoomBuilder {
+
+    /** Told the name and time of every step, for measurements. */
+    @FunctionalInterface
+    public interface StepListener {
+        void stepped(String name, long nanos);
+    }
+
+    /** The most rows of heights a step makes; fewer once the step has used its {@link #setStepBudget budget}. */
+    public static final int HEIGHT_ROWS = 17;
+    /** The most rows of mesh a step makes; fewer once the step has used its budget. */
+    public static final int MESH_ROWS = 33;
+    /** The time a heights or mesh step may use before it stops at the end of a row, in milliseconds (default). */
+    public static final float STEP_BUDGET_MILLIS = 1f;
+    /** How far the skirt hangs below the edges, in metres. */
+    public static final float SKIRT = 1f;
+    /** A step longer than this is logged, in milliseconds. */
+    public static final float SLOW_STEP_MILLIS = 2f;
+
+    private static final Log LOG = Log.get("procgen");
+
+    private final Assets assets;
+    private final GroundRule rule;
+    private final Ground ground;
+    private final GroundCollision collision;
+    private final String material;
+    private final List<Slot> slots = new ArrayList<>();
+    private StepListener listener = (name, nanos) -> { };
+    private long budgetNanos = (long) (STEP_BUDGET_MILLIS * 1_000_000f);
+    private int slotsMade;
+
+    /** One reusable area: its model, its mesh arrays and its heights. */
+    private final class Slot {
+        final String modelId;
+        final MeshData mesh;
+        final AreaGround area;
+        boolean uploaded;
+        boolean busy;
+        SectorLayout layout;
+        int room = -1;
+
+        Slot(int samplesX, int samplesZ) {
+            modelId = "ground.area-" + slotsMade++;
+            int vertices = samplesX * samplesZ + 2 * (samplesX + samplesZ);
+            int edges = 2 * (samplesX - 1) + 2 * (samplesZ - 1);
+            int indices = (samplesX - 1) * (samplesZ - 1) * 6 + edges * 12;
+            mesh = new MeshData(vertices, indices, false);
+            area = new AreaGround(samplesX, samplesZ);
+            indices(samplesX, samplesZ);
+        }
+
+        boolean fits(int samplesX, int samplesZ) {
+            return area.samplesX() == samplesX && area.samplesZ() == samplesZ;
+        }
+
+        /** The triangles never change: the grid split from -X,-Z to +X,+Z, then the skirt from both sides. */
+        private void indices(int w, int d) {
+            short[] out = mesh.indices;
+            int n = 0;
+            for (int z = 0; z + 1 < d; z++) {
+                for (int x = 0; x + 1 < w; x++) {
+                    int a = z * w + x;
+                    int b = a + 1;
+                    int c = a + w;
+                    int e = c + 1;
+                    n = put(out, n, a, c, e);
+                    n = put(out, n, a, e, b);
+                }
+            }
+            int skirt = w * d;
+            for (int side = 0; side < 4; side++) {
+                int count = (side & 1) == 0 ? w : d;
+                for (int k = 0; k + 1 < count; k++) {
+                    int top0 = edgeVertex(w, d, side, k);
+                    int top1 = edgeVertex(w, d, side, k + 1);
+                    int low0 = skirt + k;
+                    int low1 = skirt + k + 1;
+                    n = put(out, n, top0, low0, low1);
+                    n = put(out, n, top0, low1, top1);
+                    n = put(out, n, top0, low1, low0);
+                    n = put(out, n, top0, top1, low1);
+                }
+                skirt += count;
+            }
+        }
+    }
+
+    public GroundBuilder(Assets assets, GroundRule rule, Ground ground, GroundCollision collision, String material) {
+        this.assets = Objects.requireNonNull(assets, "assets");
+        this.rule = Objects.requireNonNull(rule, "rule");
+        this.ground = Objects.requireNonNull(ground, "ground");
+        this.collision = Objects.requireNonNull(collision, "collision");
+        this.material = material;
+    }
+
+    /** Makes {@code areas} slots of 1 x 1 cells with their models now, behind the loading screen. */
+    public void prepare(int areas) {
+        int n = GroundRule.SAMPLES_PER_CELL + 1;
+        int free = 0;
+        for (Slot s : slots) {
+            free += !s.busy && s.fits(n, n) ? 1 : 0;
+        }
+        for (int i = free; i < areas; i++) {
+            Slot s = new Slot(n, n);
+            assets.createModel(s.modelId, s.mesh);
+            s.uploaded = true;
+            slots.add(s);
+        }
+    }
+
+    /**
+     * The time a heights or mesh step may use before it stops at the end of a row (default
+     * {@value #STEP_BUDGET_MILLIS} ms). Each such step makes at least one row and at most {@link #HEIGHT_ROWS} or
+     * {@link #MESH_ROWS}, so a slow device takes more, shorter steps for the same ground.
+     */
+    public void setStepBudget(float millis) {
+        if (!(millis > 0f)) {
+            throw new IllegalArgumentException("The step budget must be above 0 ms (was " + millis + ")");
+        }
+        budgetNanos = (long) Math.min(Long.MAX_VALUE, millis * 1_000_000.0);
+    }
+
+    /** Called with every step's name and time. */
+    public void setStepListener(StepListener listener) {
+        this.listener = Objects.requireNonNull(listener, "listener");
+    }
+
+    /** Pool slots made so far (tests, the debug overlay). */
+    public int slotCount() {
+        return slots.size();
+    }
+
+    /** Releases every pooled model; the builder must not be used afterwards. */
+    public void dispose() {
+        for (Slot s : slots) {
+            if (s.busy && s.area.plan() != null && ground.areaAt(s.area.minX() + 1f, s.area.minZ() + 1f) == s.area) {
+                ground.remove(s.area);
+            }
+            if (s.uploaded) {
+                assets.unload(s.modelId);
+            }
+        }
+        slots.clear();
+    }
+
+    /**
+     * @throws IllegalArgumentException if the streamer's cell size is not {@link GroundRule#CELL_SIZE}
+     */
+    @Override
+    public RoomJob start(World world, SectorLayout layout, SectorLayout.Room room, Matrix4 placement) {
+        checkCell(layout, room, placement);
+        AreaPlan plan = rule.plan(layout, room.index());
+        Slot slot = take(plan.samplesX(), plan.samplesZ());
+        slot.area.reset(plan);
+        slot.layout = layout;
+        slot.room = room.index();
+        return new Job(world, slot);
+    }
+
+    @Override
+    public void roomUnloaded(SectorLayout layout, int room) {
+        for (Slot s : slots) {
+            if (s.busy && s.layout == layout && s.room == room) {
+                ground.remove(s.area);
+                release(s);
+                return;
+            }
+        }
+    }
+
+    @Override
+    public int buildPiece(World world, Piece kind, float x, float z, float yawDegrees) {
+        return World.NONE;
+    }
+
+    private Slot take(int samplesX, int samplesZ) {
+        for (Slot s : slots) {
+            if (!s.busy && s.fits(samplesX, samplesZ)) {
+                s.busy = true;
+                return s;
+            }
+        }
+        Slot s = new Slot(samplesX, samplesZ);
+        s.busy = true;
+        slots.add(s);
+        return s;
+    }
+
+    private static void release(Slot s) {
+        s.busy = false;
+        s.layout = null;
+        s.room = -1;
+    }
+
+    private static void checkCell(SectorLayout layout, SectorLayout.Room room, Matrix4 placement) {
+        float x = placement.val[Matrix4.M03];
+        float z = placement.val[Matrix4.M23];
+        int cx = layout.worldCellX(room);
+        int cz = layout.worldCellZ(room);
+        if (Math.abs(x - cx * GroundRule.CELL_SIZE) > 0.01f || Math.abs(z - cz * GroundRule.CELL_SIZE) > 0.01f) {
+            float size = cx != 0 ? x / cx : z / cz;
+            throw new IllegalArgumentException("GroundBuilder needs the streamer's cell size to be "
+                    + GroundRule.CELL_SIZE + " m (StreamSettings.cellSize is " + size + " m)");
+        }
+    }
+
+    /** The steps of one area. */
+    private final class Job implements RoomJob {
+
+        private static final int HEIGHTS = 0;
+        private static final int MESH = 1;
+        private static final int UPLOAD = 2;
+        private static final int COLLISION = 3;
+        private static final int ENTITY = 4;
+        private static final int DONE = 5;
+
+        private final World world;
+        private final Slot slot;
+        private int phase = HEIGHTS;
+        private int row;
+
+        Job(World world, Slot slot) {
+            this.world = world;
+            this.slot = slot;
+        }
+
+        @Override
+        public boolean step(IntArray out) {
+            long start = System.nanoTime();
+            String name;
+            AreaGround area = slot.area;
+            int d = area.samplesZ();
+            switch (phase) {
+                case HEIGHTS -> {
+                    int last = Math.min(d, row + HEIGHT_ROWS);
+                    do {
+                        area.fill(rule, row, row + 1);
+                        row++;
+                    } while (row < last && System.nanoTime() - start < budgetNanos);
+                    if (row == d) {
+                        phase = MESH;
+                        row = 0;
+                    }
+                    name = "heights";
+                }
+                case MESH -> {
+                    int last = Math.min(d, row + MESH_ROWS);
+                    do {
+                        vertices(area, slot.mesh, row, row + 1);
+                        row++;
+                    } while (row < last && System.nanoTime() - start < budgetNanos);
+                    if (row == d) {
+                        skirt(area, slot.mesh);
+                        phase = UPLOAD;
+                        row = 0;
+                    }
+                    name = "mesh";
+                }
+                case UPLOAD -> {
+                    if (slot.uploaded) {
+                        assets.updateModel(slot.modelId, slot.mesh);
+                    } else {
+                        assets.createModel(slot.modelId, slot.mesh);
+                        slot.uploaded = true;
+                    }
+                    phase = COLLISION;
+                    name = "upload";
+                }
+                case COLLISION -> {
+                    collision.create(world, area, row, out);
+                    row++;
+                    if (row >= collision.pieces(area)) {
+                        phase = ENTITY;
+                    }
+                    name = "collision";
+                }
+                case ENTITY -> {
+                    int e = world.create();
+                    world.add(e, new Transform()).teleport(area.minX(), 0f, area.minZ());
+                    Model model = new Model(slot.modelId);
+                    model.material = material;
+                    world.add(e, model);
+                    world.setName(e, "ground " + area.plan().name());
+                    out.add(e);
+                    ground.add(area);
+                    phase = DONE;
+                    name = "entity";
+                }
+                default -> throw new IllegalStateException("The ground of " + area.plan().name() + " is made");
+            }
+            long nanos = System.nanoTime() - start;
+            listener.stepped(name, nanos);
+            if (nanos > SLOW_STEP_MILLIS * 1_000_000f) {
+                LOG.debug(String.format(java.util.Locale.ROOT, "%s of %s took %.2f ms", name, area.plan().name(),
+                        nanos / 1e6f));
+            }
+            return phase == DONE;
+        }
+
+        @Override
+        public void cancel() {
+            if (phase == DONE) {
+                ground.remove(slot.area);
+            }
+            release(slot);
+        }
+    }
+
+    // ---- the mesh ----
+
+    private final Color colour = new Color();
+    private final Color other = new Color();
+
+    /** Positions, normals and colours of rows {@code from} to {@code to} (exclusive). */
+    private void vertices(AreaGround area, MeshData mesh, int from, int to) {
+        int w = area.samplesX();
+        Theme theme = area.plan().theme();
+        float water = theme.waterLevel();
+        for (int z = from; z < to; z++) {
+            for (int x = 0; x < w; x++) {
+                int v = z * w + x;
+                float h = area.heightAt(v);
+                mesh.positions[v * 3] = x * GroundRule.SAMPLE_SPACING;
+                mesh.positions[v * 3 + 1] = h;
+                mesh.positions[v * 3 + 2] = z * GroundRule.SAMPLE_SPACING;
+                float gx = area.gradient(x, z, 1, 0);
+                float gz = area.gradient(x, z, 0, 1);
+                float length = (float) Math.sqrt(gx * gx + 1f + gz * gz);
+                float ny = 1f / length;
+                mesh.normals[v * 3] = -gx / length;
+                mesh.normals[v * 3 + 1] = ny;
+                mesh.normals[v * 3 + 2] = -gz / length;
+                colourOf(theme, h, ny, area.onPath(x, z), water);
+                mesh.colours[v * 4] = colour.r;
+                mesh.colours[v * 4 + 1] = colour.g;
+                mesh.colours[v * 4 + 2] = colour.b;
+                mesh.colours[v * 4 + 3] = 1f;
+            }
+        }
+    }
+
+    /** cos 50 and cos 30 degrees: steeper is cliff, then slope. */
+    private static final float CLIFF_NY = 0.643f;
+    private static final float SLOPE_NY = 0.866f;
+    /** How far above the water the shore colour reaches, and where the high colour is full. */
+    private static final float SHORE = 0.4f;
+    private static final float HIGH = 8f;
+
+    private void colourOf(Theme theme, float h, float ny, boolean path, float water) {
+        if (ny < CLIFF_NY) {
+            theme.colour(Theme.Part.CLIFF, colour);
+        } else if (ny < SLOPE_NY) {
+            theme.colour(Theme.Part.SLOPE, colour);
+        } else if (path) {
+            theme.colour(Theme.Part.PATH, colour);
+        } else if (h < water + SHORE) {
+            theme.colour(Theme.Part.SHORE, colour);
+        } else {
+            float t = Math.max(0f, Math.min(1f, (h - water) / HIGH));
+            theme.colour(Theme.Part.LOW, colour).lerp(theme.colour(Theme.Part.HIGH, other), t);
+        }
+    }
+
+    /** The skirt's vertices: each edge vertex again, {@link #SKIRT} lower. */
+    private static void skirt(AreaGround area, MeshData mesh) {
+        int w = area.samplesX();
+        int d = area.samplesZ();
+        int low = w * d;
+        for (int side = 0; side < 4; side++) {
+            int count = (side & 1) == 0 ? w : d;
+            for (int k = 0; k < count; k++, low++) {
+                int top = edgeVertex(w, d, side, k);
+                System.arraycopy(mesh.positions, top * 3, mesh.positions, low * 3, 3);
+                mesh.positions[low * 3 + 1] -= SKIRT;
+                System.arraycopy(mesh.normals, top * 3, mesh.normals, low * 3, 3);
+                System.arraycopy(mesh.colours, top * 4, mesh.colours, low * 4, 4);
+            }
+        }
+    }
+
+    /** The k-th vertex along an edge: 0 the -Z row, 1 the +X column, 2 the +Z row, 3 the -X column. */
+    private static int edgeVertex(int w, int d, int side, int k) {
+        return switch (side) {
+            case 0 -> k;
+            case 1 -> k * w + (w - 1);
+            case 2 -> (d - 1) * w + k;
+            default -> k * w;
+        };
+    }
+
+    private static int put(short[] out, int n, int a, int b, int c) {
+        out[n] = (short) a;
+        out[n + 1] = (short) b;
+        out[n + 2] = (short) c;
+        return n + 3;
+    }
+}

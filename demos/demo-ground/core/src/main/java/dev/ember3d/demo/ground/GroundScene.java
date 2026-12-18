@@ -1,0 +1,287 @@
+package dev.ember3d.demo.ground;
+
+import com.badlogic.gdx.scenes.scene2d.Actor;
+import com.badlogic.gdx.scenes.scene2d.Touchable;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
+import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.app.EngineContext;
+import dev.ember3d.app.Scene;
+import dev.ember3d.camera.FollowCamera;
+import dev.ember3d.camera.FollowCameraSystem;
+import dev.ember3d.core.Log;
+import dev.ember3d.ecs.Transform;
+import dev.ember3d.ecs.World;
+import dev.ember3d.kit.character.CharacterController;
+import dev.ember3d.kit.character.CharacterControllerSystem;
+import dev.ember3d.kit.character.CharacterControls;
+import dev.ember3d.kit.character.CharacterControlsSystem;
+import dev.ember3d.kit.physics.PhysicsCameraProbe;
+import dev.ember3d.kit.physics.PhysicsCharacters;
+import dev.ember3d.kit.physics.PhysicsGround;
+import dev.ember3d.kit.procgen.AreaGround;
+import dev.ember3d.kit.procgen.AreaModules;
+import dev.ember3d.kit.procgen.AreaPlan;
+import dev.ember3d.kit.procgen.Ground;
+import dev.ember3d.kit.procgen.GroundBuilder;
+import dev.ember3d.kit.procgen.GroundRule;
+import dev.ember3d.kit.procgen.ProcgenRules;
+import dev.ember3d.kit.procgen.SectorGenerator;
+import dev.ember3d.kit.procgen.SectorLayout;
+import dev.ember3d.kit.procgen.StreamSettings;
+import dev.ember3d.kit.procgen.Themes;
+import dev.ember3d.kit.procgen.WorldStreamer;
+import dev.ember3d.physics.CapsuleBody;
+import dev.ember3d.physics.Physics;
+import dev.ember3d.physics.PhysicsSystem;
+import dev.ember3d.render.DirectionalLight;
+import dev.ember3d.render.Model;
+import java.util.Locale;
+
+/**
+ * A world of generated ground (F3-078): areas of three themes joined by paths, made around the player while walking,
+ * a few steps a frame. The caption shows where the player is and what making the ground costs; "Measure" runs through
+ * 20 areas three times at 8 m/s and reports every step's time.
+ */
+final class GroundScene extends Scene {
+
+    private static final Log LOG = Log.get("demo");
+    /** Areas load within 64 m of the player and unload beyond 96 m; streaming takes about a millisecond a frame. */
+    private static final StreamSettings STREAMING = new StreamSettings(GroundRule.CELL_SIZE, 64f, 96f, 2, 1f);
+    /** Ground slots made before the start, so that walking makes no GL meshes. */
+    private static final int PREPARED = 16;
+
+    private long seed = 7L;
+    private Physics physics;
+    private Themes themes;
+    private SectorGenerator generator;
+    private GroundRule rule;
+    private Ground ground;
+    private GroundBuilder builder;
+    private WorldStreamer streamer;
+    private FollowCamera follow;
+    private int player = World.NONE;
+    private int runner = World.NONE;
+    private GroundRun run;
+    private Label caption;
+    private String measured = "";
+    private float startX;
+    private float startZ;
+    private float captionClock;
+    private int frameSteps;
+    private float worstStep;
+    private String worstName = "";
+
+    @Override
+    protected void enter(EngineContext context) {
+        physics = new Physics(world(), context.assets(), context.events());
+        PhysicsCharacters characters = new PhysicsCharacters(physics);
+        world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
+        world().addSystem(new CharacterControllerSystem(world(), context.events(), characters));
+        world().addSystem(new PhysicsSystem(world(), physics));
+        follow = world().add(world().create(), new FollowCamera());
+        follow.distance = 9f;
+        follow.pitch = 28f;
+        world().addSystem(new FollowCameraSystem(world(), context.renderer().camera(), context.time(),
+                context.input(), new PhysicsCameraProbe(physics)));
+        addLight(context);
+
+        themes = Themes.load(context.assets(), "theme.");
+        generator = new SectorGenerator(
+                ProcgenRules.parse(context.assets().get("world.rules", JsonValue.class), "world/rules.json"),
+                AreaModules.parse(context.assets().get("world.areas", JsonValue.class), "world/areas.json"));
+        ground = new Ground();
+        makeWorld();
+        addCaption();
+    }
+
+    @Override
+    protected void exit() {
+        if (builder != null) {
+            streamer.unloadAll();
+            builder.dispose();
+        }
+    }
+
+    /** The world of {@link #seed}: a new rule, builder and streamer, then the camp. */
+    private void makeWorld() {
+        if (builder != null) {
+            streamer.unloadAll();
+            builder.dispose();
+        }
+        rule = new GroundRule(seed, themes);
+        builder = new GroundBuilder(context().assets(), rule, ground, new PhysicsGround(physics), "material.ground");
+        builder.prepare(PREPARED);
+        builder.setStepListener(this::stepped);
+        streamer = new WorldStreamer(world(), context().events(), generator, seed, builder, STREAMING);
+        SectorLayout layout = generator.generate(seed, 0, 0);
+        AreaPlan camp = rule.plan(layout, layout.safeRoom());
+        startX = camp.hubXMm() / 1000f;
+        startZ = camp.hubZMm() / 1000f;
+        toCamp();
+        context().renderer().materials().warmUp(world());
+    }
+
+    /** Back to the camp in the middle of sector (0, 0), with the player on its feet. */
+    private void toCamp() {
+        streamer.prime(startX, startZ);
+        if (player != World.NONE) {
+            world().destroy(player);
+        }
+        player = world().create();
+        world().setName(player, "player");
+        world().add(player, new Transform()).teleport(startX, ground.heightAt(startX, startZ) + 0.05f, startZ);
+        world().add(player, new Model("model.walker"));
+        world().add(player, new CapsuleBody());
+        world().add(player, new CharacterController()).speed = 6f;
+        world().add(player, new CharacterControls());
+        follow.target = world().ref(player);
+        worstStep = 0f;   // the steps of the prime above were all in one frame, behind the start
+        worstName = "";
+    }
+
+    private void addLight(EngineContext context) {
+        context.renderer().environment().show(null);
+        context.renderer().lighting().ambientIntensity = 0.35f;
+        int sun = world().create();
+        Transform t = world().add(sun, new Transform());
+        t.position.set(30f, 60f, 20f);
+        t.lookAt(0f, 0f, 0f);
+        world().add(sun, new DirectionalLight()).intensity = 1.5f;
+    }
+
+    private void addCaption() {
+        caption = new Label("", ui().skin());
+        Table panel = new Table();
+        panel.setBackground(ui().skin().getDrawable("panel"));
+        panel.add(caption).pad(ui().dp(6f), ui().dp(12f), ui().dp(6f), ui().dp(12f));
+        panel.setTouchable(Touchable.disabled);
+        ui().root().bottom().add(panel).padBottom(ui().dp(12f));
+        ui().root().add(button("Camp", this::again)).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
+        ui().root().add(button("New world", this::newWorld)).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
+        ui().root().add(button("Measure", this::startRun)).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
+    }
+
+    private TextButton button(String text, Runnable action) {
+        TextButton button = new TextButton(text, ui().skin());
+        button.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                action.run();
+            }
+        });
+        return button;
+    }
+
+    private void again() {
+        if (run == null) {
+            toCamp();
+        }
+    }
+
+    private void newWorld() {
+        if (run == null) {
+            seed++;
+            makeWorld();
+        }
+    }
+
+    /** Starts the measured run: the player waits, a point runs ahead and the camera follows it. */
+    private void startRun() {
+        if (run != null) {
+            return;
+        }
+        measured = "";
+        run = new GroundRun(startX, startZ);
+        world().destroy(player);
+        player = World.NONE;
+        runner = world().create();
+        world().add(runner, new Transform()).teleport(startX, 0f, startZ);
+        follow.target = world().ref(runner);
+        follow.yaw = 90f;
+        streamer.unloadAll();
+        streamer.prime(startX, startZ);
+        streamer.resetStats();
+    }
+
+    private void stepped(String name, long nanos) {
+        frameSteps++;
+        float ms = nanos / 1e6f;
+        if (ms > worstStep) {
+            worstStep = ms;
+            worstName = name;
+        }
+        if (run != null) {
+            run.stepped(name, nanos);
+        }
+    }
+
+    @Override
+    protected void update(float delta) {
+        if (context().input().justPressed("reset")) {
+            again();
+        }
+        if (context().input().justPressed("seed")) {
+            newWorld();
+        }
+        if (context().input().justPressed("measure")) {
+            startRun();
+        }
+        float x;
+        float z;
+        if (run != null) {
+            x = run.x();
+            z = run.startZ;
+            float h = ground.heightAt(x, z);
+            world().get(runner, Transform.class).teleport(x, Float.isNaN(h) ? 0f : h, z);
+        } else {
+            Transform t = world().get(player, Transform.class);
+            x = t.position.x;
+            z = t.position.z;
+        }
+        frameSteps = 0;
+        long start = System.nanoTime();
+        streamer.update(x, z);
+        float streamMillis = (System.nanoTime() - start) / 1e6f;
+        if (run != null && run.frame(delta, delta * 1000f, streamMillis)) {
+            measured = run.report();
+            if (run.finished()) {
+                LOG.info("Measured:\n" + measured);
+                endRun();
+            } else {
+                streamer.unloadAll();
+                streamer.prime(startX, startZ);
+            }
+        }
+        captionClock -= delta;
+        if (captionClock <= 0f) {
+            captionClock = 0.25f;
+            caption.setText(status(x, z) + (measured.isEmpty() ? "" : "\n" + measured.trim()));
+        }
+    }
+
+    private void endRun() {
+        run = null;
+        world().destroy(runner);
+        runner = World.NONE;
+        follow.yaw = 0f;
+        toCamp();
+    }
+
+    private String status(float x, float z) {
+        AreaGround area = ground.areaAt(x, z);
+        String where = area == null ? "no ground"
+                : area.plan().name() + ", " + area.plan().theme().id() + String.format(Locale.ROOT, ", %.2f m",
+                        ground.heightAt(x, z));
+        WorldStreamer.Stats s = streamer.stats();
+        String running = run == null ? ""
+                : String.format(Locale.ROOT, "\nmeasuring: round %d of %d, %.0f m", run.round() + 1,
+                        GroundRun.ROUNDS, run.x() - startX);
+        return String.format(Locale.ROOT,
+                "seed %d   |   %s%nareas %d, waiting %d, ground models %d   |   worst step %.2f ms (%s)%s",
+                seed, where, ground.areaCount(), s.waitingRooms(), builder.slotCount(), worstStep, worstName,
+                running);
+    }
+}
