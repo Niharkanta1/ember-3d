@@ -4,7 +4,7 @@ This chapter shows how the two Phase 5 demos are made: bodies, joints and moving
 jumps and climbs on them, the cameras that follow it, its animation, and the sky, fog and weather around it. It assumes
 a game of your own (chapter 04) and maps from the editor (chapter 04b).
 
-> Status: written for the developer's review (G3-5, 2026-12-18), from the delivered code, F3-060 to F3-074, and the two
+> Status: approved by the developer (G3-5, 2026-12-18). Written from the delivered code, F3-060 to F3-074, and the two
 > demos `demo-platformer25d` and `demo-platformer3d`. Every example below is taken from them. Both demos were played
 > through by scripts and checked by pictures on desktop and on a phone; nobody has played them through by hand yet.
 

@@ -299,7 +299,7 @@ animation do not depend on each other until the demos. Each task gets its spec f
 | I3-796 Weather and ambient effects | F3-074 | Implemented 2026-12-17, 600 particles over the phone budget | I3-792 |
 | I3-800 demo-platformer25d | F3-070 | Done 2026-12-17; the developer's judgement of the feel is open | I3-720, I3-750, I3-760, I3-790, I3-794, I3-796 |
 | I3-810 demo-platformer3d | F3-071 | Done 2026-12-17; the developer's judgement of the feel is open | I3-800 |
-| G3-5 Guide chapter 05 | — | Written 2026-12-18, waits for the developer's review | I3-810 |
+| G3-5 Guide chapter 05 | — | Done, approved 2026-12-18; Phase 5 complete | I3-810 |
 
 - **I3-700 Physics base** (F3-060, new module `ember-physics`): static, moving and kinematic bodies as components with
   box, sphere, capsule, hull and mesh shapes, mass, friction and layers; stepped in `FIXED` without worker threads;
