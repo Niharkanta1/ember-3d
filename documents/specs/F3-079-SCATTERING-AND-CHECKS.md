@@ -1,0 +1,146 @@
+# F3-079 — Scattering and the checks
+
+- Status: Draft at template depth 2026-12-18, written with the rest of Phase 5b's specs (F3-076 to F3-094) for one
+  review by the developer
+- Phase: 5b
+- Module / package: `kit-gameplay` (`kit.procgen`)
+- Depends on: F3-078 (generated ground), F3-046 (loot tables, for items); spikes S3-10 and S3-11
+- Tasks: I3-850
+
+## Goal
+Strew each generated area with props and items by **rules from data**, set at rest on the ground, the same on every
+device; keep the way between the gates free; and **check** every area before it is used: each gate reached on foot, no
+prop inside another, every item reachable. An area that fails is made again with the next number from the seed.
+
+## Scope
+- **Scatter rules** (`scatter/<id>.scatter.json`, named by a theme), a list of entries, each with:
+  - `prefab` (or a weighted list of prefabs), `count` (min–max per area, or per 100 m²), `spacing` (metres to any
+    other scattered object), `slope` (max degrees; round props 2°, barrels 5°, boxes 30°, as S3-10 found),
+    `near` (optional: `cliff`, `water`, `gate`, `path`, `group:<tag>` with a distance), `away` (the same, kept away),
+    `groups` (size min–max and spread, for barrels that like groups), `turn` (random yaw, or facing the nearest
+    cliff for crates at walls), `layer` (`prop` or `item`).
+  - Items: entries with `loot` (a loot table, F3-046) instead of a prefab, `near: detour` (a place off the path that
+    the walk check reaches, GD3-002's "items lie where a detour leads").
+- **Placement**, integer-seeded per area from `SectorGenerator.sectorSeed` and the room index, so it is the same in any
+  load order: candidates on a jittered lattice of 1.2 m (S3-10's spacing); each entry takes candidates in a seeded
+  order and keeps those that pass its rules; positions are snapped to millimetres; the height comes from `Ground`.
+  - **At rest:** a prop's bottom is set on the ground under its footprint (the lowest of four corners, then lifted by
+    1 cm), turned to the ground's slope only if its entry says `align: true`; round props only where the ground is
+    within 2° of flat.
+  - **The way kept free:** no prop within the path's 3 m and its shoulder, nor within 3 m of a gate.
+  - Spread over frames: 10 props a step (S3-10), part of the area's staged build after the ground (F3-078).
+- **The checks**, on the area's own walkability grid of 0.5 m cells made from the ground (slope ≤ 45° and no step over
+  0.4 m between cells is walkable; water deeper than 0.9 m is not, F3-082) minus scattered props' footprints:
+  1. every gate reaches every other gate (flood fill);
+  2. no two scattered objects overlap (footprint circles, plus height for stacked ones);
+  3. every item is reached from a gate;
+  4. no prop stands on a cliff edge it would fall off (its footprint on one walkable level).
+  - **A failed area** is planned again with `attempt + 1` (the heights stay; scattering uses the new attempt's seed)
+    up to 8 attempts; the 9th failure is a `ProcgenException` naming the sector, room and check, which a test of many
+    seeds must never see. The attempt number is part of the area's identity for saving (F3-093).
+- **Debug view** (dev mode): the walkability grid, the path band and failed checks drawn over the area (`ember.debug`).
+
+## Non-goals
+- Grass and trees (F3-080), which are scattered by their own, cheaper lattice; they are checked here only as obstacles
+  where their trunks have collision.
+- Physics after placement: props are dynamic bodies that fall asleep (F3-060's sleep settings); placement makes sure
+  they start at rest.
+- Hand-made places (F3-090), which are carved out of the scatter area before it runs.
+
+## User-facing behaviour
+Each area has props in groups and at walls, items off the path behind a detour, and a free way between its gates. No
+crate sits inside another or rolls away when the area appears.
+
+## API sketch
+```java
+// kit.procgen
+@PublicApi public final class ScatterRules {          // from data
+    public static ScatterRules parse(JsonValue json, String source);
+    public int entryCount();
+    public ScatterEntry entry(int index);
+}
+
+@PublicApi public record Scattered(String prefab, String loot, float x, float y, float z, float yawDegrees,
+                                   float radius, String layer) { }
+
+@PublicApi public final class Scatterer {
+    public Scatterer(PrefabFootprints footprints);    // radius and height of each prefab, read once from prefabs
+    /** Plans the objects of one area into {@code out}; seeded, no entities made. Linear in candidates. */
+    public void plan(AreaGround ground, ScatterRules rules, long seed, Array<Scattered> out);
+}
+
+@PublicApi public final class AreaChecks {
+    public enum Failure { NONE, GATE_UNREACHABLE, OVERLAP, ITEM_UNREACHABLE, PROP_ON_EDGE }
+    /** Checks one area as planned; fills {@code report} with what failed, if anything. */
+    public Failure check(AreaGround ground, Array<Scattered> planned, CheckReport report);
+}
+
+/** Spawns planned objects ten a step; part of GroundBuilder's staged build. */
+@PublicApi public interface ScatterSpawner {
+    int spawn(World world, Scattered object);         // the game's prefab spawn; kit-physics sets bodies at rest
+}
+```
+
+## API review (`CODING_GUIDELINES.md`, "API design")
+- **Happy path:** a theme names its scatter file; `GroundBuilder` plans, checks and spawns; the game only supplies the
+  spawner (usually `PrefabLibrary.spawn`).
+- **Names:** "scatter", "check", "footprint", "attempt" as GD3-002.
+- **Units and conventions:** metres, degrees; yaw 0 faces +Z.
+- **Per-frame calls:** spawning steps (10 objects); planning and checks run in the area's build steps.
+- **Cost:** `plan` is linear in candidates times entries (about 700 candidates, 10 entries); `check` is a flood fill
+  of the area's grid (about 4,200 cells): both bounded and named in the Javadoc; both split into steps if they exceed
+  2 ms on the phone.
+- **Internal state:** `Scattered` is an immutable record; the planner reuses its candidate arrays.
+- **Misuse:** a prefab in a rule that does not exist → `ProcgenException` at load naming file and entry; an entry with
+  `slope` over 90 or a negative count → the same, naming the field.
+
+## Data model
+`scatter/*.scatter.json`; footprints read from each prefab's `RigidBody` (box half extents or radius); nothing saved
+beyond what F3-093 saves (taken items and broken props by area and object index).
+
+## Dependencies
+`kit.procgen` → `kit.common`, `ember-core` (`ember.data`, `ember.ecs`). Loot tables through a small interface so that
+`kit.procgen` does not depend on `kit.inventory` (`ARCHITECTURE.md` rule 7): `LootRoller`, fulfilled by the game.
+
+## Lifecycle/resource ownership
+Scattered entities belong to the area and are destroyed with it by the streamer. Planned arrays are reused per area.
+
+## Error handling
+Data errors at load (`ProcgenException`); a 9th failed attempt throws; a spawn that fails (missing prefab at runtime)
+logs and skips that object.
+
+## Performance considerations
+- Phone: planning, checking and spawning, each step at most 2 ms; 100 props in 10 steps (S3-10: 25 props took 2.9 ms
+  median, 7 worst, hence 10).
+- Desktop: an area's whole scatter and check under 2 ms.
+- Props at rest: 95% asleep 3 s after their area, none moved more than 0.5 m (S3-10's criteria).
+
+## Worked example
+```json
+{ "entries": [
+  { "prefab": "prefab.barrel", "count": [4, 8], "groups": { "size": [2, 4], "spread": 1.2 }, "slope": 5,
+    "spacing": 1.0, "near": { "cliff": 6 } },
+  { "prefab": "prefab.crate", "count": [6, 10], "slope": 30, "spacing": 1.2, "near": { "cliff": 1.5 },
+    "turn": "face-cliff" },
+  { "loot": "loot.area-common", "count": [1, 2], "near": { "detour": 8 }, "layer": "item" } ] }
+```
+
+## Acceptance criteria
+1. The same seed gives the same objects at the same millimetres in any load order; a hash test of 20 areas fixes it.
+2. Over 1,000 seeds × 12 areas: no area needs more than 8 attempts; at most 5% need a second.
+3. Every check fails on a hand-made bad case (a prop across the path, two crates in one place, an item on an island).
+4. Props of an area: 95% asleep after 3 s, none moved more than 0.5 m, with the theme's rules (S3-10).
+5. No step over 2 ms on the phone (release, three rounds, 20 areas).
+6. No prop on the path or within 3 m of a gate.
+
+## Tests
+`ScatterRulesTest` (parsing and errors), `ScattererTest` (fixed hashes, spacing, slopes, groups, near/away, path kept
+free), `AreaChecksTest` (each failure), `ManySeedsTest` (1,000 seeds, attempts), the rest test in `demo-ground` with
+physics (`kit-physics`).
+
+## Risks/open questions
+1. **Retries change the scatter but not the heights.** If the ground itself fails (a gate cut off by a cliff), only the
+   rule can fix it: the walk check of the heights alone runs first, and a failure of it is a bug in F3-078's paths,
+   reported by `ManySeedsTest`.
+2. **Detours** need a notion of "off the path but reachable": the first version takes walkable cells 6–12 m from the
+   path, reached by flood fill; tuned in play.
