@@ -9,5 +9,5 @@ One report per spike (`S3-xx`), from `../templates/SPIKE_TEMPLATE.md`. The plann
 | S3-03 | [`S3-03-ANIMATION.md`](S3-03-ANIMATION.md) | Run 2026-12-16 on desktop and the phone; finding proposed |
 | S3-07 | [`S3-07-COMBAT-BUDGET.md`](S3-07-COMBAT-BUDGET.md) | Run 2026-12-06; finding taken as proposed (standing approval), for review |
 | S3-08 | [`S3-08-GENERATION-PERSISTENCE.md`](S3-08-GENERATION-PERSISTENCE.md) | Run 2026-12-14; finding approved by the developer 2026-12-14 |
-| S3-09 | [`S3-09-RAGDOLLS.md`](S3-09-RAGDOLLS.md) | Planned 2026-12-18 |
+| S3-09 | [`S3-09-RAGDOLLS.md`](S3-09-RAGDOLLS.md) | Run 2026-12-18 on desktop and the phone; finding proposed |
 | S3-10 | [`S3-10-GENERATED-GROUND.md`](S3-10-GENERATED-GROUND.md) | Planned 2026-12-18 |

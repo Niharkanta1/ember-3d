@@ -393,7 +393,7 @@ at the start of the game's own task; until then it is "the physics shooter". And
 **At a glance:**
 | Task | Spec | Status | Needs |
 |---|---|---|---|
-| S3-09 Ragdolls | spike | Planned 2026-12-18 | — |
+| S3-09 Ragdolls | spike | Run 2026-12-18: yes with our own ragdoll; 3 at once fit the phone, 6 do not (finding proposed) | — |
 | S3-10 Generated ground | spike | Planned 2026-12-18 | — |
 | The task list | — | Written after both spikes, for the developer's approval | S3-09, S3-10 |
 

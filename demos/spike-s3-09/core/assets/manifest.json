@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "model.dummy", "path": "models/dummy.glb", "type": "model", "group": "global" },
+    { "id": "model.box", "path": "models/box.gltf", "type": "model", "group": "global" },
+    { "id": "model.sphere", "path": "models/sphere.gltf", "type": "model", "group": "global" },
+    { "id": "model.capsule", "path": "models/capsule.gltf", "type": "model", "group": "global" },
+    { "id": "model.ground", "path": "models/ground.gltf", "type": "model", "group": "global" }
+  ]
+}
