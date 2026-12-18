@@ -1,7 +1,7 @@
 # F3-088 — Explosions
 
-- Status: Draft at template depth 2026-12-18, written with the rest of Phase 5b's specs (F3-076 to F3-094) for one
-  review by the developer
+- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+  proposal as written
 - Phase: 5b
 - Module / package: `kit-physics` (`kit.physics`); `kit-gameplay` (`kit.common`)
 - Depends on: F3-061 (overlaps, rays), F3-084 (pushes, knockback), F3-087 (breakable props), F3-031 (particles),

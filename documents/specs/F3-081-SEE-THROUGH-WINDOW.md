@@ -1,7 +1,7 @@
 # F3-081 — See-through window
 
-- Status: Draft at template depth 2026-12-18, written with the rest of Phase 5b's specs (F3-076 to F3-094) for one
-  review by the developer
+- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+  proposal as written
 - Phase: 5b
 - Module / package: `ember-core` (`ember.render`, `render.internal`, shader includes)
 - Depends on: F3-011 (shaders and materials), F3-077 (render fixes), F3-083 (tiers); spike S3-11

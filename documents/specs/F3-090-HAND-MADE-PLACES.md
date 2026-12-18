@@ -1,7 +1,7 @@
 # F3-090 — Hand-made places on generated ground
 
-- Status: Draft at template depth 2026-12-18, written with the rest of Phase 5b's specs (F3-076 to F3-094) for one
-  review by the developer
+- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+  proposal as written
 - Phase: 5b
 - Module / package: `kit-gameplay` (`kit.procgen`); `ember-devtools` (the map editor); `ember-core` (`ember.scene3d`
   map files)

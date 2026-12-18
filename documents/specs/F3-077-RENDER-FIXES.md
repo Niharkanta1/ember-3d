@@ -1,7 +1,7 @@
 # F3-077 — Render fixes: grey textures, blend while playing
 
-- Status: Draft at template depth 2026-12-18, written with the rest of Phase 5b's specs (F3-076 to F3-094) for one
-  review by the developer
+- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+  proposal as written
 - Phase: 5b
 - Module / package: `ember-core` (`ember.assets.internal`, `ember.render`, `render.internal`)
 - Depends on: F3-011 (shaders and materials), F3-018 (instancing)

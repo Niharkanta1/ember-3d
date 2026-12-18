@@ -1,7 +1,7 @@
 # F3-094 — Phone budgets for the physics shooter
 
-- Status: Draft at template depth 2026-12-18, written with the rest of Phase 5b's specs (F3-076 to F3-094) for one
-  review by the developer
+- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+  proposal as written
 - Phase: 5b
 - Module / package: the game (`games/<name>`), and fixes in whichever module a measurement points at
 - Depends on: F3-052 (Phase 4's phone budgets, the profile build and overlay), F3-083 (graphics levels), F3-091 to

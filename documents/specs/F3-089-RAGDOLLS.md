@@ -1,7 +1,7 @@
 # F3-089 — Ragdolls
 
-- Status: Draft at template depth 2026-12-18, written with the rest of Phase 5b's specs (F3-076 to F3-094) for one
-  review by the developer
+- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+  proposal as written
 - Phase: 5b
 - Module / package: `ember-physics` (`ember.physics`, `physics.internal`)
 - Depends on: F3-060 (bodies, sleep), F3-063 (joints), F3-026 and F3-067 (animation, the pose hook), F3-076 (ground

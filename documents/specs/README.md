@@ -76,25 +76,25 @@
 | F3-073 | Fog and shadows (`F3-073-FOG-AND-SHADOWS.md`) | 5 | `ember-core` (`ember.render`), `kit-gameplay`, `kit-physics` | Implemented 2026-12-17 |
 | F3-074 | Weather and ambient effects (`F3-074-WEATHER-AND-AMBIENCE.md`) | 5 | `ember-core` (`ember.particles`, `ember.render`) | Implemented 2026-12-17, 600 particles over the phone budget |
 | F3-075 | Prototype: aiming and jumping from above (`F3-075-PROTO-HEIGHTS.md`) | 5b | `demos/proto-heights` | Implemented (I3-820, 2026-12-18); fixed after the developer played it |
-| F3-076 | Height-field and cylinder shapes (`F3-076-HEIGHT-FIELD-AND-CYLINDER.md`) | 5b | `ember-physics` | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-077 | Render fixes: grey textures, blend while playing (`F3-077-RENDER-FIXES.md`) | 5b | `ember-core` (`ember.assets`, `ember.render`) | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-078 | Generated ground (`F3-078-GENERATED-GROUND.md`) | 5b | `kit-gameplay` (`kit.procgen`), `ember-core`, `kit-physics` | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-079 | Scattering and the checks (`F3-079-SCATTERING-AND-CHECKS.md`) | 5b | `kit-gameplay` (`kit.procgen`) | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-080 | Ground cover: grass and trees (`F3-080-GRASS-AND-TREES.md`) | 5b | `ember-core` (`ember.render`), `kit.procgen` | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-081 | See-through window (`F3-081-SEE-THROUGH-WINDOW.md`) | 5b | `ember-core` (`ember.render`) | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-082 | Water areas (`F3-082-WATER-AREAS.md`) | 5b | `ember-physics`, `kit.character`, `kit-physics` | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-083 | Render scale by quality tier (graphics levels) (`F3-083-RENDER-SCALE-BY-TIER.md`) | 5b | `ember-core` (`ember.render`) | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-084 | Shooter movement, shots and hits on physics (`F3-084-SHOOTER-ON-PHYSICS.md`) | 5b | `kit.combat`, `kit.common`, `kit.character`, `kit-physics` | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-085 | Senses and swarm movement on physics (`F3-085-SENSES-AND-SWARM-ON-PHYSICS.md`) | 5b | `kit.ai`, `kit-physics` | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-086 | Path finding over heights (`F3-086-PATHS-OVER-HEIGHTS.md`) | 5b | `ember-core` (`ember.navgrid`), `kit.procgen` | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-087 | Breakable props (`F3-087-BREAKABLE-PROPS.md`) | 5b | `kit-physics` | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-088 | Explosions (`F3-088-EXPLOSIONS.md`) | 5b | `kit-physics` | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-089 | Ragdolls (`F3-089-RAGDOLLS.md`) | 5b | `ember-physics` | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-090 | Hand-made places on generated ground (`F3-090-HAND-MADE-PLACES.md`) | 5b | `kit.procgen`, `ember-devtools`, `ember.scene3d` | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-091 | The physics shooter: game module and first areas (`F3-091-PHYSICS-SHOOTER-GAME-AND-AREAS.md`) | 5b | `games/<name>` | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-092 | The physics shooter: enemies and the boss (`F3-092-PHYSICS-SHOOTER-ENEMIES-AND-BOSS.md`) | 5b | `games/<name>` | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-093 | The physics shooter: weapons, items, menus and saving (`F3-093-PHYSICS-SHOOTER-WEAPONS-ITEMS-MENUS-SAVING.md`) | 5b | `games/<name>` | Draft at template depth 2026-12-18; the whole phase waits for one review |
-| F3-094 | Phone budgets for the physics shooter (`F3-094-PHYSICS-SHOOTER-PHONE-BUDGETS.md`) | 5b | the game, any module | Draft at template depth 2026-12-18; the whole phase waits for one review |
+| F3-076 | Height-field and cylinder shapes (`F3-076-HEIGHT-FIELD-AND-CYLINDER.md`) | 5b | `ember-physics` | Ready, approved 2026-12-18 |
+| F3-077 | Render fixes: grey textures, blend while playing (`F3-077-RENDER-FIXES.md`) | 5b | `ember-core` (`ember.assets`, `ember.render`) | Ready, approved 2026-12-18 |
+| F3-078 | Generated ground (`F3-078-GENERATED-GROUND.md`) | 5b | `kit-gameplay` (`kit.procgen`), `ember-core`, `kit-physics` | Ready, approved 2026-12-18 |
+| F3-079 | Scattering and the checks (`F3-079-SCATTERING-AND-CHECKS.md`) | 5b | `kit-gameplay` (`kit.procgen`) | Ready, approved 2026-12-18 |
+| F3-080 | Ground cover: grass and trees (`F3-080-GRASS-AND-TREES.md`) | 5b | `ember-core` (`ember.render`), `kit.procgen` | Ready, approved 2026-12-18 |
+| F3-081 | See-through window (`F3-081-SEE-THROUGH-WINDOW.md`) | 5b | `ember-core` (`ember.render`) | Ready, approved 2026-12-18 |
+| F3-082 | Water areas (`F3-082-WATER-AREAS.md`) | 5b | `ember-physics`, `kit.character`, `kit-physics` | Ready, approved 2026-12-18 |
+| F3-083 | Render scale by quality tier (graphics levels) (`F3-083-RENDER-SCALE-BY-TIER.md`) | 5b | `ember-core` (`ember.render`) | Ready, approved 2026-12-18 |
+| F3-084 | Shooter movement, shots and hits on physics (`F3-084-SHOOTER-ON-PHYSICS.md`) | 5b | `kit.combat`, `kit.common`, `kit.character`, `kit-physics` | Ready, approved 2026-12-18 |
+| F3-085 | Senses and swarm movement on physics (`F3-085-SENSES-AND-SWARM-ON-PHYSICS.md`) | 5b | `kit.ai`, `kit-physics` | Ready, approved 2026-12-18 |
+| F3-086 | Path finding over heights (`F3-086-PATHS-OVER-HEIGHTS.md`) | 5b | `ember-core` (`ember.navgrid`), `kit.procgen` | Ready, approved 2026-12-18 |
+| F3-087 | Breakable props (`F3-087-BREAKABLE-PROPS.md`) | 5b | `kit-physics` | Ready, approved 2026-12-18 |
+| F3-088 | Explosions (`F3-088-EXPLOSIONS.md`) | 5b | `kit-physics` | Ready, approved 2026-12-18 |
+| F3-089 | Ragdolls (`F3-089-RAGDOLLS.md`) | 5b | `ember-physics` | Ready, approved 2026-12-18 |
+| F3-090 | Hand-made places on generated ground (`F3-090-HAND-MADE-PLACES.md`) | 5b | `kit.procgen`, `ember-devtools`, `ember.scene3d` | Ready, approved 2026-12-18 |
+| F3-091 | The physics shooter: game module and first areas (`F3-091-PHYSICS-SHOOTER-GAME-AND-AREAS.md`) | 5b | `games/<name>` | Ready, approved 2026-12-18 |
+| F3-092 | The physics shooter: enemies and the boss (`F3-092-PHYSICS-SHOOTER-ENEMIES-AND-BOSS.md`) | 5b | `games/<name>` | Ready, approved 2026-12-18 |
+| F3-093 | The physics shooter: weapons, items, menus and saving (`F3-093-PHYSICS-SHOOTER-WEAPONS-ITEMS-MENUS-SAVING.md`) | 5b | `games/<name>` | Ready, approved 2026-12-18 |
+| F3-094 | Phone budgets for the physics shooter (`F3-094-PHYSICS-SHOOTER-PHONE-BUDGETS.md`) | 5b | the game, any module | Ready, approved 2026-12-18 |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

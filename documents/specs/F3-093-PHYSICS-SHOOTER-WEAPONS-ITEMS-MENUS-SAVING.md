@@ -1,7 +1,7 @@
 # F3-093 — The physics shooter: weapons, items, menus and saving
 
-- Status: Draft at template depth 2026-12-18, written with the rest of Phase 5b's specs (F3-076 to F3-094) for one
-  review by the developer
+- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+  proposal as written
 - Phase: 5b
 - Module / package: `games/<name>` (`.weapon`, `.item`, `.ui`, `.save`); names follow F3-091's choice
 - Depends on: F3-091, F3-092; F3-045 (stats), F3-046 (inventory, loot), F3-047 (interaction), F3-040 (world

@@ -1,7 +1,7 @@
 # F3-079 — Scattering and the checks
 
-- Status: Draft at template depth 2026-12-18, written with the rest of Phase 5b's specs (F3-076 to F3-094) for one
-  review by the developer
+- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+  proposal as written
 - Phase: 5b
 - Module / package: `kit-gameplay` (`kit.procgen`)
 - Depends on: F3-078 (generated ground), F3-046 (loot tables, for items); spikes S3-10 and S3-11

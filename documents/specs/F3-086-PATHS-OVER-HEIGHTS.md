@@ -1,7 +1,7 @@
 # F3-086 — Path finding over heights
 
-- Status: Draft at template depth 2026-12-18, written with the rest of Phase 5b's specs (F3-076 to F3-094) for one
-  review by the developer
+- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+  proposal as written
 - Phase: 5b
 - Module / package: `ember-core` (`ember.navgrid`); `kit-gameplay` (`kit.procgen`, building the grid from ground)
 - Depends on: F3-025 (grid navigation), F3-078 (ground), F3-079 (the walk checks), F3-090 (hand-made places)

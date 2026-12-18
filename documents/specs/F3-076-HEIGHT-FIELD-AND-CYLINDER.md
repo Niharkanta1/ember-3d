@@ -1,7 +1,7 @@
 # F3-076 — Height-field and cylinder shapes
 
-- Status: Draft at template depth 2026-12-18, written with the rest of Phase 5b's specs (F3-076 to F3-094) for one
-  review by the developer
+- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+  proposal as written
 - Phase: 5b
 - Module / package: `ember-physics` (`ember.physics`, `physics.internal`)
 - Depends on: F3-060 (rigid bodies), F3-061 (queries), F3-064 (capsules); spikes S3-09 and S3-10

@@ -1,7 +1,7 @@
 # F3-087 — Breakable props
 
-- Status: Draft at template depth 2026-12-18, written with the rest of Phase 5b's specs (F3-076 to F3-094) for one
-  review by the developer
+- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+  proposal as written
 - Phase: 5b
 - Module / package: `kit-physics` (`kit.physics`); `kit-gameplay` (`kit.common` health, `kit.procgen` world state)
 - Depends on: F3-060 (rigid bodies, sleep), F3-084 (shots push bodies), F3-040 (world persistence), F3-079 (scattered

@@ -396,26 +396,26 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | S3-09 Ragdolls | spike | Run 2026-12-18: yes with our own ragdoll; 3 at once fit the phone, 6 do not (finding accepted 2026-12-18) | — |
 | S3-10 Generated ground | spike | Run 2026-12-18: heights the same everywhere, props asleep, slopes walked; collision must be a height field to fit the phone (finding accepted 2026-12-18) | — |
 | S3-11 Grass, jungle trees and water | spike | Run 2026-12-18: works and is the same everywhere, see-through window around the player at no cost; the phone misses 60 fps on its screen's resolution and making grass must be cheaper (finding accepted 2026-12-18) | S3-10 |
-| I3-820 Prototype: aiming and jumping from above | F3-075 | Implemented 2026-12-18; fixed 2026-12-18 after the developer played it (shots up and down in sight, the pit a lower floor); aim mode and helpers chosen in the review of F3-084 | — |
-| I3-830 Height-field and cylinder shapes | F3-076 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | — |
-| I3-835 Render fixes: grey textures, blend while playing | F3-077 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | — |
-| I3-840 Generated ground | F3-078 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-830 |
-| I3-850 Scattering and the checks | F3-079 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-840 |
-| I3-860 Ground cover: grass and trees | F3-080 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-840, I3-835 |
-| I3-865 See-through window | F3-081 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-835 |
-| I3-870 Water areas | F3-082 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-840 |
-| I3-875 Render scale by quality tier | F3-083 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | — |
-| I3-880 Shooter movement, shots and hits on physics | F3-084 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-820 |
-| I3-890 Senses and swarm movement on physics | F3-085 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-880 |
-| I3-900 Path finding over heights | F3-086 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-840 |
-| I3-910 Breakable props | F3-087 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-880 |
-| I3-920 Explosions | F3-088 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-910 |
-| I3-930 Ragdolls | F3-089 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | — |
-| I3-940 Hand-made places on generated ground | F3-090 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-850 |
-| I3-950 The physics shooter: game module and first areas | F3-091 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-850 to I3-940 |
-| I3-960 The physics shooter: enemies and the boss | F3-092 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-950 |
-| I3-970 The physics shooter: weapons, items, menus and saving | F3-093 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-950 |
-| I3-980 Phone budgets | F3-094 | Spec written 2026-12-18; waits for the developer's one review of all Phase 5b specs | I3-960, I3-970 |
+| I3-820 Prototype: aiming and jumping from above | F3-075 | Implemented 2026-12-18; fixed 2026-12-18 after the developer played it (shots up and down in sight, the pit a lower floor); mode 3 and the helpers approved with F3-084 and F3-091 | — |
+| I3-830 Height-field and cylinder shapes | F3-076 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | — |
+| I3-835 Render fixes: grey textures, blend while playing | F3-077 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | — |
+| I3-840 Generated ground | F3-078 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-830 |
+| I3-850 Scattering and the checks | F3-079 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-840 |
+| I3-860 Ground cover: grass and trees | F3-080 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-840, I3-835 |
+| I3-865 See-through window | F3-081 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-835 |
+| I3-870 Water areas | F3-082 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-840 |
+| I3-875 Render scale by quality tier | F3-083 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | — |
+| I3-880 Shooter movement, shots and hits on physics | F3-084 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-820 |
+| I3-890 Senses and swarm movement on physics | F3-085 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-880 |
+| I3-900 Path finding over heights | F3-086 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-840 |
+| I3-910 Breakable props | F3-087 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-880 |
+| I3-920 Explosions | F3-088 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-910 |
+| I3-930 Ragdolls | F3-089 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | — |
+| I3-940 Hand-made places on generated ground | F3-090 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-850 |
+| I3-950 The physics shooter: game module and first areas | F3-091 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-850 to I3-940 |
+| I3-960 The physics shooter: enemies and the boss | F3-092 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-950 |
+| I3-970 The physics shooter: weapons, items, menus and saving | F3-093 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-950 |
+| I3-980 Phone budgets | F3-094 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-960, I3-970 |
 | G3-5b Guide chapter 05b | — | Approved 2026-12-18; the phase gate | I3-980 |
 
 The steps of GD3-002: (1) the spikes and a prototype area for aiming and jumping seen from above; (2) ground, themes,
