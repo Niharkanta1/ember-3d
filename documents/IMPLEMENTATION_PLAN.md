@@ -13,8 +13,8 @@
 | S3-08 | Generation and persistence: time to generate and load a sector of 20 rooms on the emulator; save size after 50 explored rooms; layout determinism across desktop and Android | 1 day | start of Phase 3 |
 | S3-02 | Do a physics library's natives work on desktop and Android (debug and R8 release)? What do a capsule character and 200 bodies cost? (first gdx-bullet, then Jolt through xJolt) | 2 days | run 2026-12-16 with xJolt: good from API 29, does not load on API 23; `spikes/S3-02-PHYSICS.md`, accepted by the developer 2026-12-16 (ADR3-005, ADR3-004 amended) |
 | S3-03 | With gdx-gltf: blending two animations and a layer, root motion, and animation events. Cost for 30 skinned characters on the emulator? | 1 day | run 2026-12-16 on desktop and the phone (emulator left out by the developer's choice): yes, with our own pose blender; `spikes/S3-03-ANIMATION.md`, finding proposed |
-| S3-09 | Ragdolls with xJolt: can they drive our skinned glTF models, and what do 6 cost on the phone beside 150 bodies? | 1 day | start of Phase 5b (GD3-002) |
-| S3-10 | Generated ground: time to make an area (heights, mesh, physics collision, 100 props) while playing on the phone; same heights on every device; do props at rest on slopes fall asleep? | 1 day | start of Phase 5b (GD3-002) |
+| S3-09 | Ragdolls with xJolt: can they drive our skinned glTF models, and what do 6 cost on the phone beside 150 bodies? | 1 day | start of Phase 5b (GD3-002); planned 2026-12-18 (`spikes/S3-09-RAGDOLLS.md`) |
+| S3-10 | Generated ground: time to make an area (heights, mesh, physics collision, 100 props) while playing on the phone; same heights on every device; do props at rest on slopes fall asleep? | 1 day | start of Phase 5b (GD3-002); planned 2026-12-18 (`spikes/S3-10-GENERATED-GROUND.md`) |
 | S3-04 | recast4j: licence, Android build, navmesh build time for a 100×100 m level, path and crowd costs | 1 day | start of Phase 6 |
 | S3-05 | Instancing, LOD and culling for 500 units in libGDX 3D; what is left on the emulator? | 2 days | start of Phase 9 |
 | S3-06 | The semirealistic desktop pipeline: gdx-gltf forward versus clustered forward or deferred, SSAO and cascaded shadows on GL 3.3 at 1080p | 3 days | start of Phase 10 |
@@ -383,3 +383,25 @@ clips in Phase 5).
 2. **Android 10 to 12, still open.** The phone runs Android 13, and the library was never tried on API 29 to 32,
    which physics games promise to support. Proposal: the phone for every task, and one run on an API 29 emulator at the end of I3-700 and at
    the phase gate. The emulator image is a download and waits for the developer's yes.
+
+## Phase 5b — The physics shooter (GD3-002 approved by the developer 2026-12-18)
+A second top-down shooter on uneven generated ground, with props that tumble and break, explosions, ragdoll enemies,
+jumping and platforms (`specs/GD3-002-PHYSICS-SHOOTER.md`). The first version: one sector of about 12 areas with 3
+themes and a boss, 3 enemies, 4 weapons, about 15 kinds of props and 8 kinds of items. Its setting and name are decided
+at the start of the game's own task; until then it is "the physics shooter". Android minSdk 29.
+
+**At a glance:**
+| Task | Spec | Status | Needs |
+|---|---|---|---|
+| S3-09 Ragdolls | spike | Planned 2026-12-18 | — |
+| S3-10 Generated ground | spike | Planned 2026-12-18 | — |
+| The task list | — | Written after both spikes, for the developer's approval | S3-09, S3-10 |
+
+The steps of GD3-002: (1) the spikes and a prototype area for aiming and jumping seen from above; (2) ground, themes,
+scattering and the checks; (3) the shooter's systems on physics, and path finding with heights; (4) props, breaking,
+explosions, ragdolls; (5) the game module with its areas, enemies, weapons, items, boss and menus; (6) phone budgets
+and the guide chapter `05b`. The spikes decide how steps 2 and 4 are cut into tasks; each task then gets its spec at
+template depth before its code.
+
+**No download is needed for either spike:** xJolt 5.3.0.2 has ragdolls, swing-twist joints, skeletons and height
+fields.

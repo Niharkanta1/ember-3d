@@ -1,10 +1,11 @@
 # GD3-002 — A top-down shooter with physics
 
-- Status: Draft 2026-12-16, for the developer's review. **Decided by the developer (2026-12-16):** a second shooter,
+- Status: **Approved by the developer 2026-12-18, with every proposal as written** (questions 3 and 4 included).
+  **Decided by the developer (2026-12-16):** a second shooter,
   seen from above, with destructible props, explosions, ragdoll enemies, and jumping and platforms; a full game, built
   after Phase 5, which keeps its two platformer demos; a **generated world whose ground is uneven, not a plane, with
-  different props and items on it**. Everything else here is a proposal
-- Phase: 5b (proposed), after Phase 5
+  different props and items on it**. The rest was a proposal until the approval
+- Phase: 5b, after Phase 5
 - Module: `games/<name>`; Android minSdk 29 (ADR3-004, amended)
 - Depends on: ADR3-005 (amended: Jolt through xJolt), Phase 5 (`ember-physics`, `kit-physics`, animation), spikes
   S3-09 and S3-10
@@ -107,11 +108,11 @@ Bodies that rest should fall asleep. In S3-02 they mostly did not, which must be
 1. **Structure:** answered 2026-12-16, a generated world with uneven ground, different props and items.
 2. **Areas or open land:** answered 2026-12-16, **areas joined by paths.** An area can close for a fight, the camera and
    the phone have less to show, and today's generator fits.
-3. **Size of the first version.** Proposed: one sector of about 12 areas with 3 themes and a boss, 3 enemies, 4
+3. **Size of the first version.** Approved 2026-12-18 as proposed: one sector of about 12 areas with 3 themes and a boss, 3 enemies, 4
    weapons, about 15 kinds of props and 8 kinds of items; then new sectors go on with the same content.
-4. **Setting and name.** Proposed: decide at the start of Phase 5b; until then "the physics shooter".
+4. **Setting and name.** Approved 2026-12-18 as proposed: decide at the start of Phase 5b; until then "the physics shooter".
 
-## Steps in Phase 5b (proposed)
+## Steps in Phase 5b (approved 2026-12-18)
 1. Spikes S3-09 (ragdolls) and S3-10 (generated ground); a prototype area for aiming and jumping seen from above.
 2. Ground, themes, scattering and the checks.
 3. The physics versions of the shooter systems, and path finding with heights.
