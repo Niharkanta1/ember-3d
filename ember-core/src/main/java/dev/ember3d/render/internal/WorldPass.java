@@ -333,10 +333,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         updated.clear();
         outlined.clear();
         int stamp = libraryStamp;
-        for (int i = 0; i < activeGroups.size; i++) {
-            activeGroups.get(i).count = 0;
-        }
-        activeGroups.clear();
+        beginInstancedFrame();
         instances.beginFrame(assets.generation());
         if (animator != null) {
             animator.beginFrame(world, delta, alpha);
@@ -452,7 +449,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
      * Adds an instanced entity to its group (F3-018). False when the entity is drawn on its own instead (the group
      * draws per entity) or not at all (hidden, or the asset cannot be had: then it is skipped, true).
      */
-    private boolean addInstance(int entity, Model model, int generation, int stamp, float alpha) {
+    boolean addInstance(int entity, Model model, int generation, int stamp, float alpha) {
         if (model.asset == null) {
             return false;   // the usual path reports it
         }
@@ -486,6 +483,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             group.perEntity = !instanceable(entity, group);
         } else if (group.template.broken) {
             return true;
+        } else if (group.count == 0) {
+            refreshState(group.template);   // once a frame: setBlend and the others while playing (F3-077)
         }
         if (group.perEntity) {
             return false;
@@ -600,6 +599,22 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             decals.dispose();
             decals = null;
         }
+    }
+
+    /** Empties the instanced groups for a new frame. */
+    void beginInstancedFrame() {
+        for (int i = 0; i < activeGroups.size; i++) {
+            activeGroups.get(i).count = 0;
+        }
+        activeGroups.clear();
+    }
+
+    /** The libGDX material of the first part of an instanced group's model, or null (tests). */
+    com.badlogic.gdx.graphics.g3d.Material instancedMaterial(String asset, String material) {
+        ObjectMap<String, InstancedGroup> byMaterial = groups.get(asset);
+        InstancedGroup group = byMaterial == null ? null : byMaterial.get(material == null ? "" : material);
+        return group == null || group.template == null || group.template.partMaterials.isEmpty() ? null
+                : group.template.partMaterials.first();
     }
 
     /** Instanced groups drawn in the last frame (tests, debug). */
@@ -845,11 +860,19 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             EmberMaterialAttribute a = drawn.parts.get(i);
             a.overrides = overrides;
             a.flash = model.flash;
+        }
+        refreshState(drawn);
+        return true;
+    }
+
+    /** Applies the render state of every part whose material changed it since (blend, cull, depth, queue). */
+    private static void refreshState(Drawn drawn) {
+        for (int i = 0; i < drawn.parts.size; i++) {
+            EmberMaterialAttribute a = drawn.parts.get(i);
             if (a.material != null && RenderAccess.hooks().stateVersion(a.material) != a.stateVersion) {
                 applyState(drawn.partMaterials.get(i), a);
             }
         }
-        return true;
     }
 
     /** Chooses each part's material and shader (see {@link Model}); false if one is missing in a release build. */

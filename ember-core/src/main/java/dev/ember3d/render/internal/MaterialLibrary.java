@@ -466,6 +466,10 @@ public final class MaterialLibrary implements Materials {
         try {
             t = assets.get(id, Texture.class);
             textures.put(id, t);
+            if (devMode && alphaOnly(t) && reported.add("alpha-only:" + id)) {
+                LOG.warn("Texture '" + id + "' has only an alpha channel, so a shader reads 0 in red, green and blue;"
+                        + " save it as grey or colour (F3-077)");
+            }
             return t;
         } catch (RuntimeException e) {
             if (devMode) {
@@ -474,6 +478,12 @@ public final class MaterialLibrary implements Materials {
             report(id, "Texture parameter names '" + id + "': " + e.getMessage() + "; drawn white");
             return null;
         }
+    }
+
+    /** A guard (F3-077): the assets turn grey pictures into colour, so this should not happen. */
+    private static boolean alphaOnly(Texture texture) {
+        com.badlogic.gdx.graphics.TextureData data = texture.getTextureData();
+        return data != null && data.getFormat() == com.badlogic.gdx.graphics.Pixmap.Format.Alpha;
     }
 
     /** Logs a problem once per key (release builds). */

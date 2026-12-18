@@ -9,6 +9,9 @@ import java.util.List;
  * the manifest ({@code manifest.json} at the assets root). The engine loads the {@code global} group at boot;
  * other groups are loaded with {@link #loadGroup(String)} and released with {@link #unloadGroup(String)}.
  * Games never load by path and never dispose assets.
+ * <p>
+ * A texture of the manifest that is a grey picture is read in colour: a shader finds its grey in red, green and blue
+ * and 1 in alpha, or the picture's own alpha for grey with alpha (F3-077).
  */
 @PublicApi
 public interface Assets {

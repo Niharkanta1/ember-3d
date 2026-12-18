@@ -106,6 +106,7 @@ public final class GdxAssets implements Assets, Disposable {
         AssetManager m = new AssetManager(resolver);
         m.setLoader(JsonValue.class, new JsonValueLoader(resolver));
         m.setLoader(String.class, new TextLoader(resolver));
+        m.setLoader(Texture.class, new ColourTextures.Loader(resolver));   // grey pictures in colour (F3-077)
         m.setLoader(TiledMap.class, ".tmx", new MapLoaders.Tmx(resolver));
         m.setLoader(TiledMap.class, ".tmj", new MapLoaders.Tmj(resolver));
         FontLoading.register(m, resolver);
@@ -322,6 +323,8 @@ public final class GdxAssets implements Assets, Disposable {
             m.load(entry.path(), TiledMap.class, MapLoaders.parameters(tiledProject));
         } else if (entry.type() == AssetManifest.Type.FREETYPE) {
             m.load(entry.key(), BitmapFont.class, FontLoading.parameters(entry.path(), entry.font()));
+        } else if (entry.type() == AssetManifest.Type.TEXTURE) {
+            m.load(entry.path(), Texture.class, new ColourTextures.Parameter());
         } else {
             m.load(entry.path(), entry.type().assetClass());
         }

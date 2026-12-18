@@ -138,6 +138,9 @@ parameters and render state:
 | `depthTest`, `depthWrite` | depth state; transparent materials usually set `"depthWrite": false` |
 | `queue` | draw order among transparent materials |
 
+`Material.setBlend`, `setCull`, `setDepthTest`, `setDepthWrite` and `setQueue` work while the game runs: the change
+shows from the next frame on every model that uses the material, instanced ones too.
+
 **Built-in shaders:**
 
 | ID | What it is | Parameters |
@@ -301,6 +304,8 @@ A material then uses it with `"shader": "shader.water"`.
 - **Built-in uniforms:** `u_time` (seconds, wrapped every hour), `u_deltaTime`, `u_screenSize`, `u_cameraPosition`,
   `u_cameraNearFar`.
 - **Varyings** from the standard vertex stage: `v_position` (world), `v_normal`, `v_texCoord0`.
+- **Grey pictures are read in colour:** a grey PNG named as a texture parameter gives its grey in `.r`, `.g` and `.b`
+  and 1 in `.a` (grey with alpha keeps its alpha). Read masks and noise from `.r`, never from `.a` alone.
 - **Write the colour with `ember_writeColor(vec3 color, vec4 baseColor)`**, from `ember/output.glsl`: it applies
   fog, the hit flash and the output conversion. `baseColor`'s alpha is the pixel's alpha.
 

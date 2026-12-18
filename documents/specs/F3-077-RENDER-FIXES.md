@@ -1,7 +1,6 @@
 # F3-077 — Render fixes: grey textures, blend while playing
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
-  proposal as written
+- Status: Implemented 2026-12-18 (I3-835)
 - Phase: 5b
 - Module / package: `ember-core` (`ember.assets.internal`, `ember.render`, `render.internal`)
 - Depends on: F3-011 (shaders and materials), F3-018 (instancing)
@@ -86,3 +85,42 @@ S3-11's mask on a quad, before and after.
 1. Some games might use an alpha-only picture on purpose (a font-like mask read from `.a`). After the fix such a
    picture reads 1 in alpha and its grey in RGB; a shader reading `.a` would break. No engine shader does; the task
    checks every `*.frag` in the repository and notes the rule in the shaders' guide.
+
+## Implementation notes (I3-835, 2026-12-18)
+**What is where**
+- `ember.assets.internal`: `ColourTextures` — a `Parameter` that marks the manifest's textures, a `Loader` (libGDX's
+  `TextureLoader`, registered for `Texture`) that reads a marked texture through `ColourData`, and `inColour`, which
+  turns an `Alpha` picture into RGB888 and a `LuminanceAlpha` one into RGBA8888. `GdxAssets` queues every `texture`
+  entry with the marker; atlas and font pages are loaded without it and are not touched.
+- `render.internal.WorldPass`: `refreshState` applies a changed material state to a model's parts; instanced groups
+  call it once a frame (they only re-resolved their parts when the material library changed). `MaterialLibrary` warns
+  in dev mode, once per texture, when a texture parameter's texture still has only alpha.
+- Javadoc: `Material`'s state setters and `Assets`. Guide chapter 01: the rule for grey pictures (section 9.2) and
+  state changes while playing (section 4).
+
+**Decided on the way**
+- `ColourData` is a managed texture data that reads the file again and turns it again after a lost GL context
+  (Android), so no copy of the pixels is kept. A colour picture goes the same way and is uploaded as it is.
+- Only `texture` entries of the manifest are turned, which includes pictures used by the UI as regions; none of the
+  repository's manifests has a grey or palette PNG, so no picture changes.
+- No shader in the repository reads a texture's `.a` alone (risk 1): checked over every `*.frag`.
+- For tests, `WorldPass` has `beginInstancedFrame` (the reset that `draw` did inline), `instancedMaterial`, and
+  `addInstance` is package-private.
+
+**Checked**
+- `GreyTextureTest` (5): `Alpha` to RGB and `LuminanceAlpha` to RGBA with their values; colour pictures untouched;
+  through `GdxAssets` the manifest's grey files become RGB and RGBA, a colour picture and an atlas page do not change;
+  the file's 16 values reach the upload, also when read a second time.
+- `MaterialSelectionTest`: an instanced model whose material goes from opaque to blended, cull none and queue 3 has it
+  in the next frame, and goes back; this test fails without the fix.
+- `ember-core` 962 tests pass.
+- Desktop, read back from the GPU (a 4 × 4 grey PNG drawn into a target and read with `glReadPixels`): loaded by
+  libGDX alone every pixel reads (0, 0, 0); through the engine's assets each reads red = green = blue = its value (0,
+  16 … 240) and alpha 255; the grey PNG with alpha reads its grey and keeps its alpha (255 − 8 × index).
+
+**Deviations**
+- The picture of S3-11's mask before and after was replaced by the read-back above: the spike's masks had been saved
+  as RGB to work round the fault, so they look the same before and after; the read-back shows the fault and the fix
+  with numbers.
+- The instanced state test is in `MaterialSelectionTest`, beside the test of the same change on plain models, not in
+  `WorldPassTest`.

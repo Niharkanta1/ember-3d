@@ -141,6 +141,7 @@ public final class Material {
         return table.find(name) >= 0;
     }
 
+    /** How it mixes with what is behind it. Takes effect from the next frame for every model that uses this material, instanced ones too. Returns this. */
     public Material setBlend(Blend blend) {
         alive();
         if (blend == null) {
@@ -155,6 +156,7 @@ public final class Material {
         return blend;
     }
 
+    /** Which faces are left out. Takes effect from the next frame for every model that uses this material, instanced ones too. Returns this. */
     public Material setCull(Cull cull) {
         alive();
         if (cull == null) {
@@ -169,6 +171,7 @@ public final class Material {
         return cull;
     }
 
+    /** Whether nearer things hide it. Takes effect from the next frame for every model that uses this material, instanced ones too. Returns this. */
     public Material setDepthTest(boolean on) {
         alive();
         depthTest = on;
@@ -180,6 +183,7 @@ public final class Material {
         return depthTest;
     }
 
+    /** Whether it hides farther things. Takes effect from the next frame for every model that uses this material, instanced ones too. Returns this. */
     public Material setDepthWrite(boolean on) {
         alive();
         depthWrite = on;
@@ -191,7 +195,10 @@ public final class Material {
         return depthWrite;
     }
 
-    /** Draw order within opaque or within transparent objects: lower first. Returns this. */
+    /**
+     * Draw order within opaque or within transparent objects: lower first. Takes effect from the next frame for every
+     * model that uses this material, instanced ones too. Returns this.
+     */
     public Material setQueue(int queue) {
         alive();
         this.queue = queue;

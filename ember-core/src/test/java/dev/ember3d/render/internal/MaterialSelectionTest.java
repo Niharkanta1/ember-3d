@@ -136,6 +136,37 @@ class MaterialSelectionTest {
     }
 
     @Test
+    void aStateChangeWhilePlayingReachesInstancedModelsInTheNextFrame() {
+        Model crate = new Model("model.crate");
+        crate.material = "material.painted";
+        crate.instanced = true;
+        crate.cull = false;
+        int e = entity(crate);
+        Material painted = library.get("material.painted");
+        painted.setBlend(Material.Blend.OPAQUE);
+
+        assertThat(pass.addInstance(e, crate, assets.generation(), library.stamp(), 1f)).as("drawn instanced").isTrue();
+        com.badlogic.gdx.graphics.g3d.Material m = pass.instancedMaterial("model.crate", "material.painted");
+        assertThat(m.has(BlendingAttribute.Type)).isFalse();
+
+        painted.setBlend(Material.Blend.ALPHA).setCull(Material.Cull.NONE).setQueue(3);
+        pass.beginInstancedFrame();
+        pass.addInstance(e, crate, assets.generation(), library.stamp(), 1f);
+
+        assertThat(m.has(BlendingAttribute.Type)).as("blended in the next frame").isTrue();
+        assertThat(((IntAttribute) m.get(IntAttribute.CullFace)).value).as("cull none").isZero();
+        EmberMaterialAttribute part = (EmberMaterialAttribute) m.get(EmberMaterialAttribute.TYPE);
+        assertThat(part.queue).isEqualTo(3);
+
+        painted.setBlend(Material.Blend.OPAQUE).setCull(Material.Cull.BACK);
+        pass.beginInstancedFrame();
+        pass.addInstance(e, crate, assets.generation(), library.stamp(), 1f);
+
+        assertThat(m.has(BlendingAttribute.Type)).as("and back").isFalse();
+        assertThat(((IntAttribute) m.get(IntAttribute.CullFace)).value).isEqualTo(GL20.GL_BACK);
+    }
+
+    @Test
     void overridesAreReadEveryFrameWithoutAllocating() {
         Model plain = new Model("model.crate");
         WorldPass.Drawn d = drawn("model.crate");
