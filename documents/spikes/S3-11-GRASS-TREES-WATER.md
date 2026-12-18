@@ -6,7 +6,7 @@
   walls"), S3-10 (generated ground), S3-07 (250 render calls on the phone), I3-160 (the water effect),
   `ARCHITECTURE.md` (`ember.render`: instancing and LOD are planned there)
 - Status: planned and approved 2026-12-18; run 2026-12-18 on desktop and the phone (release build, three sets of
-  three rounds); finding waits for the developer
+  three rounds); finding accepted by the developer 2026-12-18
 
 ## Question
 Can a generated area be covered with dense grass of several kinds, a jungle of trees, and water (ponds and rivers),
@@ -163,7 +163,7 @@ phone, the leafy cut window: `S3-11-phone-window.png`.
 - Instanced trees cast no shadow (as `Model.instanced` says), which shows under canopies.
 
 ## Consequences
-Proposed, for the developer's acceptance:
+Accepted by the developer 2026-12-18:
 1. **Ground cover in the engine** (a Phase 5b task with a spec): grass as an instanced tuft model per kind with a small
    per-instance record (place, size, turn, tint) instead of rewritten meshes, so that adding an area writes a few
    kilobytes; placement of all kinds in one pass over the lattice, spread over frames at under 2 ms each; wind and fade
