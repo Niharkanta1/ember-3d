@@ -397,7 +397,7 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | S3-10 Generated ground | spike | Run 2026-12-18: heights the same everywhere, props asleep, slopes walked; collision must be a height field to fit the phone (finding accepted 2026-12-18) | — |
 | S3-11 Grass, jungle trees and water | spike | Run 2026-12-18: works and is the same everywhere, see-through window around the player at no cost; the phone misses 60 fps on its screen's resolution and making grass must be cheaper (finding accepted 2026-12-18) | S3-10 |
 | I3-820 Prototype: aiming and jumping from above | F3-075 | Implemented 2026-12-18; fixed 2026-12-18 after the developer played it (shots up and down in sight, the pit a lower floor); mode 3 and the helpers approved with F3-084 and F3-091 | — |
-| I3-830 Height-field and cylinder shapes | F3-076 | Implemented 2026-12-18; on the phone one make in each first ten takes about 3 ms (budget 1.5), the rest 0.7 to 1.5 | — |
+| I3-830 Height-field and cylinder shapes | F3-076 | Implemented 2026-12-18; on the phone one make in each first ten takes about 3 ms (budget 1.5, accepted by the developer 2026-12-18), the rest 0.7 to 1.5 | — |
 | I3-835 Render fixes: grey textures, blend while playing | F3-077 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | — |
 | I3-840 Generated ground | F3-078 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-830 |
 | I3-850 Scattering and the checks | F3-079 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-840 |

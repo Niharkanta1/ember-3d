@@ -233,6 +233,7 @@ public final class NewGame {
             text.put(LAUNCHER_COMPONENTS_CLASS, options.componentsClassName());
             // 3. Titles and descriptions.
             text.put("Ember3D Empty Scene", options.title());
+            text.put("Empty Scene", options.title());   // the Android name, without "Ember3D"
             text.put("Empty 3D scene demo (F3-009)", options.title());
             text.put("the empty 3D scene demo", "the game");
             text.put("Starts the demo.", "Starts the game.");

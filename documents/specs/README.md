@@ -76,7 +76,7 @@
 | F3-073 | Fog and shadows (`F3-073-FOG-AND-SHADOWS.md`) | 5 | `ember-core` (`ember.render`), `kit-gameplay`, `kit-physics` | Implemented 2026-12-17 |
 | F3-074 | Weather and ambient effects (`F3-074-WEATHER-AND-AMBIENCE.md`) | 5 | `ember-core` (`ember.particles`, `ember.render`) | Implemented 2026-12-17, 600 particles over the phone budget |
 | F3-075 | Prototype: aiming and jumping from above (`F3-075-PROTO-HEIGHTS.md`) | 5b | `demos/proto-heights` | Implemented (I3-820, 2026-12-18); fixed after the developer played it |
-| F3-076 | Height-field and cylinder shapes (`F3-076-HEIGHT-FIELD-AND-CYLINDER.md`) | 5b | `ember-physics` | Implemented 2026-12-18, the first make on the phone over 1.5 ms |
+| F3-076 | Height-field and cylinder shapes (`F3-076-HEIGHT-FIELD-AND-CYLINDER.md`) | 5b | `ember-physics` | Implemented 2026-12-18, the first make on the phone about 3 ms (accepted) |
 | F3-077 | Render fixes: grey textures, blend while playing (`F3-077-RENDER-FIXES.md`) | 5b | `ember-core` (`ember.assets`, `ember.render`) | Ready, approved 2026-12-18 |
 | F3-078 | Generated ground (`F3-078-GENERATED-GROUND.md`) | 5b | `kit-gameplay` (`kit.procgen`), `ember-core`, `kit-physics` | Ready, approved 2026-12-18 |
 | F3-079 | Scattering and the checks (`F3-079-SCATTERING-AND-CHECKS.md`) | 5b | `kit-gameplay` (`kit.procgen`) | Ready, approved 2026-12-18 |

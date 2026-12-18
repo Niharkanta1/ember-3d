@@ -1,7 +1,7 @@
 # F3-076 — Height-field and cylinder shapes
 
 - Status: Implemented 2026-12-18 (I3-830); the phone makes the ground within 1.5 ms except once in each first ten
-  (about 3 ms), see the implementation notes
+  (about 3 ms), accepted by the developer 2026-12-18; see the implementation notes
 - Phase: 5b
 - Module / package: `ember-physics` (`ember.physics`, `physics.internal`)
 - Depends on: F3-060 (rigid bodies), F3-061 (queries), F3-064 (capsules); spikes S3-09 and S3-10
@@ -198,3 +198,4 @@ station for the phone numbers.
   F3-078 makes ground in steps of at most 2 ms while playing, and could fill the heights over two frames; that is
   where it would be fixed.
 - Capsules cost 5 to 8 % more on the height field than on the same mesh (0.04 ms a step for 20).
+- The developer accepted the 3 ms first make on 2026-12-18 and asked to go on.

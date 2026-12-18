@@ -289,7 +289,8 @@ Skipped when copying: dot files, `build`, `bin`, `logs`, `*.iml` (Ember2D's list
 | `dev.ember3d.demo.empty` (also gives `.android`, `.desktop`) | the package |
 | `EmptyDemo` | `<Pascal>Game` |
 | `DemoComponents` | `<Pascal>Components` |
-| `Ember3D Empty Scene` (window title, log line, jar title, `app_name`) | the title |
+| `Ember3D Empty Scene` (window title, log line, jar title) | the title |
+| `Empty Scene` (`app_name`, the Android name, without "Ember3D" since 2026-12-18) | the title |
 | `Empty 3D scene demo (F3-009)` (build descriptions) | the title |
 | `the empty 3D scene demo` (Javadoc) | `the game` |
 | `demos/demo-empty` | `<root>/<name>` **(Q1)** |
