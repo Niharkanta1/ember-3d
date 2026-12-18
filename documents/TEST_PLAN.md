@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-18)
+- 1838 JVM tests, 1833 passed and 5 skipped (`gradlew -q build`, 2026-12-18 after I3-850): `kits/kit-gameplay` 265
+  (`ScatterRulesTest`, `ScattererTest`, `AreaChecksTest`, `ManySeedsTest`, `GroundBuilderTest`), `kits/kit-physics` 94
+  (`PhysicsFootprintsTest`), `demos/demo-ground` 8 (`ScatterRestTest`). Manual: `demo-ground`'s measured run on the
+  phone with scattering, three rounds (F3-079 notes).
 - 1808 JVM tests, 1803 passed and 5 skipped (`gradlew -q build`, 2026-12-18 after I3-840): `ember-core` 967
   (`CreatedModelTest`), `kits/kit-gameplay` 240 (`GroundRuleTest`, `GroundBuilderTest`, `GroundTest`, `ThemesTest`),
   `kits/kit-physics` 90 (`PhysicsGroundTest`), `demos/demo-ground` 7 (new). Manual: `demo-ground`'s measured run on the

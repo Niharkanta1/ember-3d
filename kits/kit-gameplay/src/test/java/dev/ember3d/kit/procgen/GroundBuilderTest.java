@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.JsonReader;
 import dev.ember3d.assets.MeshData;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
@@ -242,5 +243,97 @@ class GroundBuilderTest {
         builder.dispose();
 
         assertThat(assets.models).isEmpty();
+    }
+
+    /** The first room of sector (0, 0) whose theme is the forest, which names scatter rules. */
+    int forestRoom() {
+        SectorLayout layout = TestGround.generator().generate(SEED, 0, 0);
+        for (int r = 0; r < layout.roomCount(); r++) {
+            if ("forest".equals(rule.plan(layout, r).theme().id())) {
+                return r;
+            }
+        }
+        throw new AssertionError("no forest area");
+    }
+
+    @Test
+    void scatteringPlansChecksAndSpawnsTenObjectsAStepBeforeTheEntity() {
+        assets.json.put("scatter.forest", new JsonReader().parse(TestScatter.FOREST));
+        List<Scattered> spawned = new ArrayList<>();
+        builder.setScattering(new Scatterer(TestScatter.FOOTPRINTS), (w, o) -> {
+            spawned.add(o);
+            return w.create();
+        });
+        IntArray out = new IntArray();
+
+        AreaGround area = build(forestRoom(), out);
+
+        List<Scattered> planned = builder.scatteredOf(area);
+        assertThat(planned).isNotEmpty().containsExactlyElementsOf(spawned);
+        assertThat(out.size).isEqualTo(collisions + spawned.size() + 1);
+        int fields = steps.indexOf("fields");
+        assertThat(steps.subList(fields, fields + 3)).as("whole parts within a large budget")
+                .containsExactly("fields", "ground check", "plan");
+        assertThat(steps.stream().filter("plan"::equals).count())
+                .isEqualTo(steps.stream().filter("check"::equals).count());
+        assertThat(steps.stream().filter("spawn"::equals).count()).isEqualTo((planned.size() + 9) / 10);
+        assertThat(steps.get(steps.size() - 1)).isEqualTo("entity");
+        assertThat(area.attempt()).isEqualTo(steps.stream().filter("check"::equals).count() - 1);
+    }
+
+    @Test
+    void aTightBudgetSplitsTheScatteringIntoMoreStepsWithTheSamePlan() {
+        assets.json.put("scatter.forest", new JsonReader().parse(TestScatter.FOREST));
+        builder.setScattering(new Scatterer(TestScatter.FOOTPRINTS), (w, o) -> w.create());
+        List<Scattered> whole = builder.scatteredOf(build(forestRoom(), new IntArray()));
+        int wholeSteps = steps.size();
+        builder.dispose();
+        steps.clear();
+
+        Ground split = new Ground();
+        builder = new GroundBuilder(assets, rule, split, collision, "material.ground");
+        builder.setStepListener((name, nanos) -> steps.add(name));
+        builder.setStepBudget(0.000_001f);   // the least of each part a step
+        builder.setScattering(new Scatterer(TestScatter.FOOTPRINTS), (w, o) -> w.create());
+        SectorLayout layout = TestGround.generator().generate(SEED, 0, 0);
+        SectorLayout.Room r = layout.room(forestRoom());
+        builder.buildRoom(world, layout, r, RoomGrid.placement(layout.worldCellX(r), layout.worldCellZ(r), r.turns(),
+                GroundRule.CELL_SIZE, new Matrix4()), new IntArray());
+
+        assertThat(steps.size()).isGreaterThan(wholeSteps + 300);
+        assertThat(steps.stream().filter("spawn"::equals).count()).as("one object a step").isEqualTo(whole.size());
+        AreaGround area = split.areaAt(layout.worldCellX(r) * 32f, layout.worldCellZ(r) * 32f);
+        assertThat(builder.scatteredOf(area)).containsExactlyElementsOf(whole);
+    }
+
+    @Test
+    void aSpawnThatFailsIsSkippedAndTheRestAreMade() {
+        assets.json.put("scatter.forest", new JsonReader().parse(TestScatter.FOREST));
+        int[] calls = {0};
+        builder.setScattering(new Scatterer(TestScatter.FOOTPRINTS), (w, o) -> {
+            if (calls[0]++ == 0) {
+                throw new IllegalStateException("no such prefab");
+            }
+            return w.create();
+        });
+        IntArray out = new IntArray();
+
+        AreaGround area = build(forestRoom(), out);
+
+        assertThat(out.size).isEqualTo(collisions + builder.scatteredOf(area).size() - 1 + 1);
+    }
+
+    @Test
+    void scatterRulesThatAreMissingOrNamePrefabsWithoutFootprintsAreRefused() {
+        Scatterer scatterer = new Scatterer(TestScatter.FOOTPRINTS);
+        assertThatThrownBy(() -> builder.setScattering(scatterer, (w, o) -> World.NONE))
+                .isInstanceOf(ProcgenException.class)
+                .hasMessageContaining("theme 'forest' names the scatter rules \"scatter.forest\", which the manifest"
+                        + " does not list");
+        assets.json.put("scatter.forest", new JsonReader().parse(
+                "{ \"entries\": [ { \"prefab\": \"prefab.ghost\", \"count\": [1, 1] } ] }"));
+        assertThatThrownBy(() -> builder.setScattering(scatterer, (w, o) -> World.NONE))
+                .isInstanceOf(ProcgenException.class)
+                .hasMessageContaining("scatter/forest.json: entry 0: prefab \"prefab.ghost\" is not in the manifest");
     }
 }

@@ -5,9 +5,9 @@ import java.util.Arrays;
 import java.util.Locale;
 
 /**
- * The measured run of F3-078 (criterion 5): {@value #ROUNDS} rounds, each from the camp 20 areas' length along +X at
- * {@value #SPEED} m/s, while the streamer makes the areas ahead. Records every build step's time, and per frame how
- * long streaming took and how long the frame was, apart for frames with and without a step.
+ * The measured run of F3-078 and F3-079 (criterion 5 of both): {@value #ROUNDS} rounds, each from the camp 20 areas'
+ * length along +X at {@value #SPEED} m/s, while the streamer makes the areas ahead. Records every build step's time, and how long each
+ * frame was, apart for frames with and without a step.
  */
 final class GroundRun {
 
@@ -23,11 +23,13 @@ final class GroundRun {
     private float travelled;
     private int frameSteps;
     private final FloatArray steps = new FloatArray();
-    private final FloatArray streamWith = new FloatArray();
     private final FloatArray framesWith = new FloatArray();
     private final FloatArray framesWithout = new FloatArray();
     /** The step kinds of {@code GroundBuilder}, in order, with each kind's worst time this round. */
-    private static final String[] KINDS = {"heights", "mesh", "upload", "collision", "entity"};
+    private static final String[] KINDS = {"heights", "mesh", "upload", "collision", "fields", "ground check", "plan",
+        "check", "spawn", "entity"};
+    /** The first of the scatter kinds, reported on the round's second line. */
+    private static final int SCATTER = 4;
     private final float[] worst = new float[KINDS.length];
     private int areas;
     private final StringBuilder report = new StringBuilder();
@@ -70,14 +72,12 @@ final class GroundRun {
     }
 
     /**
-     * Ends a frame of {@code frameMillis} in which streaming took {@code streamMillis}, then moves on by
-     * {@code delta} seconds. Returns true when the round is over; the round's line is in {@link #report()}.
+     * Ends a frame of {@code frameMillis}, then moves on by {@code delta} seconds. Returns true when the round is over; the round's line is in {@link #report()}.
      */
-    boolean frame(float delta, float frameMillis, float streamMillis) {
+    boolean frame(float delta, float frameMillis) {
         if (travelled >= SETTLE * SPEED) {
             if (frameSteps > 0) {
                 framesWith.add(frameMillis);
-                streamWith.add(streamMillis);
             } else {
                 framesWithout.add(frameMillis);
             }
@@ -87,20 +87,21 @@ final class GroundRun {
         if (travelled < LENGTH) {
             return false;
         }
-        StringBuilder kinds = new StringBuilder();
+        StringBuilder ground = new StringBuilder();
+        StringBuilder scatter = new StringBuilder();
         for (int k = 0; k < KINDS.length; k++) {
             overallWorst = Math.max(overallWorst, worst[k]);
-            kinds.append(k == 0 ? "" : ", ").append(KINDS[k]).append(String.format(Locale.ROOT, " %.2f", worst[k]));
+            StringBuilder line = k >= SCATTER && k < KINDS.length - 1 ? scatter : ground;
+            line.append(line.length() == 0 ? "" : ", ").append(KINDS[k].replace("ground check", "walk"))
+                    .append(String.format(Locale.ROOT, " %.2f", worst[k]));
         }
-        report.append(String.format(Locale.ROOT, "Round %d: %d areas, %d steps, %d over 2 ms; worst ms: %s%n"
-                        + "  median frame %.1f ms with steps, %.1f without; streaming in frames with steps: median %.2f,"
-                        + " 90%% %.2f%n",
-                round + 1, areas, steps.size, over(steps, 2f), kinds, median(framesWith), median(framesWithout),
-                median(streamWith), percentile(streamWith, 90)));
+        report.append(String.format(Locale.ROOT, "Round %d: %d areas, %d steps, %d > 2 ms | worst: %s%n"
+                        + "  %s | median frame %.1f ms with steps, %.1f without%n",
+                round + 1, areas, steps.size, over(steps, 2f), ground, scatter, median(framesWith),
+                median(framesWithout)));
         round++;
         travelled = 0f;
         steps.clear();
-        streamWith.clear();
         framesWith.clear();
         framesWithout.clear();
         Arrays.fill(worst, 0f);

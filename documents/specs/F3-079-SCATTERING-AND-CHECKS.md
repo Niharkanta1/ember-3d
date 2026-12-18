@@ -1,7 +1,7 @@
 # F3-079 — Scattering and the checks
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
-  proposal as written
+- Status: Implemented 2026-12-18 (I3-850); one bare-ground check step of 2.2 ms on the phone accepted by the
+  developer 2026-12-19
 - Phase: 5b
 - Module / package: `kit-gameplay` (`kit.procgen`)
 - Depends on: F3-078 (generated ground), F3-046 (loot tables, for items); spikes S3-10 and S3-11
@@ -124,6 +124,61 @@ logs and skips that object.
     "turn": "face-cliff" },
   { "loot": "loot.area-common", "count": [1, 2], "near": { "detour": 8 }, "layer": "item" } ] }
 ```
+
+## Implementation notes (I3-850, 2026-12-18)
+**What is where**
+- `kit.procgen`: `ScatterRules` and `ScatterEntry` (data), `PrefabFootprints` (radius, height and lift of a prefab),
+  `Scatterer` (the plan; `Scatterer.seed(worldSeed, plan, attempt)`), `Scattered` (one planned object), `AreaChecks`
+  with `CheckReport`, `ScatterSpawner`, `LootRoller` and `PrefabScatterSpawner` (spawns by `PrefabLibrary`, sets the
+  yaw, rolls items), `ScatterDebugView` (dev overlay), and the package-private `AreaFields` (distance fields to cliff,
+  water, gate and path). `AreaGround` gained `attempt()`, `heightAtLocal` and an arc-tangent-free slope test.
+- `GroundBuilder.setScattering(scatterer, spawner)` reads each theme's `"props"` JSON asset at once; an area's build
+  gains the steps "fields", "ground check", "plan", "check" and "spawn" between the collision and the entity, and
+  `scatteredOf(area)` returns its planned objects.
+- `kit-physics`: `PhysicsFootprints` reads footprints from each prefab's `RigidBody` and `Transform.scale`.
+- `demos/demo-ground`: crate, barrel (a cylinder) and supply prefabs, a scatter file per theme, the debug view of the
+  area the player is in, and the scatter steps in "Measure".
+
+**Decided on the way**
+- Every part runs within the builder's step budget (1 ms): fields and the checks a row or 512 flood samples at a time,
+  the plan a candidate (with its group) at a time, spawning up to 10 objects. Where the deadlines fall does not change
+  the plan (`GroundBuilderTest`). The slope tests compare the squared gradient with the squared tangent: the arc
+  tangent per sample made the first phone run's parts 4 to 12 ms.
+- Items are only placed on samples the gates reach over the bare ground (the ground check keeps them): without that,
+  some seeds put every attempt's item on a terrace cut off by a step and failed all nine attempts.
+- Planning is deterministic in integers where it matters: positions in millimetres, `StrictMath` for the few sines and
+  the yaw; `face-cliff` turns towards the nearest cliff sample within 4 m (the distance field's gradient misled near
+  ridges between two cliffs).
+- Props keep 2 m plus their radius from samples flagged as path (the flag covers the core and part of the shoulder),
+  and everything keeps 3 m plus its radius from a gate's middle.
+
+**Checked**
+- `ScatterRulesTest` 5, `ScattererTest` 8 (the plan of 20 areas hashes to a fixed value), `AreaChecksTest` 7,
+  `ManySeedsTest` 1, `GroundBuilderTest` 13 (4 new), `PhysicsFootprintsTest` 4, `demo-ground` `ScatterRestTest` 1.
+- `ManySeedsTest`: 1,000 seeds, 11,065 areas; 132 (1.2 %) needed a second attempt, none more than a third; the bare
+  ground's check never failed. About 6 s on the desktop, in parallel.
+- Rest (criterion 4, `ScatterRestTest`, the demo's data, two sectors with Jolt): 262 props, all asleep after 3 s, the
+  most any moved 0.29 m.
+- Desktop pictures by script: barrels in groups near terraces, crates at the walls, the quarry's stacks; the debug view
+  shows unwalkable ground, the path, ground the gates do not reach, the gates, props and items.
+- Phone (release, three rounds of 27 areas at 8 m/s, 1154 to 1206 steps a round): worst scatter steps fields 1.29 to
+  1.59, ground check 1.25 to 2.20, plan 1.15 to 1.49, check 1.04 to 1.13, spawn 1.26 to 1.49 ms; median frame 19.5 to
+  19.6 ms with steps against 19.5 to 19.7 without. The ground's own steps are as in F3-078 (collision up to 3.46 ms).
+  Before the budgets and the slope test the same run had scatter steps of 2.1 to 11.9 ms.
+
+**Deviations**
+- Criterion 5: one ground-check step of 2.20 ms in three rounds (all other scatter steps under 1.6 ms); its parts are
+  far shorter than that, so it is likely the phone pausing the app, as with F3-078's heights steps. Accepted by the
+  developer 2026-12-19.
+- `Scattered` has a `layer` enum instead of a string, and an `index` (the object's number in its area, for F3-093).
+- `align` is not read (unknown fields are errors): no prop turns to the slope; flat enough ground is chosen instead.
+- Overlap is of footprint circles only; nothing is stacked yet, so there is no height test.
+- Shapes made from a model (`HULL`, `HULLS`, `MESH`) have no sizes in the prefab: `PhysicsFootprints.set` gives them.
+  The demo's barrel is a `CYLINDER` for that reason.
+- `PrefabScatterSpawner` also takes the footprints, to lift an item's rolled prefab by its own lift.
+- Spawning is up to 10 objects a step, fewer when the budget runs out (on the phone about 4).
+- Criterion 3's cases: a prop over a gate (blocks it), two items in one place, an item on ground too steep to walk, a
+  prop on a cliff.
 
 ## Acceptance criteria
 1. The same seed gives the same objects at the same millimetres in any load order; a hash test of 20 areas fixes it.

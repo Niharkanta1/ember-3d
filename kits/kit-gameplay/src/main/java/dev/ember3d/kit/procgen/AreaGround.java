@@ -16,6 +16,8 @@ public final class AreaGround {
     private final float[] metres;
     private final boolean[] path;
     private AreaPlan plan;
+    private int attempt;
+    private int generation;
 
     AreaGround(int samplesX, int samplesZ) {
         this.samplesX = samplesX;
@@ -32,6 +34,25 @@ public final class AreaGround {
                     + " samples, this ground " + samplesX + " x " + samplesZ);
         }
         this.plan = plan;
+        this.attempt = 0;
+        generation++;
+    }
+
+    /**
+     * Which attempt of the area's scattering stands (F3-079): 0 unless the checks failed and it was scattered again
+     * with the next number. Part of the area's identity for saving.
+     */
+    public int attempt() {
+        return attempt;
+    }
+
+    void setAttempt(int attempt) {
+        this.attempt = attempt;
+    }
+
+    /** Changes with every new plan; tells reused grounds apart. */
+    int generation() {
+        return generation;
     }
 
     /** Fills rows {@code fromRow} to {@code toRow} (exclusive) from the rule. */
@@ -84,7 +105,26 @@ public final class AreaGround {
         index(sx, sz);
         float gx = gradient(sx, sz, 1, 0);
         float gz = gradient(sx, sz, 0, 1);
-        return (float) Math.toDegrees(Math.atan(Math.sqrt(gx * gx + gz * gz)));
+        return (float) Math.toDegrees(StrictMath.atan(Math.sqrt(gx * gx + gz * gz)));   // the same on every device
+    }
+
+    /**
+     * Whether the ground at local sample (sx, sz) is steeper than the slope whose tangent squared is
+     * {@code tanSquared} ({@link #tanSquared}): the same test as {@link #slopeDegrees} without its arc tangent.
+     */
+    boolean steeper(int sx, int sz, float tanSquared) {
+        float gx = gradient(sx, sz, 1, 0);
+        float gz = gradient(sx, sz, 0, 1);
+        return gx * gx + gz * gz > tanSquared;
+    }
+
+    /** The tangent squared of {@code degrees}, for {@link #steeper}; 90 and more is never exceeded. */
+    static float tanSquared(float degrees) {
+        if (degrees >= 90f) {
+            return Float.MAX_VALUE;
+        }
+        double t = StrictMath.tan(StrictMath.toRadians(degrees));
+        return (float) (t * t);
     }
 
     /** Whether local sample (sx, sz) lies on a path or a gate's pad. */
@@ -104,6 +144,25 @@ public final class AreaGround {
         for (int z = 0; z < size; z++) {
             System.arraycopy(metres, (sz + z) * samplesX + sx, out, z * size, size);
         }
+    }
+
+    /**
+     * The height in metres at local (x, z) metres from the area's -X, -Z corner, on the ground's triangles (the
+     * diagonal from (x, z) to (x + 1, z + 1) of each sample square); clamped to the area.
+     */
+    public float heightAtLocal(float x, float z) {
+        float fx = x / GroundRule.SAMPLE_SPACING;
+        float fz = z / GroundRule.SAMPLE_SPACING;
+        int cx = Math.max(0, Math.min(samplesX - 2, (int) Math.floor(fx)));
+        int cz = Math.max(0, Math.min(samplesZ - 2, (int) Math.floor(fz)));
+        float u = Math.max(0f, Math.min(1f, fx - cx));
+        float v = Math.max(0f, Math.min(1f, fz - cz));
+        int i = cz * samplesX + cx;
+        float h00 = metres[i];
+        float h10 = metres[i + 1];
+        float h01 = metres[i + samplesX];
+        float h11 = metres[i + samplesX + 1];
+        return u >= v ? h00 + (h10 - h00) * u + (h11 - h10) * v : h00 + (h01 - h00) * v + (h11 - h01) * u;
     }
 
     /** The rise per metre along (dx, dz), one of the axes. */

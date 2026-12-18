@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "entries": [
+    { "prefab": "prefab.crate", "count": [10, 16], "groups": { "size": [2, 3], "spread": 1.0 }, "slope": 15,
+      "spacing": 1.5, "near": { "cliff": 4 }, "turn": "face-cliff", "tag": "stacks" },
+    { "prefab": "prefab.barrel", "count": [2, 4], "slope": 5, "spacing": 1.0, "near": { "group:stacks": 3 } },
+    { "loot": "loot.area-common", "count": [1, 2], "near": { "detour": 8 } }
+  ]
+}

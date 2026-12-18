@@ -21,18 +21,7 @@ public final class Ground {
         if (a == null) {
             return Float.NaN;
         }
-        float fx = (x - a.minX()) / GroundRule.SAMPLE_SPACING;
-        float fz = (z - a.minZ()) / GroundRule.SAMPLE_SPACING;
-        int cx = Math.max(0, Math.min(a.samplesX() - 2, (int) Math.floor(fx)));
-        int cz = Math.max(0, Math.min(a.samplesZ() - 2, (int) Math.floor(fz)));
-        float u = fx - cx;
-        float v = fz - cz;
-        int i = cz * a.samplesX() + cx;
-        float h00 = a.heightAt(i);
-        float h10 = a.heightAt(i + 1);
-        float h01 = a.heightAt(i + a.samplesX());
-        float h11 = a.heightAt(i + a.samplesX() + 1);
-        return u >= v ? h00 + (h10 - h00) * u + (h11 - h10) * v : h00 + (h01 - h00) * v + (h11 - h01) * u;
+        return a.heightAtLocal(x - a.minX(), z - a.minZ());
     }
 
     /**

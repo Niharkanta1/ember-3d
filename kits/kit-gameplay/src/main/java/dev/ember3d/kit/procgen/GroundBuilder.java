@@ -2,7 +2,9 @@ package dev.ember3d.kit.procgen;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.assets.MeshData;
 import dev.ember3d.core.Log;
@@ -11,7 +13,9 @@ import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Model;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -47,6 +51,10 @@ public final class GroundBuilder implements StagedRoomBuilder {
     public static final float STEP_BUDGET_MILLIS = 1f;
     /** How far the skirt hangs below the edges, in metres. */
     public static final float SKIRT = 1f;
+    /** Planned objects spawned a step at most; fewer when the step budget runs out first. */
+    public static final int SPAWN_PER_STEP = 10;
+    /** The last attempt of an area's scattering; one more failed check is an error. */
+    public static final int MAX_ATTEMPT = 8;
     /** A step longer than this is logged, in milliseconds. */
     public static final float SLOW_STEP_MILLIS = 2f;
 
@@ -61,12 +69,18 @@ public final class GroundBuilder implements StagedRoomBuilder {
     private StepListener listener = (name, nanos) -> { };
     private long budgetNanos = (long) (STEP_BUDGET_MILLIS * 1_000_000f);
     private int slotsMade;
+    private Scatterer scatterer;
+    private ScatterSpawner spawner;
+    private final AreaChecks checks = new AreaChecks();
+    private final CheckReport report = new CheckReport();
+    private final Map<String, ScatterRules> scatterRules = new HashMap<>();
 
     /** One reusable area: its model, its mesh arrays and its heights. */
     private final class Slot {
         final String modelId;
         final MeshData mesh;
         final AreaGround area;
+        final Array<Scattered> planned = new Array<>();
         boolean uploaded;
         boolean busy;
         SectorLayout layout;
@@ -153,6 +167,52 @@ public final class GroundBuilder implements StagedRoomBuilder {
         budgetNanos = (long) Math.min(Long.MAX_VALUE, millis * 1_000_000.0);
     }
 
+    /**
+     * Strews props and items over every area after its ground (F3-079): each theme's {@code "props"} names the JSON
+     * asset of its {@link ScatterRules}, read and checked now. Each area's distance fields, ground check, plan and
+     * checks run in steps within the step budget, and the area is scattered again with the next attempt when a check
+     * fails; then {@code spawner} makes up to {@value #SPAWN_PER_STEP} objects a step, fewer when the budget runs out.
+     *
+     * @throws ProcgenException if a theme's rules are missing or invalid, or name a prefab without a footprint
+     */
+    public GroundBuilder setScattering(Scatterer scatterer, ScatterSpawner spawner) {
+        Objects.requireNonNull(scatterer, "scatterer");
+        Objects.requireNonNull(spawner, "spawner");
+        Map<String, ScatterRules> loaded = new HashMap<>();
+        for (Theme theme : rule.themes().list()) {
+            String id = theme.props();
+            if (id == null || loaded.containsKey(id)) {
+                continue;
+            }
+            if (!assets.contains(id)) {
+                throw new ProcgenException("Cannot scatter", List.of("theme '" + theme.id() + "' names the scatter"
+                        + " rules \"" + id + "\", which the manifest does not list"));
+            }
+            ScatterRules rules = ScatterRules.parse(assets.get(id, JsonValue.class), assets.path(id));
+            scatterer.check(rules);
+            loaded.put(id, rules);
+        }
+        scatterRules.clear();
+        scatterRules.putAll(loaded);
+        this.scatterer = scatterer;
+        this.spawner = spawner;
+        return this;
+    }
+
+    /** The objects planned for a loaded area (debug views, saving); empty when it has none. */
+    public List<Scattered> scatteredOf(AreaGround area) {
+        for (Slot s : slots) {
+            if (s.busy && s.area == area) {
+                List<Scattered> list = new ArrayList<>(s.planned.size);
+                for (Scattered o : s.planned) {
+                    list.add(o);
+                }
+                return list;
+            }
+        }
+        return List.of();
+    }
+
     /** Called with every step's name and time. */
     public void setStepListener(StepListener listener) {
         this.listener = Objects.requireNonNull(listener, "listener");
@@ -185,6 +245,7 @@ public final class GroundBuilder implements StagedRoomBuilder {
         AreaPlan plan = rule.plan(layout, room.index());
         Slot slot = take(plan.samplesX(), plan.samplesZ());
         slot.area.reset(plan);
+        slot.planned.clear();
         slot.layout = layout;
         slot.room = room.index();
         return new Job(world, slot);
@@ -244,13 +305,20 @@ public final class GroundBuilder implements StagedRoomBuilder {
         private static final int MESH = 1;
         private static final int UPLOAD = 2;
         private static final int COLLISION = 3;
-        private static final int ENTITY = 4;
-        private static final int DONE = 5;
+        private static final int FIELDS = 4;
+        private static final int GROUND_CHECK = 5;
+        private static final int PLAN = 6;
+        private static final int CHECK = 7;
+        private static final int SPAWN = 8;
+        private static final int ENTITY = 9;
+        private static final int DONE = 10;
 
         private final World world;
         private final Slot slot;
         private int phase = HEIGHTS;
         private int row;
+        private ScatterRules rules;
+        private int attempt;
 
         Job(World world, Slot slot) {
             this.world = world;
@@ -303,9 +371,74 @@ public final class GroundBuilder implements StagedRoomBuilder {
                     collision.create(world, area, row, out);
                     row++;
                     if (row >= collision.pieces(area)) {
-                        phase = ENTITY;
+                        rules = scatterer == null ? null : scatterRules.get(area.plan().theme().props());
+                        phase = rules == null ? ENTITY : FIELDS;
+                        if (rules != null) {
+                            scatterer.prepare(area);
+                        }
                     }
                     name = "collision";
+                }
+                case FIELDS -> {
+                    if (scatterer.prepareNext(start + budgetNanos)) {
+                        phase = GROUND_CHECK;
+                        row = 0;
+                    }
+                    name = "fields";
+                }
+                case GROUND_CHECK -> {
+                    if (row == 0) {
+                        scatterer.startGroundCheck(report);
+                        row = 1;
+                    }
+                    if (scatterer.groundCheckNext(start + budgetNanos)) {
+                        if (scatterer.groundResult() != AreaChecks.Failure.NONE) {
+                            throw new ProcgenException("The ground cannot be walked", List.of(report.detail()
+                                    + " over the bare ground: a fault of its paths (F3-078)"));
+                        }
+                        scatter(0);
+                    }
+                    name = "ground check";
+                }
+                case PLAN -> {
+                    if (scatterer.planNext(start + budgetNanos)) {
+                        phase = CHECK;
+                        row = 0;
+                    }
+                    name = "plan";
+                }
+                case CHECK -> {
+                    if (row == 0) {
+                        checks.start(area, slot.planned, report);
+                        row = 1;
+                    }
+                    if (checks.run(start + budgetNanos)) {
+                        if (checks.result() == AreaChecks.Failure.NONE) {
+                            area.setAttempt(attempt);
+                            phase = SPAWN;
+                            row = 0;
+                        } else if (attempt < MAX_ATTEMPT) {
+                            LOG.debug(area.plan().name() + ", attempt " + attempt + ": " + report);
+                            scatter(attempt + 1);
+                        } else {
+                            throw new ProcgenException("Cannot scatter " + area.plan().name(), List.of((MAX_ATTEMPT
+                                    + 1) + " attempts failed; the last: " + report));
+                        }
+                    }
+                    name = "check";
+                }
+                case SPAWN -> {
+                    int last = Math.min(slot.planned.size, row + SPAWN_PER_STEP);
+                    while (row < last) {
+                        spawn(slot.planned.get(row++), out);
+                        if (System.nanoTime() - start >= budgetNanos) {
+                            break;
+                        }
+                    }
+                    if (row >= slot.planned.size) {
+                        phase = ENTITY;
+                    }
+                    name = "spawn";
                 }
                 case ENTITY -> {
                     int e = world.create();
@@ -328,6 +461,26 @@ public final class GroundBuilder implements StagedRoomBuilder {
                         nanos / 1e6f));
             }
             return phase == DONE;
+        }
+
+        /** Spawns one planned object into {@code out}; a spawn that fails is logged and skipped. */
+        private void spawn(Scattered o, IntArray out) {
+            try {
+                int e = spawner.spawn(world, o);
+                if (e != World.NONE) {
+                    out.add(e);
+                }
+            } catch (RuntimeException ex) {
+                LOG.warn("Skipped object " + o.index() + " of " + slot.area.plan().name() + " ("
+                        + (o.prefab() != null ? o.prefab() : o.loot()) + "): " + ex.getMessage());
+            }
+        }
+
+        /** Plans the area again with attempt {@code a}. */
+        private void scatter(int a) {
+            attempt = a;
+            scatterer.begin(slot.area, rules, Scatterer.seed(rule.worldSeed(), slot.area.plan(), a), slot.planned);
+            phase = PLAN;
         }
 
         @Override

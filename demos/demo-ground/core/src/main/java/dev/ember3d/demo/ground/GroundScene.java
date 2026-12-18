@@ -20,6 +20,7 @@ import dev.ember3d.kit.character.CharacterControls;
 import dev.ember3d.kit.character.CharacterControlsSystem;
 import dev.ember3d.kit.physics.PhysicsCameraProbe;
 import dev.ember3d.kit.physics.PhysicsCharacters;
+import dev.ember3d.kit.physics.PhysicsFootprints;
 import dev.ember3d.kit.physics.PhysicsGround;
 import dev.ember3d.kit.procgen.AreaGround;
 import dev.ember3d.kit.procgen.AreaModules;
@@ -27,7 +28,11 @@ import dev.ember3d.kit.procgen.AreaPlan;
 import dev.ember3d.kit.procgen.Ground;
 import dev.ember3d.kit.procgen.GroundBuilder;
 import dev.ember3d.kit.procgen.GroundRule;
+import dev.ember3d.kit.procgen.LootRoller;
+import dev.ember3d.kit.procgen.PrefabScatterSpawner;
 import dev.ember3d.kit.procgen.ProcgenRules;
+import dev.ember3d.kit.procgen.ScatterDebugView;
+import dev.ember3d.kit.procgen.Scatterer;
 import dev.ember3d.kit.procgen.SectorGenerator;
 import dev.ember3d.kit.procgen.SectorLayout;
 import dev.ember3d.kit.procgen.StreamSettings;
@@ -42,7 +47,8 @@ import java.util.Locale;
 
 /**
  * A world of generated ground (F3-078): areas of three themes joined by paths, made around the player while walking,
- * a few steps a frame. The caption shows where the player is and what making the ground costs; "Measure" runs through
+ * a few steps a frame, with crates, barrels and supplies strewn by each theme's scatter rules (F3-079); the debug
+ * overlay shows the checks of the area the player is in. The caption shows where the player is and what making the ground costs; "Measure" runs through
  * 20 areas three times at 8 m/s and reports every step's time.
  */
 final class GroundScene extends Scene {
@@ -52,9 +58,13 @@ final class GroundScene extends Scene {
     private static final StreamSettings STREAMING = new StreamSettings(GroundRule.CELL_SIZE, 64f, 96f, 2, 1f);
     /** Ground slots made before the start, so that walking makes no GL meshes. */
     private static final int PREPARED = 16;
+    /** The demo's one loot table: a supply box. */
+    private static final LootRoller LOOT = (table, seed) -> "prefab.supply";
 
     private long seed = 7L;
     private Physics physics;
+    private PhysicsFootprints footprints;
+    private final ScatterDebugView scatterView = new ScatterDebugView();
     private Themes themes;
     private SectorGenerator generator;
     private GroundRule rule;
@@ -77,6 +87,7 @@ final class GroundScene extends Scene {
     @Override
     protected void enter(EngineContext context) {
         physics = new Physics(world(), context.assets(), context.events());
+        footprints = new PhysicsFootprints(context.prefabs());
         PhysicsCharacters characters = new PhysicsCharacters(physics);
         world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
         world().addSystem(new CharacterControllerSystem(world(), context.events(), characters));
@@ -115,6 +126,8 @@ final class GroundScene extends Scene {
         builder = new GroundBuilder(context().assets(), rule, ground, new PhysicsGround(physics), "material.ground");
         builder.prepare(PREPARED);
         builder.setStepListener(this::stepped);
+        builder.setScattering(new Scatterer(footprints),
+                new PrefabScatterSpawner(context().prefabs(), footprints, LOOT));
         streamer = new WorldStreamer(world(), context().events(), generator, seed, builder, STREAMING);
         SectorLayout layout = generator.generate(seed, 0, 0);
         AreaPlan camp = rule.plan(layout, layout.safeRoom());
@@ -242,10 +255,8 @@ final class GroundScene extends Scene {
             z = t.position.z;
         }
         frameSteps = 0;
-        long start = System.nanoTime();
         streamer.update(x, z);
-        float streamMillis = (System.nanoTime() - start) / 1e6f;
-        if (run != null && run.frame(delta, delta * 1000f, streamMillis)) {
+        if (run != null && run.frame(delta, delta * 1000f)) {
             measured = run.report();
             if (run.finished()) {
                 LOG.info("Measured:\n" + measured);
@@ -253,6 +264,12 @@ final class GroundScene extends Scene {
             } else {
                 streamer.unloadAll();
                 streamer.prime(startX, startZ);
+            }
+        }
+        if (context().debug().isVisible()) {
+            AreaGround area = ground.areaAt(x, z);
+            if (area != null) {
+                scatterView.draw(context().debug(), area, builder.scatteredOf(area));
             }
         }
         captionClock -= delta;
