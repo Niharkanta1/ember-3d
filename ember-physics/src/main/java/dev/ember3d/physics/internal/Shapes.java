@@ -9,12 +9,15 @@ import jolt.JoltNew;
 import jolt.geometry.AABox;
 import jolt.geometry.Triangle;
 import jolt.geometry.TriangleList;
+import jolt.math.ArrayFloat;
 import jolt.math.ArrayVec3;
 import jolt.math.Quat;
 import jolt.math.Vec3;
 import jolt.physics.collision.shape.BoxShape;
 import jolt.physics.collision.shape.CapsuleShape;
 import jolt.physics.collision.shape.ConvexHullShapeSettings;
+import jolt.physics.collision.shape.CylinderShape;
+import jolt.physics.collision.shape.HeightFieldShapeSettings;
 import jolt.physics.collision.shape.MeshShapeSettings;
 import jolt.physics.collision.shape.RotatedTranslatedShapeSettings;
 import jolt.physics.collision.shape.Shape;
@@ -32,6 +35,12 @@ final class Shapes {
 
     /** The round edge the library gives boxes; thin boxes need a smaller one. */
     static final float EDGE = 0.05f;
+    /** The round edge of cylinders (F3-076). */
+    static final float CYLINDER_EDGE = 0.02f;
+    /** The library's block size for height fields; the samples per side are padded to a multiple of it. */
+    static final int BLOCK = 2;
+    /** The library's height for "nothing here" (cNoCollisionValue, the largest float). */
+    static final float NO_COLLISION = Float.MAX_VALUE;
 
     /** Why the last {@link #shape} returned null. */
     String error;
@@ -116,6 +125,11 @@ final class Shapes {
                 float straight = data.b / 2f - data.a;
                 shape = straight > 1e-4f * data.a ? new CapsuleShape(straight, data.a) : new SphereShape(data.a);
             }
+            case CYLINDER -> shape = new CylinderShape(data.b / 2f, data.a,
+                    Math.min(CYLINDER_EDGE, 0.5f * Math.min(data.a, data.b / 2f)));
+            case HEIGHT_FIELD -> {
+                return heightField(data);
+            }
             case HULL -> {
                 return hull(data.points);
             }
@@ -128,6 +142,29 @@ final class Shapes {
         }
         shape.AddRef();
         return shape;
+    }
+
+    /**
+     * Ground from heights (F3-076). The library needs a multiple of its block size per side; the samples beyond the
+     * given ones are "no collision", so the ground ends where its heights end.
+     */
+    private Shape heightField(ShapeData data) {
+        int n = data.samples;
+        int padded = (n + BLOCK - 1) / BLOCK * BLOCK;
+        HeightFieldShapeSettings settings = new HeightFieldShapeSettings();
+        settings.set_mSampleCount(padded);
+        settings.set_mBlockSize(BLOCK);
+        v.Set(data.a, data.b, data.c);
+        settings.set_mScale(v);
+        ArrayFloat samples = settings.get_mHeightSamples();
+        samples.reserve(padded * padded);
+        float[] heights = data.heights;
+        for (int z = 0; z < padded; z++) {
+            for (int x = 0; x < padded; x++) {
+                samples.push_back(x < n && z < n ? heights[z * n + x] : NO_COLLISION);
+            }
+        }
+        return create(settings);
     }
 
     private Shape hull(float[] points) {

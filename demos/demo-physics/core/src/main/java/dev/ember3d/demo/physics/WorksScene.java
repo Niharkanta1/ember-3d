@@ -191,12 +191,12 @@ final class WorksScene extends YardScene {
     @Override
     Scene other() {
         context().input().setMouseCaught(false);
-        return new HeapScene();
+        return new HillsScene();
     }
 
     @Override
     String otherName() {
-        return "Heap";
+        return "Hills";
     }
 
     /** 100 doors swinging, what making them costs, and what 100 movers cost besides their bodies; and walkers. */

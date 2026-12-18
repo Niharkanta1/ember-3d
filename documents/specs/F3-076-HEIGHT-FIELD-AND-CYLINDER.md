@@ -1,7 +1,7 @@
 # F3-076 — Height-field and cylinder shapes
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
-  proposal as written
+- Status: Implemented 2026-12-18 (I3-830); the phone makes the ground within 1.5 ms except once in each first ten
+  (about 3 ms), see the implementation notes
 - Phase: 5b
 - Module / package: `ember-physics` (`ember.physics`, `physics.internal`)
 - Depends on: F3-060 (rigid bodies), F3-061 (queries), F3-064 (capsules); spikes S3-09 and S3-10
@@ -142,3 +142,59 @@ station for the phone numbers.
    flat strip instead of the neighbour's slope. The task either pads by marking the extra samples as "no collision"
    (Jolt has such a value) or picks samples per side that need no padding (F3-078's areas: 64 cells + 1); tested at an
    edge.
+
+## Implementation notes (I3-830, 2026-12-18)
+**What is where**
+- `ember.physics`: `RigidBody.Shape.HEIGHT_FIELD` and `CYLINDER`; the fields `heights`, `heightSamples` and
+  `cellSize`, and `RigidBody heightField(float[] heights, int samplesPerSide, float cellSize)`, which also makes the
+  body static. `ShapeReader` checks both shapes; `BodyDrawing` draws the cylinder as two rings and four sides and the
+  height field as its grid, at most 32 lines a side (every second, third … sample past that, the edges always).
+- `physics.internal`: `ShapeData.Kind` has both shapes; `Shapes` makes the cylinder with a round edge of 2 cm (less
+  for very small ones) and the height field with Jolt's block size 2; `GroundLift` gives height fields an inside;
+  `PhysicsScene` skips the volume check for height fields and calls the lift after each step.
+- `demo-physics`: a fourth scene, "Hills" (after Works, before Heap): `HillsScene`, `HillGround` (the heights, and the
+  same ground as a mesh to compare), `CircleWalkerSystem` (three capsules walking round), `prefab.rolling-barrel` (the
+  barrel model as a `CYLINDER`) and `model.hills`, drawn by `make_yard.py` from the same function.
+
+**Decided on the way**
+- **Padding (risk 2):** the samples beyond the given ones are Jolt's "no collision" value, so the ground ends at its
+  last sample. Tested with 31 samples a side.
+- **Block size 2, not Jolt's 4:** Jolt keeps heights in 8 bits within each block, and with blocks of 4 a ray met a
+  sample 1.1 mm off on the test waves, past the 1 mm of criterion 1. Blocks of 2 keep it within 1 mm; they cost a
+  little more memory. An odd count such as 65 is padded to 66.
+- **The inside (risk 1):** Jolt's height field has no inside: a ball of 0.1 m placed 0.3 m under it fell away. The
+  second proposal is built: after each step, `GroundLift` puts an awake dynamic body whose middle lies up to 1 m under
+  a height field back on top of it (bottom of its bounds 5 mm above the surface) and takes away its downward speed. It
+  keeps a copy of the heights, only for height fields that are not turned, and costs nothing without one. Capsules and
+  kinematic bodies are left alone.
+- A height field may also come from a prefab (its fields are public like `vertices`), though code is the usual way.
+- A height field is refused for a trigger, with a mirrored scale, a cell size of 0 or less, fewer than 2 samples a
+  side, a non-finite height (named by its index) and a size that does not match: "height field: 4000 heights is not
+  65 x 65". A cylinder of 4 cm or less is refused.
+
+**Checked**
+- `HeightFieldTest` (7): rays at samples and inside cells within 1 mm of a triangle; sphere cast and overlap; crate,
+  barrel hull, lying cylinder and flat box asleep within 3 s; a capsule walks up 30° and 45° and is stopped by 60°;
+  the ball under the surface comes back up; an odd size ends at its last sample; the errors.
+- `CylinderTest` (4): stands on its end at 0.45 m and sleeps; rolls 5 m down 10° and stays within 0.2 m of its line;
+  scale; made from prefab data. `BodyDrawingTest`: the lines of both shapes, a large field thinned out.
+  `PhysicsDataTest`: the new fields. The architecture test: no xJolt type in the public API.
+- The whole `ember-physics` (140 tests) and `demo-physics` (15) pass.
+- Desktop: Hills shown, barrels roll down the slope into the bumps, the walkers go round; making the ground 0.23 to
+  0.45 ms median; 20 capsules a step 0.23 ms on it and 0.21 ms on the same ground as a mesh.
+- Phone (release, Measure pressed three times; each makes the ground 3 × 10 times in a world of its own):
+
+| | Measured | Budget |
+|---|---|---|
+| Median of 10, by round | 1.18, 0.98, 0.79 / 1.52, 0.92, 0.73 / 1.21, 0.91, 0.72 ms | — |
+| Worst of 10, rounds 2 and 3 | 0.73 to 1.47 ms | 1.5 ms |
+| Worst of 10, round 1 of each press | 3.21, 2.96, 3.43 ms; the scene's very first make 3.16 ms | 1.5 ms, **missed** |
+| 20 capsules walking, a step | 0.55 to 0.59 ms on the height field, 0.48 to 0.55 on a mesh | no more than on a mesh, **5 to 8 % more** |
+
+**Not met, for the developer**
+- Criterion 7 is met by the later rounds only: one make in the first ten of each press takes about 3 ms. Most of a
+  make is copying 66 × 66 heights into Jolt one native call at a time (xJolt has no bulk copy of floats); the slow
+  first round repeats on every press, so it looks like the processor speeding up rather than code being loaded.
+  F3-078 makes ground in steps of at most 2 ms while playing, and could fill the heights over two frames; that is
+  where it would be fixed.
+- Capsules cost 5 to 8 % more on the height field than on the same mesh (0.04 ms a step for 20).

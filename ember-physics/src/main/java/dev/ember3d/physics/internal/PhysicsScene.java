@@ -119,6 +119,7 @@ public final class PhysicsScene {
     private final BodyIDVector active;
     private final Map<Integer, ObjectLayerFilter> zoneLayers = new HashMap<>();
     private final HitListener hits;
+    private final GroundLift lift = new GroundLift();
     /** How many bodies ask for their hits; without any the library is not asked to report contacts. */
     private int asking;
     private final Vec3 v;
@@ -200,7 +201,7 @@ public final class PhysicsScene {
             return null;
         }
         float mass = 0f;
-        if (data.kind != ShapeData.Kind.MESH) {
+        if (data.kind != ShapeData.Kind.MESH && data.kind != ShapeData.Kind.HEIGHT_FIELD) {
             float volume = shape.GetVolume();
             if (!(volume > 1e-9f)) {
                 shape.Release();
@@ -245,6 +246,10 @@ public final class PhysicsScene {
             return null;
         }
         Body result = new Body(new BodyID(number), moves, mass);
+        if (data.kind == ShapeData.Kind.HEIGHT_FIELD) {
+            boolean turned = Math.abs(body.qw) < 0.99999f;
+            lift.add(result.index, data, body.x, body.y, body.z, turned);
+        }
         hits.round(result.index, data.kind == ShapeData.Kind.SPHERE);
         capsules.loose[result.index] = body.motion == 2;
         return result;
@@ -321,6 +326,7 @@ public final class PhysicsScene {
 
     /** Removes a body with its joints and wakes the ones that touched it or were held by it. */
     public void remove(Body body) {
+        lift.remove(body.index);
         joints.removeAll(body, true);
         report(body, 0f);
         wakeAround(body);
@@ -488,6 +494,42 @@ public final class PhysicsScene {
         hits.begin();
         system.Update(delta, parts, temp, jobs);
         hits.end();
+        if (!lift.isEmpty()) {
+            liftOutOfGround();
+        }
+    }
+
+    /** Puts awake bodies whose centre sank a little under a height field back on top of it (F3-076). */
+    private void liftOutOfGround() {
+        system.GetActiveBodies(EBodyType.RigidBody, active);
+        for (int i = 0, count = active.size(); i < count; i++) {
+            BodyID id = active.at(i);
+            if (bodies.GetMotionType(id) != EMotionType.Dynamic) {
+                continue;   // capsules and kinematic bodies are moved by the game
+            }
+            AABox box = bodies.GetTransformedShape(id).GetWorldSpaceBounds();
+            Vec3 least = box.get_mMin();
+            float bottom = least.GetY();
+            float cx = least.GetX();
+            float cz = least.GetZ();
+            Vec3 most = box.get_mMax();
+            cx = (cx + most.GetX()) / 2f;
+            float cy = (bottom + most.GetY()) / 2f;
+            cz = (cz + most.GetZ()) / 2f;
+            float surface = lift.surfaceAbove(cx, cy, cz);
+            if (surface != surface) {
+                continue;
+            }
+            float up = surface - bottom + GroundLift.clear();
+            bodies.GetPositionAndRotation(id, v, q);
+            v.SetY(v.GetY() + up);
+            bodies.SetPositionAndRotation(id, v, q, EActivation.Activate);
+            bodies.GetLinearAndAngularVelocity(id, v, w);
+            if (v.GetY() < 0f) {
+                v.SetY(0f);
+                bodies.SetLinearVelocity(id, v);
+            }
+        }
     }
 
     // ---- hits ---------------------------------------------------------------------------------------------------

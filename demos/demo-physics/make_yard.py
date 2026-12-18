@@ -6,6 +6,7 @@ table.gltf     a top and four legs, each a node of its own
 wheel.gltf     four paddles around the Z axis, each a node of its own
 bodies.gltf    ember-physics' LevelBodiesTest level: each word on a turned, unevenly scaled block, and a small ground
 joints.gltf    its JointLevelTest level: a door with an empty as its hinge, and a ferry on a path
+hills.gltf     the drawn ground of "Hills" (F3-076), whose body is a height field made in code from the same heights
 
 Usage: python make_yard.py demo <models folder>
        python make_yard.py test <folder>
@@ -81,6 +82,13 @@ def yard_height(x, z):
     """Hills of up to 1 m, flat at the walls and in the middle, where the tables stand."""
     flat = smooth((math.hypot(x, z) - 4.5) / 3) * smooth((18.5 - max(abs(x), abs(z))) / 3)
     return flat * (0.55 + 0.6 * math.sin(x * 0.55) * math.cos(z * 0.45))
+
+
+def hills_height(x, z):
+    """The same as HillGround.height: bumps in the west, a slope of 2.5 m rising to the east."""
+    slope = 2.5 * smooth((x - 1) / 10)
+    bumps = 0.3 * math.sin(x * 0.8) * math.cos(z * 0.7) * (1 - smooth((x + 1) / 3))
+    return slope + bumps
 
 
 def test_height(x, z):
@@ -174,6 +182,13 @@ def yard():
     return f
 
 
+def hills():
+    f = File()
+    grass = f.material("grass", [0.34, 0.5, 0.26])
+    f.node("ground", f.mesh(ground(64, 32, hills_height), grass))
+    return f
+
+
 def table():
     f = File()
     wood = f.material("table", [0.6, 0.42, 0.25])
@@ -232,6 +247,7 @@ if __name__ == "__main__":
         yard().write(out / "yard.glb")
         table().write(out / "table.gltf")
         wheel().write(out / "wheel.gltf")
+        hills().write(out / "hills.gltf")
     else:
         bodies().write(out / "bodies.gltf")
         joints().write(out / "joints.gltf")

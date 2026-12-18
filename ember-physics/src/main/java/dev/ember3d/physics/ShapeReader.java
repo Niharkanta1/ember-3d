@@ -21,6 +21,8 @@ final class ShapeReader {
     }
 
     private static final int MOST_HULLS = 64;
+    /** The round edge of a cylinder, in metres. */
+    static final float CYLINDER_EDGE = 0.02f;
 
     private final Assets assets;
     /** Models already read; dropped when assets are reloaded. */
@@ -40,8 +42,8 @@ final class ShapeReader {
         if (c.shape == null) {
             return fail("RigidBody.shape is null");
         }
-        if (c.trigger && c.shape == RigidBody.Shape.MESH) {
-            return fail("RigidBody.shape MESH is not for a trigger, as a surface has no inside; use HULL");
+        if (c.trigger && (c.shape == RigidBody.Shape.MESH || c.shape == RigidBody.Shape.HEIGHT_FIELD)) {
+            return fail("RigidBody.shape " + c.shape + " is not for a trigger, as a surface has no inside; use HULL");
         }
         float sx = Math.abs(scale.x);
         float sy = Math.abs(scale.y);
@@ -85,6 +87,20 @@ final class ShapeReader {
                     return fail("RigidBody.height is " + c.height + " and must be above 0");
                 }
             }
+            case CYLINDER -> {
+                out.a = c.radius * Math.max(sx, sz);
+                out.b = c.height * sy;
+                if (!good(out.a)) {
+                    return fail("RigidBody.radius is " + c.radius + " and must be above 0");
+                }
+                if (!(out.b > 2f * CYLINDER_EDGE) || !Float.isFinite(out.b)) {
+                    return fail("RigidBody.height is " + c.height + " and a CYLINDER needs more than "
+                            + 2f * CYLINDER_EDGE + " m");
+                }
+            }
+            case HEIGHT_FIELD -> {
+                return heightField(c, scale, out);
+            }
             case HULLS -> {
                 return hulls(c, scale, out);
             }
@@ -92,6 +108,37 @@ final class ShapeReader {
                 return points(c, scale, out);
             }
         }
+        return out;
+    }
+
+    private ShapeData heightField(RigidBody c, Vector3 scale, ShapeData out) {
+        if (c.type != RigidBody.Type.STATIC) {
+            return fail("height field: only STATIC bodies, not " + c.type);
+        }
+        int n = c.heightSamples;
+        if (n < 2) {
+            return fail("height field: RigidBody.heightSamples is " + n + " and must be at least 2");
+        }
+        if (c.heights == null || c.heights.length != n * n) {
+            return fail("height field: " + (c.heights == null ? "RigidBody.heights is null"
+                    : c.heights.length + " heights is not " + n + " x " + n));
+        }
+        if (!good(c.cellSize)) {
+            return fail("height field: RigidBody.cellSize is " + c.cellSize + " and must be above 0");
+        }
+        if (scale.x < 0f || scale.y < 0f || scale.z < 0f) {
+            return fail("height field: the entity's scale " + scale + " is mirrored");
+        }
+        for (int i = 0; i < c.heights.length; i++) {
+            if (!Float.isFinite(c.heights[i])) {
+                return fail("height field: RigidBody.heights[" + i + "] is " + c.heights[i]);
+            }
+        }
+        out.a = c.cellSize * scale.x;
+        out.b = scale.y;
+        out.c = c.cellSize * scale.z;
+        out.heights = c.heights;
+        out.samples = n;
         return out;
     }
 

@@ -42,7 +42,15 @@ public final class RigidBody {
          */
         HULLS,
         /** The triangles of {@link #model} or {@link #vertices}; only for static bodies. */
-        MESH
+        MESH,
+        /**
+         * Ground from {@link #heights}: a square grid of {@link #heightSamples} per side, {@link #cellSize} apart,
+         * from the corner at the entity's position towards +X and +Z; only for static bodies (F3-076). Made from code,
+         * usually with {@link #heightField}; a body that sinks a little under it is pushed back up.
+         */
+        HEIGHT_FIELD,
+        /** A cylinder along Y of {@link #radius} and {@link #height} (the whole height), with round edges of 2 cm. */
+        CYLINDER
     }
 
     public Type type = Type.STATIC;
@@ -50,10 +58,23 @@ public final class RigidBody {
 
     /** {@code BOX}: half the size along each axis, in metres. */
     public final Vector3 halfExtents = new Vector3(0.5f, 0.5f, 0.5f);
-    /** {@code SPHERE} and {@code CAPSULE}, in metres. */
+    /** {@code SPHERE}, {@code CAPSULE} and {@code CYLINDER}, in metres. */
     public float radius = 0.5f;
-    /** {@code CAPSULE}: the whole height with both round ends, in metres; at most twice the radius makes a ball. */
+    /**
+     * {@code CAPSULE}: the whole height with both round ends, in metres; at most twice the radius makes a ball.
+     * {@code CYLINDER}: the whole height.
+     */
     public float height = 2f;
+    /**
+     * {@code HEIGHT_FIELD}: heights in metres above the entity's position, row by row from the corner, x fastest
+     * ({@code heights[z * heightSamples + x]}). Copied into the physics library when the body is made; the array may
+     * be reused afterwards. Changing it later changes nothing: remove the body and make it again.
+     */
+    public float[] heights;
+    /** {@code HEIGHT_FIELD}: samples per side, at least 2; {@code heights.length} must be its square. */
+    public int heightSamples;
+    /** {@code HEIGHT_FIELD}: metres between samples. */
+    public float cellSize = 0.5f;
     /** {@code HULL}, {@code HULLS} and {@code MESH}: the ID of a loaded model asset. */
     public String model;
     /**
@@ -114,6 +135,23 @@ public final class RigidBody {
     public final Vector3 startVelocity = new Vector3();
     /** Spin when the body is made, in degrees per second around X, Y and Z; dynamic bodies only. */
     public final Vector3 startSpin = new Vector3();
+
+    /**
+     * Sets this body up as static ground of the shape {@code HEIGHT_FIELD} (F3-076) and returns it; making it costs
+     * time linear in the samples, about 0.7 ms for 65 x 65 on a phone.
+     *
+     * @param heights        heights in metres, {@code samplesPerSide} squared of them, row by row, x fastest
+     * @param samplesPerSide samples along each side, at least 2
+     * @param cellSize       metres between samples
+     */
+    public RigidBody heightField(float[] heights, int samplesPerSide, float cellSize) {
+        this.type = Type.STATIC;
+        this.shape = Shape.HEIGHT_FIELD;
+        this.heights = heights;
+        this.heightSamples = samplesPerSide;
+        this.cellSize = cellSize;
+        return this;
+    }
 
     /** This body's layer, 0-31. */
     public int layer;

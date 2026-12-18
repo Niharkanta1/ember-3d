@@ -40,6 +40,8 @@ final class BodyDrawing implements ComponentDrawing<RigidBody> {
     /** How long an error counts before the model is looked at again: it may have been loaded since. */
     private static final long RETRY_NANOS = 1_000_000_000L;
     private static final int ROUND = 24;
+    /** Lines of a height field's grid along each side, at most. */
+    private static final int GRID_LINES = 32;
 
     private final Map<Key, Lines> known = new HashMap<>();
     private final Outline outline = new Outline();
@@ -79,7 +81,8 @@ final class BodyDrawing implements ComponentDrawing<RigidBody> {
         this.debug = debug;
         color = body.trigger ? TRIGGER : body.type == RigidBody.Type.STATIC ? STATIC
                 : body.type == RigidBody.Type.KINEMATIC ? KINEMATIC : DYNAMIC;
-        if (body.shape.ordinal() >= RigidBody.Shape.HULL.ordinal()) {
+        if (body.shape == RigidBody.Shape.HULL || body.shape == RigidBody.Shape.HULLS
+                || body.shape == RigidBody.Shape.MESH) {
             Lines lines = lines(body);
             if (lines.error != null) {
                 return lines.error;
@@ -99,6 +102,8 @@ final class BodyDrawing implements ComponentDrawing<RigidBody> {
         switch (shape.kind) {
             case BOX -> box(shape.a, shape.b, shape.c);
             case SPHERE -> capsule(shape.a, 0f);
+            case CYLINDER -> cylinder(shape.a, shape.b / 2f);
+            case HEIGHT_FIELD -> grid(shape);
             default -> capsule(shape.a, Math.max(0f, shape.b / 2f - shape.a));
         }
         return null;
@@ -152,6 +157,47 @@ final class BodyDrawing implements ComponentDrawing<RigidBody> {
                 line(0f, -straight, side * radius, 0f, straight, side * radius);
             }
         }
+    }
+
+    /** Rings at both ends and four upright lines. */
+    private void cylinder(float radius, float half) {
+        for (int i = 0; i < ROUND; i++) {
+            float c = radius * MathUtils.cosDeg(i * 360f / ROUND);
+            float s = radius * MathUtils.sinDeg(i * 360f / ROUND);
+            float d = radius * MathUtils.cosDeg((i + 1) * 360f / ROUND);
+            float t = radius * MathUtils.sinDeg((i + 1) * 360f / ROUND);
+            line(c, half, s, d, half, t);
+            line(c, -half, s, d, -half, t);
+        }
+        for (int side = -1; side <= 1; side += 2) {
+            line(side * radius, -half, 0f, side * radius, half, 0f);
+            line(0f, -half, side * radius, 0f, half, side * radius);
+        }
+    }
+
+    /**
+     * The grid of a height field: every row and column up to {@link #GRID_LINES} a side; past that, every second, third
+     * and so on, with the edges always drawn, so a large field stays a few thousand lines.
+     */
+    private void grid(ShapeData shape) {
+        int n = shape.samples;
+        int every = Math.max(1, (n - 1 + GRID_LINES - 1) / GRID_LINES);
+        float[] h = shape.heights;
+        for (int row = 0; row < n; row = next(row, every, n)) {
+            for (int x = 0; x < n - 1; ) {
+                int to = next(x, every, n);
+                line(x * shape.a, h[row * n + x] * shape.b, row * shape.c,
+                        to * shape.a, h[row * n + to] * shape.b, row * shape.c);
+                line(row * shape.a, h[x * n + row] * shape.b, x * shape.c,
+                        row * shape.a, h[to * n + row] * shape.b, to * shape.c);
+                x = to;
+            }
+        }
+    }
+
+    /** The next sample drawn after {@code i}: {@code every} on, but the last one is never left out. */
+    private static int next(int i, int every, int n) {
+        return i == n - 1 ? n : Math.min(i + every, n - 1);
     }
 
     /** A line in the body's space. */

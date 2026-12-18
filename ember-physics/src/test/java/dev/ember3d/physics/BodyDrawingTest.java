@@ -49,6 +49,12 @@ class BodyDrawingTest {
         assertThat(lines(model(RigidBody.Shape.HULLS))).as("five boxes").isEqualTo(60);
         assertThat(lines(model(RigidBody.Shape.MESH))).isEqualTo(60);
         assertThat(lines(model(RigidBody.Shape.HULL))).isBetween(8, 60);
+        RigidBody cylinder = new RigidBody();
+        cylinder.shape = RigidBody.Shape.CYLINDER;
+        assertThat(lines(cylinder)).as("two rings and four sides").isEqualTo(24 * 2 + 4);
+        assertThat(lines(new RigidBody().heightField(new float[25], 5, 1f))).as("5 x 5").isEqualTo(2 * 5 * 4);
+        assertThat(lines(new RigidBody().heightField(new float[129 * 129], 129, 0.5f))).as("thinned out")
+                .isEqualTo(2 * 33 * 32);
     }
 
     @Test
