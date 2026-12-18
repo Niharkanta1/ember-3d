@@ -149,7 +149,8 @@ chosen, one behind a wall is not), `ShotSystemTest` (4: a fast shot stops at a t
   demos' `gltf_writer.py` where it is. The hero model and its clips are copied from `platformer-common` (3.6 MB), so
   the prototype depends on no other demo.
 - **The area:** floor; a terrace 2 m high with two ramps of 18°; a ledge 3.5 m high beside a wooden block 1.8 m high; a
-  pit 3 m wide and 4 m deep; a step of 1 m; a slope of 25° to a lookout 2 m high. Eight targets on every height,
+  pit 3 m wide and 4 m deep (7 m wide since the developer played it, see below); a step of 1 m; a slope of 25° to a
+  lookout 2 m high. Eight targets on every height,
   21 light strips on the edges of steps, walls around. Everything is in `maps/heights.map.json`.
 - The player: the KayKit dummy with a capsule, jump height 2 m, no double jump, no wall moves, no ledge grab. The
   top-down camera at 55° and 14 m. Shots fly at 30 m/s, one every 0.15 s, and count as a miss after 1.5 s.
@@ -200,3 +201,21 @@ chosen, one behind a wall is not), `ShotSystemTest` (4: a fast shot stops at a t
 - **The camera shows little ahead:** at 55° and 14 m, a target 7 m ahead and 2 m up is at the top edge of the screen
   (on desktop at 16:9, under the text). The game may want a look-ahead towards the aim.
 - **The text panel** sits where a pointer aiming far up-left would be; the game's own screen will be laid out anew.
+
+**After the developer played it (2026-12-18)** — two problems, both fixed:
+1. *"Can't shoot from below to above or from above to below."* Shots flew level at gun height in mode 1, and only
+   mode 3's stick looked for targets on other heights. Now, **in every mode**, while aiming or firing, a standing
+   target in sight within 12° of the aim and 20 m is aimed at on its own height, up or down; the pointer on a target
+   aims at it in every mode too. "In sight" means a ray from the gun meets the target before anything else, tried at
+   its chest, head, hips and knees in turn, so a target whose chest is behind a lip is hit in the head. The gun moved
+   up from 1.0 to 1.2 m (the shoulder). Where no part of a target can be seen from the gun (4 m in front of the
+   lookout, whose target stands 3 m back from the edge), the shot still meets the edge: that is the line of sight.
+2. *"Can't jump or drop to a floor below; the player dies."* The pit counted any fall below 1.5 m under the floor as a
+   fall out of the area and put the player back. The pit is now a lower floor: 7 m wide, so the camera sees its floor
+   over the south lip (at 3 m it was hidden), with a ramp of 22° up at its east end; only feet below −8 m count as
+   leaving the area. Drops from the terrace, the ledge and the block were already landing; they were not the problem.
+- New test `UpAndDownTest` (3): a target on the floor is hit from the terrace; a target on the terrace is hit from the
+  floor below over the lip (in the head); the player drops into the pit, lands at −4 m, and walks up the ramp to the
+  floor. 24 tests in all, all pass. On desktop, by the script: mode 1 now turns to a target under the pointer; the
+  player drops into the pit, is seen there, and walks out; no fall is counted. Phone: the release build starts.
+

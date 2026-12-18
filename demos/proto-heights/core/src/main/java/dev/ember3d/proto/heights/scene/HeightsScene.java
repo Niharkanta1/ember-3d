@@ -38,7 +38,7 @@ import dev.ember3d.scene3d.LevelLoader;
 
 /**
  * Plays the heights area (F3-075): the player with Phase 5's jumps under a top-down camera, three ways to aim
- * switched with the aim-mode action, four helpers switched with theirs, and a way back from the pit.
+ * switched with the aim-mode action, four helpers switched with theirs; the pit is a lower floor with a ramp up.
  */
 public final class HeightsScene extends Scene implements ShotListener {
 
@@ -51,8 +51,8 @@ public final class HeightsScene extends Scene implements ShotListener {
     private static final String AIM_MODE_ACTION = "aim-mode";
     private static final float CAMERA_PITCH = 55f;
     private static final float CAMERA_DISTANCE = 14f;
-    /** Feet below this height have fallen into the pit, metres. */
-    private static final float FALLEN_BELOW = -1.5f;
+    /** Feet below this height have left the area (the pit's floor is at -4), metres. */
+    private static final float FALLEN_BELOW = -8f;
     /** Seconds from a fall until the player is back. */
     private static final float RETURN_AFTER = 0.5f;
     /** Seconds between remembered safe places; the player comes back to the older of the last two. */
@@ -156,7 +156,7 @@ public final class HeightsScene extends Scene implements ShotListener {
         hud.update(aim.mode, helpers, hits, misses, falls);
     }
 
-    /** A player in the pit is taken out and put back where they stood safely a moment before. */
+    /** A player who left the area is taken out and put back where they stood safely a moment before. */
     private void watchFalls(float delta) {
         if (player == World.NONE) {
             if (returnWait > 0f) {

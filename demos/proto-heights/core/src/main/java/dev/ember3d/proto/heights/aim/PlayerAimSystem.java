@@ -19,18 +19,22 @@ import java.util.Objects;
 
 /**
  * Reads the aim stick and the pointer in {@code INPUT} and writes {@link PlayerAim} by its {@link AimMode}; turns the
- * player to the aim while aiming or firing. Moving stays with the character kit's controls.
+ * player to the aim while aiming or firing. In every mode, a target in sight near the way of aiming is aimed at on its
+ * own height, so shots go up and down wherever the gun can see. Moving stays with the character kit's controls.
  */
 public final class PlayerAimSystem extends EntitySystem {
 
-    /** The gun above the feet, in metres. */
-    public static final float GUN_HEIGHT = 1.0f;
+    /** The gun above the feet, in metres: at the shoulder, so it sees over a lip a little sooner. */
+    public static final float GUN_HEIGHT = 1.2f;
     /** The gun ahead of the player's middle, in metres. */
     private static final float GUN_AHEAD = 0.4f;
     /** Today's stick snapping on the ground (TwinStickControl's defaults). */
     private static final float FLAT_SNAP_CONE = 30f;
     private static final float FLAT_SNAP_RANGE = 12f;
     private static final float FLAT_SNAP_STRENGTH = 0.5f;
+    /** Aiming up and down: a target in sight this near the way of aiming is aimed at on its height. */
+    private static final float HEIGHT_CONE = 12f;
+    private static final float HEIGHT_RANGE = 20f;
 
     /** The camera's yaw in degrees, so stick directions match the screen. */
     public float viewYaw;
@@ -83,18 +87,34 @@ public final class PlayerAimSystem extends EntitySystem {
         aim.direction.set(flat.x, 0f, flat.y);
         stick.aimPoint(aim.point);
 
-        if (aim.mode != AimMode.LEVEL && aim.source == TwinStick.AimSource.MOUSE) {
+        if (aim.source == TwinStick.AimSource.MOUSE) {
             int under = pointerAim.find(input.pointerRay(ray), player, point);
-            if (under != World.NONE) {
-                if (world().get(under, Target.class) != null) {
-                    // The camera's ray meets a target on the top of its head, which a lower gun only grazes.
+            boolean onTarget = under != World.NONE && world().get(under, Target.class) != null;
+            if (aim.mode == AimMode.LEVEL && !onTarget) {
+                under = World.NONE;   // today's aim on the plane, unless the pointer is on a target
+            }
+            if (onTarget) {
+                // The camera's ray meets a target on the top of its head, which a lower gun only grazes: aim at the
+                // part of it the gun can see.
+                if (!heightSnap.visiblePoint(aim.origin, under, player, point)) {
                     point.set(world().get(under, Transform.class).position).add(0f, HeightSnap.CHEST, 0f);
                 }
+                aim.snapped = under;
+            }
+            if (under != World.NONE) {
                 aim.point.set(point);
                 turnTo(feet, point);
             }
         } else if (aim.mode == AimMode.UNDER_POINTER_AND_SNAP && stickAims) {
             aim.snapped = heightSnap.find(aim.origin, flat.x, flat.y, player, point);
+            if (aim.snapped != World.NONE) {
+                aim.point.set(point);
+                turnTo(feet, point);
+            }
+        }
+        if (aim.snapped == World.NONE && (aim.aiming || aim.firing)) {
+            // In every mode: a target in sight near the way of aiming is aimed at on its own height, up or down.
+            aim.snapped = heightSnap.find(aim.origin, flat.x, flat.y, HEIGHT_CONE, HEIGHT_RANGE, player, point);
             if (aim.snapped != World.NONE) {
                 aim.point.set(point);
                 turnTo(feet, point);

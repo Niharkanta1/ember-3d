@@ -6,6 +6,7 @@ python make_area.py map      the first version of core/assets/maps/heights.map.j
                              editor since then is lost
 
 The area is 40 x 40 m, from -20 to 20 along X and Z, with its floor at y = 0. The player starts in the south (-Z).
+The pit is a lower floor 7 m wide and 4 m down, with a ramp up at its east end.
 It uses the glTF writer of the platformer demos, which stays where it is.
 """
 import json
@@ -29,6 +30,7 @@ EDGE, MARKER, AIM, SHOT = (0.97, 0.93, 0.72), (0.98, 0.84, 0.25), (1.0, 0.35, 0.
 
 HALF = 20
 TERRACE_TOP, LEDGE_TOP, STEP_TOP, LOOKOUT_TOP, PIT_FLOOR = 2.0, 3.5, 1.0, 2.0, -4.0
+PIT_SOUTH, PIT_NORTH = 4.5, 11.5   # the pit runs along X between these, metres along Z
 RAMP_THICKNESS, EDGE_WIDTH, EDGE_THICKNESS = 0.4, 0.16, 0.04
 
 
@@ -163,14 +165,16 @@ class Area:
 def area_map():
     a = Area()
     a.objects.append({"name": "player-start", "spawn": "player", "position": [0, 0.05, -16]})
-    # The floor, around a pit 3 m wide and 4 m deep in the west.
-    a.block("floor-south", "grass", -HALF, HALF, -1, 0, -HALF, 6)
-    a.block("floor-pit-east", "grass", 0, HALF, -1, 0, 6, 9)
-    a.block("floor-north", "grass", -HALF, HALF, -1, 0, 9, HALF)
-    a.block("pit-floor", "dark-stone", -HALF, 0, PIT_FLOOR - 1, PIT_FLOOR, 6, 9)
-    a.block("pit-end", "dark-stone", -0.5, 0, PIT_FLOOR, 0, 6, 9)
-    a.box_edges("pit-edge", -HALF, 0, 9, HALF, 0, 4, "s")
-    a.box_edges("pit-edge", -HALF, 0, -HALF, 6, 0, 4, "n")
+    # The floor, around a pit 7 m wide and 4 m deep in the west: wide enough that the camera sees its floor over
+    # the south lip. The pit is a lower floor; a ramp of 22 degrees leads up from it at its east end.
+    a.block("floor-south", "grass", -HALF, HALF, -1, 0, -HALF, PIT_SOUTH)
+    a.block("floor-pit-east", "grass", 0, HALF, -1, 0, PIT_SOUTH, PIT_NORTH)
+    a.block("floor-north", "grass", -HALF, HALF, -1, 0, PIT_NORTH, HALF)
+    a.block("pit-floor", "dark-stone", -HALF, 0, PIT_FLOOR - 1, PIT_FLOOR, PIT_SOUTH, PIT_NORTH)
+    a.ramp("pit-ramp", "wood", (-10, PIT_FLOOR), (0, 0), ((PIT_SOUTH + PIT_NORTH) / 2, PIT_NORTH - PIT_SOUTH),
+           along_x=True)
+    a.box_edges("pit-edge", -HALF, -10, PIT_NORTH, HALF, 0, 4, "s")
+    a.box_edges("pit-edge", -HALF, -10, -HALF, PIT_SOUTH, 0, 4, "n")
     # Walls around the area.
     a.block("wall-south", "wall", -HALF - 1, HALF + 1, -1, 3, -HALF - 1, -HALF)
     a.block("wall-north", "wall", -HALF - 1, HALF + 1, -1, 3, HALF, HALF + 1)
@@ -202,7 +206,7 @@ def area_map():
     a.target("target-ledge", -13, LEDGE_TOP, -13)
     a.target("target-step", 15, STEP_TOP, -11)
     a.target("target-lookout", 2.5, LOOKOUT_TOP, -4)
-    a.target("target-pit", -10, PIT_FLOOR, 7.5)
+    a.target("target-pit", -14, PIT_FLOOR, 8)
     MAP.parent.mkdir(parents=True, exist_ok=True)
     with MAP.open("w", newline="\n") as out:
         out.write('{"version": 1, "environment": "env.heights", "objects": [\n')

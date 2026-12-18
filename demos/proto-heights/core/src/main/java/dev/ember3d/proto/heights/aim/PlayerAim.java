@@ -19,7 +19,7 @@ public final class PlayerAim {
     public final Vector3 direction = new Vector3(0f, 0f, 1f);
     /** The point aimed at, for the pointer's cross. */
     public final Vector3 point = new Vector3();
-    /** The target a stick snapped to over heights, or {@link World#NONE}. */
+    /** The target the aim was drawn to (pointer, stick snap or aiming up and down), or {@link World#NONE}. */
     public int snapped = World.NONE;
     /** A stick is pushed or the pointer aims. */
     public boolean aiming;
