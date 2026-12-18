@@ -396,13 +396,108 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | S3-09 Ragdolls | spike | Run 2026-12-18: yes with our own ragdoll; 3 at once fit the phone, 6 do not (finding accepted 2026-12-18) | — |
 | S3-10 Generated ground | spike | Run 2026-12-18: heights the same everywhere, props asleep, slopes walked; collision must be a height field to fit the phone (finding accepted 2026-12-18) | — |
 | S3-11 Grass, jungle trees and water | spike | Run 2026-12-18: works and is the same everywhere, see-through window around the player at no cost; the phone misses 60 fps on its screen's resolution and making grass must be cheaper (finding accepted 2026-12-18) | S3-10 |
-| The task list | — | Written after the spikes, for the developer's approval | S3-09, S3-10, S3-11 |
+| I3-820 Prototype: aiming and jumping from above | F3-075 | Proposed | — |
+| I3-830 Height-field and cylinder shapes | F3-076 | Proposed | — |
+| I3-835 Render fixes: grey textures, blend while playing | F3-077 | Proposed | — |
+| I3-840 Generated ground | F3-078 | Proposed | I3-830 |
+| I3-850 Scattering and the checks | F3-079 | Proposed | I3-840 |
+| I3-860 Ground cover: grass and trees | F3-080 | Proposed | I3-840, I3-835 |
+| I3-865 See-through window | F3-081 | Proposed | I3-835 |
+| I3-870 Water areas | F3-082 | Proposed | I3-840 |
+| I3-875 Render scale by quality tier | F3-083 | Proposed | — |
+| I3-880 Shooter movement, shots and hits on physics | F3-084 | Proposed | I3-820 |
+| I3-890 Senses and swarm movement on physics | F3-085 | Proposed | I3-880 |
+| I3-900 Path finding over heights | F3-086 | Proposed | I3-840 |
+| I3-910 Breakable props | F3-087 | Proposed | I3-880 |
+| I3-920 Explosions | F3-088 | Proposed | I3-910 |
+| I3-930 Ragdolls | F3-089 | Proposed | — |
+| I3-940 Hand-made places on generated ground | F3-090 | Proposed | I3-850 |
+| I3-950 The physics shooter: game module and first areas | F3-091 | Proposed | I3-850 to I3-940 |
+| I3-960 The physics shooter: enemies and the boss | F3-092 | Proposed | I3-950 |
+| I3-970 The physics shooter: weapons, items, menus and saving | F3-093 | Proposed | I3-950 |
+| I3-980 Phone budgets | F3-094 | Proposed | I3-960, I3-970 |
+| G3-5b Guide chapter 05b | — | Proposed; the phase gate | I3-980 |
 
 The steps of GD3-002: (1) the spikes and a prototype area for aiming and jumping seen from above; (2) ground, themes,
 scattering and the checks; (3) the shooter's systems on physics, and path finding with heights; (4) props, breaking,
 explosions, ragdolls; (5) the game module with its areas, enemies, weapons, items, boss and menus; (6) phone budgets
 and the guide chapter `05b`. The spikes decide how steps 2 and 4 are cut into tasks; each task then gets its spec at
 template depth before its code.
+
+**The task list** (written 2026-12-18 from GD3-002's steps and the accepted findings of S3-09, S3-10 and S3-11; waits
+for the developer's approval). Each task gets its spec at template depth, with an API sketch, and the developer's
+approval before its code. Every making step that runs while playing must take at most about 2 ms on the phone (S3-10).
+
+Step 1 — try heights from above early:
+- **I3-820 Prototype: aiming and jumping from above** (F3-075, `demos/proto-heights`): one hand-made area with ramps,
+  ledges and a pit; the capsule character with Phase 5's jumps; aiming with the pointer at what is under it and with a
+  stick level from the player's height, with slight snapping to enemies on other heights; shadows, ledge colours and a
+  landing marker. Decides GD3-002's risk 2 before the game is built; the developer judges the feel.
+
+Step 2 — the world:
+- **I3-830 Height-field and cylinder shapes** (F3-076, `ember-physics`): `RigidBody.Shape.HEIGHT_FIELD` from a grid of
+  heights and a cell size, static (S3-10: 0.7 ms on the phone where quarter meshes took 9–19 ms), with an inside, so
+  fast parts do not fall through (S3-09); `CYLINDER` for barrels and logs. No xJolt type leaves the module.
+- **I3-835 Render fixes** (F3-077, `ember.render`): a grey PNG used as a material's texture is read as grey (S3-11:
+  it read as black, with no error); `Material.setBlend` while playing reaches instanced models. Each with a test.
+- **I3-840 Generated ground** (F3-078, `kit.procgen`): S3-10's integer heights rule (value noise, terraces, smoothed
+  paths and gates, a water level) as a seeded part of the generator, with tests of fixed hashes; an area's mesh coloured
+  by height, slope and theme and its height-field collision, made in steps of at most about 2 ms; themes (forest,
+  quarry, ruins) as data: roughness, colours, water, props.
+- **I3-850 Scattering and the checks** (F3-079, `kit.procgen`): props and items placed by rules from data (how many,
+  how far apart, on which slope, near what), set at rest; round props only on flat ground (S3-10); the way between the
+  gates kept free. Checks on each area: every gate reached on foot, no prop inside another, items reachable; an area
+  that fails is made again with the next number from the seed.
+- **I3-860 Ground cover: grass and trees** (F3-080, `ember.render`, `kit.procgen`): grass as an instanced tuft model per
+  kind with a small per-instance record (place, size, turn, tint), placed in one pass over the lattice spread over
+  frames; wind and fading in an engine grass shader; density and range by quality tier. Trees as instanced models with
+  static capsule trunks, made two rows a frame; how trees near the player get a shadow is decided in the spec (S3-11).
+- **I3-865 See-through window** (F3-081, `ember.render`): a feature any shader can list: a mask picture, a style
+  (smooth, dithered, cut), a radius and a focus point the game sets once a frame; dithered by default. Smooth needs
+  blending, which the phone cannot afford for every tree (S3-11: about 20 ms), so the spec decides how only the
+  objects inside the window blend, or smooth stays on the desktop tier.
+- **I3-870 Water areas** (F3-082, `ember-physics`, `kit-physics`): a component with a level and the depth that stops
+  characters; characters wade slower and do not step into deep water; bodies in water get lift and drag inside the
+  physics step (Jolt's buoyancy); drawn with `ember.water`.
+- **I3-875 Render scale by quality tier** (F3-083, `ember.render`): draw the world at a share of the screen's size and
+  scale it up, by tier, and cheaper ground shading; measured first on the phone (S3-11: the bare ground took 18.5 ms at
+  full resolution, against 16.7 ms for an empty frame).
+
+Step 3 — the shooter on physics:
+- **I3-880 Shooter movement, shots and hits on physics** (F3-084, `kit-physics`): physics versions of the player's
+  movement, projectiles (moving points checked by rays), hits and trigger zones, which use `ember.collision` today;
+  falling into a pit costs health and returns the player to the last safe ground.
+- **I3-890 Senses and swarm movement on physics** (F3-085, `kit-physics`, `kit.ai`): sight by rays over heights,
+  hearing, and swarm movement of enemies as capsule characters.
+- **I3-900 Path finding over heights** (F3-086, `kit.ai`): each cell of the grid gets a height and links to its
+  neighbours by ramp or drop; one floor at a time, a check that no floor lies above another; full navmeshes stay in
+  Phase 6.
+
+Step 4 — props, breaking, explosions, ragdolls:
+- **I3-910 Breakable props** (F3-087, `kit-physics`): props from prefabs with mass, friction and health; shots and
+  walking push them; broken ones are swapped for a few pieces that fade out; a visited area keeps broken props broken.
+- **I3-920 Explosions** (F3-088, `kit-physics`): a push for every body in a radius that falls off with distance, cover
+  checked by a ray, barrels setting each other off, damage to characters.
+- **I3-930 Ragdolls** (F3-089, `ember-physics`): S3-09's ragdoll as a `Ragdoll` component naming parts by bone, with
+  sizes and limits from data, made from the model's pose of that frame and given the last hit's push; 3 at once on the
+  phone and 6 on desktop by tier, the oldest removed first, each removed when asleep or after 4 s; bones written
+  without allocation.
+
+Step 5 — the game:
+- **I3-940 Hand-made places on generated ground** (F3-090, `ember-devtools`, `kit.procgen`): the map editor places
+  props, ramps and moving platforms in places that are set into the ground (the boss's arena, the safe place, jump
+  passages), with the check that no floor lies above another.
+- **I3-950 The physics shooter: game module and first areas** (F3-091, `games/`): the setting and name are decided at
+  its start; one sector of about 12 areas with 3 themes, streaming, the player, the camera and the minimap.
+- **I3-960 The physics shooter: enemies and the boss** (F3-092): 3 enemies and a boss that use the places as weapons
+  (pillar 1).
+- **I3-970 The physics shooter: weapons, items, menus and saving** (F3-093): 4 weapons, about 15 kinds of props and 8
+  kinds of items, menus, saving as GD3-002 says.
+
+Step 6 — budgets and the guide:
+- **I3-980 Phone budgets** (F3-094): the whole game measured on the phone in release builds, three times each; limits
+  by quality tier written into the specs.
+- **G3-5b Guide chapter 05b**, from the delivered code and game, reviewed by the developer: the phase gate.
 
 **No download is needed for either spike:** xJolt 5.3.0.2 has ragdolls, swing-twist joints, skeletons and height
 fields.
