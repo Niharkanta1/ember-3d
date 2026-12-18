@@ -396,27 +396,27 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | S3-09 Ragdolls | spike | Run 2026-12-18: yes with our own ragdoll; 3 at once fit the phone, 6 do not (finding accepted 2026-12-18) | — |
 | S3-10 Generated ground | spike | Run 2026-12-18: heights the same everywhere, props asleep, slopes walked; collision must be a height field to fit the phone (finding accepted 2026-12-18) | — |
 | S3-11 Grass, jungle trees and water | spike | Run 2026-12-18: works and is the same everywhere, see-through window around the player at no cost; the phone misses 60 fps on its screen's resolution and making grass must be cheaper (finding accepted 2026-12-18) | S3-10 |
-| I3-820 Prototype: aiming and jumping from above | F3-075 | Proposed | — |
-| I3-830 Height-field and cylinder shapes | F3-076 | Proposed | — |
-| I3-835 Render fixes: grey textures, blend while playing | F3-077 | Proposed | — |
-| I3-840 Generated ground | F3-078 | Proposed | I3-830 |
-| I3-850 Scattering and the checks | F3-079 | Proposed | I3-840 |
-| I3-860 Ground cover: grass and trees | F3-080 | Proposed | I3-840, I3-835 |
-| I3-865 See-through window | F3-081 | Proposed | I3-835 |
-| I3-870 Water areas | F3-082 | Proposed | I3-840 |
-| I3-875 Render scale by quality tier | F3-083 | Proposed | — |
-| I3-880 Shooter movement, shots and hits on physics | F3-084 | Proposed | I3-820 |
-| I3-890 Senses and swarm movement on physics | F3-085 | Proposed | I3-880 |
-| I3-900 Path finding over heights | F3-086 | Proposed | I3-840 |
-| I3-910 Breakable props | F3-087 | Proposed | I3-880 |
-| I3-920 Explosions | F3-088 | Proposed | I3-910 |
-| I3-930 Ragdolls | F3-089 | Proposed | — |
-| I3-940 Hand-made places on generated ground | F3-090 | Proposed | I3-850 |
-| I3-950 The physics shooter: game module and first areas | F3-091 | Proposed | I3-850 to I3-940 |
-| I3-960 The physics shooter: enemies and the boss | F3-092 | Proposed | I3-950 |
-| I3-970 The physics shooter: weapons, items, menus and saving | F3-093 | Proposed | I3-950 |
-| I3-980 Phone budgets | F3-094 | Proposed | I3-960, I3-970 |
-| G3-5b Guide chapter 05b | — | Proposed; the phase gate | I3-980 |
+| I3-820 Prototype: aiming and jumping from above | F3-075 | Spec written 2026-12-18, waits for approval | — |
+| I3-830 Height-field and cylinder shapes | F3-076 | Approved 2026-12-18 | — |
+| I3-835 Render fixes: grey textures, blend while playing | F3-077 | Approved 2026-12-18 | — |
+| I3-840 Generated ground | F3-078 | Approved 2026-12-18 | I3-830 |
+| I3-850 Scattering and the checks | F3-079 | Approved 2026-12-18 | I3-840 |
+| I3-860 Ground cover: grass and trees | F3-080 | Approved 2026-12-18 | I3-840, I3-835 |
+| I3-865 See-through window | F3-081 | Approved 2026-12-18 | I3-835 |
+| I3-870 Water areas | F3-082 | Approved 2026-12-18 | I3-840 |
+| I3-875 Render scale by quality tier | F3-083 | Approved 2026-12-18 | — |
+| I3-880 Shooter movement, shots and hits on physics | F3-084 | Approved 2026-12-18 | I3-820 |
+| I3-890 Senses and swarm movement on physics | F3-085 | Approved 2026-12-18 | I3-880 |
+| I3-900 Path finding over heights | F3-086 | Approved 2026-12-18 | I3-840 |
+| I3-910 Breakable props | F3-087 | Approved 2026-12-18 | I3-880 |
+| I3-920 Explosions | F3-088 | Approved 2026-12-18 | I3-910 |
+| I3-930 Ragdolls | F3-089 | Approved 2026-12-18 | — |
+| I3-940 Hand-made places on generated ground | F3-090 | Approved 2026-12-18 | I3-850 |
+| I3-950 The physics shooter: game module and first areas | F3-091 | Approved 2026-12-18 | I3-850 to I3-940 |
+| I3-960 The physics shooter: enemies and the boss | F3-092 | Approved 2026-12-18 | I3-950 |
+| I3-970 The physics shooter: weapons, items, menus and saving | F3-093 | Approved 2026-12-18 | I3-950 |
+| I3-980 Phone budgets | F3-094 | Approved 2026-12-18 | I3-960, I3-970 |
+| G3-5b Guide chapter 05b | — | Approved 2026-12-18; the phase gate | I3-980 |
 
 The steps of GD3-002: (1) the spikes and a prototype area for aiming and jumping seen from above; (2) ground, themes,
 scattering and the checks; (3) the shooter's systems on physics, and path finding with heights; (4) props, breaking,
@@ -424,8 +424,8 @@ explosions, ragdolls; (5) the game module with its areas, enemies, weapons, item
 and the guide chapter `05b`. The spikes decide how steps 2 and 4 are cut into tasks; each task then gets its spec at
 template depth before its code.
 
-**The task list** (written 2026-12-18 from GD3-002's steps and the accepted findings of S3-09, S3-10 and S3-11; waits
-for the developer's approval). Each task gets its spec at template depth, with an API sketch, and the developer's
+**The task list** (written 2026-12-18 from GD3-002's steps and the accepted findings of S3-09, S3-10 and S3-11; approved by
+the developer 2026-12-18). Each task gets its spec at template depth, with an API sketch, and the developer's
 approval before its code. Every making step that runs while playing must take at most about 2 ms on the phone (S3-10).
 
 Step 1 — try heights from above early:
