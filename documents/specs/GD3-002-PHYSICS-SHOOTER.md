@@ -72,7 +72,7 @@ Areas are the size of today's rooms or somewhat larger. `VISION.md`'s line on op
 | On the phone at 60 FPS | |
 |---|---|
 | Moving bodies at once, props and pieces | 150 (S3-02: 200 took about 1.5 ms) |
-| Ragdolls at once | 6, the oldest removed first (S3-09) |
+| Ragdolls at once | 3 on the phone, 6 on desktop by quality tier; the oldest removed first, each removed when asleep or after 4 s (S3-09, accepted 2026-12-18) |
 | Enemies at once | 24, as in Ember Shooter |
 
 Bodies that rest should fall asleep. In S3-02 they mostly did not, which must be solved in Phase 5.

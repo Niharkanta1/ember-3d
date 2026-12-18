@@ -4,7 +4,8 @@
 - Phase: start of Phase 5b (with S3-10 it decides the Phase 5b task list)
 - Related spec/ADR: `../specs/GD3-002-PHYSICS-SHOOTER.md` (ragdoll enemies, risk 1), ADR3-005 (no xJolt type leaves
   `ember-physics`), F3-060 to F3-064 (the physics module), F3-067 (the pose blender)
-- Status: run 2026-12-18 on desktop and the phone (release, three rounds); finding proposed
+- Status: run 2026-12-18 on desktop and the phone (release, three rounds); **finding accepted by the developer
+  2026-12-18**, with the consequences as proposed
 
 ## Question
 Can xJolt's ragdolls drive our skinned glTF models, from the pose the animation left, and what do 6 of them cost on
@@ -80,7 +81,7 @@ desktop): props falling on it push it through the mesh, which has no inside.
 third of what the ragdolls' physics costs.
 
 ## Consequences
-Proposed, for the developer's decision:
+Accepted by the developer 2026-12-18:
 1. **Ragdolls in `ember-physics`, built on our own joints:** a `Ragdoll` component that names parts by bone, with sizes
    and limits from data, made from the model's pose of that frame. A spec in Phase 5b (step 4 of GD3-002). No xJolt type
    leaves the module.

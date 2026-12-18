@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "model.area-0", "path": "models/area-0.gltf", "type": "model", "group": "global" },
+    { "id": "model.area-1", "path": "models/area-1.gltf", "type": "model", "group": "global" },
+    { "id": "model.area-2", "path": "models/area-2.gltf", "type": "model", "group": "global" },
+    { "id": "model.area-3", "path": "models/area-3.gltf", "type": "model", "group": "global" },
+    { "id": "model.box", "path": "models/box.gltf", "type": "model", "group": "global" },
+    { "id": "model.sphere", "path": "models/sphere.gltf", "type": "model", "group": "global" },
+    { "id": "model.capsule", "path": "models/capsule.gltf", "type": "model", "group": "global" }
+  ]
+}
