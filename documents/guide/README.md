@@ -10,3 +10,4 @@ One chapter per phase gate, written from the delivered code and demos and approv
 | [`03-procedural-worlds.md`](03-procedural-worlds.md) | 3 | Approved (G3-3, 2026-12-15) |
 | [`04-making-a-game.md`](04-making-a-game.md) | 4 | Approved (G3-4, 2026-12-15) |
 | [`04b-map-and-prefab-editor.md`](04b-map-and-prefab-editor.md) | 4b | Approved (G3-4b, 2026-12-16) |
+| [`05-physics-and-platformers.md`](05-physics-and-platformers.md) | 5 | Written 2026-12-18, waits for review (G3-5) |
