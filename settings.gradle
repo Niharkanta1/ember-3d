@@ -87,6 +87,9 @@ include 'demos:spike-s3-09:android'
 include 'demos:spike-s3-10:core'      // spike S3-10, generated ground (throwaway)
 include 'demos:spike-s3-10:desktop'
 include 'demos:spike-s3-10:android'
+include 'demos:spike-s3-11:core'      // spike S3-11, grass, jungle trees and water (throwaway)
+include 'demos:spike-s3-11:desktop'
+include 'demos:spike-s3-11:android'
 
 // ember-shooter (created by newGame, F3-007)
 include 'games:ember-shooter:core'

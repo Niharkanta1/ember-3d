@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "vertex": "glsl.grass.vert",
+  "fragment": "ember/toon.frag",
+  "features": ["lit", "shadowed", "fog"],
+  "params": {
+    "windSpeed": { "type": "float", "default": 1.6 },
+    "windStrength": { "type": "float", "default": 0.12 },
+    "fadeFar": { "type": "float", "default": 60 },
+    "bands": { "type": "float", "default": 3 },
+    "bandSoftness": { "type": "float", "default": 0.05 },
+    "highlightThreshold": { "type": "float", "default": 0.6 },
+    "highlightStrength": { "type": "float", "default": 0.3 },
+    "shadowBrightness": { "type": "float", "default": 0.55 },
+    "rimColor": { "type": "color", "default": "#ffffff" },
+    "rimWidth": { "type": "float", "default": 0.3 },
+    "rimStrength": { "type": "float", "default": 0.0 }
+  },
+  "fallback": "ember.unlit"
+}

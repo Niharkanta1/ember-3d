@@ -78,7 +78,9 @@ Ground cells by slope: 79.2% up to 30 degrees, 11.3% 30–45, 7.5% 45–60, 2.0%
 - *60 fps on the phone:* **no, but not because of the making.** With no step the median frame is already 19.5 ms
   (about 51 fps). Three areas and 300 props with outlines and shadows are drawn; the number of render calls was not
   counted; with about 300 objects, each with an outline, it is most likely above S3-07's budget of 250 calls on the
-  phone. A step adds less than 1 ms to the median frame.
+  phone. A step adds less than 1 ms to the median frame. *Corrected by S3-11 (2026-12-18):* the calls were not the
+  cause. The 300 props are 33 calls and 0.2 ms on the phone; bare ground alone takes 18.5 ms there, against 16.7 ms
+  for an empty frame.
 - *The hashes match:* **yes** on desktop (64-bit JVM) and the phone (arm64). No 32-bit device was run; the heights use
   only Java `int` and `long` arithmetic, which the language defines the same on every JVM and ART.
 - *95% asleep after 3 s, none moved more than 0.5 m:* **yes,** 100% and 0.42 m at worst.

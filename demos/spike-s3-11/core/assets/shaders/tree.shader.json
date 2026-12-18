@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "glsl.tree.frag",
+  "features": [
+    "lit",
+    "instanced",
+    "shadowed",
+    "fog"
+  ],
+  "params": {
+    "focus": {
+      "type": "vec3",
+      "default": [
+        0,
+        -1000,
+        0
+      ]
+    },
+    "windowRadius": {
+      "type": "float",
+      "default": 3.0
+    },
+    "windowMask": {
+      "type": "texture",
+      "default": null
+    },
+    "windowStyle": {
+      "type": "float",
+      "default": 1
+    },
+    "bands": {
+      "type": "float",
+      "default": 3
+    },
+    "bandSoftness": {
+      "type": "float",
+      "default": 0.05
+    },
+    "highlightThreshold": {
+      "type": "float",
+      "default": 0.6
+    },
+    "highlightStrength": {
+      "type": "float",
+      "default": 1
+    },
+    "shadowBrightness": {
+      "type": "float",
+      "default": 0.35
+    },
+    "rimColor": {
+      "type": "color",
+      "default": "#ffffff"
+    },
+    "rimWidth": {
+      "type": "float",
+      "default": 0.3
+    },
+    "rimStrength": {
+      "type": "float",
+      "default": 0.25
+    }
+  },
+  "fallback": "ember.unlit"
+}

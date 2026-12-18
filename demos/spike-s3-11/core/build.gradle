@@ -1,0 +1,12 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Spike S3-11 (grass, jungle trees and water, throwaway): game code shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    implementation project(':ember-physics')
+    implementation project(':kits:kit-physics')
+    implementation libs.gdx.gltf     // the area slots' meshes, rewritten while playing
+}
