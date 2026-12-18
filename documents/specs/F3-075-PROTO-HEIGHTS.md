@@ -1,6 +1,6 @@
 # F3-075 — Prototype: aiming and jumping from above
 
-- Status: Written 2026-12-18; waits for the developer's approval
+- Status: Implemented 2026-12-18 (I3-820). Open: the developer plays it and decides the aim mode and helpers (criterion 7)
 - Phase: 5b
 - Module / package: `demos/proto-heights` (`core`, `desktop`, `android`), package `dev.ember3d.proto.heights`
 - Depends on: F3-028 (twin-stick control), F3-064 (capsule character), F3-065 (jumps), F3-062 (physics in maps),
@@ -132,3 +132,71 @@ chosen, one behind a wall is not), `ShotSystemTest` (4: a fast shot stops at a t
    the ground's height smoothed over about half a second and ignores steps under 0.5 m.
 4. **Shots that rise and fall** (mode 2) may hit the ground just before a target on a lower terrace. If so, the
    finding says whether shots should aim at the chest of what is under the pointer instead of the point itself.
+
+## Implementation notes (2026-12-18)
+**How it is built**
+- `demos/proto-heights` (`core`, `desktop`, `android`), package `dev.ember3d.proto.heights`, in five sub-packages:
+  - `component`: `Target`, `Shot`, `LedgeEdge`.
+  - `aim`: `AimMode` (the three modes), `PlayerAim` (where the gun points this frame), `PlayerAimSystem` (`INPUT`;
+    reads Ember's `TwinStick` and writes `PlayerAim` by mode), `PointerAim` and `HeightSnap`.
+  - `combat`: `GunSystem` (fires along `PlayerAim`), `ShotSystem` (rays each step), `TargetSystem` (stands targets up
+    again), `ShotListener`.
+  - `helper`: `HeightHelper` (the four helpers and their actions), `HeightHelpers` (switches),
+    `LandingMarkerSystem`, `GroundFollowCamera`.
+  - `scene`: `HeightsScene` and `HeightsHud`.
+- `ProtoHeights` holds the configuration and `HeightsComponents` the component registry, as in the other demos.
+- `make_area.py` makes the blocks, markers, shot, the two sounds and the map's first version. It uses the platformer
+  demos' `gltf_writer.py` where it is. The hero model and its clips are copied from `platformer-common` (3.6 MB), so
+  the prototype depends on no other demo.
+- **The area:** floor; a terrace 2 m high with two ramps of 18°; a ledge 3.5 m high beside a wooden block 1.8 m high; a
+  pit 3 m wide and 4 m deep; a step of 1 m; a slope of 25° to a lookout 2 m high. Eight targets on every height,
+  21 light strips on the edges of steps, walls around. Everything is in `maps/heights.map.json`.
+- The player: the KayKit dummy with a capsule, jump height 2 m, no double jump, no wall moves, no ledge grab. The
+  top-down camera at 55° and 14 m. Shots fly at 30 m/s, one every 0.15 s, and count as a miss after 1.5 s.
+
+**Deviations from the spec**
+1. **A target under the pointer is aimed at its chest,** not at the point the pointer's ray meets (modes 2 and 3).
+   From above, that ray meets a target on the top of its head, and a line from the lower gun to that point only grazes
+   the capsule: in the first desktop run every shot passed over the target. Ground under the pointer is still aimed
+   at directly. This answers risk 4 for targets; the developer may still judge it for ground.
+2. **The landing marker follows the flight** with the character's speed and gravity (stronger on the way down) until a
+   ray meets ground, instead of `JumpReach`, which knows only heights for a standing jump. It shows falls as well as
+   jumps.
+3. **The crate is a fixed wooden block** 1.8 m high, not a crate that can be pushed; with a jump of 2 m the ledge of
+   3.5 m is reached only from it.
+4. **More classes than the API sketch** (`AimMode`, `PlayerAim`, `PlayerAimSystem`, `GunSystem`, `TargetSystem`,
+   `ShotListener`, `HeightHelper`, `LandingMarkerSystem`, `HeightsHud`, `HeightsComponents`), in sub-packages, so each
+   does one thing; `ProtoHeights` is a setup class as in the other demos, not a subclass of `EmberGame`. `AimModes` of
+   the sketch is `AimMode.next()` and the scene.
+5. **The text** names the touch button as well ("Aim button") and is drawn at 0.7 of its size, so on the phone it
+   covers less of the view.
+
+**Checked**
+- Tests (`gradlew :demos:proto-heights:core:test`, 21, all pass):
+  - `MapTest` (4): strict loading; one spawn point and eight targets with bodies; every height of the scope measured
+    by rays (terrace 2, ledge 3.5, block 1.8, pit −4, step 1, lookout 2, ramp, slope of 25°); every target on ground;
+    21 edge strips for drops above 0.5 m.
+  - `PointerAimTest` (3): the terrace at its height; the target on it over its edge; nothing in the sky.
+  - `HeightSnapTest` (4): the target on the lookout chosen from 11 m below; not chosen from 6 m, where the lookout's lip
+    hides its chest; not outside the cone; not when it lies down.
+  - `ShotSystemTest` (4): a shot at 300 m/s stops at the side of the block; a shot that meets a target brings it down
+    for 3 s; a fallen target is a miss; a shot into the sky is a miss after 1.5 s.
+  - `ArchitectureTest` (6): the Android-safety rules.
+- **Desktop, by a script in a hidden window** (keys and pointer given to that window only), with pictures:
+  - Mode 1: six shots at the target on the lookout, all on the lookout's side (shots fly at gun height): 0 hits.
+  - Mode 2: the same target is hidden by the lookout's lip from where the player stood: 0 hits; the target on the
+    floor beside the player: hit.
+  - Mode 3: from 11 m below the lookout the stick's line bends up to the target there, and it is hit.
+  - A jump shows the ring where it ends; a walk into the pit shows the ring on the pit's floor, the camera stays at the
+    floor's height, and the player is back at the pit's edge after half a second, with one fall counted.
+  - Keys 1 to 4 switch all four helpers off; shadow, edges, ring and camera behave as without them.
+- **Phone** (release build): starts and shows the area with both sticks, the jump button and the five buttons on top
+  (`F3-075-phone.png`). Not played by hand: criteria 1, 2 and 3 on the phone and 7 are the developer's.
+
+**Seen on the way, for the developer's finding**
+- **A target standing back from a ledge cannot be hit from below** in any mode, because the ledge's lip hides it. The
+  game's places need targets near their edges, or ramps up to them; or the snap could aim at the head when the chest
+  is hidden.
+- **The camera shows little ahead:** at 55° and 14 m, a target 7 m ahead and 2 m up is at the top edge of the screen
+  (on desktop at 16:9, under the text). The game may want a look-ahead towards the aim.
+- **The text panel** sits where a pointer aiming far up-left would be; the game's own screen will be laid out anew.

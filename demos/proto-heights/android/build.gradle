@@ -1,0 +1,15 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+description = 'Prototype for aiming and jumping seen from above (F3-075): Android launcher.'
+
+ext.emberApp = [
+        namespace    : 'dev.ember3d.proto.heights.android',
+        applicationId: 'dev.ember3d.proto.heights',
+        core         : ':demos:proto-heights:core',
+        components   : 'dev.ember3d.proto.heights.HeightsComponents',
+        assets       : 'demos/proto-heights/core/assets',
+        extraNatives : [],
+]
+apply from: rootProject.file('gradle/ember-android-app.gradle')

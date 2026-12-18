@@ -396,7 +396,7 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | S3-09 Ragdolls | spike | Run 2026-12-18: yes with our own ragdoll; 3 at once fit the phone, 6 do not (finding accepted 2026-12-18) | — |
 | S3-10 Generated ground | spike | Run 2026-12-18: heights the same everywhere, props asleep, slopes walked; collision must be a height field to fit the phone (finding accepted 2026-12-18) | — |
 | S3-11 Grass, jungle trees and water | spike | Run 2026-12-18: works and is the same everywhere, see-through window around the player at no cost; the phone misses 60 fps on its screen's resolution and making grass must be cheaper (finding accepted 2026-12-18) | S3-10 |
-| I3-820 Prototype: aiming and jumping from above | F3-075 | Spec written 2026-12-18, waits for approval | — |
+| I3-820 Prototype: aiming and jumping from above | F3-075 | Implemented 2026-12-18; the developer plays it and picks the aim mode and helpers | — |
 | I3-830 Height-field and cylinder shapes | F3-076 | Approved 2026-12-18 | — |
 | I3-835 Render fixes: grey textures, blend while playing | F3-077 | Approved 2026-12-18 | — |
 | I3-840 Generated ground | F3-078 | Approved 2026-12-18 | I3-830 |

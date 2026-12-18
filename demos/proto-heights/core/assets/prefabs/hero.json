@@ -1,0 +1,15 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.hero" },
+  "Animator": {},
+  "AnimationStates": { "states": "asm.hero" },
+  "CharacterAnimation": {},
+  "CapsuleBody": { "radius": 0.4667, "height": 2.2667 },
+  "CharacterController": { "speed": 5 },
+  "CharacterControls": { "moveAxis": "move" },
+  "Jump": { "height": 2.0 },
+  "GroundShadow": {}
+ }
+}

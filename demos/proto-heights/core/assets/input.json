@@ -1,0 +1,25 @@
+{ "version": 1,
+  "contexts": {
+    "gameplay": {
+      "actions": {
+        "fire": ["MOUSE_LEFT", "PAD_R2"],
+        "jump": ["SPACE", "PAD_A"],
+        "aim-mode": ["TAB", "PAD_BACK"],
+        "helper-shadow": ["1"],
+        "helper-edges": ["2"],
+        "helper-landing": ["3"],
+        "helper-camera": ["4"] },
+      "axes": {
+        "move": { "left": ["A", "PAD_LSTICK_LEFT"], "right": ["D", "PAD_LSTICK_RIGHT"],
+                  "up": ["W", "PAD_LSTICK_UP"], "down": ["S", "PAD_LSTICK_DOWN"] },
+        "aim": { "left": ["LEFT", "PAD_RSTICK_LEFT"], "right": ["RIGHT", "PAD_RSTICK_RIGHT"],
+                 "up": ["UP", "PAD_RSTICK_UP"], "down": ["DOWN", "PAD_RSTICK_DOWN"] } } } },
+  "touchControls": {
+    "joystick": { "axis": "move", "mode": "floating" },
+    "aimStick": { "axis": "aim", "radius": 60, "deadZone": 0.2, "fire": "fire", "fireAt": 0.5 },
+    "buttons": [ { "action": "jump", "label": "Jump", "x": 72, "y": 210, "radius": 40 },
+                 { "action": "aim-mode", "label": "Aim", "x": 40, "y": -40, "radius": 24 },
+                 { "action": "helper-camera", "label": "4", "x": 100, "y": -40, "radius": 22 },
+                 { "action": "helper-landing", "label": "3", "x": 152, "y": -40, "radius": 22 },
+                 { "action": "helper-edges", "label": "2", "x": 204, "y": -40, "radius": 22 },
+                 { "action": "helper-shadow", "label": "1", "x": 256, "y": -40, "radius": 22 } ] } }

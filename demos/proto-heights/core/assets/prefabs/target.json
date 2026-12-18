@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.hero" },
+  "Animator": { "clip": "Idle" },
+  "RigidBody": { "type": "STATIC", "shape": "CAPSULE", "radius": 0.4667, "height": 2.2667, "offset": [0, 1.1333, 0] },
+  "Target": { "downSeconds": 3 }
+ }
+}
