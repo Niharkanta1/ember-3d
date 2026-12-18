@@ -394,8 +394,9 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | Task | Spec | Status | Needs |
 |---|---|---|---|
 | S3-09 Ragdolls | spike | Run 2026-12-18: yes with our own ragdoll; 3 at once fit the phone, 6 do not (finding accepted 2026-12-18) | — |
-| S3-10 Generated ground | spike | Run 2026-12-18: heights the same everywhere, props asleep, slopes walked; collision must be a height field to fit the phone (finding waits for the developer) | — |
-| The task list | — | Written after both spikes, for the developer's approval | S3-09, S3-10 |
+| S3-10 Generated ground | spike | Run 2026-12-18: heights the same everywhere, props asleep, slopes walked; collision must be a height field to fit the phone (finding accepted 2026-12-18) | — |
+| S3-11 Grass, jungle trees and water | spike | Planned 2026-12-18 (asked for by the developer); approved 2026-12-18 | S3-10 |
+| The task list | — | Written after the spikes, for the developer's approval | S3-09, S3-10, S3-11 |
 
 The steps of GD3-002: (1) the spikes and a prototype area for aiming and jumping seen from above; (2) ground, themes,
 scattering and the checks; (3) the shooter's systems on physics, and path finding with heights; (4) props, breaking,

@@ -4,7 +4,7 @@
 - Phase: start of Phase 5b (with S3-09 it decides the Phase 5b task list)
 - Related spec/ADR: `../specs/GD3-002-PHYSICS-SHOOTER.md` ("The world", risks 5 and 7), ADR3-006 (the seeded
   generator), F3-038 and F3-039 (generation and streaming), F3-060 to F3-062 (physics, mesh ground)
-- Status: run 2026-12-18 on desktop and the phone (release build, three rounds); finding waits for the developer
+- Status: run 2026-12-18 on desktop and the phone (release build, three rounds); finding accepted by the developer 2026-12-18
 
 ## Question
 Can an area of uneven ground, with its mesh, its collision and 100 props, be made while playing on the phone without a
@@ -96,7 +96,7 @@ Ground cells by slope: 79.2% up to 30 degrees, 11.3% 30–45, 7.5% 45–60, 2.0%
 Pictures: `S3-10-desktop.png`, `S3-10-phone.png` (the phone, round 1).
 
 ## Consequences
-Proposed, for the developer's acceptance:
+Accepted by the developer 2026-12-18:
 1. **A height-field shape in `ember-physics`** (`RigidBody` shape `HEIGHT_FIELD`, static, from a grid of heights and a
    cell size). It makes a whole area's collision in under 1.5 ms on the phone, where one quarter mesh takes 9–19 ms. A
    task in Phase 5b; no xJolt type leaves `ember-physics`.
