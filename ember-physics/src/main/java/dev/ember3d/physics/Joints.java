@@ -316,8 +316,11 @@ final class Joints {
         if (c.min > 0f || c.max < 0f) {
             return limits + "; min must be 0 or less and max 0 or more, as the start is 0";
         }
-        if (c.type == Joint.Type.HINGE && (c.min < -180f || c.max > 180f)) {
-            return limits + "; HINGE takes -180 to 180 degrees";
+        if ((c.type == Joint.Type.HINGE || c.type == Joint.Type.SWING_TWIST) && (c.min < -180f || c.max > 180f)) {
+            return limits + "; " + c.type + " takes -180 to 180 degrees";
+        }
+        if (c.type == Joint.Type.SWING_TWIST && !(c.swing >= 0f && c.swing <= 180f)) {
+            return "Joint.swing is " + c.swing + " and must be 0 to 180 degrees";
         }
         if (c.friction < 0f) {
             return "Joint.friction is " + c.friction + " and must be 0 or more";
@@ -352,7 +355,8 @@ final class Joints {
             held.other.turnBack(d.normal1);
         }
         d.limited = c.min != 0f || c.max != 0f;
-        float unit = c.type == Joint.Type.HINGE ? MathUtils.degreesToRadians : 1f;
+        float unit = c.type == Joint.Type.HINGE || c.type == Joint.Type.SWING_TWIST ? MathUtils.degreesToRadians : 1f;
+        d.swing = c.swing * MathUtils.degreesToRadians;
         d.min = c.min * unit;
         d.max = c.max * unit;
         if (c.type == Joint.Type.DISTANCE && !d.limited) {
@@ -372,7 +376,8 @@ final class Joints {
 
     /** The axis in the world; any for the types without one. */
     static void direction(Joint c, Pose own, Vector3 out) {
-        out.set(c.type == Joint.Type.HINGE || c.type == Joint.Type.SLIDER ? c.axis : Vector3.Y);
+        out.set(c.type == Joint.Type.HINGE || c.type == Joint.Type.SLIDER || c.type == Joint.Type.SWING_TWIST ? c.axis
+                : Vector3.Y);
         own.rotation.transform(out).nor();
     }
 

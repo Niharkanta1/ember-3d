@@ -20,6 +20,7 @@ public final class PhysicsComponents implements ComponentSetup {
         registry.register(PathPoint.class, PathPoint::new);
         registry.register(CapsuleBody.class, CapsuleBody::new);
         registry.register(Water.class, Water::new);
+        registry.register(Ragdoll.class, Ragdoll::new);
         registry.registerLevelWord(new BodyWord());
         registry.registerDrawing(RigidBody.class, new BodyDrawing());
         registry.registerDrawing(Joint.class, new JointDrawing());

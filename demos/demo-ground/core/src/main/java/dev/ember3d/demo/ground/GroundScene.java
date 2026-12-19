@@ -7,6 +7,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.animation.AnimationStatesSystem;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
 import dev.ember3d.camera.CameraShake;
@@ -15,6 +16,7 @@ import dev.ember3d.camera.FollowCameraSystem;
 import dev.ember3d.core.Log;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.kit.character.CharacterAnimationSystem;
 import dev.ember3d.kit.character.CharacterController;
 import dev.ember3d.kit.character.CharacterControllerSystem;
 import dev.ember3d.kit.character.CharacterControls;
@@ -49,6 +51,7 @@ import dev.ember3d.kit.procgen.WorldStreamer;
 import dev.ember3d.physics.CapsuleBody;
 import dev.ember3d.physics.Physics;
 import dev.ember3d.physics.PhysicsSystem;
+import dev.ember3d.physics.Ragdolls;
 import dev.ember3d.physics.WaterSurfaces;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.GraphicsLevel;
@@ -69,7 +72,7 @@ import java.util.Set;
  * below its theme's level lies under water (F3-082), where props float and the player wades but does not go in deep:
  * "Water" goes to the nearest shore and drops props in. "Shots" sets up figures and props to fire at with "Fire", over
  * the heights between (F3-084); "Hunters" sets up enemies that see, hear and follow the player over edges
- * and round props (F3-085, F3-086). Crates and barrels break into pieces that fade, from shots, or barrels from a fall;
+ * and round props (F3-085, F3-086); hunters that die fall as ragdolls, thrown by the shot or blast (F3-089). Crates and barrels break into pieces that fade, from shots, or barrels from a fall;
  * "Break" breaks the ten nearest at once and the caption shows what that and the physics cost, and areas visited keep
  * their broken props broken (F3-087). Barrels explode when they break, throwing what is near and setting each other
  * off, with a flash and a shake of the camera (F3-088).
@@ -124,6 +127,10 @@ final class GroundScene extends Scene {
     private ShotShow shotShow;
     private StepTimer stepTimer;
     private SwarmShow swarmShow;
+    private Ragdolls ragdolls;
+    private HunterRagdolls hunterRagdolls;
+    /** The most milliseconds writing ragdolls to bones took in a frame, since the last "Hunters". */
+    private float worstBones;
     private final ScatterDebugView scatterView = new ScatterDebugView();
     private Themes themes;
     private SectorGenerator generator;
@@ -162,6 +169,12 @@ final class GroundScene extends Scene {
         world().addSystem(new PhysicsSystem(world(), physics));
         world().addSystem(stepTimer.stop());
         world().addSystem(shotShow.explosions());
+        // hunters fall as ragdolls when they die (F3-089), posed by the animation until then
+        ragdolls = new Ragdolls(physics, context.assets(), context.events());
+        world().addSystem(ragdolls);
+        hunterRagdolls = new HunterRagdolls(world(), context.events());
+        world().addSystem(new CharacterAnimationSystem(world(), context.events()));
+        world().addSystem(new AnimationStatesSystem(world(), context.assets(), context.events()));
         world().addSystem(new FallOutSystem(world(), null, characters, null));
         world().addSystem(new WaterSurfaces(world(), context.assets(), "material.water"));
         int camera = world().create();
@@ -201,6 +214,8 @@ final class GroundScene extends Scene {
             builder.dispose();
         }
         rule = new GroundRule(seed, themes);
+        // three ragdolls at once on phones, six at the highest level (F3-089)
+        ragdolls.maxRagdolls = context().renderer().graphicsLevel() == GraphicsLevel.HIGH ? 6 : 3;
         builder = new GroundBuilder(context().assets(), rule, ground, new PhysicsGround(physics), "material.ground");
         builder.prepare(PREPARED);
         builder.setStepListener(this::stepped);
@@ -352,6 +367,7 @@ final class GroundScene extends Scene {
             return;
         }
         swarmShow.setUp(player);
+        worstBones = 0f;
         restartMean();
     }
 
@@ -551,9 +567,17 @@ final class GroundScene extends Scene {
                 context().renderer().graphicsLevel(), ground.areaCount(), s.waitingRooms(), builder.slotCount(),
                 worstStep, worstName, shotShow.setUpCount() == 0 ? "" : String.format(Locale.ROOT,
                         "   |   figures %d of %d", shotShow.standing(), shotShow.setUpCount()),
-                swarmShow.count() == 0 ? "" : "\n" + swarmShow.status(),
+                swarmShow.count() == 0 ? "" : "\n" + swarmShow.status() + ragdollStatus(),
                 shotShow.breakStatus().isEmpty() ? running : String.format(Locale.ROOT,
                         "%n%s   |   physics step worst %.2f ms, bodies %d, awake %d%s", shotShow.breakStatus(),
                         stepTimer.worst(), physics.bodyCount(), physics.awakeCount(), running));
+    }
+
+    /** Hunters fallen as ragdolls, those moving now, and the most a frame's bones cost, for the caption. */
+    private String ragdollStatus() {
+        worstBones = Math.max(worstBones, ragdolls.takeWriteMillis());
+        return hunterRagdolls.fallen() == 0 ? "" : String.format(Locale.ROOT,
+                ", %d fell, ragdolls %d of %d, bones worst %.2f ms", hunterRagdolls.fallen(), ragdolls.activeCount(),
+                ragdolls.maxRagdolls, worstBones);
     }
 }

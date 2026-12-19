@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-19)
+- 2034 JVM tests, 2029 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-930): `ember-physics`
+  (`RagdollBuildTest`, `RagdollLimitsTest`, `RagdollGroundTest`, `RagdollDataTest`; `PhysicsDataTest` checks
+  `Ragdoll`'s and the joint's new fields). Manual: a blast among hunters in `demo-ground` by script, captions read;
+  pictures and the phone run (three ragdolls with 150 props) are still to be made (F3-089 notes).
 - 2008 JVM tests, 2003 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-920): `kits/kit-physics`
   (`ExplosionsTest`, `ExplosiveChainTest`). Manual: desktop pictures of barrels exploding; the phone run ("Break" in
   `demo-ground`, explosions' worst step in the caption) is still to be made (F3-088 notes).

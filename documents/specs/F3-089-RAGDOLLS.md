@@ -1,7 +1,7 @@
 # F3-089 — Ragdolls
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
-  proposal as written
+- Status: Implemented 2026-12-19 (I3-930); the phone run (criterion 4) and the pictures (criterion 1) are still to
+  be made
 - Phase: 5b
 - Module / package: `ember-physics` (`ember.physics`, `physics.internal`)
 - Depends on: F3-060 (bodies, sleep), F3-063 (joints), F3-026 and F3-067 (animation, the pose hook), F3-076 (ground
@@ -128,3 +128,55 @@ back to its death animation.
 1. **Writing bones** must get cheaper than S3-09's; if one product per part is not enough on the phone, bones of the
    arms and legs are written every second frame.
 2. **Each skeleton needs ragdoll data**; the game's three enemies may use two skeletons.
+
+## Implementation notes (I3-930, 2026-12-19)
+**What is where**
+- `ember.animation` (ember-core): `PoseOverride` (component), `PoseSource` and `Bones`, public: the world pass's
+  animation player asks an entity's `PoseOverride` first, and a source that answers true poses the model instead of
+  its clips. `animation.internal.InstanceBones` gives a model instance's nodes as `Bones`. `ember-physics` uses only
+  these public types.
+- `ember.physics`: `Ragdoll` (component, registered by `PhysicsComponents`), `Ragdolls` (`UPDATE` system and the
+  `PoseSource`), `RagdollEnded`, `RagdollData` (package: `ragdolls/<id>.ragdoll.json`, JSON assets),
+  `PhysicsConfig.maxRagdolls` (3), and a new joint type `Joint.Type.SWING_TWIST` with `Joint.swing` (Jolt's
+  `SwingTwistConstraint`, pyramid cone as S3-09), usable on its own.
+- `demos/demo-ground`: hunters are the KayKit dummy (`model.dummy`, from `demo-physics`, CC0) with a small state
+  machine (`asm.hunter`), and `HunterRagdolls` turns one that dies into a ragdoll (`ragdoll.kaykit`, S3-09's twelve
+  parts) pushed by its last knockback; 6 at once at the High level, 3 below; the caption shows how many fell, how many
+  move, and the worst frame of bone writing.
+
+**Decided on the way**
+- Each part is an entity of its own with a capsule `RigidBody` and a `SWING_TWIST` `Joint` to its parent part, so
+  bodies, layers, `fast`, joints, passing through each other and removal are the tested paths of F3-060 and F3-063;
+  pairs besides parent and child pass through each other by a new `keepApart` in the joint tables, undone before the
+  parts go.
+- The hand-over takes two frames: in the first the bones' places are read and the animation poses once more, in the
+  second the parts are made where the bones are, each moving as its bone moved, and the animation stops. The entity's
+  `CapsuleBody` and `RigidBody` are taken off; its `Transform` follows the root part, so it is culled where it lies.
+- Half the push goes to the whole body and half to the part nearest `pushAt`: all of it on one part threw a part at
+  50 m/s and tore a joint open by 0.12 m.
+- Sizes are in the model's own units along each bone, so the entity's and the skeleton's scale apply (as S3-09).
+- `swing` in data may be one angle or a pair; the larger of a pair is used, as `Joint` has one cone angle.
+- A model that is never posed with a skeleton (no clips) ends after 30 frames with an error and `RagdollEnded(false)`.
+
+**Checked**
+- `RagdollBuildTest` 4 (no bone moves by 1 mm at the hand-over, a hand that is no part included; a part on each named
+  bone with mass shares adding to 70 kg; starting speed from the last two poses and the push; bones and entity follow
+  the parts; bone writing allocates nothing in 2,000 writes), `RagdollLimitsTest` 4 (a fourth removes the oldest; ends
+  after its life or asleep, frozen; destroyed when not frozen; 60 made and ended leave no body, joint or entity),
+  `RagdollGroundTest` 1 (three thrown down onto a heap of 40 boxes: joints open at most 0.040 m; the deepest a part went
+  into the ground at a moment 0.125 m, at rest 0.034 m), `RagdollDataTest` 4 (parsing and its errors; a model without
+  a bone falls back with the error naming bone and model; misuse named).
+- Desktop by script: a blast among 24 hunters threw 7 as ragdolls, 6 moving at once and the oldest ended; the worst
+  frame of bone writing 1.07 ms for six in the first frames (cold); the physics step's worst 7.05 ms with 90 bodies
+  awake in that frame.
+
+**Deviations**
+- Criterion 1's pictures and criterion 4 (the phone's budgets, memory over 1,000) are not made: no phone in this
+  session, and the desktop pictures of the run were lost when the session's scratch folder was cleared; the captions
+  were read. The test of 60 ragdolls stands in for the memory check.
+- Parts and joints are not pooled per data ID: parts are entities made and destroyed, measured flat in the test above.
+- The bones are written with `ModelInstance.calculateTransforms` after the parts, not with one product per part only;
+  S3-09's risk 1 (every second frame for limbs) is not needed yet and not done.
+- The "fallback" for enemies without ragdoll data stays the game's: `RagdollEnded(false)` tells it.
+- A part can go up to 0.125 m into the ground for a moment when thrown down hard; it comes back out (F3-076's inside
+  is the guard on generated ground).

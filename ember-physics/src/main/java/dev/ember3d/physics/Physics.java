@@ -118,6 +118,8 @@ public final class Physics implements Disposable {
     private final int maxBodies;
     private final int maxMovingBodies;
     private final float fallLimit;
+    /** {@link PhysicsConfig#maxRagdolls}. */
+    final int maxRagdolls;
     private float gravityX;
     private float gravityY;
     private float gravityZ;
@@ -204,6 +206,10 @@ public final class Physics implements Disposable {
         maxBodies = config.maxBodies;
         maxMovingBodies = config.maxMovingBodies;
         fallLimit = config.fallLimit;
+        if (config.maxRagdolls < 1) {
+            throw new IllegalArgumentException("PhysicsConfig.maxRagdolls must be at least 1, not " + config.maxRagdolls);
+        }
+        maxRagdolls = config.maxRagdolls;
         byIndex = new Entry[maxBodies];
         entityByIndex = new int[maxBodies];
         shapes = new ShapeReader(assets);
@@ -811,7 +817,8 @@ public final class Physics implements Disposable {
 
     /**
      * Where the entity's {@link Joint} is now. HINGE: degrees from the start, turning around the axis by the right hand
-     * rule; SLIDER: metres along the axis from the start; DISTANCE: metres between the two ends; FIXED: 0.
+     * rule; SLIDER: metres along the axis from the start; DISTANCE: metres between the two ends; SWING_TWIST: metres
+     * the two sides of the joint have come apart (0 while it holds); FIXED: 0.
      *
      * @throws IllegalArgumentException if the entity has no joint, with the reason
      */
@@ -1429,6 +1436,26 @@ public final class Physics implements Disposable {
                     + "(world.addSystem(new PhysicsSystem(world, physics)))");
         }
         return entry;
+    }
+
+    /** Lets the bodies of two entities pass through each other without a joint (F3-089); false if either has none. */
+    boolean keepApart(int a, int b) {
+        PhysicsScene.Body x = bodyOf(a);
+        PhysicsScene.Body y = bodyOf(b);
+        if (x == null || y == null) {
+            return false;
+        }
+        scene.joints.keepApart(x, y);
+        return true;
+    }
+
+    /** Undoes {@link #keepApart}; call it before either body goes. */
+    void letMeet(int a, int b) {
+        PhysicsScene.Body x = bodyOf(a);
+        PhysicsScene.Body y = bodyOf(b);
+        if (x != null && y != null) {
+            scene.joints.letMeet(x, y);
+        }
     }
 
     /** The entity's body, made now if it is new; null without one. */

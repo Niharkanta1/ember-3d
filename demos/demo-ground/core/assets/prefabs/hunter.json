@@ -1,9 +1,12 @@
 {
  "version": 1,
  "components": {
-  "Transform": {},
-  "Model": { "asset": "model.walker" },
-  "CapsuleBody": { "layer": 1, "mask": -1073741825 },
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.dummy" },
+  "Animator": {},
+  "AnimationStates": { "states": "asm.hunter" },
+  "CharacterAnimation": {},
+  "CapsuleBody": { "radius": 0.4667, "height": 2.2667, "layer": 1, "mask": -1073741825 },
   "CharacterController": { "speed": 4 },
   "Jump": { "height": 1.4 },
   "Intent": {},
@@ -12,7 +15,7 @@
   "FallOut": { "killHeight": -40, "returns": false },
   "Team": { "id": 2 },
   "Hurtbox": {},
-  "Health": { "max": 3, "invulnerableSeconds": 0, "destroyOnDeath": true },
+  "Health": { "max": 3, "invulnerableSeconds": 0, "destroyOnDeath": false },
   "HitFlash": { "color": "#ff4030ff" }
  }
 }

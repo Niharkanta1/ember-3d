@@ -33,7 +33,13 @@ public final class Joint {
         /** Sliding along {@link Joint#axis}. */
         SLIDER,
         /** Everything at this distance between {@link Joint#anchor} and {@link Joint#toAnchor}: a rod or a rope. */
-        DISTANCE
+        DISTANCE,
+        /**
+         * Turning every way about {@link Joint#anchor}, as a shoulder or a hip (F3-089): swinging away from
+         * {@link Joint#axis} by up to {@link Joint#swing} degrees, and twisting around it from {@link Joint#min} to
+         * {@link Joint#max} degrees.
+         */
+        SWING_TWIST
     }
 
     public Type type = Type.HINGE;
@@ -53,15 +59,18 @@ public final class Joint {
      * entity's.
      */
     public final Vector3 toAnchor = new Vector3();
-    /** HINGE and SLIDER: the direction in this entity's space. */
+    /** HINGE, SLIDER and SWING_TWIST: the direction in this entity's space. */
     public final Vector3 axis = new Vector3(0f, 1f, 0f);
     /**
      * With {@link #max} what stays possible. HINGE: degrees from the start, {@code min} -180 to 0 and {@code max} 0 to
      * 180; SLIDER: metres from the start, {@code min} at most 0 and {@code max} at least 0; DISTANCE: metres,
-     * {@code min} 0 makes a rope. Both 0: no limits; for DISTANCE the distance at the start.
+     * {@code min} 0 makes a rope; SWING_TWIST: degrees of twist, as HINGE. Both 0: no limits (for SWING_TWIST: no
+     * twist); for DISTANCE the distance at the start.
      */
     public float min;
     public float max;
+    /** SWING_TWIST: how far it swings away from the axis every way, in degrees, 0 to 180. */
+    public float swing = 45f;
     /**
      * HINGE: newton metres, SLIDER: newtons, that resist moving; 40 stop a door of 80 kg that turns at 90 degrees a
      * second within about 50 degrees. Not used with a {@link #spring}.

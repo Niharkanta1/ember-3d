@@ -20,12 +20,14 @@ class PhysicsDataTest {
                 "startVelocity", "startSpin", "layer", "mask", "trigger", "oneWay", "hitSpeed", "heights",
                 "heightSamples", "cellSize");
         assertThat(registry.fields("Joint")).extracting(FieldInfo::name).containsExactlyInAnyOrder("type", "body", "to",
-                "other", "anchor", "toAnchor", "axis", "min", "max", "friction", "spring", "damping", "collide");
+                "other", "anchor", "toAnchor", "axis", "min", "max", "swing", "friction", "spring", "damping", "collide");
         assertThat(registry.fields("PathMover")).extracting(FieldInfo::name).containsExactlyInAnyOrder("mode", "by",
                 "path", "turn", "speed", "acceleration", "wait", "spin", "running", "onCall", "time");
         assertThat(registry.fields("PathPoint")).extracting(FieldInfo::name).containsExactlyInAnyOrder("path", "order",
                 "wait");
         assertThat(registry.fields("CapsuleBody")).extracting(FieldInfo::name).containsExactlyInAnyOrder("radius",
                 "height", "maxSlope", "stepHeight", "mass", "pushMass", "layer", "mask");
+        assertThat(registry.fields("Ragdoll")).extracting(FieldInfo::name).containsExactlyInAnyOrder("data", "mass",
+                "push", "pushAt", "life", "freezeWhenAsleep", "layer", "mask");
     }
 }

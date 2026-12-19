@@ -2,8 +2,10 @@ package dev.ember3d.animation.internal;
 
 import com.badlogic.gdx.graphics.g3d.ModelInstance;
 import com.badlogic.gdx.graphics.g3d.utils.AnimationController;
+import com.badlogic.gdx.utils.IntMap;
 import dev.ember3d.animation.AnimationLayer;
 import dev.ember3d.animation.Animator;
+import dev.ember3d.animation.PoseOverride;
 import dev.ember3d.animation.RootMotion;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.assets.internal.ClipSet;
@@ -33,8 +35,12 @@ public final class AnimationPlayer implements ModelAnimator {
     /** To ask for the two only in worlds that have any. */
     private Family layers;
     private Family motions;
+    private Family overrides;
     private boolean anyLayer;
     private boolean anyMotion;
+    private boolean anyOverride;
+    /** The bones handed to each entity's {@link PoseOverride} (F3-089). */
+    private final IntMap<InstanceBones> bones = new IntMap<>();
     private float delta;
     private float alpha;
 
@@ -56,9 +62,12 @@ public final class AnimationPlayer implements ModelAnimator {
             characters = Characters.of(world, assets, events);
             layers = world.family(AnimationLayer.class);
             motions = world.family(RootMotion.class);
+            overrides = world.family(PoseOverride.class);
+            bones.clear();
         }
         anyLayer = layers.entities().size > 0;
         anyMotion = motions.entities().size > 0;
+        anyOverride = overrides.entities().size > 0;
         this.delta = delta;
         this.alpha = alpha;
         controllers.beginFrame(world);
@@ -66,6 +75,9 @@ public final class AnimationPlayer implements ModelAnimator {
 
     @Override
     public void animate(int entity, ModelInstance instance, AnimationController controller, boolean seen) {
+        if (anyOverride && overridden(entity, instance)) {
+            return;
+        }
         if (controller != null) {
             controllers.animate(entity, instance, controller);
             return;
@@ -99,10 +111,34 @@ public final class AnimationPlayer implements ModelAnimator {
         }
     }
 
+    /** Asks the entity's {@link PoseOverride}, if any; true if it posed the model. */
+    private boolean overridden(int entity, ModelInstance instance) {
+        PoseOverride o = world.get(entity, PoseOverride.class);
+        if (o == null || o.source == null) {
+            return false;
+        }
+        InstanceBones b = bones.get(entity);
+        if (b == null || b.instance != instance) {
+            b = new InstanceBones(instance);
+            bones.put(entity, b);
+        }
+        b.begin();
+        return o.source.pose(entity, b, delta);
+    }
+
     @Override
     public void endFrame() {
         controllers.endFrame();
         characters.prune(world);
+        if (bones.size > 0) {
+            IntMap.Keys keys = bones.keys();
+            while (keys.hasNext) {
+                int entity = keys.next();
+                if (!world.isAlive(entity) || !world.has(entity, PoseOverride.class)) {
+                    keys.remove();
+                }
+            }
+        }
     }
 
     /** Records kept (tests). */

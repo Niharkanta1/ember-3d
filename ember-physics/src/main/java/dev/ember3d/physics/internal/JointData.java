@@ -13,6 +13,7 @@ public final class JointData {
     public static final int HINGE = 1;
     public static final int SLIDER = 2;
     public static final int DISTANCE = 3;
+    public static final int SWING_TWIST = 4;
 
     public int kind;
     public final Vector3 point1 = new Vector3();
@@ -24,9 +25,11 @@ public final class JointData {
     public final Vector3 normal2 = new Vector3();
     /** Whether min and max count; a distance always has them. */
     public boolean limited;
-    /** HINGE: radians; else metres. */
+    /** HINGE and SWING_TWIST (the twist): radians; else metres. */
     public float min;
     public float max;
+    /** SWING_TWIST: the half angle of the cone it swings in, radians. */
+    public float swing;
     public float friction;
     /** Swings per second; 0 without a spring. */
     public float spring;

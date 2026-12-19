@@ -63,6 +63,8 @@ public final class PhysicsScene {
         List<SceneJoints.Made> joints;
         /** Its number in the table of pairs that pass through each other; -1 without joints. */
         int group = -1;
+        /** Pairs it is kept apart in without a joint ({@link SceneJoints#keepApart}). */
+        int kept;
 
         Body(BodyID id, boolean moves, float mass, float volume) {
             this.id = id;

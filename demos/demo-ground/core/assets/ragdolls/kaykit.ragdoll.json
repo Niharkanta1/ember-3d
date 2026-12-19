@@ -1,0 +1,26 @@
+{
+ "skeleton": "kaykit",
+ "parts": [
+  { "bone": "hips", "radius": 0.17, "length": 0.19, "mass": 0.16 },
+  { "bone": "spine", "parent": "hips", "radius": 0.19, "length": 0.37, "mass": 0.12, "swing": 20, "twist": [-15, 15] },
+  { "bone": "chest", "parent": "spine", "radius": 0.21, "length": 0.27, "mass": 0.14, "swing": 20, "twist": [-15, 15] },
+  { "bone": "head", "parent": "chest", "radius": 0.32, "length": 0.55, "mass": 0.08, "swing": 35, "twist": [-40, 40],
+    "fast": true },
+  { "bone": "upperarm.l", "parent": "chest", "radius": 0.07, "length": 0.24, "mass": 0.03, "swing": 75,
+    "twist": [-40, 40] },
+  { "bone": "lowerarm.l", "parent": "upperarm.l", "radius": 0.065, "length": 0.36, "mass": 0.02, "swing": 70,
+    "twist": [-10, 10], "fast": true },
+  { "bone": "upperarm.r", "parent": "chest", "radius": 0.07, "length": 0.24, "mass": 0.03, "swing": 75,
+    "twist": [-40, 40] },
+  { "bone": "lowerarm.r", "parent": "upperarm.r", "radius": 0.065, "length": 0.36, "mass": 0.02, "swing": 70,
+    "twist": [-10, 10], "fast": true },
+  { "bone": "upperleg.l", "parent": "hips", "radius": 0.1, "length": 0.23, "mass": 0.1, "swing": 55, "twist": [-20, 20] },
+  { "bone": "lowerleg.l", "parent": "upperleg.l", "radius": 0.09, "length": 0.28, "mass": 0.05, "swing": 65,
+    "twist": [-5, 5] },
+  { "bone": "upperleg.r", "parent": "hips", "radius": 0.1, "length": 0.23, "mass": 0.1, "swing": 55, "twist": [-20, 20] },
+  { "bone": "lowerleg.r", "parent": "upperleg.r", "radius": 0.09, "length": 0.28, "mass": 0.05, "swing": 65,
+    "twist": [-5, 5] }
+ ],
+ "apart": [["hips", "chest"], ["spine", "head"], ["upperarm.l", "spine"], ["upperarm.r", "spine"],
+           ["upperleg.l", "upperleg.r"]]
+}

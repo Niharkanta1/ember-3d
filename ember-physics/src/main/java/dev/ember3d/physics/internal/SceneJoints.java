@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Map;
 import jolt.JoltNew;
 import jolt.enums.EMotorState;
+import jolt.enums.ESwingType;
 import jolt.math.Quat;
 import jolt.math.TwoBodyConstraintSettings;
 import jolt.math.Vec3;
@@ -26,6 +27,7 @@ import jolt.physics.constraints.HingeConstraintSettings;
 import jolt.physics.constraints.SliderConstraint;
 import jolt.physics.constraints.SliderConstraintSettings;
 import jolt.physics.constraints.SpringSettings;
+import jolt.physics.constraints.SwingTwistConstraintSettings;
 import jolt.physics.constraints.TwoBodyConstraint;
 
 /**
@@ -112,6 +114,7 @@ public final class SceneJoints {
             case JointData.FIXED -> fixed(data);
             case JointData.HINGE -> hinge(data);
             case JointData.SLIDER -> slider(data);
+            case JointData.SWING_TWIST -> swingTwist(data);
             default -> distance(data);
         };
         TwoBodyConstraint constraint = TwoBodyConstraint.native_new();
@@ -228,6 +231,22 @@ public final class SceneJoints {
         return s;
     }
 
+    private TwoBodyConstraintSettings swingTwist(JointData d) {
+        SwingTwistConstraintSettings s = new SwingTwistConstraintSettings();
+        s.set_mPosition1(point(d.point1, p1, r1));
+        s.set_mTwistAxis1(direction(d.axis1, r1));
+        s.set_mPlaneAxis1(direction(d.normal1, r1));
+        s.set_mPosition2(point(d.point2, p2, r2));
+        s.set_mTwistAxis2(direction(d.axis2, r2));
+        s.set_mPlaneAxis2(direction(d.normal2, r2));
+        s.set_mSwingType(ESwingType.Pyramid);   // S3-09
+        s.set_mNormalHalfConeAngle(d.swing);
+        s.set_mPlaneHalfConeAngle(d.swing);
+        s.set_mTwistMinAngle(d.limited ? d.min : 0f);
+        s.set_mTwistMaxAngle(d.limited ? d.max : 0f);
+        return s;
+    }
+
     private TwoBodyConstraintSettings distance(JointData d) {
         DistanceConstraintSettings s = new DistanceConstraintSettings();
         s.set_mPoint1(point(d.point1, p1, r1));
@@ -250,7 +269,10 @@ public final class SceneJoints {
 
     // ---- while it runs ------------------------------------------------------------------------------------------
 
-    /** HINGE: radians from the start, SLIDER: metres from the start, DISTANCE: metres, FIXED: 0. */
+    /**
+     * HINGE: radians from the start, SLIDER: metres from the start, DISTANCE: metres, SWING_TWIST: metres the two sides
+     * of the joint are apart (0 while it holds), FIXED: 0.
+     */
     public float position(Made made) {
         if (made.hinge != null) {
             return made.hinge.GetCurrentAngle();
@@ -376,6 +398,26 @@ public final class SceneJoints {
         leave(b);
     }
 
+    /**
+     * Lets two bodies pass through each other without a joint between them (F3-089: the trunk of a ragdoll). Undo it with
+     * {@link #letMeet} before either body is removed.
+     */
+    public void keepApart(PhysicsScene.Body a, PhysicsScene.Body b) {
+        a.kept++;
+        b.kept++;
+        apart(a, b);
+    }
+
+    /** Undoes one {@link #keepApart} of the two. */
+    public void letMeet(PhysicsScene.Body a, PhysicsScene.Body b) {
+        if (a.kept <= 0 || b.kept <= 0 || a.group < 0 || b.group < 0 || !pairs.containsKey(pair(a, b))) {
+            return;
+        }
+        a.kept--;
+        b.kept--;
+        together(a, b);
+    }
+
     private void enter(PhysicsScene.Body body) {
         if (body.group >= 0) {
             return;
@@ -391,9 +433,14 @@ public final class SceneJoints {
     }
 
     private void leave(PhysicsScene.Body body) {
-        for (Made made : body.joints) {
-            if (made.to != null && !made.data.collide) {
-                return;
+        if (body.kept > 0) {
+            return;
+        }
+        if (body.joints != null) {
+            for (Made made : body.joints) {
+                if (made.to != null && !made.data.collide) {
+                    return;
+                }
             }
         }
         numbers.clear(body.group);

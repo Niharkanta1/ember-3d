@@ -18,4 +18,9 @@ public final class PhysicsConfig {
     public int maxMovingBodies = 512;
     /** World Y in metres; a dynamic body below it is stopped and put to sleep. */
     public float fallLimit = -100f;
+    /**
+     * Ragdolls at once (F3-089); a new one beyond it ends the oldest. Set it from the graphics level: 3 on phones, 6 on
+     * desktops.
+     */
+    public int maxRagdolls = 3;
 }
