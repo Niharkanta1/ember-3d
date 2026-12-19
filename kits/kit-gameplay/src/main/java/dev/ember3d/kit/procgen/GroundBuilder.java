@@ -11,6 +11,7 @@ import dev.ember3d.core.Log;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.navgrid.NavObstacle;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.ModelInstances;
 import java.util.ArrayList;
@@ -587,6 +588,9 @@ public final class GroundBuilder implements StagedRoomBuilder {
                 int e = spawner.spawn(world, o);
                 if (e != World.NONE) {
                     out.add(e);
+                    if (o.layer() == ScatterEntry.Layer.PROP) {
+                        obstacle(e, o.radius());
+                    }
                 }
             } catch (RuntimeException ex) {
                 LOG.warn("Skipped object " + o.index() + " of " + slot.area.plan().name() + " ("
@@ -611,11 +615,19 @@ public final class GroundBuilder implements StagedRoomBuilder {
                     int trunk = trunkSpawner.spawn(world, t.asObstacle());
                     if (trunk != World.NONE) {
                         out.add(trunk);
+                        obstacle(trunk, t.radius());
                     }
                 }
             } catch (RuntimeException ex) {
                 LOG.warn("Skipped tree " + t.index() + " of " + slot.area.plan().name() + " (" + t.model() + "): "
                         + ex.getMessage());
+            }
+        }
+
+        /** Keeps a prop out of the ways of enemies (F3-086), unless its prefab says how itself. */
+        private void obstacle(int entity, float radius) {
+            if (radius > 0f && !world.has(entity, NavObstacle.class)) {
+                world.add(entity, new NavObstacle(radius));
             }
         }
 

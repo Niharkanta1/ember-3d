@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-19)
+- 1982 JVM tests, 1977 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-900): `ember-core`
+  (`NavGridHeightsTest`, `PathFinderHeightsTest`, `FlowFieldHeightsTest`, `NavObstaclesTest`), `kits/kit-gameplay`
+  (`GroundNavBuilderTest`, `FloorOverFloorTest`), `kits/kit-physics` (`SwarmOnCapsulesTest`, now on links). Manual: times
+  of grids, searches and fields on the phone (F3-086 notes).
 - 1949 JVM tests, 1944 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-890): `kits/kit-physics`
   (`PhysicsSensesTest`, `SwarmOnCapsulesTest`, whose five-minute run takes about 30 s), `kits/kit-gameplay`
   (`HearingTest`, `LedgesTest`). Manual: step times of sight and swarm with 24 enemies, and "Hunters" in `demo-ground`,

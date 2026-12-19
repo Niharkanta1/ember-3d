@@ -2,9 +2,9 @@ package dev.ember3d.kit.ai;
 
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.IntArray;
-import com.badlogic.gdx.utils.IntMap;
 import com.badlogic.gdx.utils.IntSet;
 import dev.ember3d.collision.Collision;
 import dev.ember3d.core.Log;
@@ -16,6 +16,7 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.Intent;
 import dev.ember3d.navgrid.FlowField;
+import dev.ember3d.navgrid.NavAgent;
 import dev.ember3d.navgrid.NavGrid;
 import java.util.Objects;
 
@@ -23,16 +24,18 @@ import java.util.Objects;
  * Swarm steering at the fixed step (F3-030), after the brains and before the {@code CharacterSystem}. An active
  * {@link Swarm} whose {@link Senses} are aware of a target moves towards the target's current position along a
  * {@link FlowField} shared by every swarmer hunting that target, goes straight when closer than
- * {@link Swarm#directDistance} and in sight, stops within {@link Swarm#stopDistance} of a target it sees, and is pushed
- * away from other swarmers at its height within {@link Swarm#separation}. It writes the entity's {@link Intent} move,
- * and its face towards the target while seeing it; without a target, or when inactive, the move is zero.
+ * {@link Swarm#directDistance} and in sight, stops within {@link Swarm#stopDistance} of a target it sees, and is
+ * pushed away from other swarmers at its height within {@link Swarm#separation}. It writes the entity's {@link Intent}
+ * move, and its face towards the target while seeing it; without a target, or when inactive, the move is zero.
  *
  * <p>Without a target it goes to the noise it {@link Senses#hears}, facing it, and forgets it when there (F3-085).
  *
- * <p>With a {@link GroundProbe} it minds heights (F3-085), for enemies moved by a {@code CharacterController}: it steps
- * off edges of at most {@link Swarm#maxDrop}, asks for a jump before edges of at most {@link Swarm#jumpHeight}, and
- * goes straight at a target only over ground it can walk. Block the grid's cells where an edge is higher than that.
- * Fields then follow their targets every half second only, as a world with heights has a larger grid.
+ * <p>With a {@link GroundProbe} it minds heights (F3-085), for enemies moved by a {@code CharacterController}: it
+ * steps off edges of at most {@link Swarm#maxDrop}, asks for a jump before edges of at most {@link Swarm#jumpHeight},
+ * and goes straight at a target only over ground it can walk. On a grid with heights its ways go over the same edges
+ * (F3-086), each kind of swarmer, by those two numbers, with fields of its own: have few kinds. On one without, block
+ * the cells where an edge is higher than that. Fields then follow their targets and the grid every half second only,
+ * and are made over several steps, as a world with heights has a larger grid: a new target's way takes a moment.
  */
 @PublicApi
 public final class SwarmSystem extends EntitySystem {
@@ -45,16 +48,27 @@ public final class SwarmSystem extends EntitySystem {
     private static final float STEP = 0.35f;
     /** How far ahead edges are looked for, metres: it can still stop. */
     private static final float LOOK_AHEAD = 0.75f;
+    /** A high edge this close beside it is kept off, metres, and how strongly, as a part of its speed. */
+    private static final float BESIDE = 0.4f;
+    private static final float KEEP_OFF = 0.5f;
     /** This close to a noise it has been there, metres. */
     private static final float ARRIVED = 1.5f;
     /** A field to a noise serves other noises this close to its goal, metres, so that running fire rebuilds few. */
     private static final float SAME_PLACE = 2f;
-    /** With heights, fields follow their targets once in so many steps: half a second. */
+    /** With heights, a field is made anew once in so many steps at most: half a second. */
     private static final int REBUILD_STEPS = 30;
-    /** Fields to noises kept. */
+    /** With heights, cells gone over in a step, for all fields together. */
+    static final int CELLS_PER_STEP = 1024;
+    /** With heights, a field nobody asked for in so many steps is left as it is. */
+    private static final int IDLE_STEPS = 60;
+    /** Fields to noises kept for one kind of swarmer. */
     private static final int PLACES = 4;
+    /** Edges may be a little higher than the numbers say: the ground is looked at in strides, metres. */
+    private static final float EDGE_SLACK = 0.1f;
     /** How many cells around a blocked cell a swarmer looks for a way back onto the grid. */
     private static final int BACK_SEARCH = 3;
+    /** Steps a swarmer goes on before it looks again, as it looks at the ground towards many cells. */
+    private static final int BACK_STEPS = 8;
 
     private static final Log LOG = Log.get("ai");
 
@@ -62,12 +76,17 @@ public final class SwarmSystem extends EntitySystem {
     private final NavGrid grid;
     private final GroundProbe ground;
     private final Ledges ledges;
-    private final Place[] places = new Place[PLACES];
     /** Swarmers looked at once for what moves them. */
     private final IntSet checked = new IntSet();
     private long steps;
-    /** One flow field per hunted target, by target entity. */
-    private final IntMap<FlowField> fields = new IntMap<>();
+    /** The kinds of swarmers met so far; none on a plane. */
+    private final Array<NavAgent> kinds = new Array<>();
+    /** The ways to targets, one for each target and kind. */
+    private final Array<Route> targets = new Array<>(false, 8);
+    /** The ways to noises. */
+    private final Array<Route> places = new Array<>(false, 8);
+    /** The one being made; null for none. */
+    private Route making;
     /** Every swarmer at the start of the step, and its x, y and z. */
     private final IntArray swarmers = new IntArray();
     private final FloatArray at = new FloatArray();
@@ -75,12 +94,23 @@ public final class SwarmSystem extends EntitySystem {
     private final Vector3 here = new Vector3();
     private final Vector3 there = new Vector3();
 
-    /** A field to where a noise was. */
-    private static final class Place {
-        FlowField field;
+    /** A field to a target or to where a noise was, for one kind of swarmer. */
+    private static final class Route {
+        final FlowField field;
+        final NavAgent kind;
+        int target = World.NONE;
         float x;
         float z;
-        long used = -1;
+        long used;
+        /** The first step in which it may be made anew. */
+        long due;
+        /** Leads where it should; before, nobody may follow it. */
+        boolean ready;
+
+        Route(FlowField field, NavAgent kind) {
+            this.field = field;
+            this.kind = kind;
+        }
     }
 
     /** Steering on the plane of {@code ember.collision}. */
@@ -97,9 +127,9 @@ public final class SwarmSystem extends EntitySystem {
         ledges = ground == null ? null : new Ledges(ground);
     }
 
-    /** Fields kept, one per target hunted so far and still alive. */
+    /** Fields kept, one for each kind of swarmer and target hunted so far and still alive. */
     public int fields() {
-        return fields.size;
+        return targets.size;
     }
 
     @Override
@@ -113,17 +143,50 @@ public final class SwarmSystem extends EntitySystem {
             swarmers.add(family.get(i));
             at.add(here.x, here.y, here.z);
         }
-        boolean rebuild = ground == null || steps % REBUILD_STEPS == 0;
         // drop the fields of dead targets, then follow the living ones
-        IntMap.Entries<FlowField> all = fields.entries();
-        while (all.hasNext) {
-            IntMap.Entry<FlowField> e = all.next();
-            if (!alive(e.key)) {
-                all.remove();
-            } else if (rebuild) {
-                follow(e.key, e.value);
+        for (int i = targets.size - 1; i >= 0; i--) {
+            Route route = targets.get(i);
+            if (!alive(route.target)) {
+                targets.removeIndex(i);
+                making = making == route ? null : making;
+            } else if (ground == null) {
+                follow(route);
             }
         }
+        if (ground != null) {
+            make();
+        }
+    }
+
+    /** Goes on with the field being made, or starts with the one that waits longest. */
+    private void make() {
+        if (making == null) {
+            making = next(places, next(targets, null));
+            if (making == null) {
+                return;
+            }
+            making.due = steps + REBUILD_STEPS;
+            if (making.target != World.NONE) {
+                world().transforms().getWorldPosition(making.target, there);
+                making.x = there.x;
+                making.z = there.z;
+            }
+            making.field.setGoal(making.x, making.z);
+        }
+        if (making.field.update(CELLS_PER_STEP) || !making.field.isPending()) {
+            making.ready = true;
+            making = null;
+        }
+    }
+
+    private Route next(Array<Route> ways, Route best) {
+        for (int i = 0; i < ways.size; i++) {
+            Route route = ways.get(i);
+            if (route.due <= steps && steps - route.used <= IDLE_STEPS && (best == null || route.due < best.due)) {
+                best = route;
+            }
+        }
+        return best;
     }
 
     @Override
@@ -181,8 +244,10 @@ public final class SwarmSystem extends EntitySystem {
                 mx = dx / d;
                 mz = dz / d;
             } else {
-                FlowField field = noise ? placeField(there.x, there.z) : targetField(target);
-                if (field.direction(here.x, here.z, way) || ground != null && backOntoGrid(field, sw)) {
+                NavAgent kind = ground == null ? null : kindOf(sw);
+                FlowField field = noise ? placeField(there.x, there.z, kind) : targetField(target, kind);
+                if (field != null && (field.direction(here.x, here.z, way)
+                        || ground != null && backOntoGrid(entity, field, sw))) {
                     if (way.x == 0f && way.y == 0f) {   // in the target's cell
                         mx = dx / d;
                         mz = dz / d;
@@ -241,24 +306,47 @@ public final class SwarmSystem extends EntitySystem {
         float h = ground.heightAt(here.x, here.z);
         boolean flies = here.y - h > AIRBORNE;   // false for NaN
         in.jumpHeld = flies;
-        if (Float.isNaN(h) || flies) {
+        if (Float.isNaN(h)) {
+            return;
+        }
+        keepOff(sw, in);   // in the air too: so does one look that stands on an edge with its middle beyond it
+        if (flies) {
             return;
         }
         float edge = ahead(in.moveX, in.moveZ);
-        if (edge < -sw.maxDrop) {   // pushed there by the others, or the way itself goes there
+        if (edge < -sw.maxDrop - EDGE_SLACK) {   // pushed there by the others, or the way itself goes there
             in.moveX = wayX;
             in.moveZ = wayZ;
             edge = ahead(wayX, wayZ);
-            if (edge < -sw.maxDrop) {
+            if (edge < -sw.maxDrop - EDGE_SLACK) {
                 in.moveX = 0f;
                 in.moveZ = 0f;
                 return;
             }
         }
-        if (edge > STEP && edge <= sw.jumpHeight) {
+        if (edge > STEP && sw.jumpHeight > 0f && edge <= sw.jumpHeight + EDGE_SLACK) {
             in.jump = true;
             in.jumpHeld = true;
         }
+    }
+
+    /** Turns the move away from a high edge beside it, where others would push it off. */
+    private void keepOff(Swarm sw, Intent in) {
+        boolean right = deep(sw, BESIDE, 0f);
+        boolean left = deep(sw, -BESIDE, 0f);
+        boolean front = deep(sw, 0f, BESIDE);
+        boolean back = deep(sw, 0f, -BESIDE);
+        if (right != left) {
+            in.moveX = right ? Math.min(in.moveX, -KEEP_OFF) : Math.max(in.moveX, KEEP_OFF);
+        }
+        if (front != back) {
+            in.moveZ = front ? Math.min(in.moveZ, -KEEP_OFF) : Math.max(in.moveZ, KEEP_OFF);
+        }
+    }
+
+    /** Whether the ground beside it is further down than it drops, or unknown. */
+    private boolean deep(Swarm sw, float x, float z) {
+        return !(ground.heightAt(here.x + x, here.z + z) >= here.y - sw.maxDrop - EDGE_SLACK);
     }
 
     private float ahead(float x, float z) {
@@ -267,7 +355,18 @@ public final class SwarmSystem extends EntitySystem {
     }
 
     /** Writes the way to the nearest cell with a way to the goal: edges and knockback leave a swarmer beside them. */
-    private boolean backOntoGrid(FlowField field, Swarm sw) {
+    private boolean backOntoGrid(int entity, FlowField field, Swarm sw) {
+        if ((steps + entity) % BACK_STEPS == 0) {   // not all in one step
+            sw.backStep = steps;
+            boolean found = lookBack(field, sw);
+            sw.backX = found ? way.x : 0f;
+            sw.backZ = found ? way.y : 0f;
+        }
+        way.set(sw.backX, sw.backZ);
+        return steps - sw.backStep < BACK_STEPS && (sw.backX != 0f || sw.backZ != 0f);
+    }
+
+    private boolean lookBack(FlowField field, Swarm sw) {
         int cx = grid.cellX(here.x);
         int cz = grid.cellZ(here.z);
         float best = Float.MAX_VALUE;
@@ -288,49 +387,86 @@ public final class SwarmSystem extends EntitySystem {
         return best < Float.MAX_VALUE;
     }
 
-    private FlowField targetField(int target) {
-        FlowField field = fields.get(target);
-        if (field == null) {
-            field = new FlowField(grid);   // once per new target
-            fields.put(target, field);
-            follow(target, field);
+    /** What a swarmer can do on the grid's links. */
+    private NavAgent kindOf(Swarm sw) {
+        for (int i = 0; i < kinds.size; i++) {
+            NavAgent kind = kinds.get(i);
+            if (kind.maxDrop == sw.maxDrop && kind.jumpHeight == sw.jumpHeight) {
+                return kind;
+            }
         }
-        return field;
+        NavAgent kind = new NavAgent();   // once per kind
+        kind.maxDrop = sw.maxDrop;
+        kind.jumpHeight = sw.jumpHeight;
+        kinds.add(kind);
+        return kind;
+    }
+
+    /** The field to a target; null while its first one is made. */
+    private FlowField targetField(int target, NavAgent kind) {
+        for (int i = 0; i < targets.size; i++) {
+            Route route = targets.get(i);
+            if (route.target == target && route.kind == kind) {
+                route.used = steps;
+                return route.ready ? route.field : null;
+            }
+        }
+        Route route = new Route(new FlowField(grid, kind), kind);   // once per new target and kind
+        route.target = target;
+        route.used = steps;
+        targets.add(route);
+        if (ground == null) {
+            follow(route);
+        }
+        return route.ready ? route.field : null;
     }
 
     /** The field to a noise: one that goes there already, or the one not used for longest. */
-    private FlowField placeField(float x, float z) {
-        Place oldest = null;
-        for (int i = 0; i < PLACES; i++) {
-            Place p = places[i];
-            if (p == null) {
-                p = new Place();
-                p.field = new FlowField(grid);
-                places[i] = p;
+    private FlowField placeField(float x, float z, NavAgent kind) {
+        Route oldest = null;
+        int count = 0;
+        for (int i = 0; i < places.size; i++) {
+            Route route = places.get(i);
+            if (route.kind != kind) {
+                continue;
             }
-            float ox = p.x - x;
-            float oz = p.z - z;
-            if (p.used >= 0 && ox * ox + oz * oz <= SAME_PLACE * SAME_PLACE) {
-                p.used = steps;
-                p.field.update();
-                return p.field;
+            float ox = route.x - x;
+            float oz = route.z - z;
+            if (ox * ox + oz * oz <= SAME_PLACE * SAME_PLACE) {
+                route.used = steps;
+                if (ground == null) {
+                    route.field.update();
+                }
+                return route.ready ? route.field : null;
             }
-            if (oldest == null || p.used < oldest.used) {
-                oldest = p;
+            count++;
+            if (oldest == null || route.used < oldest.used) {
+                oldest = route;
             }
+        }
+        if (count < PLACES) {
+            oldest = new Route(new FlowField(grid, kind), kind);
+            places.add(oldest);
+        } else if (ground != null && (steps - oldest.used <= 1 || making == oldest)) {
+            return null;   // others are on their way along all of them
         }
         oldest.x = x;
         oldest.z = z;
         oldest.used = steps;
-        oldest.field.setGoal(x, z);
-        oldest.field.update();
-        return oldest.field;
+        oldest.due = 0;
+        oldest.ready = ground == null;
+        if (ground == null) {
+            oldest.field.setGoal(x, z);
+            oldest.field.update();
+        }
+        return oldest.ready ? oldest.field : null;
     }
 
-    private void follow(int target, FlowField field) {
-        world().transforms().getWorldPosition(target, there);
-        field.setGoal(there.x, there.z);
-        field.update();
+    private void follow(Route route) {
+        world().transforms().getWorldPosition(route.target, there);
+        route.field.setGoal(there.x, there.z);
+        route.field.update();
+        route.ready = true;
     }
 
     private boolean alive(int e) {

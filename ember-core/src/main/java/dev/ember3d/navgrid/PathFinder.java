@@ -15,6 +15,9 @@ import java.util.Objects;
  * NavPath path = new NavPath();
  * if (finder.find(x, z, goalX, goalZ, path)) { ... walk path.x(i), path.z(i) ... }
  * }</pre>
+ *
+ * Over a grid with heights give a {@link NavAgent} (F3-086): steps then follow its links, drops and jumps cost what it
+ * says, and the path keeps a point on either side of each.
  */
 @PublicApi
 public final class PathFinder {
@@ -26,6 +29,7 @@ public final class PathFinder {
     private final int[] closed;
     private final int[] trail;
     private final IntHeap open;
+    private final Links links;
     private final FloatArray raw = new FloatArray(64);
     private int stamp;
     private boolean smoothing = true;
@@ -41,6 +45,7 @@ public final class PathFinder {
         trail = new int[cells];
         open = new IntHeap(cells * 8 + 1);
         maxNodes = cells;
+        links = new Links(grid);
     }
 
     public NavGrid grid() {
@@ -80,7 +85,18 @@ public final class PathFinder {
      *         there is no way, or the search needed more than {@link #getMaxNodes()} cells
      */
     public boolean find(float fromX, float fromZ, float toX, float toZ, NavPath out) {
+        return find(null, fromX, fromZ, toX, toZ, out);
+    }
+
+    /**
+     * As {@link #find(float, float, float, float, NavPath)}, over the grid's heights as {@code agent} can walk, drop and
+     * jump. Null ignores the heights.
+     *
+     * @throws IllegalArgumentException if a value of the agent is out of range
+     */
+    public boolean find(NavAgent agent, float fromX, float fromZ, float toX, float toZ, NavPath out) {
         Objects.requireNonNull(out, "out");
+        links.use(agent);
         out.clear();
         int sx = grid.cellX(fromX);
         int sz = grid.cellZ(fromZ);
@@ -120,16 +136,20 @@ public final class PathFinder {
             int cx = c % w;
             int cz = c / w;
             for (int i = 0; i < 8; i++) {
-                if (!Neighbours.allowed(grid, cx, cz, i)) {
-                    continue;
-                }
                 int nx = cx + Neighbours.DX[i];
                 int nz = cz + Neighbours.DZ[i];
+                if (!grid.inside(nx, nz)) {
+                    continue;
+                }
                 int n = nz * w + nx;
                 if (closed[n] == stamp) {
                     continue;
                 }
-                int ng = g[c] + Neighbours.step(i) * grid.costAt(n);
+                int kind = links.kind(cx, cz, i, false);
+                if (kind == Links.NONE) {
+                    continue;
+                }
+                int ng = g[c] + Neighbours.step(i) * grid.costAt(n) * links.factor(kind);
                 if (seen[n] != stamp || ng < g[n]) {
                     seen[n] = stamp;
                     g[n] = ng;
@@ -153,25 +173,56 @@ public final class PathFinder {
             raw.add(grid.centerX(c % w), grid.centerZ(c / w));
         }
         raw.add(toX, toZ);
-        if (!smoothing) {
-            out.points.addAll(raw);
-            return true;
-        }
         int n = raw.size / 2;
-        float ax = raw.get(0);
-        float az = raw.get(1);
-        out.add(ax, az);
-        for (int j = 2; j < n; j++) {
-            float bx = raw.get(j * 2);
-            float bz = raw.get(j * 2 + 1);
-            if (!GridLine.clear(grid, ax, az, bx, bz)) {
-                ax = raw.get(j * 2 - 2);
-                az = raw.get(j * 2 - 1);
-                out.add(ax, az);
+        int anchor = 0;
+        add(out, 0, count, Links.WALK);
+        for (int j = 1; j < n; j++) {
+            int kind = count < 2 ? Links.WALK : kindTo(count - 1 - j);
+            if (!smoothing) {
+                add(out, j, count, kind);
+            } else if (kind != Links.WALK) {
+                if (j - 1 > anchor) {
+                    add(out, j - 1, count, Links.WALK);
+                }
+                add(out, j, count, kind);
+                anchor = j;
+            } else if (j - 1 > anchor && !GridLine.clear(grid, links, raw.get(anchor * 2), raw.get(anchor * 2 + 1),
+                    raw.get(j * 2), raw.get(j * 2 + 1))) {
+                add(out, j - 1, count, Links.WALK);
+                anchor = j - 1;
             }
         }
-        out.add(raw.get(n * 2 - 2), raw.get(n * 2 - 1));
+        if (smoothing && anchor < n - 1) {
+            add(out, n - 1, count, Links.WALK);
+        }
         return true;
+    }
+
+    /** The link between the cells {@code i + 1} and {@code i} of the trail, which runs from the goal back. */
+    private int kindTo(int i) {
+        if (links.flat()) {
+            return Links.WALK;
+        }
+        int w = grid.width();
+        int c = trail[i + 1];
+        int dx = trail[i] % w - c % w;
+        int dz = trail[i] / w - c / w;
+        for (int d = 0; d < 8; d++) {
+            if (Neighbours.DX[d] == dx && Neighbours.DZ[d] == dz) {
+                return links.kind(c % w, c / w, d, false);
+            }
+        }
+        throw new IllegalStateException("cells of a path must be neighbours");
+    }
+
+    /** Adds raw point {@code j} of a trail of {@code count} cells. */
+    private void add(NavPath out, int j, int count, int kind) {
+        float y = 0f;
+        if (!links.flat()) {
+            int c = trail[Math.max(0, count - 1 - j)];
+            y = grid.height(c % grid.width(), c / grid.width());
+        }
+        out.add(raw.get(j * 2), y, raw.get(j * 2 + 1), kind);
     }
 
     /** The cost in step units (10 per straight step on cost-1 cells) of the last path found; for tests. */

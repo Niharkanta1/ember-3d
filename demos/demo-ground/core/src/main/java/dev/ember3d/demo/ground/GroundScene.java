@@ -64,7 +64,8 @@ import java.util.Set;
  * "Window" goes through its looks, "Tree" puts the player behind the next tree. Ground
  * below its theme's level lies under water (F3-082), where props float and the player wades but does not go in deep:
  * "Water" goes to the nearest shore and drops props in. "Shots" sets up figures and props to fire at with "Fire", over
- * the heights between (F3-084); "Hunters" sets up enemies that see, hear and follow the player (F3-085).
+ * the heights between (F3-084); "Hunters" sets up enemies that see, hear and follow the player over edges
+ * and round props (F3-085, F3-086).
  * The caption shows where the player is,
  * what making the ground costs and the mean frame since the last of these; "Measure" runs through 20 areas three times
  * at 8 m/s and reports every step's time.
@@ -313,17 +314,10 @@ final class GroundScene extends Scene {
         }
     }
 
-    /** Sets enemies up around the player, who comes back to where the first ones were if that is far. */
+    /** Sets enemies up around the player. */
     private void toHunters() {
         if (run != null) {
             return;
-        }
-        Transform t = world().get(player, Transform.class);
-        if (!swarmShow.covers(t.position.x, t.position.z)) {
-            float x = swarmShow.middleX();
-            float z = swarmShow.middleZ();
-            streamer.prime(x, z);
-            t.teleport(x, ground.heightAt(x, z) + 0.05f, z);
         }
         swarmShow.setUp(player);
         restartMean();
@@ -473,6 +467,9 @@ final class GroundScene extends Scene {
         context().renderer().seeThrough().setFocus(seen.position.x, seen.position.y + 1f, seen.position.z);
         frameSteps = 0;
         streamer.update(x, z);
+        if (run == null) {
+            swarmShow.update(player);
+        }
         if (run != null && run.frame(delta, delta * 1000f)) {
             measured = run.report();
             if (run.finished()) {

@@ -15,6 +15,7 @@ import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.Intent;
 import dev.ember3d.kit.common.Noise;
 import dev.ember3d.kit.common.Team;
+import dev.ember3d.navgrid.NavAgent;
 import dev.ember3d.navgrid.NavGrid;
 import dev.ember3d.physics.RigidBody;
 import org.junit.jupiter.api.AfterEach;
@@ -50,11 +51,13 @@ class SwarmOnCapsulesTest {
         g.at(ramp).rotation.setFromAxis(Vector3.Z, -angle);
         world.addSystem(new PerceptionSystem(world, new PhysicsSenses(g.physics), g.events));
         world.addSystem(new SwarmSystem(world, new PhysicsSenses(g.physics), grid, SwarmOnCapsulesTest::height));
+        grid.enableHeights();
         for (int z = 0; z < grid.depth(); z++) {
             for (int x = 0; x < grid.width(); x++) {
-                grid.setWalkable(x, z, open(grid.centerX(x), grid.centerZ(z)));
+                grid.setHeight(x, z, height(grid.centerX(x), grid.centerZ(z)));
             }
         }
+        grid.openByHeights(new NavAgent(), 0, 0, grid.width(), grid.depth());
         world.add(player, playerAt);
         world.add(player, new Team()).id = 1;
         world.add(player, new Health());
@@ -79,18 +82,6 @@ class SwarmOnCapsulesTest {
             return 1f;
         }
         return Math.abs(x + 5f) <= 2f && Math.abs(z + 5f) <= 2f ? 1.5f : 0f;
-    }
-
-    /** No edge higher than the enemies' jump within their radius. */
-    private static boolean open(float x, float z) {
-        float h = height(x, z);
-        for (int a = 0; a < 360; a += 45) {
-            float there = height(x + 0.45f * MathUtils.sinDeg(a), z + 0.45f * MathUtils.cosDeg(a));
-            if (!(Math.abs(there - h) <= 1.05f)) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private void player(float x, float z) {
@@ -192,6 +183,21 @@ class SwarmOnCapsulesTest {
         g.seconds(8f);
         assertThat(g.pos(high).y).isLessThan(0.1f);
         assertThat(distance(high)).isLessThan(1.5f);
+    }
+
+    @Test
+    void itsWayGoesOverAnEdgeItCannotClimbBack() {   // F3-086
+        int e = enemy(-5.2f, -5.2f);
+        world.get(e, Swarm.class).jumpHeight = 0f;
+        player(-5.2f, 2f);
+        int other = enemy(-9f, -9f);
+        world.get(other, Swarm.class).jumpHeight = 0f;
+        g.seconds(4f);
+        assertThat(g.pos(e).y).as("down from 1.5 m, 7 m from the player").isLessThan(0.1f);
+        assertThat(distance(e)).isLessThan(1.5f);
+        player(-5.2f, -5.2f);
+        g.seconds(4f);
+        assertThat(g.pos(e).y).as("no way up").isLessThan(0.1f);
     }
 
     @Test

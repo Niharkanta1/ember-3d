@@ -1,6 +1,6 @@
 # F3-086 — Path finding over heights
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+- Status: Implemented 2026-12-19 (I3-900); approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
   proposal as written
 - Phase: 5b
 - Module / package: `ember-core` (`ember.navgrid`); `kit-gameplay` (`kit.procgen`, building the grid from ground)
@@ -123,3 +123,82 @@ if (finder.find(grid, grunt, ex, ez, px, pz, path)) { follower.follow(path); }
    confirms.
 2. **Thin cliffs and props** smaller than a cell may let paths pass where capsules cannot; the builder blocks cells by
    the agent's radius (as `NavGridBuilder` does today).
+
+## Implementation notes (I3-900, 2026-12-19)
+
+**Measured on the phone** (RMX3461, release build of `demo-ground`, a grid of 192 × 192 cells with 14,133 open ones and
+58 obstacles; the measuring code is not kept). Milliseconds.
+
+| What | Median | Longest | Budget |
+|---|---|---|---|
+| Marking one world cell (64 × 64) | 0.22 | 0.40 | 2 |
+| Moving the grid by a world cell | 0.09 | 0.09 | |
+| `find`, goal over 48 m away, 7 searches, first round / third round | 1.01 / 0.41 | 2.25 / 0.75 | 2 |
+| `find` without a way, 13 searches, first round / later rounds | 0.49 / 0.49 | **8.8** / 2.4 | 2 |
+| Obstacles, a step | 0.05 to 0.09 | 1.7 | |
+
+These were measured in a loop. Inside a frame the phone's processor runs slower, and the same work took up to ten times
+as long (1,536 cells of a field: about 0.2 ms in the loop, about 2 ms in the game). `find` was not measured there, as
+nothing in the demo calls it.
+
+Sight and swarm together with 24 hunters, about 479 steps a round (budget 1.5 ms):
+
+| Round | Player | Median / 95 % / longest |
+|---|---|---|
+| 0 | moves over ledges | 0.61 / 1.50 / 2.17 |
+| 1 | stands | 0.36 / 0.79 / 1.31 |
+| 2 | moves over ledges | 0.45 / 1.29 / 1.88 |
+| 3 | stands | 0.40 / 0.73 / 1.26 |
+| 4 | runs away at 8 m/s, the grid moves | 0.35 / 1.10 / 1.95 |
+
+The frame stayed at 16.7 ms. Before (I3-890) a smaller field was made in one step of up to 3.8 ms. The first version
+here took up to 7.9 ms in one step: 4,096 cells a step were too many in the game. Now it is 1,024, and a field of this
+size takes 14 steps.
+
+**Built**
+- `ember.navgrid`: `LinkKind`, `NavAgent`; heights, `link`, `openByHeights`, `addObstacle`, `removeObstacle` and
+  `moveBy` on `NavGrid`; `find` with an agent; `y` and `link` on `NavPath`; `FlowField` with an agent and
+  `update(cells)`; `NavObstacle` and the system `NavObstacles`.
+- `kit.procgen`: `GroundNavBuilder`, `GroundNav` (one grid that follows the player), `FloorCheck`. `GroundBuilder`
+  gives props and trunks a `NavObstacle`.
+- `kit.ai`: `SwarmSystem` has a field for each target and kind of enemy (`maxDrop`, `jumpHeight`), made in parts.
+- `demo-ground`: "Hunters" works anywhere; the demo's own grid marking is gone.
+
+**How it works**
+- The cells' centres lie on the ground's samples, so an edge lies between two cells and a link sees its whole height.
+- A walk is a rise of at most `stepHeight`, or of at most `maxSlope` over the distance. On a grid both look alike: at
+  45 degrees a step of 0.5 m counts as a walk. Lower `maxSlope` where the ground is made of blocks.
+- Diagonals are only walked, with level ground on both sides. Drops and jumps go straight over an edge.
+- A cell in the middle of a cliff wider than a cell is blocked: each part could be dropped, the whole could not.
+- Cells beside an edge higher than `maxDrop` cost three times as much (`edgeCost`), and swarm enemies steer away from
+  such an edge within 0.4 m. Without both, the crowd pushed some off a 3 m ramp.
+- While a field is made, the one before it serves. A new target's or noise's way takes about a quarter of a second.
+
+**Deviations**
+- **Links are not stored.** A link is one subtraction of two heights, so a cache would cost memory and gain nothing.
+- **No step in the area's build.** `GroundNav` sees which areas came or went and marks one world cell a frame; this
+  also covers areas that were there before the grid came near.
+- **One grid for all areas around the player**, not one for each area. Gates need no joining.
+- `GroundNavBuilder.build(area, grid)` without `bodies`: a kit without physics cannot ask for shapes. Each prop has a
+  `NavObstacle` with the radius it was scattered with.
+- `PathFinder.find(agent, …)` without the grid, which the finder already has.
+- Obstacles are looked at 128 a step in turn, so a change shows after a few steps rather than always in the next one.
+- The agent's radius counts for obstacles, not for cliffs; with it the cells under an edge would be blocked and nobody
+  could drop there.
+- **The floor check is a class, not yet called by a loader or the editor**: hand-made places come with I3-940, which
+  gives it their boxes.
+
+**Checked**
+- Criterion 1: `PathFinderHeightsTest` 7 and `FlowFieldHeightsTest` 5 on the prototype's heights. Criterion 2: the
+  navigation tests and Ember Shooter's pass unchanged. Criterion 3: `FloorOverFloorTest` 5. `NavGridHeightsTest` 7,
+  `NavObstaclesTest` 3, `GroundNavBuilderTest` 5: in 12 sectors every gate of every area is reached from the others,
+  between the props, without a jump.
+- 24 enemies for five minutes on links (`SwarmOnCapsulesTest`): none falls more than 1.6 m or gets stuck.
+- On the phone: after a burst of shots all 24 hunters came over the ledges and stood round the player, at 60 fps.
+- Full build: 1982 JVM tests, 1977 passed and 5 skipped.
+
+**Open**
+- Criterion 4: a search that finds no way looks at every cell it can reach and goes over 2 ms. `PathFinder.setMaxNodes`
+  limits it. A game that searches often in play should measure it there.
+- The grid cannot tell a thing that lies on another floor from one in the way: an obstacle blocks its cells at any
+  height.

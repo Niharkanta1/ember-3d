@@ -1,16 +1,22 @@
 package dev.ember3d.navgrid;
 
 import com.badlogic.gdx.utils.FloatArray;
+import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.core.PublicApi;
 
 /**
- * The points of a path on XZ (F3-025), from the start position to the goal position, filled by
- * {@link PathFinder#find}. Reuse one per agent: it only allocates when a longer path than any before needs room.
+ * The points of a path (F3-025), from the start position to the goal position, filled by
+ * {@link PathFinder#find}. Reuse one per agent: it only allocates when a longer path than any before needs room. On a
+ * grid with heights each point has one, and {@link #link} says how to get there (F3-086).
  */
 @PublicApi
 public final class NavPath {
 
-    final FloatArray points = new FloatArray(64);
+    private static final LinkKind[] KINDS = LinkKind.values();
+
+    private final FloatArray points = new FloatArray(64);
+    private final FloatArray heights = new FloatArray(32);
+    private final IntArray links = new IntArray(32);
 
     /** Number of points (0 when no path was found). */
     public int size() {
@@ -27,7 +33,20 @@ public final class NavPath {
         return points.get(i * 2 + 1);
     }
 
-    /** Path length in metres along its points. */
+    /** Height of the ground at point {@code i} in metres; 0 on a grid without heights. */
+    public float y(int i) {
+        return heights.get(i);
+    }
+
+    /**
+     * How to get from the point before to point {@code i}: walk, or drop or jump over the edge between them; {@code
+     * WALK} for the first.
+     */
+    public LinkKind link(int i) {
+        return KINDS[links.get(i)];
+    }
+
+    /** Path length in metres along its points, seen from above. */
     public float length() {
         float sum = 0f;
         for (int i = 1; i < size(); i++) {
@@ -40,9 +59,13 @@ public final class NavPath {
 
     public void clear() {
         points.clear();
+        heights.clear();
+        links.clear();
     }
 
-    void add(float x, float z) {
+    void add(float x, float y, float z, int link) {
         points.add(x, z);
+        heights.add(y);
+        links.add(link);
     }
 }

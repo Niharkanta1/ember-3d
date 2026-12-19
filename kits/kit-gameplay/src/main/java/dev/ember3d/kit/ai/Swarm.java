@@ -26,4 +26,9 @@ public final class Swarm {
      * little higher. 0 never jumps.
      */
     public float jumpHeight;
+
+    /** The way back onto the grid as last looked for, and in which step; (0, 0) for none. */
+    float backX;
+    float backZ;
+    long backStep = Long.MIN_VALUE / 2;
 }

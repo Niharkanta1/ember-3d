@@ -1,8 +1,9 @@
 package dev.ember3d.navgrid;
 
 /**
- * Whether a straight line on XZ crosses only walkable cells of cost 1 (F3-025, path smoothing): a cell walk (Amanatides
- * and Woo); where the line passes exactly through a corner, both side cells must be clear too.
+ * Whether a straight line on XZ crosses only walkable cells of cost 1 (F3-025, path smoothing): a cell walk
+ * (Amanatides and Woo); where the line passes exactly through a corner, both side cells must be clear too. Over
+ * heights (F3-086) every border it crosses must be walked.
  */
 final class GridLine {
 
@@ -10,6 +11,10 @@ final class GridLine {
     }
 
     static boolean clear(NavGrid grid, float x0, float z0, float x1, float z1) {
+        return clear(grid, new Links(grid), x0, z0, x1, z1);
+    }
+
+    static boolean clear(NavGrid grid, Links links, float x0, float z0, float x1, float z1) {
         float size = grid.cellSize();
         float fx = (x0 - grid.originX()) / size;
         float fz = (z0 - grid.originZ()) / size;
@@ -42,19 +47,34 @@ final class GridLine {
                 if (!open(grid, x + stepX, z) || !open(grid, x, z + stepZ)) {
                     return false;
                 }
+                if (!links.flat() && (!walks(links, x, z, stepX, 0) || !walks(links, x, z, 0, stepZ)
+                        || !walks(links, x + stepX, z, 0, stepZ) || !walks(links, x, z + stepZ, stepX, 0))) {
+                    return false;
+                }
                 x += stepX;
                 z += stepZ;
                 tMaxX += tDeltaX;
                 tMaxZ += tDeltaZ;
                 guard--;
             } else if (tMaxX < tMaxZ) {
+                if (!links.flat() && !walks(links, x, z, stepX, 0)) {
+                    return false;
+                }
                 x += stepX;
                 tMaxX += tDeltaX;
             } else {
+                if (!links.flat() && !walks(links, x, z, 0, stepZ)) {
+                    return false;
+                }
                 z += stepZ;
                 tMaxZ += tDeltaZ;
             }
         }
+    }
+
+    /** Whether the step along one axis from (x, z) is walked, both ways being the same. */
+    private static boolean walks(Links links, int x, int z, int dx, int dz) {
+        return links.kind(x, z, dx > 0 ? 0 : dx < 0 ? 1 : dz > 0 ? 2 : 3, false) == Links.WALK;
     }
 
     private static boolean open(NavGrid grid, int x, int z) {
