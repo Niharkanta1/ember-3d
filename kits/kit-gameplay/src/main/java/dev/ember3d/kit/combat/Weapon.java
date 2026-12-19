@@ -43,6 +43,8 @@ public final class Weapon {
      */
     public String fireSound;
     public String impactSound;
+    /** How far enemies hear it fire, metres: each shot sends a {@code Noise} (F3-085); 0 is silent. */
+    public float loudness;
     /** The collision layers the projectile meets. */
     public int mask = ~0;
 

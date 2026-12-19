@@ -9,6 +9,7 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.kit.combat.ProjectileSystem;
 import dev.ember3d.kit.combat.Weapon;
 import dev.ember3d.kit.combat.WeaponSystem;
+import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.HealthSystem;
 import dev.ember3d.kit.common.HitFlashSystem;
 import dev.ember3d.kit.common.Team;
@@ -66,6 +67,8 @@ final class ShotShow {
         w.rate = 8f;
         w.push = 60f;
         w.knockback = 0.3f;
+        w.loudness = 25f;
+        world.add(player, new Health());   // nothing hurts it, but only the living are hunted
     }
 
     /** Sets figures, crates and barrels up on the ground before the player; the ones of the last time go. */

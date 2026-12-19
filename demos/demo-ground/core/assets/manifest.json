@@ -8,6 +8,7 @@
     { "id": "prefab.barrel", "path": "prefabs/barrel.json", "type": "json", "group": "global" },
     { "id": "prefab.supply", "path": "prefabs/supply.json", "type": "json", "group": "global" },
     { "id": "prefab.shot", "path": "prefabs/shot.json", "type": "json", "group": "global" },
+    { "id": "prefab.hunter", "path": "prefabs/hunter.json", "type": "json", "group": "global" },
     { "id": "prefab.target", "path": "prefabs/target.json", "type": "json", "group": "global" },
     { "id": "scatter.forest", "path": "scatter/forest.scatter.json", "type": "json", "group": "global" },
     { "id": "scatter.quarry", "path": "scatter/quarry.scatter.json", "type": "json", "group": "global" },

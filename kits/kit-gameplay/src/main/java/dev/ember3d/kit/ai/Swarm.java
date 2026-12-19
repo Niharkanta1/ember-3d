@@ -3,9 +3,9 @@ package dev.ember3d.kit.ai;
 import dev.ember3d.core.PublicApi;
 
 /**
- * Swarm steering towards what the entity's {@link Senses} are aware of (F3-030): {@link SwarmSystem} follows a flow
- * field shared by every swarmer hunting the same target, keeps apart from other swarmers and writes the entity's
- * {@code Intent} move and face.
+ * Swarm steering towards what the entity's {@link Senses} are aware of or hear (F3-030): {@link SwarmSystem}
+ * follows a flow field shared by every swarmer hunting the same target, keeps apart from other swarmers and writes the
+ * entity's {@code Intent} move and face.
  */
 @PublicApi
 public final class Swarm {
@@ -19,4 +19,11 @@ public final class Swarm {
     public float separationWeight = 1.5f;
     /** Closer than this and in sight, it goes straight at the target instead of following the field, metres. */
     public float directDistance = 3f;
+    /** The highest edge it steps off, metres, where the system knows the ground (F3-085). */
+    public float maxDrop = 1.5f;
+    /**
+     * The highest edge it jumps onto, metres, where the system knows the ground (F3-085); its {@code Jump} must get a
+     * little higher. 0 never jumps.
+     */
+    public float jumpHeight;
 }

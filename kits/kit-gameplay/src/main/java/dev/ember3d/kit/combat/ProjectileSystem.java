@@ -19,6 +19,7 @@ import dev.ember3d.kit.common.EntityPool;
 import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.HealthSystem;
 import dev.ember3d.kit.common.Hurtbox;
+import dev.ember3d.kit.common.Noise;
 import dev.ember3d.kit.common.Team;
 import dev.ember3d.particles.Particles;
 import dev.ember3d.render.DecalStyle;
@@ -157,8 +158,11 @@ public final class ProjectileSystem extends EntitySystem {
         return this;
     }
 
-    /** Plays a weapon's fire sound at its muzzle, once a volley (called by {@link WeaponSystem}). */
-    void fireSound(Weapon weapon, float x, float y, float z) {
+    /** Plays a weapon's fire sound at its muzzle and lets enemies hear it (called by {@link WeaponSystem}). */
+    void fireSound(Weapon weapon, int owner, float x, float y, float z) {
+        if (weapon.loudness > 0f) {
+            events.publish(new Noise(x, y, z, weapon.loudness, owner));
+        }
         if (audio != null && weapon.fireSound != null && !weapon.fireSound.isEmpty()) {
             audio.playAt(weapon.fireSound, x, y, z);
         }

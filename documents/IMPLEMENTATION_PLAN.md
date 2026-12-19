@@ -406,7 +406,7 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | I3-870 Water areas | F3-082 | Implemented 2026-12-19; 30 bodies in water cost the phone 0.07 ms a step against 0.3 | I3-840 |
 | I3-875 Render scale by quality tier | F3-083 | Implemented 2026-12-19; the phone holds 60 fps at Low, Medium and High, and the new ground shader halves the GPU time of a full view | — |
 | I3-880 Shooter movement, shots and hits on physics | F3-084 | Implemented 2026-12-19; on the phone 200 shots cost 0.57 to 0.71 ms a step against 0.6 and aiming 0.04 to 0.06 ms against 0.1 | I3-820 |
-| I3-890 Senses and swarm movement on physics | F3-085 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-880 |
+| I3-890 Senses and swarm movement on physics | F3-085 | Implemented 2026-12-19; 24 enemies cost the phone 0.35 to 0.41 ms a step against 1.5; one-way drops in paths come with I3-900 | I3-880 |
 | I3-900 Path finding over heights | F3-086 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-840 |
 | I3-910 Breakable props | F3-087 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-880 |
 | I3-920 Explosions | F3-088 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-910 |

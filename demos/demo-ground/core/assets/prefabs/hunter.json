@@ -1,0 +1,18 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.walker" },
+  "CapsuleBody": { "layer": 1 },
+  "CharacterController": { "speed": 4 },
+  "Jump": { "height": 1.4 },
+  "Intent": {},
+  "Senses": { "range": 14, "fieldOfView": 200, "eyeHeight": 1.5, "interval": 0.2, "memorySeconds": 6 },
+  "Swarm": { "jumpHeight": 1.05, "stopDistance": 1.2 },
+  "FallOut": { "killHeight": -40, "returns": false },
+  "Team": { "id": 2 },
+  "Hurtbox": {},
+  "Health": { "max": 3, "invulnerableSeconds": 0, "destroyOnDeath": true },
+  "HitFlash": { "color": "#ff4030ff" }
+ }
+}

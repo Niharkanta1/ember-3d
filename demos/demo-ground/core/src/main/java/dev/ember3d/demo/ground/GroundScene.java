@@ -64,7 +64,8 @@ import java.util.Set;
  * "Window" goes through its looks, "Tree" puts the player behind the next tree. Ground
  * below its theme's level lies under water (F3-082), where props float and the player wades but does not go in deep:
  * "Water" goes to the nearest shore and drops props in. "Shots" sets up figures and props to fire at with "Fire", over
- * the heights between (F3-084). The caption shows where the player is,
+ * the heights between (F3-084); "Hunters" sets up enemies that see, hear and follow the player (F3-085).
+ * The caption shows where the player is,
  * what making the ground costs and the mean frame since the last of these; "Measure" runs through 20 areas three times
  * at 8 m/s and reports every step's time.
  */
@@ -113,6 +114,7 @@ final class GroundScene extends Scene {
     private PhysicsFootprints footprints;
     private final WaterShow waterShow = new WaterShow();
     private ShotShow shotShow;
+    private SwarmShow swarmShow;
     private final ScatterDebugView scatterView = new ScatterDebugView();
     private Themes themes;
     private SectorGenerator generator;
@@ -138,6 +140,8 @@ final class GroundScene extends Scene {
         physics = new Physics(world(), context.assets(), context.events());
         footprints = new PhysicsFootprints(context.prefabs());
         PhysicsCharacters characters = new PhysicsCharacters(physics);
+        ground = new Ground();
+        swarmShow = new SwarmShow(world(), context, physics, ground);
         world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
         world().addSystem(new CharacterControllerSystem(world(), context.events(), characters));
         shotShow = new ShotShow(world(), context, physics);
@@ -147,6 +151,7 @@ final class GroundScene extends Scene {
         follow = world().add(world().create(), new FollowCamera());
         follow.distance = 9f;
         follow.pitch = 28f;
+        follow.probeMask = ~(1 << SwarmShow.LAYER);
         world().addSystem(new FollowCameraSystem(world(), context.renderer().camera(), context.time(),
                 context.input(), new PhysicsCameraProbe(physics)));
         addLight(context);
@@ -156,7 +161,6 @@ final class GroundScene extends Scene {
         generator = new SectorGenerator(
                 ProcgenRules.parse(context.assets().get("world.rules", JsonValue.class), "world/rules.json"),
                 AreaModules.parse(context.assets().get("world.areas", JsonValue.class), "world/areas.json"));
-        ground = new Ground();
         makeWorld();
         toCamp();
         context.renderer().materials().warmUp(world());
@@ -309,6 +313,22 @@ final class GroundScene extends Scene {
         }
     }
 
+    /** Sets enemies up around the player, who comes back to where the first ones were if that is far. */
+    private void toHunters() {
+        if (run != null) {
+            return;
+        }
+        Transform t = world().get(player, Transform.class);
+        if (!swarmShow.covers(t.position.x, t.position.z)) {
+            float x = swarmShow.middleX();
+            float z = swarmShow.middleZ();
+            streamer.prime(x, z);
+            t.teleport(x, ground.heightAt(x, z) + 0.05f, z);
+        }
+        swarmShow.setUp(player);
+        restartMean();
+    }
+
     private void addLight(EngineContext context) {
         context.renderer().environment().show(null);
         context.renderer().lighting().ambientIntensity = 0.35f;
@@ -332,6 +352,7 @@ final class GroundScene extends Scene {
         addButton(buttons, "Tree", this::behindTree);
         addButton(buttons, "Water", this::toWater);
         addButton(buttons, "Shots", this::toShots);
+        addButton(buttons, "Hunters", this::toHunters);
         addButton(buttons, "Level", this::nextLevel);
         addButton(buttons, "Measure", this::startRun);
         ui().root().bottom().add(panel).padBottom(ui().dp(6f)).row();
@@ -362,6 +383,7 @@ final class GroundScene extends Scene {
     private void newWorld() {
         if (run == null) {
             shotShow.clear();
+            swarmShow.clear();
             seed++;
             makeWorld();
             toCamp();
@@ -424,6 +446,9 @@ final class GroundScene extends Scene {
         }
         if (context().input().justPressed("shots")) {
             toShots();
+        }
+        if (context().input().justPressed("hunters")) {
+            toHunters();
         }
         if (run == null) {
             shotShow.update(player);
@@ -495,6 +520,7 @@ final class GroundScene extends Scene {
                 seed, where, window, meanFrames == 0 ? 0f : meanClock * 1000f / meanFrames,
                 context().renderer().graphicsLevel(), ground.areaCount(), s.waitingRooms(), builder.slotCount(),
                 worstStep, worstName, shotShow.setUpCount() == 0 ? "" : String.format(Locale.ROOT,
-                        "   |   figures %d of %d", shotShow.standing(), shotShow.setUpCount()), running);
+                        "   |   figures %d of %d", shotShow.standing(), shotShow.setUpCount()),
+                swarmShow.count() == 0 ? running : "\n" + swarmShow.status() + running);
     }
 }

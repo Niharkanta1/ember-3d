@@ -85,7 +85,7 @@
 | F3-082 | Water areas (`F3-082-WATER-AREAS.md`) | 5b | `ember-physics`, `kit.character`, `kit-physics` | Implemented 2026-12-19 |
 | F3-083 | Render scale by quality tier (graphics levels) (`F3-083-RENDER-SCALE-BY-TIER.md`) | 5b | `ember-core` (`ember.render`) | Implemented 2026-12-19 |
 | F3-084 | Shooter movement, shots and hits on physics (`F3-084-SHOOTER-ON-PHYSICS.md`) | 5b | `kit.combat`, `kit.common`, `kit.character`, `kit-physics` | Implemented 2026-12-19 |
-| F3-085 | Senses and swarm movement on physics (`F3-085-SENSES-AND-SWARM-ON-PHYSICS.md`) | 5b | `kit.ai`, `kit-physics` | Ready, approved 2026-12-18 |
+| F3-085 | Senses and swarm movement on physics (`F3-085-SENSES-AND-SWARM-ON-PHYSICS.md`) | 5b | `kit.ai`, `kit.common`, `kit-physics` | Implemented 2026-12-19 |
 | F3-086 | Path finding over heights (`F3-086-PATHS-OVER-HEIGHTS.md`) | 5b | `ember-core` (`ember.navgrid`), `kit.procgen` | Ready, approved 2026-12-18 |
 | F3-087 | Breakable props (`F3-087-BREAKABLE-PROPS.md`) | 5b | `kit-physics` | Ready, approved 2026-12-18 |
 | F3-088 | Explosions (`F3-088-EXPLOSIONS.md`) | 5b | `kit-physics` | Ready, approved 2026-12-18 |

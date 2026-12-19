@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-19)
+- 1949 JVM tests, 1944 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-890): `kits/kit-physics`
+  (`PhysicsSensesTest`, `SwarmOnCapsulesTest`, whose five-minute run takes about 30 s), `kits/kit-gameplay`
+  (`HearingTest`, `LedgesTest`). Manual: step times of sight and swarm with 24 enemies, and "Hunters" in `demo-ground`,
+  on the phone (F3-085 notes).
 - 1933 JVM tests, 1928 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-880): `kits/kit-physics`
   (`PhysicsShotsTest`, `PhysicsHitsTest`, `HeightAimTest`, `FallOutSystemTest`), `kits/kit-gameplay`
   (`ProjectileSystem3dTest`). Manual: step times of 200 shots and of aiming at 24 targets, and shooting by touch in

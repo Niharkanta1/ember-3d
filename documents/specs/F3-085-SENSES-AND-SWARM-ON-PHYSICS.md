@@ -1,6 +1,6 @@
 # F3-085 — Senses and swarm movement on physics
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+- Status: Implemented 2026-12-19 (I3-890); approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
   proposal as written
 - Phase: 5b
 - Module / package: `kit-gameplay` (`kit.ai`); `kit-physics`
@@ -117,3 +117,62 @@ physics), Ember Shooter's suite.
    `kit.common` that `CharacterController` implements, so the package table does not change. The developer picks.
 2. **Many capsules** may cost more than the flat movers on the phone; if 24 do not fit, the far ones move on the flat
    grid without capsules until near (a level of detail for enemies).
+
+## Implementation notes (I3-890, 2026-12-19)
+
+**Measured on the phone** (RMX3461, release build of `demo-ground`, 24 hunters on a grid of 96 × 96 cells, 479 to 482
+steps a round, milliseconds a step; the measuring code is not kept). Budget: 1.5 ms together.
+
+| Round | Player | Sight, median | Swarm, median | Together: median / 95 % / longest |
+|---|---|---|---|---|
+| 0 | moves | 0.20 | 0.18 | 0.38 / 1.02 / 4.32 |
+| 1 | stands | 0.22 | 0.14 | 0.35 / 0.64 / 1.38 |
+| 2 | moves | 0.18 | 0.22 | 0.37 / 0.88 / 3.92 |
+| 3 | stands | 0.20 | 0.17 | 0.38 / 0.64 / 1.32 |
+| 4 | moves | 0.20 | 0.21 | 0.41 / 0.85 / 3.76 |
+| 5 | stands | 0.20 | 0.17 | 0.36 / 0.59 / 1.07 |
+
+The longest steps are the flow field's rebuild, up to 3.8 ms, at most twice a second while the player moves: those steps
+are over 1.5 ms. The frame stayed at 16.7 ms. The first version took 1.4 to 3.1 ms a step: an overlap query for each
+enemy also met the ground's triangles, and the field was rebuilt in every new cell.
+
+**Built**
+- `kit.ai`: `SenseQueries`, `GroundProbe`, `CollisionSenses` and `Ledges` (not public); `PerceptionSystem` and
+  `SwarmSystem` over `SenseQueries`, next to the constructors with a `Collision`; `Senses.hearing`, `hears`,
+  `heardX/Y/Z`, `sinceHeard`; `Swarm.maxDrop`, `jumpHeight`.
+- `kit.common`: `Noise`. `kit.combat`: `Weapon.loudness`, which sends one for each shot. `kit-physics`: `PhysicsSenses`.
+- `demo-ground`: key H or button "Hunters" sets up 24 enemies; shots bring those that do not see the player. They are on
+  a layer of their own, which the camera looks through, or it would move in among them.
+
+**How it works**
+- An enemy that hears a noise knows the place, not who made it: it faces it, goes there, and forgets it when there or
+  after `memorySeconds`. A target it sees or remembers goes first. Noises of its own team do not count.
+- An edge is ground steeper than 51 degrees. It is measured whole along the way, from 0.75 m ahead.
+- An enemy beside the grid (pushed, or landed at the foot of an edge) goes back to the nearest cell with a way.
+- `SwarmSystem` takes a `NavGrid`; I3-900 gives that grid its heights and links, so this constructor stays.
+
+**Deviations**
+- **Paths over one-way drops wait for I3-900.** F3-086 comes after this task in the plan. Until then a path goes where
+  the grid is open both ways: ramps and edges of at most the jump height. Enemies do step off edges of up to `maxDrop`
+  when they go straight at a target near them.
+- `SenseQueries.sees(looker, eye, target, mask)` instead of `lineOfSight(from, to, …)`: it knows which parts to try, so
+  the flat version keeps its one ray.
+- No `overlapSphere`: neighbours are compared by their positions, which is what brought the cost down. On the plane too.
+- No `MoveInput` (risk 1): the swarm already writes `Intent`, which `CharacterController` has read since F3-064. The
+  package table does not change.
+- `maxDrop` is on `Swarm`, with `jumpHeight`: they are about moving. `Senses.eyeHeight` stays 1 m by default, as Ember
+  Shooter uses it; set 1.5 for people on physics.
+- A `Swarm` without `Intent` or `CharacterController` is an error in the log, once, naming the entity; it does not stop
+  the game, and does not name the prefab, which the world does not know.
+
+**Checked**
+- Criterion 1: `PhysicsSensesTest` 5. Criterion 2: `HearingTest` 3 and `SwarmOnCapsulesTest`. Criterion 3: 24 enemies
+  for five minutes over a ramp, a 3 m terrace and a 1 m block: no fall of more than 1.6 m, none that knows where to go
+  stands still for 2 s; with the limit on drops above. Criterion 4: `SwarmOnCapsulesTest`. Criterion 5: Ember Shooter's
+  73 tests and `kit.ai`'s own pass unchanged. `LedgesTest` 4. Full build: 1949 JVM tests, 1944 passed and 5 skipped.
+- On the phone: 24 hunters came over the uneven ground and stood round the player; after a burst of shots all 24 had
+  heard it.
+
+**Open**
+- The flow field's rebuild in one step: I3-900 has to bound it, as its grids are four times as large.
+- Enemies do not go round what is not in the grid, such as a crate pushed into their way (F3-086, "dynamic obstacles").

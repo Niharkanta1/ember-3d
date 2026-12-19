@@ -3,46 +3,81 @@ package dev.ember3d.kit.ai;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
-import dev.ember3d.collision.Collider;
 import dev.ember3d.collision.Collision;
-import dev.ember3d.collision.Mover;
-import dev.ember3d.collision.RayHit;
 import dev.ember3d.core.Phase;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.EntitySystem;
 import dev.ember3d.ecs.Family;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.event.EventBus;
 import dev.ember3d.kit.common.Health;
+import dev.ember3d.kit.common.Noise;
 import dev.ember3d.kit.common.Team;
 import java.util.Objects;
 
 /**
- * Sight for {@link Senses} (F3-030), at the fixed step. Every {@link Senses#interval} each looker picks the nearest
- * living entity of another {@link Team} (with {@link Health}) within range and field of view whose centre is in line
- * of sight: a ray at eye height that meets no wall first. Walls are colliders without {@link Mover} or {@link Health}
- * (not triggers); other actors do not block sight. Between looks, and after sight is lost, the target is remembered
- * for {@link Senses#memorySeconds}.
+ * Sight and hearing for {@link Senses} (F3-030, F3-085), at the fixed step. Every {@link Senses#interval} each looker
+ * picks the nearest
+ * living entity of another {@link Team} (with {@link Health}) within range and field of view that its
+ * {@link SenseQueries} say it sees; other actors do not block sight. The range is measured over the ground, so a
+ * difference in height does not shorten it. Between looks, and after sight is lost, the target is remembered for
+ * {@link Senses#memorySeconds}. A {@link Noise} of another team, or of nobody, is heard through walls and remembered as
+ * long.
+ *
+ * <pre>{@code
+ * SenseQueries senses = new PhysicsSenses(physics);
+ * world().addSystem(new PerceptionSystem(world(), senses, context.events()));
+ * world().addSystem(new SwarmSystem(world(), senses, grid, ground::heightAt));
+ * world().addSystem(new CharacterControllerSystem(world(), context.events(), new PhysicsCharacters(physics)));
+ * }</pre>
  */
 @PublicApi
 public final class PerceptionSystem extends EntitySystem {
 
-    /** Actors in the way are stepped past at most this many times per sight ray. */
-    private static final int MAX_SKIPS = 8;
     /** Spreads lookers' first looks over the interval (the golden ratio's fraction). */
     private static final float STAGGER = 0.618034f;
 
-    private final Collision collision;
+    private final SenseQueries queries;
     private final Family candidates;
-    private final RayHit hit = new RayHit();
     private final Vector3 eye = new Vector3();
     private final Vector3 other = new Vector3();
     private final Vector3 forward = new Vector3();
 
+    /** Sight on the plane of {@code ember.collision}, without hearing. */
     public PerceptionSystem(World world, Collision collision) {
+        this(world, new CollisionSenses(world, collision), null);
+    }
+
+    /** @param events where {@link Noise} comes from; null for enemies that do not hear */
+    public PerceptionSystem(World world, SenseQueries queries, EventBus events) {
         super(Phase.FIXED, world.family(Senses.class, Transform.class));
-        this.collision = Objects.requireNonNull(collision, "collision");
+        this.queries = Objects.requireNonNull(queries, "queries");
         this.candidates = world.family(Team.class, Health.class, Transform.class);
+        if (events != null) {
+            events.on(Noise.class, this::heard);
+        }
+    }
+
+    private void heard(Noise noise) {
+        int from = world().isAlive(noise.source()) ? noise.source() : World.NONE;
+        IntArray all = family().entities();
+        for (int i = 0; i < all.size; i++) {
+            int e = all.get(i);
+            Senses s = world().get(e, Senses.class);
+            float reach = noise.loudness() * s.hearing;
+            if (!(reach > 0f) || e == from || from != World.NONE && teamOf(from) == teamOf(e) || !alive(e)) {
+                continue;
+            }
+            world().transforms().getWorldPosition(e, other);
+            if (other.dst2(noise.x(), noise.y(), noise.z()) <= reach * reach) {
+                s.hears = true;
+                s.sinceHeard = 0f;
+                s.heardX = noise.x();
+                s.heardY = noise.y();
+                s.heardZ = noise.z();
+            }
+        }
     }
 
     @Override
@@ -53,6 +88,10 @@ public final class PerceptionSystem extends EntitySystem {
             if (!alive(s.target)) {
                 forget(s);
             }
+        }
+        if (s.hears) {
+            s.sinceHeard += delta;
+            s.hears = s.sinceHeard <= s.memorySeconds;
         }
         float interval = Math.max(0f, s.interval);
         if (s.lookLeft < 0f) {   // a new looker: its looks are spread over the interval by its id
@@ -72,7 +111,7 @@ public final class PerceptionSystem extends EntitySystem {
 
     private void look(int entity, Senses s) {
         world().transforms().getWorldPosition(entity, eye);
-        float y = eye.y + s.eyeHeight;
+        eye.y += s.eyeHeight;
         float cosHalf = s.fieldOfView >= 360f ? -2f : MathUtils.cosDeg(Math.max(0f, s.fieldOfView) * 0.5f);
         if (cosHalf > -2f) {
             world().get(entity, Transform.class).getForward(forward);
@@ -106,7 +145,7 @@ public final class PerceptionSystem extends EntitySystem {
                     continue;
                 }
             }
-            if (!lineOfSight(c, eye.x, eye.z, other.x, other.z, y, s.mask)) {
+            if (!queries.sees(entity, eye, c, s.mask)) {
                 continue;
             }
             best = d2;
@@ -121,51 +160,6 @@ public final class PerceptionSystem extends EntitySystem {
         } else {
             s.seeing = false;
         }
-    }
-
-    /** Whether a ray at height y from (x0, z0) to (x1, z1) meets no wall; actors (and the two ends) are stepped past. */
-    private boolean lineOfSight(int to, float x0, float z0, float x1, float z1, float y, int mask) {
-        float dx = x1 - x0;
-        float dz = z1 - z0;
-        float length = (float) Math.sqrt(dx * dx + dz * dz);
-        if (length <= 1e-4f) {
-            return true;
-        }
-        float ux = dx / length;
-        float uz = dz / length;
-        float start = 0f;
-        for (int skip = 0; skip <= MAX_SKIPS; skip++) {
-            float remaining = length - start;
-            if (remaining <= 0f || !collision.raycast(x0 + ux * start, z0 + uz * start, ux, uz, remaining, y, mask,
-                    hit)) {
-                return true;
-            }
-            int e = hit.entity;
-            if (e == to) {
-                return true;
-            }
-            if (isWall(e)) {
-                return false;
-            }
-            start += hit.distance + 2f * radiusOf(e) + 0.01f;   // past the actor in the way (or the looker itself)
-        }
-        return false;
-    }
-
-    private boolean isWall(int e) {
-        if (world().has(e, Mover.class) || world().has(e, Health.class)) {
-            return false;
-        }
-        Collider c = world().get(e, Collider.class);
-        return c == null || !c.trigger;
-    }
-
-    private float radiusOf(int e) {
-        Collider c = world().get(e, Collider.class);
-        if (c == null) {
-            return 0.5f;
-        }
-        return c.shape == Collider.Shape.CIRCLE ? c.radius : Math.max(c.halfX, c.halfZ) * 1.4143f;
     }
 
     private boolean alive(int e) {
