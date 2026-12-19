@@ -19,6 +19,9 @@ final class FlatGround implements CharacterBackend {
     float rises;
     float turns;
     float lowWall = -Float.MAX_VALUE;
+    /** Metres of water everywhere, and beyond this x it is too deep. */
+    float water;
+    float deepFrom = Float.MAX_VALUE;
     /** The layer of the walls. */
     int layer;
 
@@ -56,6 +59,16 @@ final class FlatGround implements CharacterBackend {
         out.turned = stick ? turns : 0f;
         out.moved.set(p.x - x - (stick ? carries * delta : 0f), p.y - y, p.z - z);
         return true;
+    }
+
+    @Override
+    public float waterDepth(int entity) {
+        return water;
+    }
+
+    @Override
+    public boolean tooDeep(int entity, Vector3 feet) {
+        return feet.x > deepFrom;
     }
 
     @Override

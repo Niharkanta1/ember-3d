@@ -137,6 +137,18 @@ The game's rules answer the trigger's events. From `LevelRun`:
 events.on(TriggerEntered.class, e -> entered(e.trigger(), e.entity()));
 events.on(TriggerExited.class, e -> left(e.trigger(), e.entity()));
 ```
+**Water** is a box, too, and its top is the level (the ground hides what it covers):
+```json
+{"name": "pond", "position": [12, 1.0, -4], "set": {"Water.halfExtents": [6, 1.5, 4], "Water.deep": 0.9}}
+```
+Bodies lighter than water float and come to rest; characters wade at half speed from 0.6 m on and do not step in deeper
+than `deep`. `Water.flow` is a current that carries bodies along. One system draws all of it, with a material of the
+shader `ember.water`:
+```java
+world().addSystem(new WaterSurfaces(world(), context.assets(), "material.water"));
+```
+Generated ground (`PhysicsGround`) makes its own water; see `demo-ground`, key F.
+
 Press G in the editor to see the outlines of all bodies (chapter 04b).
 
 ## 6. Joints, lifts and moving platforms
@@ -186,7 +198,8 @@ selects layers (bit `1 << layer`); `ignore` is an entity to leave out, or `World
 garbage; casts of shapes about 400 bytes each.
 
 **Events** come after the step, on the game's thread: `TriggerEntered`, `TriggerExited`, `BodiesHit` (where and how hard
-two bodies met) and `PathMoverArrived`.
+two bodies met), `EnteredWater` (with the speed, for a splash), `LeftWater` and `PathMoverArrived`. `physics.waterAt(x, y,
+z, out)` tells the level, depth and current at a point.
 
 ## 8. The hero
 ```json

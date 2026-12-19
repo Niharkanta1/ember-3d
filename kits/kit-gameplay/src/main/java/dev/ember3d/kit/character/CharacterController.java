@@ -26,6 +26,8 @@ public final class CharacterController {
     public float deceleration = 50f;
     /** Steering while it falls, in m/s². */
     public float airAcceleration = 18f;
+    /** The part of its speed it has left in water 0.6 m deep and deeper; in shallower water it is in between (F3-082). */
+    public float wadeSlowdown = 0.5f;
     /** Degrees per second towards its way; 0 turns at once. */
     public float turnSpeed = 720f;
     /** In m/s². Games feel better with more than the 9.81 of the earth. */

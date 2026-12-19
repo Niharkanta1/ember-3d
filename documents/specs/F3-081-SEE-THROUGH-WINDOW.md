@@ -1,6 +1,6 @@
 # F3-081 — See-through window
 
-- Status: Implemented 2026-12-19, criterion 6 missed (see the notes); approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+- Status: Implemented 2026-12-19, criterion 6 missed, which the developer accepted the same day (see the notes); approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
   proposal as written
 - Phase: 5b
 - Module / package: `ember-core` (`ember.render`, `render.internal`, shader includes)
@@ -158,7 +158,8 @@ without it. A mean frame time at 60 fps is the screen's rate and hides such cost
   `LOW_POLY`).
 
 **Deviations**
-- **Criterion 6 is missed:** 0.69 ms (dithered) and 0.54 ms (cut) against 0.3 ms, in the worst view.
+- **Criterion 6 is missed:** 0.69 ms (dithered) and 0.54 ms (cut) against 0.3 ms, in the worst view; accepted by the
+  developer 2026-12-19.
 - The depth step adds a draw call for each opened part.
 - Criteria 3 (same size for near and far objects) and 4 (shadows stay whole) follow from the code (the circle is in
   screen space; the shadow pass has its own shaders); no picture compares them.

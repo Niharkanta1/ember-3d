@@ -38,10 +38,16 @@ public final class CharacterControllerSystem extends EntitySystem {
     /** An upward speed (m/s) from which it leaves the ground. */
     private static final float LEAVES = 0.01f;
 
+    /** Metres of water from which {@link CharacterController#wadeSlowdown} counts in full. */
+    private static final float WADE_DEPTH = 0.6f;
+    /** Beside deep water it goes on along the shore: degrees from its way that are tried. */
+    private static final int[] ASIDE = {30, 60};
+
     private final EventBus events;
     private final CharacterBackend backend;
     private final CharacterMove out = new CharacterMove();
     private final Vector3 ask = new Vector3();
+    private final Vector3 there = new Vector3();
     private final Vector3 forward = new Vector3();
     private final Abilities abilities;
     private final Family sides;
@@ -110,7 +116,10 @@ public final class CharacterControllerSystem extends EntitySystem {
             if (clip) {
                 follow(c, motion, delta);
             } else {
-                steer(c, stick, delta);
+                steer(c, stick, stick ? wading(entity, c) : 1f, delta);
+            }
+            if (stick) {
+                keepOutOfDeepWater(entity, c, t.position, delta);
             }
             fall(c, stick, delta);
             ask.set(c.velocity);
@@ -194,9 +203,51 @@ public final class CharacterControllerSystem extends EntitySystem {
         c.velocity.z = (cos * motion.step.z - sin * motion.step.x) / delta;
     }
 
+    /** The part of its speed that water at its feet leaves it. */
+    private float wading(int entity, CharacterController c) {
+        float depth = backend.waterDepth(entity);
+        return depth <= 0f ? 1f : MathUtils.lerp(1f, MathUtils.clamp(c.wadeSlowdown, 0f, 1f),
+                Math.min(1f, depth / WADE_DEPTH));
+    }
+
+    /** Turns its way along the shore of deep water, or stops it there. It looks one radius and this step ahead. */
+    private void keepOutOfDeepWater(int entity, CharacterController c, Vector3 feet, float delta) {
+        float x = c.velocity.x;
+        float z = c.velocity.z;
+        float speed = (float) Math.sqrt(x * x + z * z);
+        if (speed == 0f) {
+            return;
+        }
+        float ahead = (backend.radius(entity) + speed * delta) / speed;
+        if (!deep(entity, feet, x * ahead, z * ahead)) {
+            return;
+        }
+        c.velocity.x = 0f;
+        c.velocity.z = 0f;
+        for (int angle : ASIDE) {
+            float sin = MathUtils.sinDeg(angle);
+            float cos = MathUtils.cosDeg(angle);
+            boolean left = !deep(entity, feet, (cos * x + sin * z) * ahead, (cos * z - sin * x) * ahead);
+            boolean right = !deep(entity, feet, (cos * x - sin * z) * ahead, (cos * z + sin * x) * ahead);
+            if (left && right) {
+                return;   // straight at it
+            }
+            if (left || right) {
+                float side = left ? sin : -sin;
+                c.velocity.x = (cos * x + side * z) * cos;
+                c.velocity.z = (cos * z - side * x) * cos;
+                return;
+            }
+        }
+    }
+
+    private boolean deep(int entity, Vector3 feet, float x, float z) {
+        return backend.tooDeep(entity, there.set(feet.x + x, feet.y, feet.z + z));
+    }
+
     /** Changes the velocity towards what it wants. */
-    private static void steer(CharacterController c, boolean stick, float delta) {
-        float speed = Math.max(0f, c.speed);
+    private static void steer(CharacterController c, boolean stick, float wading, float delta) {
+        float speed = Math.max(0f, c.speed) * wading;
         float x = c.wantX * speed;
         float z = c.wantZ * speed;
         float changeX = x - c.velocity.x;

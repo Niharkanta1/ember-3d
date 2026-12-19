@@ -49,6 +49,21 @@ public interface CharacterBackend {
         return false;
     }
 
+    /** How deep the water at the character's feet is, in metres; 0 when dry (F3-082). */
+    default float waterDepth(int entity) {
+        return 0f;
+    }
+
+    /**
+     * Whether the ground under a place near the character lies under water too deep to step in, and deeper than where it
+     * is now: out of deep water it may always walk.
+     *
+     * @param feet where its feet would be, at the height they have now
+     */
+    default boolean tooDeep(int entity, Vector3 feet) {
+        return false;
+    }
+
     /**
      * Where a point in the world is on a body that a {@link #cast} met, for {@link #follow}.
      *

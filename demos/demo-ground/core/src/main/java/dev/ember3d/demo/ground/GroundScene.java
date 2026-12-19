@@ -46,6 +46,7 @@ import dev.ember3d.kit.procgen.WorldStreamer;
 import dev.ember3d.physics.CapsuleBody;
 import dev.ember3d.physics.Physics;
 import dev.ember3d.physics.PhysicsSystem;
+import dev.ember3d.physics.WaterSurfaces;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.SeeThroughWindow;
@@ -56,7 +57,9 @@ import java.util.Locale;
  * a few steps a frame, with crates, barrels and supplies strewn by each theme's scatter rules (F3-079), and grass and
  * trees by its cover rules (F3-080), less of the grass on a phone ({@link CoverQuality}); the debug
  * overlay shows the checks of the area the player is in. Trees in the way open with the see-through window (F3-081):
- * "Window" goes through its looks, "Tree" puts the player behind the next tree. The caption shows where the player is,
+ * "Window" goes through its looks, "Tree" puts the player behind the next tree. Ground
+ * below its theme's level lies under water (F3-082), where props float and the player wades but does not go in deep:
+ * "Water" goes to the nearest shore and drops props in. The caption shows where the player is,
  * what making the ground costs and the mean frame since the last of these; "Measure" runs through 20 areas three times
  * at 8 m/s and reports every step's time.
  */
@@ -98,6 +101,7 @@ final class GroundScene extends Scene {
     private int meanFrames;
     private Physics physics;
     private PhysicsFootprints footprints;
+    private final WaterShow waterShow = new WaterShow();
     private final ScatterDebugView scatterView = new ScatterDebugView();
     private Themes themes;
     private SectorGenerator generator;
@@ -126,6 +130,7 @@ final class GroundScene extends Scene {
         world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
         world().addSystem(new CharacterControllerSystem(world(), context.events(), characters));
         world().addSystem(new PhysicsSystem(world(), physics));
+        world().addSystem(new WaterSurfaces(world(), context.assets(), "material.water"));
         follow = world().add(world().create(), new FollowCamera());
         follow.distance = 9f;
         follow.pitch = 28f;
@@ -235,6 +240,20 @@ final class GroundScene extends Scene {
         }
     }
 
+    /** Puts the player on the shore of the nearest deep water, drops props into it and looks at them. */
+    private void toWater() {
+        if (run != null) {
+            return;
+        }
+        Transform t = world().get(player, Transform.class);
+        if (waterShow.find(ground, t.position.x, t.position.z)) {
+            t.teleport(waterShow.shore.x, waterShow.shore.y + 0.05f, waterShow.shore.z);
+            follow.yaw = waterShow.yaw();
+            waterShow.drop(world(), context().prefabs());
+            restartMean();
+        }
+    }
+
     private void addLight(EngineContext context) {
         context.renderer().environment().show(null);
         context.renderer().lighting().ambientIntensity = 0.35f;
@@ -256,6 +275,7 @@ final class GroundScene extends Scene {
         addButton(buttons, "New world", this::newWorld);
         addButton(buttons, "Window", this::nextWindow);
         addButton(buttons, "Tree", this::behindTree);
+        addButton(buttons, "Water", this::toWater);
         addButton(buttons, "Measure", this::startRun);
         ui().root().bottom().add(panel).padBottom(ui().dp(6f)).row();
         ui().root().add(buttons).padBottom(ui().dp(12f));
@@ -335,6 +355,9 @@ final class GroundScene extends Scene {
         }
         if (context().input().justPressed("tree")) {
             behindTree();
+        }
+        if (context().input().justPressed("water")) {
+            toWater();
         }
         meanClock += delta;
         if (meanClock > 0f) {

@@ -1,6 +1,6 @@
 # F3-082 — Water areas
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+- Status: Implemented 2026-12-19 (I3-870); approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
   proposal as written
 - Phase: 5b
 - Module / package: `ember-physics` (`ember.physics`); `kit-gameplay` (`kit.character`); `kit-physics`; drawn with
@@ -107,7 +107,7 @@ As in the API review. A body larger than the water area is still handled (its su
 ## Worked example
 ```json
 { "name": "pond", "position": [12, 1.0, -4],
-  "components": { "Water": { "halfExtents": [6, 1.5, 4], "deep": 0.9 } } }
+  "set": { "Water.halfExtents": [6, 1.5, 4], "Water.deep": 0.9 } }
 ```
 
 ## Acceptance criteria
@@ -127,3 +127,51 @@ water refused, jumping out), `kit.character` tests with a fake backend for the s
    the step listener from the body's bounds (S3-11's way), at a higher cost, and noted.
 2. **Characters at the edge of deep water** may slide in on steep shores; the deep check uses the ground under the next
    step, which F3-078's queries give.
+
+## Implementation notes (I3-870, 2026-12-19)
+**Built**
+- `ember.physics`: `Water`, `WaterHit`, `EnteredWater`, `LeftWater`, `Physics.waterAt` and `waterOver`; `Waters` does the
+  work in each step. The editor and the dev tools draw the box. `WaterSurfaces` (a system with a material) draws the
+  surface of every water.
+- **Lift** comes from `Body.ApplyBuoyancyImpulse`, not from the `BodyInterface`'s, which wakes the body each step. The
+  library knows a surface but no sides, so lift and drag count by the part of the body over the water. Where two waters lie
+  in one place, one counts.
+- **Bobbing is damped by the engine.** The library's drag grows with the square of the speed: props bobbed for over 6 s,
+  and fell asleep while still rising, up to 0.12 m off their height. A body's speed up or down is now slowed with
+  `linearDrag`, most when it is half under, and a body in water that still moves (0.03 m/s, 0.1 rad/s) stays awake. A
+  crate dropped from 1.5 m rests after about 2.4 s.
+- `kit.character`: `waterDepth`, `tooDeep`, `wadeSlowdown`. At deep water a character stops, or goes on along the shore if it came at
+  an angle. It looks one radius and one step ahead. Out of deep water it can always walk.
+- `PhysicsGround` adds one `Water` to each generated area with ground below its theme's level.
+- `demo-ground`: water in every world; key F and button "Water" go to the nearest shore and drop eight props in.
+
+**Measured** (RMX3461, release build, 30 bodies, 40 steps in each of 20 rounds, wet and dry in turn; temporary harness,
+removed)
+
+| | Dry, falling | In water | Difference |
+|---|---|---|---|
+| Phone, median step | 0.044 ms | 0.110 ms | 0.067 ms (budget 0.3) |
+| Desktop, median step | 0.013 ms | 0.028 ms | 0.015 ms |
+
+With the pond and its props in view the phone stays at 60 fps (16.70 ms a frame). Eight props rest within 2 mm of their
+height, asleep, and eight more in a current of 1 m/s drifted as far on the phone as on the desktop, to the millimetre.
+
+**Checked**
+- `WaterTest` 9, `WaterSurfacesTest` 1, `CharacterWaterTest` 5, two tests in `ControllerTest`, one in
+  `PhysicsGroundTest`. Full build: 1889 JVM tests, 1884 passed and 5 skipped.
+- Pictures of the pond in `demo-ground` on the desktop and the phone.
+
+**Deviations**
+- `CharacterBackend.tooDeep(entity, feet)` replaces `deepWater(entity)`: the check needs the ground under the next step,
+  which only the backend can see.
+- `Physics.waterOver` is new; the deep check needs it.
+- The drawn surface is an entity of its own that follows the water, not part of the water's entity, which may have a
+  model already.
+- `LeftWater` is also sent when a body leaps out for a moment. Nothing is sent for an entity that is destroyed.
+- Bodies in a current never fall asleep, or a slow current would not carry them.
+- Waters are found by going through the list for each awake body, not by a broad-phase query.
+
+**Open**
+- A character can still fall or slide from a steep bank into deep water (risk 2); it then walks out where the shore
+  allows. There is no swimming.
+- The shader's crest foam makes large white patches on small ponds; `demo-ground` turns it off in its material.

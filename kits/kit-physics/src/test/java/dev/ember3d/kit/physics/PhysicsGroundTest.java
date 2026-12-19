@@ -1,6 +1,7 @@
 package dev.ember3d.kit.physics;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Vector3;
@@ -19,6 +20,8 @@ import dev.ember3d.kit.procgen.Theme;
 import dev.ember3d.kit.procgen.Themes;
 import dev.ember3d.physics.CastHit;
 import dev.ember3d.physics.RigidBody;
+import dev.ember3d.physics.Water;
+import dev.ember3d.physics.WaterHit;
 import dev.ember3d.scene3d.RoomGrid;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -252,6 +255,36 @@ class PhysicsGroundTest {
     }
 
     @Test
+    void anAreaWithGroundBelowItsLevelHasOneWaterOverAllOfIt() {
+        try (Ground g = new Ground()) {
+            SectorLayout layout = build(g, 0, 0);
+            g.step();
+            WaterHit hit = new WaterHit();
+            int wet = 0;
+            for (int r = 0; r < layout.roomCount(); r++) {
+                SectorLayout.Room room = layout.room(r);
+                AreaGround area = ground.areaAt(layout.worldCellX(room) * 32f, layout.worldCellZ(room) * 32f);
+                float level = area.plan().theme().waterLevel();
+                for (int z = 1; z < area.samplesZ() - 1; z += 3) {
+                    for (int x = 1; x < area.samplesX() - 1; x += 3) {
+                        float wx = area.minX() + x * GroundRule.SAMPLE_SPACING;
+                        float wz = area.minZ() + z * GroundRule.SAMPLE_SPACING;
+                        float h = area.height(x, z);
+                        boolean found = g.physics.waterAt(wx, h, wz, hit);
+                        assertThat(found).as("%s at %d, %d", area.plan().name(), x, z).isEqualTo(area.underWater(x, z));
+                        if (found) {
+                            assertThat(hit.level).isCloseTo(level, within(1e-4f));
+                            assertThat(hit.depth).isCloseTo(level - h, within(1e-4f));
+                            wet++;
+                        }
+                    }
+                }
+            }
+            assertThat(wet).isPositive();
+        }
+    }
+
+    @Test
     void everyQuarterOfACellGetsItsOwnHeightFieldOneAStep() {
         try (Ground g = new Ground()) {
             IntArray bodies = new IntArray();
@@ -269,8 +302,10 @@ class PhysicsGroundTest {
 
             int pieces = room.module().width() * room.module().depth() * 4;
             assertThat(new PhysicsGround(g.physics).pieces(ground.areaAt(layout.worldCellX(room) * 32f,
-                    layout.worldCellZ(room) * 32f))).isEqualTo(pieces);
-            assertThat(bodies.size).as("one body a quarter cell and the ground's entity").isEqualTo(pieces + 1);
+                    layout.worldCellZ(room) * 32f))).as("and one for the water (F3-082)").isEqualTo(pieces + 1);
+            int water = g.world.has(bodies.get(pieces), Water.class) ? 1 : 0;
+            assertThat(bodies.size).as("one body a quarter cell, the water if any and the ground's entity")
+                    .isEqualTo(pieces + water + 1);
             for (int i = 0; i < pieces; i++) {
                 RigidBody body = g.world.get(bodies.get(i), RigidBody.class);
                 assertThat(body.shape).isEqualTo(RigidBody.Shape.HEIGHT_FIELD);

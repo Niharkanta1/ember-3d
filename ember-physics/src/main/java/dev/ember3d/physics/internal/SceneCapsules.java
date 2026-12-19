@@ -169,7 +169,8 @@ public final class SceneCapsules {
             filter = own(new DefaultObjectLayerFilter(layers.pairs, objectLayer));
             filters.put(objectLayer, filter);
         }
-        Capsule capsule = new Capsule(character, filter, new PhysicsScene.Body(new BodyID(number), true, 0f), radius);
+        Capsule capsule = new Capsule(character, filter, new PhysicsScene.Body(new BodyID(number), true, 0f, 0f),
+                radius);
         capsule.maxSlope(maxSlope);
         return capsule;
     }

@@ -11,6 +11,8 @@ import dev.ember3d.physics.CapsuleBody;
 import dev.ember3d.physics.CapsuleMove;
 import dev.ember3d.physics.CastHit;
 import dev.ember3d.physics.Physics;
+import dev.ember3d.physics.Water;
+import dev.ember3d.physics.WaterHit;
 import java.util.Objects;
 
 /**
@@ -23,13 +25,24 @@ public final class PhysicsCharacters implements CharacterBackend {
 
     private static final Log LOG = Log.get("kit.physics");
 
+    /** From this far above the feet down to this far below, in metres, the ground under water is looked for. */
+    private static final float LOOK_UP = 0.5f;
+    private static final float LOOK_DOWN = 20f;
+    /** In deep water it may go this much deeper, or it could not walk out over uneven ground. */
+    private static final float UNEVEN = 0.05f;
+    private static final Vector3 DOWN = new Vector3(0f, -1f, 0f);
+
     private final Physics physics;
     private final CapsuleMove met = new CapsuleMove();
     private final CastHit hit = new CastHit();
     private final Vector3 way = new Vector3();
+    private final Vector3 from = new Vector3();
+    private final WaterHit water = new WaterHit();
+    private final World world;
 
     public PhysicsCharacters(Physics physics) {
         this.physics = Objects.requireNonNull(physics, "physics");
+        world = physics.world();
         if (physics.hasSystem()) {
             LOG.warn("The PhysicsSystem was made before PhysicsCharacters: add the CharacterControllerSystem before "
                     + "it, else characters are shown a step ahead of what they stand on");
@@ -102,6 +115,31 @@ public final class PhysicsCharacters implements CharacterBackend {
         }
         physics.placeAhead(body, local, delta, out);
         return true;
+    }
+
+    @Override
+    public float waterDepth(int entity) {
+        world.transforms().getWorldPosition(entity, from);
+        return physics.waterAt(from.x, from.y, from.z, water) ? water.depth : 0f;
+    }
+
+    @Override
+    public boolean tooDeep(int entity, Vector3 feet) {
+        float top = feet.y + LOOK_UP;
+        if (!physics.waterOver(feet.x, feet.y - LOOK_DOWN, top, feet.z, water)) {
+            return false;
+        }
+        Water there = world.get(water.water, Water.class);
+        if (there == null || water.level - feet.y + LOOK_DOWN <= there.deep) {
+            return false;
+        }
+        float level = water.level;
+        float deep = there.deep;
+        from.set(feet.x, top, feet.z);
+        float ground = physics.raycast(from, DOWN, LOOK_UP + LOOK_DOWN, mask(entity), entity, hit) ? hit.point.y
+                : feet.y - LOOK_DOWN;
+        float now = level - feet.y;
+        return level - ground > (now > deep ? now + UNEVEN : deep);
     }
 
     @Override

@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-19)
+- 1889 JVM tests, 1884 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-870): `ember-physics`
+  (`WaterTest`, `WaterSurfacesTest`), `kits/kit-physics` (`CharacterWaterTest`, `PhysicsGroundTest`),
+  `kits/kit-gameplay` (`ControllerTest`). Manual: pictures of the pond in `demo-ground` on the desktop and the phone, and
+  the cost of 30 bodies in water on the phone (F3-082 notes).
 - 1871 JVM tests, 1866 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-865): `ember-core` 990
   (`SeeThroughWindowTest`, `SeeThroughShaderTest`). Manual: pictures of the see-through window on the desktop and the
   phone, and its GPU time on the phone (F3-081 notes).

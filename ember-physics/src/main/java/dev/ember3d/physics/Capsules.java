@@ -65,6 +65,8 @@ final class Capsules {
         float slope;
         /** The world position it has, as last written or read. */
         final Vector3 position = new Vector3();
+        /** Where its feet were after the last step, to know how fast it comes into water (F3-082). */
+        final Vector3 before = new Vector3(Float.NaN, 0f, 0f);
         /** The kinematic body it stood on after the last move, and that body's entity. */
         int groundIndex = -1;
         int groundEntity = World.NONE;
@@ -199,6 +201,19 @@ final class Capsules {
         held.capsule = scene.addCapsule(held.radius, held.height, c.maxSlope * MathUtils.degreesToRadians, c.mass,
                 c.layer, c.mask, held.position.x, held.position.y, held.position.z);
         return held.capsule == null ? scene.error : null;
+    }
+
+    /** After a step: tells the water where the characters' feet are. */
+    void wade(Waters waters, float delta) {
+        for (int i = 0; i < all.size; i++) {
+            Held held = all.get(i);
+            if (held.capsule != null) {
+                float speed = Float.isNaN(held.before.x) ? 0f : held.before.dst(held.position) / delta;
+                waters.feet(held.entity, held.position, speed);
+                held.before.set(held.position);
+            }
+        }
+        waters.forgetGone();
     }
 
     void remove(Held held, PhysicsScene scene, boolean wake) {

@@ -66,6 +66,38 @@ class ControllerTest {
     }
 
     @Test
+    void waterSlowsItByItsDepth() {
+        c.moveZ = -1f;
+        flat.water = 0.3f;
+        steps(30);
+        assertThat(c.velocity.z).isCloseTo(-3.75f, within(1e-4f));
+        flat.water = 2f;
+        steps(30);
+        assertThat(c.velocity.z).as("half from 0.6 m on").isCloseTo(-2.5f, within(1e-4f));
+        c.wadeSlowdown = 1f;
+        steps(30);
+        assertThat(c.velocity.z).isCloseTo(-5f, within(1e-4f));
+    }
+
+    @Test
+    void itStopsAtDeepWaterAndGoesOnAlongTheShore() {
+        flat.deepFrom = 2f;
+        c.moveX = 1f;
+        steps(120);
+        assertThat(at().x).as("one radius before it").isBetween(1.4f, 1.651f);
+        assertThat(c.velocity.x).isZero();
+        c.moveZ = -1f;
+        steps(60);
+        assertThat(at().x).as("never past its edge").isLessThan(2f);
+        assertThat(at().z).as("along the shore").isLessThan(-1.5f);
+        at().set(1f, 3f, 0f);
+        c.moveZ = 0f;
+        steps(25);
+        assertThat(c.grounded).isFalse();
+        assertThat(at().x).as("through the air it gets in").isGreaterThan(2f);
+    }
+
+    @Test
     void itTurnsTowardsItsWayOrWhereItShallFace() {
         c.moveX = 1f;
         steps(5);

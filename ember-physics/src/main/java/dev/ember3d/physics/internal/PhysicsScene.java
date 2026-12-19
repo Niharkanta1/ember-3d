@@ -23,6 +23,7 @@ import jolt.physics.body.BodyCreationSettings;
 import jolt.physics.body.BodyID;
 import jolt.physics.body.BodyIDVector;
 import jolt.physics.body.BodyInterface;
+import jolt.physics.body.BodyLockInterface;
 import jolt.physics.body.MassProperties;
 import jolt.physics.collision.ContactListener;
 import jolt.physics.collision.DefaultObjectLayerFilter;
@@ -54,16 +55,21 @@ public final class PhysicsScene {
         public final int index;
         /** Kilograms; 0 unless dynamic. */
         public final float mass;
+        /** Cubic metres; 0 unless dynamic. */
+        final float volume;
+        /** How far its furthest point is from its position, at most; it stays so when it turns. */
+        public float reach;
         /** The joints that hold it; null without. */
         List<SceneJoints.Made> joints;
         /** Its number in the table of pairs that pass through each other; -1 without joints. */
         int group = -1;
 
-        Body(BodyID id, boolean moves, float mass) {
+        Body(BodyID id, boolean moves, float mass, float volume) {
             this.id = id;
             this.moves = moves;
             this.index = id.GetIndex();
             this.mass = mass;
+            this.volume = volume;
         }
 
         /** Not static: it has a velocity. */
@@ -82,6 +88,9 @@ public final class PhysicsScene {
     /** Below this speed for {@link #SLEEP_SECONDS} a body falls asleep (F3-060, "Bodies at rest"). */
     private static final float SLEEP_SPEED = 0.1f;
     private static final float SLEEP_SECONDS = 0.5f;
+    /** A body in water stays awake while it is faster than this, in metres and radians per second. */
+    private static final float DRIFTS = 0.03f;
+    private static final float ROCKS = 0.1f;
     /** How deep resting bodies sink into each other, in metres; the library's own value is 2 cm. */
     private static final float SINK = 0.01f;
     private static final String TOO_MANY_LAYERS =
@@ -125,6 +134,10 @@ public final class PhysicsScene {
     private final Vec3 v;
     private final Vec3 w;
     private final Quat q;
+    private final Vec3 surface;
+    private final Vec3 up;
+    private final AABox box;
+    private final BodyLockInterface lock;
 
     public PhysicsScene(int maxBodies, int maxMovingBodies) {
         Natives.load();
@@ -132,6 +145,10 @@ public final class PhysicsScene {
         v = own(JoltNew.Vec3());
         w = own(JoltNew.Vec3());
         q = own(JoltNew.Quat(0f, 0f, 0f, 1f));
+        surface = own(JoltNew.Vec3());
+        up = own(JoltNew.Vec3());
+        up.Set(0f, 1f, 0f);
+        box = own(new AABox());
         ObjectLayerPairFilterTable pairs = own(new ObjectLayerPairFilterTable(Layers.ALL));
         BroadPhaseLayerInterfaceTable broad = own(new BroadPhaseLayerInterfaceTable(Layers.ALL, 2));
         BroadPhaseLayer still = own(new BroadPhaseLayer((short) 0));
@@ -160,6 +177,7 @@ public final class PhysicsScene {
         settings.set_mPenetrationSlop(SINK);
         system.SetPhysicsSettings(settings);
         bodies = system.GetBodyInterfaceNoLock();   // one thread, so nothing to lock
+        lock = system.GetBodyLockInterfaceNoLock();
         active = own(new BodyIDVector());
         hits = new HitListener(maxBodies);
         queries = new SceneQueries(system, bodies, layers, versus, searchBroad);
@@ -201,6 +219,7 @@ public final class PhysicsScene {
             return null;
         }
         float mass = 0f;
+        float space = 0f;
         if (data.kind != ShapeData.Kind.MESH && data.kind != ShapeData.Kind.HEIGHT_FIELD) {
             float volume = shape.GetVolume();
             if (!(volume > 1e-9f)) {
@@ -209,6 +228,7 @@ public final class PhysicsScene {
                 return null;
             }
             if (body.motion == 2) {
+                space = volume;
                 mass = body.mass > 0f ? body.mass : body.density * volume;
             }
         }
@@ -245,7 +265,12 @@ public final class PhysicsScene {
             error = "there is no room for another body (PhysicsConfig.maxBodies)";
             return null;
         }
-        Body result = new Body(new BodyID(number), moves, mass);
+        Body result = new Body(new BodyID(number), moves, mass, space);
+        if (body.motion == 2) {
+            readBounds(result);
+            result.reach = com.badlogic.gdx.math.Vector3.len(Math.max(body.x - x, qx - body.x),
+                    Math.max(body.y - y, qy - body.y), Math.max(body.z - z, qz - body.z));
+        }
         if (data.kind == ShapeData.Kind.HEIGHT_FIELD) {
             boolean turned = Math.abs(body.qw) < 0.99999f;
             lift.add(result.index, data, body.x, body.y, body.z, turned);
@@ -341,6 +366,45 @@ public final class PhysicsScene {
         v.Set(Shapes.EDGE, Shapes.EDGE, Shapes.EDGE);
         box.ExpandBy(v);
         bodies.ActivateBodiesInAABox(box, searchBroad, searchLayer);
+    }
+
+    /** Wakes the sleeping bodies in a box. */
+    public void wakeIn(com.badlogic.gdx.math.Vector3 least, com.badlogic.gdx.math.Vector3 most) {
+        v.Set(least.x, least.y, least.z);
+        w.Set(most.x, most.y, most.z);
+        box.set_mMin(v);
+        box.set_mMax(w);
+        bodies.ActivateBodiesInAABox(box, searchBroad, searchLayer);
+    }
+
+    /**
+     * Pushes an awake dynamic body for a step as water does that lies under {@code level} everywhere (F3-082): lift by
+     * what is under, drag and the current. Asked of the body itself: the library's other way wakes it each time, and
+     * nothing that floats would ever sleep.
+     *
+     * @param settle how much of its speed up or down against the water it loses per second
+     * @return whether a part of it is under
+     */
+    public boolean lift(Body body, float level, float density, float linearDrag, float angularDrag, float settle,
+            com.badlogic.gdx.math.Vector3 flow, float gravityX, float gravityY, float gravityZ, float delta) {
+        jolt.physics.body.Body its = lock.TryGetBody(body.id);
+        Vec3 velocity = its.GetLinearVelocity();
+        float y = velocity.GetY();
+        boolean moves = velocity.LengthSq() > DRIFTS * DRIFTS || !flow.isZero();   // a slow current needs time
+        // before the lift, which this step's gravity takes up: slowed as well, a body would lie too deep
+        v.Set(velocity.GetX(), flow.y + (y - flow.y) / (1f + settle * delta), velocity.GetZ());
+        its.SetLinearVelocity(v);
+        surface.Set(0f, level, 0f);
+        w.Set(flow.x, flow.y, flow.z);
+        v.Set(gravityX, gravityY, gravityZ);
+        if (!its.ApplyBuoyancyImpulse(surface, up, density * body.volume / body.mass, linearDrag, angularDrag, w, v,
+                delta)) {
+            return false;
+        }
+        if (moves || its.GetAngularVelocity().LengthSq() > ROCKS * ROCKS) {
+            its.ResetSleepTimer();   // else it may fall asleep while it still rises, and stay there
+        }
+        return true;
     }
 
     /** Puts a body somewhere without a velocity for the way, and wakes it. */

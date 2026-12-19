@@ -44,6 +44,7 @@ import java.util.Objects;
  *   <li>A <b>trigger</b> ({@link RigidBody#trigger}) is a zone and no body: it reports what is in it.</li>
  *   <li>A {@link Joint} holds a body to another one or to the world, and a {@link PathMover} moves a kinematic one
  *       along its way (F3-063).</li>
+ *   <li>{@link Water} lifts and slows the bodies in it (F3-082).</li>
  *   <li>A {@link CapsuleBody} is moved by the game with {@link #moveCapsule}: the body of a character (F3-064).</li>
  * </ul>
  *
@@ -53,7 +54,7 @@ import java.util.Objects;
  * about 400 bytes of garbage each.
  *
  * <p><b>Events</b> are queued during the step and handled after it: {@code TriggerEntered}, {@code TriggerExited},
- * {@link BodiesHit} and {@link PathMoverArrived}. When the scene ends nothing is sent.
+ * {@link BodiesHit}, {@link EnteredWater}, {@link LeftWater} and {@link PathMoverArrived}. When the scene ends nothing is sent.
  *
  * <p>Components added or removed and entities destroyed are noticed at the next step; the calls for an entity notice an
  * added component at once. Calls that push do nothing for static and kinematic bodies. Metres, kilograms, seconds,
@@ -117,7 +118,9 @@ public final class Physics implements Disposable {
     private final int maxBodies;
     private final int maxMovingBodies;
     private final float fallLimit;
+    private float gravityX;
     private float gravityY;
+    private float gravityZ;
     /** Null once disposed. */
     private PhysicsScene scene;
     private final IntMap<Entry> byEntity = new IntMap<>();
@@ -132,6 +135,7 @@ public final class Physics implements Disposable {
     private final Joints joints;
     private final Movers movers;
     private final Capsules capsules;
+    private final Waters waters;
     /** The platforms were moved for the coming step: a capsule asked how fast they will be. */
     private boolean prepared;
     private final Vector3 path = new Vector3();
@@ -207,8 +211,11 @@ public final class Physics implements Disposable {
         joints = new Joints(world, this);
         movers = new Movers(world, this, events);
         capsules = new Capsules(world, this);
+        waters = new Waters(world, events);
         scene = new PhysicsScene(maxBodies, maxMovingBodies);
+        gravityX = config.gravity.x;
         gravityY = config.gravity.y;
+        gravityZ = config.gravity.z;
         scene.setGravity(config.gravity.x, config.gravity.y, config.gravity.z);
     }
 
@@ -218,7 +225,9 @@ public final class Physics implements Disposable {
     public void setGravity(float x, float y, float z) {
         numbers("setGravity", x, y, z);
         scene().setGravity(x, y, z);
+        gravityX = x;
         gravityY = y;
+        gravityZ = z;
         for (int i = 0; i < entries.size; i++) {
             Entry entry = entries.get(i);
             if (entry.type == RigidBody.Type.DYNAMIC && entry.body != null) {
@@ -405,6 +414,26 @@ public final class Physics implements Disposable {
             out.addAll(entry.zone.inside);
         }
         return out.size;
+    }
+
+    /**
+     * Finds the {@link Water} around a point in the world and writes it into {@code out}; false if the point is dry.
+     * Where waters overlap, the one with the highest surface. Water that was added or moved counts from the next step
+     * on.
+     */
+    public boolean waterAt(float x, float y, float z, WaterHit out) {
+        return waterOver(x, y, y, z, out);
+    }
+
+    /**
+     * Finds the water over a place on the ground: the one with the highest surface above {@code bottom} that reaches
+     * below {@code top}; {@code out.depth} is measured from {@code bottom}. For ground that lies below the water's box.
+     */
+    public boolean waterOver(float x, float bottom, float top, float z, WaterHit out) {
+        Objects.requireNonNull(out, "out");
+        numbers("waterOver", x, bottom, z);
+        scene();
+        return waters.find(x, bottom, top, z, out);
     }
 
     /** Checks a cast and sets {@link #path}; false if it cannot hit anything. */
@@ -631,6 +660,11 @@ public final class Physics implements Disposable {
         return scene.qy > feet;
     }
 
+    /** The world it moves. */
+    public World world() {
+        return world;
+    }
+
     /** Whether a {@link PhysicsSystem} was made for it: systems that move things must be added before that one. */
     public boolean hasSystem() {
         return hasSystem;
@@ -848,11 +882,15 @@ public final class Physics implements Disposable {
                 move(entry, delta);
             }
         }
+        waters.sync(scene);   // before the question below: bodies wake when their water changes
         boolean moves = scene.awakeCount() > 0;
         if (moves) {   // else everything sleeps, and a step would change nothing
             moveBodies(delta);
         }
         zones.update(scene, entityByIndex, moves);
+        if (!waters.idle()) {
+            capsules.wade(waters, delta);
+        }
     }
 
     /**
@@ -873,6 +911,14 @@ public final class Physics implements Disposable {
     }
 
     private void moveBodies(float delta) {
+        if (!waters.idle()) {
+            for (int i = 0; i < entries.size; i++) {
+                Entry entry = entries.get(i);
+                if (entry.type == RigidBody.Type.DYNAMIC && entry.body != null && scene.awake(entry.body)) {
+                    waters.push(entry.entity, entry.body, entry.position, gravityX, gravityY, gravityZ, delta, scene);
+                }
+            }
+        }
         scene.step(delta, Math.max(1, Math.round(delta / PART)));
         int awake = scene.listAwake();
         for (int i = 0; i < awake; i++) {
@@ -1219,6 +1265,9 @@ public final class Physics implements Disposable {
             zones.remove(entry.zone, scene);
             zones.leave(entry.zone);
             entry.zone = null;
+        }
+        if (!world.isAlive(entry.entity) || world.get(entry.entity, RigidBody.class) == null) {
+            waters.forget(entry.entity);   // else it is only made anew, and is in the water still
         }
         if (entry.body != null) {
             zones.lookAgain();
