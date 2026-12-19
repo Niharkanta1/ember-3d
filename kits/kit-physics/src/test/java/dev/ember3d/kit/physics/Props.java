@@ -21,7 +21,10 @@ import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
 
-/** A world with physics, prefabs from JSON, health and the break system (F3-087), stepped as a game steps it. */
+/**
+ * A world with physics, prefabs from JSON, health, the break system (F3-087) and explosions (F3-088), stepped as a game
+ * steps it.
+ */
 final class Props implements AutoCloseable {
 
     static final float STEP = 1f / 60f;
@@ -34,6 +37,9 @@ final class Props implements AutoCloseable {
     final HealthSystem health = new HealthSystem(world, events);
     final PieceSettings settings = new PieceSettings();
     final PropBreakSystem breaks;
+    final Explosions explosions;
+    /** What the explosions showed: "burst id", "sound id", "shake strength". */
+    final List<String> shown = new ArrayList<>();
     final List<Object> sent = new ArrayList<>();
     private final TimeState time = new TimeState(STEP);
     /** The time with a frame of one step ({@code TimeState} advances frames only inside the engine). */
@@ -50,6 +56,23 @@ final class Props implements AutoCloseable {
         world.addSystem(health);
         world.addSystem(new CharacterControllerSystem(world, events, new PhysicsCharacters(physics)));
         world.addSystem(new PhysicsSystem(world, physics));
+        explosions = new Explosions(world, physics, events, health, new Effects() {
+            @Override
+            public void burst(String effect, float x, float y, float z) {
+                shown.add("burst " + effect);
+            }
+
+            @Override
+            public void sound(String sound, float x, float y, float z) {
+                shown.add("sound " + sound);
+            }
+
+            @Override
+            public void shake(float strength, float x, float y, float z, float radius) {
+                shown.add("shake " + strength);
+            }
+        }, 4);
+        world.addSystem(explosions);
         breaks = new PropBreakSystem(world, physics, prefabs, events, health, settings);
         world.addSystem(breaks);
         events.monitor(sent::add);
@@ -93,6 +116,21 @@ final class Props implements AutoCloseable {
                 + " -0.2, 0.1, 0, 0, 0.3, 0.2]" + breakable + " } } }");
     }
 
+    /** A plain dynamic box prefab of 0.8 m and {@code mass} kg, with {@code extra} components. */
+    void box(String id, float mass, String extra) {
+        assets.put(id, "{ \"version\": 1, \"components\": { \"Transform\": {}, \"RigidBody\": { \"type\": \"DYNAMIC\","
+                + " \"shape\": \"BOX\", \"halfExtents\": [0.4, 0.4, 0.4], \"mass\": " + mass + " }" + extra + " } }");
+    }
+
+    /** A static wall of 0.2 by 2 by 2 m. */
+    int wall(float x, float z) {
+        if (!assets.files.containsKey("wall")) {
+            assets.put("wall", "{ \"version\": 1, \"components\": { \"Transform\": {}, \"RigidBody\": { \"type\": "
+                    + "\"STATIC\", \"shape\": \"BOX\", \"halfExtents\": [0.1, 1, 1] } } }");
+        }
+        return prefabs.spawn(world, "wall", x, 1f, z);
+    }
+
     int spawn(String id, float x, float y, float z) {
         return prefabs.spawn(world, id, x, y, z);
     }
@@ -129,6 +167,7 @@ final class Props implements AutoCloseable {
     @Override
     public void close() {
         breaks.dispose();
+        explosions.dispose();
         world.clear();
     }
 }

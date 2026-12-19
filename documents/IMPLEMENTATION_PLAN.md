@@ -409,7 +409,7 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | I3-890 Senses and swarm movement on physics | F3-085 | Implemented 2026-12-19; 24 enemies cost the phone 0.35 to 0.41 ms a step against 1.5; one-way drops in paths come with I3-900 | I3-880 |
 | I3-900 Path finding over heights | F3-086 | Implemented 2026-12-19; a flow field over 96 × 96 m is made in parts, so the longest swarm step fell from 4.3 to about 2 ms on the phone; searches that find no way go over 2 ms | I3-840 |
 | I3-910 Breakable props | F3-087 | Implemented 2026-12-19; the phone run (10 breaks in a frame, the physics step with pieces) is still to be made | I3-880 |
-| I3-920 Explosions | F3-088 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-910 |
+| I3-920 Explosions | F3-088 | Implemented 2026-12-19; the phone run and the ragdolls of criterion 3 (I3-930) are still to come | I3-910 |
 | I3-930 Ragdolls | F3-089 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | — |
 | I3-940 Hand-made places on generated ground | F3-090 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-850 |
 | I3-950 The physics shooter: game module and first areas | F3-091 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-850 to I3-940 |

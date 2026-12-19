@@ -28,6 +28,16 @@ class PhysicsFootprintsTest {
         }
 
         @Override
+        public java.util.List<String> ids() {
+            return files.keySet().stream().sorted().toList();
+        }
+
+        @Override
+        public String type(String id) {
+            return files.containsKey(id) ? "json" : null;
+        }
+
+        @Override
         public <T> T get(String id, Class<T> type) {
             return type.cast(files.get(id));
         }

@@ -9,6 +9,7 @@ import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
+import dev.ember3d.camera.CameraShake;
 import dev.ember3d.camera.FollowCamera;
 import dev.ember3d.camera.FollowCameraSystem;
 import dev.ember3d.core.Log;
@@ -70,7 +71,8 @@ import java.util.Set;
  * the heights between (F3-084); "Hunters" sets up enemies that see, hear and follow the player over edges
  * and round props (F3-085, F3-086). Crates and barrels break into pieces that fade, from shots, or barrels from a fall;
  * "Break" breaks the ten nearest at once and the caption shows what that and the physics cost, and areas visited keep
- * their broken props broken (F3-087).
+ * their broken props broken (F3-087). Barrels explode when they break, throwing what is near and setting each other
+ * off, with a flash and a shake of the camera (F3-088).
  * The caption shows where the player is,
  * what making the ground costs and the mean frame since the last of these; "Measure" runs through 20 areas three times
  * at 8 m/s and reports every step's time.
@@ -159,9 +161,12 @@ final class GroundScene extends Scene {
         world().addSystem(stepTimer.start());
         world().addSystem(new PhysicsSystem(world(), physics));
         world().addSystem(stepTimer.stop());
+        world().addSystem(shotShow.explosions());
         world().addSystem(new FallOutSystem(world(), null, characters, null));
         world().addSystem(new WaterSurfaces(world(), context.assets(), "material.water"));
-        follow = world().add(world().create(), new FollowCamera());
+        int camera = world().create();
+        follow = world().add(camera, new FollowCamera());
+        world().add(camera, new CameraShake());   // explosions shake it by their distance (F3-088)
         follow.distance = 9f;
         follow.pitch = 28f;
         follow.probeMask = PieceSettings.withoutDebris(~(1 << SwarmShow.LAYER));

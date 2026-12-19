@@ -7,6 +7,7 @@
                  "hitSpeed": 9 },
   "Health": { "max": 2, "invulnerableSeconds": 0 },
   "Breakable": { "breakSpeed": 9, "pieces": ["prefab.stave", "prefab.stave", "prefab.stave"],
-                 "pieceOffsets": [0.2, 0.3, 0, -0.1, 0.3, 0.2, -0.1, 0.3, -0.2], "breakEffect": "ember.dust" }
+                 "pieceOffsets": [0.2, 0.3, 0, -0.1, 0.3, 0.2, -0.1, 0.3, -0.2], "breakEffect": "ember.dust" },
+  "Explosive": { "explosion": "explosion.barrel", "fuse": 0.15 }
  }
 }

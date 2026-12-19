@@ -35,6 +35,9 @@
   the reason in the report.
 
 ## Current state (2026-12-19)
+- 2008 JVM tests, 2003 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-920): `kits/kit-physics`
+  (`ExplosionsTest`, `ExplosiveChainTest`). Manual: desktop pictures of barrels exploding; the phone run ("Break" in
+  `demo-ground`, explosions' worst step in the caption) is still to be made (F3-088 notes).
 - 1996 JVM tests, 1991 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-910): `ember-core`
   (`StringListFieldTest`), `kits/kit-physics` (`PropBreakSystemTest`, `PieceFadeTest`), `demos/demo-ground`
   (`BrokenPropsSaveTest`). Manual: desktop pictures of breaking props; the phone run ("Break" in `demo-ground`) is

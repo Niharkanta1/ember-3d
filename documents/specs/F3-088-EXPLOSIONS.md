@@ -1,7 +1,7 @@
 # F3-088 — Explosions
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
-  proposal as written
+- Status: Implemented 2026-12-19 (I3-920); the phone run (criterion 5) and the ragdolls (criterion 3, I3-930) are
+  still to come
 - Phase: 5b
 - Module / package: `kit-physics` (`kit.physics`); `kit-gameplay` (`kit.common`)
 - Depends on: F3-061 (overlaps, rays), F3-084 (pushes, knockback), F3-087 (breakable props), F3-031 (particles),
@@ -112,3 +112,47 @@ As in the API review.
 1. **Chains that never end** (barrels respawning): fuses only start from damage, and an exploded barrel is destroyed,
    so a chain ends; tested with 50 barrels.
 2. **Players thrown into pits** by blasts: allowed (the place is a weapon), costs a fall (F3-084).
+
+## Implementation notes (I3-920, 2026-12-19)
+**What is where**
+- `kit.physics`: `Explosion` (request and named values, `parse` for JSON), `Explosions` (`FIXED`, added after the
+  `PhysicsSystem`; `explode`, `define`, `defineAll(assets)` for every `explosion.*` JSON asset), `Explosive`
+  (component, registered by `PhysicsKit`), `Exploded` (event) and `Effects` (particles, sound and shake; `Effects.of`
+  shakes every `CameraShake` by its distance, nothing at four radii).
+- `demos/demo-ground`: barrels are `Explosive` with `explosion.barrel` (`explosions/barrel.explosion.json`, radius 5,
+  push 450, damage 70) and burst with `effect.blast`; the follow camera has a `CameraShake`; "Break" sets barrels off,
+  and the caption counts explosions and the most a step of them cost.
+
+**Decided on the way**
+- A fuse lives in the system, not on the prop: the prop may be broken and gone (F3-087) before its fuse ends, so the
+  place is kept at lighting and taken again at the blast if the prop is still there, which is then destroyed. The
+  system keeps one entity of its own so that it runs while no `Explosive` is left.
+- Characters: the push over the capsule's mass is a speed; its upward part is written into the controller's vertical
+  speed (so it leaves the ground), and the rest goes out as knockback of that speed for `characterSeconds` (0.4 s),
+  through `Damaged` when it is hurt, directly otherwise. A dynamic body's `Damaged` knockback is the speed the push gave
+  it, which F3-087's pieces take.
+- Cover rays pass dynamic bodies and characters (up to six) and stop at static and kinematic bodies and ground.
+- `Explosion.set` copies a request: the system keeps its own pooled copies, in the order set off.
+
+**Checked**
+- `ExplosionsTest` 8 (falloff 0.8 and half the push to 1 %, a quarter of it behind a wall; quadratic falloff; the
+  upward share turns the push by 45 degrees at 0.5; a character damaged by falloff, thrown up and away; `Exploded`,
+  `Noise` of 20 m and the effects; the cover share for a character; a crate broken with its pieces flying away; 10
+  explosions resolved 4, 4, 2 in order; misuse named; named values read from assets), `ExplosiveChainTest` 4 (a barrel
+  goes off after its fuse with the shooter as owner and is gone; a row of five 3 m apart in order within a second; 50
+  barrels end their chain with never more than four in a step; a barrel that breaks by a strike explodes).
+- Desktop by script: barrels broken by "Break" set off 8 explosions, with flashes, staves and crates thrown, two figures
+  killed; the worst step of explosions 1.41 ms in a cold run. In a test loop, warm: one explosion with 30 bodies in
+  reach 0.04 ms, four in a step 0.15 ms (worst 0.26).
+
+**Deviations**
+- Criterion 3 (an enemy killed by a blast becomes a ragdoll) waits for F3-089 (I3-930); the blast's push reaches the
+  enemy as `Damaged` knockback for it to use.
+- Criterion 5 (the phone's budgets) is not measured: no phone in this session.
+- `Explosions` takes the `HealthSystem` too, as `PropBreakSystem` does, and is an `EntitySystem`; the limit is per fixed
+  step, which is a frame at 60 frames a second.
+- There is no team: an explosion hurts everyone in reach, its owner too.
+- An unknown explosion ID is an error on the first step the prop is seen, naming it, not when the prefab loads.
+- Each explosion makes two small event records (`Exploded`, `Noise`).
+- The demo has no blast sound: it has no sound files.
+- Full build 2026-12-19: 2008 JVM tests, 2003 passed and 5 skipped; `demo-ground`'s Android release build made.

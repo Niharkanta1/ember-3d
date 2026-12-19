@@ -15,6 +15,9 @@ import dev.ember3d.kit.common.HitFlashSystem;
 import dev.ember3d.kit.common.Team;
 import dev.ember3d.kit.physics.AimMode;
 import dev.ember3d.kit.physics.Breakable;
+import dev.ember3d.kit.physics.Effects;
+import dev.ember3d.kit.physics.Exploded;
+import dev.ember3d.kit.physics.Explosions;
 import dev.ember3d.kit.physics.HeightAim;
 import dev.ember3d.kit.physics.PhysicsShots;
 import dev.ember3d.kit.physics.PieceSettings;
@@ -25,7 +28,8 @@ import dev.ember3d.physics.Physics;
 
 /**
  * Shooting over uneven ground (F3-084): the player fires where they face, up or down at the figure nearest to that way,
- * and shots push crates and barrels. Make it before the {@code PhysicsSystem}.
+ * and shots push crates and barrels, which break (F3-087); barrels explode and set each other off (F3-088). Make it
+ * before the {@code PhysicsSystem} and add {@link #explosions()} after it.
  */
 final class ShotShow {
 
@@ -41,6 +45,9 @@ final class ShotShow {
     private final WeaponSystem weapons;
     private final HeightAim aim;
     private final PropBreakSystem breaks;
+    private final Explosions explosions;
+    private int exploded;
+    private float worstBlastMillis;
     private final IntArray made = new IntArray();
     private final IntArray figures = new IntArray();
     private final Vector3 gun = new Vector3();
@@ -64,6 +71,11 @@ final class ShotShow {
         breaks = new PropBreakSystem(world, physics, context.prefabs(), context.events(), health, pieces)
                 .particles(context.particles()).audio(context.audio()).drops(loot);
         world.addSystem(breaks);
+        // barrels explode with the values of explosion.barrel, four at most in a step on every device (F3-088)
+        explosions = new Explosions(world, physics, context.events(), health,
+                Effects.of(context.particles(), context.audio(), world), 4);
+        explosions.defineAll(context.assets());
+        context.events().on(Exploded.class, e -> exploded++);
         world.addSystem(new HitFlashSystem(world, context.events()));
     }
 
@@ -159,11 +171,24 @@ final class ShotShow {
         }
     }
 
-    /** Props broken, the cost of the last frame's breaks and the pieces about, for the caption. */
+    /** The explosions, to add after the {@code PhysicsSystem}: they read the bodies where its step left them. */
+    Explosions explosions() {
+        return explosions;
+    }
+
+    /**
+     * Props broken, the cost of the last frame's breaks and the pieces about, and the explosions with the most a step of
+     * them cost, for the caption.
+     */
     String breakStatus() {
-        return breaks.brokenCount() == 0 ? "" : String.format(java.util.Locale.ROOT,
-                "props broken %d, last %d in %.2f ms, pieces %d", breaks.brokenCount(), breaks.lastBreakCount(),
-                breaks.lastBreakMillis(), breaks.pieceCount());
+        if (breaks.brokenCount() == 0 && exploded == 0) {
+            return "";
+        }
+        worstBlastMillis = Math.max(worstBlastMillis, explosions.lastMillis());
+        return String.format(java.util.Locale.ROOT,
+                "props broken %d, last %d in %.2f ms, pieces %d | explosions %d, worst step %.2f ms",
+                breaks.brokenCount(), breaks.lastBreakCount(), breaks.lastBreakMillis(), breaks.pieceCount(),
+                exploded, worstBlastMillis);
     }
 
     int setUpCount() {

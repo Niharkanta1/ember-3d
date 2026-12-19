@@ -19,6 +19,8 @@
     { "id": "material.ground", "path": "materials/ground.material.json", "type": "material", "group": "global" },
     { "id": "material.water", "path": "materials/water.material.json", "type": "material", "group": "global" },
     { "id": "material.debris", "path": "materials/debris.material.json", "type": "material", "group": "global" },
+    { "id": "explosion.barrel", "path": "explosions/barrel.explosion.json", "type": "json", "group": "global" },
+    { "id": "effect.blast", "path": "effects/blast.effect.json", "type": "effect", "group": "global" },
     { "id": "world.areas", "path": "world/areas.json", "type": "json", "group": "global" },
     { "id": "world.rules", "path": "world/rules.json", "type": "json", "group": "global" },
     { "id": "theme.forest", "path": "themes/forest.theme.json", "type": "json", "group": "global" },
