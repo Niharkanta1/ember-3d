@@ -1,6 +1,6 @@
 # F3-083 — Render scale by quality tier
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+- Status: Implemented 2026-12-19 (I3-875); approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
   proposal as written
 - Phase: 5b
 - Module / package: `ember-core` (`ember.render`, `render.internal`, the shader `ember.ground`)
@@ -134,3 +134,89 @@ recreated once), shader compile test for `ember.ground`; the phone table in `dem
    be its own task if the pictures need it.
 3. If even `LOW` misses 60 fps with grass, the phone's default drops tall grass entirely and the finding is written
    here.
+
+## Implementation notes (I3-875, 2026-12-19)
+**Measured first** (acceptance 1; RMX3461, release build, GPU time from timer queries, the median of 40 frames in each of
+three interleaved rounds; temporary harness, removed). `demo-ground`, seed 42, 12 areas, with the grass of the old
+phone setting; the ground by `ember.toon` and by `ember.ground`; shadow map 1024 over 30 m unless named. Milliseconds,
+rounds 1 / 2 / 3:
+
+| View | Render scale | Toon, shadows | Ground, shadows | Toon, none | Ground, none |
+|---|---|---|---|---|---|
+| Ground only | 1 | 14.4 / 14.4 / 14.4 | 3.9 / 3.9 / 3.9 | 12.7 / 12.7 / 12.7 | 2.4 / 2.4 / 2.4 |
+| Ground only | 0.85 | 10.8 / 10.8 / 10.8 | 3.0 / 3.0 / 3.0 | 11.6 / 11.5 / 11.5 | 1.8 / 1.8 / 1.7 |
+| Ground only | 0.75 | 8.9 / 10.6 / 10.6 | 2.6 / 2.6 / 2.5 | 9.3 / 9.3 / 9.3 | 1.5 / 1.5 / 1.5 |
+| Ground only | 0.7 | 9.5 / 9.5 / 9.5 | 2.4 / 2.4 / 2.4 | 8.3 / 11.7 / 8.3 | 1.4 / 1.4 / 1.4 |
+| Ground only | 0.6 | 7.7 / 7.6 / 7.6 | 2.1 / 2.1 / 2.0 | 9.0 / 9.0 / 9.0 | 1.1 / 1.1 / 1.1 |
+| Ground only | 0.5 | 7.9 / 7.9 / 7.9 | 1.8 / 1.8 / 1.8 | 6.6 / 6.6 / 6.6 | 0.9 / 0.9 / 0.9 |
+| Ground only | 0.75, shadow map 2048 over 40 m | 9.3 / 9.4 / 9.4 | 3.5 / 3.5 / 3.6 | | |
+| Ground only | 0.6, shadow map 1024 over 25 m | 10.4 / 7.6 / 7.6 | 2.1 / 2.1 / 2.0 | | |
+| Pond, everything | 1 | 15.9 / 15.9 / 15.9 | 7.2 / 7.3 / 7.3 | 14.1 / 14.1 / 14.1 | 5.8 / 5.8 / 5.8 |
+| Pond, everything | 0.85 | 11.9 / 11.9 / 11.9 | 5.4 / 5.5 / 5.6 | 10.5 / 10.5 / 10.5 | 4.2 / 4.2 / 4.2 |
+| Pond, everything | 0.75 | 9.7 / 9.7 / 9.7 | 4.6 / 4.6 / 4.7 | 10.3 / 10.3 / 10.3 | 3.5 / 3.5 / 3.5 |
+| Pond, everything | 0.7 | 8.7 / 8.7 / 8.7 | 4.2 / 4.2 / 4.3 | 9.2 / 9.1 / 9.1 | 3.1 / 3.1 / 3.1 |
+| Pond, everything | 0.6 | 8.5 / 8.4 / 8.4 | 3.5 / 3.5 / 3.6 | 10.0 / 10.0 / 10.1 | 2.5 / 2.5 / 2.5 |
+| Pond, everything | 0.5 | 8.7 / 8.8 / 8.9 | 2.8 / 2.8 / 2.9 | 7.5 / 7.4 / 7.4 | 2.0 / 2.0 / 2.0 |
+| Pond, everything | 0.75, shadow map 2048 over 40 m | 10.1 / 10.1 / 10.1 | 5.5 / 5.5 / 5.5 | | |
+| Pond, everything | 0.6, shadow map 1024 over 25 m | 8.5 / 8.5 / 8.5 | 3.5 / 3.5 / 3.6 | | |
+| Trees and props, everything | 1 | 15.2 / 15.2 / 15.2 | 8.8 / 8.8 / 8.8 | 13.6 / 13.6 / 13.6 | 7.7 / 7.7 / 7.7 |
+| Trees and props, everything | 0.85 | 11.3 / 11.3 / 11.3 | 6.7 / 6.6 / 6.6 | 10.0 / 10.1 / 10.1 | 5.6 / 5.6 / 5.6 |
+| Trees and props, everything | 0.75 | 9.3 / 9.3 / 9.3 | 5.5 / 5.5 / 5.5 | 9.9 / 9.9 / 9.9 | 4.7 / 4.7 / 4.7 |
+| Trees and props, everything | 0.7 | 10.0 / 10.0 / 10.0 | 5.0 / 5.0 / 5.0 | 8.8 / 8.8 / 8.8 | 4.2 / 4.2 / 4.2 |
+| Trees and props, everything | 0.6 | 7.9 / 7.9 / 7.9 | 4.0 / 4.0 / 4.0 | 9.6 / 9.6 / 9.6 | 3.3 / 3.3 / 3.3 |
+| Trees and props, everything | 0.5 | 8.5 / 8.4 / 8.4 | 3.2 / 3.2 / 3.2 | 7.2 / 7.2 / 7.2 | 2.6 / 2.6 / 2.6 |
+| Trees and props, everything | 0.75, shadow map 2048 over 40 m | 9.7 / 9.7 / 9.7 | 4.7 / 6.3 / 4.7 | | |
+| Trees and props, everything | 0.6, shadow map 1024 over 25 m | 7.9 / 8.0 / 8.0 | 4.0 / 4.0 / 4.0 | | |
+
+- **The ground shader is the larger win:** 15.9 → 7.3 ms at full resolution with everything, 14.4 → 3.9 ms for the bare
+  ground. Render scale 0.75 takes it to 4.7 and 2.6 ms.
+- Some rows with less work show more time (`ember.toon` at 0.75 without shadows). The phone most likely lowers its GPU
+  clock when there is little to do; the clock was not read. Compare such rows with care: what counts is whether a frame
+  stays under 16.7 ms.
+- Frames were 16.3–17.0 ms in every row but the two full views by `ember.toon` at full scale with shadows (17.3–18.1 ms).
+
+**Presets:** the proposed ones, unchanged. They leave room for what Phase 5b still adds.
+
+**The levels on the phone** (acceptance 2; the final code, the world made again at each level, 300 frames each, three
+interleaved rounds):
+
+| Level | View | Frame, rounds 1 / 2 / 3 | Over 20 ms, of 300 | GPU, rounds 1 / 2 / 3 | Areas |
+|---|---|---|---|---|---|
+| LOW | pond | 16.6 / 16.6 / 16.5 ms | 5 / 5 / 1 | 3.6 / 4.8 / 4.8 ms | 6 |
+| LOW | trees | 16.7 / 16.7 / 16.6 ms | 4 / 3 / 4 | 3.9 / 5.1 / 5.1 ms | 6 |
+| MEDIUM | pond | 16.7 / 16.6 / 16.6 ms | 1 / 2 / 4 | 5.9 / 10.4 / 10.4 ms | 7 |
+| MEDIUM | trees | 16.7 / 16.6 / 16.6 ms | 3 / 3 / 4 | 6.8 / 10.0 / 11.3 ms | 7 |
+| HIGH | pond | 16.6 / 16.6 / 16.5 ms | 6 / 7 / 5 | 12.5 / 12.5 / 12.5 ms | 9 |
+| HIGH | trees | 16.6 / 16.6 / 16.6 ms | 6 / 1 / 1 | 11.6 / 12.7 / 12.6 ms | 10 |
+
+**Built**
+- `GraphicsLevel`, `GraphicsSettings` (`of`, `reset`, `clamp`), `Renderer.graphicsLevel`, `setGraphicsLevel`, `graphics`,
+  `EngineConfig.graphicsLevel`. The renderer keeps one `GraphicsSettings` for each level, so a game's changes stay with
+  their level; setting the same level again applies them.
+- `setRenderScale` after `setGraphicsLevel` wins until the level is set again; the shooter and the platformer demos set
+  their Resolution that way and needed no change.
+- `Lighting.shadowDistance` and `shadowMapSize` are 0 by default, which means the level's.
+- `ember.ground`: the first directional light and one shadow sample; other lights do not light it. `demo-ground` uses it.
+- `demo-ground`: key L and button "Level" go through the levels and make the world again around the player; this replaces
+  `CoverQuality`.
+
+**Checked**
+- `GraphicsSettingsTest` 3, `GraphicsLevelTest` 4 (the shadow map made once for a new size, every old one disposed),
+  `GraphicsLevelDefaultTest` 1, `GroundShaderTest` 2. Full build: 1901 JVM tests, 1896 passed and 5 skipped.
+- Acceptance 5: the phone's pictures of both shaders differ by 0.4 of 255 on average on path and grass, and by nothing on a
+  cliff.
+
+**Deviations**
+- The phone's "everything" view had about 150 props at `MEDIUM`, not S3-11's 300. S3-11 measured 0.2 ms for 300.
+- `EngineConfig.instancedShadows` (F3-080) is gone: the level chooses it.
+- `SeeThroughWindow.Style.SMOOTH` follows the level only, no longer the quality tier.
+- `ember.ground` takes one shadow sample at every level, not only on `LOW`.
+- `areasDrawn` is a target: `demo-ground` turns it into a distance, and got 6, 7 and 9–10 areas for 3, 5 and 9.
+- `ragdolls` has no reader until ragdolls are built (I3-890).
+
+**Open**
+- Games that leave the shadow settings alone now get the level's: 2048 over 40 m on phones instead of 1024 over 30 m
+  (0.4–0.9 ms of GPU time more in the pond view), and 60 m on desktops instead of 30 m, with edges half as fine. The shooter
+  and the platformer demos were not measured again.
+- **Saw-toothed stripes on leaves** where a face is nearly edge-on to the sun, from trees' own shadows (`HIGH`). They were
+  there with the 30 m map and are coarser at 60 m. Not fixed here.

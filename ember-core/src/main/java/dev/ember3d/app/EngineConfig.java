@@ -2,6 +2,7 @@ package dev.ember3d.app;
 
 import com.badlogic.gdx.graphics.Color;
 import dev.ember3d.core.PublicApi;
+import dev.ember3d.render.GraphicsLevel;
 import dev.ember3d.render.QualityTier;
 import dev.ember3d.data.ComponentSetup;
 import dev.ember3d.assets.AssetWatcher;
@@ -62,11 +63,11 @@ public final class EngineConfig {
     public boolean viewCulling = true;
 
     /**
-     * Instanced models (such as generated trees, F3-080) also cast shadows: worth it on a desktop, off by default and
-     * on phones. Instanced models culled from the camera's view cast none; ground cover drawn from records never does.
-     * Until the quality tiers (F3-083) choose it, a game sets it per platform. Read once, when the renderer is made.
+     * How much the game draws at the start (F3-083): render scale, shadows, grass and more. Null (the default) lets
+     * the device choose: {@code MEDIUM} on phones and tablets, {@code HIGH} on desktops. A settings menu changes it
+     * with {@code renderer.setGraphicsLevel}.
      */
-    public boolean instancedShadows = false;
+    public GraphicsLevel graphicsLevel = null;
 
     /** The scene started at boot (F-010); null starts no scene. */
     public Supplier<Scene> firstScene;
@@ -232,7 +233,8 @@ public final class EngineConfig {
 
     @Override
     public String toString() {
-        return "EngineConfig[qualityTier=" + qualityTier + ", fixedStep=" + fixedStep + ", maxCatchUpSteps="
+        return "EngineConfig[qualityTier=" + qualityTier + ", graphicsLevel="
+                + (graphicsLevel == null ? "by device" : graphicsLevel) + ", fixedStep=" + fixedStep + ", maxCatchUpSteps="
                 + maxCatchUpSteps + ", uiMode=" + uiMode + ", devMode=" + devMode
                 + ", assetManifest=" + quote(assetManifest) + ", inputBindings=" + quote(inputBindings)
                 + ", tiledProject=" + quote(tiledProject) + "]";

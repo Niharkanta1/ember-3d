@@ -43,8 +43,7 @@ public final class DesktopLauncher {
         Log.get("launcher").info("Ember3D Ground " + version + (devMode ? " (dev mode)" : ""));
         try {
             EngineConfig config = GroundDemo.config(devMode);
-            config.qualityTier = QualityTier.SEMIREALISTIC;   // the see-through window can be smooth (F3-081)
-            config.instancedShadows = true;   // the desktop's quality: trees cast shadows (F3-080)
+            config.qualityTier = QualityTier.SEMIREALISTIC;
             if (devMode) {
                 devSetup.accept(config);
             }

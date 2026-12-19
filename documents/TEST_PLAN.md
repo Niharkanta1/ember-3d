@@ -35,6 +35,11 @@
   the reason in the report.
 
 ## Current state (2026-12-19)
+- 1901 JVM tests, 1896 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-875): `ember-core`
+  (`GraphicsSettingsTest`, `GraphicsLevelTest`, `GraphicsLevelDefaultTest`, `GroundShaderTest`). Manual: GPU and frame
+  times by render scale, ground shader and graphics level on the phone, with pictures (F3-083 notes).
+  `LifecycleTest.manyScenesDoNotGrowTheProcess` (`ember-physics`) failed once in a parallel build at 10.08 MB against its
+  limit of 10, and passed in the two runs after it.
 - 1889 JVM tests, 1884 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-870): `ember-physics`
   (`WaterTest`, `WaterSurfacesTest`), `kits/kit-physics` (`CharacterWaterTest`, `PhysicsGroundTest`),
   `kits/kit-gameplay` (`ControllerTest`). Manual: pictures of the pond in `demo-ground` on the desktop and the phone, and

@@ -79,12 +79,33 @@ public interface Renderer {
     /**
      * The share of the window's width and height the world is drawn at, 0.25 to 1 (F3-052); 1 at start. Below 1 the
      * world is drawn smaller and scaled up smoothly, which saves a GPU limited by its pixels; the UI stays sharp. Not
-     * used while {@code ember.pixelate} is on, which sets its own size.
+     * used while {@code ember.pixelate} is on, which sets its own size. The graphics level sets it at the start and
+     * whenever it is applied (F3-083).
      */
     float renderScale();
 
-    /** Sets {@link #renderScale()} from the next frame on. @throws IllegalArgumentException outside 0.25 to 1 */
+    /**
+     * Sets {@link #renderScale()} from the next frame on, in place of the graphics level's, until the next
+     * {@link #setGraphicsLevel}: a game with a resolution setting of its own calls this after it.
+     *
+     * @throws IllegalArgumentException outside 0.25 to 1
+     */
     void setRenderScale(float scale);
+
+    /** The graphics level in force (F3-083); {@code EngineConfig.graphicsLevel} or the device's default at start. */
+    GraphicsLevel graphicsLevel();
+
+    /**
+     * Applies a level's settings from the next frame on: render scale, shadow map and distance, instanced shadows and
+     * whether the see-through window may be smooth. Grass, ragdolls and generated areas follow {@link #graphics()}
+     * when they are next made. Setting the same level again applies what the game changed in its settings; values out
+     * of range are clamped, with a warning in dev runs. A new shadow map size re-creates the map, so do not call it
+     * every frame.
+     */
+    void setGraphicsLevel(GraphicsLevel level);
+
+    /** The live settings of {@link #graphicsLevel()}, for systems that build or spawn by level; see there. */
+    GraphicsSettings graphics();
 
     /** Draw calls of the world pass in the last frame, not counting the UI and overlays; 0 in Phase 0. */
     int renderCallsLastFrame();

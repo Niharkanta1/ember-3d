@@ -67,7 +67,7 @@ class MaterialTest {
         assertThatThrownBy(() -> materials.create("ember.glass")).isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Unknown built-in shader 'ember.glass'; built-in shaders: ember.pbr, ember.toon, "
                         + "ember.unlit, ember.emissive, ember.water, ember.dissolve, ember.scroll, ember.rim, "
-                        + "ember.hologram, ember.grass; built-in post effects: ember.glow, ember.pixelate, "
+                        + "ember.hologram, ember.grass, ember.ground; built-in post effects: ember.glow, ember.pixelate, "
                         + "ember.grade, ember.vignette, ember.fade, ember.edges");
 
         materials.destroy(toon);

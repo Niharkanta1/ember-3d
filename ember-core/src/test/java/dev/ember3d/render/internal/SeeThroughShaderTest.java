@@ -32,7 +32,7 @@ import org.junit.jupiter.api.Test;
 class SeeThroughShaderTest {
 
     final MaterialLibrary library = new MaterialLibrary(QualityTier.SEMIREALISTIC, true);
-    final SeeThroughWindow window = new SeeThroughWindow(QualityTier.SEMIREALISTIC);
+    final SeeThroughWindow window = new SeeThroughWindow(() -> true);
     final FrameUniforms frame = new FrameUniforms();
     final PerspectiveCamera camera = new PerspectiveCamera(60f, 800f, 600f);
     final World world = new World(false);

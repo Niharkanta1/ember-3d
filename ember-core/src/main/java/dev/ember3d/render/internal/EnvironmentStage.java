@@ -199,6 +199,8 @@ public final class EnvironmentStage implements Environments {
     private final Color levelColor = new Color();
     private boolean nonsenseReported;
     private boolean noSkyReported;
+    /** The graphics level's shadow distance (F3-083), where {@code Lighting} names none, in metres. */
+    private float levelShadowDistance = 30f;
 
     /** {@code assets} may give null until the game's assets are there. */
     public EnvironmentStage(Lighting lighting, Color clearColor, Supplier<Assets> assets, BooleanSupplier devMode) {
@@ -209,6 +211,11 @@ public final class EnvironmentStage implements Environments {
         work();
         look.set(mixed);
         fill();
+    }
+
+    /** Sets the shadow distance used while neither {@code Lighting} nor the environment names one. */
+    void setLevelShadowDistance(float metres) {
+        levelShadowDistance = metres;
     }
 
     // ---- Environments ----
@@ -451,7 +458,7 @@ public final class EnvironmentStage implements Environments {
         linear(v, FOG_LOW_COLOR, lighting.fogLowColor);
         v[FOG_LOW_COLOR + 3] = lighting.fogLowColor.a;
         v[SHADOW_STRENGTH] = lighting.shadowStrength;
-        v[SHADOW_DISTANCE] = lighting.shadowDistance;
+        v[SHADOW_DISTANCE] = lighting.shadowDistance != 0f ? lighting.shadowDistance : levelShadowDistance;
         v[SHADOW_SOFTNESS] = lighting.shadowSoftness;
         out.shadowFade = false;
         out.clearPictures();

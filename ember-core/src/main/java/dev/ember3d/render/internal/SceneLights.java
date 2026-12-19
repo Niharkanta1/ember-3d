@@ -42,24 +42,22 @@ import net.mgsx.gltf.scene3d.lights.SpotLightEx;
  */
 public final class SceneLights implements Disposable {
 
-    /** Light slots per shader variant and the shadow map size of a tier. */
+    /** Light slots per shader variant of a tier. */
     public static final class Slots {
         public final int directional;
         public final int point;
         public final int spot;
-        public final int shadowMapSize;
 
-        Slots(int directional, int point, int spot, int shadowMapSize) {
+        Slots(int directional, int point, int spot) {
             this.directional = directional;
             this.point = point;
             this.spot = spot;
-            this.shadowMapSize = shadowMapSize;
         }
     }
 
     /** The slots of a tier (F3-013 table). */
     public static Slots slots(QualityTier tier) {
-        return tier == QualityTier.SEMIREALISTIC ? new Slots(4, 8, 4, 2048) : new Slots(2, 4, 2, 1024);
+        return tier == QualityTier.SEMIREALISTIC ? new Slots(4, 8, 4) : new Slots(2, 4, 2);
     }
 
     /** Direction of the default sun. */
@@ -100,6 +98,8 @@ public final class SceneLights implements Disposable {
     private final PBRFloatAttribute shadowBias = new PBRFloatAttribute(PBRFloatAttribute.ShadowBias, 0f);
     private DirectionalShadowLight shadowLight;
     private int shadowLightSize;
+    /** The graphics level's map size (F3-083), where {@code Lighting} names none. */
+    private int levelShadowMapSize = 1024;
     private boolean shadowsBroken;
     /** Whether the shadow map is drawn this frame. */
     boolean shadowing;
@@ -132,6 +132,11 @@ public final class SceneLights implements Disposable {
 
     public Slots slots() {
         return slots;
+    }
+
+    /** Sets the map size used while {@code Lighting.shadowMapSize} is 0; the map follows in the next update. */
+    void setShadowMapSize(int size) {
+        levelShadowMapSize = size;
     }
 
     /**
@@ -411,7 +416,7 @@ public final class SceneLights implements Disposable {
         if (!lighting.shadows || shadowsBroken || directional.size == 0 || !firstCasts) {
             return;
         }
-        int size = lighting.shadowMapSize != 0 ? lighting.shadowMapSize : slots.shadowMapSize;
+        int size = lighting.shadowMapSize != 0 ? lighting.shadowMapSize : levelShadowMapSize;
         if (shadowLight == null || shadowLightSize != size) {
             if (shadowLight != null) {
                 shadowLight.dispose();

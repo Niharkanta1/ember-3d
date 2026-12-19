@@ -1,7 +1,5 @@
 package dev.ember3d.demo.ground;
 
-import com.badlogic.gdx.Application;
-import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
@@ -48,15 +46,19 @@ import dev.ember3d.physics.Physics;
 import dev.ember3d.physics.PhysicsSystem;
 import dev.ember3d.physics.WaterSurfaces;
 import dev.ember3d.render.DirectionalLight;
+import dev.ember3d.render.GraphicsLevel;
+import dev.ember3d.render.GraphicsSettings;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.SeeThroughWindow;
+import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * A world of generated ground (F3-078): areas of three themes joined by paths, made around the player while walking,
  * a few steps a frame, with crates, barrels and supplies strewn by each theme's scatter rules (F3-079), and grass and
- * trees by its cover rules (F3-080), less of the grass on a phone ({@link CoverQuality}); the debug
- * overlay shows the checks of the area the player is in. Trees in the way open with the see-through window (F3-081):
+ * trees by its cover rules (F3-080), as much as the graphics level draws (F3-083; "Level" goes through them and makes
+ * the world again around the player); the debug overlay shows the checks of the area the player is in. Trees in the way open with the see-through window (F3-081):
  * "Window" goes through its looks, "Tree" puts the player behind the next tree. Ground
  * below its theme's level lies under water (F3-082), where props float and the player wades but does not go in deep:
  * "Water" goes to the nearest shore and drops props in. The caption shows where the player is,
@@ -66,8 +68,10 @@ import java.util.Locale;
 final class GroundScene extends Scene {
 
     private static final Log LOG = Log.get("demo");
-    /** Areas load within 64 m of the player and unload beyond 96 m; streaming takes about a millisecond a frame. */
-    private static final StreamSettings STREAMING = new StreamSettings(GroundRule.CELL_SIZE, 64f, 96f, 2, 1f);
+    /** The grass kinds of the themes, the shortest first: a graphics level plants the first few. */
+    private static final List<String> GRASS_KINDS = List.of("short", "tall", "flowers");
+    /** Where grass starts to shrink into the ground, as a share of where it is gone. */
+    private static final float GRASS_FADE_START = 0.7f;
     /** Ground slots made before the start, so that walking makes no GL meshes. */
     private static final int PREPARED = 16;
     /** The demo's one loot table: a supply box. */
@@ -145,6 +149,8 @@ final class GroundScene extends Scene {
                 AreaModules.parse(context.assets().get("world.areas", JsonValue.class), "world/areas.json"));
         ground = new Ground();
         makeWorld();
+        toCamp();
+        context.renderer().materials().warmUp(world());
         addCaption();
     }
 
@@ -157,7 +163,7 @@ final class GroundScene extends Scene {
         }
     }
 
-    /** The world of {@link #seed}: a new rule, builder and streamer, then the camp. */
+    /** The world of {@link #seed}: a new rule, builder and streamer; nothing is made until the player is placed. */
     private void makeWorld() {
         if (builder != null) {
             streamer.unloadAll();
@@ -170,16 +176,45 @@ final class GroundScene extends Scene {
         PrefabScatterSpawner spawner = new PrefabScatterSpawner(context().prefabs(), footprints, LOOT);
         builder.setScattering(new Scatterer(footprints), spawner);
         CoverPlanner cover = new CoverPlanner(footprints);
-        CoverQuality.of(Gdx.app.getType() == Application.ApplicationType.Android)
-                .apply(cover, context().renderer().materials().get("material.grass"));
+        GraphicsSettings graphics = context().renderer().graphics();
+        cover.setGrassDensity(graphics.grassDensity);
+        cover.setGrassKinds(Set.copyOf(GRASS_KINDS.subList(0, Math.min(graphics.grassKinds, GRASS_KINDS.size()))));
+        context().renderer().materials().get("material.grass")
+                .set("fadeStart", graphics.grassFadeEnd * GRASS_FADE_START)
+                .set("fadeEnd", graphics.grassFadeEnd);
         builder.setCover(cover, spawner);
-        streamer = new WorldStreamer(world(), context().events(), generator, seed, builder, STREAMING);
+        streamer = new WorldStreamer(world(), context().events(), generator, seed, builder,
+                streaming(graphics.areasDrawn));
         SectorLayout layout = generator.generate(seed, 0, 0);
         AreaPlan camp = rule.plan(layout, layout.safeRoom());
         startX = camp.hubXMm() / 1000f;
         startZ = camp.hubZMm() / 1000f;
-        toCamp();
-        context().renderer().materials().warmUp(world());
+    }
+
+    /**
+     * Streaming that keeps about {@code areas} areas around the player, at about a millisecond a frame. Within 64 m
+     * there are 12; the number grows with the square of the distance, measured from the middle of the player's area.
+     */
+    private static StreamSettings streaming(int areas) {
+        float half = GroundRule.CELL_SIZE / 2f;
+        float load = Math.max(half, (64f + half) * (float) Math.sqrt(areas / 12f) - half);
+        return new StreamSettings(GroundRule.CELL_SIZE, load, load * 1.5f, 2, 1f);
+    }
+
+    /** The next graphics level; the world is made again where the player stands, so grass and areas follow too. */
+    private void nextLevel() {
+        if (run != null) {
+            return;
+        }
+        GraphicsLevel[] levels = GraphicsLevel.values();
+        context().renderer().setGraphicsLevel(
+                levels[(context().renderer().graphicsLevel().ordinal() + 1) % levels.length]);
+        Transform t = world().get(player, Transform.class);
+        float x = t.position.x;
+        float z = t.position.z;
+        makeWorld();
+        streamer.prime(x, z);
+        restartMean();
     }
 
     /** Back to the camp in the middle of sector (0, 0), with the player on its feet. */
@@ -276,6 +311,7 @@ final class GroundScene extends Scene {
         addButton(buttons, "Window", this::nextWindow);
         addButton(buttons, "Tree", this::behindTree);
         addButton(buttons, "Water", this::toWater);
+        addButton(buttons, "Level", this::nextLevel);
         addButton(buttons, "Measure", this::startRun);
         ui().root().bottom().add(panel).padBottom(ui().dp(6f)).row();
         ui().root().add(buttons).padBottom(ui().dp(12f));
@@ -306,6 +342,8 @@ final class GroundScene extends Scene {
         if (run == null) {
             seed++;
             makeWorld();
+            toCamp();
+            context().renderer().materials().warmUp(world());
         }
     }
 
@@ -358,6 +396,9 @@ final class GroundScene extends Scene {
         }
         if (context().input().justPressed("water")) {
             toWater();
+        }
+        if (context().input().justPressed("level")) {
+            nextLevel();
         }
         meanClock += delta;
         if (meanClock > 0f) {
@@ -420,8 +461,11 @@ final class GroundScene extends Scene {
                 : String.format(Locale.ROOT, "\nmeasuring: round %d of %d, %.0f m", run.round() + 1,
                         GroundRun.ROUNDS, run.x() - startX);
         return String.format(Locale.ROOT,
-                "seed %d   |   %s   |   window %s, mean frame %.2f ms%nareas %d, waiting %d, ground models %d   |   worst step %.2f ms (%s)%s",
-                seed, where, window, meanFrames == 0 ? 0f : meanClock * 1000f / meanFrames, ground.areaCount(), s.waitingRooms(), builder.slotCount(), worstStep, worstName,
-                running);
+                "seed %d   |   %s   |   window %s, mean frame %.2f ms%n"
+                        + "level %s, areas %d, waiting %d, ground models %d   |   "
+                        + "worst step %.2f ms (%s)%s",
+                seed, where, window, meanFrames == 0 ? 0f : meanClock * 1000f / meanFrames,
+                context().renderer().graphicsLevel(), ground.areaCount(), s.waitingRooms(), builder.slotCount(),
+                worstStep, worstName, running);
     }
 }

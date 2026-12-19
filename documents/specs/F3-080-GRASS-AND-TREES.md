@@ -194,7 +194,7 @@ GLES 3.0 headers), shadow-pass test for instanced batches. Pictures and phone nu
   No picture compares two weathers or distances.
 - The planner's API is `start(ground, rules, worldSeed, out)` and `step(deadline)`, not the sketch's single call.
 - F3-083's tiers do not exist yet: `CoverQuality` (density, kinds, fade) and `EngineConfig.instancedShadows` stand
-  in for them until I3-875.
+  in for them until I3-875, which replaced both (2026-12-19).
 - Instanced shadows cover the instanced models (trees) on screen; grass casts no shadow.
 - `ember.grass` draws only `ModelInstances`; a plain instanced `Model` with it is not supported (its records would be
   missing).

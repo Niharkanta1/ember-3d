@@ -544,11 +544,16 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     }
 
     /**
-     * Whether instanced models (F3-018) also cast shadows (F3-080, {@code EngineConfig.instancedShadows}); off by
+     * Whether instanced models (F3-018) also cast shadows (F3-080), from the graphics level (F3-083); off by
      * default. Instances culled from the camera's view cast none. Record batches ({@code ModelInstances}) never do.
      */
     public void setInstancedShadows(boolean enabled) {
         instancedShadows = enabled;
+    }
+
+    /** The graphics level's shadow map size in pixels (F3-083), used while {@code Lighting.shadowMapSize} is 0. */
+    public void setShadowMapSize(int size) {
+        lights.setShadowMapSize(size);
     }
 
     /** View culling on or off (F3-036, {@code EngineConfig.viewCulling}); on by default. */

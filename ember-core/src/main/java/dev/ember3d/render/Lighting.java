@@ -23,16 +23,19 @@ public final class Lighting {
 
     /** Whether the first shadow-casting directional light renders the shadow map. */
     public boolean shadows = true;
-    /** Metres covered by the shadow map: a square centred half this distance ahead of the camera. Above 0. */
-    public float shadowDistance = 30f;
     /**
-     * Shadow map size in pixels: a power of two from 256 to 4096, or 0 (the default) for the quality tier's size
-     * (1024 on {@code LOW_POLY}, 2048 on {@code SEMIREALISTIC}). Changing it re-creates the map.
+     * Metres covered by the shadow map: a square centred half this distance ahead of the camera; 0 (the default) is
+     * the graphics level's distance ({@link GraphicsSettings#shadowDistance}, F3-083).
+     */
+    public float shadowDistance;
+    /**
+     * Shadow map size in pixels: a power of two from 256 to 4096, or 0 (the default) for the graphics level's size
+     * ({@link GraphicsSettings#shadowMapSize}, F3-083). Changing it re-creates the map.
      */
     public int shadowMapSize;
     /**
-     * Depth bias against shadow acne (stripes on lit faces), in depth-map units (0.0005 is 4.5 cm at the default
-     * distance), 0 or more. Larger values move shadows away from the things that cast them.
+     * Depth bias against shadow acne (stripes on lit faces), in depth-map units (0.0005 is 4.5 cm for a
+     * shadow distance of 30 m), 0 or more. Larger values move shadows away from the things that cast them.
      */
     public float shadowBias = 0.0005f;
 
@@ -76,7 +79,7 @@ public final class Lighting {
         ambientIntensity = 0.45f;
         defaultSun = true;
         shadows = true;
-        shadowDistance = 30f;
+        shadowDistance = 0f;
         shadowMapSize = 0;
         shadowBias = 0.0005f;
         fog = false;
@@ -102,12 +105,12 @@ public final class Lighting {
         if (!(ambientIntensity >= 0f)) {
             return "Lighting.ambientIntensity must be >= 0, got " + ambientIntensity;
         }
-        if (!(shadowDistance > 0f)) {
-            return "Lighting.shadowDistance must be > 0, got " + shadowDistance;
+        if (!(shadowDistance >= 0f)) {
+            return "Lighting.shadowDistance must be > 0, or 0 for the graphics level's, got " + shadowDistance;
         }
         if (shadowMapSize != 0 && (shadowMapSize < 256 || shadowMapSize > 4096
                 || Integer.bitCount(shadowMapSize) != 1)) {
-            return "Lighting.shadowMapSize must be 0 (the tier's size) or a power of two from 256 to 4096, got "
+            return "Lighting.shadowMapSize must be 0 (the graphics level's size) or a power of two from 256 to 4096, got "
                     + shadowMapSize;
         }
         if (!(shadowBias >= 0f)) {
@@ -142,8 +145,8 @@ public final class Lighting {
         if (!(ambientIntensity >= 0f)) {
             ambientIntensity = 0f;
         }
-        if (!(shadowDistance > 0f)) {
-            shadowDistance = 30f;
+        if (!(shadowDistance >= 0f)) {
+            shadowDistance = 0f;
         }
         if (shadowMapSize != 0 && (shadowMapSize < 256 || shadowMapSize > 4096
                 || Integer.bitCount(shadowMapSize) != 1)) {

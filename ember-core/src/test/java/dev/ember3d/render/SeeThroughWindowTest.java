@@ -12,7 +12,7 @@ class SeeThroughWindowTest {
 
     @Test
     void startsOffAndDitheredWithTheSoftMask() {
-        SeeThroughWindow w = new SeeThroughWindow(QualityTier.SEMIREALISTIC);
+        SeeThroughWindow w = new SeeThroughWindow(() -> true);
 
         assertThat(w.isEnabled()).isFalse();
         assertThat(w.hasFocus()).isFalse();
@@ -25,9 +25,9 @@ class SeeThroughWindowTest {
     }
 
     @Test
-    void smoothIsDitheredOnThePhonesTierOnly() {
-        SeeThroughWindow phone = new SeeThroughWindow(QualityTier.LOW_POLY).setStyle(Style.SMOOTH);
-        SeeThroughWindow desktop = new SeeThroughWindow(QualityTier.SEMIREALISTIC).setStyle(Style.SMOOTH);
+    void smoothIsDitheredWhereTheGraphicsLevelDoesNotAllowIt() {
+        SeeThroughWindow phone = new SeeThroughWindow(() -> false).setStyle(Style.SMOOTH);
+        SeeThroughWindow desktop = new SeeThroughWindow(() -> true).setStyle(Style.SMOOTH);
 
         assertThat(phone.style()).isEqualTo(Style.SMOOTH);
         assertThat(phone.effectiveStyle()).isEqualTo(Style.DITHERED);
@@ -37,7 +37,7 @@ class SeeThroughWindowTest {
 
     @Test
     void refusesRadiiThatAreNoWindow() {
-        SeeThroughWindow w = new SeeThroughWindow(QualityTier.LOW_POLY);
+        SeeThroughWindow w = new SeeThroughWindow(() -> false);
         for (float bad : new float[] {0f, -1f, 2.1f, Float.NaN}) {
             assertThatThrownBy(() -> w.setRadius(bad)).isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("screen heights");

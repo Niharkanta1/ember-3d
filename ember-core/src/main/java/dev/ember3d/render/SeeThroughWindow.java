@@ -3,6 +3,7 @@ package dev.ember3d.render;
 import com.badlogic.gdx.math.Vector3;
 import dev.ember3d.core.PublicApi;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 /**
  * The see-through window (F3-081), from {@code renderer.seeThrough()}: an opening around a point of the world, usually
@@ -29,8 +30,8 @@ public final class SeeThroughWindow {
         /** Removed where the mask is more than half open: a hard edge in the mask's shape. */
         CUT,
         /**
-         * The object fades by the mask, drawn blended. Costly on phones: drawn as {@link #DITHERED} on
-         * {@link QualityTier#LOW_POLY}, and on glTF materials without a material asset.
+         * The object fades by the mask, drawn blended. Costly on phones: drawn as {@link #DITHERED} at graphics
+         * levels without {@link GraphicsSettings#smoothSeeThrough}, and on glTF materials without a material asset.
          */
         SMOOTH
     }
@@ -42,7 +43,7 @@ public final class SeeThroughWindow {
     /** The radius at the start, as a share of the screen's height. */
     public static final float DEFAULT_RADIUS = 0.12f;
 
-    private final QualityTier tier;
+    private final BooleanSupplier smoothAllowed;
     private final Vector3 focus = new Vector3();
     private boolean focused;
     private boolean enabled;
@@ -51,8 +52,8 @@ public final class SeeThroughWindow {
     private Style style = Style.DITHERED;
 
     /** For the renderer; games use {@code renderer.seeThrough()}. */
-    public SeeThroughWindow(QualityTier tier) {
-        this.tier = Objects.requireNonNull(tier, "tier");
+    public SeeThroughWindow(BooleanSupplier smoothAllowed) {
+        this.smoothAllowed = Objects.requireNonNull(smoothAllowed, "smoothAllowed");
     }
 
     /** The point to keep in sight, in world metres; set it every frame. Nothing opens before the first call. */
@@ -85,7 +86,7 @@ public final class SeeThroughWindow {
         return this;
     }
 
-    /** How the opening looks; see {@link #effectiveStyle()} for what the quality tier makes of it. */
+    /** How the opening looks; see {@link #effectiveStyle()} for what the graphics level makes of it. */
     public SeeThroughWindow setStyle(Style style) {
         this.style = Objects.requireNonNull(style, "style");
         return this;
@@ -123,8 +124,11 @@ public final class SeeThroughWindow {
         return style;
     }
 
-    /** The style drawn: {@link Style#SMOOTH} is {@link Style#DITHERED} on {@link QualityTier#LOW_POLY}. */
+    /**
+     * The style drawn: {@link Style#SMOOTH} is {@link Style#DITHERED} at graphics levels without
+     * {@link GraphicsSettings#smoothSeeThrough} (F3-083).
+     */
     public Style effectiveStyle() {
-        return style == Style.SMOOTH && tier == QualityTier.LOW_POLY ? Style.DITHERED : style;
+        return style == Style.SMOOTH && !smoothAllowed.getAsBoolean() ? Style.DITHERED : style;
     }
 }

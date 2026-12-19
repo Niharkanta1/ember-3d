@@ -404,7 +404,7 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | I3-860 Ground cover: grass and trees | F3-080 | Implemented 2026-12-19; the phone run is still to be made | I3-840, I3-835 |
 | I3-865 See-through window | F3-081 | Implemented 2026-12-19; on the phone 0.5 to 0.7 ms of GPU time against 0.3, still 60 fps (accepted by the developer 2026-12-19) | I3-835 |
 | I3-870 Water areas | F3-082 | Implemented 2026-12-19; 30 bodies in water cost the phone 0.07 ms a step against 0.3 | I3-840 |
-| I3-875 Render scale by quality tier | F3-083 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | — |
+| I3-875 Render scale by quality tier | F3-083 | Implemented 2026-12-19; the phone holds 60 fps at Low, Medium and High, and the new ground shader halves the GPU time of a full view | — |
 | I3-880 Shooter movement, shots and hits on physics | F3-084 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-820 |
 | I3-890 Senses and swarm movement on physics | F3-085 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-880 |
 | I3-900 Path finding over heights | F3-086 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-840 |

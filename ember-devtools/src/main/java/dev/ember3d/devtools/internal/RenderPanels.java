@@ -364,11 +364,11 @@ final class RenderPanels {
                     l.shadows = !l.shadows;
                 }
                 f1[0] = l.shadowDistance;
-                if (ImGui.dragFloat("Shadow distance", f1, 0.5f, 1f, 500f)) {
+                if (ImGui.dragFloat("Shadow distance (0: graphics level)", f1, 0.5f, 0f, 500f)) {
                     l.shadowDistance = f1[0];
                 }
                 intValue.set(l.shadowMapSize);
-                if (ImGui.inputInt("Shadow map size (0: tier default)", intValue, 256)) {
+                if (ImGui.inputInt("Shadow map size (0: graphics level)", intValue, 256)) {
                     l.shadowMapSize = Math.max(0, intValue.get());
                 }
                 f1[0] = l.shadowBias;
@@ -449,7 +449,7 @@ final class RenderPanels {
             ImGui.endCombo();
         }
         if (window.effectiveStyle() != window.style()) {
-            ImGui.textDisabled("Drawn " + window.effectiveStyle() + " on this quality tier");
+            ImGui.textDisabled("Drawn " + window.effectiveStyle() + " at this graphics level");
         }
         if (ImGui.beginCombo("Mask##seeThrough", window.mask())) {
             mask(window, SeeThroughWindow.SOFT_MASK);

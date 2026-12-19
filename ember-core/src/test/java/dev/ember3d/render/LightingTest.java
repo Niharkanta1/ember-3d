@@ -15,7 +15,8 @@ class LightingTest {
         assertThat(l.shadows).isTrue();
         assertThat(l.defaultSun).isTrue();
         assertThat(l.fog).isFalse();
-        assertThat(l.shadowMapSize).as("0: the tier's size").isZero();
+        assertThat(l.shadowMapSize).as("0: the graphics level's size").isZero();
+        assertThat(l.shadowDistance).as("0: the graphics level's distance").isZero();
         assertThat(l.fogColor.a).as("alpha 0: the clear colour").isZero();
 
         l.ambientColor.set(Color.RED);
@@ -67,13 +68,14 @@ class LightingTest {
         assertThat(l.fogEnd).isEqualTo(21f);
 
         l.shadowMapSize = 1000;
-        assertThat(l.problem()).isEqualTo("Lighting.shadowMapSize must be 0 (the tier's size) or a power of two "
-                + "from 256 to 4096, got 1000");
+        assertThat(l.problem()).isEqualTo("Lighting.shadowMapSize must be 0 (the graphics level's size) or a "
+                + "power of two from 256 to 4096, got 1000");
         l.clamp();
         assertThat(l.shadowMapSize).isZero();
 
         l.shadowDistance = -1f;
-        assertThat(l.problem()).isEqualTo("Lighting.shadowDistance must be > 0, got -1.0");
+        assertThat(l.problem()).isEqualTo("Lighting.shadowDistance must be > 0, or 0 for the graphics level's, "
+                + "got -1.0");
         l.ambientIntensity = Float.NaN;
         assertThat(l.problem()).isEqualTo("Lighting.ambientIntensity must be >= 0, got NaN");
         l.clamp();

@@ -105,9 +105,11 @@ class ShadersDemoTest {
             }
         }
 
-        // ember.grass draws only ModelInstances records (F3-080); demo-ground shows it
+        // ember.grass draws only ModelInstances records (F3-080) and ember.ground is for ground (F3-083): both are
+        // in demo-ground
         Set<String> shownHere = new TreeSet<>(MaterialLibrary.BUILT_IN);
         shownHere.remove("ember.grass");
+        shownHere.remove("ember.ground");
         assertThat(shaders).containsAll(shownHere).contains("shader.water");
         assertThat(PostShowcase.SHADERS).contains(MaterialLibrary.BUILT_IN_POST.toArray(new String[0]))
                 .contains("shader.scanlines");

@@ -107,7 +107,7 @@ public final class Lighting {
 
     public boolean shadows = true;
     /** Metres covered by the shadow map, centred ahead of the camera. */
-    public float shadowDistance = 30f;
+    public float shadowDistance;   // 0: the graphics level's (F3-083); 30f until 2026-12-19
     /** Pixels, a power of two from 256 to 4096, or 0 (the default) for the tier's size. */
     public int shadowMapSize;
     /** Depth bias against shadow acne (stripes on lit faces), in depth-map units. */

@@ -214,10 +214,22 @@ Scene-wide settings are in `context.renderer().lighting()`:
 |---|---|---|
 | `ambientColor`, `ambientIntensity` | white, 0.45 | light everywhere; 0.35 suits a toon scene with a sun |
 | `defaultSun` | on | the sun used when there is no `DirectionalLight` |
-| `shadows`, `shadowDistance` | on, 30 m | the sun's shadow, out to this distance from the camera |
-| `shadowMapSize` | 0 (the tier's size: 1024 low-poly, 2048 semirealistic) | otherwise a power of two from 256 to 4096 |
+| `shadows`, `shadowDistance` | on, 0 (the graphics level's: 25, 40 or 60 m) | the sun's shadow, out to this distance from the camera |
+| `shadowMapSize` | 0 (the graphics level's size: 1024 at Low, 2048 at Medium and High) | otherwise a power of two from 256 to 4096 |
 | `shadowBias` | 0.0005 | raise it if surfaces show shadow stripes ("acne"); too high, and shadows start away from what casts them |
 | `fog`, `fogColor`, `fogStart`, `fogEnd`, `fogExponent` | off | distance fog |
+
+**Graphics levels.** `GraphicsLevel` `LOW`, `MEDIUM` and `HIGH` set render scale, shadows, grass and more together. Phones
+start at `MEDIUM`, desktops at `HIGH`; `EngineConfig.graphicsLevel` names another. A settings menu calls:
+
+```java
+renderer.setGraphicsLevel(GraphicsLevel.LOW);   // from the next frame on
+renderer.setRenderScale(0.5f);                  // optional, after it: the game's own resolution setting
+```
+
+`renderer.graphics()` holds the level's values. Grass, trees and areas follow it when they are next made. Draw
+vertex-coloured ground with the shader `ember.ground`: it looks like `ember.toon` and costs a phone far less, but only the
+sun and ambient light reach it.
 
 `lighting.reset()` puts everything back to the defaults; call it when a scene starts if a scene before it changed
 them.

@@ -24,6 +24,7 @@ import dev.ember3d.event.AppSuspended;
 import dev.ember3d.input.InputBindings;
 import dev.ember3d.input.internal.CameraPointerRays;
 import dev.ember3d.input.internal.DefaultInput;
+import dev.ember3d.render.GraphicsLevel;
 import dev.ember3d.render.internal.GdxRenderer;
 import dev.ember3d.save.SaveStore;
 import dev.ember3d.save.internal.FileSaveStore;
@@ -80,10 +81,19 @@ public class EmberGame implements ApplicationListener {
             GdxRenderer renderer = GdxRenderer.create(c.qualityTier, c.backgroundColor);
             if (renderer != null) {
                 renderer.setViewCulling(c.viewCulling);
-                renderer.setInstancedShadows(c.instancedShadows);
+                renderer.setGraphicsLevel(graphicsLevel(c, Gdx.app == null ? null : Gdx.app.getType()));
             }
             return renderer;
         });
+    }
+
+    /** The level to start at (F3-083): the config's, or the device's default. */
+    static GraphicsLevel graphicsLevel(EngineConfig config, Application.ApplicationType device) {
+        if (config.graphicsLevel != null) {
+            return config.graphicsLevel;
+        }
+        return device == Application.ApplicationType.Android || device == Application.ApplicationType.iOS
+                ? GraphicsLevel.MEDIUM : GraphicsLevel.HIGH;
     }
 
     /** For tests: also supplies the renderer (null for none, as on headless backends). */

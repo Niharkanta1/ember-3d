@@ -12,6 +12,8 @@ import dev.ember3d.assets.Assets;
 import dev.ember3d.core.Log;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Environments;
+import dev.ember3d.render.GraphicsLevel;
+import dev.ember3d.render.GraphicsSettings;
 import dev.ember3d.render.Lighting;
 import dev.ember3d.render.Materials;
 import dev.ember3d.render.Picking;
@@ -19,6 +21,8 @@ import dev.ember3d.render.PostEffects;
 import dev.ember3d.render.QualityTier;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.render.SeeThroughWindow;
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -51,6 +55,11 @@ public final class GdxRenderer implements Renderer, Disposable {
     private final Runnable rebindScene;
     private final SeeThroughWindow window;
     private WorldPass worldPass;
+    /** One per level, made when first used, so that a game's changes stay with their level (F3-083). */
+    private final Map<GraphicsLevel, GraphicsSettings> settings = new EnumMap<>(GraphicsLevel.class);
+    private GraphicsLevel level;
+    private boolean smoothSeeThrough;
+    private int shadowMapSize;
     private boolean viewCulling = true;
     private boolean instancedShadows;
     private ModelAnimator animator;
@@ -73,7 +82,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         this.clearColor = new Color(Objects.requireNonNull(background, "background"));
         this.batch = Objects.requireNonNull(batch, "batch");
         this.materials = new MaterialLibrary(tier, false);
-        this.window = new SeeThroughWindow(tier);
+        this.window = new SeeThroughWindow(() -> smoothSeeThrough);
         this.environment = new EnvironmentStage(lighting, clearColor, materials::assets, materials::devMode);
         this.post = new PostChain(materials);
         post.setEnvironment(environment);
@@ -84,6 +93,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         camera.position.set(0f, 5f, -10f);
         camera.lookAt(0f, 0f, 0f);
         camera.update();
+        setGraphicsLevel(GraphicsLevel.HIGH);   // until the engine sets the config's or the device's
     }
 
     /**
@@ -139,6 +149,39 @@ public final class GdxRenderer implements Renderer, Disposable {
     @Override
     public void setRenderScale(float scale) {
         post.setRenderScale(scale);
+    }
+
+    @Override
+    public GraphicsLevel graphicsLevel() {
+        return level;
+    }
+
+    @Override
+    public GraphicsSettings graphics() {
+        return settings.get(level);
+    }
+
+    @Override
+    public void setGraphicsLevel(GraphicsLevel next) {
+        level = Objects.requireNonNull(next, "level");
+        GraphicsSettings s = settings.computeIfAbsent(next, GraphicsSettings::of);
+        String wrong = s.clamp();
+        if (wrong != null && materials.devMode()) {
+            LOG.warn(wrong);
+        }
+        post.setRenderScale(s.renderScale);
+        environment.setLevelShadowDistance(s.shadowDistance);
+        smoothSeeThrough = s.smoothSeeThrough;
+        shadowMapSize = s.shadowMapSize;
+        instancedShadows = s.instancedShadows;
+        if (worldPass != null) {
+            applyLevel(worldPass);
+        }
+    }
+
+    private void applyLevel(WorldPass pass) {
+        pass.setShadowMapSize(shadowMapSize);
+        pass.setInstancedShadows(instancedShadows);
     }
 
     /**
@@ -228,7 +271,7 @@ public final class GdxRenderer implements Renderer, Disposable {
             worldPass.setModelAnimator(animator);
             worldPass.setView(camera, lighting, clearColor);
             worldPass.setViewCulling(viewCulling);
-            worldPass.setInstancedShadows(instancedShadows);
+            applyLevel(worldPass);
         }
         return worldPass;
     }
@@ -339,14 +382,6 @@ public final class GdxRenderer implements Renderer, Disposable {
     @Override
     public int culledLastFrame() {
         return worldPass == null ? 0 : worldPass.culledModels();
-    }
-
-    /** Instanced models cast shadows or not (F3-080); set from {@code EngineConfig.instancedShadows}. */
-    public void setInstancedShadows(boolean enabled) {
-        instancedShadows = enabled;
-        if (worldPass != null) {
-            worldPass.setInstancedShadows(enabled);
-        }
     }
 
     /** View culling on or off (F3-036); set from {@code EngineConfig.viewCulling} when the engine starts. */

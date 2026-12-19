@@ -1,0 +1,146 @@
+package dev.ember3d.render;
+
+import dev.ember3d.core.PublicApi;
+import java.util.Objects;
+
+/**
+ * What a {@link GraphicsLevel} means (F3-083). {@code renderer.graphics()} returns the live settings of the level in
+ * force; the renderer keeps one object per level, so what a game changes in it stays with that level.
+ *
+ * <p>The renderer reads {@link #renderScale}, {@link #shadowMapSize}, {@link #shadowDistance},
+ * {@link #instancedShadows} and {@link #smoothSeeThrough} only in {@code setGraphicsLevel}: after changing one, set
+ * the same level again. The others are read by the systems that build or spawn by level (grass, ragdolls, streaming),
+ * so a change shows in what is made after it.
+ *
+ * <pre>{@code
+ * renderer.graphics().shadowDistance = 30f;                 // this game's rooms are small
+ * renderer.setGraphicsLevel(renderer.graphicsLevel());      // takes effect from the next frame on
+ * }</pre>
+ */
+@PublicApi
+public final class GraphicsSettings {
+
+    private static final int SMALLEST_SHADOW_MAP = 256;
+    private static final int LARGEST_SHADOW_MAP = 4096;
+
+    /** The share of the window's width and height the world is drawn at, 0.25 to 1. */
+    public float renderScale;
+    /** Shadow map size in pixels, a power of two from 256 to 4096; {@link Lighting#shadowMapSize} goes first. */
+    public int shadowMapSize;
+    /** Metres covered by the shadow map, above 0; {@link Lighting#shadowDistance} goes first. */
+    public float shadowDistance;
+    /** The share of the grass that is planted, 0 to 1. */
+    public float grassDensity;
+    /** Metres from the camera at which grass is gone, above 0. */
+    public float grassFadeEnd;
+    /** How many of a theme's grass kinds are planted, the shortest first; 1 or more. */
+    public int grassKinds;
+    /** Instanced models, such as trees, cast shadows. */
+    public boolean instancedShadows;
+    /** {@link SeeThroughWindow.Style#SMOOTH} is drawn smooth; otherwise it is drawn dithered. */
+    public boolean smoothSeeThrough;
+    /** Ragdolls that move at the same time, 0 or more. */
+    public int ragdolls;
+    /** Generated areas drawn around the player, 1 or more. */
+    public int areasDrawn;
+
+    private final GraphicsLevel level;
+
+    private GraphicsSettings(GraphicsLevel level) {
+        this.level = level;
+    }
+
+    /** New settings with a level's values. */
+    public static GraphicsSettings of(GraphicsLevel level) {
+        GraphicsSettings s = new GraphicsSettings(Objects.requireNonNull(level, "level"));
+        s.reset();
+        return s;
+    }
+
+    /** Restores the level's own values. */
+    public void reset() {
+        switch (level) {
+            case LOW -> {
+                renderScale = 0.6f;
+                shadowMapSize = 1024;
+                shadowDistance = 25f;
+                grassDensity = 0.35f;
+                grassFadeEnd = 14f;
+                grassKinds = 1;
+                ragdolls = 3;
+                areasDrawn = 3;
+            }
+            case MEDIUM -> {
+                renderScale = 0.75f;
+                shadowMapSize = 2048;
+                shadowDistance = 40f;
+                grassDensity = 0.5f;
+                grassFadeEnd = 18f;
+                grassKinds = 2;
+                ragdolls = 3;
+                areasDrawn = 5;
+            }
+            case HIGH -> {
+                renderScale = 1f;
+                shadowMapSize = 2048;
+                shadowDistance = 60f;
+                grassDensity = 1f;
+                grassFadeEnd = 35f;
+                grassKinds = Integer.MAX_VALUE;
+                ragdolls = 6;
+                areasDrawn = 9;
+            }
+        }
+        instancedShadows = level == GraphicsLevel.HIGH;
+        smoothSeeThrough = level == GraphicsLevel.HIGH;
+    }
+
+    /**
+     * Moves every value into its range and returns what was wrong, one sentence for each field, or null when nothing
+     * was. The renderer calls it when the settings are applied.
+     */
+    public String clamp() {
+        StringBuilder wrong = new StringBuilder();
+        renderScale = within(wrong, "renderScale", renderScale, 0.25f, 1f, 1f);
+        shadowMapSize = powerOfTwo(wrong, shadowMapSize);
+        shadowDistance = within(wrong, "shadowDistance", shadowDistance, 1f, 1000f, 30f);
+        grassDensity = within(wrong, "grassDensity", grassDensity, 0f, 1f, 1f);
+        grassFadeEnd = within(wrong, "grassFadeEnd", grassFadeEnd, 1f, 1000f, 20f);
+        grassKinds = atLeast(wrong, "grassKinds", grassKinds, 1);
+        ragdolls = atLeast(wrong, "ragdolls", ragdolls, 0);
+        areasDrawn = atLeast(wrong, "areasDrawn", areasDrawn, 1);
+        return wrong.length() == 0 ? null : wrong.toString();
+    }
+
+    private static float within(StringBuilder wrong, String field, float value, float min, float max, float ifNaN) {
+        if (value >= min && value <= max) {
+            return value;
+        }
+        float used = Float.isNaN(value) ? ifNaN : Math.max(min, Math.min(max, value));
+        report(wrong, field, "from " + min + " to " + max, value, used);
+        return used;
+    }
+
+    private static int atLeast(StringBuilder wrong, String field, int value, int min) {
+        if (value < min) {
+            report(wrong, field, min + " or more", value, min);
+            return min;
+        }
+        return value;
+    }
+
+    private static int powerOfTwo(StringBuilder wrong, int value) {
+        if (value >= SMALLEST_SHADOW_MAP && value <= LARGEST_SHADOW_MAP && Integer.bitCount(value) == 1) {
+            return value;
+        }
+        int used = Integer.highestOneBit(Math.max(SMALLEST_SHADOW_MAP, Math.min(LARGEST_SHADOW_MAP, value)));
+        report(wrong, "shadowMapSize", "a power of two from " + SMALLEST_SHADOW_MAP + " to " + LARGEST_SHADOW_MAP,
+                value, used);
+        return used;
+    }
+
+    private static void report(StringBuilder wrong, String field, String range, Object was, Object used) {
+        wrong.append(wrong.length() == 0 ? "" : " ").append("GraphicsSettings.").append(field).append(" must be ")
+                .append(range).append(", got ").append(was).append("; using ").append(used).append('.');
+    }
+}
