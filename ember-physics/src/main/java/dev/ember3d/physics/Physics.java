@@ -339,6 +339,35 @@ public final class Physics implements Disposable {
         return result(index, out);
     }
 
+    /** The same, past every entity in {@code ignore}: what a shot has gone through already (F3-084). */
+    public boolean raycast(Vector3 from, Vector3 direction, float maxDistance, int mask, IntArray ignore,
+            CastHit out) {
+        if (!prepare("raycast", from, direction, maxDistance, out)) {
+            return false;
+        }
+        int index;
+        do {
+            ignore(ignore);
+            index = scene.queries.ray(from, path, mask);
+        } while (gone(index));
+        return result(index, out);
+    }
+
+    /** The same, past every entity in {@code ignore} (F3-084). */
+    public boolean sphereCast(Vector3 from, float radius, Vector3 direction, float maxDistance, int mask,
+            IntArray ignore, CastHit out) {
+        size("sphereCast", "radius", radius);
+        if (!prepare("sphereCast", from, direction, maxDistance, out)) {
+            return false;
+        }
+        int index;
+        do {
+            ignore(ignore);
+            index = scene.queries.castBall(from, radius, path, mask);
+        } while (gone(index));
+        return result(index, out);
+    }
+
     /** Finds the first body a box touches when its centre moves from {@code from}; {@code rotation} may be null. */
     public boolean boxCast(Vector3 from, Vector3 halfExtents, Quaternion rotation, Vector3 direction,
             float maxDistance, int mask, int ignore, CastHit out) {
@@ -483,6 +512,25 @@ public final class Physics implements Disposable {
             throw new IllegalArgumentException(call + ": " + rotation + " is not a rotation");
         }
         turn.set(rotation).nor();
+    }
+
+    private void ignore(IntArray entities) {
+        boolean any = false;
+        for (int i = 0; i < entities.size; i++) {
+            PhysicsScene.Body body = body(entities.get(i));
+            if (body == null) {
+                continue;
+            }
+            if (any) {
+                scene.queries.ignoreToo(body);
+            } else {
+                scene.queries.ignore(body);
+            }
+            any = true;
+        }
+        if (!any) {
+            scene.queries.ignore(null);
+        }
     }
 
     private PhysicsScene.Body body(int entity) {

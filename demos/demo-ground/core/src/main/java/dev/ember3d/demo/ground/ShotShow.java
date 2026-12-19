@@ -1,0 +1,135 @@
+package dev.ember3d.demo.ground;
+
+import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.IntArray;
+import dev.ember3d.app.EngineContext;
+import dev.ember3d.ecs.Transform;
+import dev.ember3d.ecs.World;
+import dev.ember3d.kit.combat.ProjectileSystem;
+import dev.ember3d.kit.combat.Weapon;
+import dev.ember3d.kit.combat.WeaponSystem;
+import dev.ember3d.kit.common.HealthSystem;
+import dev.ember3d.kit.common.HitFlashSystem;
+import dev.ember3d.kit.common.Team;
+import dev.ember3d.kit.physics.AimMode;
+import dev.ember3d.kit.physics.HeightAim;
+import dev.ember3d.kit.physics.PhysicsShots;
+import dev.ember3d.kit.procgen.Ground;
+import dev.ember3d.physics.Physics;
+
+/**
+ * Shooting over uneven ground (F3-084): the player fires where they face, up or down at the figure nearest to that way,
+ * and shots push crates and barrels. Make it before the {@code PhysicsSystem}.
+ */
+final class ShotShow {
+
+    /** The gun over the player's feet, in metres. */
+    private static final float GUN = 1.2f;
+    private static final int PLAYER_TEAM = 1;
+    /** Where the figures stand, seen from the player: degrees aside and metres away. */
+    private static final float[][] TARGETS = {{-25f, 7f}, {-8f, 11f}, {10f, 8f}, {24f, 12f}, {0f, 15f}};
+    private static final float[][] PROPS = {{-14f, 5f}, {-10f, 5.5f}, {2f, 5f}, {5f, 5.5f}, {18f, 5f}, {21f, 5.5f}};
+
+    private final World world;
+    private final EngineContext context;
+    private final WeaponSystem weapons;
+    private final HeightAim aim;
+    private final IntArray made = new IntArray();
+    private final IntArray figures = new IntArray();
+    private final Vector3 gun = new Vector3();
+    private final Vector3 way = new Vector3();
+    private final Vector3 point = new Vector3();
+
+    ShotShow(World world, EngineContext context, Physics physics) {
+        this.world = world;
+        this.context = context;
+        HealthSystem health = new HealthSystem(world, context.events());
+        ProjectileSystem projectiles = new ProjectileSystem(world, context.time(), context.prefabs(),
+                context.events(), new PhysicsShots(physics), health, null);
+        weapons = new WeaponSystem(world, projectiles);
+        aim = new HeightAim(world, physics);
+        world.addSystem(weapons);
+        world.addSystem(projectiles);
+        world.addSystem(health);
+        world.addSystem(new HitFlashSystem(world, context.events()));
+    }
+
+    /** Gives the player a gun. */
+    void arm(int player) {
+        world.add(player, new Team()).id = PLAYER_TEAM;
+        Weapon w = world.add(player, new Weapon());
+        w.projectile = "prefab.shot";
+        w.speed = 40f;
+        w.range = 40f;
+        w.radius = 0f;
+        w.rate = 8f;
+        w.push = 60f;
+        w.knockback = 0.3f;
+    }
+
+    /** Sets figures, crates and barrels up on the ground before the player; the ones of the last time go. */
+    void setUp(Ground ground, int player) {
+        clear();
+        for (float[] t : TARGETS) {
+            int figure = place(ground, player, "prefab.target", t, 0.05f);
+            if (figure != World.NONE) {
+                figures.add(figure);
+            }
+        }
+        for (int i = 0; i < PROPS.length; i++) {
+            place(ground, player, i % 2 == 0 ? "prefab.crate" : "prefab.barrel", PROPS[i], 0.4f);
+        }
+    }
+
+    /** Takes away what was set up. */
+    void clear() {
+        for (int i = 0; i < made.size; i++) {
+            if (world.isAlive(made.get(i))) {
+                world.destroy(made.get(i));
+            }
+        }
+        made.clear();
+        figures.clear();
+    }
+
+    private int place(Ground ground, int player, String prefab, float[] at, float above) {
+        Transform t = world.get(player, Transform.class);
+        t.getForward(way);
+        float angle = MathUtils.atan2(way.x, way.z) * MathUtils.radiansToDegrees + at[0];
+        float x = t.position.x + MathUtils.sinDeg(angle) * at[1];
+        float z = t.position.z + MathUtils.cosDeg(angle) * at[1];
+        float h = ground.heightAt(x, z);
+        if (Float.isNaN(h)) {
+            return World.NONE;
+        }
+        int entity = context.prefabs().spawn(world, prefab, x, h + above, z);
+        made.add(entity);
+        return entity;
+    }
+
+    /** Aims and fires while the action is held. */
+    void update(int player) {
+        if (!context.input().pressed("fire")) {
+            return;
+        }
+        Transform t = world.get(player, Transform.class);
+        t.getForward(way);
+        gun.set(t.position).add(0f, GUN, 0f);
+        aim.aim(player, gun, null, way.x, way.z, AimMode.UNDER_POINTER_AND_SNAP, point);
+        weapons.fireAt(player, gun, point);
+    }
+
+    /** The figures of the last time that still stand. */
+    int standing() {
+        int count = 0;
+        for (int i = 0; i < figures.size; i++) {
+            count += world.isAlive(figures.get(i)) ? 1 : 0;
+        }
+        return count;
+    }
+
+    int setUpCount() {
+        return figures.size;
+    }
+}

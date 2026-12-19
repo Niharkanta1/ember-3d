@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-19)
+- 1933 JVM tests, 1928 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-880): `kits/kit-physics`
+  (`PhysicsShotsTest`, `PhysicsHitsTest`, `HeightAimTest`, `FallOutSystemTest`), `kits/kit-gameplay`
+  (`ProjectileSystem3dTest`). Manual: step times of 200 shots and of aiming at 24 targets, and shooting by touch in
+  `demo-ground`, on the phone (F3-084 notes).
 - 1901 JVM tests, 1896 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-875): `ember-core`
   (`GraphicsSettingsTest`, `GraphicsLevelTest`, `GraphicsLevelDefaultTest`, `GroundShaderTest`). Manual: GPU and frame
   times by render scale, ground shader and graphics level on the phone, with pictures (F3-083 notes).

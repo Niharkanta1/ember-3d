@@ -81,7 +81,11 @@ public final class SceneQueries {
     private final IgnoreMultipleBodiesFilter ignore;
     private final ShapeFilter parts;
     private final RRayCast ray;
+    /** The ray's own start and way, written in place: a shooter casts hundreds of rays a step. */
+    private final Vec3 rayFrom;
+    private final Vec3 rayWay;
     private final RayCastResult rayHit;
+    private boolean rayHasHit;
     private final ShapeCastSettings castSettings;
     private final CollideShapeSettings overlapSettings;
     private final CollideShapeAllHitCollisionCollector overlapping;
@@ -96,7 +100,9 @@ public final class SceneQueries {
     private final Vec3 one;
     private final Quat turn;
     private final Vector3 offset = new Vector3();
-    private boolean ignoring;
+    /** The body {@link #ignore} has, or the first of several; null for none. */
+    private PhysicsScene.Body ignored;
+    private boolean ignoringMore;
     private final ArrayCollideShapeResult found;
 
     SceneQueries(PhysicsSystem system, BodyInterface bodies, Layers layers,
@@ -118,6 +124,8 @@ public final class SceneQueries {
         one.Set(1f, 1f, 1f);
         turn = own(JoltNew.Quat(0f, 0f, 0f, 1f));
         ray = own(new RRayCast());
+        rayFrom = ray.get_mOrigin();
+        rayWay = ray.get_mDirection();
         rayHit = own(new RayCastResult());
         castSettings = own(new ShapeCastSettings());
         castSettings.set_mBackFaceModeTriangles(EBackFaceMode.CollideWithBackFaces);   // as rays do
@@ -139,13 +147,23 @@ public final class SceneQueries {
 
     /** The next casts leave out this body; null for none. */
     public void ignore(PhysicsScene.Body body) {
-        if (ignoring) {
+        if (body == ignored && !ignoringMore) {
+            return;   // as the shots of one shooter ask, one after the other
+        }
+        if (ignored != null) {
             ignore.Clear();
         }
-        ignoring = body != null;
-        if (ignoring) {
+        ignored = body;
+        ignoringMore = false;
+        if (body != null) {
             ignore.IgnoreBody(body.id);
         }
+    }
+
+    /** The next casts leave out this body as well as the one given to {@link #ignore}. */
+    public void ignoreToo(PhysicsScene.Body body) {
+        ignoringMore = true;
+        ignore.IgnoreBody(body.id);
     }
 
     // ---- casts --------------------------------------------------------------------------------------------------
@@ -153,12 +171,13 @@ public final class SceneQueries {
     /** The first body between {@code start} and {@code start + path}; its index, or -1. */
     public int ray(Vector3 start, Vector3 path, int mask) {
         layers.query(mask);
-        from.Set(start.x, start.y, start.z);
-        way.Set(path.x, path.y, path.z);
-        ray.set_mOrigin(from);
-        ray.set_mDirection(way);
-        rayHit.Reset();
-        if (!query.CastRay(ray, rayHit, allBroad, allLayers, ignore)) {
+        rayFrom.Set(start.x, start.y, start.z);
+        rayWay.Set(path.x, path.y, path.z);
+        if (rayHasHit) {
+            rayHit.Reset();   // a miss leaves it as it was
+        }
+        rayHasHit = query.CastRay(ray, rayHit, allBroad, allLayers, ignore);
+        if (!rayHasHit) {
             return -1;
         }
         fraction = rayHit.get_mFraction();

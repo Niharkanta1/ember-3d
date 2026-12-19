@@ -37,6 +37,13 @@ public final class CharacterController {
     /** Whether it keeps a platform's speed when it leaves it. */
     public boolean keepPlatformSpeed = true;
 
+    /** Whether {@code Damaged} events push it by their knockback, in metres over the ground (F3-084). */
+    public boolean takesKnockback = true;
+    /** The share of that knockback taken, for heavy characters. */
+    public float knockbackScale = 1f;
+    /** How long such a push takes, in seconds. */
+    public float knockbackSeconds = 0.15f;
+
     // ---- control, read every fixed step; an Intent on the entity writes them ----
     /** The wanted direction times the part of {@link #speed}, x and z; longer than 1 is shortened to 1. */
     public float moveX;
@@ -68,6 +75,10 @@ public final class CharacterController {
     public float yaw;
 
     final Vector3 added = new Vector3();
+    /** Knockback that goes on, in m/s, and its seconds left. */
+    float pushX;
+    float pushZ;
+    float pushLeft;
     final Vector3 taken = new Vector3();
     float takenTurn;
     boolean takes;
@@ -113,6 +124,17 @@ public final class CharacterController {
      */
     public void addMotion(float x, float y, float z) {
         added.add(x, y, z);
+    }
+
+    /** Pushes the character by so many metres over {@link #knockbackSeconds}, on top of walking. Pushes add up. */
+    public void knockback(float x, float z) {
+        if (x == 0f && z == 0f) {
+            return;
+        }
+        float seconds = Math.max(knockbackSeconds, 1e-3f);
+        pushX = (pushX * pushLeft + x) / seconds;
+        pushZ = (pushZ * pushLeft + z) / seconds;
+        pushLeft = seconds;
     }
 
     /**

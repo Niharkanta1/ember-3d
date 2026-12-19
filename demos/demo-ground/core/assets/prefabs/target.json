@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.walker" },
+  "CapsuleBody": {},
+  "CharacterController": {},
+  "Team": { "id": 2 },
+  "Hurtbox": {},
+  "Health": { "max": 5, "invulnerableSeconds": 0, "destroyOnDeath": true },
+  "HitFlash": { "color": "#ff4030ff" }
+ }
+}

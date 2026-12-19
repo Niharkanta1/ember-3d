@@ -121,6 +121,8 @@ abstract class CombatTestBase {
     final RecordingDecals decals = new RecordingDecals();
     final DecalStyle scorch = new DecalStyle("texture.scorch");
     final ProjectileSystem projectiles;
+    final WeaponSystem weapons;
+    final ShotQueries shots;
     final List<Object> seen = new ArrayList<>();
     final GameLoop loop = new GameLoop(() -> 16_666_668L, time, phase -> {
         world.runPhase(phase, time);
@@ -130,13 +132,22 @@ abstract class CombatTestBase {
     }, 5);
 
     CombatTestBase() {
+        this(null);
+    }
+
+    /** With {@code shots} instead of the planar collision for projectiles, if it is not null. */
+    CombatTestBase(ShotQueries shots) {
+        this.shots = shots;
         CommonKit.register(registry);
         CombatKit.register(registry);
         assets.files.put("bullet", new JsonReader().parse("{ \"version\": 1, \"components\": { \"Transform\": {} } }"));
         prefabs = new PrefabLibrary(registry, assets, events);
-        projectiles = new ProjectileSystem(world, time, prefabs, events, collision, health, decals)
+        projectiles = (shots == null
+                ? new ProjectileSystem(world, time, prefabs, events, collision, health, decals)
+                : new ProjectileSystem(world, time, prefabs, events, shots, health, decals))
                 .decalStyle("scorch", scorch);
-        world.addSystem(new WeaponSystem(world, projectiles));
+        weapons = new WeaponSystem(world, projectiles);
+        world.addSystem(weapons);
         world.addSystem(projectiles);
         world.addSystem(new CollisionSystem(world, collision));
         world.addSystem(health);

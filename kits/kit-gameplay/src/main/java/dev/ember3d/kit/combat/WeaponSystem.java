@@ -15,7 +15,7 @@ import java.util.Objects;
  * ({@code 1 / rate} of cooldown); it fires {@code burst} shots {@code burstInterval} apart, even if {@code firing}
  * is released. Each shot fires {@code count} projectiles over {@code arc} from the muzzle through the
  * {@link ProjectileSystem}; the aim is read per shot. An entity with an {@code Intent} (kit.common) fires and aims
- * from it. Add it before the {@code ProjectileSystem}.
+ * from it. {@link #fireAt} fires up and down, from a gun to a point. Add it before the {@code ProjectileSystem}.
  */
 @PublicApi
 public final class WeaponSystem extends EntitySystem {
@@ -27,6 +27,34 @@ public final class WeaponSystem extends EntitySystem {
     public WeaponSystem(World world, ProjectileSystem projectiles) {
         super(Phase.FIXED, world.family(Weapon.class, Transform.class));
         this.projectiles = Objects.requireNonNull(projectiles, "projectiles");
+    }
+
+    /**
+     * Fires a shooter's weapon from {@code gun} at {@code point}, on any height, as soon as the next fixed step finds
+     * its cooldown over (F3-084): call it every frame while the trigger is held. Arc, spread and spin turn around the
+     * vertical as ever; {@link Weapon#muzzleDistance} and {@link Weapon#muzzleHeight} are not used. The later shots of
+     * a burst start beside the shooter as the last call said and fly its way.
+     *
+     * @throws IllegalArgumentException if the shooter has no {@link Weapon} or the gun is at the point
+     */
+    public void fireAt(int shooter, Vector3 gun, Vector3 point) {
+        Weapon w = world().isAlive(shooter) ? world().get(shooter, Weapon.class) : null;
+        if (w == null) {
+            throw new IllegalArgumentException("fireAt: entity " + shooter + " has no Weapon");
+        }
+        forward.set(point).sub(gun);
+        float length = forward.len();
+        if (!(length > 0f)) {
+            throw new IllegalArgumentException("fireAt: the gun is at the point aimed at, " + point);
+        }
+        world().transforms().getWorldPosition(shooter, position);
+        w.gunX = gun.x - position.x;
+        w.gunY = gun.y - position.y;
+        w.gunZ = gun.z - position.z;
+        w.wayX = forward.x / length;
+        w.wayY = forward.y / length;
+        w.wayZ = forward.z / length;
+        w.asked = true;
     }
 
     @Override
@@ -50,7 +78,10 @@ public final class WeaponSystem extends EntitySystem {
             }
             return;
         }
-        if (w.firing && w.cooldownLeft <= 1e-6f && w.rate > 0f) {
+        boolean asked = w.asked;
+        w.asked = false;
+        if ((w.firing || asked) && w.cooldownLeft <= 1e-6f && w.rate > 0f) {
+            w.aimed = asked;
             w.cooldownLeft = 1f / w.rate;
             shoot(entity, w);
             w.burstLeft = Math.max(1, w.burst) - 1;
@@ -60,8 +91,8 @@ public final class WeaponSystem extends EntitySystem {
 
     private void shoot(int entity, Weapon w) {
         world().transforms().getWorldPosition(entity, position);
-        float ax = w.aimX;
-        float az = w.aimZ;
+        float ax = w.aimed ? w.wayX : w.aimX;
+        float az = w.aimed ? w.wayZ : w.aimZ;
         if (ax == 0f && az == 0f) {
             world().get(entity, Transform.class).getForward(forward);
             ax = forward.x;
@@ -75,6 +106,15 @@ public final class WeaponSystem extends EntitySystem {
         float mx = position.x + ax / len * w.muzzleDistance;
         float mz = position.z + az / len * w.muzzleDistance;
         float y = position.y + w.muzzleHeight;
+        float up = 0f;
+        float flat = 1f;
+        if (w.aimed) {
+            mx = position.x + w.gunX;
+            y = position.y + w.gunY;
+            mz = position.z + w.gunZ;
+            up = w.wayY;
+            flat = (float) Math.sqrt(w.wayX * w.wayX + w.wayZ * w.wayZ);
+        }
         int count = Math.max(1, w.count);
         for (int i = 0; i < count; i++) {
             float offset;
@@ -89,7 +129,8 @@ public final class WeaponSystem extends EntitySystem {
             if (w.spread > 0f) {
                 angle += MathUtils.random(-w.spread, w.spread);
             }
-            projectiles.fire(w, entity, mx, y, mz, MathUtils.sinDeg(angle), MathUtils.cosDeg(angle));
+            projectiles.fire(w, entity, mx, y, mz, MathUtils.sinDeg(angle) * flat, up,
+                    MathUtils.cosDeg(angle) * flat);
         }
         projectiles.fireSound(w, mx, y, mz);
         w.spinAngle = (w.spinAngle + w.spin) % 360f;

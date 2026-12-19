@@ -13,6 +13,7 @@ import dev.ember3d.ecs.Family;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.EventBus;
+import dev.ember3d.kit.common.Damaged;
 import dev.ember3d.kit.common.Intent;
 import java.util.Objects;
 
@@ -25,7 +26,8 @@ import java.util.Objects;
  * world().addSystem(new PhysicsSystem(world(), physics));   // after it
  * }</pre>
  *
- * <p>An {@code Intent} (kit.common) on the entity steers it, so AI works with it as with {@link CharacterMotor}. Sends
+ * <p>An {@code Intent} (kit.common) on the entity steers it, so AI works with it as with {@link CharacterMotor}, and
+ * {@code Damaged} events push it by their knockback (F3-084). Sends
  * {@link Landed} and {@link Crushed}. It also runs {@link Jump}, {@link WallMoves} and {@link LedgeGrab} (F3-065),
  * which send {@link Jumped} and {@link LedgeGrabbed}.
  */
@@ -60,6 +62,14 @@ public final class CharacterControllerSystem extends EntitySystem {
         abilities = new Abilities(world, events, backend);
         sides = world.family(SideCamera.class);
         follows = world.family(FollowCamera.class);
+        events.on(Damaged.class, this::damaged);
+    }
+
+    private void damaged(Damaged d) {
+        CharacterController c = world().isAlive(d.target()) ? world().get(d.target(), CharacterController.class) : null;
+        if (c != null && c.takesKnockback) {
+            c.knockback(d.knockbackX() * c.knockbackScale, d.knockbackZ() * c.knockbackScale);
+        }
     }
 
     @Override
@@ -126,6 +136,11 @@ public final class CharacterControllerSystem extends EntitySystem {
             if (stick) {
                 alongGround(c, ask);
             }
+        }
+        if (c.pushLeft > 0f) {
+            float part = Math.min(delta, c.pushLeft);
+            c.added.add(c.pushX * part, 0f, c.pushZ * part);
+            c.pushLeft = c.pushLeft - delta > 1e-6f ? c.pushLeft - delta : 0f;
         }
         ask.add(c.added.x / delta, c.added.y / delta, c.added.z / delta);
         stick &= !(c.added.y > LEAVES * delta);

@@ -18,6 +18,8 @@ import dev.ember3d.kit.character.CharacterController;
 import dev.ember3d.kit.character.CharacterControllerSystem;
 import dev.ember3d.kit.character.CharacterControls;
 import dev.ember3d.kit.character.CharacterControlsSystem;
+import dev.ember3d.kit.character.FallOut;
+import dev.ember3d.kit.character.FallOutSystem;
 import dev.ember3d.kit.physics.PhysicsCameraProbe;
 import dev.ember3d.kit.physics.PhysicsCharacters;
 import dev.ember3d.kit.physics.PhysicsFootprints;
@@ -61,7 +63,8 @@ import java.util.Set;
  * the world again around the player); the debug overlay shows the checks of the area the player is in. Trees in the way open with the see-through window (F3-081):
  * "Window" goes through its looks, "Tree" puts the player behind the next tree. Ground
  * below its theme's level lies under water (F3-082), where props float and the player wades but does not go in deep:
- * "Water" goes to the nearest shore and drops props in. The caption shows where the player is,
+ * "Water" goes to the nearest shore and drops props in. "Shots" sets up figures and props to fire at with "Fire", over
+ * the heights between (F3-084). The caption shows where the player is,
  * what making the ground costs and the mean frame since the last of these; "Measure" runs through 20 areas three times
  * at 8 m/s and reports every step's time.
  */
@@ -98,6 +101,9 @@ final class GroundScene extends Scene {
     /** Seconds after a change that do not count in the mean frame: shaders compile and the camera settles. */
     private static final float SETTLE = 1f;
 
+    /** Below all ground: whoever walks off what is made so far comes back (F3-084). */
+    private static final float LOWEST = -40f;
+
     private long seed = 7L;
     private Window window = Window.DITHERED;
     private int nextTree;
@@ -106,6 +112,7 @@ final class GroundScene extends Scene {
     private Physics physics;
     private PhysicsFootprints footprints;
     private final WaterShow waterShow = new WaterShow();
+    private ShotShow shotShow;
     private final ScatterDebugView scatterView = new ScatterDebugView();
     private Themes themes;
     private SectorGenerator generator;
@@ -133,7 +140,9 @@ final class GroundScene extends Scene {
         PhysicsCharacters characters = new PhysicsCharacters(physics);
         world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
         world().addSystem(new CharacterControllerSystem(world(), context.events(), characters));
+        shotShow = new ShotShow(world(), context, physics);
         world().addSystem(new PhysicsSystem(world(), physics));
+        world().addSystem(new FallOutSystem(world(), null, characters, null));
         world().addSystem(new WaterSurfaces(world(), context.assets(), "material.water"));
         follow = world().add(world().create(), new FollowCamera());
         follow.distance = 9f;
@@ -230,6 +239,8 @@ final class GroundScene extends Scene {
         world().add(player, new CapsuleBody());
         world().add(player, new CharacterController()).speed = 6f;
         world().add(player, new CharacterControls());
+        world().add(player, new FallOut()).killHeight = LOWEST;
+        shotShow.arm(player);
         follow.target = world().ref(player);
         worstStep = 0f;   // the steps of the prime above were all in one frame, behind the start
         worstName = "";
@@ -289,6 +300,15 @@ final class GroundScene extends Scene {
         }
     }
 
+    /** Sets up figures and props to shoot at before the player and looks their way (F3-084). */
+    private void toShots() {
+        if (run == null) {
+            shotShow.setUp(ground, player);
+            follow.yaw = world().get(player, CharacterController.class).yaw;
+            restartMean();
+        }
+    }
+
     private void addLight(EngineContext context) {
         context.renderer().environment().show(null);
         context.renderer().lighting().ambientIntensity = 0.35f;
@@ -311,6 +331,7 @@ final class GroundScene extends Scene {
         addButton(buttons, "Window", this::nextWindow);
         addButton(buttons, "Tree", this::behindTree);
         addButton(buttons, "Water", this::toWater);
+        addButton(buttons, "Shots", this::toShots);
         addButton(buttons, "Level", this::nextLevel);
         addButton(buttons, "Measure", this::startRun);
         ui().root().bottom().add(panel).padBottom(ui().dp(6f)).row();
@@ -340,6 +361,7 @@ final class GroundScene extends Scene {
 
     private void newWorld() {
         if (run == null) {
+            shotShow.clear();
             seed++;
             makeWorld();
             toCamp();
@@ -399,6 +421,12 @@ final class GroundScene extends Scene {
         }
         if (context().input().justPressed("level")) {
             nextLevel();
+        }
+        if (context().input().justPressed("shots")) {
+            toShots();
+        }
+        if (run == null) {
+            shotShow.update(player);
         }
         meanClock += delta;
         if (meanClock > 0f) {
@@ -463,9 +491,10 @@ final class GroundScene extends Scene {
         return String.format(Locale.ROOT,
                 "seed %d   |   %s   |   window %s, mean frame %.2f ms%n"
                         + "level %s, areas %d, waiting %d, ground models %d   |   "
-                        + "worst step %.2f ms (%s)%s",
+                        + "worst step %.2f ms (%s)%s%s",
                 seed, where, window, meanFrames == 0 ? 0f : meanClock * 1000f / meanFrames,
                 context().renderer().graphicsLevel(), ground.areaCount(), s.waitingRooms(), builder.slotCount(),
-                worstStep, worstName, running);
+                worstStep, worstName, shotShow.setUpCount() == 0 ? "" : String.format(Locale.ROOT,
+                        "   |   figures %d of %d", shotShow.standing(), shotShow.setUpCount()), running);
     }
 }

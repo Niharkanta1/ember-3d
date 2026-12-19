@@ -1,6 +1,6 @@
 # F3-084 — Shooter movement, shots and hits on physics
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+- Status: Implemented 2026-12-19 (I3-880); approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
   proposal as written
 - Phase: 5b
 - Module / package: `kit-gameplay` (`kit.combat`, `kit.common`, `kit.character`); `kit-physics`
@@ -147,3 +147,59 @@ no safe ground), `ProjectileSystem3dTest` (gravity, 3D impacts) with a fake `Sho
 1. **The default aim mode** is the developer's choice (F3-075 criterion 7); mode 3 is proposed.
 2. **Targets standing back from a ledge** cannot be hit from below (F3-075's finding); level design (F3-090, F3-091)
    keeps targets near edges or gives ramps.
+
+## Implementation notes (I3-880, 2026-12-19)
+
+**Measured on the phone** (RMX3461, release build of `demo-ground`, 240 frames a round, medians; rounds interleaved; the
+measuring code is not kept):
+
+| What | Round 1 / 2 / 3 | Budget |
+|---|---|---|
+| 200 shots in flight, `radius` 0 (rays), the whole `ProjectileSystem` step | 0.71 / 0.62 / 0.57 ms | 0.6 ms |
+| 200 shots, `radius` 0.1 (balls) | 1.15 / 0.93 / 0.95 ms | 0.6 ms |
+| No shots | 0.01 ms | — |
+| `HeightAim.aim` with 24 targets in range | 0.04–0.06 ms | 0.1 ms |
+
+The frame stayed at 16.7 ms in every round. Rays are at their budget, the first round after the start over it; balls are
+over it. The first version of the rays took 0.80 / 0.65 / 0.66 ms; three calls into the physics library per ray were then
+saved.
+
+**Built**
+- `ShotQueries`, `ShotHit`, `CollisionShots` (not public), `ProjectileSystem` over either, `fire` with a 3D direction,
+  `Weapon.gravity` and `push`, `ProjectileImpact.normalY`, `WeaponSystem.fireAt`.
+- `HitQueries`, `TriggerQueries`, `CollisionHits` (not public), `HitSystem` over either.
+- `FallOut`, `FallOutSystem`, `Pit`; `CharacterController` takes knockback from `Damaged` as `CharacterMotor` does.
+- `PhysicsShots`, `PhysicsHits`, `HeightAim`, `AimMode`; `Physics.raycast` and `sphereCast` past a list of entities.
+- `demo-ground`: key G or button "Shots" sets up figures and props, key X or button "Fire" shoots. The player has a
+  `FallOut`, so walking off the world brings them back.
+
+**How it works**
+- The flat `CollisionShots` goes the way in pieces of 0.25 m as before. On physics one cast covers the step.
+- `fireAt` is called every frame while the trigger is held; the next fixed step fires if the cooldown is over.
+- A target's parts (chest, head, hips, knees) are shares of its capsule's height.
+- A shot leaves no decal on what can move, where it would stay behind in the air.
+- Weapons that aim over a lip should have `radius` 0: the aim is a ray, and a ball catches on the edge the ray just passes.
+- Solid bodies cannot overlap, so for `HitSystem` within 6 cm counts as touching.
+- Trigger zones needed no change: `TriggerZoneSystem` has run on physics zones since F3-061. `TriggerQueries` is what
+  `FallOutSystem` asks who is in a pit.
+
+**Deviations**
+- The queries take a list of entities to ignore, not one: a piercing shot passes several in one step.
+- `ShotQueries.moves` is new, for the decals.
+- `FallOut.fallDamage` is an `int`, as health is. It obeys `HealthSystem.damage`, so it costs nothing during
+  invulnerability. `FallOut.returns` says whether a character comes back (the player) or is removed (enemies).
+- "The prototype's rule" for safe ground had no check for edges; `FallOutSystem` looks for ground on four sides, 0.4 m
+  beyond the capsule, and does not count moving platforms.
+- `HeightAim` does not do `TwinStick`'s half pull towards targets on the ground in the two other modes; a game that wants
+  it calls `TwinStick.snapAim` first.
+- Shots with a `radius` make garbage on physics (about 400 bytes a cast, F3-061). Rays make none.
+
+**Checked**
+- `PhysicsShotsTest` 6, `PhysicsHitsTest` 4, `HeightAimTest` 12, `FallOutSystemTest` 5, `ProjectileSystem3dTest` 5. Ember
+  Shooter's 73 tests pass unchanged, and on the desktop it starts to its menu (no game was played there). Full build: 1933 JVM tests, 1928 passed and 5 skipped.
+- By touch on the phone: four of five figures above and below the player shot down, with the hit flash.
+
+**Open**
+- The default aim mode is still the developer's to judge in play (F3-075 criterion 7); `AimMode` proposes mode 3.
+- The pointer's aim has tests but no demo: `demo-ground` has a camera behind the player and aims where they face. The
+  physics shooter (I3-960) will be the first game seen from above that uses it.

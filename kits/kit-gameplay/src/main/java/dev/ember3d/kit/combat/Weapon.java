@@ -20,8 +20,12 @@ public final class Weapon {
     public float knockback = 0.5f;
     /** Metres flown before the projectile ends. */
     public float range = 20f;
-    /** The projectile's radius for hits, metres. */
+    /** The projectile's radius for hits, metres; 0 on physics is a ray: the cheapest, and it catches on no edges. */
     public float radius = 0.1f;
+    /** Pulls the projectile down, m/s²: a lobbed shot; 0 flies straight (F3-084). */
+    public float gravity;
+    /** The push at the place hit, along the flight, for what physics moves, in newton seconds (F3-084). */
+    public float push;
     /** Extra targets the projectile passes through after its first hit. */
     public int pierce;
     /** The impact decal's style name, given to {@link ProjectileSystem#decalStyle}; empty for none. */
@@ -75,6 +79,16 @@ public final class Weapon {
     /** Shots fired so far (for muzzle flashes and sounds). */
     public int shots;
 
+    /** {@link WeaponSystem#fireAt} asked for a shot; used up by the next fixed step. */
+    boolean asked;
+    /** The volley going on was asked for that way: from the gun, relative to the shooter, along the way. */
+    boolean aimed;
+    float gunX;
+    float gunY;
+    float gunZ;
+    float wayX;
+    float wayY;
+    float wayZ;
     int burstLeft;
     float burstTimer;
     float spinAngle;

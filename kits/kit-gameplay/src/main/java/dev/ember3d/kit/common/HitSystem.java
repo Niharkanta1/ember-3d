@@ -14,9 +14,9 @@ import dev.ember3d.ecs.World;
 import java.util.Objects;
 
 /**
- * Hit boxes against hurt boxes on planar colliders (F3-029; Ember2D F-021), in {@code FIXED} after the
- * {@code CollisionSystem}. An active {@link Hitbox} whose {@link Collider} overlaps the collider of a {@link Hurtbox}
- * of another team ({@link Collision#overlaps}: shapes and heights) damages it through {@link HealthSystem#damage},
+ * Hit boxes against hurt boxes (F3-029; Ember2D F-021), in {@code FIXED} after the {@code CollisionSystem} or the
+ * {@code PhysicsSystem}. An active {@link Hitbox} that overlaps a {@link Hurtbox} of another team
+ * ({@link HitQueries#overlaps}; on {@link Collision} shapes and heights) damages it through {@link HealthSystem#damage},
  * once per target per activation, with knockback pointing from the hitbox's centre to the target's. A plain loop over
  * pairs: fine for contact damage and melee; projectiles use {@code kit.combat}.
  */
@@ -33,18 +33,27 @@ public final class HitSystem extends EntitySystem {
     }
 
     private final HealthSystem health;
-    private final Collision collision;
+    private final HitQueries queries;
     private final Family hurtboxes;
     private final IntMap<State> states = new IntMap<>();
     private final Vector3 from = new Vector3();
     private final Vector3 to = new Vector3();
     private int step;
 
+    /** For games on {@code ember.collision}: both boxes are {@link Collider}s. */
     public HitSystem(World world, HealthSystem health, Collision collision) {
         super(Phase.FIXED, world.family(Hitbox.class, Collider.class, Transform.class));
         this.health = Objects.requireNonNull(health, "health");
-        this.collision = Objects.requireNonNull(collision, "collision");
+        this.queries = new CollisionHits(collision);
         this.hurtboxes = world.family(Hurtbox.class, Collider.class, Transform.class, Health.class);
+    }
+
+    /** For others, such as {@code PhysicsHits} (kit-physics): the boxes are whatever it knows (F3-084). */
+    public HitSystem(World world, HealthSystem health, HitQueries queries) {
+        super(Phase.FIXED, world.family(Hitbox.class, Transform.class));
+        this.health = Objects.requireNonNull(health, "health");
+        this.queries = Objects.requireNonNull(queries, "queries");
+        this.hurtboxes = world.family(Hurtbox.class, Transform.class, Health.class);
     }
 
     @Override
@@ -86,7 +95,7 @@ public final class HitSystem extends EntitySystem {
         for (int i = 0; i < hurt.size; i++) {
             int target = hurt.get(i);
             if (target == entity || s.targets.contains(target) || Team.of(world, target) == team
-                    || !collision.overlaps(entity, target)) {
+                    || !queries.overlaps(entity, target)) {
                 continue;
             }
             s.targets.add(target);
