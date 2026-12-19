@@ -30,8 +30,11 @@ public final class Lighting {
      * (1024 on {@code LOW_POLY}, 2048 on {@code SEMIREALISTIC}). Changing it re-creates the map.
      */
     public int shadowMapSize;
-    /** Depth bias against shadow acne (stripes on lit faces), in depth-map units, 0 or more. */
-    public float shadowBias = 0.002f;
+    /**
+     * Depth bias against shadow acne (stripes on lit faces), in depth-map units (0.0005 is 4.5 cm at the default
+     * distance), 0 or more. Larger values move shadows away from the things that cast them.
+     */
+    public float shadowBias = 0.0005f;
 
     /** Whether distant models fade into {@link #fogColor}. */
     public boolean fog;
@@ -75,7 +78,7 @@ public final class Lighting {
         shadows = true;
         shadowDistance = 30f;
         shadowMapSize = 0;
-        shadowBias = 0.002f;
+        shadowBias = 0.0005f;
         fog = false;
         fogColor.set(0f, 0f, 0f, 0f);
         fogStart = 20f;

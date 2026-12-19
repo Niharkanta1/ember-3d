@@ -25,6 +25,10 @@ class ThemesTest {
         assertThat(t.waterLevel()).isEqualTo(-1f);
         assertThat(t.colour(Theme.Part.LOW)).isEqualTo(0x9a8f78ff);
         assertThat(t.colour(Theme.Part.SHORE, new Color())).isEqualTo(new Color(0xa89d80ff));
+        Color light = t.linearColour(Theme.Part.SHORE, new Color());
+        assertThat((float) Math.pow(light.r, 1 / 2.2)).as("the shaders turn it back")
+                .isCloseTo(0xa8 / 255f, org.assertj.core.data.Offset.offset(0.001f));
+        assertThat(light.r).isLessThan(0.45f);
         assertThat(t.props()).isNull();
         Theme forest = Theme.parse("forest", reader.parse(TestGround.FOREST), "forest.theme.json");
         assertThat(forest.trees()).isEqualTo("cover.forest-trees");

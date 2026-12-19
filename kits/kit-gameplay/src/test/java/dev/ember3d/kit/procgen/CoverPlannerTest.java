@@ -21,7 +21,7 @@ class CoverPlannerTest {
 
     static final long SEED = 42L;
     /** The hash of 20 areas' grass records and trees; the same on every device (criterion 1). */
-    static final long GOLDEN = 1820371844062325985L;
+    static final long GOLDEN = -5128945055748694631L;
 
     final GroundRule rule = new GroundRule(SEED, TestGround.themes());
     final CoverRules rules = TestCover.forest();

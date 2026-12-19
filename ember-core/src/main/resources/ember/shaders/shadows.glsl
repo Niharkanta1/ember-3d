@@ -99,10 +99,11 @@ float getShadow()
 	return getCSMShadow(u_shadowTexture, v_shadowMapUv, u_shadowPCFOffset);
 }
 
-#elif defined(EMBER_SHADOW_SOFTNESS)
+#else
 
 // Whether the light reaches the surface at the middle of a texel of the map. The surface goes on flat to there (slope:
-// its depth's change along u and v), so that a wide circle of samples makes no stripes on lit ground.
+// its depth's change along u and v), so that lit ground gets no
+// stripes with a small bias: a large one lets light in under things, and their shadows start away from them.
 float ember_shadowSample(vec2 texel, float size, vec2 slope)
 {
     const vec4 bitShifts = vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0);
@@ -118,6 +119,8 @@ vec2 ember_shadowSlope()
     float det = dx.x * dy.y - dx.y * dy.x;
     return abs(det) < 1e-14 ? vec2(0.0) : vec2(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det;
 }
+
+#ifdef EMBER_SHADOW_SOFTNESS
 
 float getShadow()
 {
@@ -152,20 +155,19 @@ float getShadow()
 
 #else
 
-float getShadowness(vec2 offset)
-{
-    const vec4 bitShifts = vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0);
-    return step(v_shadowMapUv.z, dot(texture2D(u_shadowTexture, v_shadowMapUv.xy + offset), bitShifts) + u_shadowBias); // (1.0/255.0)
-}
-
+// four samples, half a texel to each side
 float getShadow()
 {
-	return (//getShadowness(vec2(0,0)) +
-			getShadowness(vec2(u_shadowPCFOffset, u_shadowPCFOffset)) +
-			getShadowness(vec2(-u_shadowPCFOffset, u_shadowPCFOffset)) +
-			getShadowness(vec2(u_shadowPCFOffset, -u_shadowPCFOffset)) +
-			getShadowness(vec2(-u_shadowPCFOffset, -u_shadowPCFOffset))) * 0.25;
+	float size = 0.5 / u_shadowPCFOffset;
+	vec2 slope = ember_shadowSlope();
+	vec2 low = floor(v_shadowMapUv.xy * size - 0.5);
+	return (ember_shadowSample(low, size, slope) +
+			ember_shadowSample(low + vec2(1.0, 0.0), size, slope) +
+			ember_shadowSample(low + vec2(0.0, 1.0), size, slope) +
+			ember_shadowSample(low + vec2(1.0, 1.0), size, slope)) * 0.25;
 }
+
+#endif // EMBER_SHADOW_SOFTNESS
 
 #endif
 

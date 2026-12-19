@@ -690,7 +690,7 @@ public final class GroundBuilder implements StagedRoomBuilder {
     private static final float SHORE = 0.4f;
     private static final float HIGH = 8f;
 
-    /** The ground's colour at sample (x, z) without shade, as the mesh has it: for the roots of grass (F3-080). */
+    /** The ground's linear colour at sample (x, z) without shade, as the mesh has it: for grass roots (F3-080). */
     static void groundColour(AreaGround area, int x, int z, Color out, Color scratch) {
         float gx = area.gradient(x, z, 1, 0);
         float gz = area.gradient(x, z, 0, 1);
@@ -702,16 +702,16 @@ public final class GroundBuilder implements StagedRoomBuilder {
     private static void colourOf(Theme theme, float h, float ny, boolean path, float water, Color colour,
             Color other) {
         if (ny < CLIFF_NY) {
-            theme.colour(Theme.Part.CLIFF, colour);
+            theme.linearColour(Theme.Part.CLIFF, colour);
         } else if (ny < SLOPE_NY) {
-            theme.colour(Theme.Part.SLOPE, colour);
+            theme.linearColour(Theme.Part.SLOPE, colour);
         } else if (path) {
-            theme.colour(Theme.Part.PATH, colour);
+            theme.linearColour(Theme.Part.PATH, colour);
         } else if (h < water + SHORE) {
-            theme.colour(Theme.Part.SHORE, colour);
+            theme.linearColour(Theme.Part.SHORE, colour);
         } else {
             float t = Math.max(0f, Math.min(1f, (h - water) / HIGH));
-            theme.colour(Theme.Part.LOW, colour).lerp(theme.colour(Theme.Part.HIGH, other), t);
+            theme.linearColour(Theme.Part.LOW, colour).lerp(theme.linearColour(Theme.Part.HIGH, other), t);
         }
     }
 

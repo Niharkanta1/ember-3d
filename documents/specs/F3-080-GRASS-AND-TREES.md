@@ -202,3 +202,6 @@ GLES 3.0 headers), shadow-pass test for instanced batches. Pictures and phone nu
 - `demo-shaders` does not show `ember.grass` (it draws only `ModelInstances`); its test that every built-in shader is
   shown leaves `ember.grass` out by name, and `demo-ground` shows it.
 - Full build 2026-12-19: 1861 JVM tests, 1856 passed and 5 skipped.
+
+**Palette colours (2026-12-19):** the grass palette (`tint0` to `tint7`) holds screen colours; `ember.grass` now turns
+them into linear light, as the ground's are since the same day (F3-078), so tufts match the ground they stand on.

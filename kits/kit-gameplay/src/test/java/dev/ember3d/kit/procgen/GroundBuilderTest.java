@@ -135,13 +135,13 @@ class GroundBuilderTest {
         Model model = world.get(entity, Model.class);
         assertThat(model.asset).isEqualTo("ground.area-0");
         assertThat(model.material).isEqualTo("material.ground");
-        // a gate's pad has the path colour
+        // a gate's pad has the path colour, as linear light
         AreaPlan.Gate gate = area.plan().gates().get(0);
         int gx = gate.xMm() / 500 - area.plan().minSampleX() - RoomGrid.stepX(gate.side());
         int gz = gate.zMm() / 500 - area.plan().minSampleZ() - RoomGrid.stepZ(gate.side());
         int v = gz * w + gx;
         int path = area.plan().theme().colour(Theme.Part.PATH);
-        assertThat(mesh.colours[v * 4]).isEqualTo(((path >>> 24) & 0xff) / 255f);
+        assertThat(mesh.colours[v * 4]).isEqualTo((float) StrictMath.pow(((path >>> 24) & 0xff) / 255f, 2.2));
     }
 
     @Test

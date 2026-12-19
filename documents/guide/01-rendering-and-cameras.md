@@ -204,7 +204,7 @@ Scene-wide settings are in `context.renderer().lighting()`:
 | `defaultSun` | on | the sun used when there is no `DirectionalLight` |
 | `shadows`, `shadowDistance` | on, 30 m | the sun's shadow, out to this distance from the camera |
 | `shadowMapSize` | 0 (the tier's size: 1024 low-poly, 2048 semirealistic) | otherwise a power of two from 256 to 4096 |
-| `shadowBias` | 0.002 | raise it if surfaces show shadow stripes ("acne") |
+| `shadowBias` | 0.0005 | raise it if surfaces show shadow stripes ("acne"); too high, and shadows start away from what casts them |
 | `fog`, `fogColor`, `fogStart`, `fogEnd`, `fogExponent` | off | distance fog |
 
 `lighting.reset()` puts everything back to the defaults; call it when a scene starts if a scene before it changed

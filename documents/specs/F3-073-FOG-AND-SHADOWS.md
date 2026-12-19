@@ -149,7 +149,8 @@ Read "Handing over" under Phase 5 in `IMPLEMENTATION_PLAN.md` first.
 - **The ray starts** a little above the feet and is `maxHeight` long. While the character stands, `c.groundNormal` and
   the feet are used without a ray.
 - **`kit.character` may use `ember.render`;** the component is in the core, so a game without the kit can fill it.
-- **Softness 0 is today's shader,** source and all (criterion 1). The other steps are variants of their own.
+- **Softness 0 is today's shader,** source and all (criterion 1; until 2026-12-19, see F3-013's notes). The other
+  steps are variants of their own.
 - **`shadows.distance`** in a file is `Lighting.shadowDistance`. `SceneLights` sizes the map by it, so a blend between
   two distances moves the edges of shadows; change it at the start of the blend if that can be seen.
 

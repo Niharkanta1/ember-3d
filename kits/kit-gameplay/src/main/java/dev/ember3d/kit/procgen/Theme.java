@@ -51,6 +51,7 @@ public final class Theme {
     private final float terraceHeight;
     private final float waterLevel;
     private final int[] colours;
+    private final Color[] linear;
     private final String props;
     private final String grass;
     private final String trees;
@@ -85,6 +86,11 @@ public final class Theme {
         this.terraceHeight = terraceHeight;
         this.waterLevel = waterLevel;
         this.colours = colours.clone();
+        this.linear = new Color[colours.length];
+        for (int i = 0; i < linear.length; i++) {
+            Color c = new Color(colours[i]);
+            linear[i] = new Color(linear(c.r), linear(c.g), linear(c.b), 1f);
+        }
         this.props = props;
         this.grass = grass;
         this.trees = trees;
@@ -166,6 +172,16 @@ public final class Theme {
     /** Writes the colour of that part to {@code out} and returns it. */
     public Color colour(Part part, Color out) {
         return out.set(colours[part.ordinal()]);
+    }
+
+    /** As {@link #colour(Part, Color)}, as linear light: what vertex colours are in the shaders. */
+    Color linearColour(Part part, Color out) {
+        return out.set(linear[part.ordinal()]);
+    }
+
+    /** A screen colour's part as linear light, the same on every device; the shaders turn it back. */
+    private static float linear(float screen) {
+        return (float) StrictMath.pow(screen, 2.2);
     }
 
     /** The scatter set for F3-079, or null. */

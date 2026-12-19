@@ -1,1 +1,2 @@
-{"version": 1, "shader": "ember.toon", "params": {"bands": 3, "shadowBrightness": 0.55}}
+{"version": 1, "shader": "ember.toon", 
+ "params": {"bands": 3, "shadowBrightness": 0.55, "highlightStrength": 0, "rimStrength": 0}}

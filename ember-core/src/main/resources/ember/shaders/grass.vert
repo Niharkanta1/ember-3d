@@ -2,9 +2,9 @@
 // (see InstanceRecord). Each record places, sizes and turns one tuft; the tuft bends with the environment's wind
 // (u_wind: metres per second along X and Z, and the share gusts change), weighted from root to tip by the red channel
 // of the tuft's vertex colour (0 at the root, 1 at the tip); beyond u_fadeStart metres from the camera it shrinks into
-// the ground, gone at u_fadeEnd. v_color blends the root colour (the ground's, from the record) into the tint of the
-// palette (u_tint0 to u_tint7) at the tip; ember/toon.frag multiplies the material's colour by it. Without instancing
-// (a single Model) the tuft is drawn as it is, in tint 0.
+// the ground, gone at u_fadeEnd. v_color blends the root colour (the ground's, linear, from the record) into the tint
+// of the palette (u_tint0 to u_tint7, colours as on the screen) at the tip; ember/toon.frag multiplies the
+// material's colour by it. Without instancing (a single Model) the tuft is drawn as it is, in tint 0.
 #include "ember/transform.glsl"
 #include "ember/shadows.glsl"
 
@@ -99,7 +99,7 @@ void main()
 	gl_Position = u_projViewTrans * pos;
 	ember_shadowVertex(pos);
 #if defined(colorFlag)
-	vec3 tip = ember_grassTint(tintIndex);
+	vec3 tip = pow(ember_grassTint(tintIndex), vec3(2.2));   // the palette has screen colours, light is linear
 	vec3 bottom = root.a > 0.5 ? root.rgb : tip * u_rootShade;
 	v_color = vec4(mix(bottom, tip, weight), 1.0);
 #endif

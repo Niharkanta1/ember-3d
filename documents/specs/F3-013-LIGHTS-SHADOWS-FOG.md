@@ -111,7 +111,7 @@ public final class Lighting {
     /** Pixels, a power of two from 256 to 4096, or 0 (the default) for the tier's size. */
     public int shadowMapSize;
     /** Depth bias against shadow acne (stripes on lit faces), in depth-map units. */
-    public float shadowBias = 0.002f;
+    public float shadowBias = 0.0005f;   // 0.002 until 2026-12-19
 
     public boolean fog = false;
     /** Alpha 0 (the default) uses the renderer's clear colour. */
@@ -245,6 +245,12 @@ world().add(torch, new PointLight());
   `Lighting` needs no tier. The debug overlay's light count and shadow flag are not added (the render line still
   counts colour draws only).
 - **Not checked:** a forced context loss with the shadow frame buffer; the API 23 emulator; `SEMIREALISTIC` slots.
+
+**Shadows touch what casts them (2026-12-19, reported by the developer from `demo-ground`)**
+- The bias of 0.002 of the map's depth (90 m at the default distance) let 18 cm of light in under everything, so
+  shadows began beside crates and characters. The default is now 0.0005 (4.5 cm).
+- Every plain shadow sample now follows the surface's slope to its texel, as the soft edges of F3-073 did already
+  (`ember/shadows.glsl`); without that the small bias would give stripes.
 
 ## Risks/open questions
 - **Q1 — where the settings live.** Proposed: `renderer.lighting()`, set by scenes. Alternative: a settings component

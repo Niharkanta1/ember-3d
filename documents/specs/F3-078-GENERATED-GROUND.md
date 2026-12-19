@@ -230,6 +230,13 @@ the field. A step that runs over budget is logged in dev mode with its name and 
 - Height against ray (criterion 6): within 1.8 mm on walkable ground and 7 mm everywhere, not 1 mm: Jolt stores heights
   in 8 bits per block of 2 x 2 samples.
 
+**Ground without gloss, colours as in the theme (2026-12-19, reported by the developer)**
+- The edges of paths and terraces shone like wax: `material.ground` had the cartoon look's default highlight and rim
+  light. Both are 0 now; a game's own ground material should do the same.
+- The themes' colours went into the mesh as they are on the screen, but vertex colours are linear, so the ground came
+  out pale. `Theme` now has them as linear light for the mesh and the roots of grass. The ground is darker and
+  stronger in colour than in the pictures of I3-840 to I3-860.
+
 ## Acceptance criteria
 1. Heights of 20 fixed areas hash to fixed values in a test (`GroundRuleTest`); the same hash on desktop and the phone.
 2. Two neighbouring areas share their edge heights exactly, loaded in either order; gates are flat and level on both
