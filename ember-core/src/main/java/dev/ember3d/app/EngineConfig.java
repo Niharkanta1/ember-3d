@@ -61,6 +61,13 @@ public final class EngineConfig {
      */
     public boolean viewCulling = true;
 
+    /**
+     * Instanced models (such as generated trees, F3-080) also cast shadows: worth it on a desktop, off by default and
+     * on phones. Instanced models culled from the camera's view cast none; ground cover drawn from records never does.
+     * Until the quality tiers (F3-083) choose it, a game sets it per platform. Read once, when the renderer is made.
+     */
+    public boolean instancedShadows = false;
+
     /** The scene started at boot (F-010); null starts no scene. */
     public Supplier<Scene> firstScene;
 

@@ -175,6 +175,16 @@ public final class Scatterer {
     }
 
     /**
+     * Adds an object planned elsewhere, such as a tree's trunk (F3-080), after {@link #begin}: the objects planned next
+     * keep clear of it, and the checks count it.
+     */
+    void addFixed(Scattered o) {
+        out.add(o);
+        spacings.add(0f);
+        tags.add(null);
+    }
+
+    /**
      * Plans candidates until {@code deadline} ({@link System#nanoTime}), at least one; true once every entry is
      * planned. The plan does not depend on where the deadlines fall.
      */

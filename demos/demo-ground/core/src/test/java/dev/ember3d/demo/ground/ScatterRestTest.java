@@ -25,6 +25,7 @@ import dev.ember3d.kit.physics.PhysicsFootprints;
 import dev.ember3d.kit.physics.PhysicsGround;
 import dev.ember3d.kit.procgen.AreaModules;
 import dev.ember3d.kit.procgen.Ground;
+import dev.ember3d.kit.procgen.CoverPlanner;
 import dev.ember3d.kit.procgen.GroundBuilder;
 import dev.ember3d.kit.procgen.GroundRule;
 import dev.ember3d.kit.procgen.PrefabScatterSpawner;
@@ -41,6 +42,7 @@ import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import dev.ember3d.render.Model;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -111,8 +113,9 @@ class ScatterRestTest {
         PhysicsFootprints footprints = new PhysicsFootprints(prefabs);
         GroundBuilder builder = new GroundBuilder(assets, new GroundRule(seed, themes), new Ground(),
                 new PhysicsGround(physics), "material.ground");
-        builder.setScattering(new Scatterer(footprints),
-                new PrefabScatterSpawner(prefabs, footprints, (table, s) -> "prefab.supply"));
+        PrefabScatterSpawner spawner = new PrefabScatterSpawner(prefabs, footprints, (table, s) -> "prefab.supply");
+        builder.setScattering(new Scatterer(footprints), spawner);
+        builder.setCover(new CoverPlanner(footprints), spawner);   // trunks among the props (F3-080)
         IntArray out = new IntArray();
         for (int sx = 0; sx <= 1; sx++) {
             SectorLayout layout = generator.generate(seed, sx, 0);
@@ -122,17 +125,21 @@ class ScatterRestTest {
                         layout.worldCellZ(room), room.turns(), GroundRule.CELL_SIZE, new Matrix4()), out);
             }
         }
+        int trunks = 0;
         List<Integer> props = new ArrayList<>();
         List<Vector3> start = new ArrayList<>();
         for (int i = 0; i < out.size; i++) {
             int e = out.get(i);
             RigidBody body = world.has(e, RigidBody.class) ? world.get(e, RigidBody.class) : null;
+            trunks += body != null && body.type == RigidBody.Type.STATIC
+                    && world.get(e, Transform.class).position.y > -50f && !world.has(e, Model.class) ? 1 : 0;
             if (body != null && body.type == RigidBody.Type.DYNAMIC) {
                 props.add(e);
                 start.add(new Vector3(world.get(e, Transform.class).position));
             }
         }
         assertThat(props).as("scattered props").hasSizeGreaterThan(100);
+        assertThat(trunks).as("tree trunks").isGreaterThan(20);
 
         for (int i = 0; i < 180; i++) {
             step();
@@ -150,8 +157,8 @@ class ScatterRestTest {
                 worst = world.name(e) + " from " + start.get(i);
             }
         }
-        System.out.printf("ScatterRestTest: %d props, %d asleep, the most moved %.3f m (%s)%n", props.size(), asleep,
-                most, worst);
+        System.out.printf("ScatterRestTest: %d props among %d trunks, %d asleep, the most moved %.3f m (%s)%n",
+                props.size(), trunks, asleep, most, worst);
         assertThat(asleep).as("props asleep after 3 s").isGreaterThanOrEqualTo((int) Math.ceil(props.size() * 0.95));
         assertThat(most).as("the most a prop moved: " + worst).isLessThanOrEqualTo(0.5f);
     }

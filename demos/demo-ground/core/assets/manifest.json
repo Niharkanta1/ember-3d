@@ -16,6 +16,20 @@
     { "id": "theme.forest", "path": "themes/forest.theme.json", "type": "json", "group": "global" },
     { "id": "theme.quarry", "path": "themes/quarry.theme.json", "type": "json", "group": "global" },
     { "id": "theme.ruins", "path": "themes/ruins.theme.json", "type": "json", "group": "global" },
-    { "id": "input.ground", "path": "input.json", "type": "json", "group": "global" }
+    { "id": "input.ground", "path": "input.json", "type": "json", "group": "global" },
+    { "id": "model.tuft-short", "path": "models/cover/tuft-short.gltf", "type": "model", "group": "global" },
+    { "id": "model.tuft-tall", "path": "models/cover/tuft-tall.gltf", "type": "model", "group": "global" },
+    { "id": "model.tuft-flowers", "path": "models/cover/tuft-flowers.gltf", "type": "model", "group": "global" },
+    { "id": "model.tree-broadleaf", "path": "models/cover/tree-broadleaf.gltf", "type": "model", "group": "global" },
+    { "id": "model.tree-canopy", "path": "models/cover/tree-canopy.gltf", "type": "model", "group": "global" },
+    { "id": "model.tree-palm", "path": "models/cover/tree-palm.gltf", "type": "model", "group": "global" },
+    { "id": "model.tree-bush", "path": "models/cover/tree-bush.gltf", "type": "model", "group": "global" },
+    { "id": "prefab.trunk-broadleaf", "path": "prefabs/trunk-broadleaf.json", "type": "json", "group": "global" },
+    { "id": "prefab.trunk-canopy", "path": "prefabs/trunk-canopy.json", "type": "json", "group": "global" },
+    { "id": "prefab.trunk-palm", "path": "prefabs/trunk-palm.json", "type": "json", "group": "global" },
+    { "id": "cover.forest", "path": "cover/forest.cover.json", "type": "json", "group": "global" },
+    { "id": "cover.quarry", "path": "cover/quarry.cover.json", "type": "json", "group": "global" },
+    { "id": "cover.ruins", "path": "cover/ruins.cover.json", "type": "json", "group": "global" },
+    { "id": "material.grass", "path": "materials/grass.material.json", "type": "material", "group": "global" }
   ]
 }

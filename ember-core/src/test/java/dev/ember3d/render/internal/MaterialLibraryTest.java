@@ -98,7 +98,7 @@ class MaterialLibraryTest {
                 .hasMessageContaining("material.water");
         assertThatThrownBy(() -> library.shaderFile("shader.glass")).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageEndingWith("; built-in shaders: ember.pbr, ember.toon, ember.unlit, ember.emissive, "
-                        + "ember.water, ember.dissolve, ember.scroll, ember.rim, ember.hologram");
+                        + "ember.water, ember.dissolve, ember.scroll, ember.rim, ember.hologram, ember.grass");
     }
 
     @Test

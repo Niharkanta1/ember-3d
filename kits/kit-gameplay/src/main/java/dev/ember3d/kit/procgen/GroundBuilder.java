@@ -12,6 +12,7 @@ import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Model;
+import dev.ember3d.render.ModelInstances;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -55,6 +56,8 @@ public final class GroundBuilder implements StagedRoomBuilder {
     public static final int SPAWN_PER_STEP = 10;
     /** The last attempt of an area's scattering; one more failed check is an error. */
     public static final int MAX_ATTEMPT = 8;
+    /** Trees spawned a step at most (F3-080); fewer when the step budget runs out first. */
+    public static final int TREES_PER_STEP = 24;
     /** A step longer than this is logged, in milliseconds. */
     public static final float SLOW_STEP_MILLIS = 2f;
 
@@ -74,6 +77,10 @@ public final class GroundBuilder implements StagedRoomBuilder {
     private final AreaChecks checks = new AreaChecks();
     private final CheckReport report = new CheckReport();
     private final Map<String, ScatterRules> scatterRules = new HashMap<>();
+    private CoverPlanner coverPlanner;
+    private ScatterSpawner trunkSpawner;
+    /** Each theme's cover, by theme id (F3-080). */
+    private final Map<String, CoverRules> coverRules = new HashMap<>();
 
     /** One reusable area: its model, its mesh arrays and its heights. */
     private final class Slot {
@@ -81,6 +88,10 @@ public final class GroundBuilder implements StagedRoomBuilder {
         final MeshData mesh;
         final AreaGround area;
         final Array<Scattered> planned = new Array<>();
+        /** The area's grass and trees (F3-080), and how many of {@link #planned} are its trunks. */
+        final CoverArea cover = new CoverArea();
+        CoverRules coverRules;
+        int fixed;
         boolean uploaded;
         boolean busy;
         SectorLayout layout;
@@ -199,18 +210,76 @@ public final class GroundBuilder implements StagedRoomBuilder {
         return this;
     }
 
-    /** The objects planned for a loaded area (debug views, saving); empty when it has none. */
+    /**
+     * Covers every area with grass and trees (F3-080): each theme's {@code "grass"} and {@code "trees"} name the JSON
+     * assets of its {@link CoverRules} (the grass of the one, the trees of the other; both may be one file), read and
+     * checked now. The cover is planned after the heights, in steps within the step budget, so the canopies' shade
+     * reaches the ground's colours; trunks join the scattered props in the checks (F3-079), and after the props one
+     * step makes each grass kind's entity and {@code trunks} makes up to {@value #TREES_PER_STEP} trees a step, each a
+     * model entity with an instanced {@link Model} and a trunk from its prefab.
+     *
+     * @throws ProcgenException if a theme's rules are missing or invalid, or name a trunk without a footprint
+     */
+    public GroundBuilder setCover(CoverPlanner planner, ScatterSpawner trunks) {
+        Objects.requireNonNull(planner, "planner");
+        Objects.requireNonNull(trunks, "trunks");
+        Map<String, CoverRules> files = new HashMap<>();
+        Map<String, CoverRules> byTheme = new HashMap<>();
+        for (Theme theme : rule.themes().list()) {
+            CoverRules grass = coverFile(theme, theme.grass(), files);
+            CoverRules trees = coverFile(theme, theme.trees(), files);
+            if (grass == null && trees == null) {
+                continue;
+            }
+            CoverRules rules = CoverRules.combine(grass, trees);
+            planner.check(rules);
+            byTheme.put(theme.id(), rules);
+        }
+        coverRules.clear();
+        coverRules.putAll(byTheme);
+        this.coverPlanner = planner;
+        this.trunkSpawner = trunks;
+        return this;
+    }
+
+    private CoverRules coverFile(Theme theme, String id, Map<String, CoverRules> files) {
+        if (id == null) {
+            return null;
+        }
+        CoverRules rules = files.get(id);
+        if (rules == null) {
+            if (!assets.contains(id)) {
+                throw new ProcgenException("Cannot cover the ground", List.of("theme '" + theme.id() + "' names the"
+                        + " cover rules \"" + id + "\", which the manifest does not list"));
+            }
+            rules = CoverRules.parse(assets.get(id, JsonValue.class), assets.path(id));
+            files.put(id, rules);
+        }
+        return rules;
+    }
+
+    /** The objects planned for a loaded area (debug views, saving); empty when it has none. Trunks are not listed. */
     public List<Scattered> scatteredOf(AreaGround area) {
         for (Slot s : slots) {
             if (s.busy && s.area == area) {
                 List<Scattered> list = new ArrayList<>(s.planned.size);
-                for (Scattered o : s.planned) {
-                    list.add(o);
+                for (int i = s.fixed; i < s.planned.size; i++) {
+                    list.add(s.planned.get(i));
                 }
                 return list;
             }
         }
         return List.of();
+    }
+
+    /** The grass and trees of a loaded area (debug views, tests); null when it has none. */
+    public CoverArea coverOf(AreaGround area) {
+        for (Slot s : slots) {
+            if (s.busy && s.area == area) {
+                return s.coverRules == null ? null : s.cover;
+            }
+        }
+        return null;
     }
 
     /** Called with every step's name and time. */
@@ -246,6 +315,8 @@ public final class GroundBuilder implements StagedRoomBuilder {
         Slot slot = take(plan.samplesX(), plan.samplesZ());
         slot.area.reset(plan);
         slot.planned.clear();
+        slot.fixed = 0;
+        slot.coverRules = coverPlanner == null ? null : coverRules.get(plan.theme().id());
         slot.layout = layout;
         slot.room = room.index();
         return new Job(world, slot);
@@ -302,16 +373,19 @@ public final class GroundBuilder implements StagedRoomBuilder {
     private final class Job implements RoomJob {
 
         private static final int HEIGHTS = 0;
-        private static final int MESH = 1;
-        private static final int UPLOAD = 2;
-        private static final int COLLISION = 3;
-        private static final int FIELDS = 4;
-        private static final int GROUND_CHECK = 5;
-        private static final int PLAN = 6;
-        private static final int CHECK = 7;
-        private static final int SPAWN = 8;
-        private static final int ENTITY = 9;
-        private static final int DONE = 10;
+        private static final int COVER = 1;
+        private static final int MESH = 2;
+        private static final int UPLOAD = 3;
+        private static final int COLLISION = 4;
+        private static final int FIELDS = 5;
+        private static final int GROUND_CHECK = 6;
+        private static final int PLAN = 7;
+        private static final int CHECK = 8;
+        private static final int SPAWN = 9;
+        private static final int GRASS = 10;
+        private static final int TREES = 11;
+        private static final int ENTITY = 12;
+        private static final int DONE = 13;
 
         private final World world;
         private final Slot slot;
@@ -339,15 +413,26 @@ public final class GroundBuilder implements StagedRoomBuilder {
                         row++;
                     } while (row < last && System.nanoTime() - start < budgetNanos);
                     if (row == d) {
-                        phase = MESH;
+                        phase = slot.coverRules == null ? MESH : COVER;
                         row = 0;
                     }
                     name = "heights";
                 }
+                case COVER -> {
+                    if (row == 0) {
+                        coverPlanner.start(area, slot.coverRules, rule.worldSeed(), slot.cover);
+                        row = 1;
+                    }
+                    if (coverPlanner.step(start + budgetNanos)) {
+                        phase = MESH;
+                        row = 0;
+                    }
+                    name = "cover";
+                }
                 case MESH -> {
                     int last = Math.min(d, row + MESH_ROWS);
                     do {
-                        vertices(area, slot.mesh, row, row + 1);
+                        vertices(area, slot.coverRules == null ? null : slot.cover, slot.mesh, row, row + 1);
                         row++;
                     } while (row < last && System.nanoTime() - start < budgetNanos);
                     if (row == d) {
@@ -372,7 +457,7 @@ public final class GroundBuilder implements StagedRoomBuilder {
                     row++;
                     if (row >= collision.pieces(area)) {
                         rules = scatterer == null ? null : scatterRules.get(area.plan().theme().props());
-                        phase = rules == null ? ENTITY : FIELDS;
+                        phase = rules != null ? FIELDS : slot.coverRules != null ? GRASS : ENTITY;
                         if (rules != null) {
                             scatterer.prepare(area);
                         }
@@ -416,7 +501,7 @@ public final class GroundBuilder implements StagedRoomBuilder {
                         if (checks.result() == AreaChecks.Failure.NONE) {
                             area.setAttempt(attempt);
                             phase = SPAWN;
-                            row = 0;
+                            row = slot.fixed;   // trunks are made with their trees
                         } else if (attempt < MAX_ATTEMPT) {
                             LOG.debug(area.plan().name() + ", attempt " + attempt + ": " + report);
                             scatter(attempt + 1);
@@ -436,9 +521,42 @@ public final class GroundBuilder implements StagedRoomBuilder {
                         }
                     }
                     if (row >= slot.planned.size) {
-                        phase = ENTITY;
+                        phase = slot.coverRules != null ? GRASS : ENTITY;
+                        row = 0;
                     }
                     name = "spawn";
+                }
+                case GRASS -> {
+                    CoverArea cover = slot.cover;
+                    for (int k = 0; k < cover.grassKinds(); k++) {
+                        ModelInstances grass = cover.grass(k);
+                        if (grass.count() == 0) {
+                            continue;
+                        }
+                        int e = world.create();
+                        world.add(e, new Transform()).teleport(area.minX(), cover.originY(), area.minZ());
+                        world.add(e, grass);
+                        world.setName(e, "grass " + slot.coverRules.grass().get(k).kind() + " "
+                                + area.plan().name());
+                        out.add(e);
+                    }
+                    phase = cover.treeCount() > 0 ? TREES : ENTITY;
+                    row = 0;
+                    name = "grass";
+                }
+                case TREES -> {
+                    CoverArea cover = slot.cover;
+                    int last = Math.min(cover.treeCount(), row + TREES_PER_STEP);
+                    while (row < last) {
+                        tree(cover.tree(row++), out);
+                        if (System.nanoTime() - start >= budgetNanos) {
+                            break;
+                        }
+                    }
+                    if (row >= cover.treeCount()) {
+                        phase = ENTITY;
+                    }
+                    name = "trees";
                 }
                 case ENTITY -> {
                     int e = world.create();
@@ -476,10 +594,46 @@ public final class GroundBuilder implements StagedRoomBuilder {
             }
         }
 
-        /** Plans the area again with attempt {@code a}. */
+        /** Makes one tree: its model entity, and its trunk from the prefab; a failure is logged and skipped. */
+        private void tree(CoverTree t, IntArray out) {
+            try {
+                int e = world.create();
+                Transform transform = world.add(e, new Transform());
+                transform.teleport(t.x(), t.y(), t.z());
+                transform.setRotation(t.yawDegrees(), 0f, 0f);
+                transform.scale.set(t.scale(), t.scale(), t.scale());
+                Model model = new Model(t.model());
+                model.material = t.material();
+                model.instanced = true;
+                world.add(e, model);
+                out.add(e);
+                if (t.trunk() != null) {
+                    int trunk = trunkSpawner.spawn(world, t.asObstacle());
+                    if (trunk != World.NONE) {
+                        out.add(trunk);
+                    }
+                }
+            } catch (RuntimeException ex) {
+                LOG.warn("Skipped tree " + t.index() + " of " + slot.area.plan().name() + " (" + t.model() + "): "
+                        + ex.getMessage());
+            }
+        }
+
+        /** Plans the area again with attempt {@code a}; the trunks of its trees come first, the same each time. */
         private void scatter(int a) {
             attempt = a;
             scatterer.begin(slot.area, rules, Scatterer.seed(rule.worldSeed(), slot.area.plan(), a), slot.planned);
+            slot.fixed = 0;
+            if (slot.coverRules != null) {
+                CoverArea cover = slot.cover;
+                for (int i = 0; i < cover.treeCount(); i++) {
+                    CoverTree t = cover.tree(i);
+                    if (t.trunk() != null && t.radius() > 0f) {
+                        scatterer.addFixed(t.asObstacle());
+                        slot.fixed++;
+                    }
+                }
+            }
             phase = PLAN;
         }
 
@@ -497,8 +651,11 @@ public final class GroundBuilder implements StagedRoomBuilder {
     private final Color colour = new Color();
     private final Color other = new Color();
 
-    /** Positions, normals and colours of rows {@code from} to {@code to} (exclusive). */
-    private void vertices(AreaGround area, MeshData mesh, int from, int to) {
+    /**
+     * Positions, normals and colours of rows {@code from} to {@code to} (exclusive); the colours darkened by the
+     * canopies' shade of {@code cover}, if any (F3-080).
+     */
+    private void vertices(AreaGround area, CoverArea cover, MeshData mesh, int from, int to) {
         int w = area.samplesX();
         Theme theme = area.plan().theme();
         float water = theme.waterLevel();
@@ -516,10 +673,11 @@ public final class GroundBuilder implements StagedRoomBuilder {
                 mesh.normals[v * 3] = -gx / length;
                 mesh.normals[v * 3 + 1] = ny;
                 mesh.normals[v * 3 + 2] = -gz / length;
-                colourOf(theme, h, ny, area.onPath(x, z), water);
-                mesh.colours[v * 4] = colour.r;
-                mesh.colours[v * 4 + 1] = colour.g;
-                mesh.colours[v * 4 + 2] = colour.b;
+                colourOf(theme, h, ny, area.onPath(x, z), water, colour, other);
+                float dark = cover == null ? 1f : 1f - CoverPlanner.SHADE * cover.shade(x, z);
+                mesh.colours[v * 4] = colour.r * dark;
+                mesh.colours[v * 4 + 1] = colour.g * dark;
+                mesh.colours[v * 4 + 2] = colour.b * dark;
                 mesh.colours[v * 4 + 3] = 1f;
             }
         }
@@ -532,7 +690,17 @@ public final class GroundBuilder implements StagedRoomBuilder {
     private static final float SHORE = 0.4f;
     private static final float HIGH = 8f;
 
-    private void colourOf(Theme theme, float h, float ny, boolean path, float water) {
+    /** The ground's colour at sample (x, z) without shade, as the mesh has it: for the roots of grass (F3-080). */
+    static void groundColour(AreaGround area, int x, int z, Color out, Color scratch) {
+        float gx = area.gradient(x, z, 1, 0);
+        float gz = area.gradient(x, z, 0, 1);
+        float ny = 1f / (float) Math.sqrt(gx * gx + 1f + gz * gz);
+        Theme theme = area.plan().theme();
+        colourOf(theme, area.height(x, z), ny, area.onPath(x, z), theme.waterLevel(), out, scratch);
+    }
+
+    private static void colourOf(Theme theme, float h, float ny, boolean path, float water, Color colour,
+            Color other) {
         if (ny < CLIFF_NY) {
             theme.colour(Theme.Part.CLIFF, colour);
         } else if (ny < SLOPE_NY) {

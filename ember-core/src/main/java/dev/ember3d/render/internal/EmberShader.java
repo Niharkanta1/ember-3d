@@ -39,6 +39,8 @@ final class EmberShader extends PBRShader {
     private int uAmbientBelow;
     /** Fog and shadow extras it was compiled with (F3-073). */
     private final int extras;
+    /** The environment's wind (F3-080): metres per second along X and Z, and the share gusts change. */
+    private int uWind;
     private int uFogSky;
     private int uFogLow;
     private int uFogLowColor;
@@ -60,6 +62,7 @@ final class EmberShader extends PBRShader {
     public void init() {
         super.init();
         uTime = program.fetchUniformLocation("u_time", false);
+        uWind = program.fetchUniformLocation("u_wind", false);
         uDeltaTime = program.fetchUniformLocation("u_deltaTime", false);
         uScreenSize = program.fetchUniformLocation("u_screenSize", false);
         uCameraNearFar = program.fetchUniformLocation("u_cameraNearFar", false);
@@ -94,6 +97,14 @@ final class EmberShader extends PBRShader {
         }
         if (uDeltaTime >= 0) {
             program.setUniformf(uDeltaTime, f.delta);
+        }
+        if (uWind >= 0) {
+            EnvironmentStage.Look look = f.look;
+            if (look != null && look.wind) {
+                program.setUniformf(uWind, look.windX, look.windZ, look.gusts);
+            } else {
+                program.setUniformf(uWind, 0f, 0f, 0f);
+            }
         }
         if (uScreenSize >= 0) {
             program.setUniformf(uScreenSize, f.screenWidth, f.screenHeight);

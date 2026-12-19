@@ -35,6 +35,13 @@ final class InstancedGroup implements Disposable {
     int count;
     private final ObjectMap<Mesh, Mesh> copies = new ObjectMap<>();
     private final ObjectIntMap<Mesh> capacities = new ObjectIntMap<>();
+    /**
+     * The shadow pass's own copies (F3-080). A copy keeps its vertex array between draws, and libGDX's unbind leaves
+     * each attribute's divisor set, so a copy drawn by both the depth shader and the colour shader would read vertex
+     * data per instance wherever their attribute locations differ; each copy meets one shader only.
+     */
+    private final ObjectMap<Mesh, Mesh> shadowCopies = new ObjectMap<>();
+    private final ObjectIntMap<Mesh> shadowCapacities = new ObjectIntMap<>();
 
     InstancedGroup(String asset, String material) {
         this.asset = asset;
@@ -55,6 +62,15 @@ final class InstancedGroup implements Disposable {
      * The instanced copy of {@code source} holding this frame's instances, made or grown when needed. Needs GL.
      */
     Mesh mesh(Mesh source) {
+        return copyOf(source, copies, capacities);
+    }
+
+    /** As {@link #mesh}, for the shadow pass: a copy of its own. Needs GL. */
+    Mesh shadowMesh(Mesh source) {
+        return copyOf(source, shadowCopies, shadowCapacities);
+    }
+
+    private Mesh copyOf(Mesh source, ObjectMap<Mesh, Mesh> copies, ObjectIntMap<Mesh> capacities) {
         Mesh copy = copies.get(source);
         int capacity = capacities.get(source, 0);
         if (copy == null || capacity < count) {
@@ -104,5 +120,10 @@ final class InstancedGroup implements Disposable {
         }
         copies.clear();
         capacities.clear();
+        for (Mesh m : shadowCopies.values()) {
+            m.dispose();
+        }
+        shadowCopies.clear();
+        shadowCapacities.clear();
     }
 }

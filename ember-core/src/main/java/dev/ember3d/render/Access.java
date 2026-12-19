@@ -56,4 +56,9 @@ final class Access implements RenderAccess.Hooks {
     public void setShader(PostEffect effect, ShaderFile shader) {
         effect.setShaderFile(shader);
     }
+
+    @Override
+    public java.nio.ByteBuffer records(ModelInstances instances) {
+        return instances.written();
+    }
 }

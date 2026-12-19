@@ -188,7 +188,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         }
     }
 
-    /** Draws the instanced groups (F3-018) in the colour pass, after the shadow pass, so they cast no shadow. */
+    /**
+     * Draws the instanced groups (F3-018) and the record batches (F3-080) in the colour pass, after the shadow pass, so
+     * they cast no shadow.
+     */
     private final class Instanced implements RenderableProvider {
         @Override
         public void getRenderables(Array<Renderable> renderables, Pool<Renderable> pool) {
@@ -203,6 +206,35 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
                     r.meshPart.mesh = group.mesh(r.meshPart.mesh);
                 }
             }
+            for (int i = 0; i < activeBatches.size; i++) {
+                RecordBatch batch = activeBatches.get(i);
+                com.badlogic.gdx.graphics.g3d.ModelInstance instance = batch.template.scene.modelInstance;
+                instance.transform.set(batch.world);
+                int start = renderables.size;
+                instance.getRenderables(renderables, pool);
+                for (int j = start; j < renderables.size; j++) {
+                    Renderable r = renderables.get(j);
+                    r.meshPart.mesh = batch.mesh(r.meshPart.mesh, recordPool);
+                }
+            }
+        }
+    }
+
+    /** Draws the instanced groups in the shadow pass, when {@link #setInstancedShadows} is on (F3-080). */
+    private final class InstancedShadows implements RenderableProvider {
+        @Override
+        public void getRenderables(Array<Renderable> renderables, Pool<Renderable> pool) {
+            for (int i = 0; i < activeGroups.size; i++) {
+                InstancedGroup group = activeGroups.get(i);
+                com.badlogic.gdx.graphics.g3d.ModelInstance instance = group.template.scene.modelInstance;
+                instance.transform.idt();
+                int start = renderables.size;
+                instance.getRenderables(renderables, pool);
+                for (int j = start; j < renderables.size; j++) {
+                    Renderable r = renderables.get(j);
+                    r.meshPart.mesh = group.shadowMesh(r.meshPart.mesh);
+                }
+            }
         }
     }
 
@@ -214,6 +246,16 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     private final ObjectMap<String, ObjectMap<String, InstancedGroup>> groups = new ObjectMap<>();
     private final Array<InstancedGroup> activeGroups = new Array<>(false, 8);
     private final Instanced instanced = new Instanced();
+    private final InstancedShadows instancedShadowCasters = new InstancedShadows();
+    /** Instanced groups also cast shadows (F3-080: the desktop's quality); off by default. */
+    private boolean instancedShadows;
+    /** The record batches of {@code ModelInstances} components (F3-080), by component, and those drawn this frame. */
+    private final com.badlogic.gdx.utils.IdentityMap<dev.ember3d.render.ModelInstances, RecordBatch> batches =
+            new com.badlogic.gdx.utils.IdentityMap<>();
+    private final Array<RecordBatch> activeBatches = new Array<>(false, 8);
+    private final RecordBatch.Pool recordPool = new RecordBatch.Pool();
+    private int batchFrame;
+    private final Vector3 boundsCentre = new Vector3();
     private DecalPool decalPool = new DecalPool();
     private DecalDraw decals;
     private final GroundShadowDraw groundShadows;
@@ -255,6 +297,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     private PerspectiveCamera camera;
     private World world;
     private Family family;
+    /** Entities with {@code ModelInstances} (F3-080). */
+    private Family recordFamily;
     private Assets assets;
     private int drawCalls;
     private int libraryStamp = Integer.MIN_VALUE;
@@ -384,6 +428,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
                 outlined.add(drawn);
             }
         }
+        addRecordBatches(assets.generation(), stamp, alpha);
         instances.endFrame();
         if (animator != null) {
             animator.endFrame();
@@ -395,6 +440,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         PBRCommon.enableSeamlessCubemaps();   // what SceneManager.render() does, with the passes split
         providers.clear();
         providers.addAll(shadowCasters);
+        if (instancedShadows && shadowLight != null && activeGroups.size > 0) {
+            providers.add(instancedShadowCasters);
+        }
         scenes.renderShadows();
         providers.clear();
         providers.addAll(onScreen);
@@ -402,7 +450,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             beforeColors.run();
         }
         // after the shadow pass: instanced models and decals cast no shadow (F3-018)
-        if (activeGroups.size > 0) {
+        if (activeGroups.size > 0 || activeBatches.size > 0) {
             providers.add(instanced);
         }
         if (sky.prepare()) {
@@ -433,6 +481,14 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         drawCalls = sorter.count + outlineDraws;
         drewSceneDepth = sceneDepth;
         this.assets = null;
+    }
+
+    /**
+     * Whether instanced models (F3-018) also cast shadows (F3-080, {@code EngineConfig.instancedShadows}); off by
+     * default. Instances culled from the camera's view cast none. Record batches ({@code ModelInstances}) never do.
+     */
+    public void setInstancedShadows(boolean enabled) {
+        instancedShadows = enabled;
     }
 
     /** View culling on or off (F3-036, {@code EngineConfig.viewCulling}); on by default. */
@@ -601,6 +657,127 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         }
     }
 
+    /**
+     * Collects this frame's record batches (F3-080): each visible {@code ModelInstances} with records whose shaders
+     * can draw them, culled by its bounds as a whole. Batches of components no longer in the world give their meshes
+     * back to the pool.
+     */
+    private void addRecordBatches(int generation, int stamp, float alpha) {
+        batchFrame++;
+        activeBatches.clear();
+        IntArray entities = recordFamily.entities();
+        for (int i = 0; i < entities.size; i++) {
+            int entity = entities.get(i);
+            dev.ember3d.render.ModelInstances c = world.get(entity, dev.ember3d.render.ModelInstances.class);
+            RecordBatch b = batches.get(c);
+            if (b == null) {
+                b = new RecordBatch(c);
+                batches.put(c, b);
+            }
+            b.seen = batchFrame;
+            if (!c.visible || c.count() == 0 || c.model == null) {
+                continue;
+            }
+            if (b.generation != generation || !c.model.equals(b.asset)) {
+                b.release(recordPool);
+                b.generation = generation;
+            }
+            if (b.template == null) {
+                Object asset = resolve(entity, c.model);
+                if (asset == null) {
+                    continue;   // release build: logged, not drawn
+                }
+                b.template = new Drawn((SceneAsset) asset);
+                b.asset = c.model;
+            }
+            b.model.asset = c.model;
+            b.model.material = c.material;
+            if (b.checkedStamp != stamp || !Objects.equals(b.template.material, c.material)) {
+                if (!parts(entity, b.template, b.model, stamp)) {
+                    continue;
+                }
+                b.checkedStamp = stamp;
+                b.drawable = recordable(entity, b);
+            } else if (b.template.broken) {
+                continue;
+            } else {
+                refreshState(b.template);
+            }
+            if (!b.drawable) {
+                continue;
+            }
+            world.transforms().getInterpolatedWorldMatrix(entity, alpha, scratch);
+            scratch.getTranslation(scale);
+            b.world.setToTranslation(scale);
+            if (c.bounds.isValid()) {
+                c.bounds.getCenter(boundsCentre).add(scale);
+                float r = c.bounds.getDimensions(scale).len() * 0.5f;
+                if (!culling.inView(boundsCentre.x, boundsCentre.y, boundsCentre.z, r)) {
+                    culling.skipped();
+                    continue;
+                }
+            }
+            activeBatches.add(b);
+        }
+        if (batches.size > entities.size) {
+            com.badlogic.gdx.utils.IdentityMap.Values<RecordBatch> all = batches.values();
+            while (all.hasNext()) {
+                RecordBatch b = all.next();
+                if (b.seen != batchFrame) {
+                    b.release(recordPool);
+                    all.remove();
+                }
+            }
+        }
+    }
+
+    /**
+     * Whether a record batch can be drawn: every part's shader lists "instanced" and the model is not skinned. Dev runs
+     * report the material whose shader cannot (F3-080), once.
+     */
+    private boolean recordable(int entity, RecordBatch batch) {
+        Drawn template = batch.template;
+        for (int i = 0; i < template.parts.size; i++) {
+            EmberMaterialAttribute a = template.parts.get(i);
+            a.flash = null;
+            a.lights = null;   // the sun, ambient light and fog only
+            if (!a.entry.file.features().contains("instanced")) {
+                String material = a.material == null || a.material.id() == null ? "(the model's own)"
+                        : "'" + a.material.id() + "'";
+                library.report("records-shader:" + batch.asset + ":" + a.entry.id, "ModelInstances on entity "
+                        + entity + " draws '" + batch.asset + "' with material " + material + ", whose shader '"
+                        + a.entry.id + "' does not list the feature \"instanced\"; not drawn");
+                return false;
+            }
+        }
+        for (Node node : template.scene.modelInstance.model.nodes) {
+            if (skinned(node)) {
+                library.report("records-skinned:" + batch.asset, "ModelInstances on entity " + entity + " draws '"
+                        + batch.asset + "', which is skinned; not drawn");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Record batches drawn in the last frame, and those kept (tests, debug). */
+    int recordBatchCount() {
+        return activeBatches.size;
+    }
+
+    int keptRecordBatches() {
+        return batches.size;
+    }
+
+    /** Gives every record batch's meshes back to the pool. */
+    private void clearBatches() {
+        for (RecordBatch b : batches.values()) {
+            b.release(recordPool);
+        }
+        batches.clear();
+        activeBatches.clear();
+    }
+
     /** Empties the instanced groups for a new frame. */
     void beginInstancedFrame() {
         for (int i = 0; i < activeGroups.size; i++) {
@@ -731,10 +908,12 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             for (int i = 0; i < billboards.size; i++) {
                 billboards.get(i).source().clear();   // and so do particles (F3-031)
             }
+            clearBatches();
             this.world = world;
             this.family = world.family(Transform.class, Model.class);
+            this.recordFamily = world.family(Transform.class, dev.ember3d.render.ModelInstances.class);
         }
-        if (family.size() == 0) {
+        if (family.size() == 0 && recordFamily.size() == 0) {
             instances.clear();   // nothing to draw: no GL work, and no GL objects until the first model
             return false;
         }
@@ -1096,7 +1275,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         sorter = new Sorter(sky);
         shaders = new EmberShaderProvider(config, library, frame);
         library.setVariantCounter(shaders::variantCount);
-        depthShaders = PBRShaderProvider.createDefaultDepth(config.numBones);
+        depthShaders = new EmberDepthShaders(config.numBones);
         scenes = new SceneManager(shaders, depthShaders, sorter);
         scenes.setCamera(camera);
     }
@@ -1105,6 +1284,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     public void dispose() {
         instances.clear();
         clearGroups();
+        clearBatches();
+        recordPool.dispose();
         if (decals != null) {
             decals.dispose();
             decals = null;
@@ -1132,5 +1313,6 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         }
         world = null;
         family = null;
+        recordFamily = null;
     }
 }

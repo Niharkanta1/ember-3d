@@ -50,6 +50,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private final Runnable rebindScene;
     private WorldPass worldPass;
     private boolean viewCulling = true;
+    private boolean instancedShadows;
     private ModelAnimator animator;
     private final DecalPool decals = new DecalPool();
     private final java.util.List<BillboardSource> billboards = new java.util.ArrayList<>(2);
@@ -223,6 +224,7 @@ public final class GdxRenderer implements Renderer, Disposable {
             worldPass.setModelAnimator(animator);
             worldPass.setView(camera, lighting, clearColor);
             worldPass.setViewCulling(viewCulling);
+            worldPass.setInstancedShadows(instancedShadows);
         }
         return worldPass;
     }
@@ -328,6 +330,14 @@ public final class GdxRenderer implements Renderer, Disposable {
     @Override
     public int culledLastFrame() {
         return worldPass == null ? 0 : worldPass.culledModels();
+    }
+
+    /** Instanced models cast shadows or not (F3-080); set from {@code EngineConfig.instancedShadows}. */
+    public void setInstancedShadows(boolean enabled) {
+        instancedShadows = enabled;
+        if (worldPass != null) {
+            worldPass.setInstancedShadows(enabled);
+        }
     }
 
     /** View culling on or off (F3-036); set from {@code EngineConfig.viewCulling} when the engine starts. */

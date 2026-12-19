@@ -11,6 +11,7 @@ import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.internal.DefaultEventBus;
 import dev.ember3d.render.Model;
+import dev.ember3d.render.ModelInstances;
 import dev.ember3d.scene3d.RoomGrid;
 import java.util.ArrayList;
 import java.util.List;
@@ -335,5 +336,59 @@ class GroundBuilderTest {
         assertThatThrownBy(() -> builder.setScattering(scatterer, (w, o) -> World.NONE))
                 .isInstanceOf(ProcgenException.class)
                 .hasMessageContaining("scatter/forest.json: entry 0: prefab \"prefab.ghost\" is not in the manifest");
+    }
+
+    @Test
+    void coverIsPlannedAfterTheHeightsShadesTheMeshAndMakesGrassThenTreesAfterTheProps() {
+        assets.json.put("scatter.forest", new JsonReader().parse(TestScatter.FOREST));
+        assets.json.put("cover.forest-grass", new JsonReader().parse(TestCover.FOREST));
+        assets.json.put("cover.forest-trees", new JsonReader().parse(TestCover.FOREST));
+        List<Scattered> spawned = new ArrayList<>();
+        ScatterSpawner spawner = (w, o) -> {
+            spawned.add(o);
+            return w.create();
+        };
+        builder.setScattering(new Scatterer(TestCover.FOOTPRINTS), spawner);
+        builder.setCover(new CoverPlanner(TestCover.FOOTPRINTS), spawner);
+        IntArray out = new IntArray();
+
+        AreaGround area = build(forestRoom(), out);
+
+        CoverArea cover = builder.coverOf(area);
+        assertThat(cover).isNotNull();
+        assertThat(steps.indexOf("cover")).isGreaterThan(steps.lastIndexOf("heights"))
+                .isLessThan(steps.indexOf("mesh"));
+        assertThat(steps.indexOf("grass")).isGreaterThan(steps.lastIndexOf("check"));
+        assertThat(steps.indexOf("trees")).isGreaterThan(steps.indexOf("grass"));
+        assertThat(steps.get(steps.size() - 1)).isEqualTo("entity");
+        int grass = 0;
+        int trees = 0;
+        for (int i = 0; i < out.size; i++) {
+            int e = out.get(i);
+            if (world.has(e, ModelInstances.class)) {
+                grass++;
+                assertThat(world.get(e, Transform.class).position.y).isEqualTo(cover.originY());
+            }
+            Model m = world.get(e, Model.class);
+            if (m != null && m.instanced) {
+                trees++;
+            }
+        }
+        int withTrunks = (int) cover.trees().stream().filter(t -> t.trunk() != null).count();
+        assertThat(grass).isEqualTo(2);
+        assertThat(trees).isEqualTo(cover.treeCount()).isPositive();
+        List<Scattered> props = builder.scatteredOf(area);
+        assertThat(props).as("trunks are not listed with the props").noneMatch(o -> o.prefab() != null
+                && o.prefab().startsWith("prefab.trunk"));
+        assertThat(spawned).hasSize(props.size() + withTrunks);
+        CoverTree shaded = cover.trees().stream().filter(t -> t.kind() != 2).findFirst().orElseThrow();
+        int sx = Math.round((shaded.x() - area.minX()) / GroundRule.SAMPLE_SPACING);
+        int sz = Math.round((shaded.z() - area.minZ()) / GroundRule.SAMPLE_SPACING);
+        MeshData mesh = assets.models.get("ground.area-0");
+        com.badlogic.gdx.graphics.Color open = new com.badlogic.gdx.graphics.Color();
+        GroundBuilder.groundColour(area, sx, sz, open, new com.badlogic.gdx.graphics.Color());
+        int v = sz * area.samplesX() + sx;
+        assertThat(mesh.colours[v * 4 + 1]).as("the canopy's shade in the ground's colours")
+                .isLessThan(open.g * (1f - CoverPlanner.SHADE * 0.8f));
     }
 }

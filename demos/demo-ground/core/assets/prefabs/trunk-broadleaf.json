@@ -1,0 +1,7 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "RigidBody": { "type": "STATIC", "shape": "CAPSULE", "radius": 0.2, "height": 2.6, "offset": [0, 1.3, 0] }
+ }
+}

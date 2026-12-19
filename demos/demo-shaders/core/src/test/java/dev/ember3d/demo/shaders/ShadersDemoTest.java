@@ -105,7 +105,10 @@ class ShadersDemoTest {
             }
         }
 
-        assertThat(shaders).containsAll(MaterialLibrary.BUILT_IN).contains("shader.water");
+        // ember.grass draws only ModelInstances records (F3-080); demo-ground shows it
+        Set<String> shownHere = new TreeSet<>(MaterialLibrary.BUILT_IN);
+        shownHere.remove("ember.grass");
+        assertThat(shaders).containsAll(shownHere).contains("shader.water");
         assertThat(PostShowcase.SHADERS).contains(MaterialLibrary.BUILT_IN_POST.toArray(new String[0]))
                 .contains("shader.scanlines");
         assertThat(PostShowcase.LABELS).hasSameSizeAs(PostShowcase.SHADERS);

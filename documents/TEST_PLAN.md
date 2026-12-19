@@ -34,7 +34,11 @@
 - **Carried-over tests** keep passing; when a ported package changes behaviour, its tests change in the same task with
   the reason in the report.
 
-## Current state (2026-12-18)
+## Current state (2026-12-19)
+- 1861 JVM tests, 1856 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-860): `ember-core` 980
+  (`InstanceRecordTest`, `ModelInstancesTest`, `GrassShaderTest`, `InstancedShadowsTest`), `kits/kit-gameplay` 275
+  (`CoverRulesTest`, `CoverPlannerTest`, `GroundBuilderTest`), `demos/demo-ground` 8 (`ScatterRestTest` with trunks).
+  Manual: desktop pictures of `demo-ground`'s grass and trees; the phone run is still to be made (F3-080 notes).
 - 1838 JVM tests, 1833 passed and 5 skipped (`gradlew -q build`, 2026-12-18 after I3-850): `kits/kit-gameplay` 265
   (`ScatterRulesTest`, `ScattererTest`, `AreaChecksTest`, `ManySeedsTest`, `GroundBuilderTest`), `kits/kit-physics` 94
   (`PhysicsFootprintsTest`), `demos/demo-ground` 8 (`ScatterRestTest`). Manual: `demo-ground`'s measured run on the

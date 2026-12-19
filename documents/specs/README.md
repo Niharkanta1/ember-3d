@@ -80,7 +80,7 @@
 | F3-077 | Render fixes: grey textures, blend while playing (`F3-077-RENDER-FIXES.md`) | 5b | `ember-core` (`ember.assets`, `ember.render`) | Implemented 2026-12-18 |
 | F3-078 | Generated ground (`F3-078-GENERATED-GROUND.md`) | 5b | `kit-gameplay` (`kit.procgen`), `ember-core`, `kit-physics` | Implemented 2026-12-18 |
 | F3-079 | Scattering and the checks (`F3-079-SCATTERING-AND-CHECKS.md`) | 5b | `kit-gameplay` (`kit.procgen`), `kit-physics` | Implemented 2026-12-18 |
-| F3-080 | Ground cover: grass and trees (`F3-080-GRASS-AND-TREES.md`) | 5b | `ember-core` (`ember.render`), `kit.procgen` | Ready, approved 2026-12-18 |
+| F3-080 | Ground cover: grass and trees (`F3-080-GRASS-AND-TREES.md`) | 5b | `ember-core` (`ember.render`), `kit.procgen` | Implemented 2026-12-19; phone run pending |
 | F3-081 | See-through window (`F3-081-SEE-THROUGH-WINDOW.md`) | 5b | `ember-core` (`ember.render`) | Ready, approved 2026-12-18 |
 | F3-082 | Water areas (`F3-082-WATER-AREAS.md`) | 5b | `ember-physics`, `kit.character`, `kit-physics` | Ready, approved 2026-12-18 |
 | F3-083 | Render scale by quality tier (graphics levels) (`F3-083-RENDER-SCALE-BY-TIER.md`) | 5b | `ember-core` (`ember.render`) | Ready, approved 2026-12-18 |

@@ -42,6 +42,7 @@ public final class DesktopLauncher {
         Log.get("launcher").info("Ember3D Ground " + version + (devMode ? " (dev mode)" : ""));
         try {
             EngineConfig config = GroundDemo.config(devMode);
+            config.instancedShadows = true;   // the desktop's quality: trees cast shadows (F3-080)
             if (devMode) {
                 devSetup.accept(config);
             }

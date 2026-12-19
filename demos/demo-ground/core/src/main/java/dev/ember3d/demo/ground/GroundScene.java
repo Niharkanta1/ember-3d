@@ -1,5 +1,7 @@
 package dev.ember3d.demo.ground;
 
+import com.badlogic.gdx.Application;
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
@@ -25,6 +27,7 @@ import dev.ember3d.kit.physics.PhysicsGround;
 import dev.ember3d.kit.procgen.AreaGround;
 import dev.ember3d.kit.procgen.AreaModules;
 import dev.ember3d.kit.procgen.AreaPlan;
+import dev.ember3d.kit.procgen.CoverPlanner;
 import dev.ember3d.kit.procgen.Ground;
 import dev.ember3d.kit.procgen.GroundBuilder;
 import dev.ember3d.kit.procgen.GroundRule;
@@ -47,7 +50,8 @@ import java.util.Locale;
 
 /**
  * A world of generated ground (F3-078): areas of three themes joined by paths, made around the player while walking,
- * a few steps a frame, with crates, barrels and supplies strewn by each theme's scatter rules (F3-079); the debug
+ * a few steps a frame, with crates, barrels and supplies strewn by each theme's scatter rules (F3-079), and grass and
+ * trees by its cover rules (F3-080), less of the grass on a phone ({@link CoverQuality}); the debug
  * overlay shows the checks of the area the player is in. The caption shows where the player is and what making the ground costs; "Measure" runs through
  * 20 areas three times at 8 m/s and reports every step's time.
  */
@@ -126,8 +130,12 @@ final class GroundScene extends Scene {
         builder = new GroundBuilder(context().assets(), rule, ground, new PhysicsGround(physics), "material.ground");
         builder.prepare(PREPARED);
         builder.setStepListener(this::stepped);
-        builder.setScattering(new Scatterer(footprints),
-                new PrefabScatterSpawner(context().prefabs(), footprints, LOOT));
+        PrefabScatterSpawner spawner = new PrefabScatterSpawner(context().prefabs(), footprints, LOOT);
+        builder.setScattering(new Scatterer(footprints), spawner);
+        CoverPlanner cover = new CoverPlanner(footprints);
+        CoverQuality.of(Gdx.app.getType() == Application.ApplicationType.Android)
+                .apply(cover, context().renderer().materials().get("material.grass"));
+        builder.setCover(cover, spawner);
         streamer = new WorldStreamer(world(), context().events(), generator, seed, builder, STREAMING);
         SectorLayout layout = generator.generate(seed, 0, 0);
         AreaPlan camp = rule.plan(layout, layout.safeRoom());

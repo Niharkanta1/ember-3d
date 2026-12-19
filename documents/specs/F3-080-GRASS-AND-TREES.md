@@ -1,7 +1,6 @@
 # F3-080 — Ground cover: grass and trees
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
-  proposal as written
+- Status: Implemented 2026-12-19 (I3-860); the phone run (criterion 3) is still to be made: no phone was connected
 - Phase: 5b
 - Module / package: `ember-core` (`ember.render`, `render.internal`, the shader `ember.grass`); `kit-gameplay`
   (`kit.procgen`)
@@ -138,3 +137,68 @@ GLES 3.0 headers), shadow-pass test for instanced batches. Pictures and phone nu
 2. **Tuft models:** made by script in the demo for a start (crossed blades); proper ones in the game's art.
 3. **Wind** depends on F3-074's wind being readable by a shader each frame (`EnvironmentStage`); if it is not, this
    task adds the uniform.
+
+## Implementation notes (I3-860, 2026-12-19)
+**What is where**
+- `ember.render`: `ModelInstances` (a component: model, material, bounds and a pooled direct buffer of records grown in
+  powers of two; `records(count)` marks it changed) and `InstanceRecord` (packs and reads one 16-byte record).
+- `render.internal`: `RecordBatch` (one per `ModelInstances` entity: a template model and an instanced copy of each
+  mesh, from a pool of free copies keyed by the source mesh), drawn by `WorldPass` with the instanced models, culled by
+  the component's bounds; `EmberDepthShaders` (gdx-gltf's depth shader with `a_i_world`, so instanced models can cast
+  shadows); `EmberShader` sets the new engine uniform `u_wind` (x, z, gusts) from `EnvironmentStage`'s look each frame.
+- The shader `ember.grass` (`ember/grass.vert` with `ember/toon.frag`; lit, instanced, shadowed, fog; falls back to
+  `ember.unlit`): places, sizes and turns each tuft from its record, bends it with wind and gust noise by the
+  vertex's weight (`COLOR_0.r`), and fades it out between `fadeStart` and `fadeEnd` by shrinking.
+- `kit.procgen`: `CoverRules` (a theme's `"grass"` and `"trees"` files, combined), `CoverPlanner` (trees, then grass,
+  a few rows a step), `CoverArea` (one `ModelInstances` per grass kind, the trees, the shade), `CoverTree`.
+  `GroundBuilder.setCover(planner, trunks)` adds the steps "cover" (after the heights), "grass" and "trees" (after the
+  spawn); `coverOf(area)` returns an area's cover.
+- `EngineConfig.instancedShadows` (off by default) lets instanced models cast shadows.
+- `demos/demo-ground`: three tuft models made by `make_cover.py`, the four tree models of spike S3-11, trunk prefabs,
+  `material.grass`, a cover file per theme, `CoverQuality` (phone or desktop), and the cover steps in "Measure"; the
+  desktop launcher turns instanced shadows on.
+
+**Decided on the way**
+- A record is x and z in signed centimetres and y in signed millimetres from the area's origin (the hub's height), so
+  an area may span ±327 m across and ±32 m up; the 4 spare bytes hold the ground colour under the tuft (the root
+  colour, darkened in tree shade), so the roots match the ground without a texture lookup.
+- The palette is the material's `tint0` to `tint7`; the rules give tint indices, not `"palette.grass"`.
+- Trees go first and stamp their canopy shade into a byte per ground sample; the ground's colours and the grass roots
+  are darkened by it (risk 1: baked shade, as proposed).
+- Trunks are capsule prefabs of fixed size (the models are scaled, the trunks are not), and they take part in the
+  scatter checks as fixed obstacles, so props keep off them and the walkable checks see them.
+- Tree steps are bounded by the deadline (2 to 16 rows of the tree lattice a step) instead of a fixed count: two rows a
+  step did not fit 3×3 areas into 20 steps.
+- Grass points are snapped to whole centimetres before their ground sample is read, so the record and the sample
+  agree.
+- libGDX finds a shader's instanced attribute locations by usage and unit, so the three record attributes have
+  different usages (`Generic`, `Tangent`, `BiNormal`; the names mean nothing here). With one usage, every attribute
+  landed on one location and no grass drew (`GrassShaderTest` checks this).
+- The shadow pass has its own instanced copies of each mesh: libGDX leaves attribute divisors set in a mesh's vertex
+  array, so a copy drawn by both the depth shader and the colour shader read vertices per instance and the trees
+  vanished once shadows were on.
+
+**Checked**
+- `InstanceRecordTest` 3, `ModelInstancesTest` 4, `GrassShaderTest` 2, `InstancedShadowsTest` 2, `CoverRulesTest` 3,
+  `CoverPlannerTest` 6 (20 areas hash to a fixed value: 63,630 tufts and 428 trees), `GroundBuilderTest` 14 (1 new),
+  `demo-ground` `ScatterRestTest` (with trunks: 261 props among 149 trunks, all asleep after 3 s, the most any moved
+  0.28 m). With trunks among the props, 2,268 areas of 200 seeds passed the checks, 36 on a second attempt.
+- Desktop pictures by script (home area, dev mode): short and tall tufts with flowers, none on the path; trees on the
+  grass with darker ground under them; with instanced shadows the trees cast shadows on the ground and the cliffs.
+  13 grass entities with 8,737 tufts and 35 trees in the first areas; 7 of 13 batches on screen; 45 draw calls, 63
+  with instanced shadows.
+
+**Deviations**
+- Criterion 3 (the phone's steps and upload) is not measured: no phone was connected in this session.
+- Criteria 4 and 5 were checked only by reading the code: the wind is read each frame and the fade is in the shader.
+  No picture compares two weathers or distances.
+- The planner's API is `start(ground, rules, worldSeed, out)` and `step(deadline)`, not the sketch's single call.
+- F3-083's tiers do not exist yet: `CoverQuality` (density, kinds, fade) and `EngineConfig.instancedShadows` stand
+  in for them until I3-875.
+- Instanced shadows cover the instanced models (trees) on screen; grass casts no shadow.
+- `ember.grass` draws only `ModelInstances`; a plain instanced `Model` with it is not supported (its records would be
+  missing).
+- The tree models are S3-11's, not new ones.
+- `demo-shaders` does not show `ember.grass` (it draws only `ModelInstances`); its test that every built-in shader is
+  shown leaves `ember.grass` out by name, and `demo-ground` shows it.
+- Full build 2026-12-19: 1861 JVM tests, 1856 passed and 5 skipped.

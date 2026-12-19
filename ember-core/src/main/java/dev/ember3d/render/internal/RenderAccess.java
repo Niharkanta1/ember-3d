@@ -3,6 +3,7 @@ package dev.ember3d.render.internal;
 import dev.ember3d.assets.internal.ShaderFiles.ShaderFile;
 import dev.ember3d.render.Material;
 import dev.ember3d.render.MaterialParams;
+import dev.ember3d.render.ModelInstances;
 import dev.ember3d.render.PostEffect;
 
 /**
@@ -40,6 +41,9 @@ public final class RenderAccess {
 
         /** Points an effect at a reloaded shader file (hot reload). */
         void setShader(PostEffect effect, ShaderFile shader);
+
+        /** The written records of a {@link ModelInstances} (F3-080), positioned at 0 and limited to its count. */
+        java.nio.ByteBuffer records(ModelInstances instances);
     }
 
     private static Hooks hooks;

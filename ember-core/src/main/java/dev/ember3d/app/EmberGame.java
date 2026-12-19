@@ -80,6 +80,7 @@ public class EmberGame implements ApplicationListener {
             GdxRenderer renderer = GdxRenderer.create(c.qualityTier, c.backgroundColor);
             if (renderer != null) {
                 renderer.setViewCulling(c.viewCulling);
+                renderer.setInstancedShadows(c.instancedShadows);
             }
             return renderer;
         });

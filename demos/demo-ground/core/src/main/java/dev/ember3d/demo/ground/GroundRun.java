@@ -26,10 +26,10 @@ final class GroundRun {
     private final FloatArray framesWith = new FloatArray();
     private final FloatArray framesWithout = new FloatArray();
     /** The step kinds of {@code GroundBuilder}, in order, with each kind's worst time this round. */
-    private static final String[] KINDS = {"heights", "mesh", "upload", "collision", "fields", "ground check", "plan",
-        "check", "spawn", "entity"};
-    /** The first of the scatter kinds, reported on the round's second line. */
-    private static final int SCATTER = 4;
+    private static final String[] KINDS = {"heights", "cover", "mesh", "upload", "collision", "fields", "ground check",
+        "plan", "check", "spawn", "grass", "trees", "entity"};
+    /** The first of the scatter and cover kinds, reported on the round's second line. */
+    private static final int SCATTER = 5;
     private final float[] worst = new float[KINDS.length];
     private int areas;
     private final StringBuilder report = new StringBuilder();
