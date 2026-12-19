@@ -30,6 +30,11 @@
     { "id": "cover.forest", "path": "cover/forest.cover.json", "type": "json", "group": "global" },
     { "id": "cover.quarry", "path": "cover/quarry.cover.json", "type": "json", "group": "global" },
     { "id": "cover.ruins", "path": "cover/ruins.cover.json", "type": "json", "group": "global" },
+    { "id": "material.bark", "path": "materials/tree.material.json", "type": "material", "group": "global" },
+    { "id": "material.leaves-broadleaf", "path": "materials/tree.material.json", "type": "material", "group": "global" },
+    { "id": "material.leaves-canopy", "path": "materials/tree.material.json", "type": "material", "group": "global" },
+    { "id": "material.leaves-palm", "path": "materials/tree.material.json", "type": "material", "group": "global" },
+    { "id": "material.leaves-bush", "path": "materials/tree.material.json", "type": "material", "group": "global" },
     { "id": "material.grass", "path": "materials/grass.material.json", "type": "material", "group": "global" }
   ]
 }

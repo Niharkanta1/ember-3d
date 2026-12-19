@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g3d.Renderable;
 import com.badlogic.gdx.graphics.g3d.Shader;
+import com.badlogic.gdx.graphics.g3d.attributes.BlendingAttribute;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.utils.ObjectSet;
 import dev.ember3d.core.Log;
@@ -28,6 +29,15 @@ final class EmberShaderProvider extends PBRShaderProvider {
     final FrameUniforms frame;
     private final PBRShaderConfig base;
     private final ObjectSet<String> failed = new ObjectSet<>();
+    /** Not opened by the see-through window (F3-081). */
+    static final int WINDOW_NONE = 0;
+    /** Opened by its own shader, which discards: blended materials and games' shaders. */
+    static final int WINDOW_DIRECT = 1;
+    /** Its depth is written first by a small shader that discards; its own shader draws where the depth is equal. */
+    static final int WINDOW_SPLIT = 2;
+    private static final java.util.Set<String> SPLIT = java.util.Set.of("ember.toon", "ember.pbr", "ember.unlit");
+    /** Looking for or compiling the depth shader of {@link #WINDOW_SPLIT}. */
+    boolean depthPass;
     private Texture white;
     private int compiled;
 
@@ -46,6 +56,16 @@ final class EmberShaderProvider extends PBRShaderProvider {
             prefix += "#define ambientBelowFlag\n";   // F3-072
         }
         prefix += ExtrasAttribute.defines(extras(renderable));
+        int window = window(renderable);   // F3-081
+        if (window == WINDOW_DIRECT || depthPass) {
+            prefix += "#define emberSeeThroughFlag\n";
+        }
+        if (window == WINDOW_SPLIT) {
+            prefix += "#define emberWindowSplitFlag\n";
+        }
+        if (depthPass) {
+            prefix += "#define emberWindowDepthFlag\n";
+        }
         return instanced(renderable) ? prefix + "#define " + INSTANCED_FLAG + "\n" : prefix;
     }
 
@@ -54,6 +74,40 @@ final class EmberShaderProvider extends PBRShaderProvider {
         ExtrasAttribute e = renderable.environment == null ? null
                 : (ExtrasAttribute) renderable.environment.get(ExtrasAttribute.TYPE);
         return e == null ? 0 : e.bits;
+    }
+
+    /**
+     * How the see-through window opens the renderable: {@link #WINDOW_NONE}, {@link #WINDOW_DIRECT} or {@link
+     * #WINDOW_SPLIT}. Only the engine's own solid shaders are split: their fragment stages discard nothing else.
+     */
+    int window(Renderable renderable) {
+        if (!seeThrough(renderable)) {
+            return WINDOW_NONE;
+        }
+        EmberMaterialAttribute a = (EmberMaterialAttribute) renderable.material.get(EmberMaterialAttribute.TYPE);
+        BlendingAttribute blend = (BlendingAttribute) renderable.material.get(BlendingAttribute.Type);
+        return SPLIT.contains(a.entry.file.id()) && (blend == null || !blend.blended)
+                && (a.material == null || a.material.depthTest() && a.material.depthWrite())
+                ? WINDOW_SPLIT : WINDOW_DIRECT;
+    }
+
+    /** The shader that writes the depth of a {@link #WINDOW_SPLIT} renderable before its own shader draws it. */
+    Shader windowDepthShader(Renderable renderable) {
+        depthPass = true;
+        try {
+            return getShader(renderable);
+        } finally {
+            depthPass = false;
+        }
+    }
+
+    /** Whether the see-through window may open the renderable (F3-081). */
+    boolean seeThrough(Renderable renderable) {
+        if (!frame.window.active) {
+            return false;
+        }
+        EmberMaterialAttribute a = (EmberMaterialAttribute) renderable.material.get(EmberMaterialAttribute.TYPE);
+        return a != null && a.seeThrough();
     }
 
     /** Whether the renderable is an instanced draw (F3-018). */
@@ -102,7 +156,7 @@ final class EmberShaderProvider extends PBRShaderProvider {
         String fs = config.fragmentShader;
         EmberShader shader;
         config.vertexShader = source.vertex.text;
-        config.fragmentShader = source.fragment.text;
+        config.fragmentShader = depthPass ? library.windowDepthFragment().text : source.fragment.text;
         try {
             shader = new EmberShader(renderable, config, prefix, key, source, this);
         } finally {
@@ -111,7 +165,7 @@ final class EmberShaderProvider extends PBRShaderProvider {
         }
         if (!shader.program.isCompiled()) {
             report(source, prefix, GlslAssembler.mapLog(shader.program.getLog(), GlslAssembler.lineCount(prefix),
-                    source.vertex, source.fragment));
+                    source.vertex, depthPass ? library.windowDepthFragment() : source.fragment));
             shader.dispose();
             return null;
         }

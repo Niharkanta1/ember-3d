@@ -170,6 +170,18 @@ Setting values does not allocate; set them every frame if you like.
 **Hit flashes:** set `Model.flash` (alpha is the strength, 0 is off). `kit.common`'s `HitFlashSystem` does it from a
 `HitFlash` component. Every shader that writes its colour through `ember_writeColor` shows it, your own included.
 
+**See-through window:** keeps the player in sight behind trees and walls. Materials of things that may stand in the way
+set the parameter `seeThrough` to 1 (`ember.toon`, `ember.pbr` and `ember.unlit` have it); ground and characters should
+not. Turn the window on in `enter`, before the warm-up, and give it the player's chest every frame:
+```java
+context().renderer().seeThrough().setEnabled(true);                                   // enter
+context().renderer().seeThrough().setFocus(player.x, player.y + 1.2f, player.z);      // update
+```
+`setStyle` chooses `DITHERED` (the default), `CUT` or `SMOOTH` (drawn dithered on phones), `setRadius` the size as a
+share of the screen's height, and `setMask` the shape: `"ember.window-soft"`, `"ember.window-leafy"` or a texture of
+yours, white where it is open. Keep it to things that really stand in the way: each opened part is drawn twice. The window belongs to the renderer: turn it off in `exit`. The Lighting panel has all of
+it under "See-through window"; `demo-ground` (key V) shows the looks.
+
 **Warming up:** shader variants compile at first use. Call `context.renderer().materials().warmUp(world())` at the
 end of a scene's `enter` so the first frame does not stall.
 
@@ -282,7 +294,7 @@ code. `demo-shaders` has two complete examples: `shaders/water.*` (a lit surface
 | Key | Meaning |
 |---|---|
 | `vertex`, `fragment` | GLSL sources: engine files (`ember/standard.vert`, `ember/post.vert`) or your `glsl` assets |
-| `features` | what the shader supports: `lit`, `skinned`, `instanced`, `shadowed`, `fog`, `transparent`, `sceneDepth` (reads the scene's depth), `post` (a post effect). The engine compiles a variant per combination it needs. |
+| `features` | what the shader supports: `lit`, `skinned`, `instanced`, `shadowed`, `fog`, `transparent`, `sceneDepth` (reads the scene's depth), `seeThrough` (the see-through window opens it; brings the parameter `seeThrough`), `post` (a post effect). The engine compiles a variant per combination it needs. |
 | `params` | parameters with a `type` and a `default`; materials and `MaterialParams` set them |
 | `tiers` | the quality tiers the shader is for |
 | `fallback` | the shader used in release builds if this one fails to compile (else `ember.unlit`) |
@@ -322,6 +334,7 @@ A material then uses it with `"shader": "shader.water"`.
 | `screen` | `ember_screenUV`, `ember_linearDepth` |
 | `scene_depth` | `ember_fragmentDistance`, `ember_sceneDistanceBehind`, `ember_thickness` (needs the `sceneDepth` feature) |
 | `output` | `ember_writeColor` |
+| `see_through` | `seeThroughAlpha()`: call it first in `main` and multiply `baseColor.a` by it (needs the `seeThrough` feature) |
 | `post` | for post effects: `u_source`, `u_depth`, `u_texelSize`, `ember_sceneDistance(uv)` |
 
 **Hooks:** define these before including `ember/lights.glsl` to change how light falls without rewriting it:

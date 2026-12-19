@@ -34,6 +34,7 @@ import dev.ember3d.render.MaterialParams;
 import dev.ember3d.render.Lighting;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.Outline;
+import dev.ember3d.render.SeeThroughWindow;
 import java.util.Objects;
 import net.mgsx.gltf.data.GLTF;
 import net.mgsx.gltf.data.material.GLTFMaterial;
@@ -142,13 +143,18 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         int count;
         /** Comes after everything solid (F3-072). */
         private final SkyDraw sky;
+        private final EmberShaderProvider shaders;
+        /** Draws of the see-through window's depth (F3-081), reused every frame. */
+        private final Array<Renderable> depths = new Array<>();
 
-        Sorter(SkyDraw sky) {
+        Sorter(SkyDraw sky, EmberShaderProvider shaders) {
             this.sky = sky;
+            this.shaders = shaders;
         }
 
         @Override
         public void sort(Camera camera, Array<Renderable> renderables) {
+            addWindowDepths(renderables);
             count += renderables.size;
             for (int i = 0; i < renderables.size; i++) {
                 Renderable r = renderables.get(i);
@@ -162,16 +168,58 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             super.sort(camera, renderables);
         }
 
+        /** A second draw for each part the see-through window opens: its depth, before everything else (F3-081). */
+        private void addWindowDepths(Array<Renderable> renderables) {
+            if (!shaders.frame.window.active) {
+                return;
+            }
+            int parts = renderables.size;
+            int used = 0;
+            for (int i = 0; i < parts; i++) {
+                Renderable r = renderables.get(i);
+                if (r.shader instanceof EmberShader s && s.window == EmberShaderProvider.WINDOW_SPLIT) {
+                    if (used == depths.size) {
+                        depths.add(new Renderable());
+                    }
+                    Renderable depth = depths.get(used++).set(r);
+                    depth.shader = null;
+                    depth.shader = shaders.windowDepthShader(depth);
+                    renderables.add(depth);
+                }
+            }
+        }
+
         @Override
         public int compare(Renderable a, Renderable b) {
+            boolean da = depthOnly(a);
+            if (da != depthOnly(b)) {
+                return da ? -1 : 1;
+            }
             if (blended(a) == blended(b)) {
                 int qa = queue(a);
                 int qb = queue(b);
                 if (qa != qb) {
                     return qa < qb ? -1 : 1;
                 }
+                boolean oa = opens(a);
+                if (oa != opens(b)) {
+                    return oa ? -1 : 1;
+                }
             }
             return super.compare(a, b);
+        }
+
+        /**
+         * Whether its own shader discards for the see-through window (F3-081). Those come first among the solid parts:
+         * a phone cannot reject what they hide before their depth is written, so ground drawn before them would be
+         * shaded in full.
+         */
+        private static boolean opens(Renderable r) {
+            return r.shader instanceof EmberShader s && s.window == EmberShaderProvider.WINDOW_DIRECT;
+        }
+
+        private static boolean depthOnly(Renderable r) {
+            return r.shader instanceof EmberShader s && s.depthOnly;
         }
 
         private static boolean blended(Renderable r) {
@@ -308,6 +356,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     private ModelAnimator animator;
     /** The shadow pass's shaders, kept for the warm-up (F3-026). */
     private com.badlogic.gdx.graphics.g3d.utils.DepthShaderProvider depthShaders;
+    private SeeThroughWindow seeThrough;
 
     /** A world pass drawing with the library's shaders and materials, in the environment {@code stage} works out. */
     public WorldPass(MaterialLibrary library, EnvironmentStage stage) {
@@ -320,6 +369,16 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         this.frame.blurs = blurs;
         this.lights = new SceneLights(library.tier(), size -> new DirectionalShadowLight(size, size));
         library.setWarmUp(this::warmUp);
+    }
+
+    /** The renderer's see-through window (F3-081); none without this call. */
+    void setSeeThrough(SeeThroughWindow window) {
+        this.seeThrough = Objects.requireNonNull(window, "window");
+    }
+
+    /** Takes over the see-through window for this frame; tests call it without drawing. */
+    void prepareWindow(PerspectiveCamera camera) {
+        frame.window.prepare(seeThrough, camera, library);
     }
 
     /** Installs the animation hook (F3-026); null removes it. */
@@ -363,6 +422,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             }
             return;
         }
+        prepareWindow(camera);
         boolean sceneDepth = false;
         lights.update(world, alpha, lighting, camera, clearColor, library.devMode(), scenes.environment, stage);
         extras();
@@ -891,6 +951,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         Color c = outline.color;
         table.set("outlineColor", 4, true, c.r, c.g, c.b, 1f);
         table.set("outlineWidth", 1, false, outline.width, 0f, 0f, 0f);
+        boolean opens = false;
+        for (int i = 0; i < drawn.parts.size; i++) {
+            opens |= drawn.parts.get(i).seeThrough();
+        }
+        table.set(dev.ember3d.assets.internal.ShaderFiles.SEE_THROUGH, 1, false, opens ? 1f : 0f, 0f, 0f, 0f);
         return true;
     }
 
@@ -953,6 +1018,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         if (!prepare(world, a)) {
             return;
         }
+        prepareWindow(camera);
         if (viewLighting != null) {   // the lights decide the variants (counts, shadow map)
             lights.update(world, 1f, viewLighting, camera, viewClearColor, library.devMode(), scenes.environment,
                     stage);
@@ -996,6 +1062,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         for (Renderable r : renderables) {
             r.environment = scenes.environment;
             shaders.getShader(r);
+            if (shaders.window(r) == EmberShaderProvider.WINDOW_SPLIT) {
+                shaders.windowDepthShader(r);
+            }
             if (depthShaders != null) {   // the shadow pass (F3-026: skinned models were compiled while drawn)
                 com.badlogic.gdx.graphics.g3d.Shader shadow = depthShaders.getShader(r);
                 if (!depthCompiled.contains(shadow, true)) {
@@ -1044,11 +1113,20 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         return true;
     }
 
-    /** Applies the render state of every part whose material changed it since (blend, cull, depth, queue). */
-    private static void refreshState(Drawn drawn) {
+    /**
+     * Applies the render state of every part whose material changed it since (blend, cull, depth, queue), or that a
+     * smooth see-through window blends or no longer blends (F3-081).
+     */
+    private void refreshState(Drawn drawn) {
+        boolean smooth = frame.window.active && frame.window.style == SeeThroughWindow.Style.SMOOTH;
         for (int i = 0; i < drawn.parts.size; i++) {
             EmberMaterialAttribute a = drawn.parts.get(i);
-            if (a.material != null && RenderAccess.hooks().stateVersion(a.material) != a.stateVersion) {
+            if (a.material == null) {
+                continue;
+            }
+            boolean blend = smooth && a.material.blend() == Material.Blend.OPAQUE && a.seeThrough();
+            if (blend != a.smoothWindow || RenderAccess.hooks().stateVersion(a.material) != a.stateVersion) {
+                a.smoothWindow = blend;
                 applyState(drawn.partMaterials.get(i), a);
             }
         }
@@ -1130,7 +1208,13 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     private static void applyState(com.badlogic.gdx.graphics.g3d.Material m, EmberMaterialAttribute a) {
         Material material = a.material;
         switch (material.blend()) {
-            case OPAQUE -> m.remove(BlendingAttribute.Type);
+            case OPAQUE -> {
+                if (a.smoothWindow) {
+                    m.set(new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA, 1f));
+                } else {
+                    m.remove(BlendingAttribute.Type);
+                }
+            }
             case ALPHA -> m.set(new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA, 1f));
             case ADDITIVE -> m.set(new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE, 1f));
             case MULTIPLY -> m.set(new BlendingAttribute(GL20.GL_DST_COLOR, GL20.GL_ZERO, 1f));
@@ -1272,8 +1356,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         config.numDirectionalLights = slots.directional;
         config.numPointLights = slots.point;
         config.numSpotLights = slots.spot;
-        sorter = new Sorter(sky);
         shaders = new EmberShaderProvider(config, library, frame);
+        sorter = new Sorter(sky, shaders);
         library.setVariantCounter(shaders::variantCount);
         depthShaders = new EmberDepthShaders(config.numBones);
         scenes = new SceneManager(shaders, depthShaders, sorter);

@@ -91,7 +91,7 @@ class ShaderFilesTest {
                 "bad.shader.json: \"vertex\" must be an ID",
                 "bad.shader.json: \"fragment\" must be an ID",
                 "bad.shader.json: features: \"glowing\" is not one of fog, instanced, lit, post, sceneDepth, "
-                        + "shadowed, skinned, transparent",
+                        + "seeThrough, shadowed, skinned, transparent",
                 "bad.shader.json: tiers: \"ULTRA\" is not one of LOW_POLY, SEMIREALISTIC",
                 "bad.shader.json: tiers: list at least one tier",
                 "bad.shader.json: params.a: type: must be one of float, vec2, vec3, vec4, color, int, bool, texture",

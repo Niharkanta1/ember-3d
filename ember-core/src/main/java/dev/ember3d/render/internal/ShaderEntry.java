@@ -20,10 +20,14 @@ final class ShaderEntry {
     /** Why the stages could not be assembled, or null. */
     final String problem;
 
+    /** Whether the see-through window can open it (F3-081); kept here as it is asked for every draw. */
+    final boolean seesThrough;
+
     ShaderEntry(String id, ShaderFile file, String compileFallback, GlslAssembler.Result vertex,
             GlslAssembler.Result fragment, String problem) {
         this.id = id;
         this.file = file;
+        this.seesThrough = file.seesThrough();
         this.compileFallback = compileFallback;
         this.vertex = vertex;
         this.fragment = fragment;

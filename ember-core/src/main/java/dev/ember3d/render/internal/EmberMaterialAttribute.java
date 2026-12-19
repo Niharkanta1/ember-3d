@@ -1,6 +1,7 @@
 package dev.ember3d.render.internal;
 
 import com.badlogic.gdx.graphics.g3d.Attribute;
+import dev.ember3d.assets.internal.ShaderFiles;
 import dev.ember3d.render.Material;
 import dev.ember3d.render.MaterialParams;
 
@@ -26,8 +27,25 @@ final class EmberMaterialAttribute extends Attribute {
     /** The model's flash colour (F3-016, {@code Model.flash}), read every draw; null draws no flash. */
     com.badlogic.gdx.graphics.Color flash;
 
+    /** Drawn blended although the material is opaque: a smooth see-through window is on (F3-081). */
+    boolean smoothWindow;
+
     EmberMaterialAttribute() {
         super(TYPE);
+    }
+
+    /** Whether the see-through window opens the part (F3-081): the shader can, and {@code seeThrough} is on. */
+    boolean seeThrough() {
+        if (entry == null || !entry.seesThrough) {
+            return false;
+        }
+        ParamTable table = overrides == null ? null : RenderAccess.hooks().table(overrides);
+        int slot = table == null ? -1 : table.find(ShaderFiles.SEE_THROUGH);
+        if (slot < 0 && material != null) {
+            table = RenderAccess.hooks().table(material);
+            slot = table.find(ShaderFiles.SEE_THROUGH);
+        }
+        return (slot >= 0 ? table.value(slot, 0) : entry.file.param(ShaderFiles.SEE_THROUGH).value()[0]) > 0.5f;
     }
 
     @Override
@@ -41,6 +59,7 @@ final class EmberMaterialAttribute extends Attribute {
         a.stateVersion = stateVersion;
         a.lights = lights;
         a.flash = flash;
+        a.smoothWindow = smoothWindow;
         return a;
     }
 

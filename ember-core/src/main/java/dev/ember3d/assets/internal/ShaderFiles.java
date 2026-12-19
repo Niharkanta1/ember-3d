@@ -23,13 +23,19 @@ public final class ShaderFiles {
 
     /** Shader features a file may declare. */
     public static final Set<String> FEATURES = Set.of("lit", "skinned", "instanced", "shadowed", "fog", "transparent",
-            "post", "sceneDepth");
+            "post", "sceneDepth", "seeThrough");
 
     /** The feature of a post effect shader (F3-014); it cannot be combined with another. */
     public static final String POST = "post";
 
     /** The feature of a material shader that reads the scene depth behind it (F3-016): {@code u_sceneDepth}. */
     public static final String SCENE_DEPTH = "sceneDepth";
+
+    /**
+     * The feature of a material shader that the see-through window can open (F3-081, {@code ember/see_through.glsl}).
+     * It brings the number parameter of the same name, 0 unless a material turns it on.
+     */
+    public static final String SEE_THROUGH = "seeThrough";
 
     /** Quality tier names, as {@code QualityTier} in {@code ember.render} (which this package cannot see). */
     public static final Set<String> TIERS = Set.of("LOW_POLY", "SEMIREALISTIC");
@@ -44,7 +50,7 @@ public final class ShaderFiles {
      */
     public static final Set<String> ENGINE_UNIFORMS = Set.of("time", "deltaTime", "screenSize", "cameraNearFar",
             "modelFlash", "sceneDepth", "ambientBelow", "emberFogSky", "emberFogLow", "emberFogLowColor",
-            "emberShadowStrength", "wind",
+            "emberShadowStrength", "wind", "emberWindow", "emberWindowStyle", "emberWindowMask",
             "emberSkyTop", "emberSkyHorizon", "emberSkyGround", "emberToSun", "emberSunColor", "emberSunShape",
             "emberSkyPicture0", "emberSkyPicture0Shape", "emberSkyPicture1", "emberSkyPicture1Shape",
             "emberSkyPicture2", "emberSkyPicture2Shape", "emberSkyRight", "emberSkyUp", "emberSkyForward",
@@ -124,6 +130,11 @@ public final class ShaderFiles {
             return features.contains(SCENE_DEPTH);
         }
 
+        /** Whether the see-through window can open this material shader (feature {@code seeThrough}, F3-081). */
+        public boolean seesThrough() {
+            return features.contains(SEE_THROUGH);
+        }
+
         /** Parameter names in declaration order, for messages. */
         public String paramNames() {
             StringBuilder b = new StringBuilder();
@@ -175,6 +186,17 @@ public final class ShaderFiles {
                 if (param != null) {
                     params.add(param);
                 }
+            }
+        }
+        if (features.contains(SEE_THROUGH)) {
+            Param own = null;
+            for (Param param : params) {
+                own = param.name().equals(SEE_THROUGH) ? param : own;
+            }
+            if (own == null) {
+                params.add(new Param(SEE_THROUGH, ParamType.FLOAT, new float[4], null));
+            } else if (own.type() != ParamType.FLOAT) {
+                problems.add(where + ": params.seeThrough: the feature \"seeThrough\" needs it to be a float");
             }
         }
         if (problems.size() != before) {

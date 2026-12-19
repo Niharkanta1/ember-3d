@@ -1,5 +1,6 @@
 package dev.ember3d.render.internal;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.JsonReader;
@@ -7,6 +8,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.ObjectMap;
 import com.badlogic.gdx.utils.ObjectSet;
 import dev.ember3d.assets.Assets;
+import dev.ember3d.assets.internal.EngineTextures;
 import dev.ember3d.assets.internal.ShaderFiles;
 import dev.ember3d.assets.internal.ShaderFiles.MaterialFile;
 import dev.ember3d.assets.internal.ShaderFiles.Param;
@@ -17,6 +19,7 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.render.Material;
 import dev.ember3d.render.Materials;
 import dev.ember3d.render.QualityTier;
+import dev.ember3d.render.SeeThroughWindow;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -35,6 +38,8 @@ public final class MaterialLibrary implements Materials {
     /** The built-in post effect shaders (F3-014), files as the material shaders'. */
     public static final List<String> BUILT_IN_POST = List.of("ember.glow", "ember.pixelate", "ember.grade",
             "ember.vignette", "ember.fade", "ember.edges");
+    /** The engine's own pictures, the see-through window's masks (F3-081): {@code ember/textures/<name>.png}. */
+    static final List<String> BUILT_IN_TEXTURES = List.of(SeeThroughWindow.SOFT_MASK, SeeThroughWindow.LEAFY_MASK);
     /** The shader drawn in dev runs where a shader failed. */
     static final String ERROR_SHADER = "ember.error";
     /** The internal shader of the outline pass (F3-015). */
@@ -68,6 +73,8 @@ public final class MaterialLibrary implements Materials {
     private final ObjectMap<String, ShaderEntry> postEntries = new ObjectMap<>();
     private final ObjectMap<String, Material> assetMaterials = new ObjectMap<>();
     private final ObjectMap<String, Texture> textures = new ObjectMap<>();
+    private final ObjectMap<String, Texture> builtInTextures = new ObjectMap<>();
+    private GlslAssembler.Result windowDepth;
     private final Map<Object, ObjectMap<String, String>> extras = new IdentityHashMap<>();
     private final Array<Material> created = new Array<>(false, 8);
     private final ObjectSet<String> reported = new ObjectSet<>();
@@ -455,6 +462,53 @@ public final class MaterialLibrary implements Materials {
             return null;
         }
         return assets.get(id, String.class);
+    }
+
+    /**
+     * The see-through window's mask (F3-081): the engine's own picture or a loaded texture asset, else {@code
+     * fallback}, with one error in the log. Null without GL.
+     */
+    Texture mask(String id, String fallback) {
+        Texture own = builtInTexture(id);
+        if (own != null || Gdx.gl == null) {
+            return own;
+        }
+        String problem = assets == null || !assets.contains(id) ? "is not in the manifest"
+                : !"texture".equals(assets.type(id)) ? "is a " + assets.type(id) + ", not a texture"
+                : !assets.isLoaded(id) ? "is not loaded (its group is not loaded)" : null;
+        if (problem == null) {
+            return texture(id);
+        }
+        report("mask:" + id, "The see-through window's mask '" + id + "' " + problem + "; '" + fallback
+                + "' is used. The engine's own: " + String.join(", ", BUILT_IN_TEXTURES));
+        return builtInTexture(fallback);
+    }
+
+    /** One of {@link #BUILT_IN_TEXTURES}, loaded at its first use; null for other IDs and without GL. */
+    private Texture builtInTexture(String id) {
+        Texture t = builtInTextures.get(id);
+        if (t == null && Gdx.gl != null && BUILT_IN_TEXTURES.contains(id)) {
+            t = EngineTextures.load(id.substring("ember.".length()));
+            builtInTextures.put(id, t);
+        }
+        return t;
+    }
+
+    /** The fragment stage that writes only depth, for the see-through window (F3-081). */
+    GlslAssembler.Result windowDepthFragment() {
+        if (windowDepth == null) {
+            windowDepth = GlslAssembler.assemble(GlslAssembler.header(false, List.of()),
+                    "ember/see_through_depth.frag", this::glsl);
+        }
+        return windowDepth;
+    }
+
+    /** Disposes the engine's own textures; the renderer calls it at the end. */
+    void dispose() {
+        for (Texture t : builtInTextures.values()) {
+            t.dispose();
+        }
+        builtInTextures.clear();
     }
 
     /** A texture asset for a texture parameter; null (and logged once) when it cannot be had. */

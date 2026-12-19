@@ -402,7 +402,7 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | I3-840 Generated ground | F3-078 | Implemented 2026-12-18; steps over 2 ms on the phone accepted | I3-830 |
 | I3-850 Scattering and the checks | F3-079 | Implemented 2026-12-18; one 2.2 ms check step on the phone accepted | I3-840 |
 | I3-860 Ground cover: grass and trees | F3-080 | Implemented 2026-12-19; the phone run is still to be made | I3-840, I3-835 |
-| I3-865 See-through window | F3-081 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-835 |
+| I3-865 See-through window | F3-081 | Implemented 2026-12-19; on the phone 0.5 to 0.7 ms of GPU time against 0.3, still 60 fps | I3-835 |
 | I3-870 Water areas | F3-082 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-840 |
 | I3-875 Render scale by quality tier | F3-083 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | — |
 | I3-880 Shooter movement, shots and hits on physics | F3-084 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-820 |

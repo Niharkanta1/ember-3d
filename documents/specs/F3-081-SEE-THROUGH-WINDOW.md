@@ -1,6 +1,6 @@
 # F3-081 — See-through window
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
+- Status: Implemented 2026-12-19, criterion 6 missed (see the notes); approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
   proposal as written
 - Phase: 5b
 - Module / package: `ember-core` (`ember.render`, `render.internal`, shader includes)
@@ -122,3 +122,45 @@ on `ember.toon`, `ember.pbr` and `ember.unlit`; pictures of each style in `demo-
    world pass to split instanced batches each frame; possible later if the developer wants smooth on the phone.
 2. **Which objects list it** in a game: trees and tall props; walls of hand-made places. Ground and characters must
    not, or the player would see through themselves.
+
+## Implementation notes (I3-865, 2026-12-19)
+**Built**
+- `SeeThroughWindow` and `Renderer.seeThrough()`; `WindowFrame` projects the focus once a frame. The window's variants
+  are compiled only for materials with `seeThrough` on, and only while the window is enabled.
+- `see_through.glsl`, the feature in `ember.toon`, `ember.pbr`, `ember.unlit` and `ember.outline` (an outline opens with
+  its model), and the two masks, written by `tools/dev-scripts/make_window_masks.py` and opened by `EngineTextures`
+  in `assets.internal` (file access belongs there, ARCHITECTURE rule 9).
+- **Solid parts are drawn in two steps.** A small shader (`see_through_depth.frag`) first writes the depth of what stays
+  closed; the part's own shader, without `discard`, then draws where the depth is equal. Blended materials (`SMOOTH`)
+  and games' own shaders that list the feature discard directly and are drawn first among the solid parts.
+- The Lighting panel's "See-through window" part; `demo-ground`: keys V and T, buttons "Window" and "Tree", buttons in
+  a row under the caption (beside it they left the phone's screen); `demo-shaders`: key V brings a wall.
+
+**Measured** (RMX3461, release build, full resolution, behind a broadleaf tree that fills about half the screen; GPU
+time from timer queries, five rounds of 5 s a setting, rounds within 0.05 ms of each other; temporary harness, removed)
+
+| Version | Off | Dithered | Cut (leafy) |
+|---|---|---|---|
+| `discard` in the part's own shader | 14.2 ms | 23.6 ms | 23.4 ms |
+| the same, opened parts drawn first | 14.1 ms | 17.2 ms | 16.9 ms |
+| depth first, then equal depth (kept) | 14.05 ms | 14.74 ms (+0.69) | 14.59 ms (+0.54) |
+
+The phone holds 60 fps with the window open (16.66 ms a frame); with the first version it fell to 40.
+S3-11's "no cost" did not hold: its tree shader had `discard` compiled in for every style, so nothing was compared
+without it. A mean frame time at 60 fps is the screen's rate and hides such costs; use GPU timer queries.
+
+**Checked**
+- `SeeThroughWindowTest` 3, `SeeThroughShaderTest` 7, `ShaderFilesTest` and `MaterialTest` with the new feature and
+  parameter. Full build: 1871 JVM tests, 1866 passed and 5 skipped. An earlier full build failed once on
+  `PickingTest`'s time limit (0.106 ms against 0.1) while the computer was busy; the test passed alone three times.
+- Pictures: each style behind a tree in `demo-ground` on the desktop; dithered, leafy cut and smooth (drawn dithered)
+  on the phone; a wall in `demo-shaders` (dithered and leafy cut; smooth falls back there, as the demo runs on
+  `LOW_POLY`).
+
+**Deviations**
+- **Criterion 6 is missed:** 0.69 ms (dithered) and 0.54 ms (cut) against 0.3 ms, in the worst view.
+- The depth step adds a draw call for each opened part.
+- Criteria 3 (same size for near and far objects) and 4 (shadows stay whole) follow from the code (the circle is in
+  screen space; the shadow pass has its own shaders); no picture compares them.
+- `SMOOTH` was not looked at on `ember.pbr`; `ember.unlit` was not looked at in any style.
+- `demo-ground` runs on `SEMIREALISTIC` on the desktop, so that `SMOOTH` shows there.

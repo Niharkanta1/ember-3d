@@ -11,6 +11,7 @@
     { "id": "material.water", "path": "materials/water.material.json", "type": "material", "group": "global" },
     { "id": "material.glow", "path": "materials/glow.material.json", "type": "material", "group": "global" },
     { "id": "material.flash", "path": "materials/flash.material.json", "type": "material", "group": "global" },
+    { "id": "material.wall", "path": "materials/wall.material.json", "type": "material", "group": "global" },
     { "id": "material.metal", "path": "materials/metal.material.json", "type": "material", "group": "global" },
     { "id": "material.flat", "path": "materials/flat.material.json", "type": "material", "group": "global" },
     { "id": "glsl.scanlines.frag", "path": "shaders/scanlines.frag", "type": "glsl", "group": "global" },

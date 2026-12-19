@@ -71,6 +71,12 @@ public interface Renderer {
     Decals decals();
 
     /**
+     * The see-through window (F3-081): keeps a point, usually the player, in sight by opening what stands in front of
+     * it. Off at start; materials take part with the parameter {@code seeThrough} set to 1.
+     */
+    SeeThroughWindow seeThrough();
+
+    /**
      * The share of the window's width and height the world is drawn at, 0.25 to 1 (F3-052); 1 at start. Below 1 the
      * world is drawn smaller and scaled up smoothly, which saves a GPU limited by its pixels; the UI stays sharp. Not
      * used while {@code ember.pixelate} is on, which sets its own size.

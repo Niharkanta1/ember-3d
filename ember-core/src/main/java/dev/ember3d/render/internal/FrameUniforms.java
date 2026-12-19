@@ -26,6 +26,9 @@ final class FrameUniforms {
     EnvironmentStage.Look look;
     SkyBlurs blurs;
 
+    /** This frame's see-through window (F3-081). */
+    final WindowFrame window = new WindowFrame();
+
     void advance(float delta, int width, int height, float near, float far) {
         this.delta = delta;
         time += delta;

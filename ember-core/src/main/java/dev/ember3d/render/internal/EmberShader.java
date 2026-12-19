@@ -1,6 +1,8 @@
 package dev.ember3d.render.internal;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Camera;
+import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g3d.Attributes;
 import com.badlogic.gdx.graphics.g3d.Renderable;
@@ -46,6 +48,13 @@ final class EmberShader extends PBRShader {
     private int uFogLowColor;
     private int uShadowStrength;
     private SkyUniforms fogSky;
+    /** How the see-through window opens what it draws (F3-081), a {@code WINDOW_} value of the provider. */
+    final int window;
+    /** Writes only the depth of a {@link EmberShaderProvider#WINDOW_SPLIT} part. */
+    final boolean depthOnly;
+    private int uWindow;
+    private int uWindowStyle;
+    private int uWindowMask;
 
     EmberShader(Renderable renderable, PBRShaderConfig config, String prefix, ShaderEntry key, ShaderEntry source,
             EmberShaderProvider provider) {
@@ -56,6 +65,8 @@ final class EmberShader extends PBRShader {
         this.params = source.file.params();
         this.instanced = EmberShaderProvider.instanced(renderable);
         this.extras = EmberShaderProvider.extras(renderable);
+        this.window = provider.window(renderable);
+        this.depthOnly = provider.depthPass;
     }
 
     @Override
@@ -73,6 +84,9 @@ final class EmberShader extends PBRShader {
         uFogLow = program.fetchUniformLocation("u_emberFogLow", false);
         uFogLowColor = program.fetchUniformLocation("u_emberFogLowColor", false);
         uShadowStrength = program.fetchUniformLocation("u_emberShadowStrength", false);
+        uWindow = program.fetchUniformLocation("u_emberWindow", false);
+        uWindowStyle = program.fetchUniformLocation("u_emberWindowStyle", false);
+        uWindowMask = program.fetchUniformLocation("u_emberWindowMask", false);
         fogSky = (extras & ExtrasAttribute.FOG_SKY) != 0 ? new SkyUniforms(program) : null;
         paramLocations = new int[params.size()];
         for (int i = 0; i < paramLocations.length; i++) {
@@ -85,6 +99,7 @@ final class EmberShader extends PBRShader {
         EmberMaterialAttribute a = (EmberMaterialAttribute) renderable.material.get(EmberMaterialAttribute.TYPE);
         return a != null && a.entry == key && instanced == EmberShaderProvider.instanced(renderable)
                 && extras == EmberShaderProvider.extras(renderable)
+                && window == provider.window(renderable) && depthOnly == provider.depthPass
                 && super.canRender(renderable);
     }
 
@@ -111,6 +126,14 @@ final class EmberShader extends PBRShader {
         }
         if (uCameraNearFar >= 0) {
             program.setUniformf(uCameraNearFar, f.near, f.far);
+        }
+        if (depthOnly) {
+            Gdx.gl.glColorMask(false, false, false, false);
+        }
+        if (uWindow >= 0) {
+            WindowFrame w = f.window;
+            program.setUniformf(uWindow, w.x, w.y, w.radius, w.depth);
+            program.setUniformf(uWindowStyle, w.style.ordinal());
         }
         if (extras != 0 && f.extras != null) {
             setExtras(f.extras, f);
@@ -160,10 +183,32 @@ final class EmberShader extends PBRShader {
             Texture depth = provider.frame.sceneDepth.get();
             program.setUniformi(uSceneDepth, context.textureBinder.bind(depth != null ? depth : provider.white()));
         }
+        if (uWindowMask >= 0) {
+            Texture mask = provider.frame.window.mask;
+            program.setUniformi(uWindowMask, context.textureBinder.bind(mask != null ? mask : provider.white()));
+        }
         if ((extras & ExtrasAttribute.FOG_PICTURES) != 0 && provider.frame.look != null) {
             fogSky.bindForFog(program, provider.frame.look, provider.frame.blurs, context, provider.white());
         }
         super.render(renderable, combinedAttributes);
+    }
+
+    @Override
+    public void end() {
+        if (depthOnly) {
+            Gdx.gl.glColorMask(true, true, true, true);
+        }
+        super.end();
+    }
+
+    /** A split part draws only where the depth shader left its depth (F3-081). */
+    @Override
+    protected void bindMaterial(Attributes attributes) {
+        super.bindMaterial(attributes);
+        if (window == EmberShaderProvider.WINDOW_SPLIT && !depthOnly) {
+            context.setDepthTest(GL20.GL_EQUAL);
+            context.setDepthMask(false);
+        }
     }
 
     private void setParams(EmberMaterialAttribute a) {

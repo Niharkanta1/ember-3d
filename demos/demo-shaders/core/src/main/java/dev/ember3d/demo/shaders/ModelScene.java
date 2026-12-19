@@ -27,6 +27,7 @@ import dev.ember3d.render.Model;
 import dev.ember3d.render.Outline;
 import dev.ember3d.render.PickHit;
 import dev.ember3d.render.PointLight;
+import dev.ember3d.render.SeeThroughWindow;
 import dev.ember3d.render.SpotLight;
 
 /**
@@ -96,6 +97,10 @@ final class ModelScene extends Scene {
     private final PostShowcase post = new PostShowcase();
     private final Projectiles projectiles = new Projectiles();
     private final com.badlogic.gdx.utils.Array<Outline> outlines = new com.badlogic.gdx.utils.Array<>();
+    /** The wall that comes with the see-through window (F3-081), and the window's look: 0 off, then each style. */
+    private Transform wall;
+    private Model wallModel;
+    private int window;
     private Label caption;
     private OrbitCamera orbit;
     private TopDownCamera topDown;
@@ -175,6 +180,11 @@ final class ModelScene extends Scene {
         int walkerEntity = world().findByName("walker");
         walker = world().get(walkerEntity, Transform.class);
         outline(walkerEntity);
+        wall = spawn("wall", "model.crate", "material.wall", 0f, 0f, 0f);
+        wall.scale.set(4f, 3f, 0.3f);
+        wallModel = world().get(world().findByName("wall"), Model.class);
+        wallModel.visible = false;
+        outline(world().findByName("wall"));
 
         int camera = world().create();
         world().setName(camera, "camera");
@@ -314,6 +324,10 @@ final class ModelScene extends Scene {
         orbit.pixelSnap = post.pixelSnap();
         topDown.pixelSnap = post.pixelSnap();
         walk();
+        if (context().input().justPressed("window")) {
+            showWindow((window + 1) % (SeeThroughWindow.Style.values().length + 1));
+        }
+        updateWall();
         if (context().input().justPressed("toggle_outlines")) {
             for (Outline o : outlines) {
                 o.width = o.width > 0f ? 0f : OUTLINE_WIDTH;
@@ -337,6 +351,33 @@ final class ModelScene extends Scene {
         for (int i = 0; i < pulses.length; i++) {
             pulses[i].set("emissionStrength", 0.8f + 0.7f * MathUtils.sin(time * 3f + i * 0.63f));
         }
+    }
+
+    /** The see-through window's look (F3-081): 0 off, then dithered, cut with the leafy mask, and smooth. */
+    private void showWindow(int look) {
+        window = look;
+        wallModel.visible = look > 0;
+        SeeThroughWindow w = context().renderer().seeThrough().setEnabled(look > 0);
+        if (look > 0) {
+            SeeThroughWindow.Style style = SeeThroughWindow.Style.values()[look - 1];
+            w.setStyle(style).setMask(style == SeeThroughWindow.Style.CUT ? SeeThroughWindow.LEAFY_MASK
+                    : SeeThroughWindow.SOFT_MASK);
+        }
+    }
+
+    /** Keeps the wall between the camera and the walking pawn, which the window shows. */
+    private void updateWall() {
+        if (window == 0) {
+            return;
+        }
+        com.badlogic.gdx.math.Vector3 eye = context().renderer().camera().position;
+        float dx = eye.x - walker.position.x;
+        float dz = eye.z - walker.position.z;
+        float length = Math.max(0.01f, (float) Math.sqrt(dx * dx + dz * dz));
+        wall.position.set(walker.position.x + dx / length * 2f, 0f, walker.position.z + dz / length * 2f);
+        wall.setRotation(MathUtils.atan2(dx, dz) * MathUtils.radiansToDegrees, 0f, 0f);
+        wall.skipInterpolation();
+        context().renderer().seeThrough().setFocus(walker.position.x, 0.8f, walker.position.z);
     }
 
     /** The post preset's caption plus the camera mode, and the picked model in pick mode. */

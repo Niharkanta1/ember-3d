@@ -18,6 +18,7 @@ import dev.ember3d.render.Picking;
 import dev.ember3d.render.PostEffects;
 import dev.ember3d.render.QualityTier;
 import dev.ember3d.render.Renderer;
+import dev.ember3d.render.SeeThroughWindow;
 import java.util.Objects;
 
 /**
@@ -48,6 +49,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private final EnvironmentStage environment;
     private AirSink air;
     private final Runnable rebindScene;
+    private final SeeThroughWindow window;
     private WorldPass worldPass;
     private boolean viewCulling = true;
     private boolean instancedShadows;
@@ -71,6 +73,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         this.clearColor = new Color(Objects.requireNonNull(background, "background"));
         this.batch = Objects.requireNonNull(batch, "batch");
         this.materials = new MaterialLibrary(tier, false);
+        this.window = new SeeThroughWindow(tier);
         this.environment = new EnvironmentStage(lighting, clearColor, materials::assets, materials::devMode);
         this.post = new PostChain(materials);
         post.setEnvironment(environment);
@@ -217,6 +220,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         if (worldPass == null) {
             worldPass = new WorldPass(materials, environment);
             worldPass.setSceneDepth(post::sceneDepth, post::hasSceneDepth);
+            worldPass.setSeeThrough(window);
             worldPass.setDecals(decals);
             for (BillboardSource source : billboards) {
                 worldPass.addBillboards(source);
@@ -252,6 +256,11 @@ public final class GdxRenderer implements Renderer, Disposable {
     @Override
     public Environments environment() {
         return environment;
+    }
+
+    @Override
+    public SeeThroughWindow seeThrough() {
+        return window;
     }
 
     @Override
@@ -355,6 +364,7 @@ public final class GdxRenderer implements Renderer, Disposable {
             worldPass = null;
         }
         post.dispose();
+        materials.dispose();
         batch.dispose();
     }
 }

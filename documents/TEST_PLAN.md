@@ -35,6 +35,9 @@
   the reason in the report.
 
 ## Current state (2026-12-19)
+- 1871 JVM tests, 1866 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-865): `ember-core` 990
+  (`SeeThroughWindowTest`, `SeeThroughShaderTest`). Manual: pictures of the see-through window on the desktop and the
+  phone, and its GPU time on the phone (F3-081 notes).
 - 1861 JVM tests, 1856 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-860): `ember-core` 980
   (`InstanceRecordTest`, `ModelInstancesTest`, `GrassShaderTest`, `InstancedShadowsTest`), `kits/kit-gameplay` 275
   (`CoverRulesTest`, `CoverPlannerTest`, `GroundBuilderTest`), `demos/demo-ground` 8 (`ScatterRestTest` with trunks).

@@ -2,7 +2,7 @@
   "version": 1,
   "vertex": "ember/outline.vert",
   "fragment": "ember/outline.frag",
-  "features": ["skinned", "fog"],
+  "features": ["skinned", "fog", "seeThrough"],
   "params": {
     "outlineColor": { "type": "color", "default": "#1a1420" },
     "outlineWidth": { "type": "float", "default": 2 }

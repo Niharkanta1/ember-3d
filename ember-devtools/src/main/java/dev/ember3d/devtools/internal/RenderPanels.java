@@ -28,6 +28,7 @@ import dev.ember3d.render.PointLight;
 import dev.ember3d.render.PostEffect;
 import dev.ember3d.render.PostEffects;
 import dev.ember3d.render.Renderer;
+import dev.ember3d.render.SeeThroughWindow;
 import dev.ember3d.render.SpotLight;
 import imgui.ImGui;
 import imgui.flag.ImGuiCond;
@@ -419,12 +420,57 @@ final class RenderPanels {
                 if (problem != null) {
                     ImGui.textColored(1f, 0.4f, 0.4f, 1f, problem);
                 }
+                seeThrough(renderer.seeThrough());
                 ImGui.separator();
                 lightCounts();
             }
             ImGui.popItemWidth();
         }
         ImGui.end();
+    }
+
+    /** The see-through window (F3-081): on or off, style, mask and radius while playing. */
+    private void seeThrough(SeeThroughWindow window) {
+        if (!ImGui.collapsingHeader("See-through window")) {
+            return;
+        }
+        if (ImGui.checkbox("Open##seeThrough", window.isEnabled())) {
+            window.setEnabled(!window.isEnabled());
+        }
+        if (!window.hasFocus()) {
+            ImGui.textDisabled("The game sets no focus: nothing opens");
+        }
+        if (ImGui.beginCombo("Style##seeThrough", window.style().name())) {
+            for (SeeThroughWindow.Style style : SeeThroughWindow.Style.values()) {
+                if (ImGui.selectable(style.name(), style == window.style())) {
+                    window.setStyle(style);
+                }
+            }
+            ImGui.endCombo();
+        }
+        if (window.effectiveStyle() != window.style()) {
+            ImGui.textDisabled("Drawn " + window.effectiveStyle() + " on this quality tier");
+        }
+        if (ImGui.beginCombo("Mask##seeThrough", window.mask())) {
+            mask(window, SeeThroughWindow.SOFT_MASK);
+            mask(window, SeeThroughWindow.LEAFY_MASK);
+            for (String id : state.context.assets().ids()) {
+                if ("texture".equals(state.context.assets().type(id)) && state.context.assets().isLoaded(id)) {
+                    mask(window, id);
+                }
+            }
+            ImGui.endCombo();
+        }
+        f1[0] = window.radius();
+        if (ImGui.dragFloat("Radius (screen heights)##seeThrough", f1, 0.005f, 0.01f, 1f)) {
+            window.setRadius(Math.max(0.01f, Math.min(2f, f1[0])));
+        }
+    }
+
+    private static void mask(SeeThroughWindow window, String id) {
+        if (ImGui.selectable(id, id.equals(window.mask()))) {
+            window.setMask(id);
+        }
     }
 
     private void lightCounts() {

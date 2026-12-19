@@ -9,6 +9,11 @@
 
 varying vec3 v_position;
 
+#ifdef emberWindowSplitFlag
+// the see-through window draws the part twice and compares the depths (F3-081)
+invariant gl_Position;
+#endif
+
 #ifdef EMBER_LOCAL_POSITION
 // the position in the model's own space, before skinning (ember.dissolve, F3-016)
 varying vec3 v_localPosition;

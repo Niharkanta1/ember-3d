@@ -12,6 +12,7 @@ import dev.ember3d.desktop.DesktopGraphics;
 import dev.ember3d.desktop.DesktopLogging;
 import dev.ember3d.desktop.DesktopWindow;
 import dev.ember3d.desktop.StartupHelper;
+import dev.ember3d.render.QualityTier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -42,6 +43,7 @@ public final class DesktopLauncher {
         Log.get("launcher").info("Ember3D Ground " + version + (devMode ? " (dev mode)" : ""));
         try {
             EngineConfig config = GroundDemo.config(devMode);
+            config.qualityTier = QualityTier.SEMIREALISTIC;   // the see-through window can be smooth (F3-081)
             config.instancedShadows = true;   // the desktop's quality: trees cast shadows (F3-080)
             if (devMode) {
                 devSetup.accept(config);

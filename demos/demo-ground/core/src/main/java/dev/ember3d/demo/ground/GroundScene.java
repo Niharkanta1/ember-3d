@@ -27,7 +27,9 @@ import dev.ember3d.kit.physics.PhysicsGround;
 import dev.ember3d.kit.procgen.AreaGround;
 import dev.ember3d.kit.procgen.AreaModules;
 import dev.ember3d.kit.procgen.AreaPlan;
+import dev.ember3d.kit.procgen.CoverArea;
 import dev.ember3d.kit.procgen.CoverPlanner;
+import dev.ember3d.kit.procgen.CoverTree;
 import dev.ember3d.kit.procgen.Ground;
 import dev.ember3d.kit.procgen.GroundBuilder;
 import dev.ember3d.kit.procgen.GroundRule;
@@ -46,14 +48,17 @@ import dev.ember3d.physics.Physics;
 import dev.ember3d.physics.PhysicsSystem;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.Model;
+import dev.ember3d.render.SeeThroughWindow;
 import java.util.Locale;
 
 /**
  * A world of generated ground (F3-078): areas of three themes joined by paths, made around the player while walking,
  * a few steps a frame, with crates, barrels and supplies strewn by each theme's scatter rules (F3-079), and grass and
  * trees by its cover rules (F3-080), less of the grass on a phone ({@link CoverQuality}); the debug
- * overlay shows the checks of the area the player is in. The caption shows where the player is and what making the ground costs; "Measure" runs through
- * 20 areas three times at 8 m/s and reports every step's time.
+ * overlay shows the checks of the area the player is in. Trees in the way open with the see-through window (F3-081):
+ * "Window" goes through its looks, "Tree" puts the player behind the next tree. The caption shows where the player is,
+ * what making the ground costs and the mean frame since the last of these; "Measure" runs through 20 areas three times
+ * at 8 m/s and reports every step's time.
  */
 final class GroundScene extends Scene {
 
@@ -65,7 +70,32 @@ final class GroundScene extends Scene {
     /** The demo's one loot table: a supply box. */
     private static final LootRoller LOOT = (table, seed) -> "prefab.supply";
 
+    /** The looks "Window" goes through: the first is at the start. */
+    private enum Window {
+        DITHERED(SeeThroughWindow.Style.DITHERED, SeeThroughWindow.SOFT_MASK),
+        LEAFY_CUT(SeeThroughWindow.Style.CUT, SeeThroughWindow.LEAFY_MASK),
+        SMOOTH(SeeThroughWindow.Style.SMOOTH, SeeThroughWindow.SOFT_MASK),
+        OFF(null, null);
+
+        private final SeeThroughWindow.Style style;
+        private final String mask;
+
+        Window(SeeThroughWindow.Style style, String mask) {
+            this.style = style;
+            this.mask = mask;
+        }
+    }
+
+    /** How far behind a broadleaf tree's trunk the player stands, for the camera's pitch and distance. */
+    private static final float BEHIND_TREE = 4.5f;
+    /** Seconds after a change that do not count in the mean frame: shaders compile and the camera settles. */
+    private static final float SETTLE = 1f;
+
     private long seed = 7L;
+    private Window window = Window.DITHERED;
+    private int nextTree;
+    private float meanClock;
+    private int meanFrames;
     private Physics physics;
     private PhysicsFootprints footprints;
     private final ScatterDebugView scatterView = new ScatterDebugView();
@@ -102,6 +132,7 @@ final class GroundScene extends Scene {
         world().addSystem(new FollowCameraSystem(world(), context.renderer().camera(), context.time(),
                 context.input(), new PhysicsCameraProbe(physics)));
         addLight(context);
+        show(Window.DITHERED);
 
         themes = Themes.load(context.assets(), "theme.");
         generator = new SectorGenerator(
@@ -114,6 +145,7 @@ final class GroundScene extends Scene {
 
     @Override
     protected void exit() {
+        context().renderer().seeThrough().setEnabled(false);
         if (builder != null) {
             streamer.unloadAll();
             builder.dispose();
@@ -163,6 +195,46 @@ final class GroundScene extends Scene {
         worstName = "";
     }
 
+    private void show(Window next) {
+        window = next;
+        SeeThroughWindow s = context().renderer().seeThrough().setEnabled(next.style != null);
+        if (next.style != null) {
+            s.setStyle(next.style).setMask(next.mask);
+        }
+        restartMean();
+    }
+
+    private void nextWindow() {
+        show(Window.values()[(window.ordinal() + 1) % Window.values().length]);
+    }
+
+    private void restartMean() {
+        meanClock = -SETTLE;
+        meanFrames = 0;
+    }
+
+    /** Puts the player behind the next broadleaf tree of the area, as the camera sees it (F3-081). */
+    private void behindTree() {
+        if (run != null) {
+            return;
+        }
+        Transform t = world().get(player, Transform.class);
+        AreaGround area = ground.areaAt(t.position.x, t.position.z);
+        CoverArea cover = area == null ? null : builder.coverOf(area);
+        int count = cover == null ? 0 : cover.trees().size();
+        for (int i = 0; i < count; i++) {
+            CoverTree tree = cover.trees().get(nextTree++ % count);
+            float z = tree.z() + BEHIND_TREE;
+            float h = ground.heightAt(tree.x(), z);
+            if (tree.model().equals("model.tree-broadleaf") && Math.abs(h - tree.y()) < 0.5f) {   // false for NaN
+                follow.yaw = 0f;
+                t.teleport(tree.x(), h + 0.05f, z);
+                restartMean();
+                return;
+            }
+        }
+    }
+
     private void addLight(EngineContext context) {
         context.renderer().environment().show(null);
         context.renderer().lighting().ambientIntensity = 0.35f;
@@ -179,10 +251,18 @@ final class GroundScene extends Scene {
         panel.setBackground(ui().skin().getDrawable("panel"));
         panel.add(caption).pad(ui().dp(6f), ui().dp(12f), ui().dp(6f), ui().dp(12f));
         panel.setTouchable(Touchable.disabled);
-        ui().root().bottom().add(panel).padBottom(ui().dp(12f));
-        ui().root().add(button("Camp", this::again)).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
-        ui().root().add(button("New world", this::newWorld)).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
-        ui().root().add(button("Measure", this::startRun)).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
+        Table buttons = new Table();   // a row of its own: beside the caption they leave a phone's screen
+        addButton(buttons, "Camp", this::again);
+        addButton(buttons, "New world", this::newWorld);
+        addButton(buttons, "Window", this::nextWindow);
+        addButton(buttons, "Tree", this::behindTree);
+        addButton(buttons, "Measure", this::startRun);
+        ui().root().bottom().add(panel).padBottom(ui().dp(6f)).row();
+        ui().root().add(buttons).padBottom(ui().dp(12f));
+    }
+
+    private void addButton(Table row, String text, Runnable action) {
+        row.add(button(text, action)).pad(0f, ui().dp(6f), 0f, ui().dp(6f));
     }
 
     private TextButton button(String text, Runnable action) {
@@ -250,6 +330,16 @@ final class GroundScene extends Scene {
         if (context().input().justPressed("measure")) {
             startRun();
         }
+        if (context().input().justPressed("window")) {
+            nextWindow();
+        }
+        if (context().input().justPressed("tree")) {
+            behindTree();
+        }
+        meanClock += delta;
+        if (meanClock > 0f) {
+            meanFrames++;
+        }
         float x;
         float z;
         if (run != null) {
@@ -262,6 +352,8 @@ final class GroundScene extends Scene {
             x = t.position.x;
             z = t.position.z;
         }
+        Transform seen = world().get(run != null ? runner : player, Transform.class);
+        context().renderer().seeThrough().setFocus(seen.position.x, seen.position.y + 1f, seen.position.z);
         frameSteps = 0;
         streamer.update(x, z);
         if (run != null && run.frame(delta, delta * 1000f)) {
@@ -305,8 +397,8 @@ final class GroundScene extends Scene {
                 : String.format(Locale.ROOT, "\nmeasuring: round %d of %d, %.0f m", run.round() + 1,
                         GroundRun.ROUNDS, run.x() - startX);
         return String.format(Locale.ROOT,
-                "seed %d   |   %s%nareas %d, waiting %d, ground models %d   |   worst step %.2f ms (%s)%s",
-                seed, where, ground.areaCount(), s.waitingRooms(), builder.slotCount(), worstStep, worstName,
+                "seed %d   |   %s   |   window %s, mean frame %.2f ms%nareas %d, waiting %d, ground models %d   |   worst step %.2f ms (%s)%s",
+                seed, where, window, meanFrames == 0 ? 0f : meanClock * 1000f / meanFrames, ground.areaCount(), s.waitingRooms(), builder.slotCount(), worstStep, worstName,
                 running);
     }
 }

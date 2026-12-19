@@ -2,7 +2,8 @@
   "contexts": {
     "gameplay": {
       "actions": {
-        "jump": ["SPACE", "PAD_A"], "drop": ["C", "PAD_B"], "reset": ["R"], "measure": ["M"], "seed": ["N"] },
+        "jump": ["SPACE", "PAD_A"], "drop": ["C", "PAD_B"], "reset": ["R"], "measure": ["M"], "seed": ["N"],
+        "window": ["V"], "tree": ["T"] },
       "axes": {
         "move": { "left": ["A", "PAD_LSTICK_LEFT"], "right": ["D", "PAD_LSTICK_RIGHT"],
                   "up": ["W", "PAD_LSTICK_UP"], "down": ["S", "PAD_LSTICK_DOWN"] },
