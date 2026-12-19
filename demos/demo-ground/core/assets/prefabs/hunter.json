@@ -3,7 +3,7 @@
  "components": {
   "Transform": {},
   "Model": { "asset": "model.walker" },
-  "CapsuleBody": { "layer": 1 },
+  "CapsuleBody": { "layer": 1, "mask": -1073741825 },
   "CharacterController": { "speed": 4 },
   "Jump": { "height": 1.4 },
   "Intent": {},

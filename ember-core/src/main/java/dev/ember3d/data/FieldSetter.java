@@ -25,7 +25,7 @@ import java.util.Set;
 final class FieldSetter {
 
     enum Kind { INT, LONG, FLOAT, DOUBLE, BOOLEAN, STRING, ENUM, COLOR, VECTOR2, VECTOR3, QUATERNION, RECTANGLE,
-        FLOATS, ENTITY_REF, STRING_MAP }
+        FLOATS, STRINGS, ENTITY_REF, STRING_MAP }
 
     /** Keys allowed in the object forms of colours, vectors, rotations and rectangles. */
     private static final Set<String> MEMBER_KEYS = Set.of("x", "y", "z", "width", "height", "r",
@@ -109,6 +109,8 @@ final class FieldSetter {
             return Kind.RECTANGLE;
         } else if (t == float[].class) {
             return Kind.FLOATS;
+        } else if (t == String[].class) {
+            return Kind.STRINGS;   // F3-087: a prop's piece prefabs
         } else if (t == EntityRef.class) {
             return Kind.ENTITY_REF;
         } else if (t == ObjectMap.class) {
@@ -152,6 +154,7 @@ final class FieldSetter {
             case QUATERNION -> rotation(component, value);
             case RECTANGLE -> rectangle(component, value);
             case FLOATS -> write(component, floats(value));
+            case STRINGS -> write(component, strings(value));
             case ENTITY_REF -> {
                 if (!(value instanceof EntityRef ref)) {
                     throw mismatch(value, "an entity reference (set from code)");
@@ -399,6 +402,24 @@ final class FieldSetter {
             return out;
         }
         throw mismatch(value, "a list of numbers");
+    }
+
+    private String[] strings(Object value) {
+        if (value instanceof String[] array) {
+            return array.clone();
+        }
+        if (value instanceof JsonValue j && j.isArray()) {
+            String[] out = new String[j.size];
+            int i = 0;
+            for (JsonValue item = j.child; item != null; item = item.next, i++) {
+                if (!item.isString()) {
+                    throw new IllegalArgumentException("[" + i + "] must be a string");
+                }
+                out[i] = item.asString();
+            }
+            return out;
+        }
+        throw mismatch(value, "a list of strings");
     }
 
     private float number(JsonValue item, String what) {

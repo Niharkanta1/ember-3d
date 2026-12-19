@@ -24,6 +24,7 @@ import dev.ember3d.kit.physics.PhysicsCameraProbe;
 import dev.ember3d.kit.physics.PhysicsCharacters;
 import dev.ember3d.kit.physics.PhysicsFootprints;
 import dev.ember3d.kit.physics.PhysicsGround;
+import dev.ember3d.kit.physics.PieceSettings;
 import dev.ember3d.kit.procgen.AreaGround;
 import dev.ember3d.kit.procgen.AreaModules;
 import dev.ember3d.kit.procgen.AreaPlan;
@@ -42,6 +43,7 @@ import dev.ember3d.kit.procgen.SectorGenerator;
 import dev.ember3d.kit.procgen.SectorLayout;
 import dev.ember3d.kit.procgen.StreamSettings;
 import dev.ember3d.kit.procgen.Themes;
+import dev.ember3d.kit.procgen.WorldState;
 import dev.ember3d.kit.procgen.WorldStreamer;
 import dev.ember3d.physics.CapsuleBody;
 import dev.ember3d.physics.Physics;
@@ -52,6 +54,7 @@ import dev.ember3d.render.GraphicsLevel;
 import dev.ember3d.render.GraphicsSettings;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.SeeThroughWindow;
+import dev.ember3d.save.WorldFlags;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -65,7 +68,9 @@ import java.util.Set;
  * below its theme's level lies under water (F3-082), where props float and the player wades but does not go in deep:
  * "Water" goes to the nearest shore and drops props in. "Shots" sets up figures and props to fire at with "Fire", over
  * the heights between (F3-084); "Hunters" sets up enemies that see, hear and follow the player over edges
- * and round props (F3-085, F3-086).
+ * and round props (F3-085, F3-086). Crates and barrels break into pieces that fade, from shots, or barrels from a fall;
+ * "Break" breaks the ten nearest at once and the caption shows what that and the physics cost, and areas visited keep
+ * their broken props broken (F3-087).
  * The caption shows where the player is,
  * what making the ground costs and the mean frame since the last of these; "Measure" runs through 20 areas three times
  * at 8 m/s and reports every step's time.
@@ -115,6 +120,7 @@ final class GroundScene extends Scene {
     private PhysicsFootprints footprints;
     private final WaterShow waterShow = new WaterShow();
     private ShotShow shotShow;
+    private StepTimer stepTimer;
     private SwarmShow swarmShow;
     private final ScatterDebugView scatterView = new ScatterDebugView();
     private Themes themes;
@@ -123,6 +129,9 @@ final class GroundScene extends Scene {
     private Ground ground;
     private GroundBuilder builder;
     private WorldStreamer streamer;
+    /** What changed in visited areas, such as broken props (F3-087); in memory, for the seed it was made for. */
+    private WorldState worldState;
+    private long stateSeed;
     private FollowCamera follow;
     private int player = World.NONE;
     private int runner = World.NONE;
@@ -139,20 +148,23 @@ final class GroundScene extends Scene {
     @Override
     protected void enter(EngineContext context) {
         physics = new Physics(world(), context.assets(), context.events());
+        stepTimer = new StepTimer(world());
         footprints = new PhysicsFootprints(context.prefabs());
         PhysicsCharacters characters = new PhysicsCharacters(physics);
         ground = new Ground();
         swarmShow = new SwarmShow(world(), context, physics, ground);
         world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
         world().addSystem(new CharacterControllerSystem(world(), context.events(), characters));
-        shotShow = new ShotShow(world(), context, physics);
+        shotShow = new ShotShow(world(), context, physics, LOOT);
+        world().addSystem(stepTimer.start());
         world().addSystem(new PhysicsSystem(world(), physics));
+        world().addSystem(stepTimer.stop());
         world().addSystem(new FallOutSystem(world(), null, characters, null));
         world().addSystem(new WaterSurfaces(world(), context.assets(), "material.water"));
         follow = world().add(world().create(), new FollowCamera());
         follow.distance = 9f;
         follow.pitch = 28f;
-        follow.probeMask = ~(1 << SwarmShow.LAYER);
+        follow.probeMask = PieceSettings.withoutDebris(~(1 << SwarmShow.LAYER));
         world().addSystem(new FollowCameraSystem(world(), context.renderer().camera(), context.time(),
                 context.input(), new PhysicsCameraProbe(physics)));
         addLight(context);
@@ -197,6 +209,13 @@ final class GroundScene extends Scene {
                 .set("fadeStart", graphics.grassFadeEnd * GRASS_FADE_START)
                 .set("fadeEnd", graphics.grassFadeEnd);
         builder.setCover(cover, spawner);
+        if (worldState == null || stateSeed != seed) {   // made before the streamer, which tells it of areas
+            if (worldState != null) {
+                worldState.dispose();
+            }
+            worldState = new WorldState(world(), context().events(), new WorldFlags(context().events()));
+            stateSeed = seed;
+        }
         streamer = new WorldStreamer(world(), context().events(), generator, seed, builder,
                 streaming(graphics.areasDrawn));
         SectorLayout layout = generator.generate(seed, 0, 0);
@@ -241,7 +260,7 @@ final class GroundScene extends Scene {
         world().setName(player, "player");
         world().add(player, new Transform()).teleport(startX, ground.heightAt(startX, startZ) + 0.05f, startZ);
         world().add(player, new Model("model.walker"));
-        world().add(player, new CapsuleBody());
+        world().add(player, new CapsuleBody()).mask = PieceSettings.withoutDebris(~0);   // runs through debris
         world().add(player, new CharacterController()).speed = 6f;
         world().add(player, new CharacterControls());
         world().add(player, new FallOut()).killHeight = LOWEST;
@@ -314,6 +333,14 @@ final class GroundScene extends Scene {
         }
     }
 
+    /** Breaks the ten props nearest to the player in one frame (F3-087), and times the physics from then on. */
+    private void breakNearby() {
+        if (run == null) {
+            shotShow.breakNearby(player, 10);
+            stepTimer.restart();
+        }
+    }
+
     /** Sets enemies up around the player. */
     private void toHunters() {
         if (run != null) {
@@ -347,6 +374,7 @@ final class GroundScene extends Scene {
         addButton(buttons, "Water", this::toWater);
         addButton(buttons, "Shots", this::toShots);
         addButton(buttons, "Hunters", this::toHunters);
+        addButton(buttons, "Break", this::breakNearby);
         addButton(buttons, "Level", this::nextLevel);
         addButton(buttons, "Measure", this::startRun);
         ui().root().bottom().add(panel).padBottom(ui().dp(6f)).row();
@@ -513,11 +541,14 @@ final class GroundScene extends Scene {
         return String.format(Locale.ROOT,
                 "seed %d   |   %s   |   window %s, mean frame %.2f ms%n"
                         + "level %s, areas %d, waiting %d, ground models %d   |   "
-                        + "worst step %.2f ms (%s)%s%s",
+                        + "worst step %.2f ms (%s)%s%s%s",
                 seed, where, window, meanFrames == 0 ? 0f : meanClock * 1000f / meanFrames,
                 context().renderer().graphicsLevel(), ground.areaCount(), s.waitingRooms(), builder.slotCount(),
                 worstStep, worstName, shotShow.setUpCount() == 0 ? "" : String.format(Locale.ROOT,
                         "   |   figures %d of %d", shotShow.standing(), shotShow.setUpCount()),
-                swarmShow.count() == 0 ? running : "\n" + swarmShow.status() + running);
+                swarmShow.count() == 0 ? "" : "\n" + swarmShow.status(),
+                shotShow.breakStatus().isEmpty() ? running : String.format(Locale.ROOT,
+                        "%n%s   |   physics step worst %.2f ms, bodies %d, awake %d%s", shotShow.breakStatus(),
+                        stepTimer.worst(), physics.bodyCount(), physics.awakeCount(), running));
     }
 }

@@ -127,6 +127,7 @@ public final class ComponentSchema {
             case QUATERNION -> "rotation";
             case RECTANGLE -> "rectangle";
             case FLOATS -> "floats";
+            case STRINGS -> "strings";
             case STRING_MAP -> "stringMap";
             case ENTITY_REF -> throw new IllegalArgumentException("EntityRef fields are not in the schema");
         };
@@ -171,6 +172,15 @@ public final class ComponentSchema {
                 b.append(" }");
             }
             case FLOATS -> numbers(b, (float[]) value);
+            case STRINGS -> {
+                b.append('[');
+                String[] items = (String[]) value;
+                for (int i = 0; i < items.length; i++) {
+                    b.append(i == 0 ? "" : ", ");
+                    string(b, items[i]);
+                }
+                b.append(']');
+            }
             case STRING_MAP -> {
                 ObjectMap<String, String> map = (ObjectMap<String, String>) value;
                 List<String> keys = new ArrayList<>();

@@ -3,6 +3,10 @@
  "components": {
   "Transform": { "scale": [0.7, 0.7, 0.7] },
   "Model": { "asset": "model.barrel" },
-  "RigidBody": { "type": "DYNAMIC", "shape": "CYLINDER", "radius": 0.37, "height": 1.0, "offset": [0, 0.5, 0] }
+  "RigidBody": { "type": "DYNAMIC", "shape": "CYLINDER", "radius": 0.37, "height": 1.0, "offset": [0, 0.5, 0],
+                 "hitSpeed": 9 },
+  "Health": { "max": 2, "invulnerableSeconds": 0 },
+  "Breakable": { "breakSpeed": 9, "pieces": ["prefab.stave", "prefab.stave", "prefab.stave"],
+                 "pieceOffsets": [0.2, 0.3, 0, -0.1, 0.3, 0.2, -0.1, 0.3, -0.2], "breakEffect": "ember.dust" }
  }
 }

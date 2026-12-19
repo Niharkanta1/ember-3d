@@ -87,7 +87,7 @@
 | F3-084 | Shooter movement, shots and hits on physics (`F3-084-SHOOTER-ON-PHYSICS.md`) | 5b | `kit.combat`, `kit.common`, `kit.character`, `kit-physics` | Implemented 2026-12-19 |
 | F3-085 | Senses and swarm movement on physics (`F3-085-SENSES-AND-SWARM-ON-PHYSICS.md`) | 5b | `kit.ai`, `kit.common`, `kit-physics` | Implemented 2026-12-19 |
 | F3-086 | Path finding over heights (`F3-086-PATHS-OVER-HEIGHTS.md`) | 5b | `ember-core` (`ember.navgrid`), `kit.procgen`, `kit.ai` | Implemented 2026-12-19 |
-| F3-087 | Breakable props (`F3-087-BREAKABLE-PROPS.md`) | 5b | `kit-physics` | Ready, approved 2026-12-18 |
+| F3-087 | Breakable props (`F3-087-BREAKABLE-PROPS.md`) | 5b | `kit-physics` | Implemented 2026-12-19; phone run pending |
 | F3-088 | Explosions (`F3-088-EXPLOSIONS.md`) | 5b | `kit-physics` | Ready, approved 2026-12-18 |
 | F3-089 | Ragdolls (`F3-089-RAGDOLLS.md`) | 5b | `ember-physics` | Ready, approved 2026-12-18 |
 | F3-090 | Hand-made places on generated ground (`F3-090-HAND-MADE-PLACES.md`) | 5b | `kit.procgen`, `ember-devtools`, `ember.scene3d` | Ready, approved 2026-12-18 |

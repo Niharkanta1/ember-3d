@@ -14,9 +14,13 @@ import dev.ember3d.kit.common.HealthSystem;
 import dev.ember3d.kit.common.HitFlashSystem;
 import dev.ember3d.kit.common.Team;
 import dev.ember3d.kit.physics.AimMode;
+import dev.ember3d.kit.physics.Breakable;
 import dev.ember3d.kit.physics.HeightAim;
 import dev.ember3d.kit.physics.PhysicsShots;
+import dev.ember3d.kit.physics.PieceSettings;
+import dev.ember3d.kit.physics.PropBreakSystem;
 import dev.ember3d.kit.procgen.Ground;
+import dev.ember3d.kit.procgen.LootRoller;
 import dev.ember3d.physics.Physics;
 
 /**
@@ -36,13 +40,14 @@ final class ShotShow {
     private final EngineContext context;
     private final WeaponSystem weapons;
     private final HeightAim aim;
+    private final PropBreakSystem breaks;
     private final IntArray made = new IntArray();
     private final IntArray figures = new IntArray();
     private final Vector3 gun = new Vector3();
     private final Vector3 way = new Vector3();
     private final Vector3 point = new Vector3();
 
-    ShotShow(World world, EngineContext context, Physics physics) {
+    ShotShow(World world, EngineContext context, Physics physics, LootRoller loot) {
         this.world = world;
         this.context = context;
         HealthSystem health = new HealthSystem(world, context.events());
@@ -53,6 +58,12 @@ final class ShotShow {
         world.addSystem(weapons);
         world.addSystem(projectiles);
         world.addSystem(health);
+        // crates and barrels, scattered or set up, break into pieces that fade (F3-087)
+        PieceSettings pieces = new PieceSettings();
+        pieces.warm = 16;   // pieces of each kind made ahead, so the first breaks make no entities
+        breaks = new PropBreakSystem(world, physics, context.prefabs(), context.events(), health, pieces)
+                .particles(context.particles()).audio(context.audio()).drops(loot);
+        world.addSystem(breaks);
         world.addSystem(new HitFlashSystem(world, context.events()));
     }
 
@@ -68,6 +79,7 @@ final class ShotShow {
         w.push = 60f;
         w.knockback = 0.3f;
         w.loudness = 25f;
+        w.mask = PieceSettings.withoutDebris(~0);   // shots pass the pieces of broken props
         world.add(player, new Health());   // nothing hurts it, but only the living are hunted
     }
 
@@ -130,6 +142,28 @@ final class ShotShow {
             count += world.isAlive(figures.get(i)) ? 1 : 0;
         }
         return count;
+    }
+
+    /** Breaks the {@code count} props nearest to the player in one frame. */
+    void breakNearby(int player, int count) {
+        Vector3 at = world.get(player, Transform.class).position;
+        IntArray props = world.family(Breakable.class).entities();
+        Integer[] order = new Integer[props.size];
+        for (int i = 0; i < order.length; i++) {
+            order[i] = props.get(i);
+        }
+        java.util.Arrays.sort(order, (a, b) -> Float.compare(world.get(a, Transform.class).position.dst2(at),
+                world.get(b, Transform.class).position.dst2(at)));
+        for (int i = 0; i < Math.min(count, order.length); i++) {
+            breaks.breakProp(order[i]);
+        }
+    }
+
+    /** Props broken, the cost of the last frame's breaks and the pieces about, for the caption. */
+    String breakStatus() {
+        return breaks.brokenCount() == 0 ? "" : String.format(java.util.Locale.ROOT,
+                "props broken %d, last %d in %.2f ms, pieces %d", breaks.brokenCount(), breaks.lastBreakCount(),
+                breaks.lastBreakMillis(), breaks.pieceCount());
     }
 
     int setUpCount() {

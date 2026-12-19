@@ -1,7 +1,6 @@
 # F3-087 — Breakable props
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
-  proposal as written
+- Status: Implemented 2026-12-19 (I3-910); the phone run (criterion 5) is still to be made
 - Phase: 5b
 - Module / package: `kit-physics` (`kit.physics`); `kit-gameplay` (`kit.common` health, `kit.procgen` world state)
 - Depends on: F3-060 (rigid bodies, sleep), F3-084 (shots push bodies), F3-040 (world persistence), F3-079 (scattered
@@ -120,3 +119,54 @@ As in the API review; a missing effect or sound is skipped with a dev-mode warni
    the task adds one (internal).
 2. **Breaking by impact** depends on F3-061's hit impulses being reliable for resting contact (no false breaks when a
    heap settles); `breakSpeed` is checked against the speed before contact, not the impulse.
+
+## Implementation notes (I3-910, 2026-12-19)
+**What is where**
+- `kit.physics`: `Breakable` (component), `PropBreakSystem` (`UPDATE`; listens to `Died`, `Damaged` and `BodiesHit`;
+  `breakProp(entity)` for code and I3-920's explosions), `PieceSettings` (`DEBRIS` layer 30 and `withoutDebris(mask)`),
+  `PropBroken` (event) and `PhysicsKit` (registers `Breakable` for prefabs).
+- `ember-core` (`ember.data`): a new field kind, lists of strings (`String[]`), read from a JSON list, written to the
+  component schema as `"strings"` and copied on prefab reset.
+- `demos/demo-ground`: crates (3 health, 40 kg so walking pushes them, drop a supply) and barrels (2 health, break on
+  striking at over 9 m/s) break into planks, chips and staves on `material.debris` (`ember.dissolve`); the player, the
+  hunters and the gun leave the debris layer out of their masks; an in-memory `WorldState` keeps broken props broken in
+  areas that load again; "Break" breaks the ten nearest props at once and the caption shows what the breaks and the
+  physics step cost (`StepTimer` around `PhysicsSystem`).
+
+**Decided on the way**
+- Breaks are queued and done at the next flush of the events: components added while a system runs are queued, and
+  the pieces' layer, velocity and fade must be set as they are made. Pieces made ahead (`PieceSettings.warm`) are made
+  at a flush for the same reason.
+- Pieces are kept per prefab for reuse by the system itself, not `EntityPool`: a used piece only loses its body and
+  model and gets the same instances back. `EntityPool` detached and reset every component by reflection; warm, ten
+  breaks on desktop went from 0.31 to 0.044 ms.
+- Persistence needs no new state: `WorldState` (F3-040) already records which entities of a loaded area were destroyed,
+  by their index in the area's list, which is the same for a seed and attempt; a broken prop is a destroyed one.
+- A strike's push for the pieces is the normal times half the speed over `breakSpeed`; a shot's push is in the prop's
+  velocity already (`PhysicsShots` pushes it) plus the `Damaged` knockback.
+
+**Checked**
+- `PropBreakSystemTest` 6 (shots move a crate and break it into pieces that fly with the push; a barrel falling 6 m
+  breaks and one set down does not; a strike costs health by the speed over the limit; pieces stop neither a capsule
+  nor a shot; a piece prefab without a dynamic body is an error naming prop and piece; the string list reads),
+  `PieceFadeTest` 4 (dissolve at the end of life, the cap with the oldest first, reuse, pieces made ahead),
+  `StringListFieldTest` 3, `demo-ground` `BrokenPropsSaveTest` 1 (10 props of 3 areas broken: still broken after an
+  unload and load and after a save into a new world, 100 bytes; the others back in place to 1 mm), `ScatterRestTest`
+  (props now breakable) still passes.
+- Desktop pictures by script: crates and barrels before, their pieces flying and on the grass, the dissolve's glowing
+  edge, all gone after 4 s with the crates' supplies left. Caption after ten breaks: 60 pieces (the cap), the physics
+  step's worst 0.46 ms with 233 bodies; ten breaks 1.44 ms in a cold run (0.044 ms warm in a test loop).
+
+**Deviations**
+- Criterion 5 (the phone's budgets) is not measured: no phone in this session. "Break" in `demo-ground` shows both
+  numbers. With `maxPieces` 60 the demo does not reach 150 moving bodies by breaking alone.
+- Pieces are `pieces` (prefab IDs), `pieceOffsets` (three numbers each) and `piecePushes`, not a list of objects: prefab
+  data has no lists of objects, and a list of strings was the smallest addition.
+- `PropBreakSystem` takes the `HealthSystem` (it damages props that strike things); `PropBroken` has the prop's name
+  and piece count, not an area key and index, since `WorldState` keeps broken props by itself.
+- Walking pushes come from `CapsuleBody.pushMass` (80 kg) as before: the demo's crates weigh 40 kg instead of a new
+  default.
+- Drops are rolled through `kit.procgen`'s `LootRoller`; a drop not taken is not kept when its area unloads.
+- A prop's `Health.destroyOnDeath` must stay false (a warning says so): the prop is needed until its pieces are made.
+- Pieces do not go when their area unloads; they fade out after their life.
+- Full build 2026-12-19: 1996 JVM tests, 1991 passed and 5 skipped; `demo-ground`'s Android release build made.

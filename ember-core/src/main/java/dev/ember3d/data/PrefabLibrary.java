@@ -292,6 +292,8 @@ public final class PrefabLibrary {
                     Object value = field.get(from);
                     if (value instanceof float[] floats) {
                         value = floats.clone();   // never share an array between the clean copy and a live entity
+                    } else if (value instanceof String[] strings) {
+                        value = strings.clone();
                     }
                     field.set(to, value);
                 }

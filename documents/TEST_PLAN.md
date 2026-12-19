@@ -35,6 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-19)
+- 1996 JVM tests, 1991 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-910): `ember-core`
+  (`StringListFieldTest`), `kits/kit-physics` (`PropBreakSystemTest`, `PieceFadeTest`), `demos/demo-ground`
+  (`BrokenPropsSaveTest`). Manual: desktop pictures of breaking props; the phone run ("Break" in `demo-ground`) is
+  still to be made (F3-087 notes).
 - 1982 JVM tests, 1977 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-900): `ember-core`
   (`NavGridHeightsTest`, `PathFinderHeightsTest`, `FlowFieldHeightsTest`, `NavObstaclesTest`), `kits/kit-gameplay`
   (`GroundNavBuilderTest`, `FloorOverFloorTest`), `kits/kit-physics` (`SwarmOnCapsulesTest`, now on links). Manual: times
