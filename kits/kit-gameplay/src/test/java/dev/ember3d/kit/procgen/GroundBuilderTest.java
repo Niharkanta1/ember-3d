@@ -201,6 +201,23 @@ class GroundBuilderTest {
     }
 
     @Test
+    void largerAreasArePreparedBySizeOnce() {
+        int single = GroundRule.SAMPLES_PER_CELL + 1;
+        int wide = 2 * GroundRule.SAMPLES_PER_CELL + 1;
+
+        builder.prepare(2, wide, single);
+        builder.prepare(2, wide, single);
+        builder.prepare(1, single, wide);
+        builder.prepare(1);
+
+        assertThat(assets.created).as("2 wide, 1 deep and 1 of one cell").isEqualTo(4);
+        assertThat(builder.slotCount()).isEqualTo(4);
+        assertThatThrownBy(() -> builder.prepare(1, 1, single))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("An area needs at least 2 x 2 samples, given 1 x 65");
+    }
+
+    @Test
     void unloadingAnAreaRemovesItsGroundAndFreesItsSlot() {
         streamer.prime(0f, 0f);
         int areas = ground.areaCount();

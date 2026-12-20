@@ -55,6 +55,8 @@ final class BudgetMeter {
     private final AfterPhysics afterPhysics;
     private long stepStart;
     private boolean measuring;
+    /** The first measured frame's time is the loading's before it (675 ms in the boss run on desktop), not a frame's. */
+    private boolean afterLoading;
     private int movingMost;
     private int ragdollsMost;
     private int enemiesMost;
@@ -87,6 +89,7 @@ final class BudgetMeter {
         heapStart = heapMb();
         nativeStart = Gdx.app != null ? Gdx.app.getNativeHeap() / MB : 0f;
         residentStart = residentMb();
+        afterLoading = true;
     }
 
     /** Whether this frame and the physics steps in it count. */
@@ -99,7 +102,11 @@ final class BudgetMeter {
         if (!measuring || frames.size >= MOST_FRAMES) {
             return;
         }
-        frames.add(Gdx.graphics.getDeltaTime() * 1000f);
+        if (afterLoading) {
+            afterLoading = false;
+        } else {
+            frames.add(Gdx.graphics.getDeltaTime() * 1000f);
+        }
         movingMost = Math.max(movingMost, moving);
         ragdollsMost = Math.max(ragdollsMost, ragdolls);
         enemiesMost = Math.max(enemiesMost, enemies);

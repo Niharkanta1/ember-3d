@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
+import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.procgen.AreaPlan;
 import dev.ember3d.kit.procgen.RoomCleared;
@@ -62,6 +63,23 @@ class AreaFightsTest {
         assertThat(cost).isLessThanOrEqualTo(budget);
         assertThat(nearest).as("out of sight").isGreaterThanOrEqualTo(HeadlessFight.SIGHT * 0.9f);
         assertThat(fights.barriers()).as("a barrier at each gate").isEqualTo(plan.gates().size());
+    }
+
+    @Test
+    void whereTheGroundOutsideIsNotMadeTheBarriersStandAtTheGatesHeight() {
+        AreaPlan plan = plan(room);
+        GateBarriers barriers = new GateBarriers(f.h.world, (x, z) -> Float.NaN, 3f);
+
+        barriers.close(plan);
+
+        assertThat(barriers.count()).isEqualTo(plan.gates().size()).isPositive();
+        for (int i = 0; i < barriers.count(); i++) {
+            Vector3 at = f.h.world.get(barriers.wall(i), Transform.class).position;
+            float gate = plan.gates().get(i).heightMm() / 1000f;
+            assertThat(at.y).as("barrier %d", i).isEqualTo(gate + 3f / 2f - 0.5f);
+            assertThat(Float.isFinite(at.x) && Float.isFinite(at.z)).isTrue();
+        }
+        barriers.open();
     }
 
     @Test

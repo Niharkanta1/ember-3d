@@ -159,12 +159,25 @@ public final class GroundBuilder implements StagedRoomBuilder {
     /** Makes {@code areas} slots of 1 x 1 cells with their models now, behind the loading screen. */
     public void prepare(int areas) {
         int n = GroundRule.SAMPLES_PER_CELL + 1;
+        prepare(areas, n, n);
+    }
+
+    /**
+     * Makes free slots for areas of {@code samplesX} x {@code samplesZ} height samples (an {@link AreaPlan}'s) with
+     * their models now, behind the loading screen, until {@code areas} are free. A slot made while playing creates a
+     * GL mesh, which took 4 to 6 ms in one step on desktop (F3-094).
+     */
+    public void prepare(int areas, int samplesX, int samplesZ) {
+        if (samplesX < 2 || samplesZ < 2) {
+            throw new IllegalArgumentException("An area needs at least 2 x 2 samples, given " + samplesX + " x "
+                    + samplesZ);
+        }
         int free = 0;
         for (Slot s : slots) {
-            free += !s.busy && s.fits(n, n) ? 1 : 0;
+            free += !s.busy && s.fits(samplesX, samplesZ) ? 1 : 0;
         }
         for (int i = free; i < areas; i++) {
-            Slot s = new Slot(n, n);
+            Slot s = new Slot(samplesX, samplesZ);
             assets.createModel(s.modelId, s.mesh);
             s.uploaded = true;
             slots.add(s);

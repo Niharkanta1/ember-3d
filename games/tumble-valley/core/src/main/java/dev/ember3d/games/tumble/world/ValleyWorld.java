@@ -3,6 +3,7 @@ package dev.ember3d.games.tumble.world;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.ObjectFloatMap;
+import com.badlogic.gdx.utils.ObjectIntMap;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.ecs.World;
@@ -121,6 +122,7 @@ public final class ValleyWorld {
         state = new WorldState(world, events, flags);   // before the streamer, which tells it of areas
         streamer = new WorldStreamer(world, events, data.generator(), seed, builder, streaming(detail.areasDrawn()));
         layout = data.generator().generate(seed, SECTOR_X, SECTOR_Z);
+        prepareLargerAreas(data);
         edges.build(world, layout.grid());
         visits = new AreaVisits(events, streamer, state, ground);
     }
@@ -180,6 +182,29 @@ public final class ValleyWorld {
             }
         }
         return h;
+    }
+
+    /**
+     * Makes pool slots for the rooms of each size behind the loading screen, as many as the valley's sector and the
+     * eight around it (which the streamer also loads at the edges) have of that size, at most {@link #PREPARED}; the
+     * one-cell rooms already have {@link #PREPARED}. A slot made while playing creates its GL mesh in one area step,
+     * 4 to 6 ms on desktop for the rooms of two cells against the 2 ms budget (F3-094).
+     */
+    private void prepareLargerAreas(ValleyData data) {
+        ObjectIntMap<Long> rooms = new ObjectIntMap<>();
+        for (int sx = SECTOR_X - 1; sx <= SECTOR_X + 1; sx++) {
+            for (int sz = SECTOR_Z - 1; sz <= SECTOR_Z + 1; sz++) {
+                SectorLayout sector = sx == SECTOR_X && sz == SECTOR_Z ? layout
+                        : data.generator().generate(seed, sx, sz);
+                for (int r = 0; r < sector.roomCount(); r++) {
+                    AreaPlan plan = rule.plan(sector, r);
+                    rooms.getAndIncrement(((long) plan.samplesX() << 32) | plan.samplesZ(), 0, 1);
+                }
+            }
+        }
+        for (ObjectIntMap.Entry<Long> size : rooms) {
+            builder.prepare(Math.min(PREPARED, size.value), (int) (size.key >>> 32), (int) (long) size.key);
+        }
     }
 
     /** The room of the boss's arena in the valley's layout, or -1 if the rules made none. */

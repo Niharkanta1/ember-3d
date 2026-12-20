@@ -161,6 +161,27 @@ has a number that is not finite, logged at the run's start, when the salvager is
 does not happen in the walk or in headless tests, and is to be traced as a fix of its own. The memory growth on desktop
 counts the Java heap only (the native heap there is the Java heap again).
 
+**The desktop findings traced and fixed (2026-12-20):**
+1. *The `upload` step* was not the upload: timed by parts, interleaving and copying a ground mesh of 4,485 or 8,773
+   vertices took 0.05 to 1.2 ms, but creating the GL mesh for a pool slot made while playing took 4.2 to 5.5 ms, the
+   same in two runs, for the valley's two-cell areas and those of the sectors around it, which the streamer also loads.
+   `GroundBuilder.prepare(areas, samplesX, samplesZ)` now makes slots of any size behind the loading screen (the old
+   `prepare(areas)` is the one-cell case), and `ValleyWorld` prepares as many of each size as its sector and the eight
+   around it have, at most 16. The still run's `upload` fell from 5.78 to 0.12 ms and every area step is within 2 ms
+   (the slowest 1.95 ms, `spawn`). Test: `GroundBuilderTest.largerAreasArePreparedBySizeOnce`.
+2. *The 650 ms frame* was the boss run's first measured frame, whose time is the valley's loading before it; the walk
+   run does not measure its first frame, the boss run did. `BudgetMeter` now leaves the first frame after `start()`
+   out of the frame times (its counts still count). Test: `BudgetMeterTest` feeds a 675 ms first frame. With that
+   out, two boss runs still had a frame of 85 and 89 ms; the pieces' `ember.dissolve` variant was compiled at the
+   first break (66 ms), so `ValleyScene` now warms it up with hidden pieces (7 variants instead of 6). The boss run
+   after it: frames 5.6 / 5.6 / 0.0% / 34 ms (the 34 ms frames are the two after the loading), physics 0.06 / 1.07 ms,
+   area steps within 1.08 ms, all budgets met. Whether a frame of 85 ms comes back is for the phone rounds to show.
+3. *Entity 1048677* was a gate barrier of the Foreman's arena: put straight into the arena, the salvager starts the
+   fight before the ground outside its gates is made, and `Math.min(NaN, gate)` stood the barrier at a height that is
+   not a number, so it got no body. It could happen in play too whenever a fight starts before the ground outside a
+   gate is made. `GateBarriers` now stands a barrier at the gate's height where the ground outside is not made (as
+   `ArenaGate` already did). Test: `AreaFightsTest.whereTheGroundOutsideIsNotMadeTheBarriersStandAtTheGatesHeight`.
+
 **Still to do (the developer):** the phone rounds with the script; then the table of limits by level here and in
 F3-083, fixes of what misses, and the numbers in the earlier specs' notes (part 2 of these notes).
 

@@ -133,9 +133,13 @@ ragdoll enemies, jumping and platforms. Android minSdk 29.
 
 ## Phase 6 — Navmeshes
 - **`ember-nav`** (ADR3-008, spike S3-04 first) and the `kit-nav` bridge: navmeshes, path queries and crowds.
+- **Both kinds of navigation stay** (set by the developer, 2026-12-20): the grid navigation and flow fields
+  (`ember.navgrid`, `kit.ai`'s paths over heights) are kept unchanged; `ember-nav` adds navmeshes beside them, and a
+  game picks either or both. Nothing in the grid path is replaced or reworked in this phase.
 
 **Exit gate:**
 - `demo-navmesh`: agents and crowds on a navmesh over floors, ramps and drops, on desktop and Android.
+- The grid navigation's tests and demos pass unchanged.
 - Guide chapter `06-navmeshes.md`.
 
 ## Phase 7 — The editor (formerly Phase 11)

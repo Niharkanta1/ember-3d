@@ -89,6 +89,9 @@ public final class ValleyScene extends Scene {
     private static final float DEBUG_EVERY = 0.5f;
     /** The actions that take a weapon by its number, in {@link TumbleWeapons#ORDER}. */
     private static final String[] WEAPON_KEYS = {"weapon1", "weapon2", "weapon3", "weapon4"};
+    /** The models and material of the pieces props and the Foreman break into (prefabs chip, plank and stave). */
+    private static final String[] PIECE_MODELS = {"model.box", "model.barrel"};
+    private static final String PIECE_MATERIAL = "material.debris";
 
     private final long seed;
     /** The continued game, or null for a new one. */
@@ -268,10 +271,26 @@ public final class ValleyScene extends Scene {
         station = new UpgradeStation(ui(), context.time(), context.input(), kit.shop(), () -> saveSoon = true);
         kit.setStation(station);
         context.saves().setSuspendSave(this::save);
-        context.renderer().materials().warmUp(world());
+        warmUpShaders(context);
         // compared between desktop and the phone (F3-091 criterion 2)
         LOG.info("Valley of seed " + seed + ": " + valley.layout().roomCount() + " areas, hash "
                 + Long.toHexString(valley.hash()));
+    }
+
+    /**
+     * Compiles the shader variants of what is in the valley now, and of the pieces things break into, which dissolve
+     * (F3-087): compiled at the first break instead, the dissolve variant took 66 ms in a frame of the boss run.
+     */
+    private void warmUpShaders(EngineContext context) {
+        int[] pieces = new int[PIECE_MODELS.length];
+        for (int i = 0; i < pieces.length; i++) {
+            pieces[i] = marker(PIECE_MODELS[i]);
+            world().get(pieces[i], Model.class).material = PIECE_MATERIAL;
+        }
+        context.renderer().materials().warmUp(world());
+        for (int piece : pieces) {
+            world().destroy(piece);
+        }
     }
 
     private int marker(String model) {

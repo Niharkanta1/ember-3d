@@ -35,7 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-20)
-- 2142 JVM tests, 2137 passed and 5 skipped (`gradlew -q build`, 2026-12-20 during I3-980): `games/tumble-valley`
+- 2144 JVM tests, 2139 passed and 5 skipped (`gradlew -q build`, 2026-12-20, I3-980's desktop fixes):
+  `GroundBuilderTest.largerAreasArePreparedBySizeOnce` (pool slots of any size made up front) and
+  `AreaFightsTest.whereTheGroundOutsideIsNotMadeTheBarriersStandAtTheGatesHeight`; `BudgetMeterTest` now feeds a
+  loading frame that must not count. Before them, 2142 tests during I3-980: `games/tumble-valley`
   gains `RunPilotsTest` (the fights bring the enemy limit in three areas and end, the boss run beats the Foreman, the
   still run stands behind a tree in the forest) and `BudgetMeterTest` (the summary line in F3-094's form, missed
   budgets named). After I3-970, 2137 tests: `games/tumble-valley`

@@ -47,7 +47,11 @@ public final class GateBarriers {
             float sz = RoomGrid.stepZ(g.side());
             float x = g.xMm() / 1000f + sx * OUTSIDE;
             float z = g.zMm() / 1000f + sz * OUTSIDE;
-            float ground = Math.min(heightAt.heightAt(x, z), g.heightMm() / 1000f);
+            // the ground outside may not be made yet (the salvager put straight into the area): then the barrier
+            // stands at the gate's height rather than at a height that is not a number (F3-094)
+            float outside = heightAt.heightAt(x, z);
+            float gate = g.heightMm() / 1000f;
+            float ground = Float.isNaN(outside) ? gate : Math.min(outside, gate);
             float wide = AreaModules.GATE_WIDTH + WIDER;
             int wall = world.create();
             Transform t = world.add(wall, new Transform());
@@ -73,5 +77,10 @@ public final class GateBarriers {
     /** Barriers standing. */
     public int count() {
         return walls.size;
+    }
+
+    /** The barrier standing at {@code index} (tests). */
+    int wall(int index) {
+        return walls.get(index);
     }
 }

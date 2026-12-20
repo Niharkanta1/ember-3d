@@ -34,6 +34,9 @@ class BudgetMeterTest {
         BudgetMeter meter = new BudgetMeter(new World(true));
         meter.start();
         meter.setMeasuring(true);
+        delta[0] = 0.675f;   // the loading before the first frame
+        meter.frame(80, 2, 24, 140, 300);
+        delta[0] = 1f / 60f;
         for (int i = 0; i < 600; i++) {
             meter.frame(80, 2, 24, 140, 300);
         }
@@ -59,7 +62,7 @@ class BudgetMeterTest {
         meter.start();
         meter.setMeasuring(true);
         delta[0] = 0.025f;
-        for (int i = 0; i < 100; i++) {
+        for (int i = 0; i < 101; i++) {
             meter.frame(200, 4, 30, 300, 0);
         }
         delta[0] = 0.08f;
