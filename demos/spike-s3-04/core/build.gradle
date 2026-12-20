@@ -1,0 +1,14 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Spike S3-04 (recast4j navmeshes, throwaway): game code shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    implementation libs.recast4j.recast
+    implementation libs.recast4j.detour
+    implementation libs.recast4j.crowd
+    // The tile cache with its own FastLZ compression; LZ4 is left out (it is only used without C compatibility).
+    implementation(libs.recast4j.tilecache) { exclude group: 'org.lz4' }
+}

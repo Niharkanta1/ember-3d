@@ -1,0 +1,15 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+description = 'Spike S3-04 (recast4j navmeshes, throwaway): Android launcher.'
+
+ext.emberApp = [
+        namespace    : 'dev.ember3d.spike.s304.android',
+        applicationId: 'dev.ember3d.spike.s304',
+        core         : ':demos:spike-s3-04:core',
+        components   : 'dev.ember3d.spike.s304.SpikeComponents',
+        assets       : 'demos/spike-s3-04/core/assets',
+        extraNatives : [],
+]
+apply from: rootProject.file('gradle/ember-android-app.gradle')

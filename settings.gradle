@@ -96,6 +96,9 @@ include 'demos:proto-heights:android'
 include 'demos:spike-s3-11:core'      // spike S3-11, grass, jungle trees and water (throwaway)
 include 'demos:spike-s3-11:desktop'
 include 'demos:spike-s3-11:android'
+include 'demos:spike-s3-04:core'      // spike S3-04, recast4j navmeshes (throwaway)
+include 'demos:spike-s3-04:desktop'
+include 'demos:spike-s3-04:android'
 
 // ember-shooter (created by newGame, F3-007)
 include 'games:ember-shooter:core'

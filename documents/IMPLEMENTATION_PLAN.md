@@ -15,7 +15,7 @@
 | S3-03 | With gdx-gltf: blending two animations and a layer, root motion, and animation events. Cost for 30 skinned characters on the emulator? | 1 day | run 2026-12-16 on desktop and the phone (emulator left out by the developer's choice): yes, with our own pose blender; `spikes/S3-03-ANIMATION.md`, finding proposed |
 | S3-09 | Ragdolls with xJolt: can they drive our skinned glTF models, and what do 6 cost on the phone beside 150 bodies? | 1 day | start of Phase 5b (GD3-002); planned 2026-12-18 (`spikes/S3-09-RAGDOLLS.md`) |
 | S3-10 | Generated ground: time to make an area (heights, mesh, physics collision, 100 props) while playing on the phone; same heights on every device; do props at rest on slopes fall asleep? | 1 day | start of Phase 5b (GD3-002); planned 2026-12-18 (`spikes/S3-10-GENERATED-GROUND.md`) |
-| S3-04 | recast4j: licence, Android build, navmesh build time for a 100×100 m level, path and crowd costs | 1 day | start of Phase 6 |
+| S3-04 | recast4j: licence, Android build, navmesh build time for a 100×100 m level, path and crowd costs | 1 day | run 2026-12-21 on desktop and the API 23 and 24 emulators (`spikes/S3-04-RECAST4J.md`); phone rounds pending |
 | S3-05 | Instancing, LOD and culling for 500 units in libGDX 3D; what is left on the emulator? | 2 days | start of Phase 9 |
 | S3-06 | The semirealistic desktop pipeline: gdx-gltf forward versus clustered forward or deferred, SSAO and cascaded shadows on GL 3.3 at 1080p | 3 days | start of Phase 10 |
 
@@ -501,3 +501,45 @@ Step 6 — budgets and the guide:
 
 **No download is needed for either spike:** xJolt 5.3.0.2 has ragdolls, swing-twist joints, skeletons and height
 fields.
+
+## Phase 6 — Navmeshes (specs approved by the developer 2026-12-21)
+Navigation meshes in the optional module `ember-nav` (recast4j, ADR3-008) and the bridge `kit-nav`, **beside** the grid
+navigation: `ember.navgrid`, flow fields and `kit.ai`'s paths over heights are kept unchanged (the developer,
+2026-12-20), and a game picks either or both. Phase 5b closes first, once I3-980's phone rounds are in.
+
+**At a glance:**
+| Task | Spec | Status | Needs |
+|---|---|---|---|
+| S3-04 recast4j | spike | Run 2026-12-21 on desktop and the API 23 and 24 emulators: works from API 24, every mesh the same everywhere, crowds make much garbage; the phone rounds are the developer's; finding proposed | — |
+| I3-1000 The `ember-nav` module and building navmeshes | F3-095 | Draft, approved 2026-12-21 | S3-04 |
+| I3-1010 Path queries | F3-096 | Draft, approved 2026-12-21 | I3-1000 |
+| I3-1020 Crowds | F3-097 | Draft, approved 2026-12-21 | I3-1010 |
+| I3-1030 Changes and streaming | F3-098 | Draft, approved 2026-12-21 | I3-1020 |
+| I3-1040 Inputs from levels, maps and generated ground; `kit-nav` | F3-099 | Draft, approved 2026-12-21 | I3-1030 |
+| I3-1050 `kit-nav`: the AI kit on navmeshes | F3-100 | Draft, approved 2026-12-21 | I3-1040 |
+| I3-1060 `demo-navmesh` and the phone budgets | F3-101 | Draft, approved 2026-12-21 | I3-1050 |
+| G3-6 Guide chapter 06 | — | Planned | I3-1060 |
+
+**The task list** (written 2026-12-20 from the roadmap; approved by the developer 2026-12-21 with the specs). The specs are
+Drafts at template depth with API sketches; after S3-04 each is brought up to date with the spike's numbers and its
+choices (version, minSdk, worker thread, tile cache or rebuilds) and approved before its code.
+
+- **S3-04 recast4j** (spike): licence, the Android build (API check at minSdk 23 and 29), building a 100 × 100 m level
+  and a 32 m tile, path, crowd and obstacle costs, garbage, saving a mesh, the same mesh everywhere. Needs the
+  download of `org.recast4j` `recast`, `detour`, `detour-crowd` (and `detour-tile-cache` with LZ4 for one comparison).
+- **I3-1000 The `ember-nav` module and building navmeshes** (F3-095): the module, settings, input (triangles, heights,
+  areas, off-mesh links), solo and tiled building, saving as bytes, the nav worker thread (a proposed exception to the
+  thread rule), debug drawing; no recast4j type in the API.
+- **I3-1010 Path queries** (F3-096): filters with area costs, nearest points, paths with link corners, raycasts along
+  the mesh, random points, moving along the surface, sliced searches through a request queue.
+- **I3-1020 Crowds** (F3-097): `CrowdAgent` and `CrowdSystem`, moving entities or giving wanted velocities,
+  off-mesh links traversed, events, drawing.
+- **I3-1030 Changes and streaming** (F3-098): doors by area switches, `MeshObstacle`s rebuilding tiles on the worker,
+  tile sources and `NavStreamer`, agents re-planning when tiles change.
+- **I3-1040 Inputs** (F3-099): the `nav` and `navLink` level words, `NavLevelInput`, baking with the asset tools, the
+  `kit-nav` module and `GroundNavSource` over generated ground.
+- **I3-1050 `kit-nav`** (F3-100): `kit.ai`'s `NavBackend`, `Way`, `Walker` and `WalkerSystem` with a grid backend
+  (added beside the swarm, nothing changed), and in `kit-nav` the navmesh backend and crowd walkers on characters.
+- **I3-1060 `demo-navmesh`** (F3-101): the Tower (baked level), the Crowd, and generated Ground with grid and navmesh
+  hunters side by side; scripted budget runs and a phone script; the exit gate's demo.
+- **G3-6 Guide chapter `06-navmeshes.md`**, from the delivered code and demo, reviewed by the developer: the phase gate.

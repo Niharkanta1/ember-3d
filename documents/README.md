@@ -203,6 +203,16 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   I3-980's phone rounds are in. On 2026-12-20 the developer set the order after Phase 5b: navmeshes (6), the editor with
   tile, dungeon and terrain builders (7), the low-poly FPS (7b), the RPG (7c), then Phases 8 to 10 (`ROADMAP.md`).
   Open with the developer: whether `demos/spike-s3-02` is deleted.
+- **Phase 6 (navmeshes) started 2026-12-21:** spike S3-04 (recast4j) planned in
+  `spikes/S3-04-RECAST4J.md`, and the task list I3-1000 to I3-1060 and G3-6 with Draft specs F3-095 to F3-101 at
+  template depth (the `ember-nav` module and building, path queries, crowds, changes and streaming, inputs from levels
+  and ground, the `kit-nav` bridge, `demo-navmesh`). The grid navigation stays unchanged beside them. The
+  developer approved the specs and the task list 2026-12-21, every proposal as written (the nav worker thread
+  included), and the download of recast4j for S3-04.
+  S3-04 run 2026-12-21 on desktop and the API 23 and 24 emulators (`demos/spike-s3-04`): recast4j 1.5.12 works from
+  API 24 (its path search needs an API 24 constructor), every mesh is the same everywhere, the tile cache handles
+  obstacles in under 2 ms, and crowds make 20 to 60 MB of garbage a second. The phone rounds
+  (`demos/spike-s3-04/phone-rounds.sh`) are the developer's; the finding is proposed.
 - **Next:** the developer's own full run of the slice, needed before Phase 4 is complete. G3-4 (guide chapter `04-making-a-game.md`) written and approved by the developer 2026-12-15. I3-600 (the vertical slice, F3-053) implemented 2026-12-15. I3-590 (phone budgets, F3-052, ADR3-012) implemented 2026-12-15: 60 FPS on the phone in the walk and the Warden fight. I3-580 (menus, settings and sound, F3-051) implemented 2026-12-15. I3-570 (run structure, F3-050) implemented 2026-12-15. I3-560 (the boss, F3-049) implemented 2026-12-15. I3-550 (weapons and upgrades, F3-048) implemented 2026-12-15. I3-520 (stats, F3-045), I3-530 (inventory, F3-046) and I3-540 (interaction, F3-047) done 2026-12-15. I3-510 (the game module `games/ember-shooter`, F3-044) and I3-505 (the default app icon, F3-054) done 2026-12-15; outlines for F3-045 to F3-053 written 2026-12-15 for review together. I3-500 (the vertical slice's scope, GD3-001) approved 2026-12-14; Phase 4 approved 2026-12-14. I3-470 (`demo-world`, F3-043; phone frame drops deferred, F3-043 risk 6), I3-460 (minimap, F3-042), I3-450 (rooms, doors, transitions, F3-041), I3-440 (world persistence, F3-040), I3-430 (sector streaming, F3-039), I3-420 (seeded generator, F3-038) and I3-410 (Blender add-on, F3-037) are done (2026-12-14). GD3-001's questions are answered (2026-12-14). Still open with the developer: whether
   `demos/spike-s3-07` is removed now that `demo-arena` replaces it, and whether `demos/spike-s3-08` is kept.
 

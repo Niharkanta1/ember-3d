@@ -7,6 +7,7 @@ One report per spike (`S3-xx`), from `../templates/SPIKE_TEMPLATE.md`. The plann
 | S3-01 | [`S3-01-GDX-GLTF-TOON.md`](S3-01-GDX-GLTF-TOON.md) | Run 2026-12-03/04; finding accepted 2026-12-04 |
 | S3-02 | [`S3-02-PHYSICS.md`](S3-02-PHYSICS.md) | Run 2026-12-16 (Jolt through xJolt); finding accepted by the developer 2026-12-16 |
 | S3-03 | [`S3-03-ANIMATION.md`](S3-03-ANIMATION.md) | Run 2026-12-16 on desktop and the phone; finding proposed |
+| S3-04 | [`S3-04-RECAST4J.md`](S3-04-RECAST4J.md) | Run 2026-12-21 on desktop and the API 23 and 24 emulators: yes from API 24, much garbage; phone rounds pending; finding proposed |
 | S3-07 | [`S3-07-COMBAT-BUDGET.md`](S3-07-COMBAT-BUDGET.md) | Run 2026-12-06; finding taken as proposed (standing approval), for review |
 | S3-08 | [`S3-08-GENERATION-PERSISTENCE.md`](S3-08-GENERATION-PERSISTENCE.md) | Run 2026-12-14; finding approved by the developer 2026-12-14 |
 | S3-09 | [`S3-09-RAGDOLLS.md`](S3-09-RAGDOLLS.md) | Run 2026-12-18 on desktop and the phone; finding accepted 2026-12-18 |

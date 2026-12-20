@@ -95,6 +95,13 @@
 | F3-092 | The physics shooter: enemies and the boss (`F3-092-PHYSICS-SHOOTER-ENEMIES-AND-BOSS.md`) | 5b | `games/tumble-valley` | Implemented 2026-12-20; phone run pending |
 | F3-093 | The physics shooter: weapons, items, menus and saving (`F3-093-PHYSICS-SHOOTER-WEAPONS-ITEMS-MENUS-SAVING.md`) | 5b | `games/tumble-valley` | Implemented 2026-12-20; phone run pending |
 | F3-094 | Phone budgets for the physics shooter (`F3-094-PHYSICS-SHOOTER-PHONE-BUDGETS.md`) | 5b | the game, any module | In progress; phone rounds pending |
+| F3-095 | The `ember-nav` module and building navmeshes (`F3-095-NAVMESH-MODULE-AND-BUILDING.md`) | 6 | `ember-nav` (`ember.nav`) | Draft; approved 2026-12-21 |
+| F3-096 | Path queries on navmeshes (`F3-096-NAVMESH-PATH-QUERIES.md`) | 6 | `ember-nav` (`ember.nav`) | Draft; approved 2026-12-21 |
+| F3-097 | Crowds on navmeshes (`F3-097-NAVMESH-CROWDS.md`) | 6 | `ember-nav` (`ember.nav`) | Draft; approved 2026-12-21 |
+| F3-098 | Navmesh changes and streaming (`F3-098-NAVMESH-CHANGES-AND-STREAMING.md`) | 6 | `ember-nav` (`ember.nav`) | Draft; approved 2026-12-21 |
+| F3-099 | Navmesh inputs from levels, maps and generated ground (`F3-099-NAVMESH-INPUTS-FROM-LEVELS-AND-GROUND.md`) | 6 | `ember-nav`, `kit-nav`, `tools/asset-tools` | Draft; approved 2026-12-21 |
+| F3-100 | `kit-nav`: the AI kit on navmeshes (`F3-100-KIT-NAV-BRIDGE.md`) | 6 | `kit-gameplay` (`kit.ai`), `kit-nav` | Draft; approved 2026-12-21 |
+| F3-101 | `demo-navmesh`: agents and crowds on navmeshes (`F3-101-DEMO-NAVMESH.md`) | 6 | `demos/demo-navmesh` | Draft; approved 2026-12-21 |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |
