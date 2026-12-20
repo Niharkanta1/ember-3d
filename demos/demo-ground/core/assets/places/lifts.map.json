@@ -1,0 +1,17 @@
+{
+  "version": 2,
+  "place": { "ground": "flatten", "rim": 4, "footprint": [32, 32], "weight": 1,
+             "gates": [ { "side": "south", "offset": 16 }, { "side": "north", "offset": 16 } ] },
+  "objects": [
+    { "name": "wall", "model": "model.box", "position": [16, 0, 16], "scale": [24, 6, 2], "body": "box" },
+    { "name": "lift-south", "model": "model.box", "position": [16, 0.1, 13.6], "scale": [2.4, 0.2, 2.4],
+      "body": "box",
+      "set": { "RigidBody.type": "KINEMATIC", "RigidBody.friction": 0.8, "PathMover.by": [0, 3, 0],
+               "PathMover.wait": 1.5, "PathMover.speed": 1.5 } },
+    { "name": "lift-north", "model": "model.box", "position": [16, 0.1, 18.4], "scale": [2.4, 0.2, 2.4],
+      "body": "box",
+      "set": { "RigidBody.type": "KINEMATIC", "RigidBody.friction": 0.8, "PathMover.by": [0, 3, 0],
+               "PathMover.wait": 1.5, "PathMover.speed": 1.5 } },
+    { "name": "crate-top", "prefab": "prefab.crate", "position": [10, 3, 16] }
+  ]
+}

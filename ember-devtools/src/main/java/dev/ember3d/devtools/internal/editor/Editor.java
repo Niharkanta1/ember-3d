@@ -581,7 +581,7 @@ public final class Editor {
         closeFile();
         document = new EditDocument(world, id);   // the map keeps its objects itself
         map = new MapEditor(context, renderer, previews(), schema(), next, options.roomCell,
-                shapeProblems, this::changeMap);
+                shapeProblems, this::changeMap, options);
         map.enter(world);
         filePath = path;
         fileIsNew = isNew;

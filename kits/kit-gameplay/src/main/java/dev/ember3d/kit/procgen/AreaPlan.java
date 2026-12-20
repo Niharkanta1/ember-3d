@@ -1,5 +1,7 @@
 package dev.ember3d.kit.procgen;
 
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Vector3;
 import dev.ember3d.core.PublicApi;
 import java.util.List;
 
@@ -12,14 +14,70 @@ import java.util.List;
  * @param samplesX samples along X, edge rows included; neighbours share their edge row
  * @param hubXMm where the paths meet
  * @param hubHeightMm the paths' height at the hub
+ * @param place the hand-made place set into the area (F3-090), or null
  */
 @PublicApi
 public record AreaPlan(int sectorX, int sectorZ, int room, Theme theme, int minSampleX, int minSampleZ,
-        int samplesX, int samplesZ, List<Gate> gates, List<Path> paths, int hubXMm, int hubZMm, int hubHeightMm) {
+        int samplesX, int samplesZ, List<Gate> gates, List<Path> paths, int hubXMm, int hubZMm, int hubHeightMm,
+        Place place) {
 
     public AreaPlan {
         gates = List.copyOf(gates);
         paths = List.copyOf(paths);
+    }
+
+    /** An area without a place. */
+    public AreaPlan(int sectorX, int sectorZ, int room, Theme theme, int minSampleX, int minSampleZ, int samplesX,
+            int samplesZ, List<Gate> gates, List<Path> paths, int hubXMm, int hubZMm, int hubHeightMm) {
+        this(sectorX, sectorZ, room, theme, minSampleX, minSampleZ, samplesX, samplesZ, gates, paths, hubXMm, hubZMm,
+                hubHeightMm, null);
+    }
+
+    /**
+     * Where a hand-made place lies in the world (F3-090): the world position of its footprint's -X, -Z corner as the
+     * map has it, how many quarter turns the generator turned it, and its floor's height. Map positions (x, y, z) go
+     * to the world by {@link #toWorld}.
+     */
+    public record Place(PlaceRules rules, int originXMm, int originZMm, int turns, int floorMm) {
+
+        private static final int[] COS = {1, 0, -1, 0};
+        private static final int[] SIN = {0, 1, 0, -1};
+
+        /** The turn about +Y in degrees, 0 to 270. */
+        public float yawDegrees() {
+            return (turns & 3) * 90f;
+        }
+
+        /** The floor's height in metres; for keep places the objects stand on the ground instead. */
+        public float floorY() {
+            return floorMm / 1000f;
+        }
+
+        /** The world position of map position (x, y, z): y from the floor. */
+        public Vector3 toWorld(float x, float y, float z, Vector3 out) {
+            int q = turns & 3;
+            return out.set(originXMm / 1000f + COS[q] * x + SIN[q] * z, floorY() + y,
+                    originZMm / 1000f - SIN[q] * x + COS[q] * z);
+        }
+
+        /** The placement that moves the map's objects into the world: to the corner and floor, turned. */
+        public Matrix4 placement(Matrix4 out) {
+            return out.setToTranslation(originXMm / 1000f, floorY(), originZMm / 1000f).rotate(Vector3.Y,
+                    yawDegrees());
+        }
+
+        /**
+         * How far world (x, z) millimetres lies inside the footprint, in millimetres: the distance to its nearest edge,
+         * 0 or less outside.
+         */
+        public int insideMm(int x, int z) {
+            int q = turns & 3;
+            int dx = x - originXMm;
+            int dz = z - originZMm;
+            int lx = COS[q] * dx - SIN[q] * dz;
+            int lz = SIN[q] * dx + COS[q] * dz;
+            return Math.min(Math.min(lx, rules.footXMm - lx), Math.min(lz, rules.footZMm - lz));
+        }
     }
 
     /**

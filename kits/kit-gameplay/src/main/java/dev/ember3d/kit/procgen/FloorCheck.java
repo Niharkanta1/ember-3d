@@ -28,6 +28,8 @@ public final class FloorCheck {
     private static final float SLACK = 0.01f;
     private static final float WALKED = (float) Math.cos(Math.toRadians(AreaChecks.WALK_SLOPE)) - 1e-4f;
     private static final int NAMED = 5;
+    /** How deep the ground counts as solid under its surface, in metres. */
+    private static final float BELOW = 1000f;
 
     private final float minX;
     private final float minZ;
@@ -111,6 +113,50 @@ public final class FloorCheck {
             }
         }
         return this;
+    }
+
+    /**
+     * The ground of {@code area} as a floor in every cell, its height under the cell's centre, and solid below it, so
+     * that the top of a box sunk into a hillside is no floor; for a check over the ground of a hand-made place
+     * (F3-090). Cells off the area are left.
+     */
+    FloorCheck addGround(AreaGround area) {
+        for (int i = 0; i < floors.length; i++) {
+            float x = centreX(i) - area.minX();
+            float z = centreZ(i) - area.minZ();
+            if (x >= 0f && z >= 0f && x <= GroundRule.SAMPLE_SPACING * (area.samplesX() - 1)
+                    && z <= GroundRule.SAMPLE_SPACING * (area.samplesZ() - 1)) {
+                float h = area.heightAtLocal(x, z);
+                add(floors, i, h);
+                add(solids, i, h - BELOW);
+                add(solids, i, h);
+            }
+        }
+        return this;
+    }
+
+    int cellsX() {
+        return cellsX;
+    }
+
+    int cellsZ() {
+        return cellsZ;
+    }
+
+    /** The cell whose square holds world (x, z), or -1. */
+    int cellAt(float x, float z) {
+        int cx = (int) Math.floor((x - minX) / CELL);
+        int cz = (int) Math.floor((z - minZ) / CELL);
+        return cx < 0 || cz < 0 || cx >= cellsX || cz >= cellsZ ? -1 : cz * cellsX + cx;
+    }
+
+    /** Adds to {@code out} the floors of cell {@code i} that a character has room on. */
+    void standable(int i, FloatArray out) {
+        for (int f = 0; floors[i] != null && f < floors[i].size; f++) {
+            if (room(i, floors[i].get(f))) {
+                out.add(floors[i].get(f));
+            }
+        }
     }
 
     /** What is wrong, a line for each pair of heights, each naming cells by their centres; empty when all is well. */
@@ -201,11 +247,11 @@ public final class FloorCheck {
         cells[i].add(value);
     }
 
-    private float centreX(int i) {
+    float centreX(int i) {
         return minX + (i % cellsX + 0.5f) * CELL;
     }
 
-    private float centreZ(int i) {
+    float centreZ(int i) {
         return minZ + (i / cellsX + 0.5f) * CELL;
     }
 }

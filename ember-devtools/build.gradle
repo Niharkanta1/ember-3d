@@ -6,6 +6,7 @@ description = 'Ember3D developer tools (desktop dev builds only, F3-006).'
 
 dependencies {
     api project(':ember-core')
+    api project(':kits:kit-gameplay')   // places on sample ground in the map editor (F3-090)
     api libs.gdx.backend.lwjgl3     // ImGui attaches to the LWJGL3 window
     api platform(libs.lwjgl.bom)    // LWJGL 3.4.1, as every desktop build (F3-006)
     api libs.imgui.binding

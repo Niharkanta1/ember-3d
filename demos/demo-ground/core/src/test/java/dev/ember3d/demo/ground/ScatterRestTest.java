@@ -23,13 +23,12 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.event.internal.DefaultEventBus;
 import dev.ember3d.kit.physics.PhysicsFootprints;
 import dev.ember3d.kit.physics.PhysicsGround;
-import dev.ember3d.kit.procgen.AreaModules;
 import dev.ember3d.kit.procgen.Ground;
 import dev.ember3d.kit.procgen.CoverPlanner;
 import dev.ember3d.kit.procgen.GroundBuilder;
 import dev.ember3d.kit.procgen.GroundRule;
+import dev.ember3d.kit.procgen.Places;
 import dev.ember3d.kit.procgen.PrefabScatterSpawner;
-import dev.ember3d.kit.procgen.ProcgenRules;
 import dev.ember3d.kit.procgen.Scatterer;
 import dev.ember3d.kit.procgen.SectorGenerator;
 import dev.ember3d.kit.procgen.SectorLayout;
@@ -107,11 +106,10 @@ class ScatterRestTest {
     void ninetyFivePercentSleepWithinThreeSecondsAndNoneMovesHalfAMetre() {
         long seed = 7L;
         Themes themes = Themes.load(assets, "theme.");
-        SectorGenerator generator = new SectorGenerator(
-                ProcgenRules.parse(assets.get("world.rules", JsonValue.class), "world/rules.json"),
-                AreaModules.parse(assets.get("world.areas", JsonValue.class), "world/areas.json"));
+        Places places = GroundWorldData.places(id -> assets.get(id, JsonValue.class));
+        SectorGenerator generator = GroundWorldData.generator(id -> assets.get(id, JsonValue.class), places);
         PhysicsFootprints footprints = new PhysicsFootprints(prefabs);
-        GroundBuilder builder = new GroundBuilder(assets, new GroundRule(seed, themes), new Ground(),
+        GroundBuilder builder = new GroundBuilder(assets, new GroundRule(seed, themes, places), new Ground(),
                 new PhysicsGround(physics), "material.ground");
         PrefabScatterSpawner spawner = new PrefabScatterSpawner(prefabs, footprints, (table, s) -> "prefab.supply");
         builder.setScattering(new Scatterer(footprints), spawner);

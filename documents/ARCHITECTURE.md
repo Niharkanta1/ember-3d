@@ -17,6 +17,7 @@ flowchart TD
   PH --> C
   NV --> C
   DT[ember-devtools - dev only, desktop] --> C
+  DT --> KG
   DK[ember-desktop - launcher] --> C
   AN[ember-android - launcher] --> C
   C --> G[libGDX core + gdx-gltf]
@@ -104,6 +105,8 @@ Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-0
     `ember.save`; reflection only in `ember.data`.
 11. `internal` packages are not public API; public types carry `@PublicApi`.
 12. No package or module cycles.
+13. `ember-devtools` depends on `ember-core` and on `kit-gameplay`, whose places it shows on sample ground in the map
+    editor (F3-090); not on the optional modules, whose data reach it through `EditorOptions`.
 
 The ArchUnit rules (`ember-core/src/testFixtures/.../EmberArchitectureRules.java`) and the module check in the root
 `build.gradle` were carried over and are updated with each new package and module.

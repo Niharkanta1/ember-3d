@@ -411,7 +411,7 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | I3-910 Breakable props | F3-087 | Implemented 2026-12-19; the phone run (10 breaks in a frame, the physics step with pieces) is still to be made | I3-880 |
 | I3-920 Explosions | F3-088 | Implemented 2026-12-19; the phone run and the ragdolls of criterion 3 (I3-930) are still to come | I3-910 |
 | I3-930 Ragdolls | F3-089 | Implemented 2026-12-19; the phone run and the pictures are still to be made | — |
-| I3-940 Hand-made places on generated ground | F3-090 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-850 |
+| I3-940 Hand-made places on generated ground | F3-090 | Implemented 2026-12-20; the phone's hash and the pictures are still to be made | I3-850 |
 | I3-950 The physics shooter: game module and first areas | F3-091 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-850 to I3-940 |
 | I3-960 The physics shooter: enemies and the boss | F3-092 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-950 |
 | I3-970 The physics shooter: weapons, items, menus and saving | F3-093 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-950 |

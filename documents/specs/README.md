@@ -90,7 +90,7 @@
 | F3-087 | Breakable props (`F3-087-BREAKABLE-PROPS.md`) | 5b | `kit-physics` | Implemented 2026-12-19; phone run pending |
 | F3-088 | Explosions (`F3-088-EXPLOSIONS.md`) | 5b | `kit-physics` | Implemented 2026-12-19; phone run pending |
 | F3-089 | Ragdolls (`F3-089-RAGDOLLS.md`) | 5b | `ember-physics` | Implemented 2026-12-19; phone run pending |
-| F3-090 | Hand-made places on generated ground (`F3-090-HAND-MADE-PLACES.md`) | 5b | `kit.procgen`, `ember-devtools`, `ember.scene3d` | Ready, approved 2026-12-18 |
+| F3-090 | Hand-made places on generated ground (`F3-090-HAND-MADE-PLACES.md`) | 5b | `kit.procgen`, `ember-devtools`, `ember.scene3d` | Implemented 2026-12-20; phone run pending |
 | F3-091 | The physics shooter: game module and first areas (`F3-091-PHYSICS-SHOOTER-GAME-AND-AREAS.md`) | 5b | `games/<name>` | Ready, approved 2026-12-18 |
 | F3-092 | The physics shooter: enemies and the boss (`F3-092-PHYSICS-SHOOTER-ENEMIES-AND-BOSS.md`) | 5b | `games/<name>` | Ready, approved 2026-12-18 |
 | F3-093 | The physics shooter: weapons, items, menus and saving (`F3-093-PHYSICS-SHOOTER-WEAPONS-ITEMS-MENUS-SAVING.md`) | 5b | `games/<name>` | Ready, approved 2026-12-18 |

@@ -15,6 +15,7 @@ public final class AreaGround {
     private final int[] millimetres;
     private final float[] metres;
     private final boolean[] path;
+    private final boolean[] place;
     private AreaPlan plan;
     private int attempt;
     private int generation;
@@ -25,6 +26,18 @@ public final class AreaGround {
         this.millimetres = new int[samplesX * samplesZ];
         this.metres = new float[samplesX * samplesZ];
         this.path = new boolean[samplesX * samplesZ];
+        this.place = new boolean[samplesX * samplesZ];
+    }
+
+    /**
+     * The whole ground of {@code plan} made at once, outside a builder: for tools and checks, such as a place's sample
+     * ground in the map editor (F3-090). Allocates.
+     */
+    public static AreaGround of(GroundRule rule, AreaPlan plan) {
+        AreaGround out = new AreaGround(plan.samplesX(), plan.samplesZ());
+        out.reset(plan);
+        out.fill(rule, 0, plan.samplesZ());
+        return out;
     }
 
     /** Takes a new plan of the same size; the heights are filled by {@link #fill}. */
@@ -64,6 +77,7 @@ public final class AreaGround {
                 millimetres[i] = (int) v;
                 metres[i] = (int) v / 1000f;
                 path[i] = (v >>> 32) >= GroundRule.ONE / 2;
+                place[i] = GroundRule.inPlace(plan, plan.minSampleX() + x, plan.minSampleZ() + z);
             }
         }
     }
@@ -130,6 +144,14 @@ public final class AreaGround {
     /** Whether local sample (sx, sz) lies on a path or a gate's pad. */
     public boolean onPath(int sx, int sz) {
         return path[index(sx, sz)];
+    }
+
+    /**
+     * Whether local sample (sx, sz) lies in the footprint of the area's hand-made place (F3-090): scattering and cover
+     * leave it free.
+     */
+    public boolean inPlace(int sx, int sz) {
+        return place[index(sx, sz)];
     }
 
     /** Whether local sample (sx, sz) lies below the theme's water level. */

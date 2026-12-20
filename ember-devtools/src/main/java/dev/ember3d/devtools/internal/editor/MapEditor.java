@@ -15,6 +15,7 @@ import dev.ember3d.app.EngineContext;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
+import dev.ember3d.devtools.EditorOptions;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Renderer;
@@ -63,6 +64,7 @@ final class MapEditor {
     private final PrefabPanel components;
     private final IntMap<String> shapeProblems;   // by entity, why its shape cannot be drawn (F3-062)
     private final float cell;        // the game's room cells in metres, 0 for none (F3-059)
+    private final PlacePanel place;  // a hand-made place on generated ground (F3-090)
 
     private World world;         // the editor's, while it is open
     private MapView view;
@@ -103,8 +105,9 @@ final class MapEditor {
     private Schema over;
 
     MapEditor(EngineContext context, Renderer renderer, PrefabLibrary previews, Schema schema, MapDocument document,
-            float cell, IntMap<String> shapeProblems, Changes changes) {
+            float cell, IntMap<String> shapeProblems, Changes changes, EditorOptions options) {
         this.shapeProblems = shapeProblems;
+        this.place = new PlacePanel(context, options, document, changes);
         this.cell = cell;
         this.context = context;
         this.renderer = renderer;
@@ -113,6 +116,11 @@ final class MapEditor {
         this.document = document;
         this.changes = changes;
         this.components = new PrefabPanel(context.assets(), schema, null, this::changeComponents);
+    }
+
+    /** The place's checks over its sample ground, as the Check button runs them (F3-090). */
+    List<String> checkPlace() {
+        return place.check();
     }
 
     MapDocument document() {
@@ -125,12 +133,14 @@ final class MapEditor {
         view = new MapView(world, new LevelLoader(context.assets(), previews), document);
         shownRevision = document.revision() - 1;
         checkedRevision = document.revision() - 1;
+        place.enter(world);
         follow();
     }
 
     /** The editor has closed or opens something else. */
     void leave() {
         stopPlacing();
+        place.leave();
         if (view != null) {
             view.clear();
         }
@@ -142,6 +152,8 @@ final class MapEditor {
     void assetsChanged() {
         stopPlacing();
         view.clear();
+        place.leave();
+        place.enter(world);
         overOf = null;
         shownRevision = document.revision() - 1;
         checkedRevision = document.revision() - 1;
@@ -155,6 +167,7 @@ final class MapEditor {
             showEnvironment();
             selected.removeIf(number -> document.state().item(number) == null);
         }
+        place.follow();
     }
 
     /** Shows the world in the map's environment or its base's (F3-072); one that cannot be shown is a problem. */
@@ -175,6 +188,7 @@ final class MapEditor {
             checkedRevision = document.revision();
             Set<String> all = new LinkedHashSet<>(view.problems());
             all.addAll(roomProblems());
+            all.addAll(place.problems());
             if (environmentProblem != null && document.state().environment() != null
                     && context.assets().contains(document.state().environment())) {   // the loader names an unknown one
                 all.add(environmentProblem);
@@ -479,6 +493,7 @@ final class MapEditor {
     /** Boxes around the selected objects beside the main one, which the dev tools draw, and the room. */
     void shapes() {
         roomShapes();
+        place.shapes();
         for (int i = 0; i < selected.size() - 1; i++) {
             int entity = view.entity(selected.get(i));
             if (entity != World.NONE && renderer.picking().localBounds(world, entity, box, matrix)) {
@@ -546,6 +561,7 @@ final class MapEditor {
                 }
             }
             roomSection();
+            place.section();
             ImGui.inputTextWithHint("##objectFilter", state.items().size() + " object(s); filter", objectFilter);
             String wanted = objectFilter.get().trim().toLowerCase(Locale.ROOT);
             if (ImGui.beginChild("objects")) {

@@ -381,7 +381,8 @@ public final class Scatterer {
         int z1 = (int) Math.ceil((z + r) / GroundRule.SAMPLE_SPACING);
         for (int sz = z0; sz <= z1; sz++) {
             for (int sx = x0; sx <= x1; sx++) {
-                if (area.onPath(sx, sz) || area.underWater(sx, sz) || area.steeper(sx, sz, tanSquared)) {
+                if (area.onPath(sx, sz) || area.inPlace(sx, sz) || area.underWater(sx, sz)
+                        || area.steeper(sx, sz, tanSquared)) {
                     return false;
                 }
                 float h = area.height(sx, sz);

@@ -27,12 +27,11 @@ import dev.ember3d.kit.physics.PhysicsFootprints;
 import dev.ember3d.kit.physics.PhysicsGround;
 import dev.ember3d.kit.physics.PieceSettings;
 import dev.ember3d.kit.physics.PropBreakSystem;
-import dev.ember3d.kit.procgen.AreaModules;
 import dev.ember3d.kit.procgen.Ground;
 import dev.ember3d.kit.procgen.GroundBuilder;
 import dev.ember3d.kit.procgen.GroundRule;
+import dev.ember3d.kit.procgen.Places;
 import dev.ember3d.kit.procgen.PrefabScatterSpawner;
-import dev.ember3d.kit.procgen.ProcgenRules;
 import dev.ember3d.kit.procgen.RoomLoaded;
 import dev.ember3d.kit.procgen.RoomUnloading;
 import dev.ember3d.kit.procgen.Scatterer;
@@ -65,6 +64,7 @@ class BrokenPropsSaveTest {
     private static final int ROOMS = 3;
 
     private GdxAssets assets;
+    private Places places;
     private SectorLayout layout;
 
     /** One play session: a world with physics, health, breaking, the world state and the demo's areas. */
@@ -90,7 +90,7 @@ class BrokenPropsSaveTest {
             world.addSystem(breaks);
             Themes themes = Themes.load(assets, "theme.");
             PhysicsFootprints footprints = new PhysicsFootprints(prefabs);
-            builder = new GroundBuilder(assets, new GroundRule(SEED, themes), new Ground(), new PhysicsGround(physics),
+            builder = new GroundBuilder(assets, new GroundRule(SEED, themes, places), new Ground(), new PhysicsGround(physics),
                     "material.ground");
             builder.setScattering(new Scatterer(footprints),
                     new PrefabScatterSpawner(prefabs, footprints, (table, s) -> "prefab.supply"));
@@ -171,9 +171,8 @@ class BrokenPropsSaveTest {
                 StandardCharsets.UTF_8), "demo"),
                 path -> Gdx.files.local(path.startsWith("assets/") ? path : "assets/" + path));
         assets.loadGroup("global").finish();
-        SectorGenerator generator = new SectorGenerator(
-                ProcgenRules.parse(assets.get("world.rules", JsonValue.class), "world/rules.json"),
-                AreaModules.parse(assets.get("world.areas", JsonValue.class), "world/areas.json"));
+        places = GroundWorldData.places(id -> assets.get(id, JsonValue.class));
+        SectorGenerator generator = GroundWorldData.generator(id -> assets.get(id, JsonValue.class), places);
         layout = generator.generate(SEED, 0, 0);
     }
 

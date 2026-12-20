@@ -1,2 +1,4 @@
 { "version": 1, "grid": 6, "rooms": [9, 13],
-  "modules": ["area.camp", "area.cross", "area.bend", "area.pass", "area.fork", "area.field", "area.basin"] }
+  "modules": ["area.camp", "area.cross", "area.bend", "area.pass", "area.fork", "area.field", "area.basin",
+              "map.place-lifts", "map.place-hollow", "map.place-ruins", "map.place-arena"],
+  "specials": [ { "role": "arena", "place": "deepest" } ] }

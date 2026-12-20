@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "place": { "ground": "carve", "rim": 7, "depth": 1.2, "baseHeight": 0.4, "footprint": [32, 32], "weight": 1,
+             "gates": [ { "side": "south", "offset": 16 }, { "side": "east", "offset": 16 } ] },
+  "objects": [
+    { "name": "stone-1", "model": "model.box", "position": [14, -0.6, 15], "scale": [2, 1.2, 1.4], "body": "box",
+      "rotation": [25, 0, 0] },
+    { "name": "stone-2", "model": "model.box", "position": [19, -0.7, 18], "scale": [1.6, 1, 1.6], "body": "box" },
+    { "name": "supply", "prefab": "prefab.supply", "position": [16, -1.2, 16.5] },
+    { "name": "crate-1", "prefab": "prefab.crate", "position": [12, -1.2, 19] },
+    { "name": "crate-2", "prefab": "prefab.crate", "position": [20, -1.2, 13] }
+  ]
+}

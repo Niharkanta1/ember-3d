@@ -4,6 +4,7 @@ import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter;
+import dev.ember3d.core.PublicApi;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -14,12 +15,19 @@ import java.util.Set;
 /**
  * Reads a map's JSON (F3-057): placed objects over an optional glTF base. Collects problems, each naming its object;
  * creates no entities and does not change the JSON.
+ *
+ * <p>Version 2 (F3-090) adds an optional {@code "place"} header, the rules of a hand-made place set into generated
+ * ground, which this class keeps as it is for {@code kit.procgen} to read; version 1 maps read as before.
  */
-final class MapFile {
+@PublicApi
+public final class MapFile {
 
-    static final int VERSION = 1;
+    /** The version maps are written with. */
+    public static final int VERSION = 2;
+    /** The oldest version still read. */
+    public static final int OLDEST = 1;
 
-    private static final String FILE_KEYS = "version, base, environment, objects";
+    private static final String FILE_KEYS = "version, base, environment, objects, place (version 2)";
     private static final String OBJECT_KEYS =
             "name, position, rotation, scale, prefab, spawn, model, collider, set, properties";
     /** Keys of an object that game properties may not repeat, because {@link LevelNode#properties} has both. */
@@ -32,7 +40,8 @@ final class MapFile {
      * @param set {@code Component.field} values
      * @param properties what a glTF node's extras would be, as JSON text
      */
-    record MapObject(String name, String where, Vector3 position, Quaternion rotation, Vector3 scale, String prefab,
+    @PublicApi
+    public record MapObject(String name, String where, Vector3 position, Quaternion rotation, Vector3 scale, String prefab,
             String spawn, String model, String collider, Map<String, String> words, Map<String, Object> set,
             String properties) {
     }
@@ -40,26 +49,50 @@ final class MapFile {
     private final String base;
     private final String environment;
     private final List<MapObject> objects;
+    private final int version;
+    private final JsonValue place;
 
-    private MapFile(String base, String environment, List<MapObject> objects) {
+    private MapFile(String base, String environment, List<MapObject> objects, int version, JsonValue place) {
         this.base = base;
         this.environment = environment;
         this.objects = objects;
+        this.version = version;
+        this.place = place;
     }
 
     /** The model asset below the objects, or null for none. */
-    String base() {
+    public String base() {
         return base;
     }
 
     /** The asset ID of the environment (F3-072), or null for none. */
-    String environment() {
+    public String environment() {
         return environment;
     }
 
     /** The objects that can be placed, in file order. */
-    List<MapObject> objects() {
+    public List<MapObject> objects() {
         return objects;
+    }
+
+    /** The version the file was written with: 1 or 2. */
+    public int version() {
+        return version;
+    }
+
+    /** The {@code "place"} header as written (F3-090), or null when the map is no place; not to be changed. */
+    public JsonValue place() {
+        return place;
+    }
+
+    /**
+     * Reads a map for tools and kits, with every key of an object that is not its own taken for a level word: what
+     * cannot be used is left out and added to {@code problems}.
+     *
+     * @throws LevelException if this is not a map, or one of another version
+     */
+    public static MapFile read(String id, JsonValue root, List<String> problems) {
+        return read(id, root, null, problems);
     }
 
     /**
@@ -74,12 +107,14 @@ final class MapFile {
         JsonValue base = null;
         JsonValue environment = null;
         JsonValue objects = null;
+        JsonValue place = null;
         for (JsonValue v = root != null && root.isObject() ? root.child : null; v != null; v = v.next) {
             switch (v.name) {
                 case "version" -> version = v;
                 case "base" -> base = v;
                 case "environment" -> environment = v;
                 case "objects" -> objects = v;
+                case "place" -> place = v;
                 default -> problems.add(id + ": unknown key \"" + v.name + "\" (known: " + FILE_KEYS + ")");
             }
         }
@@ -89,8 +124,15 @@ final class MapFile {
         }
         if (version == null || !version.isLong()) {
             unusable.add(id + ": \"version\" is required (a whole number; current is " + VERSION + ")");
-        } else if (version.asLong() != VERSION) {
+        } else if (version.asLong() < OLDEST || version.asLong() > VERSION) {
             unusable.add(id + ": version " + version.asLong() + " is not supported (current is " + VERSION + ")");
+        } else if (place != null && version.asLong() < 2) {
+            problems.add(id + ": \"place\" needs version 2 (the file says " + version.asLong() + "); it is left out");
+            place = null;
+        }
+        if (place != null && !place.isObject()) {
+            problems.add(id + ": \"place\" must be an object ({ \"ground\": ..., ... }); it is left out");
+            place = null;
         }
         if (!unusable.isEmpty()) {
             throw new LevelException("'" + id + "' is not a map this engine can load", unusable);
@@ -105,7 +147,7 @@ final class MapFile {
             }
         }
         return new MapFile(base == null ? null : text(base, id, problems),
-                environment == null ? null : text(environment, id, problems), out);
+                environment == null ? null : text(environment, id, problems), out, version.asInt(), place);
     }
 
     /** Reads one object, or returns null when it has no usable name, pose or kind. */

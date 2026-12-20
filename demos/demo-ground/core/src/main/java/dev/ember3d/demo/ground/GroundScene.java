@@ -29,7 +29,6 @@ import dev.ember3d.kit.physics.PhysicsFootprints;
 import dev.ember3d.kit.physics.PhysicsGround;
 import dev.ember3d.kit.physics.PieceSettings;
 import dev.ember3d.kit.procgen.AreaGround;
-import dev.ember3d.kit.procgen.AreaModules;
 import dev.ember3d.kit.procgen.AreaPlan;
 import dev.ember3d.kit.procgen.CoverArea;
 import dev.ember3d.kit.procgen.CoverPlanner;
@@ -38,8 +37,9 @@ import dev.ember3d.kit.procgen.Ground;
 import dev.ember3d.kit.procgen.GroundBuilder;
 import dev.ember3d.kit.procgen.GroundRule;
 import dev.ember3d.kit.procgen.LootRoller;
+import dev.ember3d.kit.procgen.PlaceSpawner;
+import dev.ember3d.kit.procgen.Places;
 import dev.ember3d.kit.procgen.PrefabScatterSpawner;
-import dev.ember3d.kit.procgen.ProcgenRules;
 import dev.ember3d.kit.procgen.ScatterDebugView;
 import dev.ember3d.kit.procgen.Scatterer;
 import dev.ember3d.kit.procgen.SectorGenerator;
@@ -59,6 +59,7 @@ import dev.ember3d.render.GraphicsSettings;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.SeeThroughWindow;
 import dev.ember3d.save.WorldFlags;
+import dev.ember3d.scene3d.LevelLoader;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -133,6 +134,8 @@ final class GroundScene extends Scene {
     private float worstBones;
     private final ScatterDebugView scatterView = new ScatterDebugView();
     private Themes themes;
+    /** Hand-made places set into the ground: the arena, the lifts, the hollow and the ruins (F3-090). */
+    private Places places;
     private SectorGenerator generator;
     private GroundRule rule;
     private Ground ground;
@@ -189,9 +192,8 @@ final class GroundScene extends Scene {
         show(Window.DITHERED);
 
         themes = Themes.load(context.assets(), "theme.");
-        generator = new SectorGenerator(
-                ProcgenRules.parse(context.assets().get("world.rules", JsonValue.class), "world/rules.json"),
-                AreaModules.parse(context.assets().get("world.areas", JsonValue.class), "world/areas.json"));
+        places = GroundWorldData.places(id -> context.assets().get(id, JsonValue.class));
+        generator = GroundWorldData.generator(id -> context.assets().get(id, JsonValue.class), places);
         makeWorld();
         toCamp();
         context.renderer().materials().warmUp(world());
@@ -213,12 +215,14 @@ final class GroundScene extends Scene {
             streamer.unloadAll();
             builder.dispose();
         }
-        rule = new GroundRule(seed, themes);
+        rule = new GroundRule(seed, themes, places);
         // three ragdolls at once on phones, six at the highest level (F3-089)
         ragdolls.maxRagdolls = context().renderer().graphicsLevel() == GraphicsLevel.HIGH ? 6 : 3;
         builder = new GroundBuilder(context().assets(), rule, ground, new PhysicsGround(physics), "material.ground");
         builder.prepare(PREPARED);
         builder.setStepListener(this::stepped);
+        // checked by GroundPlacesTest over many seeds, not while playing
+        builder.setPlaces(PlaceSpawner.of(new LevelLoader(context().assets(), context().prefabs())), null);
         PrefabScatterSpawner spawner = new PrefabScatterSpawner(context().prefabs(), footprints, LOOT);
         builder.setScattering(new Scatterer(footprints), spawner);
         CoverPlanner cover = new CoverPlanner(footprints);

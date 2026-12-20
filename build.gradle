@@ -52,7 +52,7 @@ def allowedModuleDependencies = [
         (':ember-core')             : [],
         (':ember-desktop')          : platformModules,
         (':ember-android')          : platformModules,
-        (':ember-devtools')         : platformModules,
+        (':ember-devtools')         : [':ember-core', ':kits:kit-gameplay'],   // the kits it edits (F3-090)
         (':ember-physics')          : platformModules,   // rule 8 (ADR3-005)
         (':kits:kit-gameplay')      : [':ember-core'],   // rule 7 (ADR3-007)
         (':kits:kit-physics')       : [':ember-core', ':ember-physics', ':kits:kit-gameplay'],   // rule 8, a bridge

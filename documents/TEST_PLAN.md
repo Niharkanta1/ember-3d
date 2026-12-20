@@ -34,7 +34,12 @@
 - **Carried-over tests** keep passing; when a ported package changes behaviour, its tests change in the same task with
   the reason in the report.
 
-## Current state (2026-12-19)
+## Current state (2026-12-20)
+- 2049 JVM tests, 2044 passed and 5 skipped (`gradlew -q build`, 2026-12-20 after I3-940): `ember-core`
+  (`MapFileV2Test`), `kits/kit-gameplay` (`PlaceRulesTest`, `PlaceGroundTest`, `PlaceChecksTest`, `PlaceBuildTest`),
+  `kits/kit-physics` (`PhysicsPlaceSolidsTest`), `ember-devtools` (`PlaceSampleTest`, the editor's Check headless),
+  `demo-ground` (`GroundPlacesTest`: the demo's four places pass their checks on five seeds). The phone's hash of the
+  heights with places and pictures of the places and the editor are still to be made (F3-090 notes).
 - 2034 JVM tests, 2029 passed and 5 skipped (`gradlew -q build`, 2026-12-19 after I3-930): `ember-physics`
   (`RagdollBuildTest`, `RagdollLimitsTest`, `RagdollGroundTest`, `RagdollDataTest`; `PhysicsDataTest` checks
   `Ragdoll`'s and the joint's new fields). Manual: a blast among hunters in `demo-ground` by script, captions read;

@@ -1,4 +1,6 @@
-{ "version": 1, "areas": [
+{ "version": 1,
+  "places": ["map.place-arena", "map.place-lifts", "map.place-hollow", "map.place-ruins"],
+  "areas": [
   { "id": "area.camp", "role": "safe", "size": [1, 1], "tags": ["theme:forest"],
     "gates": [ { "cell": [0, 0], "side": "+Z" }, { "cell": [0, 0], "side": "+X" },
                { "cell": [0, 0], "side": "-Z" }, { "cell": [0, 0], "side": "-X" } ] },

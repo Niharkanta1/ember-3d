@@ -14,6 +14,7 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.navgrid.NavObstacle;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.ModelInstances;
+import dev.ember3d.scene3d.MapFile;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -82,6 +83,9 @@ public final class GroundBuilder implements StagedRoomBuilder {
     private ScatterSpawner trunkSpawner;
     /** Each theme's cover, by theme id (F3-080). */
     private final Map<String, CoverRules> coverRules = new HashMap<>();
+    private PlaceSpawner placeSpawner;
+    private PlaceChecks placeChecks;
+    private final Matrix4 placement = new Matrix4();
 
     /** One reusable area: its model, its mesh arrays and its heights. */
     private final class Slot {
@@ -260,6 +264,18 @@ public final class GroundBuilder implements StagedRoomBuilder {
     }
 
     /** The objects planned for a loaded area (debug views, saving); empty when it has none. Trunks are not listed. */
+    /**
+     * Makes the objects of areas built from hand-made places (F3-090) with {@code spawner}, after the area's scattered
+     * props and cover, moved and turned onto the place's floor (for keep places, each set on the ground);
+     * {@code checks}, when not null, checks each place over its area's ground first and refuses it with a
+     * {@link ProcgenException}. Without this, places shape the ground but have no objects. Returns this.
+     */
+    public GroundBuilder setPlaces(PlaceSpawner spawner, PlaceChecks checks) {
+        this.placeSpawner = Objects.requireNonNull(spawner, "spawner");
+        this.placeChecks = checks;
+        return this;
+    }
+
     public List<Scattered> scatteredOf(AreaGround area) {
         for (Slot s : slots) {
             if (s.busy && s.area == area) {
@@ -321,6 +337,27 @@ public final class GroundBuilder implements StagedRoomBuilder {
         slot.layout = layout;
         slot.room = room.index();
         return new Job(world, slot);
+    }
+
+    /**
+     * Builds the ground of {@code plan} at once, without the streamer: heights, mesh and entity, with collision when the
+     * builder has it, but no scattering, cover or place objects; its entities go to {@code out}. For tools: the map
+     * editor shows a hand-made place on such sample ground (F3-090). The area stays until {@link #dispose}.
+     */
+    public AreaGround buildSample(World world, AreaPlan plan, IntArray out) {
+        Slot slot = take(plan.samplesX(), plan.samplesZ());
+        slot.area.reset(plan);
+        slot.planned.clear();
+        slot.fixed = 0;
+        slot.coverRules = null;
+        slot.layout = null;
+        slot.room = -1;
+        Job job = new Job(world, slot);
+        job.sample = true;
+        while (!job.step(out)) {
+            // one step after another
+        }
+        return slot.area;
     }
 
     @Override
@@ -385,8 +422,9 @@ public final class GroundBuilder implements StagedRoomBuilder {
         private static final int SPAWN = 9;
         private static final int GRASS = 10;
         private static final int TREES = 11;
-        private static final int ENTITY = 12;
-        private static final int DONE = 13;
+        private static final int PLACE = 12;
+        private static final int ENTITY = 13;
+        private static final int DONE = 14;
 
         private final World world;
         private final Slot slot;
@@ -394,6 +432,8 @@ public final class GroundBuilder implements StagedRoomBuilder {
         private int row;
         private ScatterRules rules;
         private int attempt;
+        /** A sample for tools: no scattering and no place objects. */
+        private boolean sample;
 
         Job(World world, Slot slot) {
             this.world = world;
@@ -457,8 +497,8 @@ public final class GroundBuilder implements StagedRoomBuilder {
                     collision.create(world, area, row, out);
                     row++;
                     if (row >= collision.pieces(area)) {
-                        rules = scatterer == null ? null : scatterRules.get(area.plan().theme().props());
-                        phase = rules != null ? FIELDS : slot.coverRules != null ? GRASS : ENTITY;
+                        rules = scatterer == null || sample ? null : scatterRules.get(area.plan().theme().props());
+                        phase = rules != null ? FIELDS : slot.coverRules != null ? GRASS : last();
                         if (rules != null) {
                             scatterer.prepare(area);
                         }
@@ -522,7 +562,7 @@ public final class GroundBuilder implements StagedRoomBuilder {
                         }
                     }
                     if (row >= slot.planned.size) {
-                        phase = slot.coverRules != null ? GRASS : ENTITY;
+                        phase = slot.coverRules != null ? GRASS : last();
                         row = 0;
                     }
                     name = "spawn";
@@ -541,7 +581,7 @@ public final class GroundBuilder implements StagedRoomBuilder {
                                 + area.plan().name());
                         out.add(e);
                     }
-                    phase = cover.treeCount() > 0 ? TREES : ENTITY;
+                    phase = cover.treeCount() > 0 ? TREES : last();
                     row = 0;
                     name = "grass";
                 }
@@ -555,9 +595,14 @@ public final class GroundBuilder implements StagedRoomBuilder {
                         }
                     }
                     if (row >= cover.treeCount()) {
-                        phase = ENTITY;
+                        phase = last();
                     }
                     name = "trees";
+                }
+                case PLACE -> {
+                    place(area, out);
+                    phase = ENTITY;
+                    name = "place";
                 }
                 case ENTITY -> {
                     int e = world.create();
@@ -580,6 +625,31 @@ public final class GroundBuilder implements StagedRoomBuilder {
                         nanos / 1e6f));
             }
             return phase == DONE;
+        }
+
+        /** The place's objects when the area has a place and places are made, else the ground's entity. */
+        private int last() {
+            return slot.area.plan().place() != null && placeSpawner != null && !sample ? PLACE : ENTITY;
+        }
+
+        /** Checks the area's place and makes its objects into {@code out}; keep places' objects are set down. */
+        private void place(AreaGround area, IntArray out) {
+            AreaPlan.Place place = area.plan().place();
+            String id = place.rules().id;
+            if (placeChecks != null) {
+                placeChecks.require(MapFile.read(id, assets.get(id, JsonValue.class), new ArrayList<>()), area);
+            }
+            int from = out.size;
+            placeSpawner.spawn(world, id, place.placement(placement), out);
+            if (place.rules().ground == PlaceRules.Ground.KEEP) {
+                for (int i = from; i < out.size; i++) {
+                    Transform t = world.get(out.get(i), Transform.class);
+                    if (t != null) {
+                        float ground = area.heightAtLocal(t.position.x - area.minX(), t.position.z - area.minZ());
+                        t.teleport(t.position.x, ground + t.position.y - place.floorY(), t.position.z);
+                    }
+                }
+            }
         }
 
         /** Spawns one planned object into {@code out}; a spawn that fails is logged and skipped. */

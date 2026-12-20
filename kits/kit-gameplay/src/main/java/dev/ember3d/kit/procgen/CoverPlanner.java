@@ -261,7 +261,7 @@ public final class CoverPlanner {
         float z = zMm / 1000f;
         int sx = sample(x, area.samplesX());
         int sz = sample(z, area.samplesZ());
-        if (area.underWater(sx, sz) || area.onPath(sx, sz)) {
+        if (area.underWater(sx, sz) || area.onPath(sx, sz) || area.inPlace(sx, sz)) {
             return;
         }
         float jungle = -1f;
@@ -320,7 +320,7 @@ public final class CoverPlanner {
         int z1 = Math.min(area.samplesZ() - 1, (int) Math.ceil((z + reach) / GroundRule.SAMPLE_SPACING));
         for (int sz = z0; sz <= z1; sz++) {
             for (int sx = x0; sx <= x1; sx++) {
-                if (area.onPath(sx, sz)) {
+                if (area.onPath(sx, sz) || area.inPlace(sx, sz)) {
                     return false;
                 }
             }
@@ -454,7 +454,7 @@ public final class CoverPlanner {
             float z = zMm / 1000f;
             int sx = sample(x, area.samplesX());
             int sz = sample(z, area.samplesZ());
-            if (area.underWater(sx, sz) || area.onPath(sx, sz)) {
+            if (area.underWater(sx, sz) || area.onPath(sx, sz) || area.inPlace(sx, sz)) {
                 continue;
             }
             float meadow = anyMeadow ? noise(xMm, zMm, MEADOW_CELL_MM, 2) : 0f;

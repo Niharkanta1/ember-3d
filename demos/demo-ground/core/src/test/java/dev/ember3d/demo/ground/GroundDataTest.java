@@ -4,10 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
-import dev.ember3d.kit.procgen.AreaModules;
 import dev.ember3d.kit.procgen.AreaPlan;
 import dev.ember3d.kit.procgen.GroundRule;
-import dev.ember3d.kit.procgen.ProcgenRules;
+import dev.ember3d.kit.procgen.Places;
 import dev.ember3d.kit.procgen.SectorGenerator;
 import dev.ember3d.kit.procgen.SectorLayout;
 import dev.ember3d.kit.procgen.Theme;
@@ -26,15 +25,29 @@ class GroundDataTest {
         return new JsonReader().parse(Files.readString(Path.of("assets", path)));
     }
 
+    /** A JSON asset by its ID in the manifest. */
+    static JsonValue asset(String id) {
+        try {
+            for (JsonValue v = read("manifest.json").get("assets").child; v != null; v = v.next) {
+                if (v.getString("id").equals(id)) {
+                    return read(v.getString("path"));
+                }
+            }
+            return null;
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     @Test
     void theDataMakesSectorsOfAllThreeThemes() throws IOException {
         Themes themes = Themes.of(
                 Theme.parse("forest", read("themes/forest.theme.json"), "forest"),
                 Theme.parse("quarry", read("themes/quarry.theme.json"), "quarry"),
                 Theme.parse("ruins", read("themes/ruins.theme.json"), "ruins"));
-        SectorGenerator generator = new SectorGenerator(ProcgenRules.parse(read("world/rules.json"), "rules"),
-                AreaModules.parse(read("world/areas.json"), "areas"));
-        GroundRule rule = new GroundRule(7L, themes);
+        Places places = GroundWorldData.places(GroundDataTest::asset);
+        SectorGenerator generator = GroundWorldData.generator(GroundDataTest::asset, places);
+        GroundRule rule = new GroundRule(7L, themes, places);
         Set<String> seen = new HashSet<>();
         int areas = 0;
         for (int sx = -1; sx <= 1; sx++) {

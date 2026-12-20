@@ -4,6 +4,7 @@ import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.ecs.Transform;
+import dev.ember3d.scene3d.MapFile;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -116,7 +117,12 @@ final class MapDocument {
     }
 
     /** The whole map at one moment. */
-    record State(String base, String environment, List<Item> items) {
+    /** @param place the header of a hand-made place (F3-090), not to be changed; null when the map is no place */
+    record State(String base, String environment, List<Item> items, JsonValue place) {
+
+        State(String base, String environment, List<Item> items) {
+            this(base, environment, items, null);
+        }
 
         /** The object with this number, or null. */
         Item item(int number) {
@@ -129,12 +135,17 @@ final class MapDocument {
         }
 
         State withBase(String base) {
-            return new State(base, environment, items);
+            return new State(base, environment, items, place);
         }
 
         /** With this environment file (F3-072), or null for none. */
         State withEnvironment(String environment) {
-            return new State(base, environment, items);
+            return new State(base, environment, items, place);
+        }
+
+        /** With this place header (F3-090), or null to be no place; the map is written as version 2 with one. */
+        State withPlace(JsonValue place) {
+            return new State(base, environment, items, place);
         }
 
         /** With this object changed, or added at the end. */
@@ -143,17 +154,17 @@ final class MapDocument {
             for (int i = 0; i < out.size(); i++) {
                 if (out.get(i).number() == item.number()) {
                     out.set(i, item);
-                    return new State(base, environment, List.copyOf(out));
+                    return new State(base, environment, List.copyOf(out), place);
                 }
             }
             out.add(item);
-            return new State(base, environment, List.copyOf(out));
+            return new State(base, environment, List.copyOf(out), place);
         }
 
         State without(Collection<Integer> numbers) {
             List<Item> out = new ArrayList<>(items);
             out.removeIf(item -> numbers.contains(item.number()));
-            return new State(base, environment, List.copyOf(out));
+            return new State(base, environment, List.copyOf(out), place);
         }
     }
 
@@ -171,12 +182,13 @@ final class MapDocument {
         this.id = Objects.requireNonNull(id, "id");
         JsonValue objects = json.isObject() ? value(json, "objects") : null;
         JsonValue number = json.isObject() ? value(json, "version") : null;
-        if (objects == null || !objects.isArray() || number == null || !number.isLong() || number.asLong() != 1) {
-            throw new IllegalArgumentException("it is not a map of version 1");
+        if (objects == null || !objects.isArray() || number == null || !number.isLong() || number.asLong() < 1
+                || number.asLong() > MapFile.VERSION) {
+            throw new IllegalArgumentException("it is not a map of version 1 or " + MapFile.VERSION);
         }
         for (JsonValue v = json.child; v != null; v = v.next) {
-            if (!v.name.equals("version") && !v.name.equals("base")
-                    && !v.name.equals("environment") && !v.name.equals("objects")) {
+            if (!v.name.equals("version") && !v.name.equals("base") && !v.name.equals("environment")
+                    && !v.name.equals("objects") && !v.name.equals("place")) {
                 others.addChild(v.name, PrefabDocument.copy(v));
             }
         }
@@ -207,8 +219,10 @@ final class MapDocument {
         if (!mistakes.isEmpty()) {
             throw new IllegalArgumentException("repair the file first: " + String.join("; ", mistakes));
         }
+        JsonValue place = value(json, "place");
         state = new State(base == null ? null : base.asString(),
-                environment == null ? null : environment.asString(), List.copyOf(items));
+                environment == null ? null : environment.asString(), List.copyOf(items),
+                place == null ? null : PrefabDocument.copy(place));
     }
 
     /** A new map's data. */
@@ -256,12 +270,21 @@ final class MapDocument {
 
     /** The whole map, as Save writes it. */
     JsonValue json() {
-        return json(state.base(), state.environment(), state.items());
+        return json(state.base(), state.environment(), state.items(), state.place());
     }
 
     /** A map with these objects. */
     JsonValue json(String base, String environment, List<Item> items) {
+        return json(base, environment, items, state.place());
+    }
+
+    /** A map with these objects and this place header (F3-090; null: none, and version 1). */
+    JsonValue json(String base, String environment, List<Item> items, JsonValue place) {
         JsonValue out = empty(base, environment);
+        if (place != null) {
+            out.get("version").set(2L, null);
+            out.addChild("place", PrefabDocument.copy(place));
+        }
         for (Item item : items) {
             out.get("objects").addChild(PrefabDocument.copy(item.json()));
         }

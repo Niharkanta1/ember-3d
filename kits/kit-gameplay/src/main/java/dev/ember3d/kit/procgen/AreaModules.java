@@ -19,7 +19,8 @@ import java.util.Set;
  *     "gates": [ { "cell": [0, 0], "side": "+Z" }, { "cell": [0, 0], "side": "-X" } ] } ] }}</pre>
  *
  * Sides are {@code "+Z"}, {@code "+X"}, {@code "-Z"} and {@code "-X"}; a tag {@code "theme:<id>"} fixes the area's
- * theme (otherwise the seed picks one). Gates carry the tag {@code "door"}, the rules' usual edge tag.
+ * theme (otherwise the seed picks one). Gates carry the tag {@code "door"}, the rules' usual edge tag. A list
+ * {@code "places": ["map.arena"]} names hand-made places (F3-090), whose modules {@link Places} makes.
  */
 @PublicApi
 public final class AreaModules {
@@ -32,7 +33,8 @@ public final class AreaModules {
     /** A path is 3 m wide. */
     public static final float GATE_WIDTH = 3f;
 
-    private static final Set<String> KEYS = Set.of("version", "areas");
+    /** {@code "places"} lists hand-made places by map asset ID (F3-090); {@link Places#read} reads them. */
+    private static final Set<String> KEYS = Set.of("version", "areas", "places");
     private static final Set<String> AREA_KEYS = Set.of("id", "role", "size", "weight", "tags", "gates");
     private static final String[] SIDES = {"+Z", "+X", "-Z", "-X"};
 

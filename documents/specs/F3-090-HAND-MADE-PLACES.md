@@ -1,7 +1,7 @@
 # F3-090 — Hand-made places on generated ground
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
-  proposal as written
+- Status: Implemented 2026-12-20 (I3-940); the phone's hash of the heights (criterion 2) and pictures of the demo's
+  places and the editor (criteria 1 and 3, seen) are still to be made
 - Phase: 5b
 - Module / package: `kit-gameplay` (`kit.procgen`); `ember-devtools` (the map editor); `ember-core` (`ember.scene3d`
   map files)
@@ -116,3 +116,74 @@ an editor test for the Check button (headless, as F3-058's).
 1. **Places on steep sample ground** may need a large rim; the editor shows how it looks on several seeds so the
    designer can pick a rim.
 2. **Map format version 2** is a change to `ember.scene3d`; small and backward compatible.
+
+## Implementation notes (I3-940, 2026-12-20)
+**What is where**
+- `ember.scene3d` (ember-core): `MapFile` is public (`@PublicApi`), version 2 with an optional `place` object; version
+  1 maps read as before, and a `place` in a version 1 map is a problem and left out.
+- `kit.procgen`: `PlaceRules` (the header, read and checked; its `RoomModule` with the tag `place`), `PlaceGate`,
+  `Places` (the places `areas.json` names in `"places"`), `PlaceChecks` (the three checks), `PlaceSolids` (what the
+  objects of a place are, for the checks) and `PlaceSpawner` (loads a place's map with `LevelLoader`). `AreaPlan`
+  carries a `Place` (origin, quarter turns, floor); `GroundRule(seed, themes, places)` sets places as the generator
+  places their modules and applies flatten or carve to the heights; `GroundRule.placePlan` gives a place alone on
+  any cell, for tools. `GroundBuilder.setPlaces` loads the objects as the build's `place` step, after the ground,
+  scattering and cover; `GroundBuilder.buildSample` builds one area's ground at once for tools. Scattering and cover
+  skip `AreaGround.inPlace`.
+- `kit-physics`: `PhysicsPlaceSolids` reads boxes from `RigidBody` (static and kinematic, prefab and `set`) and from
+  `"body": "box"` objects, movers from `PathMover.path`/`by`, path points from `PathPoint`.
+- `ember-devtools`: the map editor's section "Place on generated ground" (`PlacePanel`): make a map a place, its
+  header's settings and gates, sample ground of a seed and theme on the map's own origin, footprint and gates drawn,
+  Check with its lines in red. `PlaceSample` holds the logic without ImGui. `EditorOptions.placeSolids`,
+  `groundMaterial` and `themePrefix`. `ember-devtools` now depends on `kit-gameplay` (root `build.gradle` and
+  `ARCHITECTURE.md`).
+- `demos/demo-ground`: four places in `assets/places/`: the arena (flatten, role `arena`, the deepest room of each
+  sector, pillars, cover, barrels), the lifts (flatten, a wall across with a lift on each side), the hollow (carve
+  1.2 m) and the ruins (keep, wall stubs on the generated ground). `GroundWorldData` reads areas, places and rules
+  for the scene and the tests.
+
+**Decided on the way**
+- Sides: north is +Z, east +X, south −Z, west −X ("+Z" and the like are read too). A gate's offset runs from the
+  footprint's −X corner (north and south) or −Z corner (east and west), and must lie at the middle of a 32 m cell's
+  edge (±0.5 m), where the generator's paths meet a room's sides; the mistake lists the offsets that would do.
+- The footprint sits in the middle of its whole cells. A map's origin is the footprint's −X, −Z corner, its y = 0 the
+  place's floor; the floor is the area's hub height plus `baseHeight`; flatten levels to the floor, carve to the floor
+  less `depth`. The rim blends inside the footprint's edge (a smooth step over `rim` metres), so the ground outside a
+  place is the same as without it; the heights' `VERSION` stays 1, as heights without places are unchanged.
+- A keep place's objects are set each on the ground under it plus its own height.
+- The whole place loads in one build step (a place has tens of objects, a few milliseconds on desktop), not ten
+  objects a step.
+- `PlaceChecks.check(MapFile, AreaGround)` keeps its own list of problems (`problems()`) rather than a
+  `CheckReport`, whose lines are the scatter checks'; `require` throws `ProcgenException` with the place, the failure
+  and the cells. `PlaceRules.read(String id, MapFile)` takes the place's ID, which `MapFile` does not hold.
+- Floors over floors are `FloorCheck`'s (F3-086), with the generated ground in it as a floor that is solid 1 m
+  below its surface, so a wall sunk into the ground leaves no floor under it. Reach walks from the floor nearest the
+  first gate's pad, floor to floor at most `AreaChecks.MAX_STEP` (0.4 m) apart, not through water deeper than
+  `AreaChecks.MAX_WADE`, riding moving platforms swept every 0.25 m; so a place that passes also passes the build's
+  bare-ground walk check (the first demo hollow, 2 m deep, was a pond deeper than wading on ruins ground and the
+  build refused it, which `PlaceChecks` had let through with a 0.5 m step and no water).
+- Loose props (dynamic bodies) are no walls or floors of a place.
+- The game does not run the checks while it plays (`setPlaces(spawner, null)`); `GroundPlacesTest` runs them for
+  every place in the demo's data on five seeds. A game may pass `PlaceChecks` to refuse a failing place at build.
+- The editor's sample ground stands at cell (3, 5) and is moved so the place's corner is at the map's origin; its
+  theme list is the game's `theme.` JSON assets. Without `EditorOptions.placeSolids` the Check sees no objects and
+  says so.
+
+**Checked**
+- `MapFileV2Test` 3, `MapFileTest` 6, `LevelLoaderTest` 17, `RoomModulesTest`; `PlaceRulesTest` 4 (the worked
+  example, 2×1 cells, mistakes, `areas.json`), `PlaceGroundTest` 4 (flatten level with the outside unchanged, carve
+  and keep, fixed hashes of heights with places, the generator places and turns places and scattering, grass and
+  trees leave the footprint: 68 props and 10,549 tufts beside, none inside), `PlaceChecksTest` 6 (pillars pass; a
+  deck is a floor over a floor; a wall cuts the gates off and lifts join them again; a platform out of the footprint,
+  a path point out, a path without points; a level place deeper under water than wading; a pit, and `require` names
+  the place), `PlaceBuildTest` 3 (the objects load last, keep objects stand on the ground, a failing place stops
+  the build with its name), `PhysicsPlaceSolidsTest` 3, `PlaceSampleTest` 4 (headless: a new place is written as
+  version 2 and read back, a header mistake is a map problem, a good place passes on three themes and four seeds,
+  Check finds the three failures), demo-ground's `GroundPlacesTest` (the four places pass wherever they are set on
+  five seeds, an arena in every sector), and its other tests with places in the world.
+
+**Deviations**
+- Criterion 2 on the phone and the pictures of criteria 1 and 3 are not made: no phone in this session, and the
+  desktop picture harness was lost with the session's scratch folder. The heights' hashes with places are fixed on
+  desktop (`PlaceGroundTest`).
+- The demo has no hand-made safe place: the camp stays an area of `areas.json`, so the game's start is unchanged.
+- The API differs from the sketch as above (`read` with an ID, `check` without a `CheckReport`).

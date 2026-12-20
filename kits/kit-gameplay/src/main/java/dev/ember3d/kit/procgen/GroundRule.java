@@ -19,7 +19,9 @@ import java.util.List;
  * <li>edges without a gate rise to a rim of cliffs {@value #RIM_RISE_MM} mm high; gates are flat pads of 4 x 4 m at the
  * base ground's height in the middle of their cell edge, shared by both areas;</li>
  * <li>paths 3 m wide run from each gate to the hub in the middle of the area, no steeper than 20 degrees, with a
- * shoulder of 2 m.</li>
+ * shoulder of 2 m;</li>
+ * <li>an area made from a hand-made place (F3-090, {@link PlaceRules}) is levelled to the place's floor inside its
+ * footprint (flatten), lowered under it (carve) or left (keep), blending over the place's rim inside the edge.</li>
  * </ul>
  * Raise {@link #VERSION} whenever a change alters any height; {@code GroundRuleTest}'s fixed hashes fail until then.
  * Immutable; {@link #heightMm} allocates nothing.
@@ -70,11 +72,23 @@ public final class GroundRule {
     private final long worldSeed;
     private final int seed;
     private final Themes themes;
+    private final Places places;
 
     public GroundRule(long worldSeed, Themes themes) {
+        this(worldSeed, themes, Places.NONE);
+    }
+
+    /** A rule for a world that sets these hand-made places into its ground (F3-090). */
+    public GroundRule(long worldSeed, Themes themes, Places places) {
         this.worldSeed = worldSeed;
         this.seed = (int) (mix(worldSeed) >>> 32);
         this.themes = java.util.Objects.requireNonNull(themes, "themes");
+        this.places = java.util.Objects.requireNonNull(places, "places");
+    }
+
+    /** The hand-made places this rule knows. */
+    public Places places() {
+        return places;
     }
 
     public long worldSeed() {
@@ -89,8 +103,8 @@ public final class GroundRule {
      * The plan of room {@code room} of {@code layout}: its samples, its theme (the module's tag {@code "theme:<id>"},
      * else one picked from the seed), its gates (connections and exits; caps are rim) and its paths.
      *
-     * @throws ProcgenException if the module names a theme that is not among the themes, or is larger than
-     *     {@link AreaModules#MAX_CELLS}
+     * @throws ProcgenException if the module names a theme that is not among the themes, is larger than
+     *     {@link AreaModules#MAX_CELLS}, or is a place this rule does not know
      */
     public AreaPlan plan(SectorLayout layout, int room) {
         SectorLayout.Room r = layout.room(room);
@@ -102,9 +116,29 @@ public final class GroundRule {
                     + " each way"));
         }
         Theme theme = theme(layout, r, where);
-        int wx = layout.worldCellX(r);
-        int wz = layout.worldCellZ(r);
-        int t = r.turns();
+        return plan(module, theme, layout.worldCellX(r), layout.worldCellZ(r), r.turns(), layout.sectorX(),
+                layout.sectorZ(), room, s -> WorldStreamer.kindOf(layout, room, s), where);
+    }
+
+    /**
+     * The plan of a hand-made place alone, unturned, on the generated ground of world cell (cellX, cellZ) with this
+     * theme, every gate open: the sample ground the map editor shows a place on and checks it over (F3-090). Room -1
+     * of sector (0, 0).
+     *
+     * @throws ProcgenException if the place is not among this rule's places
+     */
+    public AreaPlan placePlan(String place, Theme theme, int cellX, int cellZ) {
+        PlaceRules rules = places.get(place);
+        if (rules == null) {
+            throw new ProcgenException("Cannot plan the ground", List.of("the place '" + place
+                    + "' is not among the rule's places"));
+        }
+        return plan(rules.module(), java.util.Objects.requireNonNull(theme, "theme"), cellX, cellZ, 0, 0, 0, -1,
+                s -> RoomBuilder.Piece.DOOR, "the sample ground of " + place);
+    }
+
+    private AreaPlan plan(RoomModule module, Theme theme, int wx, int wz, int t, int sectorX, int sectorZ, int room,
+            java.util.function.IntFunction<RoomBuilder.Piece> kinds, String where) {
         int minCx = Integer.MAX_VALUE;
         int maxCx = Integer.MIN_VALUE;
         int minCz = Integer.MAX_VALUE;
@@ -123,7 +157,7 @@ public final class GroundRule {
         int samplesZ = (maxCz - minCz + 1) * SAMPLES_PER_CELL + 1;
         List<AreaPlan.Gate> gates = new ArrayList<>();
         for (int s = 0; s < module.socketCount(); s++) {
-            RoomBuilder.Piece kind = WorldStreamer.kindOf(layout, room, s);
+            RoomBuilder.Piece kind = kinds.apply(s);
             if (kind == RoomBuilder.Piece.CAP) {
                 continue;
             }
@@ -144,8 +178,22 @@ public final class GroundRule {
         }
         int hubX = (minSx * SAMPLE_MM + (minSx + samplesX - 1) * SAMPLE_MM) / 2;
         int hubZ = (minSz * SAMPLE_MM + (minSz + samplesZ - 1) * SAMPLE_MM) / 2;
-        return new AreaPlan(layout.sectorX(), layout.sectorZ(), room, theme, minSx, minSz, samplesX, samplesZ, gates,
-                paths, hubX, hubZ, hubHeight(gates, hubX, hubZ));
+        int hubHeight = hubHeight(gates, hubX, hubZ);
+        AreaPlan.Place place = null;
+        if (module.hasTag(PlaceRules.TAG)) {
+            PlaceRules rules = places.get(module.asset());
+            if (rules == null) {
+                throw new ProcgenException("Cannot plan the ground", List.of(where + ": the place '" + module.asset()
+                        + "' is not among the rule's places (areas.json's \"places\")"));
+            }
+            int q = t & 3;
+            int fx = rules.footMinXMm();
+            int fz = rules.footMinZMm();
+            place = new AreaPlan.Place(rules, wx * CELL_MM + COS[q] * fx + SIN[q] * fz,
+                    wz * CELL_MM - SIN[q] * fx + COS[q] * fz, q, hubHeight + rules.baseMm);
+        }
+        return new AreaPlan(sectorX, sectorZ, room, theme, minSx, minSz, samplesX, samplesZ, gates, paths, hubX, hubZ,
+                hubHeight, place);
     }
 
     private Theme theme(SectorLayout layout, SectorLayout.Room r, String where) {
@@ -277,7 +325,26 @@ public final class GroundRule {
             h += (int) ((long) (gate.heightMm() - h) * w >> 16);
             pathWeight = Math.max(pathWeight, w);
         }
+
+        // a hand-made place: levelled or lowered inside its footprint, blending over its rim
+        AreaPlan.Place place = area.place();
+        if (place != null && place.rules().ground != PlaceRules.Ground.KEEP) {
+            int inside = place.insideMm(x, z);
+            if (inside > 0) {
+                PlaceRules rules = place.rules();
+                int w = rules.rimMm == 0 || inside >= rules.rimMm ? ONE
+                        : smooth((int) ((long) inside * ONE / rules.rimMm));
+                int target = rules.ground == PlaceRules.Ground.CARVE ? place.floorMm() - rules.depthMm
+                        : place.floorMm();
+                h += (int) ((long) (target - h) * w >> 16);
+            }
+        }
         return ((long) pathWeight << 32) | (h & 0xffffffffL);
+    }
+
+    /** Whether world sample (ix, iz) lies inside the footprint of {@code area}'s place, if it has one. */
+    static boolean inPlace(AreaPlan area, int ix, int iz) {
+        return area.place() != null && area.place().insideMm(ix * SAMPLE_MM, iz * SAMPLE_MM) >= 0;
     }
 
     /** The path's height {@code along} millimetres from the gate: the pad's height, then straight to the hub's. */

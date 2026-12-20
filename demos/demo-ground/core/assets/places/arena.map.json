@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "place": { "ground": "flatten", "rim": 8, "footprint": [32, 32], "role": "arena",
+             "gates": [ { "side": "south", "offset": 16 } ] },
+  "objects": [
+    { "name": "pillar-sw", "model": "model.box", "position": [8, 2, 10], "scale": [1.6, 4, 1.6], "body": "box" },
+    { "name": "pillar-se", "model": "model.box", "position": [24, 2, 10], "scale": [1.6, 4, 1.6], "body": "box" },
+    { "name": "pillar-nw", "model": "model.box", "position": [8, 2, 24], "scale": [1.6, 4, 1.6], "body": "box" },
+    { "name": "pillar-ne", "model": "model.box", "position": [24, 2, 24], "scale": [1.6, 4, 1.6], "body": "box" },
+    { "name": "cover-west", "model": "model.box", "position": [12, 0.5, 17], "scale": [4, 1, 0.6], "body": "box" },
+    { "name": "cover-east", "model": "model.box", "position": [20, 0.5, 17], "scale": [4, 1, 0.6], "body": "box" },
+    { "name": "barrel-1", "prefab": "prefab.barrel", "position": [6, 0, 28] },
+    { "name": "barrel-2", "prefab": "prefab.barrel", "position": [26, 0, 28] },
+    { "name": "crate-1", "prefab": "prefab.crate", "position": [16, 0, 27] }
+  ]
+}
