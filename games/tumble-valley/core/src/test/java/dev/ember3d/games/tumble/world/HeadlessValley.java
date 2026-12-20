@@ -28,17 +28,17 @@ import java.nio.file.Path;
  * The game's assets, prefabs, physics and a world without a window, for the tests: GL calls do nothing, so ground
  * meshes are made but never drawn. Close it after each test.
  */
-final class HeadlessValley implements AutoCloseable {
+public final class HeadlessValley implements AutoCloseable {
 
-    final GdxAssets assets;
-    final World world = new World(true);
-    final DefaultEventBus events = new DefaultEventBus(true);
-    final TimeState time = new TimeState(1f / 60f);
-    final PrefabLibrary prefabs;
-    final Physics physics;
-    final ValleyData data;
+    public final GdxAssets assets;
+    public final World world = new World(true);
+    public final DefaultEventBus events = new DefaultEventBus(true);
+    public final TimeState time = new TimeState(1f / 60f);
+    public final PrefabLibrary prefabs;
+    public final Physics physics;
+    public final ValleyData data;
 
-    HeadlessValley() throws IOException {
+    public HeadlessValley() throws IOException {
         GdxNativesLoader.load();
         Gdx.files = new HeadlessFiles();
         Gdx.graphics = new MockGraphics();
@@ -68,18 +68,18 @@ final class HeadlessValley implements AutoCloseable {
     }
 
     /** The valley of {@code seed} with the phone's medium detail; physics steps come after its systems. */
-    ValleyWorld valley(long seed) {
+    public ValleyWorld valley(long seed) {
         return new ValleyWorld(world, events, assets, prefabs, physics, data, new WorldFlags(events), seed,
                 new ValleyWorld.Detail(5, 0.5f, 2));
     }
 
     /** Adds the physics step; call after adding the systems that act before it. */
-    void addPhysics() {
+    public void addPhysics() {
         world.addSystem(new PhysicsSystem(world, physics));
     }
 
     /** One fixed step and one frame. */
-    void step() {
+    public void step() {
         world.runPhase(Phase.INPUT, time);
         world.runPhase(Phase.FIXED, time);
         events.beginFrame();

@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "model": "model.dummy",
+ "masks": {
+  "upper": { "from": ["spine"] }
+ },
+ "clips": {
+  "Walking_A": { "events": [ { "at": 0.02, "name": "step" }, { "at": 0.55, "name": "step" } ] },
+  "Running_A": { "events": [ { "at": 0.15, "name": "step" }, { "at": 0.55, "name": "step" } ] },
+  "Throw": { "events": [ { "at": 0.68, "name": "release" } ] },
+  "Dodge_Backward": { "rootMotion": true }
+ }
+}

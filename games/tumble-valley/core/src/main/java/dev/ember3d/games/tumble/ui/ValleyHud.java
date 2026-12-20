@@ -2,6 +2,7 @@ package dev.ember3d.games.tumble.ui;
 
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
+import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
@@ -14,7 +15,8 @@ import dev.ember3d.ui.Ui;
 import java.util.Objects;
 
 /**
- * The HUD of the valley: health and the area's theme at the top left, the minimap at the top right (areas, gates and
+ * The HUD of the valley: health and the area's theme at the top left, the Foreman's health at the top middle while
+ * it is fought (F3-092), the minimap at the top right (areas, gates and
  * the player, F3-042), the full map over the dimmed game, and in dev mode a line of what the world costs. Texts change
  * only when what they show does, so a frame of playing makes no strings.
  */
@@ -22,6 +24,8 @@ public final class ValleyHud {
 
     /** Cell size of the full map, dp. */
     static final float FULL_MAP_CELL_DP = 28f;
+    /** Seconds a notice stays. */
+    static final float NOTICE_SECONDS = 3f;
     /** The corner map's side, dp, and the cells it shows across: most of the 4 × 4 sector around the player. */
     static final float CORNER_DP = 140f;
     static final int CORNER_CELLS = 5;
@@ -31,6 +35,10 @@ public final class ValleyHud {
     private final HudBar health;
     private final Label area;
     private final Label debug;
+    private final Table bossPanel;
+    private final HudBar bossHealth;
+    private final Label notice;
+    private float shownBoss = -1f;
     private final Table corner;
     private final Table full;
     private final TextButton closeMap;
@@ -79,6 +87,23 @@ public final class ValleyHud {
             }
         });
         ui.stage().addActor(full);
+
+        bossHealth = new HudBar(ui.skin());
+        bossPanel = new Table();
+        bossPanel.setBackground(ui.skin().getDrawable("panel"));
+        bossPanel.add(new Label("The Foreman", ui.skin())).padRight(ui.dp(10f));
+        bossPanel.add(bossHealth).width(ui.dp(260f)).height(ui.dp(14f));
+        bossPanel.pad(ui.dp(6f), ui.dp(12f), ui.dp(6f), ui.dp(12f));
+        bossPanel.setVisible(false);
+        notice = new Label("", ui.skin(), "title");
+        notice.setVisible(false);
+        Table middle = new Table();
+        middle.setFillParent(true);
+        middle.setTouchable(Touchable.disabled);
+        middle.top().pad(ui.dp(10f));
+        middle.add(bossPanel).row();
+        middle.add(notice).padTop(ui.dp(60f));
+        ui.stage().addActor(middle);
 
         debug = new Label("", ui.skin());
         debug.setVisible(devMode);
@@ -136,6 +161,27 @@ public final class ValleyHud {
             shownArea = text;
             area.setText(text);
         }
+    }
+
+    /** The Foreman's bar at the top while it is fought; its health as a share, 0 to 1. */
+    public void boss(boolean fighting, float share) {
+        if (bossPanel.isVisible() != fighting) {
+            bossPanel.setVisible(fighting);
+        }
+        if (fighting && share != shownBoss) {
+            shownBoss = share;
+            bossHealth.setValue(share);
+        }
+    }
+
+    /** A line in the middle of the screen for a few seconds. */
+    public void notice(String text) {
+        notice.setText(text);
+        notice.clearActions();
+        notice.getColor().a = 0f;
+        notice.setVisible(true);
+        notice.addAction(Actions.sequence(Actions.fadeIn(0.3f), Actions.delay(NOTICE_SECONDS), Actions.fadeOut(0.6f),
+                Actions.visible(false)));
     }
 
     /** The dev line; shown in dev mode only. */

@@ -18,12 +18,27 @@
   },
   "objects": [
     {
+      "name": "rim",
+      "model": "model.box",
+      "position": [
+        32,
+        1.5,
+        28.75
+      ],
+      "scale": [
+        60,
+        3,
+        5.5
+      ],
+      "body": "box"
+    },
+    {
       "name": "pillar-1",
       "model": "model.box",
       "position": [
-        16,
+        12,
         2.5,
-        10
+        9
       ],
       "scale": [
         2,
@@ -36,9 +51,9 @@
       "name": "pillar-2",
       "model": "model.box",
       "position": [
-        48,
+        56,
         2.5,
-        10
+        9
       ],
       "scale": [
         2,
@@ -51,9 +66,9 @@
       "name": "pillar-3",
       "model": "model.box",
       "position": [
-        16,
+        12,
         2.5,
-        22
+        21
       ],
       "scale": [
         2,
@@ -66,7 +81,7 @@
       "name": "pillar-4",
       "model": "model.box",
       "position": [
-        48,
+        22,
         2.5,
         22
       ],
@@ -81,7 +96,7 @@
       "name": "cover-1",
       "model": "model.box",
       "position": [
-        32,
+        26,
         0.5,
         10
       ],
@@ -96,9 +111,9 @@
       "name": "cover-2",
       "model": "model.box",
       "position": [
-        32,
+        54,
         0.5,
-        22
+        14
       ],
       "scale": [
         6,
@@ -108,97 +123,467 @@
       "body": "box"
     },
     {
-      "name": "cover-3",
+      "name": "lift-west",
       "model": "model.box",
       "position": [
-        24,
-        0.5,
-        16
+        35,
+        0.1,
+        10
       ],
       "scale": [
-        0.6,
-        1,
-        6
+        2.6,
+        0.2,
+        2.6
       ],
-      "body": "box"
+      "body": "box",
+      "set": {
+        "RigidBody.type": "KINEMATIC",
+        "RigidBody.friction": 0.8,
+        "PathMover.by": [
+          0,
+          4.5,
+          0
+        ],
+        "PathMover.wait": 2.0,
+        "PathMover.speed": 1.5
+      }
     },
     {
-      "name": "cover-4",
+      "name": "lift-east",
       "model": "model.box",
       "position": [
-        40,
-        0.5,
-        16
+        45,
+        0.1,
+        10
       ],
       "scale": [
-        0.6,
-        1,
-        6
+        2.6,
+        0.2,
+        2.6
       ],
-      "body": "box"
+      "body": "box",
+      "set": {
+        "RigidBody.type": "KINEMATIC",
+        "RigidBody.friction": 0.8,
+        "PathMover.by": [
+          0,
+          4.5,
+          0
+        ],
+        "PathMover.wait": 2.0,
+        "PathMover.speed": 1.5
+      }
     },
     {
       "name": "barrel-1",
       "prefab": "prefab.barrel",
       "position": [
-        6,
+        10,
         0,
-        4
+        10
       ]
     },
     {
       "name": "barrel-2",
       "prefab": "prefab.barrel",
       "position": [
-        58,
+        54,
         0,
-        4
+        10
       ]
     },
     {
       "name": "barrel-3",
       "prefab": "prefab.barrel",
       "position": [
-        6,
+        28,
         0,
-        28
+        20
       ]
     },
     {
       "name": "barrel-4",
       "prefab": "prefab.barrel",
       "position": [
-        58,
+        10,
         0,
-        28
+        18
+      ]
+    },
+    {
+      "name": "barrel-5",
+      "prefab": "prefab.barrel",
+      "position": [
+        54,
+        0,
+        18
       ]
     },
     {
       "name": "crate-1",
       "prefab": "prefab.crate",
       "position": [
-        30,
+        20,
         0,
-        28
+        12
       ]
     },
     {
       "name": "crate-2",
       "prefab": "prefab.crate",
       "position": [
-        34,
+        22,
         0,
-        28
+        12
       ]
     },
     {
       "name": "crate-3",
       "prefab": "prefab.crate",
       "position": [
-        48,
+        42,
         0,
-        4
+        24
       ]
+    },
+    {
+      "name": "crate-4",
+      "prefab": "prefab.crate",
+      "position": [
+        8,
+        0,
+        24
+      ]
+    },
+    {
+      "name": "steps-west-1",
+      "model": "model.box",
+      "position": [
+        32,
+        0.1875,
+        18.5
+      ],
+      "scale": [
+        3.4,
+        0.375,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-west-2",
+      "model": "model.box",
+      "position": [
+        32,
+        0.375,
+        19.5
+      ],
+      "scale": [
+        3.4,
+        0.75,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-west-3",
+      "model": "model.box",
+      "position": [
+        32,
+        0.5625,
+        20.5
+      ],
+      "scale": [
+        3.4,
+        1.125,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-west-4",
+      "model": "model.box",
+      "position": [
+        32,
+        0.75,
+        21.5
+      ],
+      "scale": [
+        3.4,
+        1.5,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-west-5",
+      "model": "model.box",
+      "position": [
+        32,
+        0.9375,
+        22.5
+      ],
+      "scale": [
+        3.4,
+        1.875,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-west-6",
+      "model": "model.box",
+      "position": [
+        32,
+        1.125,
+        23.5
+      ],
+      "scale": [
+        3.4,
+        2.25,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-west-7",
+      "model": "model.box",
+      "position": [
+        32,
+        1.3125,
+        24.5
+      ],
+      "scale": [
+        3.4,
+        2.625,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-west-8",
+      "model": "model.box",
+      "position": [
+        32,
+        1.5,
+        25.5
+      ],
+      "scale": [
+        3.4,
+        3.0,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "rack-west-back",
+      "model": "model.box",
+      "position": [
+        32,
+        3.6,
+        31.3
+      ],
+      "scale": [
+        3.2,
+        1.2,
+        0.3
+      ],
+      "body": "box"
+    },
+    {
+      "name": "rack-west-post-1",
+      "model": "model.box",
+      "position": [
+        30.5,
+        3.6,
+        30.4
+      ],
+      "scale": [
+        0.3,
+        1.2,
+        0.3
+      ],
+      "body": "box"
+    },
+    {
+      "name": "rack-west-post-2",
+      "model": "model.box",
+      "position": [
+        33.5,
+        3.6,
+        30.4
+      ],
+      "scale": [
+        0.3,
+        1.2,
+        0.3
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-east-1",
+      "model": "model.box",
+      "position": [
+        48,
+        0.1875,
+        18.5
+      ],
+      "scale": [
+        3.4,
+        0.375,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-east-2",
+      "model": "model.box",
+      "position": [
+        48,
+        0.375,
+        19.5
+      ],
+      "scale": [
+        3.4,
+        0.75,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-east-3",
+      "model": "model.box",
+      "position": [
+        48,
+        0.5625,
+        20.5
+      ],
+      "scale": [
+        3.4,
+        1.125,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-east-4",
+      "model": "model.box",
+      "position": [
+        48,
+        0.75,
+        21.5
+      ],
+      "scale": [
+        3.4,
+        1.5,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-east-5",
+      "model": "model.box",
+      "position": [
+        48,
+        0.9375,
+        22.5
+      ],
+      "scale": [
+        3.4,
+        1.875,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-east-6",
+      "model": "model.box",
+      "position": [
+        48,
+        1.125,
+        23.5
+      ],
+      "scale": [
+        3.4,
+        2.25,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-east-7",
+      "model": "model.box",
+      "position": [
+        48,
+        1.3125,
+        24.5
+      ],
+      "scale": [
+        3.4,
+        2.625,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "steps-east-8",
+      "model": "model.box",
+      "position": [
+        48,
+        1.5,
+        25.5
+      ],
+      "scale": [
+        3.4,
+        3.0,
+        1.0
+      ],
+      "body": "box"
+    },
+    {
+      "name": "rack-east-back",
+      "model": "model.box",
+      "position": [
+        48,
+        3.6,
+        31.3
+      ],
+      "scale": [
+        3.2,
+        1.2,
+        0.3
+      ],
+      "body": "box"
+    },
+    {
+      "name": "rack-east-post-1",
+      "model": "model.box",
+      "position": [
+        46.5,
+        3.6,
+        30.4
+      ],
+      "scale": [
+        0.3,
+        1.2,
+        0.3
+      ],
+      "body": "box"
+    },
+    {
+      "name": "rack-east-post-2",
+      "model": "model.box",
+      "position": [
+        49.5,
+        3.6,
+        30.4
+      ],
+      "scale": [
+        0.3,
+        1.2,
+        0.3
+      ],
+      "body": "box"
     }
   ]
 }

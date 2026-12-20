@@ -1,0 +1,68 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    1.15,
+    1.0,
+    1.15
+   ]
+  },
+  "Model": {
+   "asset": "model.dummy",
+   "material": "material.bruiser"
+  },
+  "Animator": {},
+  "AnimationStates": {
+   "states": "asm.enemy"
+  },
+  "CharacterAnimation": {},
+  "CapsuleBody": {
+   "radius": 0.4667,
+   "height": 2.2667,
+   "layer": 1,
+   "mask": -1073741825,
+   "pushMass": 400
+  },
+  "CharacterController": {
+   "speed": 2.6
+  },
+  "Intent": {},
+  "Brain": {
+   "state": "idle"
+  },
+  "Senses": {
+   "range": 16,
+   "fieldOfView": 160,
+   "eyeHeight": 2.0,
+   "interval": 0.2,
+   "memorySeconds": 8
+  },
+  "Swarm": {
+   "stopDistance": 1.0,
+   "separation": 1.4,
+   "directDistance": 5,
+   "maxDrop": 1.5,
+   "jumpHeight": 0
+  },
+  "FallOut": {
+   "killHeight": -40,
+   "returns": false
+  },
+  "Team": {
+   "id": 2
+  },
+  "Hurtbox": {},
+  "Health": {
+   "max": 16,
+   "invulnerableSeconds": 0,
+   "destroyOnDeath": false
+  },
+  "HitFlash": {
+   "color": "#ff4030ff"
+  },
+  "Enemy": {
+   "kind": "bruiser"
+  }
+ }
+}

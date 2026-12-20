@@ -1,0 +1,9 @@
+{
+ "radius": 7,
+ "push": 380,
+ "upward": 0.6,
+ "damage": 2,
+ "falloff": "QUADRATIC",
+ "effect": "effect.blast",
+ "shake": 0.6
+}

@@ -1,0 +1,18 @@
+{
+ "prefab": "prefab.lobber",
+ "cost": 3,
+ "lob": {
+  "bomb": "prefab.bomb",
+  "every": 2.2,
+  "range": 15,
+  "flight": 1.1,
+  "prefersHeight": 1.5,
+  "searchRadius": 12,
+  "repick": 3
+ },
+ "landing": {
+  "safeSpeed": 6,
+  "damagePerSpeed": 2
+ },
+ "drops": "loot.lobber"
+}

@@ -1,0 +1,30 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    1.4,
+    1.0,
+    1.0
+   ]
+  },
+  "Model": {
+   "asset": "model.box",
+   "material": "material.foreman"
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "shape": "BOX",
+   "halfExtents": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "mass": 220,
+   "angularDamping": 0.2
+  },
+  "Lifetime": {
+   "seconds": 20
+  }
+ }
+}

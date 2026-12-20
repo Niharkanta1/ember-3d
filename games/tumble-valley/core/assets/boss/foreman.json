@@ -1,0 +1,49 @@
+{
+  "prefab": "prefab.foreman",
+  "arenaX": 40,
+  "arenaZ": 15,
+  "armour": {
+    "blastsToOpen": 3,
+    "blastRadius": 8,
+    "fromAbove": 3,
+    "behindDegrees": 120
+  },
+  "racks": [
+    [
+      32,
+      29.5,
+      0,
+      -1
+    ],
+    [
+      48,
+      29.5,
+      0,
+      -1
+    ]
+  ],
+  "barrel": "prefab.barrel",
+  "scrap": "prefab.scrap",
+  "part": "prefab.foreman-part",
+  "parts": 6,
+  "barrels": {
+    "barrelEvery": 2.8,
+    "barrelSpeed": 7
+  },
+  "stomp": {
+    "speed": 2.4,
+    "stompEvery": 4,
+    "stompReach": 6,
+    "callEvery": 12,
+    "call": 4,
+    "until": 0.3
+  },
+  "rage": {
+    "speed": 4.2,
+    "throwEvery": 3.5,
+    "throwSpeed": 15,
+    "stunSeconds": 2,
+    "stunnedMultiplier": 2
+  },
+  "rimHeight": 3
+}

@@ -1,0 +1,67 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    0.45,
+    0.45,
+    0.45
+   ]
+  },
+  "Model": {
+   "asset": "model.dummy",
+   "material": "material.scuttler"
+  },
+  "Animator": {},
+  "AnimationStates": {
+   "states": "asm.enemy"
+  },
+  "CharacterAnimation": {},
+  "CapsuleBody": {
+   "radius": 0.4667,
+   "height": 2.2667,
+   "layer": 1,
+   "mask": -1073741825
+  },
+  "CharacterController": {
+   "speed": 6.0
+  },
+  "Intent": {},
+  "Brain": {
+   "state": "idle"
+  },
+  "Senses": {
+   "range": 14,
+   "fieldOfView": 240,
+   "eyeHeight": 0.6,
+   "interval": 0.2,
+   "memorySeconds": 6
+  },
+  "Swarm": {
+   "stopDistance": 0.6,
+   "separation": 0.7,
+   "directDistance": 4,
+   "maxDrop": 1.5,
+   "jumpHeight": 0
+  },
+  "FallOut": {
+   "killHeight": -40,
+   "returns": false
+  },
+  "Team": {
+   "id": 2
+  },
+  "Hurtbox": {},
+  "Health": {
+   "max": 2,
+   "invulnerableSeconds": 0,
+   "destroyOnDeath": false
+  },
+  "HitFlash": {
+   "color": "#ff4030ff"
+  },
+  "Enemy": {
+   "kind": "scuttler"
+  }
+ }
+}

@@ -230,6 +230,14 @@ public final class ValleyWorld {
         return layout;
     }
 
+    /**
+     * Whether a layout (as a {@code RoomEntered} carries it) is of the valley's own sector; the streamer keeps its own
+     * copy of it, so compare by this and not by identity.
+     */
+    public boolean isHome(SectorLayout other) {
+        return other != null && other.sectorX() == SECTOR_X && other.sectorZ() == SECTOR_Z;
+    }
+
     public WorldStreamer streamer() {
         return streamer;
     }

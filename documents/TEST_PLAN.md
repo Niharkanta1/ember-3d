@@ -35,6 +35,15 @@
   the reason in the report.
 
 ## Current state (2026-12-20)
+- 2110 JVM tests, 2105 passed and 5 skipped (`gradlew -q build`, 2026-12-20 after I3-960): `games/tumble-valley`
+  (`EnemyKillsTest`: each enemy by the gun and by an exploding barrel, the light ones knocked off a ledge, the
+  Bruiser's armour; `EnemyBehaviourTest`: a Lobber climbs and throws from the height, a Bruiser charges and shoves a
+  crate and is stunned by a heavy one, Scuttlers step down a ledge and stop at a cliff, ragdolls pushed by the killing
+  hit; `LobberAimTest`, `AreaFightsTest`, `EnemyDataTest`; `ForemanPhasesTest`: the three phases and a scripted fight
+  that beats the Foreman with the rack barrels and a lift; `EnemyCostTest`: 24 enemies make no garbage, 0.70 ms a
+  frame headless; `TumbleArchitectureTest` with `enemy` and `boss`). `:games:tumble-valley:android:assembleRelease`
+  and `assembleProfile` build. Manual: the desktop walk of seed 7 to the arena with a picture of the Foreman's fight;
+  the phone run is still to be made (F3-092 notes).
 - 2075 JVM tests, 2070 passed and 5 skipped (`gradlew -q build`, 2026-12-20 during I3-950; the HUD's corner map was
   changed after it and the game's tests run again, 19 passed): `games/tumble-valley` (`ValleyWorldTest`: areas,
   places and themes on 40 seeds, the pinned hash of seed 7, places' checks on 12 seeds, scripted walks to the arena

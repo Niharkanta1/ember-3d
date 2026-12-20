@@ -1,0 +1,37 @@
+{
+ "maxAlive": 24,
+ "budget": {
+  "forest": [
+   2,
+   1
+  ],
+  "quarry": [
+   5,
+   1
+  ],
+  "ruins": [
+   7,
+   1
+  ]
+ },
+ "mix": {
+  "forest": {
+   "scuttler": 1
+  },
+  "quarry": {
+   "scuttler": 3,
+   "lobber": 2,
+   "bruiser": 1
+  },
+  "ruins": {
+   "scuttler": 2,
+   "lobber": 2,
+   "bruiser": 2
+  }
+ },
+ "spawn": {
+  "fromPlayer": 10,
+  "offPath": 3,
+  "barrierHeight": 3
+ }
+}

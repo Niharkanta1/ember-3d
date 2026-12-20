@@ -1,0 +1,40 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    0.45,
+    0.45,
+    0.45
+   ]
+  },
+  "Model": {
+   "asset": "model.barrel",
+   "material": "material.bomb"
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "shape": "SPHERE",
+   "radius": 0.5,
+   "offset": [
+    0,
+    0.5,
+    0
+   ],
+   "mass": 4,
+   "bounce": 0.35,
+   "angularDamping": 0.4
+  },
+  "Health": {
+   "max": 1,
+   "invulnerableSeconds": 0
+  },
+  "Explosive": {
+   "explosion": "explosion.bomb",
+   "fuse": 0.05
+  },
+  "Bomb": {
+   "fuse": 2.4
+  }
+ }
+}

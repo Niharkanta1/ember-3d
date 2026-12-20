@@ -1,0 +1,28 @@
+{
+ "prefab": "prefab.bruiser",
+ "cost": 4,
+ "charge": {
+  "range": 10,
+  "speed": 9,
+  "seconds": 1.6,
+  "rest": 1.8,
+  "damage": 3,
+  "knockback": 3,
+  "shove": 260
+ },
+ "stun": {
+  "seconds": 2,
+  "blastRadius": 6,
+  "propSpeed": 6,
+  "propMass": 30
+ },
+ "armour": {
+  "frontDegrees": 140,
+  "stunnedMultiplier": 2
+ },
+ "landing": {
+  "safeSpeed": 9,
+  "damagePerSpeed": 2
+ },
+ "drops": "loot.bruiser"
+}

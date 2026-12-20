@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "components": {
+    "Transform": {
+      "scale": [
+        2.6,
+        2.6,
+        2.6
+      ]
+    },
+    "Model": {
+      "asset": "model.dummy",
+      "material": "material.foreman"
+    },
+    "Animator": {},
+    "AnimationStates": {
+      "states": "asm.enemy"
+    },
+    "CharacterAnimation": {},
+    "CapsuleBody": {
+      "radius": 0.4667,
+      "height": 2.2667,
+      "layer": 1,
+      "mask": -1073741825,
+      "pushMass": 2000,
+      "mass": 900
+    },
+    "CharacterController": {
+      "speed": 2.4,
+      "takesKnockback": false
+    },
+    "Intent": {},
+    "FallOut": {
+      "killHeight": -40,
+      "returns": false
+    },
+    "Team": {
+      "id": 2
+    },
+    "Hurtbox": {},
+    "Health": {
+      "max": 120,
+      "invulnerableSeconds": 0,
+      "destroyOnDeath": false
+    },
+    "HitFlash": {
+      "color": "#ff4030ff"
+    },
+    "Foreman": {}
+  }
+}

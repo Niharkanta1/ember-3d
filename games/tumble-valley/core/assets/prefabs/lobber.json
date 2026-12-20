@@ -1,0 +1,69 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  "Model": {
+   "asset": "model.dummy",
+   "material": "material.lobber"
+  },
+  "Animator": {},
+  "AnimationStates": {
+   "states": "asm.enemy"
+  },
+  "CharacterAnimation": {},
+  "CapsuleBody": {
+   "radius": 0.4667,
+   "height": 2.2667,
+   "layer": 1,
+   "mask": -1073741825
+  },
+  "CharacterController": {
+   "speed": 3.0
+  },
+  "Intent": {},
+  "Brain": {
+   "state": "idle"
+  },
+  "Senses": {
+   "range": 18,
+   "fieldOfView": 200,
+   "eyeHeight": 1.4,
+   "interval": 0.2,
+   "memorySeconds": 8
+  },
+  "Swarm": {
+   "active": false,
+   "stopDistance": 8,
+   "maxDrop": 1.5,
+   "jumpHeight": 1.05
+  },
+  "FallOut": {
+   "killHeight": -40,
+   "returns": false
+  },
+  "Team": {
+   "id": 2
+  },
+  "Hurtbox": {},
+  "Health": {
+   "max": 5,
+   "invulnerableSeconds": 0,
+   "destroyOnDeath": false
+  },
+  "HitFlash": {
+   "color": "#ff4030ff"
+  },
+  "Enemy": {
+   "kind": "lobber"
+  },
+  "Jump": {
+   "height": 1.4
+  }
+ }
+}

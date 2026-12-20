@@ -77,6 +77,7 @@ public final class ValleyScene extends Scene {
     private GroundFollowCamera groundCamera;
     private PlayerAimSystem aiming;
     private ValleyWorld valley;
+    private ValleyFoes foes;
     private WorldMap map;
     private ValleyHud hud;
     private PauseOverlay pause;
@@ -123,6 +124,13 @@ public final class ValleyScene extends Scene {
         aiming.viewYaw = camera.rig().yaw;
         world().addSystem(aiming);
         world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
+        GraphicsSettings graphics = context.renderer().graphics();
+        context.renderer().materials().get("material.grass")
+                .set("fadeStart", graphics.grassFadeEnd * GRASS_FADE_START)
+                .set("fadeEnd", graphics.grassFadeEnd);
+        valley = new ValleyWorld(world(), context.events(), context.assets(), context.prefabs(), physics,
+                ValleyData.read(context.assets()), context.flags(), seed, ValleyWorld.Detail.of(graphics));
+        foes = new ValleyFoes(context, world(), physics, combat, valley);   // its brains steer in this step
         world().addSystem(new CharacterControllerSystem(world(), context.events(), characters));
         world().addSystem(new GroundShadowSystem(world(), characters));
         world().addSystem(new PhysicsSystem(world(), physics));
@@ -140,20 +148,16 @@ public final class ValleyScene extends Scene {
         SeeThroughWindow window = context.renderer().seeThrough().setEnabled(true);
         window.setStyle(SeeThroughWindow.Style.DITHERED).setMask(SeeThroughWindow.SOFT_MASK);
 
-        GraphicsSettings graphics = context.renderer().graphics();
-        context.renderer().materials().get("material.grass")
-                .set("fadeStart", graphics.grassFadeEnd * GRASS_FADE_START)
-                .set("fadeEnd", graphics.grassFadeEnd);
-        valley = new ValleyWorld(world(), context.events(), context.assets(), context.prefabs(), physics,
-                ValleyData.read(context.assets()), context.flags(), seed, ValleyWorld.Detail.of(graphics));
         valley.start(at);
         valley.prime(at.x, at.z);
         valley.start(at);   // on the ground, now that it is made
         player = ValleyPlayer.spawn(world(), context.prefabs(), at.x, at.y, at.z);
         camera.follow(world(), player);
+        foes.setPlayer(player, at.x, at.z);
         if (walk) {
             pilot = new WalkPilot(world(), valley, player);   // after the controls, so its move is used
             world().addSystem(pilot);
+            foes.enemies().fights().setEnabled(false);   // its route's gates stay open; the boss still fights
         }
         map = new WorldMap(context.events(), valley.streamer(), valley.state(), context.flags());
         hud = new ValleyHud(ui(), map, context.config().devMode, () -> context.time().setPaused(false));
@@ -205,6 +209,7 @@ public final class ValleyScene extends Scene {
         }
         Transform t = world().get(player, Transform.class);
         valley.update(t.position.x, t.position.z);
+        foes.update(t.position.x, t.position.z, delta, hud);
         context().renderer().seeThrough().setFocus(t.position.x, t.position.y + 1f, t.position.z);
         camera.aim(aim.aiming || aim.firing, aim.wayX, aim.wayZ);
         showCross();
@@ -240,8 +245,9 @@ public final class ValleyScene extends Scene {
         }
     }
 
-    /** At no health the player starts again at the safe place, with full health. */
+    /** At no health the player starts again at the safe place, with full health; a fight under way is given up. */
     private void again(Health h) {
+        foes.playerDied();
         valley.start(at);
         world().get(player, Transform.class).teleport(at.x, at.y + 0.05f, at.z);
         h.current = h.max;
@@ -272,7 +278,9 @@ public final class ValleyScene extends Scene {
                 .append(Math.round(frameTime * 100000f / Math.max(1, frames)) / 100f).append(" ms   worst step ")
                 .append(Math.round(valley.worstStepMillis() * 100f) / 100f).append(" ms (")
                 .append(valley.worstStepName()).append(")   areas ").append(valley.ground().areaCount())
-                .append("   ground models ").append(valley.groundModels());
+                .append("   ground models ").append(valley.groundModels())
+                .append("   enemies ").append(foes.enemies().fights().alive()).append("   ragdolls ")
+                .append(foes.ragdolls().activeCount()).append('/').append(foes.ragdolls().maxRagdolls);
         hud.debug(debugText);
         frames = 0;
         frameTime = 0f;

@@ -5,6 +5,7 @@
   "Model": { "asset": "model.box" },
   "RigidBody": { "type": "DYNAMIC", "shape": "BOX", "halfExtents": [0.5, 0.5, 0.5], "mass": 40 },
   "Health": { "max": 3, "invulnerableSeconds": 0 },
+  "Hurtbox": {},
   "Breakable": { "pieces": ["prefab.plank", "prefab.plank", "prefab.plank", "prefab.chip"],
                  "pieceOffsets": [0, 0.3, 0.25, 0, -0.1, -0.25, 0.25, 0.1, 0, -0.2, 0.2, 0],
                  "breakEffect": "ember.dust", "drops": "loot.crate" }

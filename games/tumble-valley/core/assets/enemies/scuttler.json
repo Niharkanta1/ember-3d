@@ -1,0 +1,19 @@
+{
+ "prefab": "prefab.scuttler",
+ "cost": 1,
+ "swarm": [
+  4,
+  8
+ ],
+ "bite": {
+  "damage": 1,
+  "every": 0.8,
+  "reach": 0.3,
+  "knockback": 1.0
+ },
+ "landing": {
+  "safeSpeed": 6,
+  "damagePerSpeed": 1
+ },
+ "drops": "loot.scuttler"
+}
