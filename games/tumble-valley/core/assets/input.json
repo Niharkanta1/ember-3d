@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "contexts": {
+    "gameplay": {
+      "actions": {
+        "fire": ["MOUSE_LEFT", "PAD_R2"],
+        "jump": ["SPACE", "PAD_A"],
+        "pause": ["ESCAPE", "BACK", "P", "PAD_START"],
+        "map": ["M", "TAB", "PAD_BACK"]
+      },
+      "axes": {
+        "move": { "left": ["A", "PAD_LSTICK_LEFT"], "right": ["D", "PAD_LSTICK_RIGHT"],
+                  "up": ["W", "PAD_LSTICK_UP"], "down": ["S", "PAD_LSTICK_DOWN"] },
+        "aim": { "left": ["LEFT", "PAD_RSTICK_LEFT"], "right": ["RIGHT", "PAD_RSTICK_RIGHT"],
+                 "up": ["UP", "PAD_RSTICK_UP"], "down": ["DOWN", "PAD_RSTICK_DOWN"] }
+      }
+    },
+    "ui": {
+      "actions": {
+        "ui_back": ["ESCAPE", "BACK", "PAD_B"],
+        "ui_confirm": ["ENTER", "SPACE", "PAD_A"]
+      },
+      "axes": {
+        "ui_nav": {"left": ["LEFT", "A", "PAD_LEFT"], "right": ["RIGHT", "D", "PAD_RIGHT"], "up": ["UP", "W", "PAD_UP"], "down": ["DOWN", "S", "PAD_DOWN"]}
+      }
+    }
+  },
+  "touchControls": {
+    "joystick": { "axis": "move", "mode": "floating" },
+    "aimStick": { "axis": "aim", "radius": 60, "deadZone": 0.2, "fire": "fire", "fireAt": 0.5 },
+    "buttons": [ { "action": "jump", "label": "Jump", "x": 72, "y": 210, "radius": 40 },
+                 { "action": "map", "label": "Map", "x": 40, "y": -96, "radius": 24 },
+                 { "action": "pause", "label": "II", "x": 40, "y": -40, "radius": 24 } ]
+  }
+}

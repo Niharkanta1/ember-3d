@@ -1,0 +1,17 @@
+{ "version": 1,
+  "places": ["map.start", "map.steps-passage", "map.block-passage", "map.ramp-ruin", "map.foreman-arena"],
+  "themes": { "byDepth": [ ["forest", 0, 1], ["quarry", 2, 2], ["ruins", 3, 99] ] },
+  "areas": [
+  { "id": "area.open", "role": "normal", "size": [1, 1], "weight": 3,
+    "gates": [ { "cell": [0, 0], "side": "+Z" }, { "cell": [0, 0], "side": "+X" },
+               { "cell": [0, 0], "side": "-Z" }, { "cell": [0, 0], "side": "-X" } ] },
+  { "id": "area.bend", "role": "normal", "size": [1, 1], "weight": 2,
+    "gates": [ { "cell": [0, 0], "side": "+Z" }, { "cell": [0, 0], "side": "+X" } ] },
+  { "id": "area.pass", "role": "normal", "size": [1, 1], "weight": 2,
+    "gates": [ { "cell": [0, 0], "side": "+Z" }, { "cell": [0, 0], "side": "-Z" } ] },
+  { "id": "area.fork", "role": "normal", "size": [1, 1], "weight": 2,
+    "gates": [ { "cell": [0, 0], "side": "+Z" }, { "cell": [0, 0], "side": "+X" }, { "cell": [0, 0], "side": "-X" } ] },
+  { "id": "area.long", "role": "normal", "size": [2, 1], "weight": 1,
+    "gates": [ { "cell": [0, 0], "side": "-X" }, { "cell": [1, 0], "side": "+X" },
+               { "cell": [0, 0], "side": "+Z" }, { "cell": [1, 0], "side": "-Z" } ] }
+] }

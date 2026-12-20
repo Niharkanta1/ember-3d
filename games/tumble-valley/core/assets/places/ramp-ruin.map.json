@@ -1,0 +1,313 @@
+{
+  "version": 2,
+  "place": {
+    "ground": "flatten",
+    "footprint": [
+      32,
+      32
+    ],
+    "gates": [
+      {
+        "side": "south",
+        "offset": 16
+      },
+      {
+        "side": "east",
+        "offset": 16
+      }
+    ],
+    "role": "ruin",
+    "theme": "ruins",
+    "rim": 6
+  },
+  "objects": [
+    {
+      "name": "hall-west",
+      "model": "model.box",
+      "position": [
+        8,
+        1.05,
+        20
+      ],
+      "scale": [
+        2,
+        2.1,
+        14
+      ],
+      "body": "box"
+    },
+    {
+      "name": "hall-north",
+      "model": "model.box",
+      "position": [
+        15,
+        1.05,
+        26
+      ],
+      "scale": [
+        12,
+        2.1,
+        2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "stair-south-1",
+      "model": "model.box",
+      "position": [
+        8,
+        0.175,
+        6.5
+      ],
+      "scale": [
+        2,
+        0.35,
+        1
+      ],
+      "body": "box"
+    },
+    {
+      "name": "stair-south-2",
+      "model": "model.box",
+      "position": [
+        8,
+        0.35,
+        7.5
+      ],
+      "scale": [
+        2,
+        0.7,
+        1
+      ],
+      "body": "box"
+    },
+    {
+      "name": "stair-south-3",
+      "model": "model.box",
+      "position": [
+        8,
+        0.525,
+        8.5
+      ],
+      "scale": [
+        2,
+        1.05,
+        1
+      ],
+      "body": "box"
+    },
+    {
+      "name": "stair-south-4",
+      "model": "model.box",
+      "position": [
+        8,
+        0.7,
+        9.5
+      ],
+      "scale": [
+        2,
+        1.4,
+        1
+      ],
+      "body": "box"
+    },
+    {
+      "name": "stair-south-5",
+      "model": "model.box",
+      "position": [
+        8,
+        0.875,
+        10.5
+      ],
+      "scale": [
+        2,
+        1.75,
+        1
+      ],
+      "body": "box"
+    },
+    {
+      "name": "stair-south-6",
+      "model": "model.box",
+      "position": [
+        8,
+        1.05,
+        11.5
+      ],
+      "scale": [
+        2,
+        2.1,
+        1
+      ],
+      "body": "box"
+    },
+    {
+      "name": "stair-east-1",
+      "model": "model.box",
+      "position": [
+        26.5,
+        0.175,
+        26
+      ],
+      "scale": [
+        1,
+        0.35,
+        2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "stair-east-2",
+      "model": "model.box",
+      "position": [
+        25.5,
+        0.35,
+        26
+      ],
+      "scale": [
+        1,
+        0.7,
+        2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "stair-east-3",
+      "model": "model.box",
+      "position": [
+        24.5,
+        0.525,
+        26
+      ],
+      "scale": [
+        1,
+        1.05,
+        2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "stair-east-4",
+      "model": "model.box",
+      "position": [
+        23.5,
+        0.7,
+        26
+      ],
+      "scale": [
+        1,
+        1.4,
+        2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "stair-east-5",
+      "model": "model.box",
+      "position": [
+        22.5,
+        0.875,
+        26
+      ],
+      "scale": [
+        1,
+        1.75,
+        2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "stair-east-6",
+      "model": "model.box",
+      "position": [
+        21.5,
+        1.05,
+        26
+      ],
+      "scale": [
+        1,
+        2.1,
+        2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "column-1",
+      "model": "model.box",
+      "position": [
+        14,
+        1.5,
+        12
+      ],
+      "scale": [
+        1.2,
+        3,
+        1.2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "column-2",
+      "model": "model.box",
+      "position": [
+        19,
+        0.8,
+        12
+      ],
+      "scale": [
+        1.2,
+        1.6,
+        1.2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "column-3",
+      "model": "model.box",
+      "position": [
+        14,
+        1.5,
+        18
+      ],
+      "scale": [
+        1.2,
+        3,
+        1.2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "column-4",
+      "model": "model.box",
+      "position": [
+        19,
+        0.8,
+        18
+      ],
+      "scale": [
+        1.2,
+        1.6,
+        1.2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "barrel-1",
+      "prefab": "prefab.barrel",
+      "position": [
+        16.5,
+        0,
+        15
+      ]
+    },
+    {
+      "name": "crate-top",
+      "prefab": "prefab.crate",
+      "position": [
+        8,
+        2.1,
+        22
+      ]
+    }
+  ]
+}

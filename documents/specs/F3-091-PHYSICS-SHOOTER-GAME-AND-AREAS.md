@@ -1,8 +1,8 @@
 # F3-091 — The physics shooter: game module and first areas
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
-  proposal as written. **Includes the proposal for the setting and the name** (GD3-002 question 4: decided at the
-  start of this task)
+- Status: Implemented 2026-12-20 (I3-950); the phone run (criteria 1, 2 and 5 on the phone) is still to be made.
+  Approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every proposal as
+  written, the setting and the name included
 - Phase: 5b
 - Module / package: `games/<name>` (`core`, `desktop`, `android`), package `dev.ember3d.games.<name>`
 - Depends on: GD3-002; F3-044 (Ember Shooter's game module, as the model); F3-078 to F3-090; F3-042 (minimap); F3-083
@@ -121,3 +121,88 @@ allocation test of the playing scene, the scripted run on the phone for the numb
 1. **Setting and name** are the developer's; the module and package names follow whatever is chosen.
 2. **Art:** tuft, tree and prop models for three themes; first versions by script or from the packs in the register.
 3. **Camera distance on phones** may need to be closer than 14 m for readable heights; tuned in play.
+
+## Implementation notes (I3-950, 2026-12-20)
+**Decided.** Setting, name and identifiers as proposed: *Tumble Valley*, `games/tumble-valley`, package and
+application id `dev.ember3d.games.tumble`; the Android app is named "Tumble Valley" (no "Ember3D" prefix, the
+developer's rule of I3-860). The module was made with `gradlew newGame` and its generated `MainScene` replaced.
+
+**Layout** (checked by `TumbleArchitectureTest`): the root (`TumbleGame`, `TumbleComponents`), `world` (`ValleyData`
+reads themes, places, theme bands, area modules and rules; `ValleyWorld` owns ground builder, streamer, world state,
+edges and visits for a scene; `ValleyEdges`; `AreaVisits`; `ValleyRoute`; `RouteWalker`), `player`
+(`ValleyPlayer`, `PlayerAim`, `PlayerAimSystem`, `LandingMarkerSystem`), `camera` (`ValleyCamera`,
+`GroundFollowCamera`), `weapon` (`ValleyCombat`: health, shots, the blaster, breaking props, explosions), `ui`
+(`ValleyHud`: health, area name, minimap, full map), `scene` (`TitleScene`, `ValleyScene`, `PauseOverlay`,
+`WalkPilot`). Only `scene` puts the features together, and `world` uses none of the others. No class is over
+310 lines.
+
+**The sector.** Grid 4 × 4 cells of 32 m, 8 to 9 rooms asked of the generator, which with the places' footprints
+gives 10 to 14 areas (40 seeds checked). The five places are specials, so every seed has them: `start` (role safe),
+`steps-passage` and `block-passage` (the two jump passages), `ramp-ruin` (a leaf) and `foreman-arena` (the deepest
+room, 64 × 32 m). Themes by depth from the safe room: forest 0–1, quarry 2, ruins 3 and deeper; the ruin and the arena
+are tagged ruins. The spec's worked example had bands 0–3, 4–8, 9+; a sector of about 12 areas is at most 5 to 6 deep,
+so those bands left the ruins out.
+
+**Kit additions** (`kit.procgen`, small and general): `ThemeBands` reads `"themes": {"byDepth": [[id, from, to]]}` in
+`areas.json`, and `GroundRule` takes bands as a fourth argument (a tag first, then the band, then the hash as before);
+a place's header may carry `"theme"`, which tags its module as an area's `theme:` tag does. Tests: `ThemeBandsTest`,
+`PlaceRulesTest`.
+
+**Engine fix found here** (`ember-physics`): `PhysicsScene.liftOutOfGround` (F3-076) asked xJolt for each awake body's
+motion type every step, and the binding makes a new `EMotionType.values()` array on each call: 38 kB in 60 steps with
+20 awake crates over a height field. It now reads the scene's own table of loose bodies; 48 bytes in those 60 steps
+(a one-off). `PhysicsStepBudgetTest.awakeBodiesOverAHeightFieldMakeNoGarbage` checks it.
+
+**Single sector.** The generator gives every sector exits on all four sides, and the streamer makes the neighbouring
+sectors' areas next to the player as it would in a larger world (the dev line counted 14 to 16 ground areas near the
+edges, with 11 in the valley); `ValleyEdges` puts four invisible static walls at the sector's bounds, so they are seen
+but not entered.
+
+**Visits.** Ground areas publish no `RoomEntered`; `AreaVisits` does, and marks the area visited in `WorldState`, so
+that the minimap (F3-042) fills in as the player goes.
+
+**Dev options** (`DevLauncher`): `--seed <n>`, `--play` (no title), `--walk` (the scripted run, logged by
+`WalkPilot`: frames, median, 95th percentile, longest frame and streaming step), `--exit`.
+
+**Measured on desktop** (`--seed 7 --walk --exit`, dev build, this PC): the valley of seed 7 has 11 areas, hash
+`632f9f4032f14ccc`; the walk reached the arena through 4 areas in 3014 frames with no jump; frame median 5.56 ms,
+95th percentile 5.61 ms (vsync off in the dev window); longest streaming step 1.09 ms (heights). A second run had
+one frame of 55.9 ms with no streaming step over 1.11 ms; to be watched on the phone.
+
+**Minimap.** The kit's corner map shows 9 cells across at 120 dp, which leaves the 4 × 4 sector at about 9 px a cell
+on a 1280-pixel window; the game shows 5 cells across at 140 dp. A desktop picture mid-walk shows the walked areas,
+their gates, the next areas as outlines and the player. In dev builds the debug overlay covers the HUD's health panel
+(top left); release builds have no overlay.
+
+**Tooling.** `tools/dev-scripts/capture-window.ps1` now makes itself DPI-aware before reading the window's size: on a
+scaled display it cut the picture to the scaled size (1038 × 614 of a 1298 × 767 window).
+
+**Tests.** `ValleyWorldTest`: 40 seeds give 10–14 areas, the five places and three themes, the start in the forest;
+the hash of seed 7 is pinned and equals the one computed without building; every place passes `PlaceChecks` on
+12 seeds; the scripted walk with physics reaches the arena on seeds 7, 3 and 11, staying in the route's areas; each
+jump passage is crossed through its middle with jumps (up to 1.9 m and 2.9 m over its floor).
+`ValleyAllocationTest`: 120 frames of streaming, the character and physics make no per-frame garbage.
+`TumbleArchitectureTest`: the module rules and the layout above.
+
+**Deviations.**
+- The minimap has no shading by height (F3-042's widget draws areas, gates and the player only); it is left to the
+  map work of F3-093.
+- Of F3-075's helpers the game has the ground shadow, the landing marker and the camera following the ground; ledge
+  colours are not given on generated ground, whose edges are slopes, not ledges.
+- The jump passages keep a walkable way round the high blocks (`PlaceChecks` refuses gates that cannot be reached
+  by steps), so the walk to the arena needs no jump; the passages' own test makes the jumps.
+- `ValleyWorld` takes its parts (world, events, assets, prefabs, physics, data, flags, seed, detail) rather than the
+  sketch's `SceneContext`, so the tests build it headless; `prime` and `update` take x and z.
+- `ramp-ruin` levels its ground (flatten, rim 6) rather than keeping it: on seed 7's slope a kept ground ran under
+  its floors (FLOOR_OVER_FLOOR).
+
+**Phone builds.** The Android launcher takes the dev options as extras in debug and profile builds, and the game has
+Ember Shooter's profile build type (release code and shrinking, the debug key, the overlay):
+`gradlew :games:tumble-valley:android:assembleProfile`, then
+`adb shell am start --el seed 7 --ez walk true -n dev.ember3d.games.tumble/.android.AndroidLauncher`. The valley's
+line (`valley`: areas and hash) and the walk's line (`walk`) are in logcat.
+
+**Still to do (the developer).** On the phone: the release build's title → playing → pause → title (criterion 1);
+the hash of seed 7 in the profile build's log against `632f9f4032f14ccc` (criterion 2); the walk's numbers at
+`MEDIUM` (criterion 5). Pictures of the three themes and the minimap (criterion 4) with them.
+

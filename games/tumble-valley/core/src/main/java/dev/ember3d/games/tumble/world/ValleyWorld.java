@@ -1,0 +1,257 @@
+package dev.ember3d.games.tumble.world;
+
+import com.badlogic.gdx.math.Vector3;
+import dev.ember3d.assets.Assets;
+import dev.ember3d.data.PrefabLibrary;
+import dev.ember3d.ecs.World;
+import dev.ember3d.event.EventBus;
+import dev.ember3d.kit.physics.PhysicsFootprints;
+import dev.ember3d.kit.physics.PhysicsGround;
+import dev.ember3d.kit.procgen.AreaPlan;
+import dev.ember3d.kit.procgen.CoverPlanner;
+import dev.ember3d.kit.procgen.Ground;
+import dev.ember3d.kit.procgen.GroundBuilder;
+import dev.ember3d.kit.procgen.GroundRule;
+import dev.ember3d.kit.procgen.LootRoller;
+import dev.ember3d.kit.procgen.PlaceSpawner;
+import dev.ember3d.kit.procgen.PrefabScatterSpawner;
+import dev.ember3d.kit.procgen.Scatterer;
+import dev.ember3d.kit.procgen.SectorLayout;
+import dev.ember3d.kit.procgen.StreamSettings;
+import dev.ember3d.kit.procgen.WorldState;
+import dev.ember3d.kit.procgen.WorldStreamer;
+import dev.ember3d.physics.Physics;
+import dev.ember3d.render.GraphicsSettings;
+import dev.ember3d.save.WorldFlags;
+import dev.ember3d.scene3d.LevelLoader;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+
+/**
+ * The valley for one playing scene (F3-091): sector (0, 0) of the world of a seed, its areas of generated ground in
+ * three themes by depth with the hand-made places set in, built around the player a few steps a frame (F3-078 to
+ * F3-090), with props, grass and trees as the graphics level allows (F3-083). Owns the rule, builder, streamer and
+ * the record of visited areas, and releases them in {@link #dispose()}.
+ *
+ * <pre>{@code
+ * ValleyWorld valley = new ValleyWorld(world, events, assets, prefabs, physics, data, flags, seed, detail);
+ * valley.prime(valley.start(at));   // behind the loading screen
+ * valley.update(player.x, player.z);  // every frame
+ * }</pre>
+ */
+public final class ValleyWorld {
+
+    /** The valley is this sector of the world. */
+    public static final int SECTOR_X = 0;
+    public static final int SECTOR_Z = 0;
+    /** The role of the boss's arena (F3-092) in {@code world/rules.json}'s specials. */
+    public static final String BOSS_ROLE = "boss";
+    public static final String GROUND_MATERIAL = "material.ground";
+    /** Ground slots made before the start, so that walking makes no GL meshes. */
+    static final int PREPARED = 16;
+    /** Until F3-093's items: every loot table gives a supply box. */
+    private static final LootRoller LOOT = (table, seed) -> "prefab.supply";
+    /** The grass kinds of the themes, the shortest first: a graphics level plants the first few. */
+    private static final List<String> GRASS_KINDS = List.of("short", "tall", "flowers");
+
+    /** How much of the valley a device draws and plants (F3-083). */
+    public record Detail(int areasDrawn, float grassDensity, int grassKinds) {
+
+        public Detail {
+            if (areasDrawn < 1) {
+                throw new IllegalArgumentException("areasDrawn must be at least 1 (was " + areasDrawn + ")");
+            }
+        }
+
+        /** The detail of a graphics level's settings. */
+        public static Detail of(GraphicsSettings graphics) {
+            return new Detail(graphics.areasDrawn, graphics.grassDensity, graphics.grassKinds);
+        }
+    }
+
+    private final long seed;
+    private final GroundRule rule;
+    private final Ground ground = new Ground();
+    private final GroundBuilder builder;
+    private final WorldStreamer streamer;
+    private final WorldState state;
+    private final SectorLayout layout;
+    private final ValleyEdges edges = new ValleyEdges();
+    private final AreaVisits visits;
+    private final World world;
+    private float worstStepMillis;
+    private String worstStepName = "";
+    private boolean disposed;
+
+    public ValleyWorld(World world, EventBus events, Assets assets, PrefabLibrary prefabs, Physics physics,
+            ValleyData data, WorldFlags flags, long seed, Detail detail) {
+        this.world = Objects.requireNonNull(world, "world");
+        Objects.requireNonNull(data, "data");
+        Objects.requireNonNull(detail, "detail");
+        this.seed = seed;
+        rule = data.rule(seed);
+        builder = new GroundBuilder(assets, rule, ground, new PhysicsGround(physics), GROUND_MATERIAL);
+        builder.prepare(PREPARED);
+        builder.setStepListener(this::stepped);
+        // the places are checked by ValleyWorldTest over many seeds, not while playing (F3-090)
+        builder.setPlaces(PlaceSpawner.of(new LevelLoader(assets, prefabs)), null);
+        PhysicsFootprints footprints = new PhysicsFootprints(prefabs);
+        PrefabScatterSpawner spawner = new PrefabScatterSpawner(prefabs, footprints, LOOT);
+        builder.setScattering(new Scatterer(footprints), spawner);
+        CoverPlanner cover = new CoverPlanner(footprints);
+        cover.setGrassDensity(detail.grassDensity());
+        cover.setGrassKinds(Set.copyOf(GRASS_KINDS.subList(0, Math.min(detail.grassKinds(), GRASS_KINDS.size()))));
+        builder.setCover(cover, spawner);
+        state = new WorldState(world, events, flags);   // before the streamer, which tells it of areas
+        streamer = new WorldStreamer(world, events, data.generator(), seed, builder, streaming(detail.areasDrawn()));
+        layout = data.generator().generate(seed, SECTOR_X, SECTOR_Z);
+        edges.build(world, layout.grid());
+        visits = new AreaVisits(events, streamer, state, ground);
+    }
+
+    /**
+     * Streaming that keeps about {@code areas} areas around the player, at about a millisecond a frame. Within 64 m
+     * there are 12; the number grows with the square of the distance, measured from the middle of the player's area.
+     */
+    static StreamSettings streaming(int areas) {
+        float half = GroundRule.CELL_SIZE / 2f;
+        float load = Math.max(half, (64f + half) * (float) Math.sqrt(areas / 12f) - half);
+        return new StreamSettings(GroundRule.CELL_SIZE, load, load * 1.5f, 2, 1f);
+    }
+
+    /** Builds everything near (x, z) at once: behind the loading screen, before the player is placed. */
+    public void prime(float x, float z) {
+        streamer.prime(x, z);
+        resetWorstStep();   // the prime's steps are all in one frame, behind the start
+    }
+
+    /** Streams for a frame around the player at (x, z), and marks the area the player is in as visited. */
+    public void update(float x, float z) {
+        streamer.update(x, z);
+        visits.update(x, z);
+    }
+
+    /** The middle of the safe place, where a new game starts, on the ground once primed. */
+    public Vector3 start(Vector3 out) {
+        return hub(layout.safeRoom(), out);
+    }
+
+    /**
+     * A 64-bit FNV-1a hash of the valley: its layout and every height sample of every area, in millimetres, for
+     * comparing a seed on desktop and the phone (F3-091 criterion 2). It plans the areas again, so call it once.
+     */
+    public long hash() {
+        return hash(rule, layout);
+    }
+
+    /** The {@link #hash()} of the valley of {@code seed}, without building it. */
+    public static long hash(ValleyData data, long seed) {
+        return hash(data.rule(seed), data.generator().generate(seed, SECTOR_X, SECTOR_Z));
+    }
+
+    private static long hash(GroundRule rule, SectorLayout layout) {
+        long h = layout.hash();
+        for (int r = 0; r < layout.roomCount(); r++) {
+            AreaPlan plan = rule.plan(layout, r);
+            for (int z = 0; z < plan.samplesZ(); z++) {
+                for (int x = 0; x < plan.samplesX(); x++) {
+                    int v = rule.heightMm(plan, plan.minSampleX() + x, plan.minSampleZ() + z);
+                    for (int b = 0; b < 4; b++) {
+                        h ^= (v >>> (b * 8)) & 0xff;
+                        h *= 0x100000001b3L;
+                    }
+                }
+            }
+        }
+        return h;
+    }
+
+    /** The room of the boss's arena in the valley's layout, or -1 if the rules made none. */
+    public int bossRoom() {
+        for (int r = 0; r < layout.roomCount(); r++) {
+            if (BOSS_ROLE.equals(layout.room(r).role())) {
+                return r;
+            }
+        }
+        return -1;
+    }
+
+    /** The middle of a room of the valley; its height is the ground's where built, else the planned hub's. */
+    public Vector3 hub(int room, Vector3 out) {
+        AreaPlan plan = rule.plan(layout, room);
+        float x = plan.hubXMm() / 1000f;
+        float z = plan.hubZMm() / 1000f;
+        float h = ground.heightAt(x, z);
+        return out.set(x, Float.isNaN(h) ? plan.hubHeightMm() / 1000f : h, z);
+    }
+
+    private void stepped(String name, long nanos) {
+        float ms = nanos / 1e6f;
+        if (ms > worstStepMillis) {
+            worstStepMillis = ms;
+            worstStepName = name;
+        }
+    }
+
+    /** The longest streaming step since {@link #resetWorstStep()}, in milliseconds (F3-091 criterion 5: 2 ms). */
+    public float worstStepMillis() {
+        return worstStepMillis;
+    }
+
+    /** What that step was. */
+    public String worstStepName() {
+        return worstStepName;
+    }
+
+    public void resetWorstStep() {
+        worstStepMillis = 0f;
+        worstStepName = "";
+    }
+
+    /** The plan of the area the player was last in, or null before the first {@link #update}. */
+    public AreaPlan currentArea() {
+        return visits.current();
+    }
+
+    public long seed() {
+        return seed;
+    }
+
+    public Ground ground() {
+        return ground;
+    }
+
+    public GroundRule rule() {
+        return rule;
+    }
+
+    public SectorLayout layout() {
+        return layout;
+    }
+
+    public WorldStreamer streamer() {
+        return streamer;
+    }
+
+    public WorldState state() {
+        return state;
+    }
+
+    /** The builder's ground models made so far, for the debug line. */
+    public int groundModels() {
+        return builder.slotCount();
+    }
+
+    /** Unloads every area and frees the ground meshes, the walls and the record of visits; once. */
+    public void dispose() {
+        if (disposed) {
+            return;
+        }
+        disposed = true;
+        streamer.unloadAll();
+        builder.dispose();
+        edges.clear(world);
+        state.dispose();
+    }
+}

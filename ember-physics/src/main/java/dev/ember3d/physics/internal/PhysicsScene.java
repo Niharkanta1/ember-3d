@@ -570,9 +570,9 @@ public final class PhysicsScene {
         system.GetActiveBodies(EBodyType.RigidBody, active);
         for (int i = 0, count = active.size(); i < count; i++) {
             BodyID id = active.at(i);
-            if (bodies.GetMotionType(id) != EMotionType.Dynamic) {
-                continue;   // capsules and kinematic bodies are moved by the game
-            }
+            if (!capsules.loose[id.GetIndex()]) {
+                continue;   // capsules and kinematic bodies are moved by the game; not asked of the library,
+            }               // whose GetMotionType makes an array each call
             AABox box = bodies.GetTransformedShape(id).GetWorldSpaceBounds();
             Vec3 least = box.get_mMin();
             float bottom = least.GetY();

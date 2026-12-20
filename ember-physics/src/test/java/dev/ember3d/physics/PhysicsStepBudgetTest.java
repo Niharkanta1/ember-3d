@@ -51,4 +51,34 @@ class PhysicsStepBudgetTest {
             assertThat(garbage).as("bytes for 500 calls").isLessThan(1024L);
         }
     }
+
+    @Test
+    void awakeBodiesOverAHeightFieldMakeNoGarbage() {
+        ThreadMXBean thread = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+        int n = 33;
+        float[] heights = new float[n * n];
+        try (Scene scene = new Scene()) {
+            scene.add(new RigidBody().heightField(heights, n, 0.5f), -8f, 0f, -8f);
+            int[] crates = new int[20];
+            for (int i = 0; i < crates.length; i++) {
+                crates[i] = scene.add(Scene.crate(), -6f + (i % 5) * 3f, 0.6f, -6f + (i / 5) * 3f);
+            }
+            scene.steps(30);
+            long least = Long.MAX_VALUE;
+            for (int round = 0; round < 3; round++) {
+                long garbage = thread.getCurrentThreadAllocatedBytes();
+                for (int i = 0; i < 60; i++) {
+                    for (int crate : crates) {
+                        scene.physics.addForce(crate, 0f, 0f, 20f);   // keeps them awake, so the lift looks at them
+                    }
+                    scene.physics.step(Scene.STEP);
+                }
+                least = Math.min(least, thread.getCurrentThreadAllocatedBytes() - garbage);
+            }
+            assertThat(scene.physics.awakeCount()).as("awake while measured").isPositive();
+            // anything made each step or for each body would be 960 bytes or more; the library's binding made
+            // an array of motion types for each awake body each step (38 kB here) until I3-950
+            assertThat(least).as("bytes in 60 steps with " + crates.length + " awake crates").isLessThan(64L);
+        }
+    }
 }

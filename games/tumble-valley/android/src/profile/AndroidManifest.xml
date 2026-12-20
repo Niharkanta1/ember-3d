@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The profile build (F3-052): a release build that still takes the dev options and shows the overlay. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- for simpleperf; API 29 and up, ignored below -->
+        <profileable android:shell="true" />
+        <meta-data android:name="ember.profile" android:value="true" />
+    </application>
+</manifest>

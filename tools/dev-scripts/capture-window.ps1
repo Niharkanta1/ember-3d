@@ -7,11 +7,13 @@ if (-not [System.IO.Path]::IsPathRooted($Out)) { $Out = Join-Path (Get-Location)
 Add-Type @"
 using System; using System.Runtime.InteropServices;
 public class EmberWin {
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] public static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
   public struct RECT { public int L, T, R, B; }
 }
 "@
+[EmberWin]::SetProcessDPIAware() | Out-Null   # the window's real size on a scaled display, not the scaled one
 $p = Get-Process | Where-Object { $_.ProcessName -like 'java*' -and $_.MainWindowTitle -like "*$Title*" } | Select-Object -First 1
 if (-not $p) { Write-Error "No window titled *$Title*"; exit 1 }
 $r = New-Object EmberWin+RECT

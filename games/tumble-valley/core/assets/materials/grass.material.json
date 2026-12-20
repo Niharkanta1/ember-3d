@@ -1,0 +1,4 @@
+{"version": 1, "shader": "ember.grass", "cull": "none",
+ "params": {"fadeStart": 30, "fadeEnd": 40,
+            "tint0": "#5f8a3c", "tint1": "#6f9a44", "tint2": "#7fa64c", "tint3": "#8fb35a", "tint4": "#a3b85c",
+            "tint5": "#e8d25a", "tint6": "#f2efe4", "tint7": "#d98cb3"}}

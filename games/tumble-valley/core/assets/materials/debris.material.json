@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "shader": "ember.dissolve",
+  "params": {
+    "edgeColor": "#ffb060",
+    "edgeWidth": 0.08
+  }
+}

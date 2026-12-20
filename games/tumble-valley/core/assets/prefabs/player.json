@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.hero" },
+  "Animator": {},
+  "AnimationStates": { "states": "asm.hero" },
+  "CharacterAnimation": {},
+  "CapsuleBody": { "radius": 0.4667, "height": 2.2667 },
+  "CharacterController": { "speed": 6 },
+  "CharacterControls": { "moveAxis": "move" },
+  "Jump": { "height": 2.0 },
+  "GroundShadow": {},
+  "FallOut": { "killHeight": -40, "fallDamage": 1 },
+  "Health": { "max": 10 },
+  "Team": { "id": 1 },
+  "Weapon": {
+   "projectile": "prefab.shot", "rate": 6, "speed": 40, "damage": 1, "knockback": 0.3, "range": 30,
+   "radius": 0, "push": 60, "loudness": 25, "muzzleHeight": 1.2, "fireSound": "sfx.shot", "impactSound": "sfx.hit"
+  }
+ }
+}

@@ -1,0 +1,4 @@
+{ "roughness": 0.8, "terraceHeight": 2.5, "waterLevel": -1.0,
+  "colours": { "low": "#9a8f78", "high": "#c9c0a8", "slope": "#8a7f6a", "cliff": "#6f675a",
+               "path": "#b8a98a", "shore": "#a89d80" },
+  "props": "scatter.quarry", "grass": "cover.quarry", "trees": "cover.quarry" }

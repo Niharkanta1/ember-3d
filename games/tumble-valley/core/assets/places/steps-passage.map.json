@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "place": { "ground": "flatten", "rim": 5, "footprint": [32, 32], "role": "steps",
+             "gates": [ { "side": "south", "offset": 16 }, { "side": "north", "offset": 16 } ] },
+  "objects": [
+    { "name": "ridge-west", "model": "model.box", "position": [7, 1.5, 16], "scale": [10, 3, 4], "body": "box" },
+    { "name": "ridge-east", "model": "model.box", "position": [25, 1.5, 16], "scale": [10, 3, 4], "body": "box" },
+    { "name": "step-1", "model": "model.box", "position": [14, 0.45, 9], "scale": [2, 0.9, 2], "body": "box" },
+    { "name": "step-2", "model": "model.box", "position": [16.5, 0.8, 11.5], "scale": [2, 1.6, 2], "body": "box" },
+    { "name": "step-3", "model": "model.box", "position": [14, 1.2, 14], "scale": [2, 2.4, 2], "body": "box" },
+    { "name": "step-4", "model": "model.box", "position": [16.5, 0.8, 19.5], "scale": [2, 1.6, 2], "body": "box" },
+    { "name": "step-5", "model": "model.box", "position": [14, 0.45, 22], "scale": [2, 0.9, 2], "body": "box" },
+    { "name": "crate-top", "prefab": "prefab.crate", "position": [7, 3, 16] },
+    { "name": "barrel-1", "prefab": "prefab.barrel", "position": [24, 3, 16.5] }
+  ]
+}

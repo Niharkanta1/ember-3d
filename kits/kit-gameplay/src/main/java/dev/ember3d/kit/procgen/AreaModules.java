@@ -33,8 +33,11 @@ public final class AreaModules {
     /** A path is 3 m wide. */
     public static final float GATE_WIDTH = 3f;
 
-    /** {@code "places"} lists hand-made places by map asset ID (F3-090); {@link Places#read} reads them. */
-    private static final Set<String> KEYS = Set.of("version", "areas", "places");
+    /**
+     * {@code "places"} lists hand-made places by map asset ID (F3-090), which {@link Places#read} reads;
+     * {@code "themes"} gives themes by depth (F3-091), which {@link ThemeBands#read} reads.
+     */
+    private static final Set<String> KEYS = Set.of("version", "areas", "places", "themes");
     private static final Set<String> AREA_KEYS = Set.of("id", "role", "size", "weight", "tags", "gates");
     private static final String[] SIDES = {"+Z", "+X", "-Z", "-X"};
 

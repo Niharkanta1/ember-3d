@@ -1,0 +1,7 @@
+{ "version": 1, "grid": 4, "rooms": [8, 9],
+  "modules": ["map.start", "area.open", "area.bend", "area.pass", "area.fork", "area.long",
+              "map.steps-passage", "map.block-passage", "map.ramp-ruin", "map.foreman-arena"],
+  "specials": [ { "role": "boss", "place": "deepest" },
+                { "role": "steps", "place": "random" },
+                { "role": "blocks", "place": "random" },
+                { "role": "ruin", "place": "leaf" } ] }

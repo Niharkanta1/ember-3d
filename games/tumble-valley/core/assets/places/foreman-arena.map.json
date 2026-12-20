@@ -1,0 +1,204 @@
+{
+  "version": 2,
+  "place": {
+    "ground": "flatten",
+    "rim": 8,
+    "footprint": [
+      64,
+      32
+    ],
+    "role": "boss",
+    "theme": "ruins",
+    "gates": [
+      {
+        "side": "south",
+        "offset": 16
+      }
+    ]
+  },
+  "objects": [
+    {
+      "name": "pillar-1",
+      "model": "model.box",
+      "position": [
+        16,
+        2.5,
+        10
+      ],
+      "scale": [
+        2,
+        5,
+        2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "pillar-2",
+      "model": "model.box",
+      "position": [
+        48,
+        2.5,
+        10
+      ],
+      "scale": [
+        2,
+        5,
+        2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "pillar-3",
+      "model": "model.box",
+      "position": [
+        16,
+        2.5,
+        22
+      ],
+      "scale": [
+        2,
+        5,
+        2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "pillar-4",
+      "model": "model.box",
+      "position": [
+        48,
+        2.5,
+        22
+      ],
+      "scale": [
+        2,
+        5,
+        2
+      ],
+      "body": "box"
+    },
+    {
+      "name": "cover-1",
+      "model": "model.box",
+      "position": [
+        32,
+        0.5,
+        10
+      ],
+      "scale": [
+        6,
+        1,
+        0.6
+      ],
+      "body": "box"
+    },
+    {
+      "name": "cover-2",
+      "model": "model.box",
+      "position": [
+        32,
+        0.5,
+        22
+      ],
+      "scale": [
+        6,
+        1,
+        0.6
+      ],
+      "body": "box"
+    },
+    {
+      "name": "cover-3",
+      "model": "model.box",
+      "position": [
+        24,
+        0.5,
+        16
+      ],
+      "scale": [
+        0.6,
+        1,
+        6
+      ],
+      "body": "box"
+    },
+    {
+      "name": "cover-4",
+      "model": "model.box",
+      "position": [
+        40,
+        0.5,
+        16
+      ],
+      "scale": [
+        0.6,
+        1,
+        6
+      ],
+      "body": "box"
+    },
+    {
+      "name": "barrel-1",
+      "prefab": "prefab.barrel",
+      "position": [
+        6,
+        0,
+        4
+      ]
+    },
+    {
+      "name": "barrel-2",
+      "prefab": "prefab.barrel",
+      "position": [
+        58,
+        0,
+        4
+      ]
+    },
+    {
+      "name": "barrel-3",
+      "prefab": "prefab.barrel",
+      "position": [
+        6,
+        0,
+        28
+      ]
+    },
+    {
+      "name": "barrel-4",
+      "prefab": "prefab.barrel",
+      "position": [
+        58,
+        0,
+        28
+      ]
+    },
+    {
+      "name": "crate-1",
+      "prefab": "prefab.crate",
+      "position": [
+        30,
+        0,
+        28
+      ]
+    },
+    {
+      "name": "crate-2",
+      "prefab": "prefab.crate",
+      "position": [
+        34,
+        0,
+        28
+      ]
+    },
+    {
+      "name": "crate-3",
+      "prefab": "prefab.crate",
+      "position": [
+        48,
+        0,
+        4
+      ]
+    }
+  ]
+}

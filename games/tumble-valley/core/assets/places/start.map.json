@@ -1,0 +1,16 @@
+{
+  "version": 2,
+  "place": { "ground": "flatten", "rim": 6, "footprint": [32, 32], "role": "safe",
+             "gates": [ { "side": "south", "offset": 16 }, { "side": "north", "offset": 16 },
+                        { "side": "east", "offset": 16 }, { "side": "west", "offset": 16 } ] },
+  "objects": [
+    { "name": "wall-sw", "model": "model.box", "position": [5, 0.6, 5], "scale": [6, 1.2, 0.6], "body": "box" },
+    { "name": "wall-se", "model": "model.box", "position": [27, 0.6, 5], "scale": [6, 1.2, 0.6], "body": "box" },
+    { "name": "wall-nw", "model": "model.box", "position": [5, 0.6, 27], "scale": [6, 1.2, 0.6], "body": "box" },
+    { "name": "wall-ne", "model": "model.box", "position": [27, 0.6, 27], "scale": [6, 1.2, 0.6], "body": "box" },
+    { "name": "crate-1", "prefab": "prefab.crate", "position": [10, 0, 22] },
+    { "name": "crate-2", "prefab": "prefab.crate", "position": [11.2, 0, 22.4] },
+    { "name": "crate-3", "prefab": "prefab.crate", "position": [22, 0, 10] },
+    { "name": "supply", "prefab": "prefab.supply", "position": [21, 0, 22] }
+  ]
+}

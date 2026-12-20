@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "entries": [
+    { "prefab": "prefab.barrel", "count": [3, 6], "groups": { "size": [3, 5], "spread": 1.4 }, "slope": 5,
+      "spacing": 1.0, "away": { "water": 2 } },
+    { "prefab": "prefab.crate", "per100": [1, 1], "slope": 20, "spacing": 2.0, "away": { "water": 1 } },
+    { "loot": "loot.area-common", "count": [2, 3], "near": { "detour": 10 } }
+  ]
+}

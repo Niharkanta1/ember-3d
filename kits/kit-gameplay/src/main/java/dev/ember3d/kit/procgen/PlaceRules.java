@@ -42,7 +42,7 @@ public final class PlaceRules {
     public static final String TAG = "place";
 
     private static final Set<String> KEYS =
-            Set.of("ground", "rim", "depth", "baseHeight", "role", "weight", "footprint", "gates");
+            Set.of("ground", "rim", "depth", "baseHeight", "role", "weight", "footprint", "gates", "theme");
     private static final Set<String> GATE_KEYS = Set.of("side", "offset");
     /** Positions within this of the footprint's edge count as inside, in metres. */
     private static final float SLACK = 0.01f;
@@ -62,6 +62,8 @@ public final class PlaceRules {
     public final List<PlaceGate> gates;
     public final String role;
     public final float weight;
+    /** The theme the place's area always has, as an area's {@code "theme:<id>"} tag (F3-091), or null. */
+    public final String theme;
 
     final int rimMm;
     final int depthMm;
@@ -72,7 +74,7 @@ public final class PlaceRules {
     final int cellsZ;
 
     private PlaceRules(String id, Ground ground, float rim, float depth, float baseHeight, float footprintX,
-            float footprintZ, List<PlaceGate> gates, String role, float weight) {
+            float footprintZ, List<PlaceGate> gates, String role, float weight, String theme) {
         this.id = id;
         this.ground = ground;
         this.rim = rim;
@@ -83,6 +85,7 @@ public final class PlaceRules {
         this.gates = List.copyOf(gates);
         this.role = role;
         this.weight = weight;
+        this.theme = theme;
         rimMm = Math.round(rim * 1000f);
         depthMm = Math.round(depth * 1000f);
         baseMm = Math.round(baseHeight * 1000f);
@@ -132,6 +135,15 @@ public final class PlaceRules {
         float base = number(p, "baseHeight", 0f, -20f, 20f, id, problems);
         float weight = number(p, "weight", 1f, 0.001f, 1000f, id, problems);
         String role = p.getString("role", "normal");
+        String theme = null;
+        JsonValue t = p.get("theme");
+        if (t != null) {
+            if (!t.isString() || t.asString().isEmpty()) {
+                problems.add(id + ": \"theme\" must be a theme's ID");
+            } else {
+                theme = t.asString();
+            }
+        }
         float fx = 0f;
         float fz = 0f;
         float largest = AreaModules.MAX_CELLS * GroundRule.CELL_SIZE;
@@ -163,7 +175,7 @@ public final class PlaceRules {
         if (!problems.isEmpty()) {
             throw new ProcgenException("The place '" + id + "' is invalid", problems);
         }
-        PlaceRules rules = new PlaceRules(id, ground, rim, depth, base, fx, fz, gates, role, weight);
+        PlaceRules rules = new PlaceRules(id, ground, rim, depth, base, fx, fz, gates, role, weight, theme);
         rules.checkGates(problems);
         for (MapFile.MapObject o : map.objects()) {
             float x = o.position().x;
@@ -180,7 +192,10 @@ public final class PlaceRules {
         return rules;
     }
 
-    /** The plan module the generator places (F3-059): its cells, role, weight, the tag {@value #TAG}, its gates. */
+    /**
+     * The plan module the generator places (F3-059): its cells, role, weight, the tag {@value #TAG} (and
+     * {@code "theme:<id>"} with a theme), its gates.
+     */
     public RoomModule module() {
         List<RoomSocket> sockets = new ArrayList<>();
         for (int n = 0; n < gates.size(); n++) {
@@ -192,7 +207,8 @@ public final class PlaceRules {
             sockets.add(new RoomSocket(n, cx, cz, g.side(), AreaModules.GATE_TAG, AreaModules.GATE_WIDTH, null));
         }
         try {
-            return RoomModule.of(id, role, cellsX, cellsZ, weight, List.of(TAG), sockets);
+            List<String> tags = theme == null ? List.of(TAG) : List.of(TAG, "theme:" + theme);
+            return RoomModule.of(id, role, cellsX, cellsZ, weight, tags, sockets);
         } catch (RoomModuleException e) {
             throw new ProcgenException("The place '" + id + "' is invalid", e.problems());
         }

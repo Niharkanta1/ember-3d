@@ -101,3 +101,8 @@ include 'demos:spike-s3-11:android'
 include 'games:ember-shooter:core'
 include 'games:ember-shooter:desktop'
 include 'games:ember-shooter:android'
+
+// tumble-valley (created by newGame, F3-007)
+include 'games:tumble-valley:core'
+include 'games:tumble-valley:desktop'
+include 'games:tumble-valley:android'

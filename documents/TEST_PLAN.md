@@ -35,6 +35,14 @@
   the reason in the report.
 
 ## Current state (2026-12-20)
+- 2075 JVM tests, 2070 passed and 5 skipped (`gradlew -q build`, 2026-12-20 during I3-950; the HUD's corner map was
+  changed after it and the game's tests run again, 19 passed): `games/tumble-valley` (`ValleyWorldTest`: areas,
+  places and themes on 40 seeds, the pinned hash of seed 7, places' checks on 12 seeds, scripted walks to the arena
+  on 3 seeds, both jump passages crossed with jumps; `ValleyAllocationTest`; `TumbleArchitectureTest` with the
+  game's package layout), `kits/kit-gameplay` (`ThemeBandsTest`, `PlaceRulesTest`), `ember-physics`
+  (`PhysicsStepBudgetTest.awakeBodiesOverAHeightFieldMakeNoGarbage`). `:games:tumble-valley:android:assembleRelease`
+  and `assembleProfile` build. Manual: the desktop walk of seed 7 (`--seed 7 --walk`) and a picture mid-walk; the
+  phone run is still to be made (F3-091 notes).
 - 2049 JVM tests, 2044 passed and 5 skipped (`gradlew -q build`, 2026-12-20 after I3-940): `ember-core`
   (`MapFileV2Test`), `kits/kit-gameplay` (`PlaceRulesTest`, `PlaceGroundTest`, `PlaceChecksTest`, `PlaceBuildTest`),
   `kits/kit-physics` (`PhysicsPlaceSolidsTest`), `ember-devtools` (`PlaceSampleTest`, the editor's Check headless),

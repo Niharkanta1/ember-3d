@@ -73,6 +73,7 @@ public final class GroundRule {
     private final int seed;
     private final Themes themes;
     private final Places places;
+    private final ThemeBands bands;
 
     public GroundRule(long worldSeed, Themes themes) {
         this(worldSeed, themes, Places.NONE);
@@ -80,10 +81,36 @@ public final class GroundRule {
 
     /** A rule for a world that sets these hand-made places into its ground (F3-090). */
     public GroundRule(long worldSeed, Themes themes, Places places) {
+        this(worldSeed, themes, places, ThemeBands.NONE);
+    }
+
+    /**
+     * A rule that also picks themes by a room's depth (F3-091): a module's theme tag first, then the band of its depth,
+     * then the seed.
+     *
+     * @throws ProcgenException if a band names a theme that is not among the themes
+     */
+    public GroundRule(long worldSeed, Themes themes, Places places, ThemeBands bands) {
         this.worldSeed = worldSeed;
         this.seed = (int) (mix(worldSeed) >>> 32);
         this.themes = java.util.Objects.requireNonNull(themes, "themes");
         this.places = java.util.Objects.requireNonNull(places, "places");
+        this.bands = java.util.Objects.requireNonNull(bands, "bands");
+        List<String> problems = new java.util.ArrayList<>();
+        for (ThemeBands.Band b : bands.bands()) {
+            if (themes.get(b.theme()) == null) {
+                problems.add("theme band " + b.from() + " to " + b.to() + ": theme '" + b.theme()
+                        + "' is not among the themes");
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw new ProcgenException("Cannot plan the ground", problems);
+        }
+    }
+
+    /** The themes by depth this rule uses ({@link ThemeBands#NONE} if none). */
+    public ThemeBands bands() {
+        return bands;
     }
 
     /** The hand-made places this rule knows. */
@@ -207,6 +234,10 @@ public final class GroundRule {
                 }
                 return theme;
             }
+        }
+        String banded = bands.themeAt(r.depth());
+        if (banded != null) {
+            return themes.get(banded);
         }
         long h = mix(worldSeed ^ mix(layout.sectorX() * 0x9E3779B97F4A7C15L + layout.sectorZ()) ^ r.index() * 31L);
         return themes.list().get((int) Math.floorMod(h, (long) themes.size()));

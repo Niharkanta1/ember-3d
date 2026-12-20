@@ -76,6 +76,20 @@ class PlaceRulesTest {
     }
 
     @Test
+    void aThemeTagsTheModuleAsAnAreaTagDoes() {
+        PlaceRules r = TestPlaces.rules("map.ruin", TestPlaces.map("{ 'ground': 'keep', 'footprint': [32, 32],"
+                + " 'theme': 'ruins', 'gates': [ { 'side': 'south', 'offset': 16 } ] }", ""));
+
+        assertThat(r.theme).isEqualTo("ruins");
+        assertThat(r.module().tags()).containsExactly(PlaceRules.TAG, "theme:ruins");
+        assertThat(TestPlaces.rules("map.arena", TestPlaces.map(ARENA, "")).module().tags())
+                .containsExactly(PlaceRules.TAG);
+        assertThat(problems("{ 'ground': 'keep', 'footprint': [32, 32], 'theme': 3,"
+                + " 'gates': [ { 'side': 'south', 'offset': 16 } ] }", ""))
+                .contains("map.x: \"theme\" must be a theme's ID");
+    }
+
+    @Test
     void placesAreNamedByAreasJson() {
         JsonValue areas = TestPlaces.json("{ 'version': 1, 'places': ['map.arena'], 'areas': [] }");
         Places places = Places.read(areas, "areas.json", Map.of("map.arena", TestPlaces.map(ARENA, ""))::get);

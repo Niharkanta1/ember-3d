@@ -1,0 +1,16 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Tumble Valley (F3-091): game code shared by the desktop and Android launchers.'
+
+dependencies {
+    api project(':ember-core')
+    implementation project(':ember-physics')
+    implementation project(':kits:kit-gameplay')
+    implementation project(':kits:kit-physics')
+    testImplementation testFixtures(project(':ember-core'))
+    testImplementation libs.gdx.backend.headless   // models and ground meshes in ValleyWorldTest
+    testRuntimeOnly libs.xjolt.desktop
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+}
