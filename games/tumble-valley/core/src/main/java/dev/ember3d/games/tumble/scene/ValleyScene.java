@@ -75,8 +75,8 @@ import java.util.Locale;
  * or a continued one starts at the safe place; the game is saved there, on clearing an area, on quitting and when the
  * app is suspended. At no health the game-over panel takes the salvager back to the safe place; beating the Foreman
  * shows the victory. A valley that cannot be made goes back to the title with the reason in a release build and throws
- * in a dev run. With {@code walk} (the dev launcher's {@code --walk}) the player is walked to the arena, its gate
- * opened, and the frames are logged.
+ * in a dev run. A {@link DevRun} (the dev launcher's {@code --walk} or {@code --run}) drives the player instead,
+ * with the arena open and no area fights of its own, and logs its frames against F3-094's budgets.
  */
 public final class ValleyScene extends Scene {
 
@@ -93,9 +93,10 @@ public final class ValleyScene extends Scene {
     private final long seed;
     /** The continued game, or null for a new one. */
     private final ValleyState saved;
-    private final boolean walk;
-    private final boolean exitAfterWalk;
-    private WalkPilot pilot;
+    /** A scripted dev run (the walk, F3-094's budget runs), or null when played. */
+    private final DevRun run;
+    private BudgetMeter meter;
+    private BudgetRuns runs;
     private final PlayerAim aim = new PlayerAim();
     private final Vector3 at = new Vector3();
     private final StringBuilder debugText = new StringBuilder(160);
@@ -135,23 +136,23 @@ public final class ValleyScene extends Scene {
     private int frames;
     private float frameTime;
 
-    /**
-     * @param walk walk the player to the arena and log the frames (dev)
-     * @param exitAfterWalk quit when that walk ends
-     */
-    public ValleyScene(long seed, boolean walk, boolean exitAfterWalk) {
+    /** A new game. */
+    public ValleyScene(long seed) {
+        this(seed, null);
+    }
+
+    /** A new game driven by a scripted dev run, or played when {@code run} is null. */
+    public ValleyScene(long seed, DevRun run) {
         this.seed = seed;
         this.saved = null;
-        this.walk = walk;
-        this.exitAfterWalk = exitAfterWalk;
+        this.run = run;
     }
 
     /** Continues a saved game at the safe place. */
     public ValleyScene(ValleyState saved) {
         this.seed = saved.seed();
         this.saved = saved;
-        this.walk = false;
-        this.exitAfterWalk = false;
+        this.run = null;
     }
 
     @Override
@@ -168,6 +169,9 @@ public final class ValleyScene extends Scene {
         EngineContext context = context();
         boolean phone = Gdx.app.getType() == Application.ApplicationType.Android;
         settings = TumbleSettings.read(context.saves().settings(), context.renderer().graphicsLevel(), phone);
+        if (run != null && run.level() != null) {
+            settings.graphics = run.level();   // for this run only: not written
+        }
         settings.apply(context.renderer());   // before the valley, whose detail follows the level
         saves = new ValleySave(context.saves(), SectorGenerator.VERSION, GroundRule.VERSION);
         if (saved != null) {
@@ -210,7 +214,14 @@ public final class ValleyScene extends Scene {
         aiming.setTrigger(kit.arsenal()::fire);
         world().addSystem(new CharacterControllerSystem(world(), context.events(), characters));
         world().addSystem(new GroundShadowSystem(world(), characters));
+        if (run != null) {
+            meter = new BudgetMeter(world());
+            world().addSystem(meter.beforePhysics());
+        }
         world().addSystem(new PhysicsSystem(world(), physics));
+        if (meter != null) {
+            world().addSystem(meter.afterPhysics());
+        }
         world().addSystem(combat.explosions());
         world().addSystem(new CharacterAnimationSystem(world(), context.events()));
         world().addSystem(new AnimationStatesSystem(world(), context.assets(), context.events()));
@@ -243,11 +254,12 @@ public final class ValleyScene extends Scene {
         }
         gate = new ArenaGate(world(), valley, context.flags(), TumbleItems.GATE_KEY,
                 foes.enemies().data().barrierHeight);
-        if (walk) {
-            pilot = new WalkPilot(world(), valley, player);   // after the controls, so its move is used
-            world().addSystem(pilot);
-            foes.enemies().fights().setEnabled(false);   // its route's gates stay open; the boss still fights
+        if (run != null) {
+            // after the controls, so a pilot's move is used; the area fights are the run's, the arena stays open
+            foes.enemies().fights().setEnabled(false);
             gate.unlock();
+            runs = new BudgetRuns(run, meter, BudgetRuns.pilot(run, world(), valley, foes, kit, player,
+                    context.renderer().camera()), valley, physics, foes, context.renderer(), this::state, saves);
         }
         listen(context);
         map = new WorldMap(context.events(), valley.streamer(), valley.state(), context.flags());
@@ -336,7 +348,7 @@ public final class ValleyScene extends Scene {
                     + shownArea.theme().id().substring(1));
         }
         watchFrames(delta);
-        if (pilot != null && pilot.frame(delta) && exitAfterWalk) {
+        if (runs != null && runs.frame(delta) && run.exit()) {
             Gdx.app.exit();
         }
     }
@@ -499,26 +511,16 @@ public final class ValleyScene extends Scene {
 
     /**
      * Writes the game: the world's flags with the broken props and taken items of the areas loaded (F3-040), and what
-     * the salvager carries. Returns the size in bytes, or -1. A scripted walk saves nothing, so a dev run leaves the
+     * the salvager carries. Returns the size in bytes, or -1. A scripted dev run saves nothing, so it leaves the
      * player's own save as it was.
      */
     int save() {
         saveSoon = false;
-        if (valley == null || player == World.NONE || saves == null || walk) {
+        if (valley == null || player == World.NONE || saves == null || run != null) {
             return -1;
         }
         long t0 = System.nanoTime();
-        valley.state().capture();
-        SaveData flags = new SaveData();
-        context().flags().save(flags);
-        SaveData arsenal = new SaveData();
-        SaveData inventory = new SaveData();
-        SaveData stats = new SaveData();
-        kit.save(arsenal, inventory, stats);
-        Health h = world().get(player, Health.class);
-        int bytes = saves.write(new ValleyState(seed, SectorGenerator.VERSION, GroundRule.VERSION,
-                valley.layout().attempt(), flags, h.dead ? 0 : h.current, arsenal, inventory, stats, lastArea,
-                playSeconds, victory));
+        int bytes = saves.write(state());
         LOG.info(String.format(Locale.ROOT, "Saved the valley: %d bytes in %.2f ms", bytes,
                 (System.nanoTime() - t0) / 1e6f));
         return bytes;
@@ -553,6 +555,20 @@ public final class ValleyScene extends Scene {
         hud.debug(debugText);
         frames = 0;
         frameTime = 0f;
+    }
+
+    /** The game as it is now, for a save: the broken props and taken items of the areas loaded go into the flags. */
+    private ValleyState state() {
+        valley.state().capture();
+        SaveData flags = new SaveData();
+        context().flags().save(flags);
+        SaveData arsenal = new SaveData();
+        SaveData inventory = new SaveData();
+        SaveData stats = new SaveData();
+        kit.save(arsenal, inventory, stats);
+        Health h = world().get(player, Health.class);
+        return new ValleyState(seed, SectorGenerator.VERSION, GroundRule.VERSION, valley.layout().attempt(), flags,
+                h.dead ? 0 : h.current, arsenal, inventory, stats, lastArea, playSeconds, victory);
     }
 
     @Override

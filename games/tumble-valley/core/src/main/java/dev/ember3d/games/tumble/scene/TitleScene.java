@@ -81,7 +81,7 @@ public final class TitleScene extends Scene {
             if (check.status() == ValleySave.Status.DAMAGED || check.status() == ValleySave.Status.OLD_VERSION) {
                 saves.setAside();   // the old save stays as it is
             }
-            context.scenes().replace(new ValleyScene(seed != null ? seed : freshSeed(), false, false));
+            context.scenes().replace(new ValleyScene(seed != null ? seed : freshSeed()));
         });
         menu.add("Settings", () -> {
             panel.remove();

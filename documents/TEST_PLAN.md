@@ -35,7 +35,10 @@
   the reason in the report.
 
 ## Current state (2026-12-20)
-- 2137 JVM tests, 2132 passed and 5 skipped (`gradlew -q build`, 2026-12-20 after I3-970): `games/tumble-valley`
+- 2142 JVM tests, 2137 passed and 5 skipped (`gradlew -q build`, 2026-12-20 during I3-980): `games/tumble-valley`
+  gains `RunPilotsTest` (the fights bring the enemy limit in three areas and end, the boss run beats the Foreman, the
+  still run stands behind a tree in the forest) and `BudgetMeterTest` (the summary line in F3-094's form, missed
+  budgets named). After I3-970, 2137 tests: `games/tumble-valley`
   gains `ItemDataTest` (the four weapons, the items, every loot table named by prefabs and scatter files, upgrades),
   `ValleySaveTest` (round trip, another generator, a damaged file), `TumbleSettingsTest` and `SalvagerKitTest` (the
   Blaster, a found Scatter's ammo, the Lobber's grenade within 1.5 m of its point, each weapon's push on a crate,

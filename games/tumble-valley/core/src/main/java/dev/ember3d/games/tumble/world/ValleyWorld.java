@@ -2,6 +2,7 @@ package dev.ember3d.games.tumble.world;
 
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.ObjectFloatMap;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.ecs.World;
@@ -88,6 +89,7 @@ public final class ValleyWorld {
     private final World world;
     private float worstStepMillis;
     private String worstStepName = "";
+    private final ObjectFloatMap<String> worstSteps = new ObjectFloatMap<>();
     private boolean disposed;
 
     public ValleyWorld(World world, EventBus events, Assets assets, PrefabLibrary prefabs, Physics physics,
@@ -219,6 +221,14 @@ public final class ValleyWorld {
             worstStepMillis = ms;
             worstStepName = name;
         }
+        if (ms > worstSteps.get(name, 0f)) {
+            worstSteps.put(name, ms);   // the builder's names are constants: no new key after the first of each
+        }
+    }
+
+    /** The longest step of each kind since {@link #resetWorstStep()}, in milliseconds (F3-094); do not change it. */
+    public ObjectFloatMap<String> worstSteps() {
+        return worstSteps;
     }
 
     /** The longest streaming step since {@link #resetWorstStep()}, in milliseconds (F3-091 criterion 5: 2 ms). */
@@ -234,6 +244,7 @@ public final class ValleyWorld {
     public void resetWorstStep() {
         worstStepMillis = 0f;
         worstStepName = "";
+        worstSteps.clear();
     }
 
     /** The plan of the area the player was last in, or null before the first {@link #update}. */

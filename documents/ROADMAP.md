@@ -4,6 +4,11 @@
 > vertical slice of the first game, an original top-down roguelike shooter with a cartoon look and a persistent,
 > procedurally generated world (ADR3-009). The other genres from `VISION.md` follow from Phase 5. Each phase ships a
 > playable demo built on the previous ones.
+>
+> **Order after Phase 5b** (set by the developer, 2026-12-20): navmeshes and their demo (Phase 6), the editor with its
+> tile, dungeon and terrain builders (Phase 7, formerly Phase 11), the low-poly FPS on Phase 6's navmeshes (7b), the 3D
+> RPG (7c); Phases 8, 9 and 10 come after that. Earlier records that say "Phase 11" for the editor mean Phase 7, and
+> "Phase 7" for the RPG means Phase 7c.
 
 ## Guide chapter at every phase gate
 As in Ember2D, every phase exit gate requires a **user guide chapter** in `documents/guide/`:
@@ -126,22 +131,43 @@ ragdoll enemies, jumping and platforms. Android minSdk 29.
 - The first version, its size fixed in `GD3-002`, plays from start to its boss on desktop and Android.
 - A guide chapter (`05b`).
 
-## Phase 6 — Low-poly FPS and navmeshes
-- **`ember-nav`** (ADR3-008) and the `kit-nav` bridge: navmeshes and crowds.
-- **The first-person controller and view model;** hitscan weapons; cover and squads in `kit.ai`.
+## Phase 6 — Navmeshes
+- **`ember-nav`** (ADR3-008, spike S3-04 first) and the `kit-nav` bridge: navmeshes, path queries and crowds.
+
+**Exit gate:**
+- `demo-navmesh`: agents and crowds on a navmesh over floors, ramps and drops, on desktop and Android.
+- Guide chapter `06-navmeshes.md`.
+
+## Phase 7 — The editor (formerly Phase 11)
+A professional, integrated 3D editor with the ease of Unity or Godot, built right after the navmeshes, before the remaining genres, so that
+their worlds are made in it. It grows from Phase 4b's map and prefab editor and the dev tools (ADR3-003 amendment 1,
+ADR3-013); whether it becomes a standalone application is decided at the phase's start, with its own SRS and ADR.
+- **The editor's core:** scene view and gizmos, hierarchy, inspector, prefab editing, asset browser, undo, play mode.
+- **3D tile builder:** modular tiles and auto-tiling.
+- **Dungeon builder:** room-based and procedural dungeons (on `kit.procgen`), edited by hand afterwards.
+- **Terrain builder:** sculpting (mountains among them), texture painting, prefab painting, grass and tree painting,
+  water placement.
+
+**Exit gate:**
+- A level of each kind (tiles, a dungeon, a terrain) built in the editor and played from it.
+- Guide chapter `07-editor.md`.
+
+## Phase 7b — Low-poly FPS
+- **The first-person controller and view model;** hitscan weapons; cover and squads in `kit.ai` (on Phase 6's
+  navmeshes, which are not built again here).
 
 **Exit gate:**
 - `demo-fps` (low-poly) on desktop and Android.
-- Guide chapter `06-first-person-and-navmeshes.md`.
+- Guide chapter `07b-first-person.md`.
 
-## Phase 7 — 3D RPG
+## Phase 7c — 3D RPG
 - **Features:** `quests`, `dialogue` (Ink, with camera framing), `equipment`, NPC schedules.
 
 **Exit gate:**
 - `demo-rpg3d`: a village, a dungeon, a conversation, a quest.
-- Guide chapter `07-rpg.md`.
+- Guide chapter `07c-rpg.md`.
 
-## Phase 8 — Racing
+## Phase 8 — Racing (after the editor)
 - **`kit.vehicle`** (on `kit-physics`): raycast wheels, tuning data, tracks, checkpoints and laps, AI drivers, chase
   and cockpit cameras.
 
@@ -166,14 +192,6 @@ ragdoll enemies, jumping and platforms. Android minSdk 29.
 **Exit gate:**
 - `demo-tps` and `demo-fps-hd` on desktop, at 60 fps on the reference PC.
 - Guide chapter `10-semirealistic.md`.
-
-## Phase 11 — The editor
-- **The in-game editor** grown from the dev tools (ADR3-003, amendment 1): scene view and gizmos, hierarchy,
-  inspector, prefab editing, asset browser, play mode. A standalone editor only if decided then, with its own SRS.
-
-**Exit gate:**
-- A level built and played from the editor.
-- Guide chapter `11-editor.md`.
 
 ## Later candidates
 Co-op (local first, then online), terrain streaming for large worlds, Vulkan.

@@ -94,7 +94,7 @@
 | F3-091 | The physics shooter: game module and first areas (`F3-091-PHYSICS-SHOOTER-GAME-AND-AREAS.md`) | 5b | `games/tumble-valley` | Implemented 2026-12-20; phone run pending |
 | F3-092 | The physics shooter: enemies and the boss (`F3-092-PHYSICS-SHOOTER-ENEMIES-AND-BOSS.md`) | 5b | `games/tumble-valley` | Implemented 2026-12-20; phone run pending |
 | F3-093 | The physics shooter: weapons, items, menus and saving (`F3-093-PHYSICS-SHOOTER-WEAPONS-ITEMS-MENUS-SAVING.md`) | 5b | `games/tumble-valley` | Implemented 2026-12-20; phone run pending |
-| F3-094 | Phone budgets for the physics shooter (`F3-094-PHYSICS-SHOOTER-PHONE-BUDGETS.md`) | 5b | the game, any module | Ready, approved 2026-12-18 |
+| F3-094 | Phone budgets for the physics shooter (`F3-094-PHYSICS-SHOOTER-PHONE-BUDGETS.md`) | 5b | the game, any module | In progress; phone rounds pending |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

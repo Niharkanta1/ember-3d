@@ -19,7 +19,7 @@ import java.util.Locale;
  * used, and records every frame's time but the first second's; at the end it logs the median, the 95th percentile and the longest frame and
  * streaming step. Allocates nothing while walking.
  */
-final class WalkPilot extends EntitySystem {
+final class WalkPilot extends EntitySystem implements RunPilot {
 
     private static final Log LOG = Log.get("walk");
     /** Frames left out at the start, while shaders compile and the camera settles: a second at 60 fps. */
@@ -53,7 +53,8 @@ final class WalkPilot extends EntitySystem {
     }
 
     /** Records a frame's time; true once the walk has ended, the first time. */
-    boolean frame(float delta) {
+    @Override
+    public boolean update(float delta) {
         if (done) {
             return false;
         }
@@ -69,6 +70,18 @@ final class WalkPilot extends EntitySystem {
         world().remove(player, Intent.class);
         LOG.info(report());
         return true;
+    }
+
+    @Override
+    public boolean measuring() {
+        return settling == 0 && !done;
+    }
+
+    @Override
+    public String outcome() {
+        return String.format(Locale.ROOT, "walk %s after %d frames through %d areas, %d jumps",
+                walker.arrived() ? "reached the arena" : "did not reach the arena", frames.size, route.rooms().size,
+                walker.jumps());
     }
 
     private String report() {

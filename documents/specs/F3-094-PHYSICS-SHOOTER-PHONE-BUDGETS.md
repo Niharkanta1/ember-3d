@@ -1,7 +1,8 @@
 # F3-094 — Phone budgets for the physics shooter
 
-- Status: Ready, approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every
-  proposal as written
+- Status: In progress (I3-980): the scripted runs, the meter and the phone script are built (2026-12-20); the phone
+  rounds are the developer's, and the limits by level follow from them. Approved by the developer 2026-12-18 with the
+  rest of Phase 5b's specs (F3-076 to F3-094), every proposal as written
 - Phase: 5b
 - Module / package: the game (`games/<name>`), and fixes in whichever module a measurement points at
 - Depends on: F3-052 (Phase 4's phone budgets, the profile build and overlay), F3-083 (graphics levels), F3-091 to
@@ -102,3 +103,64 @@ The scripted runs (their scripts kept in the game's dev folder); any fix's own u
    frame already near the budget.
 2. **Ragdolls and explosions together** may push the physics step over 3.5 ms in the worst frames; ragdoll limits by
    level are the lever.
+
+## Implementation notes (I3-980, 2026-12-20; part 1: the runs)
+**The runs** (`games/tumble-valley`, package `scene`, dev and profile builds only). `DevRun` names the run, its
+graphics level (for that run only, not written to the settings), whether the game quits after it and the minutes of a
+long run. A pilot drives the salvager, who takes no damage outside the walk; the area fights of the game are off and
+the arena is open, as in F3-091's walk. Seed 7 throughout.
+- `walk` — F3-091's `WalkPilot`: the safe place to the arena along the paths, jumping the passages.
+- `fights` (`FightPilot`) — the three deepest areas of different themes, neither the safe one nor the boss's: the
+  salvager is held at the area's middle for 3 s while it is made, then the enemy limit (24) of the theme's mix comes at
+  once from 8 to 13 m around; the salvager shoots the nearest with each weapon in turn, three seconds each and filled
+  up, so there are pellets, grenades, rail shots, broken props, exploding barrels and ragdolls; a fight ends when all
+  are down or after 40 s. With `minutes`, round the three areas until that time (the 10-minute memory run).
+- `boss` (`BossPilot`) — `ForemanPhasesTest`'s scripted fight: into the arena, the rack barrels shot as they pass the
+  Foreman until its armour opens, then the east lift and the Foreman's shoulders; ends when it falls or after 240 s.
+- `still` (`StillPilot`) — each forest area is visited to count its trees within 24 m of its middle; in the one with
+  most, the salvager stands 1.6 m behind the tree nearest its middle, seen from the camera, so the see-through window
+  is open over the densest cover, for 30 s. Tumble Valley's forest is the spec's "jungle".
+Only the part after reaching and making an area counts (`RunPilot.measuring`). In headless tests (`RunPilotsTest`):
+the fights bring 24 at once in each of areas 10, 6 and 2 (72 in all, all down, 37 grenades); the boss run beats the
+Foreman in 79 s with 4 rack barrels; the still run stands behind a tree in area 1 (16 trees).
+
+**The meter** (`BudgetMeter`, nothing allocated while measuring): each counted frame's time from the backend; each
+physics step, timed by two marker systems around `PhysicsSystem` (no new engine API); the most moving bodies
+(`Physics.awakeCount`), ragdolls, enemies (the Foreman counted), render calls and culled objects in a frame; the worst
+step of each kind of area making (`ValleyWorld.worstSteps`, new); the Java heap and native heap, and the resident
+memory from `/proc/self/statm` where it can be read (Android, Linux), at the start and the end; at the end a save,
+timed from making the game's state (with `WorldState.capture`) through `ValleySave.encode` to its JSON text, and its
+loading from parsing the text through `ValleySave.decode` (new, public) to loading the flags. The store's file is not
+written, so the player's save is untouched; writing a file of under 1 KB is left out of the time. A run logs three
+lines under `budget` and hands them to the launcher, which appends them to `budget-runs.txt` (the app's external
+files folder on Android, the working folder on desktop; the game module itself writes no files, ARCHITECTURE rule 9): the summary in the worked example's form, the details, and the budgets missed against the
+`MEDIUM` table (memory growth only for runs of 10 minutes or more).
+
+**Starting them.** Desktop: `gradlew :games:tumble-valley:desktop:run --args="--seed 7 --run fights --level medium
+--exit"` (`--walk` is still `--run walk`; `--minutes <m>`). Android (debug and profile): `adb shell am start --el
+seed 7 --es run fights --es level MEDIUM --ef minutes 0 --ez exit true -n
+dev.ember3d.games.tumble/.android.AndroidLauncher`. The phone rounds: `games/tumble-valley/dev/phone-budgets.sh
+[rounds] [serial]` installs the profile build and makes 3 rounds of the four runs at `MEDIUM`, one of each at `LOW`
+and `HIGH` and the 10-minute fights, keeping each round's lines in `specs/F3-094-runs/` (`ONLY="walk boss"` for some
+runs only). Ember Shooter's F3-052 run (criterion 4) is made as before.
+
+**Desktop** (RTX 4070, seed 7, MEDIUM; not the budget, which is the phone's): frame median 5.6 ms in each run (the display's
+refresh), none over 20 ms except the worst below.
+- walk: 3084 frames; physics 0.05 / 0.73 ms; area steps <= 1.11 ms; calls <= 36; moving bodies <= 51; all met.
+- fights: 3 fights in areas 10, 6 and 2, 72 enemies, all down; physics 0.11 / 0.54 ms; moving bodies <= 82, ragdolls
+  <= 3, enemies <= 24; calls <= 61; worst frame 69 ms; area step `upload` 4.77 ms.
+- boss: the Foreman beaten after 69 s (two runs alike); physics 0.06 / 1.18 ms; moving bodies <= 85; calls <= 62;
+  worst frame 650 and 655 ms.
+- still: 30 s behind a tree in area 1 (16 trees); physics 0.04 / 0.11 ms; calls <= 34; area step `upload` 5.78 ms.
+- a save of 820 to 1071 bytes in about 0.5 ms, loaded in under 0.1 ms.
+
+**Found on desktop, for part 2:** (1) the ground's `upload` step reaches 4.8 to 5.8 ms against the 2 ms area step, so
+it may need splitting across frames; (2) one frame of the boss run takes about 650 ms, in the same place in both runs,
+to be found with the phone's numbers; (3) in the boss run, entity 1048677 gets no physics body because its Transform
+has a number that is not finite, logged at the run's start, when the salvager is put straight into the arena; it
+does not happen in the walk or in headless tests, and is to be traced as a fix of its own. The memory growth on desktop
+counts the Java heap only (the native heap there is the Java heap again).
+
+**Still to do (the developer):** the phone rounds with the script; then the table of limits by level here and in
+F3-083, fixes of what misses, and the numbers in the earlier specs' notes (part 2 of these notes).
+

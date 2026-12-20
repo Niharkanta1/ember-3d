@@ -3,6 +3,8 @@
 - Status: Accepted (the developer, 2026-12-15)
 - Date: 2026-12-15
 - Amends: ADR3-003 (when the editor is built), ADR3-006 (what the editor writes)
+- Amended 2026-12-20 (the developer): the rest of the editor is now Phase 7, right after the navmeshes (Phase 6)
+  and before the FPS, the RPG and Phases 8 to 10, with tile, dungeon and terrain builders (`ROADMAP.md`); "Phase 11" below means Phase 7.
 
 ## Context
 - The developer wants a map and prefab editor before more scenes are made (2026-12-15). ADR3-003 puts the editor in

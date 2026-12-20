@@ -7,6 +7,8 @@ build/
 
 # Dev logs written by `gradlew run` (I-008)
 logs/
+# Lines of the budget runs on desktop (F3-094)
+budget-runs.txt
 
 # Android
 local.properties

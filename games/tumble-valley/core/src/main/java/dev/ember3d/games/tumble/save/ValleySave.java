@@ -128,6 +128,15 @@ public final class ValleySave {
      * Writes the game. Returns its size in bytes, or -1 if writing failed (logged by the store).
      */
     public int write(ValleyState state) {
+        SaveData data = encode(state);
+        String summary = String.format(Locale.ROOT, "Valley %d%s", state.seed(),
+                state.victory() ? ", the Foreman beaten" : "");
+        SaveResult r = store.save(slot(), new SlotMeta(SCENE, state.playSeconds(), summary), data);
+        return r.ok() ? data.toJson().length() : -1;
+    }
+
+    /** The data {@link #write} gives the store (F3-094 times it without a store). */
+    public static SaveData encode(ValleyState state) {
         SaveData data = new SaveData();
         data.set(FORMAT_KEY, FORMAT);
         data.set(SEED, Long.toString(state.seed()));
@@ -141,10 +150,17 @@ public final class ValleySave {
         data.set(ARSENAL, state.arsenal());
         data.set(INVENTORY, state.inventory());
         data.set(STATS, state.stats());
-        String summary = String.format(Locale.ROOT, "Valley %d%s", state.seed(),
-                state.victory() ? ", the Foreman beaten" : "");
-        SaveResult r = store.save(slot(), new SlotMeta(SCENE, state.playSeconds(), summary), data);
-        return r.ok() ? data.toJson().length() : -1;
+        return data;
+    }
+
+    /**
+     * Reads {@link #encode}'s data back, as {@link #read} does.
+     *
+     * @throws SaveVersionException for a save of other generators
+     * @throws IllegalStateException when the data is not a valley's
+     */
+    public ValleyState decode(SaveData data) throws SaveVersionException {
+        return decode(data, 0f);
     }
 
     /**
