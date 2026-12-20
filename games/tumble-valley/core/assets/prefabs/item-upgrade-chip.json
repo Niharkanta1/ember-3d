@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "components": {
+    "Transform": {
+      "scale": [
+        0.3,
+        0.06,
+        0.3
+      ]
+    },
+    "Model": {
+      "asset": "model.box",
+      "material": "material.item.upgrade-chip"
+    },
+    "Pickup": {
+      "item": "upgrade-chip",
+      "count": 1
+    }
+  }
+}

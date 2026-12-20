@@ -1,0 +1,55 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    1.2,
+    0.6,
+    1.2
+   ]
+  },
+  "Model": {
+   "asset": "model.box",
+   "material": "material.foreman"
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "shape": "BOX",
+   "halfExtents": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "density": 1500
+  },
+  "Health": {
+   "max": 4,
+   "invulnerableSeconds": 0
+  },
+  "Hurtbox": {},
+  "Breakable": {
+   "pieces": [
+    "prefab.chip",
+    "prefab.chip",
+    "prefab.chip",
+    "prefab.chip"
+   ],
+   "pieceOffsets": [
+    0.3,
+    0.2,
+    0.3,
+    -0.3,
+    0.2,
+    -0.3,
+    0.3,
+    0.2,
+    -0.3,
+    -0.3,
+    0.2,
+    0.3
+   ],
+   "breakEffect": "ember.dust",
+   "drops": "loot.scrap-heap"
+  }
+ }
+}

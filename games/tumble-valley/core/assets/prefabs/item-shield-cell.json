@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "components": {
+    "Transform": {
+      "scale": [
+        0.34,
+        0.34,
+        0.34
+      ]
+    },
+    "Model": {
+      "asset": "model.box",
+      "material": "material.item.shield-cell"
+    },
+    "Pickup": {
+      "item": "shield-cell",
+      "count": 1
+    }
+  }
+}

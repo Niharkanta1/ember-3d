@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "components": {
+    "Transform": {
+      "scale": [
+        0.06,
+        0.06,
+        1.6
+      ]
+    },
+    "Model": {
+      "asset": "model.box",
+      "material": "material.item.weapon"
+    }
+  }
+}

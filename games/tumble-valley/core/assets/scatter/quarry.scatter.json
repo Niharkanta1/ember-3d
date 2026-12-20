@@ -4,6 +4,13 @@
     { "prefab": "prefab.crate", "count": [10, 16], "groups": { "size": [2, 3], "spread": 1.0 }, "slope": 15,
       "spacing": 1.5, "near": { "cliff": 4 }, "turn": "face-cliff", "tag": "stacks" },
     { "prefab": "prefab.barrel", "count": [2, 4], "slope": 5, "spacing": 1.0, "near": { "group:stacks": 3 } },
+    { "prefab": "prefab.rock", "count": [3, 6], "slope": 20, "spacing": 1.5, "near": { "cliff": 3 } },
+    { "prefab": "prefab.boulder", "count": [1, 2], "slope": 10, "spacing": 3.0, "near": { "cliff": 6 } },
+    { "prefab": "prefab.oil-drum", "count": [1, 3], "slope": 5, "spacing": 1.0, "near": { "group:stacks": 4 } },
+    { "prefab": "prefab.big-crate", "count": [1, 2], "slope": 10, "spacing": 2.0, "near": { "group:stacks": 4 } },
+    { "prefab": "prefab.cart", "count": [1, 2], "slope": 5, "spacing": 3.0, "near": { "path": 4 } },
+    { "prefab": "prefab.scrap-heap", "count": [1, 2], "slope": 10, "spacing": 3.0 },
+    { "prefab": "prefab.pallet", "count": [1, 3], "slope": 10, "spacing": 1.5, "near": { "group:stacks": 5 } },
     { "loot": "loot.area-common", "count": [1, 2], "near": { "detour": 8 } }
   ]
 }

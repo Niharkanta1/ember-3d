@@ -1,0 +1,103 @@
+{
+  "items": [
+    {
+      "id": "scrap",
+      "name": "Scrap",
+      "prefab": "prefab.item.scrap",
+      "tags": [
+        "currency"
+      ]
+    },
+    {
+      "id": "repair-small",
+      "name": "Small repair",
+      "prefab": "prefab.item.repair-small",
+      "tags": [
+        "heal"
+      ],
+      "heal": 3
+    },
+    {
+      "id": "repair-big",
+      "name": "Big repair",
+      "prefab": "prefab.item.repair-big",
+      "tags": [
+        "heal"
+      ],
+      "heal": 8
+    },
+    {
+      "id": "shield-cell",
+      "name": "Shield cell",
+      "prefab": "prefab.item.shield-cell",
+      "tags": [
+        "shield"
+      ],
+      "seconds": 8,
+      "armour": 0
+    },
+    {
+      "id": "ammo-box",
+      "name": "Ammo box",
+      "prefab": "prefab.item.ammo-box",
+      "tags": [
+        "ammo"
+      ],
+      "share": 0.5
+    },
+    {
+      "id": "grenade-pack",
+      "name": "Grenade pack",
+      "prefab": "prefab.item.grenade-pack",
+      "tags": [
+        "grenades"
+      ],
+      "grenades": 4
+    },
+    {
+      "id": "gate-key",
+      "name": "Gate key",
+      "prefab": "prefab.item.gate-key",
+      "tags": [
+        "key"
+      ],
+      "limit": 1,
+      "afterClears": 3
+    },
+    {
+      "id": "upgrade-chip",
+      "name": "Upgrade chip",
+      "prefab": "prefab.item.upgrade-chip",
+      "tags": [
+        "chip"
+      ]
+    },
+    {
+      "id": "weapon.scatter",
+      "name": "Scatter",
+      "prefab": "prefab.weapon.scatter",
+      "limit": 1,
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "id": "weapon.lobber",
+      "name": "Lobber gun",
+      "prefab": "prefab.weapon.lobber",
+      "limit": 1,
+      "tags": [
+        "weapon"
+      ]
+    },
+    {
+      "id": "weapon.rail",
+      "name": "Rail",
+      "prefab": "prefab.weapon.rail",
+      "limit": 1,
+      "tags": [
+        "weapon"
+      ]
+    }
+  ]
+}

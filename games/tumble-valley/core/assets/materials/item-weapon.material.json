@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "shader": "ember.toon",
+  "params": {
+    "rimColor": "#ff4fd8ff",
+    "rimWidth": 0.8,
+    "rimStrength": 1.0
+  }
+}

@@ -1,6 +1,7 @@
 package dev.ember3d.games.tumble.world;
 
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.ecs.World;
@@ -14,6 +15,7 @@ import dev.ember3d.kit.procgen.GroundBuilder;
 import dev.ember3d.kit.procgen.GroundRule;
 import dev.ember3d.kit.procgen.LootRoller;
 import dev.ember3d.kit.procgen.PlaceSpawner;
+import dev.ember3d.kit.procgen.PrefabFootprints;
 import dev.ember3d.kit.procgen.PrefabScatterSpawner;
 import dev.ember3d.kit.procgen.Scatterer;
 import dev.ember3d.kit.procgen.SectorLayout;
@@ -51,7 +53,11 @@ public final class ValleyWorld {
     /** Ground slots made before the start, so that walking makes no GL meshes. */
     static final int PREPARED = 16;
     /** Until F3-093's items: every loot table gives a supply box. */
+    /** The items of tests and tools that bring none: every loot table places a supply box. */
     private static final LootRoller LOOT = (table, seed) -> "prefab.supply";
+    /** How high a loose item hovers, metres, as items dropped by enemies and props do. */
+    private static final float PICKUP_LIFT = 0.5f;
+    private static final PrefabFootprints.Footprint PICKUP = new PrefabFootprints.Footprint(0.35f, 0.4f, PICKUP_LIFT);
     /** The grass kinds of the themes, the shortest first: a graphics level plants the first few. */
     private static final List<String> GRASS_KINDS = List.of("short", "tall", "flowers");
 
@@ -86,6 +92,13 @@ public final class ValleyWorld {
 
     public ValleyWorld(World world, EventBus events, Assets assets, PrefabLibrary prefabs, Physics physics,
             ValleyData data, WorldFlags flags, long seed, Detail detail) {
+        this(world, events, assets, prefabs, physics, data, flags, seed, detail, LOOT);
+    }
+
+    /** As above, with the items the areas' detours hold: {@code loot} gives the prefab of a loot table's item. */
+    public ValleyWorld(World world, EventBus events, Assets assets, PrefabLibrary prefabs, Physics physics,
+            ValleyData data, WorldFlags flags, long seed, Detail detail, LootRoller loot) {
+        Objects.requireNonNull(loot, "loot");
         this.world = Objects.requireNonNull(world, "world");
         Objects.requireNonNull(data, "data");
         Objects.requireNonNull(detail, "detail");
@@ -96,8 +109,8 @@ public final class ValleyWorld {
         builder.setStepListener(this::stepped);
         // the places are checked by ValleyWorldTest over many seeds, not while playing (F3-090)
         builder.setPlaces(PlaceSpawner.of(new LevelLoader(assets, prefabs)), null);
-        PhysicsFootprints footprints = new PhysicsFootprints(prefabs);
-        PrefabScatterSpawner spawner = new PrefabScatterSpawner(prefabs, footprints, LOOT);
+        PrefabFootprints footprints = pickupsHover(prefabs, new PhysicsFootprints(prefabs));
+        PrefabScatterSpawner spawner = new PrefabScatterSpawner(prefabs, footprints, loot);
         builder.setScattering(new Scatterer(footprints), spawner);
         CoverPlanner cover = new CoverPlanner(footprints);
         cover.setGrassDensity(detail.grassDensity());
@@ -184,6 +197,20 @@ public final class ValleyWorld {
         float z = plan.hubZMm() / 1000f;
         float h = ground.heightAt(x, z);
         return out.set(x, Float.isNaN(h) ? plan.hubHeightMm() / 1000f : h, z);
+    }
+
+    /**
+     * Footprints read from the prefabs' bodies, and for a pickup with no body (an item of the detours' loot, F3-093) a
+     * small one that hovers {@link #PICKUP_LIFT} above the ground, as dropped items do.
+     */
+    private static PrefabFootprints pickupsHover(PrefabLibrary prefabs, PrefabFootprints bodies) {
+        return prefab -> {
+            JsonValue c = prefabs.contains(prefab) ? prefabs.data(prefab).get("components") : null;
+            if (c != null && c.has("Pickup") && !c.has("RigidBody")) {
+                return PICKUP;
+            }
+            return bodies.footprint(prefab);
+        };
     }
 
     private void stepped(String name, long nanos) {

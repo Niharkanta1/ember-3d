@@ -1,0 +1,10 @@
+{
+  "name": "Lobber gun",
+  "every": 0.9,
+  "speed": 13,
+  "range": 18,
+  "ammo": 8,
+  "grenade": "prefab.grenade",
+  "sound": "sfx.shot",
+  "foundAtDepth": 2
+}

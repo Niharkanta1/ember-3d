@@ -15,7 +15,8 @@ import dev.ember3d.ui.Ui;
 import java.util.Objects;
 
 /**
- * The HUD of the valley: health and the area's theme at the top left, the Foreman's health at the top middle while
+ * The HUD of the valley: health, the area's theme, the weapon with its ammo and what is carried (F3-093) at the top
+ * left, the Foreman's health at the top middle while
  * it is fought (F3-092), the minimap at the top right (areas, gates and
  * the player, F3-042), the full map over the dimmed game, and in dev mode a line of what the world costs. Texts change
  * only when what they show does, so a frame of playing makes no strings.
@@ -34,6 +35,14 @@ public final class ValleyHud {
     private final MinimapWidget minimap;
     private final HudBar health;
     private final Label area;
+    private final Label kit;
+    private final StringBuilder kitText = new StringBuilder(64);
+    private String shownWeapon;
+    private int shownAmmo = Integer.MIN_VALUE;
+    private int shownScrap = -1;
+    private int shownChips = -1;
+    private int shownKeys = -1;
+    private boolean shownShield;
     private final Label debug;
     private final Table bossPanel;
     private final HudBar bossHealth;
@@ -55,7 +64,9 @@ public final class ValleyHud {
         panel.setBackground(ui.skin().getDrawable("panel"));
         panel.add(new Label("Salvager", ui.skin())).left().padRight(ui.dp(8f));
         panel.add(health).width(ui.dp(160f)).height(ui.dp(12f)).row();
-        panel.add(area).colspan(2).left().padTop(ui.dp(4f));
+        panel.add(area).colspan(2).left().padTop(ui.dp(4f)).row();
+        kit = new Label("", ui.skin());
+        panel.add(kit).colspan(2).left().padTop(ui.dp(2f));
         panel.pad(ui.dp(6f), ui.dp(10f), ui.dp(6f), ui.dp(10f));
         panel.setTouchable(Touchable.disabled);
         Table top = new Table();
@@ -161,6 +172,44 @@ public final class ValleyHud {
             shownArea = text;
             area.setText(text);
         }
+    }
+
+    /**
+     * The line of what is carried: the held weapon and its ammo (-1 for none needed), scrap, upgrade chips, gate keys
+     * and whether a shield is on. Every frame; the text changes only with a value.
+     */
+    public void kit(String weapon, int ammo, int scrap, int chips, int keys, boolean shielded) {
+        if (weapon.equals(shownWeapon) && ammo == shownAmmo && scrap == shownScrap && chips == shownChips
+                && keys == shownKeys && shielded == shownShield) {
+            return;
+        }
+        shownWeapon = weapon;
+        shownAmmo = ammo;
+        shownScrap = scrap;
+        shownChips = chips;
+        shownKeys = keys;
+        shownShield = shielded;
+        kitText.setLength(0);
+        kitText.append(weapon);
+        if (ammo >= 0) {
+            kitText.append(' ').append(ammo);
+        }
+        kitText.append("   Scrap ").append(scrap);
+        if (chips > 0) {
+            kitText.append("   Chips ").append(chips);
+        }
+        if (keys > 0) {
+            kitText.append("   Gate key");
+        }
+        if (shielded) {
+            kitText.append("   Shield");
+        }
+        kit.setText(kitText);
+    }
+
+    /** The line of what is carried, as shown (tests). */
+    public CharSequence kitText() {
+        return kit.getText();
     }
 
     /** The Foreman's bar at the top while it is fought; its health as a share, 0 to 1. */

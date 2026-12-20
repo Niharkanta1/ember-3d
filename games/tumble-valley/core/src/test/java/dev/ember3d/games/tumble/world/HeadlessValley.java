@@ -15,6 +15,7 @@ import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.internal.DefaultEventBus;
 import dev.ember3d.games.tumble.TumbleComponents;
+import dev.ember3d.kit.procgen.LootRoller;
 import dev.ember3d.physics.Physics;
 import dev.ember3d.physics.PhysicsSystem;
 import dev.ember3d.save.WorldFlags;
@@ -71,6 +72,12 @@ public final class HeadlessValley implements AutoCloseable {
     public ValleyWorld valley(long seed) {
         return new ValleyWorld(world, events, assets, prefabs, physics, data, new WorldFlags(events), seed,
                 new ValleyWorld.Detail(5, 0.5f, 2));
+    }
+
+    /** As {@link #valley(long)}, with the game's flags (a loaded save) and the items of its detours. */
+    public ValleyWorld valley(long seed, WorldFlags flags, LootRoller loot) {
+        return new ValleyWorld(world, events, assets, prefabs, physics, data, flags, seed,
+                new ValleyWorld.Detail(5, 0.5f, 2), loot);
     }
 
     /** Adds the physics step; call after adding the systems that act before it. */

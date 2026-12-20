@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "components": {
+    "Transform": {
+      "scale": [
+        0.28,
+        0.18,
+        0.28
+      ]
+    },
+    "Model": {
+      "asset": "model.box",
+      "material": "material.item.scrap"
+    },
+    "Pickup": {
+      "item": "scrap",
+      "count": 3
+    }
+  }
+}

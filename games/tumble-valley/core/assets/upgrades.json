@@ -1,0 +1,88 @@
+{
+  "upgrades": [
+    {
+      "id": "plating",
+      "name": "Plating",
+      "text": "+3 health",
+      "limit": 3,
+      "scrap": 12,
+      "chips": 1,
+      "modifiers": [
+        {
+          "stat": "health.max",
+          "add": 3
+        }
+      ]
+    },
+    {
+      "id": "boots",
+      "name": "Boots",
+      "text": "Run 10% faster",
+      "limit": 2,
+      "scrap": 12,
+      "chips": 1,
+      "modifiers": [
+        {
+          "stat": "move.speed",
+          "multiply": 0.1
+        }
+      ]
+    },
+    {
+      "id": "rifling",
+      "name": "Rifling",
+      "text": "Shots hurt 1 more",
+      "limit": 2,
+      "scrap": 12,
+      "chips": 1,
+      "modifiers": [
+        {
+          "stat": "weapon.damage",
+          "add": 1
+        }
+      ]
+    },
+    {
+      "id": "trigger",
+      "name": "Trigger",
+      "text": "Fire 20% faster",
+      "limit": 2,
+      "scrap": 12,
+      "chips": 1,
+      "modifiers": [
+        {
+          "stat": "weapon.rate",
+          "multiply": 0.2
+        }
+      ]
+    },
+    {
+      "id": "recoil",
+      "name": "Kick",
+      "text": "Shots push 30% harder",
+      "limit": 2,
+      "scrap": 12,
+      "chips": 1,
+      "modifiers": [
+        {
+          "stat": "weapon.push",
+          "multiply": 0.3
+        }
+      ]
+    },
+    {
+      "id": "bandolier",
+      "name": "Bandolier",
+      "text": "Carry 50% more ammo",
+      "limit": 2,
+      "scrap": 12,
+      "chips": 1,
+      "modifiers": [
+        {
+          "stat": "ammo.capacity",
+          "multiply": 0.5
+        }
+      ]
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.animation.AnimationStatesSystem;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
@@ -12,13 +13,26 @@ import dev.ember3d.camera.TopDownCameraSystem;
 import dev.ember3d.core.Log;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.event.Subscription;
+import dev.ember3d.games.tumble.boss.ArenaGate;
+import dev.ember3d.games.tumble.boss.ForemanDefeated;
 import dev.ember3d.games.tumble.camera.GroundFollowCamera;
 import dev.ember3d.games.tumble.camera.ValleyCamera;
+import dev.ember3d.games.tumble.item.TumbleItems;
 import dev.ember3d.games.tumble.player.LandingMarkerSystem;
 import dev.ember3d.games.tumble.player.PlayerAim;
 import dev.ember3d.games.tumble.player.PlayerAimSystem;
+import dev.ember3d.games.tumble.player.PlayerStats;
+import dev.ember3d.games.tumble.player.Upgrades;
 import dev.ember3d.games.tumble.player.ValleyPlayer;
+import dev.ember3d.games.tumble.save.ValleySave;
+import dev.ember3d.games.tumble.save.ValleyState;
+import dev.ember3d.games.tumble.ui.MenuPanel;
+import dev.ember3d.games.tumble.ui.SettingsMenu;
+import dev.ember3d.games.tumble.ui.TumbleSettings;
+import dev.ember3d.games.tumble.ui.UpgradeStation;
 import dev.ember3d.games.tumble.ui.ValleyHud;
+import dev.ember3d.games.tumble.weapon.TumbleWeapons;
 import dev.ember3d.games.tumble.weapon.ValleyCombat;
 import dev.ember3d.games.tumble.world.ValleyData;
 import dev.ember3d.games.tumble.world.ValleyWorld;
@@ -28,43 +42,57 @@ import dev.ember3d.kit.character.CharacterControllerSystem;
 import dev.ember3d.kit.character.CharacterControlsSystem;
 import dev.ember3d.kit.character.FallOutSystem;
 import dev.ember3d.kit.character.GroundShadowSystem;
+import dev.ember3d.kit.combat.ProjectileImpact;
 import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.physics.HeightAim;
 import dev.ember3d.kit.physics.PhysicsCharacters;
 import dev.ember3d.kit.physics.PieceSettings;
 import dev.ember3d.kit.procgen.AreaPlan;
-import dev.ember3d.kit.procgen.LootRoller;
+import dev.ember3d.kit.procgen.GroundRule;
 import dev.ember3d.kit.procgen.ProcgenException;
+import dev.ember3d.kit.procgen.RoomCleared;
+import dev.ember3d.kit.procgen.RoomEntered;
+import dev.ember3d.kit.procgen.SectorGenerator;
 import dev.ember3d.kit.procgen.WorldMap;
 import dev.ember3d.physics.Physics;
+import dev.ember3d.physics.PhysicsConfig;
 import dev.ember3d.physics.PhysicsSystem;
 import dev.ember3d.physics.WaterSurfaces;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.GraphicsSettings;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.SeeThroughWindow;
+import dev.ember3d.save.SaveData;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /**
- * Playing the valley (F3-091): a loading screen while the areas near the start are made, then the salvager in the
- * safe place, walking and jumping through generated areas of three themes and the hand-made places to the boss's
- * arena (empty until F3-092), with the minimap. Pause (Esc, Back, the II button) opens the pause menu, Map (M, Tab)
- * the full map; both stop the game's time. A valley that cannot be made goes back to the title with the reason in a
- * release build and throws in a dev run. A fall costs health (F3-084); at no health the player starts again at the
- * safe place until F3-093 brings the end of a game. With {@code walk} (the dev launcher's {@code --walk}) the player is
- * walked to the arena and the frames are logged.
+ * Playing the valley (F3-091, F3-093): a loading screen while the areas near the start are made, then the salvager in
+ * the safe place, walking and jumping through generated areas of three themes and the hand-made places to the
+ * Foreman's locked arena, with the minimap, four weapons, items, the upgrade station and saving. Pause (Esc, Back, the
+ * II button) opens the pause menu with the settings, Map (M, Tab) the full map; both stop the game's time. A new game
+ * or a continued one starts at the safe place; the game is saved there, on clearing an area, on quitting and when the
+ * app is suspended. At no health the game-over panel takes the salvager back to the safe place; beating the Foreman
+ * shows the victory. A valley that cannot be made goes back to the title with the reason in a release build and throws
+ * in a dev run. With {@code walk} (the dev launcher's {@code --walk}) the player is walked to the arena, its gate
+ * opened, and the frames are logged.
  */
 public final class ValleyScene extends Scene {
 
     private static final Log LOG = Log.get("valley");
-    /** Until F3-093's items: every loot table gives a supply box. */
-    private static final LootRoller LOOT = (table, seed) -> "prefab.supply";
+    /** Seconds from the Foreman's fall to the victory panel. */
+    private static final float VICTORY_SECONDS = 2.5f;
     /** Where grass starts to shrink into the ground, as a share of where it is gone (F3-080). */
     private static final float GRASS_FADE_START = 0.7f;
     /** Seconds between updates of the dev line. */
     private static final float DEBUG_EVERY = 0.5f;
+    /** The actions that take a weapon by its number, in {@link TumbleWeapons#ORDER}. */
+    private static final String[] WEAPON_KEYS = {"weapon1", "weapon2", "weapon3", "weapon4"};
 
     private final long seed;
+    /** The continued game, or null for a new one. */
+    private final ValleyState saved;
     private final boolean walk;
     private final boolean exitAfterWalk;
     private WalkPilot pilot;
@@ -81,6 +109,22 @@ public final class ValleyScene extends Scene {
     private WorldMap map;
     private ValleyHud hud;
     private PauseOverlay pause;
+    private TumbleSettings settings;
+    private ValleySave saves;
+    private SalvagerKit kit;
+    private ArenaGate gate;
+    private ArenaGate.State gateSeen = ArenaGate.State.LOCKED;
+    private LandingMarkerSystem marker;
+    private UpgradeStation station;
+    private MenuPanel endPanel;
+    private final List<Subscription> subscriptions = new ArrayList<>();
+    private float playSeconds;
+    private boolean victory;
+    private float victoryIn = -1f;
+    private int lastArea = -1;
+    private boolean saveSoon;
+    /** Health to give back once the saved upgrades are applied, or 0. */
+    private int restoreHealth;
     private Label loading;
     /** Frames until the valley is made: one to draw the loading screen first. */
     private int loadIn = 1;
@@ -97,8 +141,17 @@ public final class ValleyScene extends Scene {
      */
     public ValleyScene(long seed, boolean walk, boolean exitAfterWalk) {
         this.seed = seed;
+        this.saved = null;
         this.walk = walk;
         this.exitAfterWalk = exitAfterWalk;
+    }
+
+    /** Continues a saved game at the safe place. */
+    public ValleyScene(ValleyState saved) {
+        this.seed = saved.seed();
+        this.saved = saved;
+        this.walk = false;
+        this.exitAfterWalk = false;
     }
 
     @Override
@@ -113,15 +166,26 @@ public final class ValleyScene extends Scene {
     /** Made behind the loading screen: the systems, the valley around the start and the player. */
     private void load() {
         EngineContext context = context();
+        boolean phone = Gdx.app.getType() == Application.ApplicationType.Android;
+        settings = TumbleSettings.read(context.saves().settings(), context.renderer().graphicsLevel(), phone);
+        settings.apply(context.renderer());   // before the valley, whose detail follows the level
+        saves = new ValleySave(context.saves(), SectorGenerator.VERSION, GroundRule.VERSION);
+        if (saved != null) {
+            context.flags().load(saved.flags());
+        } else {
+            context.flags().clear();
+        }
+        TumbleItems items = TumbleItems.read(context.assets());
         physics = new Physics(world(), context.assets(), context.events());
         PhysicsCharacters characters = new PhysicsCharacters(physics);
         camera = new ValleyCamera(world(), Gdx.app.getType() == Application.ApplicationType.Android);
         groundCamera = new GroundFollowCamera(world(), camera.rig(), context.time());
         combat = new ValleyCombat(world(), context.events(), context.time(), context.assets(), context.prefabs(),
-                physics, context.particles(), context.audio(), LOOT);
+                physics, context.particles(), context.audio(), items.roller());
         aiming = new PlayerAimSystem(world(), context.input(), new HeightAim(world(), physics), combat.weapons(),
                 aim);
         aiming.viewYaw = camera.rig().yaw;
+        aiming.mode = settings.aim;
         world().addSystem(aiming);
         world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
         GraphicsSettings graphics = context.renderer().graphics();
@@ -129,8 +193,21 @@ public final class ValleyScene extends Scene {
                 .set("fadeStart", graphics.grassFadeEnd * GRASS_FADE_START)
                 .set("fadeEnd", graphics.grassFadeEnd);
         valley = new ValleyWorld(world(), context.events(), context.assets(), context.prefabs(), physics,
-                ValleyData.read(context.assets()), context.flags(), seed, ValleyWorld.Detail.of(graphics));
+                ValleyData.read(context.assets()), context.flags(), seed, ValleyWorld.Detail.of(graphics),
+                items.roller());
+        if (saved == null) {
+            valley.state().begin(seed);
+        } else if (saved.attempt() != valley.layout().attempt()) {
+            throw new ProcgenException("This save's valley comes out differently in this version of the game",
+                    List.of("its sector was made at attempt " + saved.attempt() + ", now at "
+                            + valley.layout().attempt()));
+        }
         foes = new ValleyFoes(context, world(), physics, combat, valley);   // its brains steer in this step
+        kit = new SalvagerKit(world(), context.events(), context.input(), context.prefabs(), items,
+                TumbleWeapons.read(context.assets()), Upgrades.parse(context.assets().get("world.upgrades",
+                        JsonValue.class), "world.upgrades"), combat, valley, context.flags(),
+                -new PhysicsConfig().gravity.y, seed, this::say);
+        aiming.setTrigger(kit.arsenal()::fire);
         world().addSystem(new CharacterControllerSystem(world(), context.events(), characters));
         world().addSystem(new GroundShadowSystem(world(), characters));
         world().addSystem(new PhysicsSystem(world(), physics));
@@ -139,8 +216,10 @@ public final class ValleyScene extends Scene {
         world().addSystem(new AnimationStatesSystem(world(), context.assets(), context.events()));
         world().addSystem(new FallOutSystem(world(), combat.health(), characters, null));
         world().addSystem(new WaterSurfaces(world(), context.assets(), "material.water"));
-        world().addSystem(new LandingMarkerSystem(world(), physics, marker("model.landing-ring"),
-                PieceSettings.withoutDebris(~0)));
+        marker = new LandingMarkerSystem(world(), physics, marker("model.landing-ring"),
+                PieceSettings.withoutDebris(~0));
+        marker.enabled = settings.landingMarker;
+        world().addSystem(marker);
         cross = marker("model.aim-cross");
         world().addSystem(groundCamera);
         world().addSystem(new TopDownCameraSystem(world(), context.renderer().camera(), context.time()));
@@ -154,14 +233,29 @@ public final class ValleyScene extends Scene {
         player = ValleyPlayer.spawn(world(), context.prefabs(), at.x, at.y, at.z);
         camera.follow(world(), player);
         foes.setPlayer(player, at.x, at.z);
+        kit.setPlayer(player);
+        if (saved != null) {
+            kit.load(saved.arsenal(), saved.inventory(), saved.stats());
+            restoreHealth = saved.health();
+            playSeconds = saved.playSeconds();
+            victory = saved.victory();
+            lastArea = saved.lastArea();
+        }
+        gate = new ArenaGate(world(), valley, context.flags(), TumbleItems.GATE_KEY,
+                foes.enemies().data().barrierHeight);
         if (walk) {
             pilot = new WalkPilot(world(), valley, player);   // after the controls, so its move is used
             world().addSystem(pilot);
             foes.enemies().fights().setEnabled(false);   // its route's gates stay open; the boss still fights
+            gate.unlock();
         }
+        listen(context);
         map = new WorldMap(context.events(), valley.streamer(), valley.state(), context.flags());
         hud = new ValleyHud(ui(), map, context.config().devMode, () -> context.time().setPaused(false));
-        pause = new PauseOverlay(context, ui(), () -> context.scenes().replace(new TitleScene()));
+        pause = new PauseOverlay(context, ui(), this::quitToTitle, this::openSettings);
+        station = new UpgradeStation(ui(), context.time(), context.input(), kit.shop(), () -> saveSoon = true);
+        kit.setStation(station);
+        context.saves().setSuspendSave(this::save);
         context.renderer().materials().warmUp(world());
         // compared between desktop and the phone (F3-091 criterion 2)
         LOG.info("Valley of seed " + seed + ": " + valley.layout().roomCount() + " areas, hash "
@@ -197,7 +291,10 @@ public final class ValleyScene extends Scene {
             }
             loading.getParent().remove();
         }
-        if (context().input().justPressed("pause") && !hud.mapOpen()) {
+        if (!context().time().paused()) {
+            playSeconds += delta;
+        }
+        if (context().input().justPressed("pause") && !hud.mapOpen() && !menuOpen()) {
             if (pause.isOpen()) {
                 pause.close();
             } else {
@@ -207,6 +304,7 @@ public final class ValleyScene extends Scene {
         if (context().input().justPressed("map") && !pause.isOpen()) {
             context().time().setPaused(hud.toggleMap());
         }
+        playerInput();
         Transform t = world().get(player, Transform.class);
         valley.update(t.position.x, t.position.z);
         foes.update(t.position.x, t.position.z, delta, hud);
@@ -215,10 +313,23 @@ public final class ValleyScene extends Scene {
         showCross();
         hud.player(t.position.x, t.position.z, t.rotation.getYaw());
         Health h = world().get(player, Health.class);
-        if (h.dead) {
-            again(h);
+        restoreHealth(h);
+        if (h.dead && endPanel == null) {
+            showDown(h);
         }
         hud.health(h.current / (float) h.max);
+        hud.kit(kit.arsenal().held().name(), kit.arsenal().ammo(), kit.count(TumbleItems.SCRAP),
+                kit.count(TumbleItems.CHIP), kit.count(TumbleItems.GATE_KEY), kit.shielded());
+        lookAtGate(t);
+        if (victoryIn > 0f && !context().time().paused()) {
+            victoryIn -= delta;
+            if (victoryIn <= 0f) {
+                showVictory();
+            }
+        }
+        if (saveSoon && !h.dead) {
+            save();
+        }
         if (valley.currentArea() != shownArea && valley.currentArea() != null) {
             shownArea = valley.currentArea();
             hud.area(shownArea.theme().id().substring(0, 1).toUpperCase(Locale.ROOT)
@@ -247,12 +358,170 @@ public final class ValleyScene extends Scene {
 
     /** At no health the player starts again at the safe place, with full health; a fight under way is given up. */
     private void again(Health h) {
+        closeEndPanel();
         foes.playerDied();
         valley.start(at);
         world().get(player, Transform.class).teleport(at.x, at.y + 0.05f, at.z);
         h.current = h.max;
         h.dead = false;
         groundCamera.restart();
+        saveSoon = true;
+    }
+
+    // ---- F3-093: weapons, the gate, panels and saving ----
+
+    private void listen(EngineContext context) {
+        subscriptions.add(context.events().on(RoomEntered.class, e -> {
+            if (valley.isHome(e.layout())) {
+                lastArea = e.room();
+                if (e.room() == e.layout().safeRoom()) {
+                    saveSoon = true;
+                }
+            }
+        }));
+        subscriptions.add(context.events().on(RoomCleared.class, e -> saveSoon = true));
+        subscriptions.add(context.events().on(ProjectileImpact.class, e -> {
+            if (kit.arsenal().held().knocksOver()) {
+                foes.enemies().knockOver(e.target());
+            }
+        }));
+        subscriptions.add(context.events().on(ForemanDefeated.class, e -> {
+            victory = true;
+            victoryIn = VICTORY_SECONDS;
+            saveSoon = true;
+        }));
+    }
+
+    /** Switching weapons: the next one, or by number. */
+    private void playerInput() {
+        if (menuOpen()) {
+            return;
+        }
+        if (context().input().justPressed("switch")) {
+            kit.arsenal().next();
+        }
+        for (int i = 0; i < TumbleWeapons.ORDER.size(); i++) {
+            if (context().input().justPressed(WEAPON_KEYS[i])) {
+                kit.arsenal().equip(TumbleWeapons.ORDER.get(i));
+            }
+        }
+    }
+
+    /** The arena's gate: tells once when it needs the key, and when the key opens it. */
+    private void lookAtGate(Transform t) {
+        ArenaGate.State state = gate.update(t.position.x, t.position.z, kit.inventory());
+        if (state != gateSeen) {
+            if (state == ArenaGate.State.NEEDS_KEY) {
+                say("The gate is locked: a gate key opens it");
+            } else if (state == ArenaGate.State.OPENED) {
+                say("The gate key opens the Foreman's gate");
+                saveSoon = true;
+            }
+            gateSeen = state;
+        }
+    }
+
+    /** The saved health, once the saved upgrades have set the most health. */
+    private void restoreHealth(Health h) {
+        if (restoreHealth <= 0) {
+            return;
+        }
+        if (!Float.isNaN(kit.stats().value(PlayerStats.HEALTH_MAX))) {
+            h.current = Math.min(restoreHealth, h.max);
+            restoreHealth = 0;
+        }
+    }
+
+    private void say(String text) {
+        if (hud != null) {
+            hud.notice(text);
+        }
+    }
+
+    private boolean menuOpen() {
+        return endPanel != null || station.isOpen() || pause.isOpen();
+    }
+
+    /** The end of a life: back to the safe place, or to the title. */
+    private void showDown(Health h) {
+        endPanel = MenuPanel.open(ui(), context().time(), context().input(), "Down",
+                List.of("Back at the safe place with full health.", "A fight under way is given up."), menu -> {
+                    menu.add("Go on", () -> again(h));
+                    menu.add("Quit to title", () -> {
+                        again(h);
+                        quitToTitle();
+                    });
+                }, null);
+    }
+
+    /** The Foreman is beaten: the game's time and the areas cleared; the game can go on. */
+    private void showVictory() {
+        int minutes = Math.max(1, Math.round(playSeconds / 60f));
+        endPanel = MenuPanel.open(ui(), context().time(), context().input(), "The valley is clear",
+                List.of("The Foreman is down.", String.format(Locale.ROOT, "%d areas cleared in %d min",
+                        kit.rewards().clearedAreas(), minutes)), menu -> {
+                    menu.add("Go on", this::closeEndPanel);
+                    menu.add("Quit to title", this::quitToTitle);
+                }, this::closeEndPanel);
+    }
+
+    private void closeEndPanel() {
+        if (endPanel != null) {
+            endPanel.close();
+            endPanel = null;
+        }
+    }
+
+    /** Saves and goes to the title. */
+    private void quitToTitle() {
+        save();
+        context().scenes().replace(new TitleScene());
+    }
+
+    /** The settings over the pause menu; they apply at once. */
+    private void openSettings(Runnable back) {
+        SettingsMenu.open(new SettingsMenu.Parts(ui(), context().input(), context().audio(),
+                context().saves().settings(), context().renderer().graphicsLevel(),
+                Gdx.app.getType() == Application.ApplicationType.Android,
+                context().config().devMode ? context().debug() : null), this::applySettings, () -> {
+                    context().saveSettings();
+                    back.run();
+                });
+    }
+
+    private void applySettings() {
+        settings = TumbleSettings.read(context().saves().settings(), context().renderer().graphicsLevel(),
+                Gdx.app.getType() == Application.ApplicationType.Android);
+        settings.apply(context().renderer());
+        aiming.mode = settings.aim;
+        marker.enabled = settings.landingMarker;
+    }
+
+    /**
+     * Writes the game: the world's flags with the broken props and taken items of the areas loaded (F3-040), and what
+     * the salvager carries. Returns the size in bytes, or -1. A scripted walk saves nothing, so a dev run leaves the
+     * player's own save as it was.
+     */
+    int save() {
+        saveSoon = false;
+        if (valley == null || player == World.NONE || saves == null || walk) {
+            return -1;
+        }
+        long t0 = System.nanoTime();
+        valley.state().capture();
+        SaveData flags = new SaveData();
+        context().flags().save(flags);
+        SaveData arsenal = new SaveData();
+        SaveData inventory = new SaveData();
+        SaveData stats = new SaveData();
+        kit.save(arsenal, inventory, stats);
+        Health h = world().get(player, Health.class);
+        int bytes = saves.write(new ValleyState(seed, SectorGenerator.VERSION, GroundRule.VERSION,
+                valley.layout().attempt(), flags, h.dead ? 0 : h.current, arsenal, inventory, stats, lastArea,
+                playSeconds, victory));
+        LOG.info(String.format(Locale.ROOT, "Saved the valley: %d bytes in %.2f ms", bytes,
+                (System.nanoTime() - t0) / 1e6f));
+        return bytes;
     }
 
     /** The cross where the pointer aims; sticks show the shot's way by the player's turn. */
@@ -288,6 +557,16 @@ public final class ValleyScene extends Scene {
 
     @Override
     protected void exit() {
+        context().saves().setSuspendSave(null);
+        subscriptions.forEach(Subscription::cancel);
+        subscriptions.clear();
+        closeEndPanel();
+        if (station != null) {
+            station.close();
+        }
+        if (kit != null) {
+            kit.dispose();
+        }
         if (pause != null) {
             pause.close();
         }

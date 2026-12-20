@@ -15,8 +15,10 @@ import dev.ember3d.kit.character.FallOutSystem;
 import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.physics.PhysicsCharacters;
 import dev.ember3d.kit.procgen.AreaPlan;
+import dev.ember3d.kit.procgen.LootRoller;
 import dev.ember3d.physics.RigidBody;
 import dev.ember3d.render.Model;
+import dev.ember3d.save.WorldFlags;
 
 /**
  * A valley with the game's fighting systems, in the playing scene's order, and the player at the safe place, without a
@@ -40,10 +42,19 @@ public final class HeadlessFight implements AutoCloseable {
     private final Vector3 aim = new Vector3();
 
     public HeadlessFight(long seed) throws Exception {
-        h = new HeadlessValley();
-        valley = h.valley(seed);
+        this(new HeadlessValley(), seed, null, null);
+    }
+
+    /**
+     * The fight in the valley of {@code seed} with the game's flags (null for new ones) and the items {@code loot}
+     * places on detours and drops from broken props; with no loot, the earlier tests' valley, where every loot table
+     * gives a supply box.
+     */
+    public HeadlessFight(HeadlessValley h, long seed, WorldFlags flags, LootRoller loot) throws Exception {
+        this.h = h;
+        valley = loot == null ? h.valley(seed) : h.valley(seed, flags != null ? flags : new WorldFlags(h.events), loot);
         combat = new ValleyCombat(h.world, h.events, h.time, h.assets, h.prefabs, h.physics, null, null,
-                (table, s) -> "prefab.supply");
+                loot != null ? loot : (table, s) -> "prefab.supply");
         int[] who = {World.NONE};
         enemies = new ValleyEnemies(h.world, h.events, h.physics, h.prefabs, EnemyData.read(h.assets), valley,
                 combat.health(), (x, y, z) -> who[0] != World.NONE

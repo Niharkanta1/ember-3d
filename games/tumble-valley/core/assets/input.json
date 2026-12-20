@@ -6,7 +6,13 @@
         "fire": ["MOUSE_LEFT", "PAD_R2"],
         "jump": ["SPACE", "PAD_A"],
         "pause": ["ESCAPE", "BACK", "P", "PAD_START"],
-        "map": ["M", "TAB", "PAD_BACK"]
+        "map": ["M", "TAB", "PAD_BACK"],
+        "interact": ["E", "PAD_X"],
+        "switch": ["Q", "MOUSE_RIGHT", "PAD_Y"],
+        "weapon1": ["1"],
+        "weapon2": ["2"],
+        "weapon3": ["3"],
+        "weapon4": ["4"]
       },
       "axes": {
         "move": { "left": ["A", "PAD_LSTICK_LEFT"], "right": ["D", "PAD_LSTICK_RIGHT"],
@@ -29,6 +35,8 @@
     "joystick": { "axis": "move", "mode": "floating" },
     "aimStick": { "axis": "aim", "radius": 60, "deadZone": 0.2, "fire": "fire", "fireAt": 0.5 },
     "buttons": [ { "action": "jump", "label": "Jump", "x": 72, "y": 210, "radius": 40 },
+                 { "action": "switch", "label": "Gun", "x": 150, "y": 150, "radius": 32 },
+                 { "action": "interact", "label": "Use", "x": 150, "y": 250, "radius": 32 },
                  { "action": "map", "label": "Map", "x": 40, "y": -96, "radius": 24 },
                  { "action": "pause", "label": "II", "x": 40, "y": -40, "radius": 24 } ]
   }

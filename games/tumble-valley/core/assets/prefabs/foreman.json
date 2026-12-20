@@ -43,6 +43,7 @@
       "invulnerableSeconds": 0,
       "destroyOnDeath": false
     },
+    "LootDrop": { "table": "loot.foreman", "scatter": 2.0 },
     "HitFlash": {
       "color": "#ff4030ff"
     },

@@ -1,0 +1,62 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    1.1,
+    1.1,
+    1.1
+   ]
+  },
+  "Model": {
+   "asset": "model.box"
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "shape": "BOX",
+   "halfExtents": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "mass": 120
+  },
+  "Health": {
+   "max": 6,
+   "invulnerableSeconds": 0
+  },
+  "Hurtbox": {},
+  "Breakable": {
+   "pieces": [
+    "prefab.plank",
+    "prefab.plank",
+    "prefab.plank",
+    "prefab.plank",
+    "prefab.plank",
+    "prefab.chip"
+   ],
+   "pieceOffsets": [
+    0,
+    0.4,
+    0.3,
+    0,
+    -0.1,
+    -0.3,
+    0.3,
+    0.1,
+    0,
+    -0.3,
+    0.2,
+    0,
+    0,
+    0.3,
+    0,
+    0.2,
+    0,
+    0.2
+   ],
+   "breakEffect": "ember.dust",
+   "drops": "loot.big-crate"
+  }
+ }
+}

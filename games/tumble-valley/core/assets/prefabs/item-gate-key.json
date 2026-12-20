@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "components": {
+    "Transform": {
+      "scale": [
+        0.2,
+        0.45,
+        0.08
+      ]
+    },
+    "Model": {
+      "asset": "model.box",
+      "material": "material.item.gate-key"
+    },
+    "Pickup": {
+      "item": "gate-key",
+      "count": 1
+    }
+  }
+}

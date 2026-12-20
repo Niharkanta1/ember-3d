@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "components": {
+    "Transform": {
+      "scale": [
+        0.1,
+        0.1,
+        0.25
+      ]
+    },
+    "Model": {
+      "asset": "model.box"
+    }
+  }
+}

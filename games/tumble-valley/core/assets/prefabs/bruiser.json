@@ -58,6 +58,7 @@
    "invulnerableSeconds": 0,
    "destroyOnDeath": false
   },
+  "LootDrop": { "table": "loot.bruiser", "scatter": 1.0 },
   "HitFlash": {
    "color": "#ff4030ff"
   },

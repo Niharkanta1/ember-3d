@@ -1,0 +1,42 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    0.35,
+    0.35,
+    0.35
+   ]
+  },
+  "Model": {
+   "asset": "model.barrel",
+   "material": "material.item.grenade-pack"
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "shape": "SPHERE",
+   "radius": 0.5,
+   "offset": [
+    0,
+    0.5,
+    0
+   ],
+   "mass": 2,
+   "bounce": 0.3,
+   "angularDamping": 3,
+   "fast": true,
+   "friction": 0.9
+  },
+  "Health": {
+   "max": 1,
+   "invulnerableSeconds": 0
+  },
+  "Explosive": {
+   "explosion": "explosion.grenade",
+   "fuse": 0.02
+  },
+  "Grenade": {
+   "fuse": 2.5
+  }
+ }
+}

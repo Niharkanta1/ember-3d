@@ -11,6 +11,6 @@
     { "name": "crate-1", "prefab": "prefab.crate", "position": [10, 0, 22] },
     { "name": "crate-2", "prefab": "prefab.crate", "position": [11.2, 0, 22.4] },
     { "name": "crate-3", "prefab": "prefab.crate", "position": [22, 0, 10] },
-    { "name": "supply", "prefab": "prefab.supply", "position": [21, 0, 22] }
+    { "name": "station", "prefab": "prefab.station", "position": [21, 0, 22] }
   ]
 }

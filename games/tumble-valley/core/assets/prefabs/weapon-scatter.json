@@ -1,0 +1,20 @@
+{
+  "version": 1,
+  "components": {
+    "Transform": {
+      "scale": [
+        0.25,
+        0.25,
+        0.8
+      ]
+    },
+    "Model": {
+      "asset": "model.box",
+      "material": "material.item.weapon"
+    },
+    "Pickup": {
+      "item": "weapon.scatter",
+      "magnetRadius": 1.5
+    }
+  }
+}

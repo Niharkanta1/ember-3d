@@ -4,6 +4,7 @@ import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.EventBus;
 import dev.ember3d.games.tumble.world.ValleyWorld;
+import dev.ember3d.kit.ai.Brain;
 import dev.ember3d.kit.ai.BrainSystem;
 import dev.ember3d.kit.ai.PerceptionSystem;
 import dev.ember3d.kit.ai.SenseQueries;
@@ -29,6 +30,7 @@ public final class ValleyEnemies {
     /** The highest edge the enemies that jump get up, metres (the Lobber's {@code Jump} reaches a little higher). */
     private static final float JUMP_HEIGHT = 1.05f;
 
+    private final World world;
     private final GroundNav nav;
     private final NavAgent agent;
     private final EnemyData data;
@@ -38,6 +40,7 @@ public final class ValleyEnemies {
 
     public ValleyEnemies(World world, EventBus events, Physics physics, PrefabLibrary prefabs, EnemyData data,
             ValleyWorld valley, HealthSystem health, AreaFights.Sight sight) {
+        this.world = world;
         this.data = data;
         agent = new NavAgent();
         agent.jumpHeight = JUMP_HEIGHT;
@@ -98,5 +101,22 @@ public final class ValleyEnemies {
 
     public EnemyRagdolls ragdolls() {
         return ragdolls;
+    }
+
+    /**
+     * A heavy blow knocks the enemy over (F3-093's rail): a kind that can be stunned is, for its stun's seconds, from
+     * any side. Returns whether it was.
+     */
+    public boolean knockOver(int enemy) {
+        if (!world.isAlive(enemy) || !world.has(enemy, Enemy.class)) {
+            return false;
+        }
+        EnemyKind kind = data.kind(world.get(enemy, Enemy.class).kind);
+        Brain brain = world.get(enemy, Brain.class);
+        if (kind == null || kind.stun() == null || brain == null) {
+            return false;
+        }
+        EnemyBrains.stun(world, enemy, kind.stun().seconds(), brain);
+        return true;
     }
 }

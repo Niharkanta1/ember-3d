@@ -57,6 +57,7 @@
    "invulnerableSeconds": 0,
    "destroyOnDeath": false
   },
+  "LootDrop": { "table": "loot.scuttler", "scatter": 0.6 },
   "HitFlash": {
    "color": "#ff4030ff"
   },

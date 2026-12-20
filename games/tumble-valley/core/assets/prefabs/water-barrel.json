@@ -1,0 +1,52 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  "Model": {
+   "asset": "model.barrel",
+   "material": "material.water-barrel"
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "shape": "CYLINDER",
+   "radius": 0.37,
+   "height": 1.0,
+   "offset": [
+    0,
+    0.5,
+    0
+   ],
+   "density": 300
+  },
+  "Health": {
+   "max": 3,
+   "invulnerableSeconds": 0
+  },
+  "Hurtbox": {},
+  "Breakable": {
+   "pieces": [
+    "prefab.stave",
+    "prefab.stave",
+    "prefab.stave"
+   ],
+   "pieceOffsets": [
+    0.2,
+    0.3,
+    0,
+    -0.1,
+    0.3,
+    0.2,
+    -0.1,
+    0.3,
+    -0.2
+   ],
+   "breakEffect": "ember.dust"
+  }
+ }
+}

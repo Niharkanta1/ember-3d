@@ -414,7 +414,7 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | I3-940 Hand-made places on generated ground | F3-090 | Implemented 2026-12-20; the phone's hash and the pictures are still to be made | I3-850 |
 | I3-950 The physics shooter: game module and first areas | F3-091 | Implemented 2026-12-20 as Tumble Valley; the phone run is still to be made | I3-850 to I3-940 |
 | I3-960 The physics shooter: enemies and the boss | F3-092 | Implemented 2026-12-20 (Scuttler, Lobber, Bruiser, the Foreman); the phone run is still to be made | I3-950 |
-| I3-970 The physics shooter: weapons, items, menus and saving | F3-093 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-950 |
+| I3-970 The physics shooter: weapons, items, menus and saving | F3-093 | Implemented 2026-12-20 (4 weapons, 15 props, 8 items, upgrades, menus, saving); the phone run is still to be made | I3-950 |
 | I3-980 Phone budgets | F3-094 | Spec approved 2026-12-18 (all Phase 5b specs, every proposal as written) | I3-960, I3-970 |
 | G3-5b Guide chapter 05b | — | Approved 2026-12-18; the phase gate | I3-980 |
 

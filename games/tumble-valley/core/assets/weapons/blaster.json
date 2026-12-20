@@ -1,0 +1,12 @@
+{
+  "name": "Blaster",
+  "every": 0.16,
+  "damage": 1,
+  "speed": 40,
+  "range": 30,
+  "push": 60,
+  "knockback": 0.3,
+  "ammo": 0,
+  "projectile": "prefab.shot",
+  "sound": "sfx.shot"
+}

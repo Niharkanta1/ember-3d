@@ -1,0 +1,61 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    1.4,
+    0.45,
+    0.9
+   ]
+  },
+  "Model": {
+   "asset": "model.box"
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "shape": "BOX",
+   "halfExtents": [
+    0.5,
+    0.5,
+    0.5
+   ],
+   "density": 500
+  },
+  "Health": {
+   "max": 2,
+   "invulnerableSeconds": 0
+  },
+  "Hurtbox": {},
+  "Breakable": {
+   "pieces": [
+    "prefab.plank",
+    "prefab.plank",
+    "prefab.plank",
+    "prefab.plank",
+    "prefab.plank",
+    "prefab.plank"
+   ],
+   "pieceOffsets": [
+    0.4,
+    0.1,
+    0.2,
+    -0.4,
+    0.1,
+    -0.2,
+    0.2,
+    0.2,
+    -0.2,
+    -0.2,
+    0.2,
+    0.2,
+    0,
+    0.3,
+    0,
+    0,
+    0.1,
+    0
+   ],
+   "breakEffect": "ember.dust"
+  }
+ }
+}

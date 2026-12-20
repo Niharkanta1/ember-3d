@@ -35,7 +35,12 @@
   the reason in the report.
 
 ## Current state (2026-12-20)
-- 2110 JVM tests, 2105 passed and 5 skipped (`gradlew -q build`, 2026-12-20 after I3-960): `games/tumble-valley`
+- 2137 JVM tests, 2132 passed and 5 skipped (`gradlew -q build`, 2026-12-20 after I3-970): `games/tumble-valley`
+  gains `ItemDataTest` (the four weapons, the items, every loot table named by prefabs and scatter files, upgrades),
+  `ValleySaveTest` (round trip, another generator, a damaged file), `TumbleSettingsTest` and `SalvagerKitTest` (the
+  Blaster, a found Scatter's ammo, the Lobber's grenade within 1.5 m of its point, each weapon's push on a crate,
+  items, a cleared area's rewards, detour items, depth 3 in seeds 1 to 12, a broken prop kept by a save, a save in
+  0.10 ms); `TumbleArchitectureTest` with `item` and `save`. Before I3-970: 2110 JVM tests after I3-960, `games/tumble-valley`
   (`EnemyKillsTest`: each enemy by the gun and by an exploding barrel, the light ones knocked off a ledge, the
   Bruiser's armour; `EnemyBehaviourTest`: a Lobber climbs and throws from the height, a Bruiser charges and shoves a
   crate and is stunned by a heavy one, Scuttlers step down a ledge and stop at a cliff, ragdolls pushed by the killing

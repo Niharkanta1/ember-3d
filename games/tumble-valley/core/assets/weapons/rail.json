@@ -1,0 +1,15 @@
+{
+  "name": "Rail",
+  "every": 1.2,
+  "damage": 6,
+  "pierce": 4,
+  "speed": 120,
+  "range": 40,
+  "push": 450,
+  "knockback": 3.5,
+  "ammo": 10,
+  "projectile": "prefab.rail-shot",
+  "sound": "sfx.shot",
+  "foundAtDepth": 3,
+  "knocksOver": true
+}

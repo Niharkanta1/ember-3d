@@ -1,0 +1,63 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    0.7,
+    2.4,
+    0.7
+   ],
+   "rotation": [
+    0,
+    0,
+    90
+   ]
+  },
+  "Model": {
+   "asset": "model.barrel",
+   "material": "material.bark"
+  },
+  "RigidBody": {
+   "type": "DYNAMIC",
+   "shape": "CYLINDER",
+   "radius": 0.37,
+   "height": 1.0,
+   "offset": [
+    0,
+    0.5,
+    0
+   ],
+   "density": 600,
+   "friction": 0.4,
+   "angularDamping": 0.1
+  },
+  "Health": {
+   "max": 4,
+   "invulnerableSeconds": 0
+  },
+  "Hurtbox": {},
+  "Breakable": {
+   "pieces": [
+    "prefab.stave",
+    "prefab.stave",
+    "prefab.stave",
+    "prefab.stave"
+   ],
+   "pieceOffsets": [
+    0,
+    0.2,
+    0,
+    0,
+    0.5,
+    0,
+    0,
+    0.8,
+    0,
+    0.1,
+    0.4,
+    0
+   ],
+   "breakEffect": "ember.dust"
+  }
+ }
+}

@@ -5,6 +5,11 @@
       "spacing": 1.0, "near": { "cliff": 6 }, "tag": "barrels" },
     { "prefab": "prefab.crate", "count": [6, 10], "slope": 20, "spacing": 1.2, "near": { "cliff": 1.5 },
       "turn": "face-cliff" },
+    { "prefab": "prefab.log", "count": [2, 4], "slope": 10, "spacing": 2.0, "near": { "cliff": 5 }, "turn": "none" },
+    { "prefab": "prefab.fence-segment", "count": [1, 3], "slope": 10, "spacing": 2.5, "near": { "path": 3 } },
+    { "prefab": "prefab.cart", "count": [0, 1], "slope": 5, "spacing": 3.0, "near": { "path": 4 } },
+    { "prefab": "prefab.plank-pile", "count": [1, 2], "slope": 10, "spacing": 2.0, "near": { "group:barrels": 4 } },
+    { "prefab": "prefab.water-barrel", "count": [0, 2], "slope": 5, "spacing": 1.5, "near": { "water": 3 } },
     { "loot": "loot.area-common", "count": [1, 2], "near": { "detour": 8 } }
   ]
 }
