@@ -16,6 +16,7 @@
 | D3-011 | A shader and material system for any game shader (shader assets, chunks, materials, frame graph, post effects, effects library) | Accepted (developer, 2026-12-04) | `adr/ADR3-011-SHADER-SYSTEM.md` |
 | D3-012 | Android sound effects and music are driven from one worker thread | Accepted (2026-12-15, session approval) | `adr/ADR3-012-ANDROID-SOUND-THREAD.md` |
 | D3-013 | The map and prefab editor comes before Phase 5, inside the game's dev build; maps are JSON files | Accepted (developer, 2026-12-15) | `adr/ADR3-013-EDITOR-FIRST-PART.md` |
+| D3-014 | The editor stays inside the game's dev build; tiles and terrain are files of their own | Proposed (2026-12-22) | `adr/ADR3-014-EDITOR.md` |
 
 ## Dependency register
 Only these may appear in `gradle/libs.versions.toml`. Anything else needs an ADR and the developer's approval.

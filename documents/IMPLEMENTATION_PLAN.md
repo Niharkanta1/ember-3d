@@ -543,3 +543,34 @@ choices (version, minSdk, worker thread, tile cache or rebuilds) and approved be
 - **I3-1060 `demo-navmesh`** (F3-101): the Tower (baked level), the Crowd, and generated Ground with grid and navmesh
   hunters side by side; scripted budget runs and a phone script; the exit gate's demo.
 - **G3-6 Guide chapter `06-navmeshes.md`**, from the delivered code and demo, reviewed by the developer: the phase gate.
+
+## Phase 7 — The editor (proposed 2026-12-22, waits for the developer's review)
+The in-game editor of Phase 4b grown into a full one, with tile, dungeon and terrain builders. The requirements are in
+`EDITOR_REQUIREMENTS.md` (IDs `ED-` and `EQ-`), the decisions in ADR3-014; both are proposed.
+
+**At a glance:**
+| Task | Spec | Requirements | Status | Needs |
+|---|---|---|---|---|
+| S3-12 The docked workspace | spike | ED-003, EQ-09 | Proposed | — |
+| S3-13 Tiles and terrain on the phone | spike | section 6's phone limits | Proposed | — |
+| I3-1100 Workspace | F3-102 | ED-001 to 008 | Proposed | S3-12 |
+| I3-1110 Undo, saving and recovery | F3-103 | ED-080 to 085 | Proposed | I3-1100 |
+| I3-1120 Hierarchy and groups in maps | F3-104 | ED-040, 041, 047 | Proposed | I3-1110 |
+| I3-1130 Prefabs with children | F3-105 | ED-044 to 046 | Proposed | I3-1120 |
+| I3-1140 Asset browser and import | F3-106 | ED-060 to 063, 066 | Proposed | I3-1100 |
+| I3-1150 Scene view, inspector, materials and environment | F3-107 | ED-020 to 027, 042, 043, 064, 065 | Proposed | I3-1130, I3-1140 |
+| I3-1160 Play mode | F3-108 | ED-100 to 105 | Proposed | I3-1110 |
+| I3-1170 Tile sets and tile maps in games | F3-109 | ED-120, 125, 126 | Proposed | S3-13, I3-1120 |
+| I3-1180 Tile builder | F3-110 | ED-120 to 124, 127, 128 | Proposed | I3-1150, I3-1170 |
+| I3-1190 Dungeon generator | F3-111 | ED-141, 144 to 147 | Proposed | I3-1170 |
+| I3-1200 Dungeon builder | F3-112 | ED-140 to 145 | Proposed | I3-1180, I3-1190 |
+| I3-1210 Terrain in games | F3-113 | ED-160, 169, 171 | Proposed | S3-13, I3-1120 |
+| I3-1220 Sculpting | F3-114 | ED-160 to 163 | Proposed | I3-1150, I3-1210 |
+| I3-1230 Layers, paths and water | F3-115 | ED-164, 168, 170 | Proposed | I3-1220 |
+| I3-1240 Grass, trees and painted prefabs | F3-116 | ED-165 to 167 | Proposed | I3-1230 |
+| I3-1250 `demo-editor`, navmeshes in the editor, budgets | F3-117 | ED-180 to 182, EQ-01 to 08 | Proposed | I3-1200, I3-1240 |
+| G3-7 Guide chapter `07-editor.md` | — | the exit gate | Proposed | I3-1250 |
+
+**In steps:** the core (I3-1100 to I3-1160), tiles (I3-1170, I3-1180), dungeons (I3-1190, I3-1200), terrain (I3-1210 to
+I3-1240), then the demo and the guide. The developer tries each step by hand before the next begins. After approval
+every task gets an Outline spec, reviewed together, as `SPEC_DRIVEN_WORKFLOW.md` says; no download is needed.
