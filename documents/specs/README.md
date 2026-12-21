@@ -100,7 +100,7 @@
 | F3-097 | Crowds on navmeshes (`F3-097-NAVMESH-CROWDS.md`) | 6 | `ember-nav` (`ember.nav`) | Implemented 2026-12-21 (desktop numbers) |
 | F3-098 | Navmesh changes and streaming (`F3-098-NAVMESH-CHANGES-AND-STREAMING.md`) | 6 | `ember-nav` (`ember.nav`) | Implemented 2026-12-21 (desktop numbers) |
 | F3-099 | Navmesh inputs from levels, maps and generated ground (`F3-099-NAVMESH-INPUTS-FROM-LEVELS-AND-GROUND.md`) | 6 | `ember-nav`, `kit-nav`, `tools/asset-tools` | Implemented 2026-12-21 (desktop numbers) |
-| F3-100 | `kit-nav`: the AI kit on navmeshes (`F3-100-KIT-NAV-BRIDGE.md`) | 6 | `kit-gameplay` (`kit.ai`), `kit-nav` | Draft; approved 2026-12-21 |
+| F3-100 | `kit-nav`: the AI kit on navmeshes (`F3-100-KIT-NAV-BRIDGE.md`) | 6 | `kit-gameplay` (`kit.ai`), `kit-nav` | Implemented 2026-12-21 (speed not measured) |
 | F3-101 | `demo-navmesh`: agents and crowds on navmeshes (`F3-101-DEMO-NAVMESH.md`) | 6 | `demos/demo-navmesh` | Draft; approved 2026-12-21 |
 
 ## Game design specs

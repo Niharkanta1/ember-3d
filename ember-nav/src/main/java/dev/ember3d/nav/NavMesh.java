@@ -167,6 +167,11 @@ public final class NavMesh implements Disposable {
         return detour().polygonCount();
     }
 
+    /** Another number whenever something changed: a tile, an area, something switched off or on. */
+    public int version() {
+        return detour().changes();
+    }
+
     /** A copy of the settings it was built with. */
     public NavMeshSettings settings() {
         return settings.copy();

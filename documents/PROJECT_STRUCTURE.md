@@ -25,7 +25,7 @@ ember-3d/
 ├── ember-physics/               # rigid bodies on Jolt (F3-060), queries and events (F3-061), levels (F3-062), joints and movers (F3-063), capsules (F3-064)
 ├── ember-nav/                   # navigation meshes on recast4j: building, tiles, bytes, worker, drawing (F3-095), path queries (F3-096), crowds (F3-097), changes and streaming (F3-098), input from levels (F3-099)
 ├── kits/                        # kit-gameplay (feature packages dev.ember3d.kit.*; kit.common since I3-080),
-│                                #          bridges kit-physics (I3-740) and kit-nav (I3-1040)
+│                                #          bridges kit-physics (I3-740) and kit-nav (I3-1040, I3-1050)
 ├── games/                       # real games, created by `gradlew newGame` (I3-095); each has core/desktop/android; ember-shooter since I3-510
 ├── demos/                       # feature demos per phase (ROADMAP.md); core/desktop/android; demo-empty since I3-090; spike-s3-01 (S3-01); demo-shaders since I3-100; demo-viewer since I3-220; demo-arena since I3-390; demo-physics since I3-700; demo-platformer25d since I3-800 and demo-platformer3d since I3-810, with platformer-common (core only: rules, hero, screens and all assets of both platformer demos); demo-ground since I3-840
 ├── tools/                       # android-api-check, asset-tools (I3-070), new-game (I3-095), dev-scripts (device

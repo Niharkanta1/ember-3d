@@ -36,7 +36,7 @@ flowchart TD
 | `ember-physics` | Optional | No | Rigid bodies, triggers, character and vehicle physics through Jolt (xJolt); no xJolt types in its API; Android minSdk 29, set by the build for every game whose core uses it | rigid bodies in place (I3-700, F3-060), rays, casts, overlaps, zones and hits (I3-710, F3-061), bodies from levels and maps (I3-720, F3-062), joints and movers (I3-730, F3-063), capsules for characters (I3-740, F3-064), water (I3-870, F3-082), ragdolls (I3-930, F3-089); the rest with Phase 5 (ADR3-005) |
 | `ember-nav` | Optional | No | Navigation meshes, path queries and crowds through recast4j; no recast4j types in its API; Android minSdk 24, set by the build for every game whose core uses it | building, tiles, saved bytes, the nav worker and drawing in place (I3-1000, F3-095), path queries (I3-1010, F3-096), crowds (I3-1020, F3-097), changes and streaming (I3-1030, F3-098), input from levels and maps, baked files (I3-1040, F3-099) (ADR3-008) |
 | `kit-physics` | Bridge | No | `kit.character`, `kit.combat`, `kit.common`'s hits and triggers, `kit.ai`'s sight, and `kit.vehicle` on `ember-physics` | characters (I3-740, F3-064), shots, hits and aiming over heights (I3-880, F3-084), enemies' sight (I3-890, F3-085) breakable props (I3-910, F3-087) and explosions (I3-920, F3-088) in place; vehicles planned |
-| `kit-nav` | Bridge | No | `kit.procgen`'s ground and `kit.ai` on `ember-nav` | navmeshes on generated ground (I3-1040, F3-099); `kit.ai` with I3-1050 |
+| `kit-nav` | Bridge | No | `kit.procgen`'s ground and `kit.ai` on `ember-nav` | navmeshes on generated ground (I3-1040, F3-099) and `kit.ai`'s walkers, alone and in crowds (I3-1050, F3-100) in place |
 | `games/<name>` | Game | — | A real game: core, desktop, android (ADR3-009) | planned (the first game, Phase 2) |
 | `demos/<name>` | Demo | — | Small feature demos per phase | `demo-empty` in place (I3-090); the others per phase |
 
@@ -73,7 +73,7 @@ Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-0
 | `kit.common` | Health, damage, triggers, pools, spawners, hit feedback; shared events and small component interfaces | — | 0 (port, I3-080) |
 | `kit.character` | Character movement modes (top-down, later side view, third and first person) and abilities (dodge, later jumps, wall jumps, ledges) | `kit.common` | 2, 5 |
 | `kit.combat` | Weapons, projectiles and fire patterns, hits, damage zones, knockback, recoil | `kit.common` | 2 |
-| `kit.ai` | Perception, state machines and behaviour trees, swarm movement; later cover and squads | `kit.common` | 2, 6 |
+| `kit.ai` | Perception, state machines and behaviour trees, swarm movement, walkers on any `NavBackend` (F3-100); later cover and squads | `kit.common` | 2, 6 |
 | `kit.procgen` | Seeded room-graph generation from room modules, sectors, layout rules (ADR3-006) | `kit.common` | 3 |
 | `kit.stats` | Attributes and modifiers (upgrades, buffs) | `kit.common` | 4 |
 | `kit.inventory` | Items, pickups, loot tables, containers | `kit.common` | 4 |

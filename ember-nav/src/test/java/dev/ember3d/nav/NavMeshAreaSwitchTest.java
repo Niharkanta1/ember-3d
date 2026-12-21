@@ -8,6 +8,8 @@ import com.badlogic.gdx.math.collision.BoundingBox;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Doors and bridges switched without building (F3-098, criterion 2). */
 class NavMeshAreaSwitchTest {
@@ -77,6 +79,23 @@ class NavMeshAreaSwitchTest {
         assertThat(TwoGaps.way(mesh, from, to)).isEqualTo(-1f);
         assertThat(mesh.setEnabled(middle, true)).isOne();
         assertThat(TwoGaps.way(mesh, from, to)).isPositive();
+    }
+
+    /** Detour lost them by rounding, for some heights of the level's lowest ground (found with F3-100). */
+    @ParameterizedTest
+    @ValueSource(floats = {0f, -0.3f, -0.6f, -1f, -2f, -3f})
+    void linksFromTheLowestGroundOfATileAreKept(float low) {
+        for (float climb : new float[] {0.4f, 0.3f}) {
+            NavInput in = new NavInput();
+            TestLevel.floor(in, -8f, 0f, -4f, 0f, 4f);
+            TestLevel.floor(in, 1.2f, 0f, -4f, 8f, 4f);
+            TestLevel.floor(in, 8f, low, -4f, 16f, 4f);
+            in.addLink(new Vector3(-1f, 0f, 0f), new Vector3(2.2f, 0f, 0f), 0.5f, false, NavLinkKind.JUMP, 7);
+            NavMeshSettings settings = NavMeshBuilderTest.settings(32f);   // the link crosses into another tile
+            settings.agentClimb = climb;
+            NavMesh mesh = new NavMeshBuilder(settings).build(in);
+            assertThat(TwoGaps.way(mesh, new Vector3(-5f, 0f, 1f), new Vector3(5f, 0f, 0f))).isPositive();
+        }
     }
 
     @Test

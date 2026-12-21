@@ -35,6 +35,9 @@
   the reason in the report.
 
 ## Current state (2026-12-21)
+- 2351 JVM tests, 2346 passed and 5 skipped (`gradlew -q build`, 2026-12-21 after I3-1050): `kits/kit-nav` 31
+  (`WalkerSystemNavMeshTest`, `CrowdWalkersTest`, `WalkerLinksTest`), `kits/kit-gameplay` 331
+  (`WalkerSystemGridTest`), `ember-nav` 144.
 - 2317 JVM tests, 2312 passed and 5 skipped (`gradlew -q build`, 2026-12-21 after I3-1040): `ember-nav` 137
   (`NavLevelInputTest`), the new `kits/kit-nav` 11 (`GroundNavSourceTest`, `ArchitectureTest`), `tools/asset-tools`
   (`NavBakeTest`), `ember-core` (`ModelAssetsTest`), `games/tumble-valley` (`ValleyNavMeshTest`).

@@ -51,6 +51,9 @@ public final class CrowdAgent {
     /** Keeps apart from the others before they touch. */
     public boolean separate = true;
 
-    /** How it should move now, metres a second; written by the system in both modes. */
+    /**
+     * How it should move now, metres a second; written by the system in both modes. In {@code DESIRED_VELOCITY} mode the
+     * push that parts agents standing in each other is in it, so it may be a little over the top speed.
+     */
     public final Vector3 desiredVelocity = new Vector3();
 }

@@ -56,7 +56,7 @@ class AiKitTest {
         ComponentRegistry registry = new ComponentRegistry();
         CommonKit.register(registry);
         AiKit.register(registry);
-        assertThat(registry.names()).contains("Senses", "Brain", "Swarm", "Intent");
+        assertThat(registry.names()).contains("Senses", "Brain", "Swarm", "Walker", "Intent");
         JsonValue json = new JsonReader().parse("""
                 { "version": 1, "components": {
                     "Transform": {},

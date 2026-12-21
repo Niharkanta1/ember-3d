@@ -193,12 +193,31 @@ public final class TileBuild {
         params.tileZ = tileZ;
         params.buildBvTree = true;
         links(input, params);
+        liftLinks(params);
         MeshData data = NavMeshBuilder.createNavMeshData(params);
         if (data == null) {
             throw new IllegalStateException("The ground has " + mesh.nverts + " corners, too many for one "
                     + (config.useTiles ? "tile: make tileSize smaller" : "solo mesh: set a tileSize"));
         }
         return data;
+    }
+
+    /**
+     * The library drops a link that starts more than a climb under the tile's lowest ground, which it measures up to two
+     * cells above the real one: a link right on the ground was kept or lost by rounding. Such starts are lifted.
+     */
+    private void liftLinks(NavMeshDataCreateParams params) {
+        float lowest = Float.MAX_VALUE;
+        for (int i = 0; i < params.detailVertsCount; i++) {
+            lowest = Math.min(lowest, params.detailVerts[i * 3 + 1]);
+        }
+        float limit = lowest - settings.agentClimb;
+        for (int i = 0; i < params.offMeshConCount; i++) {
+            float y = params.offMeshConVerts[i * 6 + 1];
+            if (y < limit && y >= limit - 2f * settings.cellHeight) {
+                params.offMeshConVerts[i * 6 + 1] = limit + 0.001f;
+            }
+        }
     }
 
     /** All links; the library keeps those that start in the tile. */

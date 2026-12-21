@@ -20,6 +20,8 @@ final class CrowdMember {
     private static final float AT_START = 0.15f;
     /** What is steered by velocity may go this much faster than its link, to catch up. */
     private static final float CATCH_UP = 2f;
+    /** The most that overlapping agents are pushed apart, as a share of their top speed. */
+    private static final float PUSH = 0.3f;
 
     final int entity;
     final CrowdAgent agent;
@@ -103,12 +105,30 @@ final class CrowdMember {
         } else {
             agent.desiredVelocity.set(walker.velocityX, 0f, walker.velocityZ);
             at.set(walker.x, walker.y, walker.z);
+            if (!moves()) {
+                pushApart(delta);
+            }
             put(delta);
             if (crowd.arrive(walker, agent.arrivalDistance) && !walker.noWay && events != null) {
                 events.queue(new CrowdArrived(entity));
             }
         }
         tell(events);
+    }
+
+    /**
+     * The crowd moves agents that overlap apart, beside their velocities; without that push two of them stand in each
+     * other for seconds. Something else moves this one, so the push goes into its wanted velocity (F3-100).
+     */
+    private void pushApart(float delta) {
+        Vector3 v = agent.desiredVelocity;
+        float x = (at.x - left.x) / delta - v.x;
+        float z = (at.z - left.z) / delta - v.z;
+        float push = (float) Math.sqrt(x * x + z * z);
+        float most = PUSH * agent.maxSpeed;
+        float part = push > most ? most / push : 1f;
+        v.x += x * part;
+        v.z += z * part;
     }
 
     /** Not on the mesh: it stands where it is. */

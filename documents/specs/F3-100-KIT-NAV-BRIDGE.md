@@ -1,7 +1,8 @@
 # F3-100 — `kit-nav`: the AI kit on navmeshes
 
-- Status: Draft, approved by the developer 2026-12-21 with the rest of Phase 6's specs (F3-095 to F3-101), every
-  proposal as written (the nav worker thread included)
+- Status: Implemented 2026-12-21 (I3-1050), speed not measured yet; approved by the developer 2026-12-21 with the
+  rest of Phase 6's specs (F3-095 to F3-101), every proposal as written. Where the code differs from the text
+  below, the implementation notes at the end say so
 - Phase: 6
 - Module / package: `kit-gameplay` (`kit.ai`: a navigation interface, ways and walkers, added beside the swarm);
   `kit-nav` (`dev.ember3d.kit.nav`, the bridge)
@@ -160,3 +161,56 @@ suites (4).
    push on agents is limited by the crowd's separation.
 2. Whether a later `Swarm` on navmeshes is wanted (a swarm following a crowd instead of a flow field) is left to Phase
    7b's needs.
+
+## Implementation notes (I3-1050, 2026-12-21)
+- `kit.ai`: `NavBackend`, `GridNavBackend`, `Way`, `WayKind`, `Walker`, `WalkerSystem`, `WalkerAtLink`, `Brains`.
+  `kit-nav`: `NavMeshBackend`, `CrowdWalkerSystem`, `NavKitBridge`. `SwarmSystem` and the grid's code have no change.
+- **A way's kinds:** `kind(i)` says how one gets from the point before to point `i`, on both backends.
+- **States:** `ARRIVED` holds until the target is 0.5 m beyond the arrival distance. A target more than 1.5 m above or
+  below is on another floor and not reached. `NO_WAY` is looked at again when the ground changes, at the latest after
+  two seconds; on a navmesh a walker first goes as near as it can, on a grid it stands.
+- **Links:** a walker goes to a link's start first, for at most a second. A jump is held; one that fell short is over
+  after 3 s and the way is looked for again. At a ladder, a door or a custom link it waits: the game moves it to the
+  other end, or calls `Walker.finishLink()` and it walks straight through.
+- **In a crowd** the `WalkerSystem` leaves the ways to the crowd and only takes walkers over links.
+
+```java
+NavMeshBackend nav = new NavMeshBackend(mesh, 2048, new NavCrowd(mesh));
+brains.state("patrol", Brains.patrol(1f, "hunt", gate, tower)).state("hunt", Brains.hunt("patrol"));
+world.addSystem(brains);
+NavKitBridge.addSystems(world, events, nav);     // walkers, crowd, crowd walkers
+world.addSystem(new CharacterControllerSystem(world, events, characters));
+```
+
+**Two faults in `ember-nav` found and mended**
+- **Links lost by rounding (F3-095).** Detour drops a link that starts more than `agentClimb` under a tile's lowest
+  ground, but measures that up to two cells too high. With the default settings the limit lay exactly on the ground, so
+  a link from a tile's lowest floor was kept or lost by the last digit; with a smaller climb it was always lost. Such
+  starts are now lifted to the limit. **Meshes baked before may miss links and are not noticed as old: bake them again.**
+- **Agents standing in each other (F3-097).** Detour parts overlapping agents by moving them, not by their velocities,
+  so in `DESIRED_VELOCITY` mode that push was lost and two of them stood still for up to 4.4 s. It is now part of
+  `desiredVelocity`, at most 0.3 of the top speed.
+
+**Checked**
+- `WalkerSystemGridTest` and `WalkerSystemNavMeshTest` (criterion 1; alone and in a crowd), `CrowdWalkersTest` (2; eight
+  random starts, the longest stand 0.9 s), `WalkerLinksTest` (3), the existing suites (4), and regression tests for both
+  faults (`NavMeshAreaSwitchTest`, `CrowdVelocityModeTest`).
+- 24 walkers alone on a grid allocate nothing per step. Searches on a navmesh and crowds do (F3-096, F3-097).
+- Not checked: the time a step takes, on desktop or phone (F3-101's), and characters on real physics: the tests move them
+  over heights or by planar collision.
+
+**Deviations**
+- `NavWaysChanged` became `NavBackend.version()`, a number that walkers compare: nobody has to raise an event, and a
+  change nobody told of is not missed. New for it: `NavMesh.version()`.
+- `Walker` is registered by `AiKit` with the package's other components, and `CrowdAgent` by `NavKit`, so
+  `NavKitBridge.register` is left out: it would register them twice.
+- `Walker` has `active`, `goTo`, `follow`, `stop`, `finishLink` and `takeLink`; `Way` has `add` and `setPartial` for
+  backends. `WalkerAtLink` also gives the link's two ends.
+- `Brains.patrol`, `wander` and `hunt` are ready `AiState`s; `goTo` and `follow` are plain calls. There is no behaviour
+  tree in the kit to make nodes for.
+- Constructors take the `World` and the `EventBus`; a `NavMeshBackend` takes the crowd, whose filters it shares.
+- With a crowd, `NavKitBridge` turns `CrowdSystem.handleLinks` off: agents without a `Walker` wait at links for the game.
+
+**Open**
+3. Crowds are not always the same between runs when two neighbours are exactly as far from an agent: Detour keeps
+   neighbours in a hash set. Uneven starting places avoid it.

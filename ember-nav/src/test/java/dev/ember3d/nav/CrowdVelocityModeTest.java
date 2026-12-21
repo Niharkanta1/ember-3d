@@ -48,6 +48,23 @@ class CrowdVelocityModeTest {
         assertThat(w.at(agent).dst(20f, 0f, 12f)).isLessThan(0.6f);
     }
 
+    /** Found with F3-100: both wanted to stand, for seconds. */
+    @Test
+    void agentsThatStandInEachOtherArePushedApart() {
+        CrowdWorld w = world(NavMeshBuilderTest.plane(24f));
+        CrowdAgent second = new CrowdAgent();
+        second.mode = CrowdAgent.Mode.DESIRED_VELOCITY;
+        int a = w.agent(11.8f, 0f, 12f, component);
+        int b = w.agent(12.1f, 0f, 12f, second);
+        for (int i = 0; i < 60; i++) {
+            w.step();
+            w.at(a).mulAdd(component.desiredVelocity, CrowdWorld.STEP);
+            w.at(b).mulAdd(second.desiredVelocity, CrowdWorld.STEP);
+        }
+        assertThat(w.at(a).dst(w.at(b))).isGreaterThan(0.75f);
+        assertThat(w.at(a).dst(11.95f, 0f, 12f)).as("not farther than it must").isLessThan(0.6f);
+    }
+
     @Test
     void anAgentThrownOffItsFloorGoesOnFromBelow() {
         CrowdWorld w = world(TestLevel.build());
