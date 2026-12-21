@@ -109,14 +109,19 @@ public final class NavCrowd implements Disposable {
      * Sends an agent to a point. For a target that moves, call it as often as you like: while it moves a little at a
      * time the way is only drawn out, and no search is started before the last one has ended.
      *
+     * <p>When the mesh changes, agents whose way is broken find another, and those that had none look again. A point
+     * whose tile is not there yet may be a target: the agent goes as near as it can, is {@link CrowdState#NO_WAY}, and
+     * walks on when the tile comes.
+     *
      * @return false, with the agent doing what it did, if the mesh is not within 2 m to the side and 4 m up or down of
-     *     the point, or the crowd is full
+     *     the point and its tile is there or cannot be, or the crowd is full
      * @throws IllegalArgumentException if the entity has no {@link CrowdAgent} or no {@code Transform}; one added while
      *     a system runs has it only after that system
      */
     public boolean setTarget(int entity, Vector3 point) {
         CrowdMember m = member(entity);
-        return m != null && crowd.send(m.walker, point.x, point.y, point.z, m.agent.arrivalDistance);
+        return m != null && crowd.send(m.walker, point.x, point.y, point.z, m.agent.arrivalDistance,
+                mesh.mayGrow(point.x, point.z));
     }
 
     /** Steers an agent by hand, at most at its top speed, until it is told otherwise; only X and Z count. */

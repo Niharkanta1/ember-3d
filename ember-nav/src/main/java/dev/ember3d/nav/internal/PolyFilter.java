@@ -9,7 +9,7 @@ import org.recast4j.detour.QueryHeuristic;
 /** Which polygons and links a search may use and what each costs, as Detour asks for it. */
 public final class PolyFilter implements QueryFilter, QueryHeuristic {
 
-    /** Every polygon at its length. */
+    /** Every polygon that is ground now, at its length. */
     static final PolyFilter ANY = new PolyFilter();
 
     /** Just below the real distance, so that rounding never makes the guess too long (as in Detour). */
@@ -41,10 +41,13 @@ public final class PolyFilter implements QueryFilter, QueryHeuristic {
 
     @Override
     public boolean passFilter(long ref, MeshTile tile, Poly poly) {
+        if ((poly.flags & TileBuild.OFF_FLAG) != 0) {
+            return false;
+        }
         if (poly.getType() == Poly.DT_POLYTYPE_OFFMESH_CONNECTION) {
             return (poly.flags / TileBuild.LINK_FLAG & links) != 0;
         }
-        return (1 << poly.getArea() & areas) != 0;
+        return poly.getArea() != 0 && (1 << poly.getArea() & areas) != 0;   // area 0 is no ground, as a shut door's
     }
 
     @Override

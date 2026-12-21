@@ -84,6 +84,25 @@ public final class InputData {
         grow(c * 3);
     }
 
+    /** Whether a triangle lies wholly outside a rectangle. */
+    public boolean strays(float fromX, float fromZ, float toX, float toZ) {
+        if (minX >= fromX && maxX <= toX && minZ >= fromZ && maxZ <= toZ) {
+            return false;
+        }
+        float[] v = vertices.items;
+        for (int t = 0; t < triangles.size; t += 3) {
+            int a = triangles.items[t] * 3;
+            int b = triangles.items[t + 1] * 3;
+            int c = triangles.items[t + 2] * 3;
+            if (Math.max(v[a], Math.max(v[b], v[c])) < fromX || Math.min(v[a], Math.min(v[b], v[c])) > toX
+                    || Math.max(v[a + 2], Math.max(v[b + 2], v[c + 2])) < fromZ
+                    || Math.min(v[a + 2], Math.min(v[b + 2], v[c + 2])) > toZ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private void grow(int at) {
         float x = vertices.items[at];
         float y = vertices.items[at + 1];

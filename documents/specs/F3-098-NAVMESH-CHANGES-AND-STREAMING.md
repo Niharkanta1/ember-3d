@@ -1,8 +1,8 @@
 # F3-098 — Navmesh changes and streaming
 
-- Status: Draft, approved by the developer 2026-12-21 with the rest of Phase 6's specs (F3-095 to F3-101), every
-  proposal as written (the nav worker thread included); whether
-  tiles are rebuilt or use the tile cache is set by S3-04
+- Status: Implemented 2026-12-21 (I3-1030), measured on desktop only; approved by the developer 2026-12-21 with the
+  rest of Phase 6's specs (F3-095 to F3-101), every proposal as written (the nav worker thread included). Tiles with
+  obstacles are rebuilt on the nav worker; the tile cache that S3-04 proposed is not used (see the notes)
 - Phase: 6
 - Module / package: `ember-nav` (`ember.nav`)
 - Depends on: F3-095 (tiles, the nav worker), F3-096, F3-097
@@ -139,3 +139,62 @@ requests), `CrowdReplanTest` (4).
    for the register.
 2. Many obstacles moving at once (explosions) could keep the worker busy; `rebuildsPerSecond` caps it and the newest
    positions win.
+
+## Implementation notes (I3-1030, 2026-12-21)
+- `NavMesh.setArea` and `setEnabled`, `MeshObstacle`, `MeshObstacleSystem`, `NavTileSource`, `NavStreamer`,
+  `NavTilesChanged`; inside, `TileKeeper`, which the streamer and the obstacles share through their `NavBuilds`: a tile
+  is on the worker once at a time, so an older build never replaces a newer one, and streamed tiles come with their
+  obstacles cut out.
+- **Rebuilt, not the tile cache.** S3-04 found the tile cache cheaper (0.4 ms against 9 ms for a 32 m tile) and
+  proposed it, but that proposal is still open. Rebuilding is off the main thread, so the frame does not pay for it, and
+  an obstacle is in the mesh after about 20 ms. The cache fails inside the library on 32 m tiles, needs a second form
+  of every tile, saved meshes included, and works on the main thread. The component and the system would stay the same
+  if the phone needed it after all.
+- **Doors stay as they are:** the mesh remembers what was switched and does it again to tiles added later. Otherwise a
+  crate beside a shut door would open it. The same box, or one around it, takes the place of the earlier switch.
+- **What an obstacle cuts out:** its outline from above, grown by the agent's radius, for ground from which an agent
+  would hit it. A box that has tipped over is cut out as it lies. A floor as high as its top stays.
+- **Agents:** whenever the mesh changed, the crowd finds goals again in their new tiles, looks each way over to its end
+  and has broken ones found anew; Detour itself sees only the next ten polygons. Agents without a way look again, at
+  most twice a second each and two a step.
+- **Targets where nothing is built yet** are accepted inside the mesh's bounds. The agent goes to the first mesh there
+  is on the straight line back from the target, or as near to that as it can.
+- Area `NONE` is no ground for any query, whatever its filter includes.
+
+**Good to know**
+- `setArea` changes whole polygons: mark a door's box with an area of its own when the mesh is built.
+- One who takes the long way round goes on when the short one opens; only broken ways and those without one are found
+  anew. Set the target again if it matters.
+- A `NavMeshBytes.write` saves doors as they are at that moment.
+- The number of tiles a frame limits the source's calls, too. Raise `tilesPerFrame` behind a loading screen and wait
+  for `complete()`.
+- A `NavBuilds` serves one mesh and one source once a streamer or an obstacle system uses it. The game's own requests
+  may go through it as well.
+
+**Checked**
+- 32 new tests, 129 in `ember-nav`: `MeshObstacleSystemTest` (criterion 1; the radius kept, turned and fallen boxes,
+  small moves, moving while its tile is built, tiles a second, under a bridge, together with a streamer; the mesh is
+  the same bytes after an obstacle has gone), `NavMeshAreaSwitchTest` (2, solo and tiled; bridges, links, rebuilt
+  tiles), `NavStreamerTest` (3: 300 m at 16 m/s, every tile within 32 m ready at every frame, none kept beyond
+  `dropRadius`, none asked for twice; failed tiles, the game's own requests), `CrowdReplanTest` (4: round a blocked
+  gap; tiles replaced eight times a second under walkers; waiting at a shut door; targets not built yet),
+  `NavChangesBenchmarkTest`.
+- Desktop, generated ground of 96 x 96 m with 90 boxes in tiles of 32 m:
+
+| What | Time |
+|---|---|
+| A crate moved, until its tiles are in the mesh | 16 ms median, 35 to 60 ms worst of 40 |
+| `setArea` over 24 polygons | 0.001 ms median |
+| A frame with 60 obstacles at rest | 0.002 ms, 16 bytes |
+
+- Not checked: the phone's times, which are F3-101's.
+
+**Deviations**
+- `MeshObstacleSystem(World, NavMesh, NavTileSource, NavBuilds)`, and one more constructor each with an `EventBus`
+  for it and `NavStreamer`, as `CrowdSystem`: a system needs its world for its family.
+- `rebuildsPerSecond`: up to half of them at once, so that an obstacle over the corner of four tiles is there in time.
+- `MeshObstacle.offset` added, as `RigidBody` has it; a cylinder's middle is at the entity's position, as there.
+- The warning about a source's extra triangles is given once for all tiles, and only for triangles more than half a
+  tile outside, since sources that sample a grid always give a little more.
+- `NavTilesChanged` is published at once, not queued, because its array is reused.
+- Added: `NavStreamer.complete`, `NavMeshSettings.tileMargin` for sources, `NavTilesChanged.pack`, `tileX`, `tileZ`.

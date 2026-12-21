@@ -36,6 +36,7 @@ public final class Walker {
     int order = NOTHING;
     /** Where it was sent, on the mesh, whether it can be reached or not. */
     final float[] goal = new float[3];
+    /** 0 while there is no mesh yet; the goal is then the point asked for. */
     long goalPolygon;
     /** The crowd has been given the goal, or the nearest point to it. */
     boolean asked;
@@ -48,6 +49,8 @@ public final class Walker {
     /** Metres its goal has moved since its way was last found anew. */
     float shifted;
     boolean onLink;
+    /** It has no way, but the mesh has changed: it is looked for again. */
+    boolean again;
 
     Walker(MeshCrowd crowd) {
         this.crowd = crowd;

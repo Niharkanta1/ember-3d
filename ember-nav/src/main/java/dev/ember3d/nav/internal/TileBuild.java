@@ -28,6 +28,8 @@ public final class TileBuild {
     /** Flag of every ground polygon; a link's is {@code LINK_FLAG << kind}. */
     static final int WALK_FLAG = 1;
     static final int LINK_FLAG = 2;
+    /** Set while a polygon or link is switched off; far above the links' flags. */
+    static final int OFF_FLAG = 1 << 14;
     /** Regions below this size are joined with a neighbour, metres of side. */
     private static final float MERGE_REGION_SIZE = 6f;
     /** Keeps 0.4 m / 0.2 m from counting as 1.99 or 2.01 cells. */

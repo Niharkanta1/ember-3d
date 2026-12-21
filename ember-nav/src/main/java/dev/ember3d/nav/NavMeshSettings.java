@@ -65,6 +65,14 @@ public final class NavMeshSettings {
         return h;
     }
 
+    /**
+     * How far past each side of a tile its input has to reach, metres: what lies there shapes the tile's edges, too.
+     * For {@link NavTileSource}s.
+     */
+    public float tileMargin() {
+        return agentRadius + 5f * cellSize;
+    }
+
     boolean tiled() {
         return tileSize > 0f;
     }

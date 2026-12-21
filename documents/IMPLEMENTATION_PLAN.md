@@ -514,7 +514,7 @@ navigation: `ember.navgrid`, flow fields and `kit.ai`'s paths over heights are k
 | I3-1000 The `ember-nav` module and building navmeshes | F3-095 | Done 2026-12-21; phone numbers with S3-04's rounds and I3-1060 | S3-04 |
 | I3-1010 Path queries | F3-096 | Done 2026-12-21; phone numbers and garbage with I3-1060 | I3-1000 |
 | I3-1020 Crowds | F3-097 | Done 2026-12-21; phone numbers and garbage with I3-1060 | I3-1010 |
-| I3-1030 Changes and streaming | F3-098 | Draft, approved 2026-12-21 | I3-1020 |
+| I3-1030 Changes and streaming | F3-098 | Done 2026-12-21; phone numbers with I3-1060 | I3-1020 |
 | I3-1040 Inputs from levels, maps and generated ground; `kit-nav` | F3-099 | Draft, approved 2026-12-21 | I3-1030 |
 | I3-1050 `kit-nav`: the AI kit on navmeshes | F3-100 | Draft, approved 2026-12-21 | I3-1040 |
 | I3-1060 `demo-navmesh` and the phone budgets | F3-101 | Draft, approved 2026-12-21 | I3-1050 |

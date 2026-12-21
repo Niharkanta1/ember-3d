@@ -154,6 +154,7 @@ Proposed, for the developer's decision once the phone rounds are in. Spike code 
    build of recast4j for API 23, would need an ADR and our own published jars.
 2. **Obstacles through the tile cache** (F3-098), with FastLZ and tiles of 48 cells (14.4 m at 0.3 m); streaming and
    level changes rebuild whole tiles on the nav worker. F3-098 says so instead of "S3-04 decides".
+   *(I3-1030, 2026-12-21: not taken up; obstacles rebuild their tiles on the nav worker. F3-098's notes say why.)*
 3. **The nav worker** (F3-095) as approved; a 32 m tile takes about 50 ms on the emulator, too long for a frame.
 4. **Garbage:** F3-096 and F3-097 keep their criterion (no collection over 2 ms in a 2-minute crowd run). If the phone
    misses it, the internal layer limits searches and crowd steps a frame first; a crowd of our own on Detour's

@@ -68,8 +68,7 @@ public final class NavMesh implements Disposable {
         data.check(hash);
         int x = data.tileX();
         int z = data.tileZ();
-        if (!bounds.isValid() || x < tileX(bounds.min.x) || x > tileX(bounds.max.x) || z < tileZ(bounds.min.z)
-                || z > tileZ(bounds.max.z)) {
+        if (!mayHave(x, z)) {
             throw new IllegalArgumentException("Tile " + x + ", " + z + " is outside the mesh's bounds " + bounds);
         }
         if (!data.isEmpty() && m.tileCount() == m.slots() && !m.has(x, z)) {
@@ -82,6 +81,17 @@ public final class NavMesh implements Disposable {
         }
     }
 
+    /** Whether a tile lies in the bounds. */
+    boolean mayHave(int x, int z) {
+        return bounds.isValid() && x >= tileX(bounds.min.x) && x <= tileX(bounds.max.x) && z >= tileZ(bounds.min.z)
+                && z <= tileZ(bounds.max.z);
+    }
+
+    /** Whether there is no tile at a point, but may be one day. */
+    boolean mayGrow(float x, float z) {
+        return settings.tiled() && mayHave(tileX(x), tileZ(z)) && !hasTile(tileX(x), tileZ(z));
+    }
+
     /** Takes a tile away; false if there was none. */
     public boolean removeTile(int tileX, int tileZ) {
         return tiled().remove(tileX, tileZ);
@@ -90,6 +100,47 @@ public final class NavMesh implements Disposable {
     /** Whether there is a tile with something to walk on. */
     public boolean hasTile(int tileX, int tileZ) {
         return detour().has(tileX, tileZ);
+    }
+
+    /**
+     * Gives the ground in a box another area, at once and without building: {@link NavAreas#NONE} for a door that shuts
+     * and {@link NavAreas#DOOR} when it opens. It changes whole polygons, those with their middle in the box, so give
+     * the place an area of its own when the mesh is built ({@link NavInput#markBox}). Tiles added later get it, too,
+     * until the same box, or one around it, is set again.
+     *
+     * <p>Searches, agents and paths know from the next query on; one who stands on ground that becomes {@code NONE} is
+     * put beside it. Looks at the polygons of the tiles the box reaches; not for each frame.
+     *
+     * @return how many polygons changed
+     */
+    public int setArea(BoundingBox box, int area) {
+        NavAreas.check(area);
+        checkBox(box);
+        return detour().setArea(box.min.x, box.min.y - heightOff(), box.min.z, box.max.x, box.max.y + heightOff(),
+                box.max.z, area);
+    }
+
+    /**
+     * Switches off everything with its middle in a box, ground and links, and on again as it was: a bridge that is up,
+     * a lift that is away. Like {@link #setArea}, and apart from it: ground is walked when it is on and has an area.
+     *
+     * @return how many polygons and links changed
+     */
+    public int setEnabled(BoundingBox box, boolean enabled) {
+        checkBox(box);
+        return detour().setEnabled(box.min.x, box.min.y - heightOff(), box.min.z, box.max.x,
+                box.max.y + heightOff(), box.max.z, enabled);
+    }
+
+    private static void checkBox(BoundingBox box) {
+        if (!box.isValid()) {
+            throw new IllegalArgumentException("The box is empty: " + box);
+        }
+    }
+
+    /** How far the mesh may lie off the ground it was built on. */
+    private float heightOff() {
+        return settings.cellHeight * (1f + settings.detailSampleMaxError);
     }
 
     /** The tile an X lies in; 0 for a solo mesh. */

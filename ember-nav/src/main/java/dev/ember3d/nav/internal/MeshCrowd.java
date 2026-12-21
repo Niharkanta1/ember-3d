@@ -39,6 +39,8 @@ public final class MeshCrowd {
     private static final float SHIFT = 2f;
     private static final float SHIFT_ALL = 6f;
     private static final float NEAR_Y = 4f;
+    /** Looks for the mesh on the straight way back from a goal where there is none yet. */
+    private static final int LOOKS_BACK = 64;
     /** One that stands steps aside, so fast, for one that comes nearer than so many times their radii. */
     private static final float ASIDE = 1.5f;
     private static final float ASIDE_SPEED = 1f;
@@ -50,6 +52,7 @@ public final class MeshCrowd {
     private static final Color VELOCITY = new Color(1f, 0.9f, 0.3f, 1f);
     private static final Color NEIGHBOUR = new Color(0.5f, 0.3f, 0.5f, 1f);
 
+    private final DetourMesh detour;
     private final NavMesh mesh;
     private final OrderedCrowd crowd;
     private final MeshSearch search;
@@ -57,9 +60,13 @@ public final class MeshCrowd {
     private final PolyFilter[] filters;
     private final List<Walker> walkers = new ArrayList<>();
     private final float[] p = new float[3];
+    /** The mesh's {@link DetourMesh#changes} when all ways were last looked over. */
+    private int seen;
 
     /** @param filters all 16 of them; what they allow may change at any time */
     public MeshCrowd(DetourMesh mesh, float maxRadius, PolyFilter[] filters) {
+        detour = mesh;
+        seen = mesh.changes();
         this.mesh = mesh.mesh();
         this.filters = filters;
         search = new MeshSearch(mesh, SEARCH_NODES);
@@ -186,16 +193,25 @@ public final class MeshCrowd {
 
     // ---- Orders --------------------------------------------------------------------------------------------
 
-    /** False if there is no mesh near the point. Where the walker may not go it is sent as near as it may. */
-    public boolean send(Walker w, float x, float y, float z, float closeEnough) {
-        if (!search.nearest(x, y, z, SHIFT, NEAR_Y, SHIFT, PolyFilter.ANY)) {
+    /**
+     * False if there is no mesh near the point. Where the walker may not go it is sent as near as it may.
+     *
+     * @param mayCome there is no mesh there now, but may be one day: it is sent as near as there is some
+     */
+    public boolean send(Walker w, float x, float y, float z, float closeEnough, boolean mayCome) {
+        long polygon = 0L;
+        if (search.nearest(x, y, z, SHIFT, NEAR_Y, SHIFT, PolyFilter.ANY)) {
+            polygon = search.polygon;
+            set(p, search.x, search.y, search.z);
+        } else if (mayCome) {
+            set(p, x, y, z);
+        } else {
             return false;
         }
-        set(p, search.x, search.y, search.z);
-        boolean same = w.sent() && w.goalPolygon == search.polygon && MeshSearch.distanceSquared(p, w.goal) < 1e-4f;
+        boolean same = w.sent() && w.goalPolygon == polygon && MeshSearch.distanceSquared(p, w.goal) < 1e-4f;
         boolean stays = w.order == Walker.THERE && !w.noWay ? close(w, p, closeEnough) : same;
         w.shifted += w.order == Walker.GO ? distance(p[0] - w.goal[0], p[2] - w.goal[2]) : SHIFT_ALL;
-        w.goalPolygon = search.polygon;
+        w.goalPolygon = polygon;
         System.arraycopy(p, 0, w.goal, 0, 3);
         if (!stays) {   // noWay stays as it was until the new way is known, so that it is not told again and again
             w.order = Walker.GO;
@@ -259,8 +275,46 @@ public final class MeshCrowd {
 
     // ---- Step ----------------------------------------------------------------------------------------------
 
+    /**
+     * After tiles came or went, or something was switched: goals are found again in their new tiles, and those whose
+     * way is broken anywhere get a new one. Detour sees only the next few polygons of a way.
+     */
+    private void lookOver() {
+        for (int i = 0; i < walkers.size(); i++) {
+            Walker w = walkers.get(i);
+            if (!w.sent() || w.there() && !w.noWay) {
+                continue;
+            }
+            boolean moved = w.goalPolygon != 0L && !search.allowed(w.goalPolygon, PolyFilter.ANY);
+            if (moved) {
+                w.goalPolygon = search.nearest(w.goal[0], w.goal[1], w.goal[2], SHIFT, NEAR_Y, SHIFT, PolyFilter.ANY)
+                        ? search.polygon : 0L;
+            }
+            if (w.order == Walker.GO && w.asked && !w.noWay && w.agent != null && !w.onLink
+                    && (moved || !whole(w))) {
+                w.asked = false;
+                w.shifted = SHIFT_ALL;
+            }
+            w.again = w.noWay;
+        }
+    }
+
+    private boolean whole(Walker w) {
+        List<Long> path = w.agent.corridor.getPath();
+        for (int i = 0; i < path.size(); i++) {
+            if (!search.allowed(path.get(i), filter(w))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** Moves every walker that is on the mesh and not on a link. */
     public void step(float delta) {
+        if (seen != detour.changes()) {
+            seen = detour.changes();
+            lookOver();
+        }
         for (int i = 0; i < walkers.size(); i++) {
             Walker w = walkers.get(i);
             if (w.agent == null || w.onLink) {
@@ -291,6 +345,12 @@ public final class MeshCrowd {
             }
             report(w);
             w.searchWait -= delta;
+            if (w.again && w.searchWait <= 0f && w.sent()) {   // there may be a way now
+                w.again = false;
+                w.order = Walker.GO;
+                w.asked = true;
+                w.lost = true;
+            }
             if (w.order == Walker.GO && w.asked && !w.onLink) {
                 look(w);
                 if (w.lost && searches > 0 && w.searchWait <= 0f) {
@@ -380,25 +440,48 @@ public final class MeshCrowd {
     private void nearestReachable(Walker w) {
         PolyFilter filter = filter(w);
         float[] g = w.goal;
-        if (!search.allowed(w.goalPolygon, PolyFilter.ANY)) {
-            if (!search.nearest(g[0], g[1], g[2], SHIFT, NEAR_Y, SHIFT, PolyFilter.ANY)) {
-                w.noWay = true;   // it waits for the tile
-                return;
-            }
-            w.goalPolygon = search.polygon;
-        }
         float[] from = w.agent.npos;
-        search.begin(from[0], from[1], from[2], w.agent.corridor.getFirstPoly(), g[0], g[1], g[2], w.goalPolygon,
-                filter);
+        long to = w.goalPolygon;
+        boolean tooFar = false;
+        if (!search.allowed(to, PolyFilter.ANY)) {
+            if (search.nearest(g[0], g[1], g[2], SHIFT, NEAR_Y, SHIFT, PolyFilter.ANY)) {
+                w.goalPolygon = search.polygon;
+            } else {
+                w.goalPolygon = 0L;
+                if (!nearestBuilt(g, from)) {
+                    w.noWay = true;
+                    return;
+                }
+                tooFar = true;   // the goal's own tile is not there
+                g = new float[] {search.x, search.y, search.z};
+            }
+            to = search.polygon;
+        }
+        search.begin(from[0], from[1], from[2], w.agent.corridor.getFirstPoly(), g[0], g[1], g[2], to, filter);
         search.advance(SEARCH_NODES);
         if (!search.finishEnd()) {
             w.noWay = true;
             return;
         }
-        w.askedNearest = search.wayPartial;
-        w.noWay = search.wayPartial;
+        w.askedNearest = search.wayPartial || tooFar;
+        w.noWay = w.askedNearest;
         set(p, search.x, search.y, search.z);
         crowd.requestMoveTarget(w.agent, search.polygon, p);
+    }
+
+    /** The first mesh there is on the straight line from a goal back to a walker. */
+    private boolean nearestBuilt(float[] goal, float[] from) {
+        float length = distance(from[0] - goal[0], from[2] - goal[2]);
+        int looks = Math.min(LOOKS_BACK, (int) Math.ceil(length / (2f * SHIFT)));
+        float side = Math.max(SHIFT, length / (2 * LOOKS_BACK));
+        for (int i = 1; i <= looks; i++) {
+            float t = i / (float) looks;
+            if (search.nearest(goal[0] + (from[0] - goal[0]) * t, goal[1] + (from[1] - goal[1]) * t,
+                    goal[2] + (from[2] - goal[2]) * t, side, NEAR_Y, side, PolyFilter.ANY)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---- Links ---------------------------------------------------------------------------------------------

@@ -217,6 +217,9 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   straight walks, steps along the surface, and searches spread over frames; measured on desktop only.
   I3-1020 done 2026-12-21: crowds (F3-097): `CrowdAgent`s that keep off each other, moved by the crowd or by a wanted
   velocity, over off-mesh links, with events and drawing; measured on desktop only.
+  I3-1030 done 2026-12-21: changes and streaming (F3-098): doors switched without building, obstacles that have their
+  tiles rebuilt on the nav worker (not the tile cache S3-04 proposed), tiles streamed around a point, and agents that
+  find their way anew; measured on desktop only.
   S3-04 run 2026-12-21 on desktop and the API 23 and 24 emulators (`demos/spike-s3-04`): recast4j 1.5.12 works from
   API 24 (its path search needs an API 24 constructor), every mesh is the same everywhere, the tile cache handles
   obstacles in under 2 ms, and crowds make 20 to 60 MB of garbage a second. The phone rounds
