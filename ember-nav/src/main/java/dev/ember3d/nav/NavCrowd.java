@@ -29,8 +29,8 @@ import dev.ember3d.nav.internal.Walker;
  * crowd.setTarget(guard, doorway);
  * }</pre>
  *
- * <p>A step takes longer the more agents there are and the nearer they stand: with medium avoidance 0.8 ms for 24 and
- * 1.4 ms for 50 on an Android emulator (S3-04; a phone is still to be measured). It makes garbage, up to a megabyte a
+ * <p>A step takes longer the more agents there are and the nearer they stand: with medium avoidance 2.6 ms for 24 and
+ * 4.8 ms for 50 on a phone (F3-101). It makes garbage, up to a megabyte a
  * second for each agent. More than about 100 agents are too many. For the mesh's thread only. Its system disposes it;
  * that must be before the mesh.
  */

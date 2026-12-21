@@ -12,3 +12,4 @@ One chapter per phase gate, written from the delivered code and demos and approv
 | [`04b-map-and-prefab-editor.md`](04b-map-and-prefab-editor.md) | 4b | Approved (G3-4b, 2026-12-16) |
 | [`05-physics-and-platformers.md`](05-physics-and-platformers.md) | 5 | Approved (G3-5, 2026-12-18) |
 | [`05b-physics-shooter.md`](05b-physics-shooter.md) | 5b | Approved (G3-5b, 2026-12-20) |
+| [`06-navmeshes.md`](06-navmeshes.md) | 6 | Written 2026-12-21, for the developer's review (G3-6) |

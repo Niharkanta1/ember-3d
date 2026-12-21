@@ -518,7 +518,7 @@ navigation: `ember.navgrid`, flow fields and `kit.ai`'s paths over heights are k
 | I3-1040 Inputs from levels, maps and generated ground; `kit-nav` | F3-099 | Done 2026-12-21; phone numbers with I3-1060 | I3-1030 |
 | I3-1050 `kit-nav`: the AI kit on navmeshes | F3-100 | Done 2026-12-21; numbers with I3-1060 | I3-1040 |
 | I3-1060 `demo-navmesh` and the phone budgets | F3-101 | Done 2026-12-21; the phone misses the crowd step's budget (accepted by the developer); phone rounds the developer's | I3-1050 |
-| G3-6 Guide chapter 06 | — | Planned | I3-1060 |
+| G3-6 Guide chapter 06 | — | Written 2026-12-21, waits for the developer's review | I3-1060 |
 
 **The task list** (written 2026-12-20 from the roadmap; approved by the developer 2026-12-21 with the specs). The specs are
 Drafts at template depth with API sketches; after S3-04 each is brought up to date with the spike's numbers and its
