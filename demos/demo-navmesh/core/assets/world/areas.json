@@ -1,0 +1,21 @@
+{ "version": 1,
+  "areas": [
+  { "id": "area.camp", "role": "safe", "size": [1, 1], "tags": ["theme:forest"],
+    "gates": [ { "cell": [0, 0], "side": "+Z" }, { "cell": [0, 0], "side": "+X" },
+               { "cell": [0, 0], "side": "-Z" }, { "cell": [0, 0], "side": "-X" } ] },
+  { "id": "area.cross", "role": "normal", "size": [1, 1], "weight": 1,
+    "gates": [ { "cell": [0, 0], "side": "+Z" }, { "cell": [0, 0], "side": "+X" },
+               { "cell": [0, 0], "side": "-Z" }, { "cell": [0, 0], "side": "-X" } ] },
+  { "id": "area.bend", "role": "normal", "size": [1, 1], "weight": 2,
+    "gates": [ { "cell": [0, 0], "side": "+Z" }, { "cell": [0, 0], "side": "+X" } ] },
+  { "id": "area.pass", "role": "normal", "size": [1, 1], "weight": 2,
+    "gates": [ { "cell": [0, 0], "side": "+Z" }, { "cell": [0, 0], "side": "-Z" } ] },
+  { "id": "area.fork", "role": "normal", "size": [1, 1], "weight": 2,
+    "gates": [ { "cell": [0, 0], "side": "+Z" }, { "cell": [0, 0], "side": "+X" }, { "cell": [0, 0], "side": "-X" } ] },
+  { "id": "area.field", "role": "normal", "size": [2, 1], "weight": 1,
+    "gates": [ { "cell": [0, 0], "side": "-X" }, { "cell": [1, 0], "side": "+X" },
+               { "cell": [0, 0], "side": "+Z" }, { "cell": [1, 0], "side": "-Z" } ] },
+  { "id": "area.basin", "role": "normal", "size": [2, 2], "weight": 1, "tags": ["theme:quarry"],
+    "gates": [ { "cell": [0, 0], "side": "-Z" }, { "cell": [1, 1], "side": "+Z" },
+               { "cell": [1, 0], "side": "+X" }, { "cell": [0, 1], "side": "-X" } ] }
+] }

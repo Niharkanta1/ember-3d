@@ -1,0 +1,15 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Navmesh demo (F3-101), the Phase 6 exit demo: game code shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    implementation project(':ember-nav')
+    implementation project(':kits:kit-gameplay')
+    implementation project(':kits:kit-nav')
+    testImplementation testFixtures(project(':ember-core'))
+    testImplementation libs.gdx.backend.headless   // the level and ground meshes without a window
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+}

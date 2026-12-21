@@ -1,0 +1,7 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Collider": { "radius": 0.28, "maxY": 5.6 }
+ }
+}

@@ -1,0 +1,5 @@
+{ "meshes": [
+  { "level": "levels/tower.gltf",
+    "settings": { "cellSize": 0.25, "cellHeight": 0.2, "agentRadius": 0.4, "agentHeight": 1.8, "agentClimb": 0.4,
+                  "agentMaxSlope": 35, "tileSize": 32 } }
+] }

@@ -1,0 +1,108 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "demo-navmesh/make_level.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "name": "mark",
+   "translation": [
+    0,
+    0,
+    0
+   ],
+   "mesh": 0
+  }
+ ],
+ "meshes": [
+  {
+   "name": "disc#f4f1de",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1
+     },
+     "indices": 2,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "paint-f4f1de",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.9047,
+     0.8796,
+     0.7305,
+     1.0
+    ],
+    "metallicFactor": 0.0,
+    "roughnessFactor": 0.9
+   }
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 40,
+   "type": "VEC3",
+   "min": [
+    -0.15216904260722458,
+    0.0,
+    -0.16
+   ],
+   "max": [
+    0.15216904260722458,
+    0.07,
+    0.16
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 40,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5123,
+   "count": 180,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 480
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 480,
+   "byteLength": 480
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 960,
+   "byteLength": 360
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 1320,
+   "uri": "data:application/octet-stream;base64,AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK1yM+AJvAPQAAAACijAQ+NNIbPgAAAABzhEo9NNIbPgAAAABzhEq9AJvAPQAAAACijAS+2bm0IwAAAAAK1yO+AJvAvQAAAACijAS+NNIbvgAAAABzhEq9NNIbvgAAAABzhEo9AJvAvQAAAACijAQ+AAAAAM3MTD0K1yM+AJvAPc3MTD2ijAQ+NNIbPs3MTD1zhEo9NNIbPs3MTD1zhEq9AJvAPc3MTD2ijAS+2bm0I83MTD0K1yO+AJvAvc3MTD2ijAS+NNIbvs3MTD1zhEq9NNIbvs3MTD1zhEo9AJvAvc3MTD2ijAQ+AAAAAClcjz0AAAAAAAAAAClcjz0AAAAAAAAAAClcjz0AAAAAAAAAAClcjz0AAAAAAAAAAClcjz0AAAAAAAAAAClcjz0AAAAAAAAAAClcjz0AAAAAAAAAAClcjz0AAAAAAAAAAClcjz0AAAAAAAAAAClcjz0AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAACAAAAAAAAAgL8AAACAAAAAAAAAgL8AAACAAAAAgAAAgL8AAACAAAAAgAAAgL8AAACAAAAAgAAAgL8AAAAAAAAAgAAAgL8AAAAAAAAAAM1YdL+At5g+hIczPs1YdL/ZGXc+CD6RPs1YdL+yxLw9CD6RPs1YdL+yxLy9hIczPs1YdL/ZGXe+1HQoJM1YdL+At5i+hIczvs1YdL/ZGXe+CD6Rvs1YdL+yxLy9CD6Rvs1YdL+yxLw9hIczvs1YdL/ZGXc+AAAAAEmJaj8gOM0+7D9xPkmJaj+eBqY+0yzDPkmJaj85qv090yzDPkmJaj85qv297D9xPkmJaj+eBqa+s15iJEmJaj8gOM2+7D9xvkmJaj+eBqa+0yzDvkmJaj85qv290yzDvkmJaj85qv097D9xvkmJaj+eBqY+AAAAAOwFfj/sBf49oU+VPewFfj9Qgs09IpfxPewFfj+0/hw9IpfxPewFfj+0/hy9oU+VPewFfj9Qgs29ExqMI+wFfj/sBf69oU+VvewFfj9Qgs29IpfxvewFfj+0/hy9IpfxvewFfj+0/hw9oU+VvewFfj9Qgs09AAABAAsAAAALAAoAAQACAAwAAQAMAAsAAgADAA0AAgANAAwAAwAEAA4AAwAOAA0ABAAFAA8ABAAPAA4ABQAGABAABQAQAA8ABgAHABEABgARABAABwAIABIABwASABEACAAJABMACAATABIACQAAAAoACQAKABMACgALABUACgAVABQACwAMABYACwAWABUADAANABcADAAXABYADQAOABgADQAYABcADgAPABkADgAZABgADwAQABoADwAaABkAEAARABsAEAAbABoAEQASABwAEQAcABsAEgATAB0AEgAdABwAEwAKABQAEwAUAB0AFAAVAB8AFAAfAB4AFQAWACAAFQAgAB8AFgAXACEAFgAhACAAFwAYACIAFwAiACEAGAAZACMAGAAjACIAGQAaACQAGQAkACMAGgAbACUAGgAlACQAGwAcACYAGwAmACUAHAAdACcAHAAnACYAHQAUAB4AHQAeACcA"
+  }
+ ]
+}

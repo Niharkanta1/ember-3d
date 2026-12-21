@@ -1,0 +1,15 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.pawn-blue" },
+  "Collider": { "radius": 0.35, "minY": 0.5, "maxY": 1.7, "layer": 1, "mask": 1 },
+  "Mover": {},
+  "CharacterController": { "speed": 4.5 },
+  "Jump": { "height": 1.4 },
+  "Intent": {},
+  "Team": { "id": 1 },
+  "Walker": { "arrivalDistance": 0.5 },
+  "CrowdAgent": { "mode": "DESIRED_VELOCITY", "radius": 0.4, "maxSpeed": 4.5 }
+ }
+}

@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.pawn-player" },
+  "Team": { "id": 1 },
+  "Health": { "max": 1 }
+ }
+}

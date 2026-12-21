@@ -1,0 +1,15 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.pawn-red" },
+  "Collider": { "radius": 0.35, "minY": 0.5, "maxY": 1.7, "layer": 1, "mask": 1 },
+  "Mover": {},
+  "CharacterController": { "speed": 4 },
+  "Jump": { "height": 1.4 },
+  "Intent": {},
+  "Team": { "id": 2 },
+  "Senses": { "range": 70, "fieldOfView": 360, "eyeHeight": 1.5, "mask": 0, "interval": 0.2, "memorySeconds": 6 },
+  "Swarm": { "jumpHeight": 1.05, "stopDistance": 1.2 }
+ }
+}

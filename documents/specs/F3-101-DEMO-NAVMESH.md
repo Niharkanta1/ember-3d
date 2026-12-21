@@ -1,7 +1,7 @@
 # F3-101 — `demo-navmesh`: agents and crowds on navmeshes
 
-- Status: Draft, approved by the developer 2026-12-21 with the rest of Phase 6's specs (F3-095 to F3-101), every
-  proposal as written (the nav worker thread included)
+- Status: Implemented 2026-12-21 (I3-1060); desktop meets the budgets, the phone misses the crowd step's (notes at the
+  end), which is open with the developer, as are the phone rounds. Approved 2026-12-21, every proposal as written
 - Phase: 6 (the exit demo)
 - Module / package: `demos/demo-navmesh` (`core`, `desktop`, `android`; `dev.ember3d.demo.navmesh`)
 - Depends on: F3-095 to F3-100
@@ -113,3 +113,57 @@ plus the full build.
 1. **The Tower level** is made in Blender with the add-on (as the platformer demos' levels); if that takes too long it
    can be a map file over simple glTF blocks instead.
 2. **Phone rounds** are the developer's, as for Tumble Valley.
+
+## Implementation notes (I3-1060, 2026-12-21)
+- `demos/demo-navmesh`: the scenes `TowerScene`, `CrowdScene`, `GroundNavScene` over `NavDemoScene`; what lives in them,
+  without a window and so under test, is `TowerPlay`, `CrowdShow`, `GroundWorld` and `GroundTeams`. No engine or kit code
+  was changed.
+- **Level:** `make_level.py` writes `levels/tower.gltf`. After changing it run it again, then
+  `./gradlew.bat bakeNavMeshes -Pgame=demo-navmesh`; `TowerPathsTest` fails while the baked mesh is old.
+- **Characters without physics:** `FloorCharacters` moves `CharacterController`s over heights and planar collision;
+  `SurfacePlayer` moves the player with `moveAlongSurface`.
+- **Controls:** WASD or the stick; tap the ground to send workers, a worker to pick it, drag with the mouse to pick
+  several; E or "Door" at a door; V or "View" for the overlay's drawing; Esc or "Title" to go back.
+
+**Measured** (median / 99th or 95th percentile / worst; the lines are in `F3-101-runs/`)
+
+| Run | Frame, ms (50/95/worst), over 20 ms | Crowd step, ms (50/99/worst) | Search, ms (50/worst) | Tile added; crate in the mesh, ms (50/worst) |
+|---|---|---|---|---|
+| Desktop tower | 5.5 / 5.6 / 13.2, 0% | 0.07 / 0.31 / 8.4 (10, with walkers) | 0.05 / 0.42 | -; 28 / 50 |
+| Desktop crowd of 24 | 5.5 / 5.7 / 35.9, 0.03% | 0.13 / 0.40 / 20.3 | 0.05 / 0.20 | - |
+| Desktop crowd of 50 | 5.5 / 5.7 / 24.0, 0.01% | 0.29 / 0.70 / 12.3 | 0.05 / 0.17 | - |
+| Desktop ground | 5.5 / 5.7 / 35.8, 0.03% | 0.11 / 0.50 / 2.4 (12, with walkers) | - | 0.11 / 0.32; - |
+| Phone tower | 16.6 / 18.8 / 35.6, **1.7%** | **1.61** / 3.14 / 9.3 (10, with walkers) | 0.71 / 1.74 | -; 281 / **1728** |
+| Phone crowd of 24 | 16.7 / 19.6 / 29.4, **3.5%** | **2.64** / 6.94 / 13.8 | 0.38 / 1.23 | - |
+| Phone crowd of 50 | **16.8** / 19.8 / 30.3, **3.7%** | **4.84** / 10.29 / 13.5 | 0.32 / 1.79 | - |
+| Phone ground | 16.7 / 19.2 / 34.4, **2.1%** | **1.94** / 4.86 / 8.1 (12, with walkers) | - | 0.15 / 3.92; - |
+
+Desktop meets every budget. **The phone (one round, profile build) misses those in bold.** It meets the searches, the
+tiles (median), the mesh read from bytes (2.5 ms), the streaming (every tile within 32 m, 473 m at 8 m/s) and the garbage
+collections (none stopped the game). The grid hunters' step was 0.20 ms median, 2.43 ms worst.
+1. *Crowd step: over twice its budget.* Of about 4.9 ms for 50 agents, avoiding each other takes 1.9, neighbours and walls
+   1.0, corners 1.0 (Detour's own timers). `Avoidance.LOW` without `optimiseBySight` gave a median of 4.3 instead of 4.7
+   ms: settings alone do not reach 2 ms. **Open with the developer:** another budget, or a cheaper step in `ember-nav`
+   (planning at 30 Hz, or half of the agents each step) as a task of its own.
+2. *Frames over 20 ms* are, as in F3-094, uneven times between frames: in the crowd runs as many fixed steps as frames
+   ran (7021 and 7023), so hardly any 60 Hz frame was missed.
+3. *A crate's tile after 1.7 s* once; a second, shorter run's worst was 296 ms. Not traced.
+4. The phone's system refuses `cmd package compile`, so all this is code compiled while running; an app from a store may
+   be faster. Not shown.
+
+**Checked**
+- Criterion 1 on desktop: `F3-101-tower.png` (workers sent), `-crowd.png`, `-ground.png`; picking, a door and a pushed
+  crate tried by clicks and keys. Phone: `F3-101-phone-tower.png`, `-phone-crowd.png`, `-phone-ground.png`.
+- `TowerPathsTest`, `CrowdSceneTest` (50 crossings after 21.2 s), `GroundTeamsTest` (red there after 6.3 and 6.7 s,
+  blue after 7.2 s, seeds 7 and 11), `NavDemoAllocationTest`, `ArchitectureTest`.
+- A tap sends the workers on the phone, too. demo-ground, demo-arena and Ember Shooter pass their tests and start
+  without errors on desktop (criterion 3; their scripted runs were not played). The release and profile builds pass (4).
+- Not checked: the developer's three phone rounds; doors, crates and picking by finger. On the phone's title the stick
+  lies over the buttons' left ends, and "Jump" does something in "Ground" only.
+
+**Deviations**
+- The level is written by a script instead of made in Blender (risk 1); figures are simple pawns.
+- "Ground" has demo-ground's areas, props and cover, but not its hand-made places and loot: their solids are physics
+  bodies. Nothing is shot, so there is a stick to move and none to aim.
+- The grid's hunters jump up banks of 1 m, for which the navmesh has no way. Both teams start where one can walk to the
+  player, and a blue one without a way starts again near it.

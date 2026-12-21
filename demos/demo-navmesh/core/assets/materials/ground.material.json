@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "shader": "ember.ground",
+  "params": {
+    "bands": 3,
+    "shadowBrightness": 0.55
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "entries": [
+    { "prefab": "prefab.barrel", "count": [4, 8], "groups": { "size": [2, 4], "spread": 1.2 }, "slope": 5,
+      "spacing": 1.0, "near": { "cliff": 6 }, "tag": "barrels" },
+    { "prefab": "prefab.box", "count": [6, 10], "slope": 20, "spacing": 1.2, "near": { "cliff": 1.5 },
+      "turn": "face-cliff" }
+  ]
+}

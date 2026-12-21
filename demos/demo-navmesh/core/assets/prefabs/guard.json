@@ -1,0 +1,17 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.pawn-red" },
+  "Collider": { "radius": 0.35, "minY": 0.5, "maxY": 1.7, "layer": 1, "mask": 1 },
+  "Mover": {},
+  "CharacterController": { "speed": 3.6 },
+  "Jump": { "height": 1.4 },
+  "Intent": {},
+  "Team": { "id": 2 },
+  "Senses": { "range": 11, "fieldOfView": 140, "eyeHeight": 1.5, "mask": 1, "interval": 0.2, "memorySeconds": 3 },
+  "Brain": {},
+  "Walker": { "speed": 0.55, "arrivalDistance": 1 },
+  "CrowdAgent": { "mode": "DESIRED_VELOCITY", "radius": 0.4, "maxSpeed": 3.6 }
+ }
+}

@@ -1,0 +1,7 @@
+{ "version": 1,
+  "grass": [
+    { "kind": "short", "model": "model.tuft-short", "material": "material.grass", "density": 0.8, "slope": 30,
+      "tints": [3, 4], "size": [0.7, 1.0] } ],
+  "trees": [
+    { "kind": "bush", "model": "model.tree-bush", "spacing": 8, "jungle": 0.6, "slope": 30, "scale": [0.7, 1.0],
+      "canopy": 0 } ] }

@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.barrel" },
+  "Collider": { "radius": 0.37, "maxY": 1 }
+ }
+}

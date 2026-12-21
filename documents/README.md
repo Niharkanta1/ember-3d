@@ -224,7 +224,11 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   `bakeNavMeshes`, and from generated ground by the new bridge `kit-nav`; measured on desktop only.
   I3-1050 done 2026-12-21: walkers (F3-100): the same brains patrol, wander and hunt on a grid or a navmesh, alone or in
   a crowd, over jumps, drops and links of the game's; two faults of `ember-nav` mended (links lost by rounding, crowd
-  agents standing in each other); speed not measured yet.
+  agents standing in each other).
+  I3-1060 done 2026-12-21: `demo-navmesh` (F3-101): the Tower, the Crowd and generated Ground with grid and navmesh
+  hunters side by side, budget runs and a phone script. Desktop meets every budget; in one round on the phone the crowd
+  step takes 2.6 ms for 24 agents and 4.8 ms for 50 against 1 and 2 ms: a new budget or a cheaper step is the
+  developer's decision. Next: the guide chapter `06-navmeshes.md` (G3-6).
   S3-04 run 2026-12-21 on desktop and the API 23 and 24 emulators (`demos/spike-s3-04`): recast4j 1.5.12 works from
   API 24 (its path search needs an API 24 constructor), every mesh is the same everywhere, the tile cache handles
   obstacles in under 2 ms, and crowds make 20 to 60 MB of garbage a second. The phone rounds

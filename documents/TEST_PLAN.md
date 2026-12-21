@@ -35,6 +35,8 @@
   the reason in the report.
 
 ## Current state (2026-12-21)
+- 2368 JVM tests, 2363 passed and 5 skipped (`gradlew -q build`, 2026-12-21 after I3-1060): the new
+  `demos/demo-navmesh` 17 (`TowerPathsTest`, `CrowdSceneTest`, `GroundTeamsTest`, `NavDemoAllocationTest`).
 - 2351 JVM tests, 2346 passed and 5 skipped (`gradlew -q build`, 2026-12-21 after I3-1050): `kits/kit-nav` 31
   (`WalkerSystemNavMeshTest`, `CrowdWalkersTest`, `WalkerLinksTest`), `kits/kit-gameplay` 331
   (`WalkerSystemGridTest`), `ember-nav` 144.

@@ -1,0 +1,13 @@
+{ "version": 1,
+  "contexts": {
+    "gameplay": {
+      "actions": {
+        "jump": ["SPACE", "PAD_A"], "door": ["E", "PAD_X"], "view": ["V"], "next": ["N"], "pause": ["P", "PAD_START"],
+        "title": ["ESCAPE", "PAD_BACK"] },
+      "axes": {
+        "move": { "left": ["A", "LEFT", "PAD_LSTICK_LEFT"], "right": ["D", "RIGHT", "PAD_LSTICK_RIGHT"],
+                  "up": ["W", "UP", "PAD_LSTICK_UP"], "down": ["S", "DOWN", "PAD_LSTICK_DOWN"] } } } },
+  "touchControls": {
+    "joystick": { "axis": "move", "x": 110, "y": 170, "radius": 64 },
+    "buttons": [ { "action": "jump", "label": "Jump", "x": 72, "y": 170, "radius": 36 },
+                 { "action": "door", "label": "Door", "x": 72, "y": 260, "radius": 36 } ] } }

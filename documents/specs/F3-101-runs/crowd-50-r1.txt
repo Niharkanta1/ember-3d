@@ -1,0 +1,3 @@
+crowd of 50: frames 16.8 / 19.8 / 30.3 ms, 3.70% over 20 ms; crowd step 4.84 / 10.29 / 13.49 ms (50 agents); searches 0.32 / 1.79 ms (230); tiles -; collections 0 in 0 ms, the longest 0.0 ms
+crowd of 50 details: 342 crossings; 117 s, 7023 frames, 7021 crowd steps; grid hunters' step -; moved crate in the mesh after -; mesh made in 1.8 ms; frames with a tile missing 0; about 58.8 MB of garbage a second, 5 MB in use at least
+crowd of 50 budgets (the phone's): missed frame median, frames over 20 ms, crowd step
