@@ -153,7 +153,9 @@ ADR3-014, approved 2026-12-22).
 - **Terrain builder:** sculpting (mountains among them), texture painting, prefab painting, grass and tree painting,
   water placement.
 - **Particle system:** effects of several emitters, forces, collision, trails and beams, with an editor.
-- **Shader graph:** surface shaders from nodes, written as ordinary shader assets.
+- **Environment and post effects** made in the editor and kept in files; **viewports:** several views in the editor,
+  split screen and cameras drawing into textures in games.
+- **Shader graph:** surface shaders and post effects from nodes, written as ordinary shader assets.
 
 **Exit gate:**
 - A level of each kind (tiles, a dungeon, a terrain) built in the editor and played from it.

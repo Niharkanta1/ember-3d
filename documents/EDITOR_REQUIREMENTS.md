@@ -140,7 +140,6 @@ Files of today's prefabs and maps keep loading unchanged (section 7).
 | ED-067 | FBX and OBJ files are turned into glTF on import by the Blender installed on the PC, one file or a folder, with scale and textures put right | Must |
 | ED-063 | Renaming or deleting an asset lists the files that use it first, and a rename changes them | Should |
 | ED-064 | Material values and textures are changed with a live preview and saved | Should |
-| ED-065 | The environment (sky, sun, fog, ambient light) is changed with a live preview and saved | Should |
 | ED-066 | Models are measured on import: size in metres, triangles, materials, missing textures | Could |
 
 ### 5.5 Undo, saving and recovery
@@ -214,7 +213,7 @@ Rivers that flow downhill are not asked for: the water shader draws level sheets
 | ED-202 | The result is previewed on a ball, a cube or a model of the project while it is changed | Must |
 | ED-203 | A mistake is shown at its node, and the last good shader stays in use | Must |
 | ED-204 | Generated shaders keep the engine's lighting, shadows, fog and tiers, and run on OpenGL ES 3.0 | Must |
-| ED-205 | Post effects as graphs | Could |
+| ED-205 | Post effects as graphs: the picture, depth and time as inputs | Must |
 | ED-206 | Groups of nodes saved to be used again | Could |
 
 Hand-written shaders are not turned into graphs.
@@ -257,7 +256,40 @@ or be edited in a tool.
 Proposed limits, measured in the first task: 2 000 particles and 30 trails in view within 2 ms of CPU a frame on the
 phone; 20 000 particles and 200 trails within 2 ms on desktop.
 
-### 5.12 Navigation and rooms
+### 5.12 Environment and post effects
+Added 2026-12-22 at the developer's request; the details are **proposed**. Today sky, sun, ambient light, fog and
+shadows are a file (`environments/<name>.env.json`, F3-072 and F3-073), and post effects are switched on in Java.
+
+| ID | Requirement | Priority |
+|---|---|---|
+| ED-250 | An environment panel changes sky, sun, ambient light, distance and ground fog, shadows and exposure, contrast and saturation, seen at once and saved | Must |
+| ED-251 | A map names its environment, chosen in the editor and seen there and in the game | Must |
+| ED-252 | Point, spot and directional lights are placed as objects, with their range and cone shown, colour, strength, flicker and shadows | Must |
+| ED-253 | **Post effects are a list in the environment:** added, ordered, switched on and off, with their values, and no Java | Must |
+| ED-254 | Bloom that takes only what is bright, with a limit, strength and width; glow of chosen materials; vignette, colour grading, edges, pixelation, fade | Must |
+| ED-255 | **Post effects of the game's own,** from a shader file or a graph (ED-205), appear in the same list with their parameters | Must |
+| ED-256 | Areas in a map with an environment of their own, such as a cave or a swamp, blended over a distance | Should |
+| ED-257 | A tier chooses which effects run; the panel shows each one's cost and what the phone leaves out | Must |
+| ED-258 | A day and night cycle: environments on a line of time, blended | Could |
+
+Depth of field, motion blur, SSAO, HDR tone mapping and image-based lighting stay in Phase 10 (desktop).
+
+### 5.13 Viewports
+Added 2026-12-22 at the developer's request; the details are **proposed**. The renderer draws one camera today.
+
+| ID | Requirement | Priority |
+|---|---|---|
+| ED-270 | The editor shows one, two or four views of the open map, each with its own camera, direction and drawing (lit, unlit, wire) | Must |
+| ED-271 | Selecting a camera shows its picture in a small view | Must |
+| ED-272 | The game plays in a view of its own beside the scene view | Should |
+| ED-273 | **In games:** several cameras draw one world, each to a part of the screen (split screen) | Should |
+| ED-274 | **In games:** a camera draws into a texture that materials and the UI use: monitors, mirrors, portraits, a map from above | Should |
+| ED-275 | Panels can be pulled out into windows of their own, on a second monitor | Could |
+
+Each view draws the world again, so only the view under the pointer runs at full speed; the others follow changes. Split
+screen and textures cost the same in a game: on the phone, one small extra view is the aim.
+
+### 5.14 Navigation and rooms
 | ID | Requirement | Priority |
 |---|---|---|
 | ED-180 | A map's navmesh, with its tiles and terrain, can be built and seen in the editor and baked with it | Should |
@@ -353,3 +385,5 @@ After step 3 the editor is already useful for the FPS (7b): tiles, prefabs with 
    (floors, walls, doors, stairs, ramps, roofs), props, trees and figures.
 7. **Particles** (asked for later the same day): a full particle system with trails (section 5.11, its details
    proposed).
+8. **Environment, post effects and viewports** (asked for later the same day): sections 5.12 and 5.13, details
+   proposed.

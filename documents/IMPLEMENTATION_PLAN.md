@@ -559,7 +559,9 @@ A program of the engine that opens games and demos, with tile, dungeon and terra
 | I3-1120 Hierarchy and groups in maps | F3-104 | ED-040, 041, 047 | Planned | I3-1110 |
 | I3-1130 Prefabs with children | F3-105 | ED-044 to 046 | Planned | I3-1120 |
 | I3-1140 Asset browser and import | F3-106 | ED-060 to 063, 066, 067 | Planned | I3-1105 |
-| I3-1150 Scene view, inspector, materials and environment | F3-107 | ED-020 to 029, 042, 043, 064, 065 | Planned | I3-1130, I3-1140 |
+| I3-1150 Scene view, inspector and materials | F3-107 | ED-020 to 029, 042, 043, 064 | Planned | I3-1130, I3-1140 |
+| I3-1152 Several cameras in the renderer; viewports | F3-123 | ED-270 to 275 | Proposed | I3-1150 |
+| I3-1155 Environment, lights and post effects | F3-124 | ED-250 to 258 | Proposed | I3-1150 |
 | I3-1160 Play mode | F3-108 | ED-100 to 105 | Planned | I3-1110 |
 | I3-1170 Tile sets and tile maps in games | F3-109 | ED-120, 125, 126 | Planned | S3-13, I3-1120 |
 | I3-1180 Tile builder | F3-110 | ED-120 to 124, 127, 128 | Planned | I3-1150, I3-1170 |
@@ -572,7 +574,7 @@ A program of the engine that opens games and demos, with tile, dungeon and terra
 | I3-1241 Particle system: emitters, curves, forces, collision | F3-120 | ED-220 to 225, 229 to 235 | Proposed | — |
 | I3-1242 Trails and beams | F3-121 | ED-226 to 228 | Proposed | I3-1241 |
 | I3-1243 Particle editor | F3-122 | ED-240 to 244 | Proposed | I3-1150, I3-1242 |
-| I3-1245 Shader graph | F3-119 | ED-200 to 206 | Planned | I3-1150 |
+| I3-1245 Shader graph | F3-119 | ED-200 to 206 | Planned | I3-1155 |
 | I3-1250 `demo-editor`, navmeshes in the editor, budgets | F3-117 | ED-180 to 182, EQ-01 to 08 | Planned | I3-1200, I3-1240, I3-1243, I3-1245 |
 | G3-7 Guide chapter `07-editor.md` | — | the exit gate | Planned | I3-1250 |
 
