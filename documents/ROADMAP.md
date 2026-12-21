@@ -145,13 +145,14 @@ ragdoll enemies, jumping and platforms. Android minSdk 29.
 ## Phase 7 — The editor (formerly Phase 11)
 A professional, integrated 3D editor with the ease of Unity or Godot, built right after the navmeshes, before the remaining genres, so that
 their worlds are made in it. It grows from Phase 4b's map and prefab editor and the dev tools (ADR3-003 amendment 1,
-ADR3-013); whether it becomes a standalone application is decided at the phase's start, with its own SRS and ADR
-(`EDITOR_REQUIREMENTS.md` and ADR3-014, proposed 2026-12-22).
+ADR3-013); it is a program of the engine that opens games and demos (`EDITOR_REQUIREMENTS.md` and
+ADR3-014, approved 2026-12-22).
 - **The editor's core:** scene view and gizmos, hierarchy, inspector, prefab editing, asset browser, undo, play mode.
 - **3D tile builder:** modular tiles and auto-tiling.
 - **Dungeon builder:** room-based and procedural dungeons (on `kit.procgen`), edited by hand afterwards.
 - **Terrain builder:** sculpting (mountains among them), texture painting, prefab painting, grass and tree painting,
   water placement.
+- **Shader graph:** surface shaders from nodes, written as ordinary shader assets.
 
 **Exit gate:**
 - A level of each kind (tiles, a dungeon, a terrain) built in the editor and played from it.

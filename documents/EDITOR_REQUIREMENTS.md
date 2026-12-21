@@ -1,8 +1,8 @@
 # The editor: requirements (Phase 7)
 
-> Status: **Proposed** 2026-12-22, waits for the developer's review. The software requirements specification (SRS) that
-> ADR3-003 asks for. The decisions behind it are in `adr/ADR3-014-EDITOR.md`, also proposed. No code is written from
-> this document: each task gets its own spec (F3-102 and on), approved before its code.
+> Status: **Approved** 2026-12-22 by the developer's answers in section 11, which are worked into the text. The
+> software requirements specification (SRS) that ADR3-003 asks for; the decisions behind it are in
+> `adr/ADR3-014-EDITOR.md`. Each task gets its own spec (F3-102 and on), approved before its code.
 
 ## 1. Purpose
 The roadmap asks for "a professional, integrated 3D editor with the ease of Unity or Godot", with a tile builder, a
@@ -23,7 +23,7 @@ Phase 4b built the first part (guide chapter 04b), and Phase 5b added hand-made 
 
 | Area | Today | Missing |
 |---|---|---|
-| Window | F2 over the running game; loose panels, places forgotten at exit | Docked panels, a remembered layout, starting straight in the editor |
+| Program | F2 over each running game; loose panels, places forgotten at exit | A program of the engine that opens any game or demo; docked panels, a remembered layout |
 | Scene view | Free camera, grid, outlines, picking by boxes | Several views, exact picking, box selection, hiding and locking |
 | Handles | Move, rotate, scale, with snapping, several objects | Snapping to surfaces and to other objects |
 | Hierarchy | One flat list of a map's objects | Groups and parents, searching by kind |
@@ -39,19 +39,20 @@ its `ember.ground` shader, instanced grass, planned trees, `ember.water`, physic
 and maps, hot reload.
 
 ## 3. Scope
-**In:** the editor's core, the three builders, what the games need at run time to load their results, a demo and the
+**In:** the editor's core, the three builders, a shader graph, what the games need at run time to load their results, a
+demo and the
 guide chapter.
 
 **Out of this phase:**
 - Modelling, UVs, rigging and animation: Blender.
-- A visual shader graph and visual scripting. ADR3-011 left the graph to this phase as an option; **it is proposed to
-  leave it out**, since shaders are text assets with hot reload.
+- Visual scripting.
 - Caves and overhangs in terrain. Tiles or models stand in for them.
 - Terrain streamed over kilometres. `VISION.md` rules out large open worlds.
 - Editing on a phone, working together on one file at the same time, and plug-ins by others.
 - UI screens, dialogue, timelines and particle effects.
 
 ## 4. Terms
+- **Project:** a game or demo the editor can open: its assets, its components and how its maps are played.
 - **Map:** `maps/<name>.map.json`, a list of placed objects over an optional glTF base (F3-057).
 - **Tile set:** models that fit on one grid, with rules that say which stands beside which.
 - **Tile map:** cells of a tile set, in storeys, drawn as part of a map.
@@ -65,8 +66,11 @@ guide chapter.
 ### 5.1 Workspace
 | ID | Requirement | Priority |
 |---|---|---|
-| ED-001 | The editor runs in each game's desktop dev build and shows the game's own components, shaders and assets | Must |
-| ED-002 | A run option starts a game straight in the editor, with the last file open; F2 keeps working | Must |
+| ED-001 | The editor is a desktop program of the engine. It opens any game or demo of the repository as a project, and shows that project's own components, shaders and assets | Must |
+| ED-002 | A start page lists the projects, the last opened first; opening one builds it if needed and brings back its last files. A command line option opens a project at once | Must |
+| ED-009 | Changed Java code of the open project is taken over by one command, with the open files, view and undo steps kept | Must |
+| ED-010 | An error in the project's code stops playing or loading with a message; the editor and unsaved work stay | Must |
+| ED-011 | A new project is made from the start page (`tools/new-game`) | Could |
 | ED-003 | Panels are docked round the scene view, can be moved, stacked, closed and opened, and stay so between runs; one command brings the first layout back | Must |
 | ED-004 | A menu bar and a toolbar reach every command; each shows its key and a tooltip | Must |
 | ED-005 | Several files are open as tabs, each with its own undo steps and a mark for unsaved changes | Must |
@@ -106,6 +110,7 @@ Files of today's prefabs and maps keep loading unchanged (section 7).
 | ED-060 | An asset browser shows folders, thumbnails of models, prefabs and textures, and a search by name and type | Must |
 | ED-061 | Dragging an asset into the view places it; dragging it onto a field sets the field | Must |
 | ED-062 | A file dropped into the browser is copied into the game's assets and gets its ID, with a check of what the engine can read | Should |
+| ED-067 | FBX and OBJ files are turned into glTF on import by the Blender installed on the PC, one file or a folder, with scale and textures put right | Must |
 | ED-063 | Renaming or deleting an asset lists the files that use it first, and a rename changes them | Should |
 | ED-064 | Material values and textures are changed with a live preview and saved | Should |
 | ED-065 | The environment (sky, sun, fog, ambient light) is changed with a live preview and saved | Should |
@@ -174,12 +179,25 @@ Files of today's prefabs and maps keep loading unchanged (section 7).
 
 Rivers that flow downhill are not asked for: the water shader draws level sheets.
 
-### 5.10 Navigation and rooms
+### 5.10 Shader graph
+| ID | Requirement | Priority |
+|---|---|---|
+| ED-200 | Nodes are joined into a surface shader: inputs (parameters, textures, UVs, position, normal, time), maths, noise, and outputs (colour, normal, roughness, glow, alpha, vertex offset) | Must |
+| ED-201 | The graph writes an ordinary shader asset (ADR3-011), which games load without knowing the graph; the graph is kept in a file beside it | Must |
+| ED-202 | The result is previewed on a ball, a cube or a model of the project while it is changed | Must |
+| ED-203 | A mistake is shown at its node, and the last good shader stays in use | Must |
+| ED-204 | Generated shaders keep the engine's lighting, shadows, fog and tiers, and run on OpenGL ES 3.0 | Must |
+| ED-205 | Post effects as graphs | Could |
+| ED-206 | Groups of nodes saved to be used again | Could |
+
+Hand-written shaders are not turned into graphs.
+
+### 5.11 Navigation and rooms
 | ID | Requirement | Priority |
 |---|---|---|
 | ED-180 | A map's navmesh, with its tiles and terrain, can be built and seen in the editor and baked with it | Should |
 | ED-181 | `navLink`s are placed and moved by both ends | Should |
-| ED-182 | Rooms for the world generator and hand-made places (04b, 05b) keep working as they do | Must |
+| ED-182 | Rooms for the world generator and hand-made places (04b, 05b) are edited as today, in the new program | Must |
 
 ## 6. Quality
 | ID | Requirement | Measured by |
@@ -187,7 +205,7 @@ Rivers that flow downhill are not asked for: the water shader draws level sheets
 | EQ-01 | 60 frames a second in the editor on the development PC, with 5 000 objects, or a terrain of 512 × 512 m | a scripted editor run |
 | EQ-02 | A brush of 20 m changes what is seen within 33 ms | the same |
 | EQ-03 | A map of 5 000 objects opens in 3 s and saves in 1 s | the same |
-| EQ-04 | Playing starts within 3 s of the key, and comes back within 1 s | the same |
+| EQ-04 | Playing starts within 3 s of the key, and comes back within 1 s. A project that is built already opens in 10 s | the same |
 | EQ-05 | Nothing of the editor is in release or Android builds | the build's check |
 | EQ-06 | Undo gives back exactly the same file, for every command | a test for each command |
 | EQ-07 | Every requirement marked Must has a test without a window, or a scripted run | the specs |
@@ -215,6 +233,7 @@ Each file has one writer (ADR3-013). Blender writes glTF; the editor writes ever
 | `tilemaps/<name>.tilemap.json` | cells, one row to a line, so git can merge them | new |
 | `terrain/<name>.terrain` | heights and painted weights, binary with a version and a hash | new |
 | `terrain/<name>.terrain.json` | size, layers, water, kinds of grass and trees | new |
+| `shaders/<name>.graph.json` | a shader graph, beside the shader it writes | new |
 | The editor's layout and recovery copies | windows, last files | outside the assets, not in git |
 
 The names are proposals; the specs settle them. A map is loaded with the same `LevelLoader` call as today, whatever it
@@ -222,21 +241,26 @@ contains.
 
 ## 8. Limits set by earlier decisions
 - **Libraries:** only the registered ones. Docking, handles and drag and drop are in imgui-java 1.92.7.1, which is in
-  use. Nothing needs a download.
-- **Modules:** `ember-devtools` holds the editor and depends on `ember-core` and `kit-gameplay`. Physics and navmeshes
-  reach it through `EditorOptions`, as today. What games need at run time goes to `ember-core` and the kits, with no
+  use, as is its node editor for the shader graph. Nothing needs a download.
+- **Modules:** a new desktop module, `ember-editor`, holds the editor. It may use every engine module and kit; none
+  of them, and no game, depends on it. What games need at run time goes to `ember-core` and the kits, with no
   genre words in the core.
 - **The Blender add-on** stays as it is, for shapes and for levels made there.
+- **The sample assets** (`assests/prototype-synty`, 48 MB, from the developer) are Synty's. Synty's licence does not
+  allow sharing its source files outside the team, and this repository is public. The folder and everything made from
+  it (glTF, textures) are therefore kept out of git, and come into builds from the developer's PC only. What is in
+  git, tests included, must work without them.
 - **Generated ground** (Phase 5b) is not replaced. It is made by rules while playing; a terrain is made by hand.
 
 ## 9. Order of work
 The task list with IDs is in `IMPLEMENTATION_PLAN.md`, Phase 7:
-1. Two spikes: the docked workspace, and tiles and terrain on the phone.
-2. The core: workspace, undo and recovery, hierarchy, prefabs with children, assets, inspector and placing, play mode.
+1. Two spikes: the editor program with docked panels and a loaded project, and tiles and terrain on the phone.
+2. The core: program, workspace, undo and recovery, hierarchy, prefabs with children, assets, inspector, play mode.
 3. Tiles: loading and drawing them, then the builder.
 4. Dungeons: the generator, then the builder.
 5. Terrain: loading and drawing it, sculpting, painting and water, then plants and prefabs.
-6. The demo with one level of each kind, budgets, and guide chapter `07-editor.md`.
+6. The shader graph.
+7. The demo with one level of each kind, budgets, and guide chapter `07-editor.md`.
 
 After step 3 the editor is already useful for the FPS (7b): tiles, prefabs with children and play mode.
 
@@ -245,19 +269,18 @@ After step 3 the editor is already useful for the FPS (7b): tiles, prefabs with 
 - **Prefabs with children** change what a prefab is: spawning, pools, saves and overrides all use it. It has a task of
   its own, before the builders depend on it.
 - **Tiles in great number** may be too slow on the phone as single models. S3-13 compares merged meshes with instances.
-- **A game that fails to start** has no editor either. Section 11, question 1 weighs this.
+- **Loading a project's code** into the editor's process is new here. S3-12 tries it before the first spec; the
+  fallback is to start the editor again with the project's classes.
+- **A hard crash of a native library** while playing takes the editor with it. Recovery (ED-083) limits the loss.
+- **Two editors for a while:** F2 in the games stays until the new program does all it does (I3-1160), then goes. The
+  F1 panels stay in the games.
 - **Ease of use** is not proved by tests. The developer tries each step by hand before the next begins.
 
-## 11. Questions for the developer
-Each has a proposal, which counts if the document is approved without a word on it.
-
-1. **Inside the game or a separate application?** *Proposed:* inside the game's dev build, with a run option that
-   starts straight in the editor (ED-002). A separate application would have to load each game's components and shaders
-   itself. Reasons are in ADR3-014.
-2. **How large is a terrain?** *Proposed:* up to 512 × 512 m on desktop, 256 × 256 m aimed at on the phone.
-3. **Prefabs with children: now?** *Proposed:* yes, in the core step. It is the largest change to the engine here, but
-   buildings, vehicles and lamps in later phases need it.
-4. **Are dungeons made in the editor, or while playing?** *Proposed:* both, with one generator (ED-141, ED-146).
-5. **Shader graph?** *Proposed:* no. Material values are edited instead (ED-064).
-6. **What do the sample levels look like?** *Proposed:* a low-poly tile set of about 25 pieces, made by a Blender script
-   as the other demos' models are. No download.
+## 11. The developer's answers (2026-12-22)
+1. **Inside the game or a separate application?** "Editor will be part of the engine, it will load the game or demos."
+2. **How large is a terrain?** As proposed: up to 512 × 512 m on desktop, 256 × 256 m aimed at on the phone.
+3. **Prefabs with children now?** As proposed: yes, in the core step.
+4. **Dungeons in the editor or while playing?** As proposed: both, with one generator.
+5. **A visual shader graph?** Yes (section 5.10).
+6. **The sample levels' look?** The assets in `assests/prototype-synty`: the pack's building pieces of 1, 2 and 5 units
+   (floors, walls, doors, stairs, ramps, roofs), props, trees and figures.

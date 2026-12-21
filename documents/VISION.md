@@ -59,7 +59,8 @@ moves).
 
 ## Not goals (for now)
 - A standalone visual editor before the runtime is proven (ADR3-003). Levels and rooms come from Blender (glTF) and
-  data files; the in-game map and prefab editor comes in Phase 4b (ADR3-013).
+  data files; the in-game map and prefab editor comes in Phase 4b (ADR3-013),
+  the editor program in Phase 7 (ADR3-014).
 - Photorealism, ray tracing, Vulkan, consoles and iOS.
 - Multiplayer: local co-op is a later candidate; online networking stays out.
 - Large open worlds with streaming terrain. The first game's world grows by generated sectors of rooms; the physics

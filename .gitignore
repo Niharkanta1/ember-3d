@@ -39,3 +39,6 @@ Thumbs.db
 
 # Python bytecode from asset scripts
 __pycache__/
+
+# Synty's pack: its licence keeps source files within the team, and this repository is public (ADR3-014)
+assests/prototype-synty/

@@ -1,8 +1,8 @@
-# ADR3-014: The editor stays inside the game's dev build; tiles and terrain are files of their own
+# ADR3-014: The editor is a program of the engine that loads games; tiles and terrain are files of their own
 
-- Status: Proposed (2026-12-22)
+- Status: Accepted (the developer's answers, 2026-12-22)
 - Date: 2026-12-22
-- Builds on: ADR3-003 (amendments 1 and 2), ADR3-013. Requirements: `EDITOR_REQUIREMENTS.md`
+- Amends: ADR3-013 (where the editor runs). Builds on: ADR3-003. Requirements: `EDITOR_REQUIREMENTS.md`
 
 ## Context
 - Phase 7 builds the full editor: a professional workspace, a tile builder, a dungeon builder and a terrain builder.
@@ -14,12 +14,20 @@
 
 ## Decision
 ### 1. Where the editor runs
-**Inside each game's desktop dev build,** in `ember-devtools`, as now. A run option opens the editor at once, without
-playing first, so that it feels like a program of its own. No standalone application is built.
+**A desktop program of the engine,** in the new module `ember-editor`, which opens a game or a demo as a project (the
+developer: "editor will be part of the engine, it will load the game or demos").
+- **A project tells the editor** its name, assets, components and how it plays a map: what `EditorOptions` and the
+  game's `ComponentSetup` say today, found by the editor instead of handed over by the game's launcher.
+- **Its code runs in the editor's process,** so that the view shows what the game shows, and play mode can be paused and
+  looked into. *First choice:* the engine, the kits and their native libraries belong to the editor, and only the
+  project's own classes get a class loader, thrown away when the code changes. *Fallback:* the editor starts itself
+  again with the project's classes. S3-12 decides.
+- **Phase 4b's code moves** from `ember-devtools` to `ember-editor`. F2 in the games goes once the program does all it
+  does; the F1 panels stay.
 
 ### 2. The workspace
-Dear ImGui's docking, from the registered imgui-java 1.92.7.1. The scene is drawn in the middle, by the game's own
-renderer. Spike S3-12 confirms docking, thumbnails and text at high display scales before the first spec.
+Dear ImGui's docking, from the registered imgui-java 1.92.7.1, and its node editor for the shader graph. The scene is
+drawn in the middle by the engine's own renderer. S3-12 confirms docking, thumbnails and text at high display scales.
 
 ### 3. Files
 - **A map stays the thing a game loads.** It names its tile maps and its terrain, each a file of its own.
@@ -42,10 +50,17 @@ except the seed and rules kept for another try. The same generator can be called
 ### 6. Undo
 A step holds only what changed: fields, cells, or the block of heights a stroke touched.
 
+### 7. Shader graphs
+A graph writes an ordinary shader asset of ADR3-011, so games and Android builds know nothing of graphs. This takes up
+ADR3-011's third alternative.
+
+### 8. Sample assets
+The developer's Synty pack is used for the demo. It and what is made from it stay out of git, since the repository is
+public and the licence keeps source files within the team.
+
 ## Alternatives
-1. **A standalone application that loads games.** It starts without the game and survives the game's crash. But it must
-   load each game's compiled classes, registry, shaders and scenes, keep two processes in step for play mode, and be
-   packaged. The gain is small while each game's dev build already starts in seconds.
+1. **Inside each game's dev build, as in Phase 4b** (proposed first). Nothing to load, but no single program for all
+   games, and a game that does not start has no editor. The developer chose otherwise.
 2. **A desktop toolkit (Swing, JavaFX) with the game's view inside it.** It has better text and menus, but a new
    dependency, and mixing its window with LWJGL's is fragile, on macOS above all.
 3. **An existing editor** (Godot, Unity, Tiled, TrenchBroom) with an exporter. Much is free, but no Ember prefab,
@@ -58,16 +73,16 @@ A step holds only what changed: fields, cells, or the block of heights a stroke 
 - **No download and no new dependency.**
 - **`ember-core` grows** by two packages, for tiles and terrain. Neither is a genre word.
 - **Prefabs change** for every game: spawning, pooling and saving must handle children. That task comes early.
-- **A game that does not start has no editor.** The run option skips the game's first scene, which removes the commonest
-  cause.
-- The question of a standalone application is closed. It is opened again only by a new ADR.
+- **A clone without the Synty pack** builds and passes its tests, but the demo's levels need the pack.
+- **FBX and OBJ** must become glTF; the developer's Blender does it.
 
 ## Risks
+- **Loading a project's code** has not been done here; S3-12 tries both ways first.
 - **Docking in imgui-java** has not been used here. S3-12 tries it first; without it, panels keep fixed places.
 - **Tiles and terrain on the phone.** S3-13 measures before their formats are fixed.
-- **Size.** Sixteen tasks, two spikes and a guide chapter. The tile step is useful alone, so the phase can
+- **Size.** Eighteen tasks, two spikes and a guide chapter. The tile step is useful alone, so the phase can
   pause after it.
 
 ## Impacted specifications
 `EDITOR_REQUIREMENTS.md`, `ROADMAP.md`, `IMPLEMENTATION_PLAN.md`, `TECHNICAL_DECISIONS.md`, `ARCHITECTURE.md`,
-`VISION.md`, F3-003 (prefabs), F3-055 to F3-059. New specs F3-102 to F3-117.
+`VISION.md`, F3-003 (prefabs), F3-055 to F3-059. New specs F3-102 to F3-119.
