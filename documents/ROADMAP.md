@@ -152,6 +152,7 @@ ADR3-014, approved 2026-12-22).
 - **Dungeon builder:** room-based and procedural dungeons (on `kit.procgen`), edited by hand afterwards.
 - **Terrain builder:** sculpting (mountains among them), texture painting, prefab painting, grass and tree painting,
   water placement.
+- **Particle system:** effects of several emitters, forces, collision, trails and beams, with an editor.
 - **Shader graph:** surface shaders from nodes, written as ordinary shader assets.
 
 **Exit gate:**

@@ -569,12 +569,15 @@ A program of the engine that opens games and demos, with tile, dungeon and terra
 | I3-1220 Sculpting | F3-114 | ED-160 to 163 | Planned | I3-1150, I3-1210 |
 | I3-1230 Layers, paths and water | F3-115 | ED-164, 168, 170 | Planned | I3-1220 |
 | I3-1240 Grass, trees and painted prefabs | F3-116 | ED-165 to 167 | Planned | I3-1230 |
+| I3-1241 Particle system: emitters, curves, forces, collision | F3-120 | ED-220 to 225, 229 to 235 | Proposed | — |
+| I3-1242 Trails and beams | F3-121 | ED-226 to 228 | Proposed | I3-1241 |
+| I3-1243 Particle editor | F3-122 | ED-240 to 244 | Proposed | I3-1150, I3-1242 |
 | I3-1245 Shader graph | F3-119 | ED-200 to 206 | Planned | I3-1150 |
-| I3-1250 `demo-editor`, navmeshes in the editor, budgets | F3-117 | ED-180 to 182, EQ-01 to 08 | Planned | I3-1200, I3-1240, I3-1245 |
+| I3-1250 `demo-editor`, navmeshes in the editor, budgets | F3-117 | ED-180 to 182, EQ-01 to 08 | Planned | I3-1200, I3-1240, I3-1243, I3-1245 |
 | G3-7 Guide chapter `07-editor.md` | — | the exit gate | Planned | I3-1250 |
 
 **In steps:** the core (I3-1100 to I3-1160), tiles (I3-1170, I3-1180), dungeons (I3-1190, I3-1200), terrain (I3-1210 to
-I3-1240), the shader graph (I3-1245), then the demo and the guide. The developer tries each step by hand before the
+I3-1240), particles (I3-1241 to I3-1243), the shader graph (I3-1245), then the demo and the guide. The developer tries each step by hand before the
 next begins.
 
 **Working cheaply** (the developer, 2026-12-22):

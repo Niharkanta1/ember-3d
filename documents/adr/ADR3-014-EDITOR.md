@@ -80,9 +80,9 @@ public and the licence keeps source files within the team.
 - **Loading a project's code** has not been done here; S3-12 tries both ways first.
 - **Docking in imgui-java** has not been used here. S3-12 tries it first; without it, panels keep fixed places.
 - **Tiles and terrain on the phone.** S3-13 measures before their formats are fixed.
-- **Size.** Eighteen tasks, two spikes and a guide chapter. The tile step is useful alone, so the phase can
+- **Size.** Twenty-one tasks, two spikes and a guide chapter. The tile step is useful alone, so the phase can
   pause after it.
 
 ## Impacted specifications
 `EDITOR_REQUIREMENTS.md`, `ROADMAP.md`, `IMPLEMENTATION_PLAN.md`, `TECHNICAL_DECISIONS.md`, `ARCHITECTURE.md`,
-`VISION.md`, F3-003 (prefabs), F3-055 to F3-059. New specs F3-102 to F3-119.
+`VISION.md`, F3-003 (prefabs), F3-055 to F3-059. New specs F3-102 to F3-122.

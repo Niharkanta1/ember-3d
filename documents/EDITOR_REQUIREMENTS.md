@@ -39,8 +39,8 @@ its `ember.ground` shader, instanced grass, planned trees, `ember.water`, physic
 and maps, hot reload.
 
 ## 3. Scope
-**In:** the editor's core, the three builders, a shader graph, what the games need at run time to load their results, a
-demo and the guide chapter.
+**In:** the editor's core, the three builders, a shader graph, a full particle system with its
+editor, what the games need at run time to load their results, a demo and the guide chapter.
 
 **Out of this phase:**
 - Modelling, UVs, rigging and animation: Blender.
@@ -48,7 +48,7 @@ demo and the guide chapter.
 - Caves and overhangs in terrain. Tiles or models stand in for them.
 - Terrain streamed over kilometres. `VISION.md` rules out large open worlds.
 - Editing on a phone, working together on one file at the same time, and plug-ins by others.
-- UI screens, dialogue, timelines and particle effects.
+- UI screens, dialogue and timelines.
 
 ## 4. Terms
 - **Project:** a game or demo the editor can open: its assets, its components and how its maps are played.
@@ -219,7 +219,45 @@ Rivers that flow downhill are not asked for: the water shader draws level sheets
 
 Hand-written shaders are not turned into graphs.
 
-### 5.11 Navigation and rooms
+### 5.11 Particle system
+Added 2026-12-22 at the developer's request ("a full fledged particle system including trails"); the details are
+**proposed**. Today (F3-031, F3-074) an effect is one kind of camera-facing dot thrown from a point in a burst or a
+steady stream, simulated on the CPU, plus weather round the camera. It cannot collide, start other effects, draw trails
+or be edited in a tool.
+
+**In games**
+| ID | Requirement | Priority |
+|---|---|---|
+| ED-220 | An effect is made of several emitters with their own delay, length, loop and bursts, played, stopped and moved as one | Must |
+| ED-221 | Particles start from a point, ball, half ball, cone, box, ring, line, or a model's surface, and move with their entity or stay in the world | Must |
+| ED-222 | Curves and colour gradients over a particle's life for size, speed, turn, colour and alpha, with random ranges | Must |
+| ED-223 | Forces: gravity, drag, wind, turbulence, swirl round an axis, pull to a point | Must |
+| ED-224 | Drawn as camera-facing, stretched, flat on the ground or upright pictures, or as small models | Must |
+| ED-225 | Animated pictures from a sheet of frames | Must |
+| ED-226 | **Particle trails:** each particle draws a ribbon behind it, with its own width, colour and length over time | Must |
+| ED-227 | **Trails of things:** a component draws a ribbon behind a moving entity or bone: bullets, dashes, tyres; and between two moving points of a blade: sword swings | Must |
+| ED-228 | **Beams** between two points, straight or jagged: lasers, lightning | Should |
+| ED-229 | Particles bounce, stop or die on the ground, colliders and physics bodies | Must |
+| ED-230 | A particle's birth, hit or death starts another emitter, a decal or a sound | Must |
+| ED-231 | Soft edges where particles meet the world, and alpha particles drawn from far to near | Must |
+| ED-232 | Particles take the scene's light and fog; chosen ones are lights themselves, within the light limit | Should |
+| ED-233 | Limits by quality tier; distant and unseen effects are simulated less or not at all; the least important end first when full | Must |
+| ED-234 | Particles simulated on the GPU, for tens of thousands on desktop | Could |
+| ED-235 | Effects and code of today work unchanged; a game step with running effects makes no garbage | Must |
+
+**In the editor**
+| ID | Requirement | Priority |
+|---|---|---|
+| ED-240 | An effect is made and changed with a live preview: play, pause, single steps, speed, a moving source for trails | Must |
+| ED-241 | Emitters as a list with modules switched on and off; curves and gradients drawn with the mouse | Must |
+| ED-242 | Effects are placed in maps and prefabs, and previewed there | Must |
+| ED-243 | The preview shows particles alive, draw calls and milliseconds, with a warning over the phone's limit | Must |
+| ED-244 | Ready effects to begin from: fire, smoke, sparks, explosion, muzzle flash, magic, dust, waterfall, sword swing, bullet trail, lightning | Must |
+
+Proposed limits, measured in the first task: 2 000 particles and 30 trails in view within 2 ms of CPU a frame on the
+phone; 20 000 particles and 200 trails within 2 ms on desktop.
+
+### 5.12 Navigation and rooms
 | ID | Requirement | Priority |
 |---|---|---|
 | ED-180 | A map's navmesh, with its tiles and terrain, can be built and seen in the editor and baked with it | Should |
@@ -260,6 +298,7 @@ Each file has one writer (ADR3-013). Blender writes glTF; the editor writes ever
 | `tilemaps/<name>.tilemap.json` | cells, one row to a line, so git can merge them | new |
 | `terrain/<name>.terrain` | heights and painted weights, binary with a version and a hash | new |
 | `terrain/<name>.terrain.json` | size, layers, water, kinds of grass and trees | new |
+| `effects/<name>.effect.json` | emitters, modules, trails | a new version; today's files load |
 | `shaders/<name>.graph.json` | a shader graph, beside the shader it writes | new |
 | The editor's layout and recovery copies | windows, last files | outside the assets, not in git |
 
@@ -286,8 +325,9 @@ The task list with IDs is in `IMPLEMENTATION_PLAN.md`, Phase 7:
 3. Tiles: loading and drawing them, then the builder.
 4. Dungeons: the generator, then the builder.
 5. Terrain: loading and drawing it, sculpting, painting and water, then plants and prefabs.
-6. The shader graph.
-7. The demo with one level of each kind, budgets, and guide chapter `07-editor.md`.
+6. Particles: the system, trails and beams, then their editor.
+7. The shader graph.
+8. The demo with one level of each kind, budgets, and guide chapter `07-editor.md`.
 
 After step 3 the editor is already useful for the FPS (7b): tiles, prefabs with children and play mode.
 
@@ -311,3 +351,5 @@ After step 3 the editor is already useful for the FPS (7b): tiles, prefabs with 
 5. **A visual shader graph?** Yes (section 5.10).
 6. **The sample levels' look?** The assets in `assests/prototype-synty`: the pack's building pieces of 1, 2 and 5 units
    (floors, walls, doors, stairs, ramps, roofs), props, trees and figures.
+7. **Particles** (asked for later the same day): a full particle system with trails (section 5.11, its details
+   proposed).
