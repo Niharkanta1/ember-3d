@@ -52,6 +52,9 @@ public final class MeshSearch {
     private long goalPolygon;
     private int nodes;
     private Status status = Status.FAILURE;
+    /** The way last finished does not end at its goal. */
+    public boolean wayPartial;
+    private float[] wayEnd = goal;
 
     /** @param maxNodes the most polygons one path search looks at */
     public MeshSearch(DetourMesh mesh, int maxNodes) {
@@ -73,6 +76,11 @@ public final class MeshSearch {
             return false;
         }
         return take(nearest.point, nearest.found);
+    }
+
+    /** Whether a polygon is still there and may be used. */
+    public boolean allowed(long at, PolyFilter filter) {
+        return query.isValidPolyRef(at, filter);
     }
 
     /** The mesh's surface under or over a point of a polygon; false if the polygon is gone. */
@@ -244,35 +252,52 @@ public final class MeshSearch {
     /** Pulls the way found into corners; false if there is none, or if a tile it needs was taken away. */
     public boolean finish(Corners out) {
         out.clear();
-        if (status.isFailed()) {
+        List<Long> way = settle();
+        if (way == null) {
             return false;
         }
-        List<Long> way = query.finalizeSlicedFindPath().result;
-        float[] end = goal;
-        if (way.get(way.size() - 1) != goalPolygon) {
-            way = query.wayToNearest(goal);
-            if (way == null) {
-                return false;
-            }
-            out.partial = true;
-            Result<ClosestPointOnPolyResult> last = query.closestPointOnPoly(way.get(way.size() - 1), goal);
-            if (last.failed()) {
-                return false;
-            }
-            end = last.result.getClosest();
-        }
-        status = Status.FAILURE;   // a search is finished once
+        out.partial = wayPartial;
         for (int i = 0; i < way.size(); i++) {
             if (mesh.getTileAndPolyByRef(way.get(i)).failed()) {
                 return false;
             }
         }
-        if (!pull(way, end, out)) {
+        if (!pull(way, wayEnd, out)) {
             out.clear();
             return false;
         }
         out.partial |= out.full;
         return true;
+    }
+
+    /** Only where the way found ends: the goal, or the nearest point to it when {@link #wayPartial}. */
+    public boolean finishEnd() {
+        List<Long> way = settle();
+        return way != null && take(wayEnd, way.get(way.size() - 1));
+    }
+
+    /** Ends the search: its polygons, with {@link #wayPartial} and {@link #wayEnd}; null if there is no way. */
+    private List<Long> settle() {
+        wayPartial = false;
+        wayEnd = goal;
+        if (status.isFailed()) {
+            return null;
+        }
+        List<Long> way = query.finalizeSlicedFindPath().result;
+        if (way.get(way.size() - 1) != goalPolygon) {
+            wayPartial = true;
+            way = query.wayToNearest(goal);
+            if (way == null) {
+                return null;
+            }
+            Result<ClosestPointOnPolyResult> last = query.closestPointOnPoly(way.get(way.size() - 1), goal);
+            if (last.failed()) {
+                return null;
+            }
+            wayEnd = last.result.getClosest();
+        }
+        status = Status.FAILURE;   // a search is finished once
+        return way;
     }
 
     /** Each stretch of ground between two links by itself, so that no corner at a link is lost. */
@@ -316,7 +341,7 @@ public final class MeshSearch {
     /** Adds a link's two corners, or none if both do not fit. */
     private boolean link(Tupple2<MeshTile, Poly> at, Tupple2<float[], float[]> ends, Corners out) {
         OffMeshConnection link = connection(at.first, at.second);
-        byte kind = (byte) (Integer.numberOfTrailingZeros(at.second.flags / TileBuild.LINK_FLAG) + 1);
+        byte kind = (byte) (linkKind(at.second) + 1);
         boolean atStart = out.lastIsWalk();
         if (out.room() < (atStart ? 1 : 2)) {
             out.full = true;
@@ -331,7 +356,12 @@ public final class MeshSearch {
         return true;
     }
 
-    private static OffMeshConnection connection(MeshTile tile, Poly poly) {
+    /** The kind of a link, as {@code NavLinkKind} counts. */
+    static int linkKind(Poly poly) {
+        return Integer.numberOfTrailingZeros(poly.flags / TileBuild.LINK_FLAG);
+    }
+
+    static OffMeshConnection connection(MeshTile tile, Poly poly) {
         return tile.data.offMeshCons[poly.index - tile.data.header.offMeshBase];
     }
 

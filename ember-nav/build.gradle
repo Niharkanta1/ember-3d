@@ -9,6 +9,7 @@ dependencies {
     // Used only in dev.ember3d.nav.internal.
     implementation libs.recast4j.recast
     implementation libs.recast4j.detour
+    implementation libs.recast4j.crowd
 
     testImplementation testFixtures(project(':ember-core'))
 }

@@ -97,7 +97,7 @@
 | F3-094 | Phone budgets for the physics shooter (`F3-094-PHYSICS-SHOOTER-PHONE-BUDGETS.md`) | 5b | the game, any module | In progress; phone rounds pending |
 | F3-095 | The `ember-nav` module and building navmeshes (`F3-095-NAVMESH-MODULE-AND-BUILDING.md`) | 6 | `ember-nav` (`ember.nav`) | Implemented 2026-12-21 (desktop numbers) |
 | F3-096 | Path queries on navmeshes (`F3-096-NAVMESH-PATH-QUERIES.md`) | 6 | `ember-nav` (`ember.nav`) | Implemented 2026-12-21 (desktop numbers) |
-| F3-097 | Crowds on navmeshes (`F3-097-NAVMESH-CROWDS.md`) | 6 | `ember-nav` (`ember.nav`) | Draft; approved 2026-12-21 |
+| F3-097 | Crowds on navmeshes (`F3-097-NAVMESH-CROWDS.md`) | 6 | `ember-nav` (`ember.nav`) | Implemented 2026-12-21 (desktop numbers) |
 | F3-098 | Navmesh changes and streaming (`F3-098-NAVMESH-CHANGES-AND-STREAMING.md`) | 6 | `ember-nav` (`ember.nav`) | Draft; approved 2026-12-21 |
 | F3-099 | Navmesh inputs from levels, maps and generated ground (`F3-099-NAVMESH-INPUTS-FROM-LEVELS-AND-GROUND.md`) | 6 | `ember-nav`, `kit-nav`, `tools/asset-tools` | Draft; approved 2026-12-21 |
 | F3-100 | `kit-nav`: the AI kit on navmeshes (`F3-100-KIT-NAV-BRIDGE.md`) | 6 | `kit-gameplay` (`kit.ai`), `kit-nav` | Draft; approved 2026-12-21 |

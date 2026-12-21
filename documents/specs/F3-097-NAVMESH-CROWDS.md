@@ -1,7 +1,7 @@
 # F3-097 — Crowds on navmeshes
 
-- Status: Draft, approved by the developer 2026-12-21 with the rest of Phase 6's specs (F3-095 to F3-101), every
-  proposal as written (the nav worker thread included)
+- Status: Implemented 2026-12-21 (I3-1020), measured on desktop only; approved by the developer 2026-12-21 with the
+  rest of Phase 6's specs (F3-095 to F3-101), every proposal as written (the nav worker thread included)
 - Phase: 6
 - Module / package: `ember-nav` (`ember.nav`)
 - Depends on: F3-095, F3-096, S3-04 (crowd costs)
@@ -147,3 +147,62 @@ crowd.setTarget(guard, doorway);
 1. Detour's crowd moves agents on the mesh without physics; a character pushed off the mesh by physics is pulled back
    to the nearest point, which can look like a jump. The bridge (F3-100) keeps pushes small.
 2. Crowds larger than about 100 agents need more than one crowd or a coarser update rate (Phase 9).
+
+## Implementation notes (I3-1020, 2026-12-21)
+- `CrowdAgent`, `CrowdState`, `NavCrowd`, `CrowdSystem`, `CrowdArrived`, `CrowdNoWay`, `CrowdLinkReached`,
+  `CrowdDrawing` and `NavKit`; inside, `CrowdMember` (an entity and its agent) and, on Detour's crowd, `MeshCrowd` and
+  `Walker`. `detour-crowd` 1.5.12 joined the module's dependencies (approved with the others).
+- **Avoidance weights:** with Detour's own, two groups of 25 meeting in the 4 m doorway took 34 s on average over 20
+  layouts and agents stood for up to 8 s. Looking 1.2 s ahead with less weight on the time to a touch (0.3) and on the
+  present velocity (0.25) and pushing overlaps apart fully, they take 18 s. `LOW`, `MEDIUM` and `HIGH` differ only in
+  how many velocities are tried.
+- **Those that stand step aside** for one that walks into them. Without it an agent at its target could block another
+  for good: Detour's avoidance ends in standing still in front of it.
+- **Unreachable targets:** Detour goes to a poor end (see F3-096) and searches again every second. The crowd searches
+  once itself, at most two agents a step, and sends the agent to the point nearest to the target.
+- **Moving targets:** `setTarget` may be called each step. While a target moves less than 2 m at a time its way is drawn
+  out, and found anew after 6 m; a new search waits until the last has ended, or a chaser would never get a whole way.
+- **Links:** Detour would slide the agent over in its own time, and end a vertical link at once. The crowd stops it at
+  the trigger, about a metre before the link; it walks up to the start, `CrowdLinkReached` is raised there and the set
+  time runs from there. A jump is an arc that always rises first; a drop goes out over the edge, then down.
+- **Order:** Detour keeps its agents in a hash set, so each run would step them differently; the crowd steps them in
+  the order they came.
+
+**Good to know**
+- `CrowdAgent` needs a `Transform` too. Agents with a parent are not supported: positions are the world's.
+- `MOVE_ENTITY` puts the entity on the mesh, which lies up to 0.4 m over the real ground, as in F3-096.
+- An entity moved by something else in either mode is followed; one put far off finds its way anew from there.
+- An agent has arrived within `arrivalDistance` and brakes there. Many agents sent to one point do not fit in 0.5 m.
+- In a dense jam bodies overlap for a moment: nearest 0.50 m between centres at a radius of 0.4 m in the test's
+  layout, 0.43 m over the 20 layouts.
+- A world takes one `CrowdSystem`, as it takes one system of a class.
+
+**Checked**
+- 25 new tests, 97 in `ember-nav`: `CrowdSystemTest` (criteria 1 and 4: 50 agents through the doorway in 16.6 s, none
+  standing longer than 1.3 s; arriving, steering by hand, a target moving each step, no way, a tile taken away and
+  back, misuse, the prefab component, drawing), `CrowdVelocityModeTest` (2: pushed sideways and back for 2 s; thrown off
+  a bridge), `CrowdLinksTest` (3: each kind of link in its time, back up a ladder, moved by the game, by velocity,
+  stopped half-way, 12 agents down one drop), `CrowdAllocationTest`.
+- Desktop, generated ground of 96 x 96 m with 90 boxes, agents sent on as they arrive; the garbage is recast4j's
+  (measured with 60 agents off the mesh, which Detour does not see: they add none):
+
+| Agents, avoidance | Step, median | 99 of 100 under | Garbage a second |
+|---|---|---|---|
+| 24, medium | 0.12 ms | 0.73 ms | 22 MB |
+| 50, medium | 0.20 ms | 1.24 ms | 42 MB |
+| 50, low | 0.16 ms | 0.37 ms | 38 MB |
+| 50, high | 0.24 ms | 0.45 ms | 51 MB |
+
+- Not checked: the phone's times and criterion 5, which are F3-101's. `NavCrowd`'s Javadoc names the emulator's
+  numbers from S3-04 until then.
+
+**Deviations**
+- `CrowdSystem(World, NavCrowd)` and `(World, NavCrowd, EventBus)`, as `PhysicsSystem` and `Physics`: a system needs
+  its world for its family, and events their bus. The system disposes the crowd when the world is cleared.
+- `CrowdLinkReached` carries the link's start and end too, as the scope says and the sketch left out.
+- `CrowdDrawing.draw(crowd, DebugOverlay)`, as `NavMeshDrawing`.
+- `desiredVelocity` is written in both modes, so that the wanted velocity can be read beside the real one.
+- `setTarget` is false for an agent of a full crowd as well.
+- Links of the kind `CUSTOM`, which the spec gives no time, are walked at the agent's top speed.
+- The engine's own weights and the stepping aside, above.
+- Added: `NavCrowd(mesh)` with the default sizes.
