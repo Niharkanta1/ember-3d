@@ -213,6 +213,8 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   included), and the download of recast4j for S3-04.
   I3-1000 done 2026-12-21: `ember-nav` builds navmeshes solo or in tiles, saves them as bytes, builds tiles on the nav
   worker thread and draws them for debugging (F3-095; Android minSdk 24 for games that use it).
+  I3-1010 done 2026-12-21: path queries (F3-096): ways with area costs and off-mesh links, nearest and random points,
+  straight walks, steps along the surface, and searches spread over frames; measured on desktop only.
   S3-04 run 2026-12-21 on desktop and the API 23 and 24 emulators (`demos/spike-s3-04`): recast4j 1.5.12 works from
   API 24 (its path search needs an API 24 constructor), every mesh is the same everywhere, the tile cache handles
   obstacles in under 2 ms, and crowds make 20 to 60 MB of garbage a second. The phone rounds

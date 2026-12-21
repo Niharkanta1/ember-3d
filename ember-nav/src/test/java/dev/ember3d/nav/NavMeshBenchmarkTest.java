@@ -14,7 +14,7 @@ class NavMeshBenchmarkTest {
     private static final int SAMPLES = 193;   // 96 m at 0.5 m
     private static final int ROUNDS = 10;
 
-    private static NavInput ground() {
+    static NavInput ground() {
         float[] heights = new float[SAMPLES * SAMPLES];
         for (int z = 0; z < SAMPLES; z++) {
             for (int x = 0; x < SAMPLES; x++) {

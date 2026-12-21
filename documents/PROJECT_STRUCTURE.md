@@ -23,7 +23,7 @@ ember-3d/
 ├── ember-android/               # Android base launcher, ES 3.0 manifest (I3-050)
 ├── ember-devtools/              # ImGui dev tools, hot-reload watcher (I3-060); holds the in-game editor (Phase 4b)
 ├── ember-physics/               # rigid bodies on Jolt (F3-060), queries and events (F3-061), levels (F3-062), joints and movers (F3-063), capsules (F3-064)
-├── ember-nav/                   # navigation meshes on recast4j: building, tiles, bytes, worker, drawing (F3-095)
+├── ember-nav/                   # navigation meshes on recast4j: building, tiles, bytes, worker, drawing (F3-095), path queries (F3-096)
 ├── kits/                        # kit-gameplay (feature packages dev.ember3d.kit.*; kit.common since I3-080),
 │                                #          bridges kit-physics (I3-740) and kit-nav (planned, Phase 6)
 ├── games/                       # real games, created by `gradlew newGame` (I3-095); each has core/desktop/android; ember-shooter since I3-510

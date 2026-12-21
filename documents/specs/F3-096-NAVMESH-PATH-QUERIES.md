@@ -1,7 +1,7 @@
 # F3-096 — Path queries on navmeshes
 
-- Status: Draft, approved by the developer 2026-12-21 with the rest of Phase 6's specs (F3-095 to F3-101), every
-  proposal as written (the nav worker thread included)
+- Status: Implemented 2026-12-21 (I3-1010), measured on desktop only; approved by the developer 2026-12-21 with the
+  rest of Phase 6's specs (F3-095 to F3-101), every proposal as written (the nav worker thread included)
 - Phase: 6
 - Module / package: `ember-nav` (`ember.nav`)
 - Depends on: F3-095 (the mesh, areas, links), S3-04 (costs and garbage)
@@ -153,3 +153,51 @@ full queue), `NavQueryAllocationTest` (bytes allocated per call after warming up
 1. **recast4j's garbage per query** may be more than a frame can hide; then the internal layer wraps Detour's
    lower-level calls or the requests limit how many run a frame.
 2. **Partial paths** to unreachable goals can send agents to odd places; followers decide what to do (F3-100).
+
+## Implementation notes (I3-1010, 2026-12-21)
+**Built**
+- `NavQuery`, `NavFilter`, `NavPoint`, `NavMeshPath`, `NavCornerKind`, `NavRayHit`, `NavPathRequests` and
+  `NavPathRequester`; inside, `MeshSearch` on Detour's `NavMeshQuery`, `PolyFilter` and `Corners`.
+- **Links:** a link always gives two corners in a row, its start and its end, both with its kind and number; it is
+  left out whole when the path has room for only one. The corridor is pulled into corners stretch by stretch between
+  links, because Detour drops a link's corner when the path starts right at it.
+- **Partial paths** end at the point of the visited ground nearest to the goal. Detour's own choice goes by the middle
+  of the edge a polygon was entered through, which is metres off in a large one.
+- **`nearest`** keeps only points inside the search box. Detour takes polygons by their bounding boxes, so a ramp would
+  be found far above and below its surface.
+- **Ends of a path:** a goal on ground the filter forbids is walked up to (partial); one who stands on such ground,
+  with none allowed within reach, still gets away from it.
+
+**Good to know**
+- `raycast` and `moveAlongSurface` see the mesh from above: under a bridge a "free" ray to a point on it ends on the
+  road below. Compare `NavRayHit.point` with the target's height.
+- Off-mesh links are allowed by kind only, whatever areas the filter allows, and cost their length.
+- `randomPoint` goes through all polygons; while playing `randomPointAround` is the one to use.
+
+**Checked**
+- 34 new tests, 72 in `ember-nav`: `NavQueryPathTest` (criteria 1 and 2, solo and tiled; partial, too long, off the
+  mesh, misuse), `NavQueryRaycastTest` (3; nearest, sliding, up a ramp, tiles taken away), `NavQueryRandomTest` (4;
+  evenly spread, only allowed ground, inside the circle), `NavPathRequestsTest` (5: 60 random paths in slices of 7
+  polygons are the same as `findPath`'s; full queue, cancel, asking again, tiles taken away), `NavQueryAllocationTest`.
+- Desktop, generated ground of 96 x 96 m with 90 boxes, and the garbage of one call (all of it recast4j's):
+
+| Call | Median | 99 of 100 under | Garbage |
+|---|---|---|---|
+| `findPath` between random points | 21 us | 41 us | 63 kB |
+| `nearest` | 1.1 us | 5.8 us | 5.6 kB |
+| `raycast` | 1.0 us | 3.4 us | 2.5 kB |
+| `moveAlongSurface`, 7 cm | 0.4 us | 1.3 us | 2.7 kB |
+| `randomPointAround`, 10 m | 5.1 us | 16 us | 15 kB |
+
+- Not checked: the phone's times, and criterion 6 (the garbage in the demo's crowd run), which is F3-101's.
+
+**Deviations**
+- No check that a query is used from its own thread: the thread rule keeps `Thread` out of all code but the nav
+  worker's, and that never sees a query. The Javadoc says it.
+- Costs below 1 are allowed; the search's guess is lowered to match, so it stays exact and looks at more polygons.
+- `raycast` returns whether the way is free.
+- `randomPoint` draws evenly over the whole mesh, not a tile first and then a polygon as Detour does, which fails when
+  the tile drawn has no allowed ground.
+- A finished request's path is lent for the call only (`NavMeshPath.set` copies it): one path serves the whole queue.
+- Added: `nearest` with the default box, constructors with the default sizes, `NavMeshPath.set`, `NavPoint.set`,
+  `NavPathRequests.pending`. A path has room for at least 2 corners.
