@@ -40,8 +40,7 @@ and maps, hot reload.
 
 ## 3. Scope
 **In:** the editor's core, the three builders, a shader graph, what the games need at run time to load their results, a
-demo and the
-guide chapter.
+demo and the guide chapter.
 
 **Out of this phase:**
 - Modelling, UVs, rigging and animation: Blender.
@@ -75,7 +74,7 @@ guide chapter.
 | ED-004 | A menu bar and a toolbar reach every command; each shows its key and a tooltip | Must |
 | ED-005 | Several files are open as tabs, each with its own undo steps and a mark for unsaved changes | Must |
 | ED-006 | A log panel shows warnings and errors, and a click selects the object or file they name | Should |
-| ED-007 | A command search (Ctrl + P) finds commands, assets and objects by name | Should |
+| ED-007 | A command search (F3, as in Blender) finds commands, assets and objects by name | Should |
 | ED-008 | Keys are listed in one place and can be changed | Could |
 
 ### 5.2 Scene view
@@ -86,9 +85,37 @@ guide chapter.
 | ED-022 | A dragged box selects many objects | Must |
 | ED-023 | Objects can be hidden and locked in the editor, with no effect in the game | Must |
 | ED-024 | Placing and moving snap to a grid, to the surface under the pointer (turned to its slope if wanted), and to other objects' corners | Must |
-| ED-025 | Views from the top, the front and the side without perspective | Should |
+| ED-025 | Views from the top, the front and the side without perspective | Must |
 | ED-026 | Overlays that can be switched: colliders, bodies, navmesh, lights' ranges, triggers | Should |
 | ED-027 | A ruler, and a figure of the player's size to compare with | Could |
+| ED-028 | The scene view is moved about in, and objects are selected, moved, turned and scaled, with **Blender's default keys and mouse** (table below) | Must |
+| ED-029 | A transform started by a key follows the pointer, takes an axis and a typed number, shows its values, and is taken with a click or Enter and dropped with a right click or Esc | Must |
+
+**Blender's keys in the scene view** (the developer, 2026-12-22). They replace Phase 4b's (W, E, R and flying with the
+right mouse button):
+
+| Keys | Do |
+|---|---|
+| Middle mouse; with Shift; with Ctrl, or the wheel | Orbit; pan; zoom |
+| Numpad 1, 3, 7; with Ctrl | Front, right, top; the opposite side |
+| Numpad 5; 0 | Perspective on and off; the game's camera |
+| Numpad . ; Home | Show the selection; show everything |
+| Shift + ` | Fly with W A S D, Q, E |
+| Click; Shift + click; B; A; Alt + A | Select; add or remove; box; all; none |
+| G, R, S | Move, rotate, scale |
+| then X, Y, Z; twice; with Shift | Along that world axis; the object's own axis; the plane without it |
+| then a number; Ctrl; Shift | Exactly so much; snapping; finer |
+| Alt + G, R, S | Take back the position, rotation, scale |
+| Shift + D; Shift + A | Duplicate and move; add |
+| X or Delete | Delete |
+| H; Alt + H; Shift + H | Hide; show all; hide the others |
+| Ctrl + P; Alt + P | Set the parent; clear it |
+| N; T | The object's panel; the toolbar |
+| Ctrl + Z; Ctrl + Shift + Z | Undo; redo |
+
+**One difference:** the keys name Ember's axes, where Y is up and Z is forward; in Blender Z is up. So G, Y lifts an
+object. Numpad 7 is still the view from above. Handles for the mouse stay beside the keys. The builders' brushes use F
+for the size and Shift + F for the strength, as Blender's sculpting does.
 
 ### 5.3 Hierarchy, inspector and prefabs
 | ID | Requirement | Priority |
