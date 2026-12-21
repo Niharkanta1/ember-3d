@@ -74,6 +74,7 @@ final class BudgetRuns {
         }
         boolean ended = pilot.update(delta);
         meter.setMeasuring(pilot.measuring());
+        meter.areaStep(valley.updateStepMillis(), valley.updateStepName());
         int enemies = foes.enemies().fights().alive() + (foes.boss().begun() && !foes.boss().defeated() ? 1 : 0);
         meter.frame(physics.awakeCount(), foes.ragdolls().activeCount(), enemies, renderer.renderCallsLastFrame(),
                 renderer.culledLastFrame());

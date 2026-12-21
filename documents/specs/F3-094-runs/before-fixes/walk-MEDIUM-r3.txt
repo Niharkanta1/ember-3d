@@ -1,0 +1,3 @@
+walk, MEDIUM: frames 16.7 / 19.3 / 3.1% / 27 ms; physics 0.66 / 2.95 ms; area steps <= 1.72 ms; calls <= 39; memory -50.2 MB
+walk, MEDIUM details: walk reached the arena after 992 frames through 4 areas, 0 jumps; 991 frames, 992 physics steps; moving bodies <= 28, ragdolls <= 0, enemies <= 1, culled <= 167; area steps: cover 1.27, plan 1.13, mesh 1.04, upload 0.24, grass 0.18, place 1.62, heights 1.72, entity 0.10, check 0.25, spawn 1.33, collision 1.21, trees 0.16, ground check 1.45, fields 1.00; heap 118.0 -> 48.7 MB, native 47.4 -> 52.7 MB, resident 239.5 -> 189.3 MB; save 820 bytes in 1.14 ms, loaded in 0.61 ms
+walk, MEDIUM budgets (MEDIUM on the phone): missed frames over 20 ms

@@ -16,6 +16,7 @@ import dev.ember3d.kit.procgen.Ground;
 import dev.ember3d.kit.procgen.GroundBuilder;
 import dev.ember3d.kit.procgen.GroundRule;
 import dev.ember3d.kit.procgen.LootRoller;
+import dev.ember3d.kit.procgen.PlaceRules;
 import dev.ember3d.kit.procgen.PlaceSpawner;
 import dev.ember3d.kit.procgen.PrefabFootprints;
 import dev.ember3d.kit.procgen.PrefabScatterSpawner;
@@ -91,6 +92,8 @@ public final class ValleyWorld {
     private float worstStepMillis;
     private String worstStepName = "";
     private final ObjectFloatMap<String> worstSteps = new ObjectFloatMap<>();
+    private float updateStepMillis;
+    private String updateStepName = "";
     private boolean disposed;
 
     public ValleyWorld(World world, EventBus events, Assets assets, PrefabLibrary prefabs, Physics physics,
@@ -111,7 +114,11 @@ public final class ValleyWorld {
         builder.prepare(PREPARED);
         builder.setStepListener(this::stepped);
         // the places are checked by ValleyWorldTest over many seeds, not while playing (F3-090)
-        builder.setPlaces(PlaceSpawner.of(new LevelLoader(assets, prefabs)), null);
+        LevelLoader places = new LevelLoader(assets, prefabs);
+        for (PlaceRules place : rule.places().list()) {
+            places.prepare(place.id);   // read now, not in a step while playing (F3-094)
+        }
+        builder.setPlaces(PlaceSpawner.of(places), null);
         PrefabFootprints footprints = pickupsHover(prefabs, new PhysicsFootprints(prefabs));
         PrefabScatterSpawner spawner = new PrefabScatterSpawner(prefabs, footprints, loot);
         builder.setScattering(new Scatterer(footprints), spawner);
@@ -145,6 +152,8 @@ public final class ValleyWorld {
 
     /** Streams for a frame around the player at (x, z), and marks the area the player is in as visited. */
     public void update(float x, float z) {
+        updateStepMillis = 0f;
+        updateStepName = "";
         streamer.update(x, z);
         visits.update(x, z);
     }
@@ -242,6 +251,10 @@ public final class ValleyWorld {
 
     private void stepped(String name, long nanos) {
         float ms = nanos / 1e6f;
+        if (ms > updateStepMillis) {
+            updateStepMillis = ms;
+            updateStepName = name;
+        }
         if (ms > worstStepMillis) {
             worstStepMillis = ms;
             worstStepName = name;
@@ -254,6 +267,16 @@ public final class ValleyWorld {
     /** The longest step of each kind since {@link #resetWorstStep()}, in milliseconds (F3-094); do not change it. */
     public ObjectFloatMap<String> worstSteps() {
         return worstSteps;
+    }
+
+    /** The longest streaming step of the last {@link #update}, in milliseconds; 0 when there was none (F3-094). */
+    public float updateStepMillis() {
+        return updateStepMillis;
+    }
+
+    /** What that step was, or an empty string. */
+    public String updateStepName() {
+        return updateStepName;
     }
 
     /** The longest streaming step since {@link #resetWorstStep()}, in milliseconds (F3-091 criterion 5: 2 ms). */

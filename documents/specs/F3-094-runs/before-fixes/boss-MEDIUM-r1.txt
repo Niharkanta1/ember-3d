@@ -1,0 +1,3 @@
+boss, MEDIUM: frames 16.9 / 20.9 / 8.2% / 72 ms; physics 0.55 / 2.92 ms; area steps <= 1.66 ms; calls <= 62; memory -43.3 MB
+boss, MEDIUM details: boss: the Foreman beaten after 61 s, 4 barrels from the racks, phase -1; 3662 frames, 3668 physics steps; moving bodies <= 85, ragdolls <= 2, enemies <= 11, culled <= 153; area steps: cover 0.50, plan 1.01, mesh 0.95, upload 0.22, grass 0.08, place 1.66, heights 0.94, entity 0.10, check 0.26, spawn 0.89, collision 0.57, trees 0.03, ground check 0.28, fields 0.50; heap 118.0 -> 52.5 MB, native 47.6 -> 56.4 MB, resident 239.0 -> 195.7 MB; save 821 bytes in 0.56 ms, loaded in 0.13 ms
+boss, MEDIUM budgets (MEDIUM on the phone): missed frame median, frames over 20 ms, worst frame

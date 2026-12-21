@@ -31,7 +31,7 @@ class BudgetMeterTest {
     @Test
     void aRunWithinItsBudgetsSaysSo() {
         graphics();
-        BudgetMeter meter = new BudgetMeter(new World(true));
+        BudgetMeter meter = new BudgetMeter(new World(true), () -> 9f);
         meter.start();
         meter.setMeasuring(true);
         delta[0] = 0.675f;   // the loading before the first frame
@@ -50,15 +50,16 @@ class BudgetMeterTest {
                 "walk reached the arena", steps);
         assertThat(lines.get(0)).startsWith("walk, MEDIUM: frames 16.7 / 16.7 / 0.0% / 17 ms; physics 0.00 / 0.00 ms;"
                 + " area steps <= 1.80 ms; calls <= 140; memory");
-        assertThat(lines.get(1)).contains("600 frames", "moving bodies <= 80", "ragdolls <= 2", "enemies <= 24",
+        assertThat(lines.get(1)).contains("0 of 600 missed at 60 Hz (0.00%)", "work 9.0 / 9.0 / 9.0 ms");
+        assertThat(lines.get(2)).contains("600 frames", "moving bodies <= 80", "ragdolls <= 2", "enemies <= 24",
                 "save 800 bytes in 0.40 ms, loaded in 1.20 ms");
-        assertThat(lines.get(2)).endsWith("all met");
+        assertThat(lines.get(3)).endsWith("all met");
     }
 
     @Test
     void missedBudgetsAreNamed() {
         graphics();
-        BudgetMeter meter = new BudgetMeter(new World(true));
+        BudgetMeter meter = new BudgetMeter(new World(true), () -> 9f);
         meter.start();
         meter.setMeasuring(true);
         delta[0] = 0.025f;
@@ -71,7 +72,7 @@ class BudgetMeterTest {
         ObjectFloatMap<String> steps = new ObjectFloatMap<>();
         steps.put("mesh", 2.5f);
         String missed = meter.report(new DevRun(DevRun.Kind.FIGHTS, null, false, 0f), GraphicsLevel.MEDIUM, "",
-                steps).get(2);
+                steps).get(3);
         assertThat(missed).contains("frame median", "frames over 20 ms", "worst frame", "area step", "moving bodies",
                 "ragdolls", "enemies", "render calls", "save", "load").doesNotContain("physics median");
     }

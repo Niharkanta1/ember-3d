@@ -198,7 +198,9 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   items; the phone run is still to be made. I3-980 (phone budgets) is under way: the four scripted runs (walk,
   fights, boss, still), their meter and `games/tumble-valley/dev/phone-budgets.sh` were built 2026-12-20, and the
   desktop misses (a GL mesh made while playing, the loading counted as a frame, a barrier at a NaN height, a shader
-  compiled at the first break) fixed; the phone rounds are the developer's. G3-5b (guide chapter
+  compiled at the first break) fixed; the phone rounds are made (2026-12-21), with frame times, the worst frame and
+  the `place` step missing their budgets; fixes made the same day and measured on desktop, the phone to be measured
+  again. G3-5b (guide chapter
   `guide/05b-physics-shooter.md`) written and approved by the developer 2026-12-20; Phase 5b is complete once
   I3-980's phone rounds are in. On 2026-12-20 the developer set the order after Phase 5b: navmeshes (6), the editor with
   tile, dungeon and terrain builders (7), the low-poly FPS (7b), the RPG (7c), then Phases 8 to 10 (`ROADMAP.md`).

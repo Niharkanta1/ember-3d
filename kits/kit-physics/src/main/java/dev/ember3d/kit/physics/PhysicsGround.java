@@ -51,6 +51,7 @@ public final class PhysicsGround implements GroundCollision {
     public void create(World world, AreaGround ground, int piece, IntArray out) {
         if (piece == fields(ground)) {
             water(world, ground, out);
+            physics.makeBodies();   // sorts the pieces' bodies once, in a step of its own
             return;
         }
         int px = piece % columns(ground);
@@ -63,7 +64,7 @@ public final class PhysicsGround implements GroundCollision {
         body.friction = friction;
         world.add(e, body);
         out.add(e);
-        physics.makeBodies();
+        physics.makeBodiesUnsorted();
     }
 
     /** One {@link Water} over the whole area at its theme's level, if any of its ground lies lower (F3-082). */

@@ -415,7 +415,7 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | I3-950 The physics shooter: game module and first areas | F3-091 | Implemented 2026-12-20 as Tumble Valley; the phone run is still to be made | I3-850 to I3-940 |
 | I3-960 The physics shooter: enemies and the boss | F3-092 | Implemented 2026-12-20 (Scuttler, Lobber, Bruiser, the Foreman); the phone run is still to be made | I3-950 |
 | I3-970 The physics shooter: weapons, items, menus and saving | F3-093 | Implemented 2026-12-20 (4 weapons, 15 props, 8 items, upgrades, menus, saving); the phone run is still to be made | I3-950 |
-| I3-980 Phone budgets | F3-094 | In progress: the runs, meter and phone script built 2026-12-20, the desktop misses fixed; the phone rounds are the developer's | I3-960, I3-970 |
+| I3-980 Phone budgets | F3-094 | In progress: the runs, meter and phone script built 2026-12-20, the desktop misses fixed; phone rounds made 2026-12-21: frame times, worst frame and the `place` step missed; fixed 2026-12-21 and measured on desktop, the phone to be measured again | I3-960, I3-970 |
 | G3-5b Guide chapter 05b | — | Approved as a task 2026-12-18; `guide/05b-physics-shooter.md` written and approved by the developer 2026-12-20; the phase is complete once I3-980's phone rounds are in | I3-980 |
 
 The steps of GD3-002: (1) the spikes and a prototype area for aiming and jumping seen from above; (2) ground, themes,

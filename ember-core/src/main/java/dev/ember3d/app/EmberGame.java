@@ -261,9 +261,11 @@ public class EmberGame implements ApplicationListener {
             LOG.error("Uncaught exception in frame", e);
             throw e;
         }
+        long worked = System.nanoTime() - start;
+        context.frameWorked(worked);
         if (debug.isVisible()) {
             Scene scene = context.scenes().current();
-            debug.recordFrame(context.time().unscaledDelta(), System.nanoTime() - start, context.time().fixedTick(),
+            debug.recordFrame(context.time().unscaledDelta(), worked, context.time().fixedTick(),
                     context.time().droppedFixedSteps(), scene == null ? 0 : scene.worldInternal().entityCount(),
                     renderer == null ? 0 : renderer.renderCallsLastFrame(),
                     renderer == null ? 0 : renderer.culledLastFrame());

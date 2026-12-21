@@ -1,7 +1,7 @@
 # F3-094 — Phone budgets for the physics shooter
 
 - Status: In progress (I3-980): the scripted runs, the meter and the phone script are built (2026-12-20); the phone
-  rounds are the developer's, and the limits by level follow from them. Approved by the developer 2026-12-18 with the
+  rounds are made (2026-12-21) with misses to fix, and the limits by level follow from them. Approved by the developer 2026-12-18 with the
   rest of Phase 5b's specs (F3-076 to F3-094), every proposal as written
 - Phase: 5b
 - Module / package: the game (`games/<name>`), and fixes in whichever module a measurement points at
@@ -182,6 +182,84 @@ counts the Java heap only (the native heap there is the Java heap again).
    gate is made. `GateBarriers` now stands a barrier at the gate's height where the ground outside is not made (as
    `ArenaGate` already did). Test: `AreaFightsTest.whereTheGroundOutsideIsNotMadeTheBarriersStandAtTheGatesHeight`.
 
-**Still to do (the developer):** the phone rounds with the script; then the table of limits by level here and in
-F3-083, fixes of what misses, and the numbers in the earlier specs' notes (part 2 of these notes).
+**The phone rounds (the developer, 2026-12-21; profile build, seed 7; the lines in `F3-094-runs/before-fixes/`).** Frames are
+median / 95th percentile / share over 20 ms / worst. "Steps over frames" is the physics steps run beyond one a frame:
+with the 60 Hz step it is about the number of 60 Hz frames missed.
 
+| Run | Frames | Steps over frames | Physics median / worst | Area step: place; slowest other, ms | Bodies / ragdolls / enemies | Calls | Save / load, ms |
+|---|---|---|---|---|---|---|---|
+| walk MEDIUM r1 | 16.7 / 19.6 / 2.9% / 39 ms | 1 of 990 | 0.59 / 4.37 ms | 1.44; ground check 1.32 | 28 / 0 / 1 | 39 | 1.06 / 0.20 |
+| walk MEDIUM r2 | 16.6 / 19.2 / 2.4% / 36 ms | 1 of 990 | 0.65 / 2.37 ms | 1.75; collision 1.55 | 28 / 0 / 1 | 39 | 1.45 / 0.25 |
+| walk MEDIUM r3 | 16.7 / 19.3 / 3.1% / 27 ms | 1 of 991 | 0.66 / 2.95 ms | 1.62; heights 1.72 | 28 / 0 / 1 | 39 | 1.14 / 0.61 |
+| fights MEDIUM r1 | 16.8 / 20.8 / 7.8% / 70 ms | 5 of 4883 | 0.93 / 4.59 ms | 6.77; collision 2.23 | 66 / 3 / 24 | 62 | 2.13 / 0.36 |
+| fights MEDIUM r2 | 16.8 / 20.8 / 7.4% / 55 ms | 3 of 5553 | 0.82 / 4.08 ms | 9.83; collision 2.00 | 66 / 3 / 24 | 61 | 1.68 / 0.29 |
+| fights MEDIUM r3 | 16.8 / 21.4 / 9.8% / 60 ms | 5 of 5342 | 0.87 / 8.66 ms | 7.38; collision 2.28 | 89 / 3 / 24 | 61 | 1.68 / 0.31 |
+| boss MEDIUM r1 | 16.9 / 20.9 / 8.2% / 72 ms | 6 of 3662 | 0.55 / 2.92 ms | 1.66; plan 1.01 | 85 / 2 / 11 | 62 | 0.56 / 0.13 |
+| boss MEDIUM r2 | 16.9 / 20.9 / 9.6% / 71 ms | 4 of 4100 | 0.63 / 3.06 ms | 2.63; collision 1.47 | 72 / 2 / 11 | 64 | 0.56 / 0.14 |
+| boss MEDIUM r3 | 16.9 / 20.9 / 8.0% / 71 ms | 3 of 3665 | 0.62 / 3.49 ms | 2.55; collision 1.55 | 85 / 2 / 11 | 62 | 0.68 / 0.15 |
+| still MEDIUM r1 | 16.6 / 18.4 / 0.4% / 23 ms | 0 of 1800 | 0.61 / 1.94 ms | 2.35; heights 1.10 | 3 / 0 / 0 | 34 | 1.42 / 0.29 |
+| still MEDIUM r2 | 16.6 / 18.2 / 0.4% / 22 ms | 0 of 1800 | 0.61 / 3.12 ms | 2.43; collision 1.80 | 3 / 0 / 0 | 34 | 1.36 / 0.26 |
+| still MEDIUM r3 | 16.6 / 18.3 / 0.6% / 22 ms | 1 of 1800 | 0.61 / 1.59 ms | 2.42; collision 1.76 | 3 / 0 / 0 | 34 | 1.04 / 0.35 |
+| walk LOW r1 | 16.7 / 19.3 / 3.3% / 30 ms | 0 of 989 | 0.55 / 3.12 ms | 4.50; collision 1.82 | 28 / 0 / 1 | 38 | 1.83 / 0.12 |
+| fights LOW r1 | 16.9 / 22.7 / 13.8% / 69 ms | 7 of 4819 | 0.84 / 6.97 ms | 8.93; collision 1.68 | 71 / 3 / 24 | 57 | 0.93 / 0.17 |
+| boss LOW r1 | 16.9 / 21.3 / 9.8% / 68 ms | 4 of 4070 | 0.56 / 2.89 ms | none; plan 1.00 | 62 / 1 / 13 | 57 | 0.69 / 0.14 |
+| still LOW r1 | 16.6 / 18.0 / 0.1% / 24 ms | 0 of 1800 | 0.60 / 1.39 ms | 2.97; spawn 1.48 | 4 / 0 / 0 | 33 | 0.93 / 0.30 |
+| walk HIGH r1 | 16.7 / 19.8 / 3.8% / 32 ms | 2 of 988 | 0.73 / 3.51 ms | 2.47; collision 2.09 | 24 / 0 / 1 | 43 | 0.84 / 0.16 |
+| fights HIGH r1 | 16.7 / 21.8 / 10.4% / 68 ms | 5 of 4760 | 1.12 / 6.21 ms | 3.69; collision 2.14 | 97 / 6 / 24 | 67 | 2.76 / 0.41 |
+| boss HIGH r1 | 16.9 / 21.5 / 11.9% / 107 ms | 4 of 4058 | 0.67 / 3.03 ms | 1.00; cover 1.05 | 165 / 1 / 13 | 64 | 0.95 / 0.20 |
+| still HIGH r1 | 16.8 / 20.0 / 4.9% / 34 ms | 1 of 1799 | 0.93 / 3.02 ms | 3.89; collision 1.97 | 7 / 0 / 0 | 38 | 1.75 / 0.35 |
+| fights MEDIUM 10min | 16.8 / 21.1 / 8.5% / 67 ms | 27 of 37942 | 0.87 / 8.93 ms | 10.51; collision 2.50 | 72 / 3 / 24 | 81 | 2.16 / 0.62 |
+
+Met in every run: the physics median, draw calls, enemies, saving and loading, and the memory of the 10-minute run
+(resident 237.0 -> 192.0 MB, Java heap 117.9 -> 51.1 MB, native 47.4 -> 50.5 MB). Moving bodies and ragdolls are met
+at `MEDIUM` and `LOW`, though no `MEDIUM` run had more than 89 bodies moving, so 150 is not tested there. Missed:
+1. *Frame median and share over 20 ms.* The game kept close to 60 frames a second on average: the steps exceed the
+   frames by 3 to 6 in the `MEDIUM` fights and boss runs of 3662 to 5553 frames, and by 27 of 37942 (0.07%) in the
+   10-minute run. The time between two frames varies around 16.7 ms, so a median of 16.8 and many frames just over
+   20 ms do not by themselves mean missed frames. The meter does not record a frame's own work, so how much room is
+   left is not known.
+2. *Worst frame*, 55 to 72 ms in the `MEDIUM` fights and boss runs (107 ms in the boss run at `HIGH`), against 22 to
+   39 ms in the `MEDIUM` walk and still runs. The cause is not traced: the lines do not say when it happens. The
+   slowest physics step (8.93 ms) and area step (10.51 ms) of any run are too short to explain it alone.
+3. *The area step `place`*, up to 10.51 ms: a hand-made place's objects are all made in one step
+   (`GroundBuilder.Job.place` through `LevelLoader.load`). No other step is over 2.50 ms.
+4. *At `HIGH` only* (not a budget there): 6 ragdolls in the fights, 165 moving bodies in the boss run.
+
+**The fixes (2026-12-21, asked for by the developer; measured on desktop, not yet on the phone).**
+1. *Frame times: measured better, budget unchanged.* `EngineContext.lastFrameWorkMillis()` (new, public) is the time of
+   the frame before from its first phase to the end of its drawing. A run now logs a fourth line, `frames`: the 60 Hz
+   frames missed (each frame's time rounded to whole 60ths, less one), the work's median, 99th percentile and worst,
+   and the five slowest frames (`SlowFrames`): when, logic, physics, area step and drawing, what was alive, and
+   whether the heap shrank. A budget on these is to be agreed once the phone's numbers are in; until then the budgets
+   line judges as before. This spec's API sketch wanted
+   counters in the overlay's line, not in public API; this one is public because a game cannot time the drawing itself.
+2. *Worst frame: first uses while playing.* The new line showed the boss run's two slowest frames on desktop, 33 and
+   30 ms, to be the Foreman being made (25.3 ms of logic) and the first drawing after it (25.0 ms). The log also showed
+   water, grass, instanced trees (one variant 52 ms) and particles compiled while playing. `WarmUpFrames` replaces the
+   warm-up of the pieces: with the game's time stopped and the screen covered it sets out one of every prefab but the
+   player's, the pieces, a barrier, water, grass, each tree and a blast's particles in the camera's view, draws two
+   frames and removes them. That this is also the phone's 55 to 72 ms is likely but not shown.
+3. *The step `place`.* `LevelLoader.begin` (new) loads a level in steps, as `LevelLoading` (new): plain objects, then
+   prefabs in the file's order, then in one last step those with component values of their own, so that movers and
+   joints find a finished level. `PlaceSpawner.begin` (new, by default one step) hands it to `GroundBuilder`, whose
+   `place` step now stops at its budget, as F3-090 had it. Reading the map was about half of the time, so
+   `LevelLoader.prepare` (new) reads the places' maps behind the loading screen.
+4. *The step `collision`* sorted the physics' broad phase after every height field, about a third of the step on
+   desktop: `Physics.makeBodiesUnsorted` (new) adds a field and the last step sorts once. `spawn` and `plan`, at most
+   2.26 ms in a run of 20 fights, already stop at the 1 ms budget and are left as they are.
+`run-phone.bat` takes a spike's name (it put `demo-` before it).
+
+Desktop after the fixes (seed 7, `MEDIUM`; every budget met in both):
+| Run | Worst frame | 60 Hz frames missed | Work: median / 99th / worst | Area steps |
+|---|---|---|---|---|
+| boss | 33 -> 14 ms | 2 -> 0 | 0.4 / 1.2 / 14.0 ms | <= 1.09 ms |
+| fights | 69 (2026-12-20) -> 18 ms | 0 | 0.5 / 1.5 / 17.6 ms | <= 1.08 ms |
+
+What is left of the fights' slowest frame is the first brain update, shot and explosion, 4 to 7 ms each, once; whether
+the phone shows them is for its rounds to tell. No shader is compiled after the loading in either run. Tests:
+`MapLevelTest` (3 new: a level begun in steps is the same level, what has values comes with the finished level, a bad
+map leaves nothing), `PlaceBuildTest` (a place made in steps), `BudgetMeterTest` and `SlowFramesTest`.
+
+**Still to do:** the phone's fights and boss runs (`ONLY="fights boss"`, one round), then a budget on missed frames and
+work for the developer to agree, the full rounds, the table of limits by level here and in F3-083, the numbers in the
+earlier specs' notes, and Ember Shooter's F3-052 run (criterion 4).

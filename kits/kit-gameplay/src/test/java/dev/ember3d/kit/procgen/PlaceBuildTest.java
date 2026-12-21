@@ -2,7 +2,9 @@ package dev.ember3d.kit.procgen;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.internal.DefaultEventBus;
@@ -27,13 +29,14 @@ class PlaceBuildTest {
     final long[] clock = {0};
     final Ground ground = new Ground();
     /** Each "object" of a place is an entity at map position (4, 1, 2), moved as the spawner is told. */
-    final PlaceSpawner spawner = (w, place, placement, out) -> {
+    final PlaceSpawner objects = (w, place, placement, out) -> {
         int e = w.create();
         Vector3 p = new Vector3(4f, 1f, 2f).mul(placement);
         w.add(e, new Transform()).teleport(p);
         w.setName(e, place + " object");
         out.add(e);
     };
+    PlaceSpawner spawner = objects;
 
     /** World X and Z of the middle of the place's area in sector (0, 0). */
     float placeX;
@@ -108,6 +111,39 @@ class PlaceBuildTest {
         AreaGround area = ground.areaAt(placeX, placeZ);
         float ground = area.heightAtLocal(at.x - area.minX(), at.z - area.minZ());
         assertThat(at.y).isCloseTo(ground + 1f, org.assertj.core.api.Assertions.within(1e-4f));
+    }
+
+    @Test
+    void aPlaceMadeInStepsTakesSeveralAndEachIsSetDown() {
+        spawner = new PlaceSpawner() {
+            @Override
+            public void spawn(World w, String place, Matrix4 placement, IntArray out) {
+                throw new AssertionError("begun in steps instead");
+            }
+
+            @Override
+            public Making begin(World w, String place, Matrix4 placement) {
+                Matrix4 at = new Matrix4(placement);
+                int[] made = {0};
+                return (deadline, out) -> {
+                    objects.spawn(w, place, at, out);
+                    w.setName(out.peek(), place + " object " + made[0]);
+                    return ++made[0] == 3;
+                };
+            }
+        };
+        WorldStreamer streamer = streamer(CAMP.replace("'flatten', 'rim': 8", "'keep'"), "", null);
+        while (loaded.isEmpty()) {
+            streamer.update(placeX, placeZ);
+        }
+        assertThat(steps.stream().filter("place"::equals)).hasSize(3);
+        AreaGround area = ground.areaAt(placeX, placeZ);
+        for (int i = 0; i < 3; i++) {
+            Vector3 at = world.get(world.findByName("map.camp object " + i), Transform.class).position;
+            assertThat(at.y).as("set down once").isCloseTo(
+                    area.heightAtLocal(at.x - area.minX(), at.z - area.minZ()) + 1f,
+                    org.assertj.core.api.Assertions.within(1e-4f));
+        }
     }
 
     @Test

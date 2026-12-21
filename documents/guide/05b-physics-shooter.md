@@ -6,8 +6,9 @@ It assumes chapters 03 (procedural worlds), 04 (making a game) and 05 (physics).
 
 > Status: approved by the developer (G3-5b, 2026-12-20). Written from the delivered code, F3-075 to F3-094, the game
 > `games/tumble-valley` and the demos `demo-ground` and `proto-heights`. Every example below is taken from them. The
-> game was played through by scripts on desktop (the walk, three fights, the boss); the phone rounds of F3-094 are
-> still to be made, so the budgets by graphics level in section 15 are the desktop's and the tasks' own phone runs.
+> game was played through by scripts on desktop and on the phone (the walk, three fights, the boss, standing still).
+> Sections 4, 8, 11, 15, 16 and 17 were changed on 2026-12-21 for the phone rounds and the fixes after them (F3-094);
+> those changes are not reviewed yet, and the fixes are not measured on the phone yet.
 
 Conventions from the earlier chapters still hold: Y is up, units are metres, seconds, kilograms and degrees.
 
@@ -80,7 +81,11 @@ along with the engine's rules: no `internal` package, no `Gdx.files` (the launch
 rule = data.rule(seed);
 builder = new GroundBuilder(assets, rule, ground, new PhysicsGround(physics), GROUND_MATERIAL);
 builder.prepare(PREPARED);                                   // pool slots made behind the loading screen
-builder.setPlaces(PlaceSpawner.of(new LevelLoader(assets, prefabs)), null);
+LevelLoader places = new LevelLoader(assets, prefabs);
+for (PlaceRules place : rule.places().list()) {
+    places.prepare(place.id);                                // the places' maps are read now, not while playing
+}
+builder.setPlaces(PlaceSpawner.of(places), null);
 builder.setScattering(new Scatterer(footprints), spawner);
 builder.setCover(cover, spawner);
 streamer = new WorldStreamer(world, events, data.generator(), seed, builder, streaming(detail.areasDrawn()));
@@ -109,6 +114,9 @@ streamer makes and drops areas around the player in steps. Each step (heights, m
 cover, places) stops after about 1 ms (`GroundBuilder.STEP_BUDGET_MILLIS`) at the end of a row; the budget for any
 step is 2 ms on the phone. A pool slot made while playing creates a GL mesh, which took 4 to 6 ms in one step, so
 **prepare slots for every area size you use**: `builder.prepare(areas, samplesX, samplesZ)`.
+
+The collision is one height field a step. `PhysicsGround` adds each with `physics.makeBodiesUnsorted()` and calls
+`makeBodies()` once, in the last step: that call also sorts the physics' search, which it used to do for every field.
 
 **One sector, with walls.** The generator gives every sector exits on all four sides, and the streamer makes the
 neighbouring sectors' areas near the player as a larger world would. `ValleyEdges` puts four invisible walls at the
@@ -175,7 +183,9 @@ A place is a map from the editor whose header says how it sits in the ground (`p
 - `ground`: `flatten` levels the ground under it, `keep` leaves it, `carve` cuts it down; `rim` is the width in metres
   over which the ground blends back.
 - `footprint` in metres (cells of 32 m), `gates` at the middle of cell edges, `role` as the rules name it.
-- Scatter and cover stay out of the footprint. The place's objects are made in one build step.
+- Scatter and cover stay out of the footprint. The place's objects are made last, a few a step
+  (`LevelLoader.begin`, chapter 04b, section 4): made all at once, the arena's 40 objects were part of a step of up to
+  10.5 ms on the phone. Boxes and floors come before the loose props that stand on them.
 
 The game's five places are the safe start, two jump passages, a ramped ruin and the Foreman's arena. `PlaceChecks`
 refuses a floor over another floor, a gate that cannot be reached by steps of 0.4 m or only through deep water, and
@@ -234,13 +244,8 @@ That is `explosions/barrel.explosion.json`. The push falls off with distance, an
 all files under `explosion.` with `explosions.defineAll(assets)`; `Exploded` is sent.
 
 **Compile the pieces' shaders while loading.** The dissolve variant was first compiled at the first break, a frame of
-66 ms. `ValleyScene` adds hidden pieces before the warm-up:
-```java
-pieces[i] = marker(PIECE_MODELS[i]);
-world().get(pieces[i], Model.class).material = PIECE_MATERIAL;
-...
-context.renderer().materials().warmUp(world());
-```
+66 ms. `WarmUpFrames` draws pieces with `material.debris`, and one of everything else that appears later, behind the
+loading screen (section 15).
 
 ## 12. Ragdolls
 A ragdoll file names capsule parts by bone (`ragdolls/kaykit.ragdoll.json`):
@@ -306,8 +311,8 @@ jumped; 24 enemies make no per-frame garbage; the fights, the boss, the save and
 | `boss` | the barrels, then the lift, until the Foreman falls |
 | `still` | 30 s behind a tree in the densest forest |
 
-Each run writes three lines (the summary, the details, the budgets met or missed) to the log and to
-`budget-runs.txt`. On a phone, `games/tumble-valley/dev/phone-budgets.sh` installs the profile build and collects the
+Each run writes four lines (the summary, the frames with the slowest five, the details, the budgets met or missed) to
+the log and to `budget-runs.txt`. On a phone, `games/tumble-valley/dev/phone-budgets.sh` installs the profile build and collects the
 rounds into `specs/F3-094-runs/`.
 
 **The budgets** (Medium, on the phone): frame median 16.7 ms, at most 1% over 20 ms and none over 50 ms; physics
@@ -315,15 +320,61 @@ median 3.5 ms; each area step 2 ms; 150 moving bodies, 3 ragdolls and 24 enemies
 growing at most 5 MB in 10 minutes; a save in 5 ms and loading in 50 ms.
 
 **Desktop (seed 7, Medium):** every budget met in the walk, still and boss runs (the boss's worst frame 34 ms, every
-area step within 2 ms, a save of about 880 bytes in 0.6 ms). What the tasks measured on the phone so far: 24
+area step within 2 ms, a save of about 880 bytes in 0.6 ms). What the tasks measured on the phone: 24
 enemies 0.35–0.41 ms a step, 200 shots 0.57–0.71 ms, 30 bodies in water 0.07 ms; the swarm's longest path step about
-2 ms; 60 fps at every level after the render scale and the cheaper ground shader. The whole game on the phone is the
-F3-094 rounds.
+2 ms; 60 fps at every level after the render scale and the cheaper ground shader.
+
+**The phone (seed 7, 21 rounds, 2026-12-21), before the fixes below:**
+
+| Medium, three rounds each | Walk | Fights | Boss | Still |
+|---|---|---|---|---|
+| Frame median, ms | 16.6–16.7 | 16.8 | 16.9 | 16.6 |
+| Frames over 20 ms | 2.4–3.1% | 7.4–9.8% | 8.0–9.6% | 0.4–0.6% |
+| Worst frame, ms | 27–39 | 55–70 | 71–72 | 22–23 |
+| Physics median, ms | 0.59–0.66 | 0.82–0.93 | 0.55–0.63 | 0.61 |
+| Slowest area step, ms | 1.44–1.75 | 6.8–9.8 | 1.7–2.6 | 2.4 |
+| Draw calls at most | 39 | 62 | 64 | 34 |
+
+Ten minutes of fights ended with 45 MB less memory in use than at the start. Physics, draw calls, saving and memory
+were well within their budgets; the frame times, the worst frame and the area step were not. The full table is in
+F3-094.
+
+**Read the frame times with care.** The time between two frames varies with the display: a frame of 20.8 ms followed
+by one of 12.5 ms shows both pictures on time. The ten-minute run had 8.5% of its frames over 20 ms, yet fell only
+about 27 of 37,942 frames short of 60 a second. So the `frames` line also counts the 60 Hz frames missed and gives each
+frame's own work, from `context.lastFrameWorkMillis()`: that is the time you can do something about.
+
+**Ask what the slowest frames were made of.** The same line lists the five slowest, each with its time in the run, its
+game logic, physics, area step and drawing, what was alive, and whether the heap was collected. On desktop, the boss
+run's said at once where to look:
+```
+at 0.8 s 33 ms (work 32.8: logic 25.3 with physics 7.4 and heights 0.1, drawing 7.6; ... enemies 1 from 0);
+at 0.8 s 30 ms (work 29.5: logic 4.5 with physics 0.9 and cover 0.3, drawing 25.0; ... enemies 1)
+```
+The Foreman appears (`enemies 1 from 0`) and is made; one frame later it and what came with it are drawn for the first
+time. Water, grass, instanced trees and particles were compiled while playing too, one tree variant in 52 ms.
+
+**Draw one of everything behind the loading screen.** `WarmUpFrames` stops the game's time, spawns every prefab but the
+player around the start, with pieces, a barrier, water, a tuft of grass, every tree and a blast's particles, draws two
+frames under a black cover, and takes it all away:
+```java
+context.time().setPaused(true);                                   // no physics body is made for them
+for (String id : context.assets().ids()) {
+    if (id.startsWith("prefab.") && !id.equals("prefab.player")) {
+        things.add(context.prefabs().spawn(world, id, x, y, z));   // in the camera's view, or nothing is drawn
+    }
+}
+context.renderer().materials().warmUp(world);                     // then two frames, then destroy them
+```
+On desktop the boss run's worst frame went from 33 to 14 ms, and no shader is compiled after the loading.
 
 What finding the misses taught:
 - **Time a slow step by its parts.** The ground's "upload" was not the upload but a GL mesh made while playing.
 - **Leave the first frame out.** Its time is the loading before it; a 650 ms "frame" was that.
-- **Warm up what appears later** (pieces, effects), not only what is in the scene at the start.
+- **Warm up what appears later** (pieces, effects), not only what is in the scene at the start, and by drawing it:
+  compiling alone misses instanced models, grass and particles.
+- **Split work by time, not by kind.** "Make the place" was one step because it was one call. Reading its map was about
+  half of it, so that moved behind the loading screen as well.
 
 ## 16. A checklist
 1. The ground first: a theme and a seed in `demo-ground`; walk it.
@@ -331,11 +382,12 @@ What finding the misses taught:
 3. Cover and water; choose the levels' grass values on the phone.
 4. Places in the editor, with Check; a walkable way round every jump.
 5. Aiming in `proto-heights`, then shots, enemies and their paths.
-6. Props, explosions and ragdolls; warm up their shaders.
+6. Props, explosions and ragdolls; draw one of each behind the loading screen.
 7. Prepare pool slots for every area size; scripted runs on desktop, then the phone in a profile build.
 
 ## 17. Known limits
-- **The phone rounds of F3-094** are still to be made; the limits by graphics level are written after them.
+- **The fixes of F3-094** are measured on desktop only; the phone's rounds after them are still to be made, and the
+  limits by graphics level are written then.
 - **One sector.** The neighbouring sectors are made and drawn but walled off.
 - **One floor at a time** for paths: no floor above another in an area, until Phase 6's navmeshes.
 - **Ragdolls** need the KayKit skeleton's bone names or a ragdoll file of their own.

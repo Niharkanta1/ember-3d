@@ -117,6 +117,18 @@ open map follows if you have no unsaved changes.
 Level level = new LevelLoader(context.assets(), context.prefabs()).load(world(), "map.arena");
 int start = level.spawnPoints("player", new IntArray()).first();
 ```
+`load` makes everything at once, which suits a loading screen. To set a map into a world that is being played, make it
+over several frames (F3-094):
+```java
+loader.prepare("map.camp");                                      // behind the loading screen: reads the file
+LevelLoading loading = loader.begin(world(), "map.camp", placement);
+// every frame, until it returns true; then loading.level() is the level
+boolean loaded = loading.step(System.nanoTime() + 1_000_000L, entities);
+```
+The world goes on between the steps, so the order matters: plain objects come first, then prefabs in the file's order,
+and last, all in one step, every object with values of its own under `set` (movers and joints, which look for others of
+their level). List a stack of loose props from the bottom up, and give a loose prop that stands on a mover a value of
+its own.
 
 ## 5. Play in your own game
 The editor does not know how your game starts a level, so the dev launcher tells it:

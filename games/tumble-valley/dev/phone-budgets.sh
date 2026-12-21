@@ -5,6 +5,7 @@
 #   for 10 minutes at MEDIUM for the memory budget.
 # Usage (Git Bash, phone unlocked with the screen on, connected by USB):
 #   ./gradlew.bat -q :games:tumble-valley:android:assembleProfile
+#   & "C:\Program Files\Git\bin\bash.exe" games/tumble-valley/dev/phone-budgets.sh   # from PowerShell, whose bash is WSL's
 #   games/tumble-valley/dev/phone-budgets.sh [rounds] [adb serial]
 #   ONLY="walk boss" games/tumble-valley/dev/phone-budgets.sh 1   # some runs only, no LOW/HIGH or soak
 # A run's lines are read from the app's own files folder (budget-runs.txt), or from logcat when that is empty.

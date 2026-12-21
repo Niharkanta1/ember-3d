@@ -185,6 +185,11 @@ it under "See-through window"; `demo-ground` (key V) shows the looks.
 **Warming up:** shader variants compile at first use. Call `context.renderer().materials().warmUp(world())` at the
 end of a scene's `enter` so the first frame does not stall.
 
+`warmUp` compiles for the models in the world at that moment, one entity at a time. It misses what appears later, and
+the variants of instanced models, `ModelInstances` (grass) and particles. If your game brings such things in while
+playing, set one of each in the camera's view and draw them for two frames behind the loading screen instead; chapter
+05b, section 15 shows how and what it saved.
+
 ## 5. Lights, shadows and fog
 Lights are components on entities with a `Transform`; they shine along the entity's forward (+Z):
 ```java

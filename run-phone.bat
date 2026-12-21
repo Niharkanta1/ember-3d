@@ -20,8 +20,8 @@ if not "%~3"=="" (
 REM Normalize demo name
 set "DEMO=%DEMO: =%"
 
-REM Add demo- prefix if missing (not for a game in games\)
-if not exist "%~dp0games\!DEMO!\" if /i not "!DEMO:~0,5!"=="demo-" (
+REM Add demo- prefix if missing (not for a game in games\ or a folder in demos\, such as a spike)
+if not exist "%~dp0games\!DEMO!\" if not exist "%~dp0demos\!DEMO!\" if /i not "!DEMO:~0,5!"=="demo-" (
     set "DEMO=demo-!DEMO!"
 )
 

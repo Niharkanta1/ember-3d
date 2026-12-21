@@ -74,6 +74,7 @@ public final class EngineContext {
     private final ParticlePool particles = new ParticlePool();
     private final Map<Class<?>, Object> services;
     private final List<Object> instancesInOrder;
+    private float lastFrameWorkMillis;
 
     private EngineContext(EngineConfig config, TimeState time, Timers timers, Tweens tweens, DefaultEventBus events,
             DefaultInput input, Assets assets, PrefabLibrary prefabs, Renderer renderer, SceneManager scenes,
@@ -246,6 +247,18 @@ public final class EngineContext {
     /** The debug overlay (F-014); always present, does nothing while hidden. */
     public DebugOverlay debug() {
         return debug;
+    }
+
+    /**
+     * How long the frame before this one took from its first phase to the end of its drawing, in milliseconds (F3-094):
+     * the time between two frames without the wait for the display, though a driver may wait inside a drawing call.
+     */
+    public float lastFrameWorkMillis() {
+        return lastFrameWorkMillis;
+    }
+
+    void frameWorked(long nanos) {
+        lastFrameWorkMillis = nanos / 1e6f;
     }
 
     /**

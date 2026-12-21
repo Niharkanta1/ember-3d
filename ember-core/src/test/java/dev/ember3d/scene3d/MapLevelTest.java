@@ -137,6 +137,67 @@ class MapLevelTest {
         assertThat(world.get(level.find("shelf"), Transform.class).rotation.getYaw()).isCloseTo(180f, within(0.01f));
     }
 
+    // ---- F3-094: loading in steps ----
+
+    @Test
+    void aLevelBegunInStepsIsTheSameLevel() {
+        Matrix4 placement = new Matrix4().translate(100f, 0f, 0f).rotate(Vector3.Y, 90f);
+        Level whole = loader.load(world, "map.test", placement);
+        loader.prepare("map.test");
+        LevelLoading loading = loader.begin(world, "map.test", placement);
+        placement.idt();   // may change once begun
+        IntArray out = new IntArray();
+        int steps = 0;
+        while (!loading.step(System.nanoTime() - 1L, out)) {   // no time at all: one object a step
+            steps++;
+            assertThat(loading.level()).isNull();
+        }
+        Level level = loading.level();
+
+        assertThat(steps).as("spread out").isGreaterThan(5);
+        assertThat(out).isEqualTo(level.entities());
+        assertThat(out.size).isEqualTo(whole.entities().size);
+        for (int i = 0; i < whole.entities().size; i++) {
+            int a = whole.entities().get(i);
+            int b = level.find(world.name(a));
+            assertThat(b).as(world.name(a)).isNotEqualTo(World.NONE);
+            assertThat(position(b).epsilonEquals(position(a), 1e-4f)).as(world.name(a)).isTrue();
+            assertThat(world.has(b, Model.class)).isEqualTo(world.has(a, Model.class));
+            assertThat(Level.of(world, b)).isSameAs(level);
+        }
+        assertThatThrownBy(() -> loading.step(0L, out)).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void whatHasValuesOfItsOwnComesTogetherWithTheLevel() {
+        LevelLoading loading = loader.begin(world, "map.twin", null);
+        IntArray out = new IntArray();
+        while (!loading.step(System.nanoTime() - 1L, out)) {
+            for (int i = 0; i < out.size; i++) {
+                assertThat(world.has(out.get(i), Outline.class)).as("set by crate-1's own value").isFalse();
+            }
+        }
+        int crate = loading.level().find("crate-1");
+        assertThat(world.get(crate, Outline.class).width).isEqualTo(5f);
+        assertThat(out.peek()).isEqualTo(crate);
+    }
+
+    @Test
+    void aBadMapBegunInStepsLeavesNothing() {
+        LevelException whole = catchThrowableOfType(LevelException.class, () -> loader.load(world, "map.bad"));
+        loader.prepare("map.bad");
+        LevelLoading loading = loader.begin(world, "map.bad", null);
+        IntArray out = new IntArray();
+        LevelException steps = catchThrowableOfType(LevelException.class, () -> {
+            while (!loading.step(System.nanoTime() - 1L, out)) {
+                // on to the end
+            }
+        });
+        assertThat(steps.problems()).containsExactlyInAnyOrderElementsOf(whole.problems());
+        assertThat(world.entityCount()).isZero();
+        assertThatThrownBy(() -> loading.step(0L, out)).isInstanceOf(IllegalStateException.class);
+    }
+
     // ---- criterion 3: models, colliders, markers ----
 
     @Test

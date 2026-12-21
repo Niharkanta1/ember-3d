@@ -70,7 +70,8 @@ import java.util.Set;
  * <p>Problems with nodes and objects (unknown prefab, component or field, a value of the wrong type, two nodes with one
  * name) are collected with its name. Strict loaders (the default; use it in dev runs) destroy what they made and throw
  * them all in one {@link LevelException}; others log them, skip those properties and report them in
- * {@link Level#problems()}. Loading allocates; call it when a scene starts, not every frame.
+ * {@link Level#problems()}. Loading allocates; call it when a scene starts, not every frame, and use {@link #begin} to
+ * load into a world that is being played.
  * <p>The Blender add-on repeats the property rules before export ({@code tools/blender-addon/ember_tools/checks.py},
  * F3-037); change both together.
  */
@@ -83,7 +84,12 @@ public final class LevelLoader {
 
     private final Assets assets;
     private final PrefabLibrary prefabs;
+    private final Map<String, ReadMap> prepared = new HashMap<>();
     private boolean strict = true;
+
+    /** A map read ahead by {@link #prepare}, while its asset still holds the same data. */
+    private record ReadMap(JsonValue json, MapFile map, List<String> problems) {
+    }
 
     public LevelLoader(Assets assets, PrefabLibrary prefabs) {
         this.assets = Objects.requireNonNull(assets, "assets");
@@ -117,15 +123,77 @@ public final class LevelLoader {
         Objects.requireNonNull(world, "world");
         Objects.requireNonNull(levelAssetId, "levelAssetId");
         Build build = new Build(world);
-        if ("json".equals(assets.type(levelAssetId))) {
-            if (!assets.isLoaded(levelAssetId)) {
-                throw new IllegalArgumentException("'" + levelAssetId + "' is not loaded (its group is not loaded)");
-            }
-            loadMap(build, levelAssetId, assets.get(levelAssetId, JsonValue.class), placement);
-            return finish(build, levelAssetId, "Map '" + levelAssetId + "' has problems");
+        make(read(build, levelAssetId, placement));
+        return finish(build, levelAssetId);
+    }
+
+    /**
+     * Begins to load a level over several frames (F3-094), into a world that is being played: call
+     * {@link LevelLoading#step} each frame until it returns true. As {@link #load(World, String, Matrix4)}, except that
+     * the entities are made in the order {@link LevelLoading} tells. {@code placement} may change afterwards.
+     */
+    public LevelLoading begin(World world, String levelAssetId, Matrix4 placement) {
+        Objects.requireNonNull(world, "world");
+        Objects.requireNonNull(levelAssetId, "levelAssetId");
+        Build build = new Build(world);
+        Matrix4 at = placement == null ? null : new Matrix4(placement);
+        return new LevelLoading(() -> read(build, levelAssetId, at), build.entities,
+                () -> finish(build, levelAssetId));
+    }
+
+    /**
+     * Reads a map asset now and keeps it, so that loading it while playing does not read it: about a third of the time
+     * of a map of 40 objects (F3-094). Its problems are told when it is loaded. Call it behind a loading screen; an
+     * asset that changed since is read again.
+     *
+     * @throws IllegalArgumentException if the asset is no loaded map
+     * @throws LevelException when it is not a map or has another version
+     */
+    public LevelLoader prepare(String mapAssetId) {
+        Objects.requireNonNull(mapAssetId, "mapAssetId");
+        JsonValue json = assets.get(mapAssetId, JsonValue.class);
+        List<String> problems = new ArrayList<>();
+        MapFile map = MapFile.read(mapAssetId, json, prefabs.registry().levelWords(), problems);
+        prepared.put(mapAssetId, new ReadMap(json, map, problems));
+        return this;
+    }
+
+    private MapFile mapFile(String id, JsonValue json, List<String> problems) {
+        ReadMap read = prepared.get(id);
+        if (read != null && read.json() == json) {
+            problems.addAll(read.problems());
+            return read.map();
         }
-        loadNodes(build, levelAssetId, ModelNodes.read(assets, levelAssetId), placement);
-        return finish(build, levelAssetId, "Level '" + levelAssetId + "' has invalid nodes");
+        return MapFile.read(id, json, prefabs.registry().levelWords(), problems);
+    }
+
+    /** Lists what a level asset makes, in its file's order. */
+    private List<LevelLoading.Part> read(Build build, String id, Matrix4 placement) {
+        List<LevelLoading.Part> parts = new ArrayList<>();
+        if (isMap(id)) {
+            if (!assets.isLoaded(id)) {
+                throw new IllegalArgumentException("'" + id + "' is not loaded (its group is not loaded)");
+            }
+            readMap(build, id, assets.get(id, JsonValue.class), placement, parts);
+        } else {
+            readNodes(build, id, ModelNodes.read(assets, id), placement, parts);
+        }
+        return parts;
+    }
+
+    private boolean isMap(String id) {
+        return "json".equals(assets.type(id));
+    }
+
+    private static void make(List<LevelLoading.Part> parts) {
+        for (LevelLoading.Part part : parts) {
+            part.make().run();
+        }
+    }
+
+    private Level finish(Build build, String id) {
+        return finish(build, id, isMap(id) ? "Map '" + id + "' has problems" : "Level '" + id
+                + "' has invalid nodes");
     }
 
     /**
@@ -140,7 +208,9 @@ public final class LevelLoader {
         Objects.requireNonNull(name, "name");
         Objects.requireNonNull(map, "map");
         Build build = new Build(world);
-        loadMap(build, name, map, null);
+        List<LevelLoading.Part> parts = new ArrayList<>();
+        readMap(build, name, map, null, parts);
+        make(parts);
         return finish(build, name, "Map '" + name + "' has problems");
     }
 
@@ -189,7 +259,8 @@ public final class LevelLoader {
         }
     }
 
-    private void loadNodes(Build build, String asset, List<ModelNodes.NodeData> nodes, Matrix4 placement) {
+    private void readNodes(Build build, String asset, List<ModelNodes.NodeData> nodes, Matrix4 placement,
+            List<LevelLoading.Part> out) {
         Matrix4[] pose = new Matrix4[nodes.size()];
         for (int i = 0; i < nodes.size(); i++) {
             ModelNodes.NodeData node = nodes.get(i);
@@ -209,13 +280,15 @@ public final class LevelLoader {
                 model = new Model(asset);
                 model.node = node.name;
             }
-            place(build, asset, node.name, where, pose[i], props, node.light, model,
-                    node.mesh ? new MeshRef(asset, node.name, node.bounds) : MeshRef.NONE);
+            Matrix4 at = pose[i];
+            Model drawn = model;
+            out.add(new LevelLoading.Part(props.order(), () -> place(build, asset, node.name, where, at, props,
+                    node.light, drawn, node.mesh ? new MeshRef(asset, node.name, node.bounds) : MeshRef.NONE)));
         }
     }
 
-    private void loadMap(Build build, String id, JsonValue json, Matrix4 placement) {
-        MapFile map = MapFile.read(id, json, prefabs.registry().levelWords(), build.problems);
+    private void readMap(Build build, String id, JsonValue json, Matrix4 placement, List<LevelLoading.Part> out) {
+        MapFile map = mapFile(id, json, build.problems);
         if (map.environment() != null) {
             build.environment(assets, map.environment(), id);
         }
@@ -227,7 +300,7 @@ public final class LevelLoader {
                 build.problems.add(id + ", base: " + e.getMessage());
             }
             if (nodes != null) {
-                loadNodes(build, map.base(), nodes, placement);
+                readNodes(build, map.base(), nodes, placement, out);
             }
         }
         Map<String, BoundingBox> boxes = new HashMap<>();
@@ -236,26 +309,34 @@ public final class LevelLoader {
                 build.problems.add(object.where() + ": the base has a node with this name");
                 continue;
             }
-            Model model = null;
-            if (object.model() != null) {
-                try {
-                    if (!boxes.containsKey(object.model())) {
-                        boxes.put(object.model(), boundsOf(ModelNodes.read(assets, object.model())));
-                    }
-                } catch (IllegalArgumentException e) {
-                    build.problems.add(object.where() + ": model " + e.getMessage());
-                    continue;
-                }
-                model = new Model(object.model());
-            }
-            Matrix4 pose = new Matrix4(object.position(), object.rotation(), object.scale());
-            if (placement != null) {
-                pose.mulLeft(placement);
-            }
-            place(build, id, object.name(), object.where(), pose, Properties.of(object), null, model,
-                    object.model() == null ? MeshRef.NONE
-                            : new MeshRef(object.model(), null, boxes.get(object.model())));
+            out.add(new LevelLoading.Part(
+                    LevelLoading.Order.of(object.prefab() != null, !object.set().isEmpty()),
+                    () -> placeObject(build, id, object, placement, boxes)));
         }
+    }
+
+    /** Makes one map object; {@code boxes} keeps the bounds of the map's models. */
+    private void placeObject(Build build, String id, MapFile.MapObject object, Matrix4 placement,
+            Map<String, BoundingBox> boxes) {
+        Model model = null;
+        MeshRef mesh = MeshRef.NONE;
+        if (object.model() != null) {
+            try {
+                if (!boxes.containsKey(object.model())) {
+                    boxes.put(object.model(), boundsOf(ModelNodes.read(assets, object.model())));
+                }
+            } catch (IllegalArgumentException e) {
+                build.problems.add(object.where() + ": model " + e.getMessage());
+                return;
+            }
+            model = new Model(object.model());
+            mesh = new MeshRef(object.model(), null, boxes.get(object.model()));
+        }
+        Matrix4 pose = new Matrix4(object.position(), object.rotation(), object.scale());
+        if (placement != null) {
+            pose.mulLeft(placement);
+        }
+        place(build, id, object.name(), object.where(), pose, Properties.of(object), null, model, mesh);
     }
 
     /** The box around all meshes of a model, in the model's frame; null without meshes. */
@@ -484,6 +565,11 @@ public final class LevelLoader {
         boolean any;
         final Map<String, Object> fields = new LinkedHashMap<>();
         String json = "{}";
+
+        /** When a staged load makes it. */
+        LevelLoading.Order order() {
+            return LevelLoading.Order.of(prefab != null, !fields.isEmpty());
+        }
 
         static Properties of(MapFile.MapObject object) {
             Properties p = new Properties();

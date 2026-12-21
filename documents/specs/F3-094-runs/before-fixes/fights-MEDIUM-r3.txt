@@ -1,0 +1,3 @@
+fights, MEDIUM: frames 16.8 / 21.4 / 9.8% / 60 ms; physics 0.87 / 8.66 ms; area steps <= 7.38 ms; calls <= 61; memory -37.8 MB
+fights, MEDIUM details: 3 fights in areas [10, 6, 2], 72 enemies brought, 0 left, 28 grenades thrown; 5342 frames, 5347 physics steps; moving bodies <= 89, ragdolls <= 3, enemies <= 24, culled <= 206; area steps: cover 1.89, plan 1.35, mesh 1.34, upload 0.52, grass 0.17, place 7.38, heights 1.56, entity 0.27, check 0.72, spawn 1.69, collision 2.28, trees 1.00, ground check 1.33, fields 1.01; heap 117.9 -> 59.7 MB, native 47.2 -> 50.2 MB, resident 237.6 -> 199.9 MB; save 1068 bytes in 1.68 ms, loaded in 0.31 ms
+fights, MEDIUM budgets (MEDIUM on the phone): missed frame median, frames over 20 ms, worst frame, area step

@@ -1,0 +1,3 @@
+still, MEDIUM: frames 16.6 / 18.2 / 0.4% / 22 ms; physics 0.61 / 3.12 ms; area steps <= 2.43 ms; calls <= 34; memory -50.0 MB
+still, MEDIUM details: stood 30 s behind a tree in area 1, the forest area with most trees (16 within 24 m) of 4; 1800 frames, 1800 physics steps; moving bodies <= 3, ragdolls <= 0, enemies <= 0, culled <= 157; area steps: cover 1.02, plan 1.07, mesh 1.06, upload 0.70, grass 0.07, place 2.43, heights 1.37, entity 0.15, check 0.41, spawn 1.19, collision 1.80, trees 0.06, ground check 0.92, fields 1.00; heap 117.9 -> 49.6 MB, native 47.4 -> 48.8 MB, resident 238.9 -> 188.9 MB; save 923 bytes in 1.36 ms, loaded in 0.26 ms
+still, MEDIUM budgets (MEDIUM on the phone): missed area step

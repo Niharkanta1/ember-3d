@@ -960,6 +960,15 @@ public final class Physics implements Disposable {
         }
     }
 
+    /**
+     * As {@link #makeBodies()} without preparing the search, for a level made in steps while it is played (F3-094): the
+     * bodies are found meanwhile, only slower. Call {@link #makeBodies()} once at the end.
+     */
+    public void makeBodiesUnsorted() {
+        scene();
+        sync();
+    }
+
     private void sort() {
         scene.optimize();
         unsorted = 0;

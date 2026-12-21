@@ -89,9 +89,6 @@ public final class ValleyScene extends Scene {
     private static final float DEBUG_EVERY = 0.5f;
     /** The actions that take a weapon by its number, in {@link TumbleWeapons#ORDER}. */
     private static final String[] WEAPON_KEYS = {"weapon1", "weapon2", "weapon3", "weapon4"};
-    /** The models and material of the pieces props and the Foreman break into (prefabs chip, plank and stave). */
-    private static final String[] PIECE_MODELS = {"model.box", "model.barrel"};
-    private static final String PIECE_MATERIAL = "material.debris";
 
     private final long seed;
     /** The continued game, or null for a new one. */
@@ -132,6 +129,8 @@ public final class ValleyScene extends Scene {
     private Label loading;
     /** Frames until the valley is made: one to draw the loading screen first. */
     private int loadIn = 1;
+    /** The frames drawn behind the loading screen, or null when they are done. */
+    private WarmUpFrames warmUp;
     private int player = World.NONE;
     private int cross;
     private AreaPlan shownArea;
@@ -218,7 +217,8 @@ public final class ValleyScene extends Scene {
         world().addSystem(new CharacterControllerSystem(world(), context.events(), characters));
         world().addSystem(new GroundShadowSystem(world(), characters));
         if (run != null) {
-            meter = new BudgetMeter(world());
+            meter = new BudgetMeter(world(), context::lastFrameWorkMillis);
+            world().addSystem(meter.beforeFrame());
             world().addSystem(meter.beforePhysics());
         }
         world().addSystem(new PhysicsSystem(world(), physics));
@@ -264,6 +264,9 @@ public final class ValleyScene extends Scene {
             runs = new BudgetRuns(run, meter, BudgetRuns.pilot(run, world(), valley, foes, kit, player,
                     context.renderer().camera()), valley, physics, foes, context.renderer(), this::state, saves);
         }
+        if (meter != null) {
+            world().addSystem(meter.beforeDrawing());   // the last system
+        }
         listen(context);
         map = new WorldMap(context.events(), valley.streamer(), valley.state(), context.flags());
         hud = new ValleyHud(ui(), map, context.config().devMode, () -> context.time().setPaused(false));
@@ -271,26 +274,10 @@ public final class ValleyScene extends Scene {
         station = new UpgradeStation(ui(), context.time(), context.input(), kit.shop(), () -> saveSoon = true);
         kit.setStation(station);
         context.saves().setSuspendSave(this::save);
-        warmUpShaders(context);
+        warmUp = new WarmUpFrames(context, ui(), world(), at);
         // compared between desktop and the phone (F3-091 criterion 2)
         LOG.info("Valley of seed " + seed + ": " + valley.layout().roomCount() + " areas, hash "
                 + Long.toHexString(valley.hash()));
-    }
-
-    /**
-     * Compiles the shader variants of what is in the valley now, and of the pieces things break into, which dissolve
-     * (F3-087): compiled at the first break instead, the dissolve variant took 66 ms in a frame of the boss run.
-     */
-    private void warmUpShaders(EngineContext context) {
-        int[] pieces = new int[PIECE_MODELS.length];
-        for (int i = 0; i < pieces.length; i++) {
-            pieces[i] = marker(PIECE_MODELS[i]);
-            world().get(pieces[i], Model.class).material = PIECE_MATERIAL;
-        }
-        context.renderer().materials().warmUp(world());
-        for (int piece : pieces) {
-            world().destroy(piece);
-        }
     }
 
     private int marker(String model) {
@@ -321,6 +308,12 @@ public final class ValleyScene extends Scene {
                 return;
             }
             loading.getParent().remove();
+        }
+        if (warmUp != null) {
+            if (warmUp.frame()) {
+                warmUp = null;
+            }
+            return;
         }
         if (!context().time().paused()) {
             playSeconds += delta;

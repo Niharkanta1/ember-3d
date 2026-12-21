@@ -151,7 +151,7 @@ an editor test for the Check button (headless, as F3-058's).
   place is the same as without it; the heights' `VERSION` stays 1, as heights without places are unchanged.
 - A keep place's objects are set each on the ground under it plus its own height.
 - The whole place loads in one build step (a place has tens of objects, a few milliseconds on desktop), not ten
-  objects a step.
+  objects a step. (Changed 2026-12-21, F3-094: made in steps within the step budget.)
 - `PlaceChecks.check(MapFile, AreaGround)` keeps its own list of problems (`problems()`) rather than a
   `CheckReport`, whose lines are the scatter checks'; `require` throws `ProcgenException` with the place, the failure
   and the cells. `PlaceRules.read(String id, MapFile)` takes the place's ID, which `MapFile` does not hold.

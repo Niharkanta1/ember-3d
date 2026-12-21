@@ -276,10 +276,10 @@ public final class GroundBuilder implements StagedRoomBuilder {
         return rules;
     }
 
-    /** The objects planned for a loaded area (debug views, saving); empty when it has none. Trunks are not listed. */
     /**
      * Makes the objects of areas built from hand-made places (F3-090) with {@code spawner}, after the area's scattered
-     * props and cover, moved and turned onto the place's floor (for keep places, each set on the ground);
+     * props and cover in steps within the step budget, moved and turned onto the place's floor (for keep places, each set
+     * on the ground);
      * {@code checks}, when not null, checks each place over its area's ground first and refuses it with a
      * {@link ProcgenException}. Without this, places shape the ground but have no objects. Returns this.
      */
@@ -289,6 +289,7 @@ public final class GroundBuilder implements StagedRoomBuilder {
         return this;
     }
 
+    /** The objects planned for a loaded area (debug views, saving); empty when it has none. Trunks are not listed. */
     public List<Scattered> scatteredOf(AreaGround area) {
         for (Slot s : slots) {
             if (s.busy && s.area == area) {
@@ -445,6 +446,8 @@ public final class GroundBuilder implements StagedRoomBuilder {
         private int row;
         private ScatterRules rules;
         private int attempt;
+        /** The place's objects under way, or null before its first step. */
+        private PlaceSpawner.Making making;
         /** A sample for tools: no scattering and no place objects. */
         private boolean sample;
 
@@ -613,8 +616,9 @@ public final class GroundBuilder implements StagedRoomBuilder {
                     name = "trees";
                 }
                 case PLACE -> {
-                    place(area, out);
-                    phase = ENTITY;
+                    if (place(area, start + budgetNanos, out)) {
+                        phase = ENTITY;
+                    }
                     name = "place";
                 }
                 case ENTITY -> {
@@ -645,15 +649,21 @@ public final class GroundBuilder implements StagedRoomBuilder {
             return slot.area.plan().place() != null && placeSpawner != null && !sample ? PLACE : ENTITY;
         }
 
-        /** Checks the area's place and makes its objects into {@code out}; keep places' objects are set down. */
-        private void place(AreaGround area, IntArray out) {
+        /**
+         * Checks the area's place, then makes its next objects into {@code out} until {@code deadline}; keep places'
+         * objects are set down. Returns whether all are made.
+         */
+        private boolean place(AreaGround area, long deadline, IntArray out) {
             AreaPlan.Place place = area.plan().place();
-            String id = place.rules().id;
-            if (placeChecks != null) {
-                placeChecks.require(MapFile.read(id, assets.get(id, JsonValue.class), new ArrayList<>()), area);
+            if (making == null) {
+                String id = place.rules().id;
+                if (placeChecks != null) {
+                    placeChecks.require(MapFile.read(id, assets.get(id, JsonValue.class), new ArrayList<>()), area);
+                }
+                making = placeSpawner.begin(world, id, place.placement(placement));
             }
             int from = out.size;
-            placeSpawner.spawn(world, id, place.placement(placement), out);
+            boolean made = making.step(deadline, out);
             if (place.rules().ground == PlaceRules.Ground.KEEP) {
                 for (int i = from; i < out.size; i++) {
                     Transform t = world.get(out.get(i), Transform.class);
@@ -663,6 +673,7 @@ public final class GroundBuilder implements StagedRoomBuilder {
                     }
                 }
             }
+            return made;
         }
 
         /** Spawns one planned object into {@code out}; a spawn that fails is logged and skipped. */

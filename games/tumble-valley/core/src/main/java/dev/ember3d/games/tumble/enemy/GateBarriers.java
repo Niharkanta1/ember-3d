@@ -22,7 +22,7 @@ public final class GateBarriers {
     /** How far outside the area's edge, metres. */
     private static final float OUTSIDE = 0.8f;
     static final String MODEL = "model.box";
-    static final String MATERIAL = "material.barrier";
+    public static final String MATERIAL = "material.barrier";
 
     private final World world;
     private final GroundProbe heightAt;
