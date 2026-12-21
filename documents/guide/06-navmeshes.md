@@ -5,7 +5,7 @@ ladders, through doors that open and shut, round crates that are pushed about, i
 assumes a level from Blender or the map editor (chapters 03 and 04b) and the kit's characters and brains (chapters 02
 and 05).
 
-> Status: written 2026-12-21 for the developer's review (G3-6). Written from the delivered code, F3-095 to F3-101, and
+> Status: approved by the developer (G3-6, 2026-12-22). Written from the delivered code, F3-095 to F3-101, and
 > the demo `demo-navmesh`. The demo's level and rules are tested without a window; it was tried by clicks and keys on
 > desktop and by one round of scripted runs on a phone. Nobody has played it for long by hand yet.
 
