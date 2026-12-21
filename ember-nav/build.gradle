@@ -1,0 +1,14 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Ember3D navigation meshes on recast4j (F3-095, ADR3-008). Games that use it need Android 7 (S3-04).'
+
+dependencies {
+    api project(':ember-core')
+    // Used only in dev.ember3d.nav.internal.
+    implementation libs.recast4j.recast
+    implementation libs.recast4j.detour
+
+    testImplementation testFixtures(project(':ember-core'))
+}

@@ -72,7 +72,7 @@ Applies to `ember-core`, all kits and demo `core` code. Desktop-only modules (`e
 - The build will check this once `tools/android-api-check` is ported (I3-070): it lints the shared sources as Android code (minSdk 23, desugaring) and fails on calls that do not exist there, for example `String.lines()` (API 33) or `Class.isRecord()` (API 34). Desugared methods such as `String.isBlank()`, `List.of()` and `Stream.toList()` are fine (Ember2D spike S-04).
 - Do not rely on class or package names of app classes at run time: R8 renames and moves them in release builds (`getPackage()` can be null). Record `toString()` is for debugging only; it shows minified names in release.
 - File access only through `Gdx.files`, and only inside `ember.assets` and `ember.save`.
-- No threads except documented asset-loading threads and Android's sound worker (ADR3-012).
+- No threads except documented asset-loading threads, Android's sound worker (ADR3-012) and `ember-nav`'s nav worker, which builds navmesh tiles from its own input (F3-095).
 - Reflection only through the component registry in `ember.data` (so R8 keep rules can be generated). Do not look up classes by name anywhere else.
 - Any GL object not managed by `AssetManager` (frame buffers, custom meshes, shaders) must be registered for recreation after context loss.
 - Keep per-frame allocation near zero; garbage collection pauses are more visible on phones.

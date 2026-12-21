@@ -31,7 +31,7 @@ Only these may appear in `gradle/libs.versions.toml`. Anything else needs an ADR
 | Construo, Android Gradle plugin, desugaring | launchers | packaging, Android | Android Gradle plugin and desugaring in use (I3-050); Construo with the first demo packaged for players (Phase 2; F3-009) |
 | gdx-gltf 2.3.0, from JitPack (`com.github.mgsx-dev.gdx-gltf:gltf`) through an exclusive repository filter in `settings.gradle` | `ember-core` (`ember.render`); `demos/spike-s3-01` | glTF, PBR, shadows, skeletal animation; its GLSL is vendored as chunks (ADR3-011) | accepted (S3-01 finding, developer 2026-12-04); in the build since S3-01, in `ember-core` since I3-100 (2026-12-04) |
 | **xJolt 5.3.0.2** with jParser 1.0.0 (`com.github.xpenatan`, Apache 2.0) | `ember-physics` (I3-700); `demos/spike-s3-02` | physics (Jolt 5.3) | accepted (developer, 2026-12-16; ADR3-005 amended, S3-02); in use (I3-700); Android minSdk 29 |
-| **recast4j** | `ember-nav` | navigation meshes | ADR accepted, not downloaded yet (ADR3-008; Phase 6, licence and spike S3-04) |
+| **recast4j 1.5.12** (`org.recast4j`, zlib licence): `recast`, `detour` | `ember-nav` (I3-1000); `demos/spike-s3-04` with `detour-crowd` and `detour-tile-cache` too | navigation meshes | download approved (developer, 2026-12-21; ADR3-008, S3-04); in use (I3-1000); Android minSdk 24 |
 
 Nothing new is downloaded until its ADR is accepted and the developer approves the download.
 

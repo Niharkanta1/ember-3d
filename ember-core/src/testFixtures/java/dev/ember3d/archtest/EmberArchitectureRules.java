@@ -143,11 +143,16 @@ public final class EmberArchitectureRules {
         };
     }
 
+    /** {@link #kitRules}, but {@code worker} may own a thread: a full class name (F3-095's nav worker). */
+    public static List<ArchRule> kitRulesWithWorker(String root, String worker) {
+        return moduleCodeRules(root, List.of(), List.of(), worker);
+    }
+
     private static List<ArchRule> moduleCodeRules(String root, List<String> fileAccessPackages,
-            List<String> reflectionPackages) {
+            List<String> reflectionPackages, String... workers) {
         return List.of(
                 androidSafeApisRule(root),
-                noThreadsRule(root),
+                noThreadsRule(root, workers),
                 fileAccessRule(root, fileAccessPackages),
                 reflectionRule(root, reflectionPackages),
                 internalIsNotPublicApiRule(root),
@@ -285,8 +290,12 @@ public final class EmberArchitectureRules {
                 .allowEmptyShould(true);
     }
 
-    public static ArchRule noThreadsRule(String root) {
+    /** @param workers full names of the classes that own a documented thread (CODING_GUIDELINES.md) */
+    public static ArchRule noThreadsRule(String root, String... workers) {
+        Set<String> allowed = Set.of(workers);
         return noClasses().that().resideInAPackage(root + "..")
+                .and(DescribedPredicate.describe("own no documented thread",
+                        (JavaClass type) -> !allowed.contains(type.getName())))
                 .should().dependOnClassesThat().areAssignableTo(Thread.class)
                 .orShould().dependOnClassesThat().areAssignableTo(Executor.class)
                 .orShould().dependOnClassesThat().belongToAnyOf(java.util.concurrent.Executors.class,
@@ -367,6 +376,15 @@ public final class EmberArchitectureRules {
                 .allowEmptyShould(true);
     }
 
+    /** recast4j's types stay in {@code ember-nav}'s internal package (ADR3-008, F3-095). */
+    public static ArchRule recastOnlyInternalRule(String base) {
+        return noClasses().that().resideInAPackage(base + "..")
+                .and().resideOutsideOfPackage(base + ".nav.internal..")
+                .should().dependOnClassesThat().resideInAnyPackage("org.recast4j..")
+                .because("the navmesh library stays behind ember-nav, so it can be replaced (ADR3-008)")
+                .allowEmptyShould(true);
+    }
+
     /** Types that must never appear in a public API signature. */
     public static boolean isHiddenType(JavaClass type) {
         String name = type.getBaseComponentType().getName();
@@ -378,6 +396,7 @@ public final class EmberArchitectureRules {
                 || name.startsWith("net.mgsx.gltf.")
                 || name.startsWith("jolt.")
                 || name.startsWith("com.github.xpenatan.")
+                || name.startsWith("org.recast4j.")
                 || name.startsWith("android.")
                 || name.startsWith("java.nio.file.")
                 || name.equals("java.io.File")

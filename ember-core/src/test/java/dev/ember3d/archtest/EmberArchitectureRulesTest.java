@@ -83,6 +83,8 @@ class EmberArchitectureRulesTest {
     void threadsAreRejected() {
         assertThat(failures(EmberArchitectureRules.noThreadsRule(BASE)))
                 .contains("archfixture.audio.StartsThread");
+        assertThat(failures(EmberArchitectureRules.noThreadsRule(BASE, "archfixture.audio.StartsThread")))
+                .as("a documented worker").doesNotContain("StartsThread");
     }
 
     @Test

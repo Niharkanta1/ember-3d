@@ -29,6 +29,7 @@ include 'ember-desktop'   // I3-050 (F3-005)
 include 'ember-android'   // I3-050 (F3-005)
 include 'ember-devtools'  // I3-060 (F3-006)
 include 'ember-physics'   // I3-700 (F3-060)
+include 'ember-nav'       // I3-1000 (F3-095)
 
 // Kits (ADR3-007)
 include 'kits:kit-gameplay'        // feature packages dev.ember3d.kit.* (I3-080, F3-008)

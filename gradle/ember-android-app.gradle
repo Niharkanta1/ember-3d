@@ -14,7 +14,7 @@
 //   apply from: rootProject.file('gradle/ember-android-app.gradle')
 //
 // A game whose core uses ember-physics, directly or through a kit, also gets the physics library's natives, minSdk 29
-// and its R8 rules (F3-060).
+// and its R8 rules (F3-060). A game whose core uses ember-nav gets minSdk 24 (F3-095).
 //
 // The module keeps its own AndroidManifest.xml, resources and proguard-rules.pro, and may add to android {} after
 // applying this file.
@@ -35,6 +35,9 @@ def catalogLibrary = { String name -> catalog.findLibrary(name).get() }
 
 // Physics (F3-060): its library needs Android 10 and brings its own natives; other games stay as they are (ADR3-004).
 def usesPhysics = dev.ember3d.buildlogic.ModuleUse.uses(project, app.core, dev.ember3d.buildlogic.ModuleUse.PHYSICS)
+// Navmeshes (F3-095): the library's path search needs Android 7.
+def usesNav = dev.ember3d.buildlogic.ModuleUse.uses(project, app.core, dev.ember3d.buildlogic.ModuleUse.NAV)
+def minSdkName = usesPhysics ? 'androidPhysicsMinSdk' : usesNav ? 'androidNavMinSdk' : 'androidMinSdk'
 
 // Version code from MAJOR.MINOR.PATCH (Ember2D I-255): 0.1.0 -> 100, 1.2.3 -> 10203. A suffix such as -SNAPSHOT is
 // ignored.
@@ -63,7 +66,7 @@ android {
 
     defaultConfig {
         applicationId = app.applicationId
-        minSdk = catalogVersion(usesPhysics ? 'androidPhysicsMinSdk' : 'androidMinSdk').toInteger()
+        minSdk = catalogVersion(minSdkName).toInteger()
         targetSdk = catalogVersion('androidTargetSdk').toInteger()
         versionCode = emberVersionCode(project.version.toString())
         versionName = project.version.toString()

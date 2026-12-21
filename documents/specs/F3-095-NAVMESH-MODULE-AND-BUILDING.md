@@ -1,6 +1,7 @@
 # F3-095 — The `ember-nav` module and building navmeshes
 
-- Status: Draft, approved by the developer 2026-12-21 with the rest of Phase 6's specs (F3-095 to F3-101), every
+- Status: Implemented 2026-12-21 (I3-1000), measured on desktop only; approved by the developer 2026-12-21 with the rest
+  of Phase 6's specs (F3-095 to F3-101), every
   proposal as written (the nav worker thread included); the
   numbers marked "S3-04" are set by the spike's finding
 - Phase: 6
@@ -197,3 +198,46 @@ NavMeshDrawing.draw(mesh, debugCanvas, true, true);
    a frame (F3-096 and F3-097 deal with queries and crowds).
 4. **Version:** `main` compiles for Java 21; if no release runs on Android, the choice is an older release or a
    build of our own from source (an ADR, not this spec).
+
+## Implementation notes (I3-1000, 2026-12-21)
+**Built**
+- The module `ember-nav` as in the scope, with recast4j 1.5.12 (`recast` and `detour`) only in
+  `dev.ember3d.nav.internal`. Games whose core uses it get Android minSdk 24 from the build (S3-04), 29 with physics.
+- Rules: `recastOnlyInternalRule`, recast4j among the types hidden from public APIs, and `noThreadsRule` taking the
+  documented worker classes (`internal.NavWorker` is the only one in `ember-nav`).
+- A triangle is walked on its front (counter-clockwise seen from above); its back and steep sides still block. A
+  mirrored transform keeps the front.
+- Height samples that are not a number are holes in the ground.
+
+**Good to know**
+- A mesh lies above the ground by up to a cell's height plus the detail error (about 0.2 m on flat ground, up to
+  0.4 m at the foot of a ramp): it is for finding ways; feet stay on the ground by collision or heights (F3-096).
+- Detour finds polygons by their boxes: a ramp is found from far above or below, so a query must check the height it
+  gets back (the tests' `MeshProbe` does; F3-096 must too).
+- The inside of a hollow box tall enough to stand in has a mesh of its own that nobody reaches.
+
+**Checked**
+- `ember-nav` 38 tests: `NavMeshBuilderTest` (criterion 1 solo and with 16 and 32 m tiles, areas, volumes, heights,
+  links, misuse), `NavMeshTilesTest` (criterion 2 on a 0.5 m raster of the whole level, both ways; tiles added,
+  removed, replaced, refused), `NavMeshBytesTest` (3), `NavBuildsTest` (4: 16 tiles from the worker give the same bytes
+  as the main thread's; a failed build comes back and the next one works; the thread ends), `NavAreasTest`,
+  `NavMeshDrawingTest`, `ArchitectureTest`, `NavMeshBenchmarkTest`.
+- Criterion 5: the module check refused `ember-nav` with a dependency on `kit-gameplay`; `demo-empty`, using the
+  builder, the bytes and the worker for this check only, passed its Android release build with minSdk 24. It was built,
+  not run on a device.
+- Desktop, best of ten: a 32 m tile of heights with boxes 10.3 ms, `addTile` 0.040 ms, a 96 x 96 m mesh of 9 tiles
+  read from 32 kB in 0.35 ms. The phone's numbers come with S3-04's phone rounds and F3-101.
+
+**Deviations**
+- Tiles are counted from the world's origin, not from the bounds' minimum corner: one place is the same tile whatever
+  the input's bounds are, which streaming needs (F3-098). Tile numbers can be negative.
+- The cell size is fitted so that a whole number of cells makes a tile (0.3 m becomes 32 m / 107).
+- `NavMeshDrawing.draw` takes the `DebugOverlay`, the public drawing API, instead of the `DebugCanvas` behind it; it
+  draws while the overlay is shown.
+- `detour-crowd` and the tile cache are not dependencies yet; they come with the tasks that use them (F3-097, F3-098).
+- A mesh holds at most 4096 tiles at a time. An empty tile given to `addTile` clears its place.
+- The saved bytes also hold the bounds and a checksum, so damaged files are refused.
+- A link's polygon has the area `GROUND`; its kind is kept as a polygon flag, for the filters of F3-096.
+- A volume marked `NONE` cuts exactly its shape, without the agent's radius around it.
+- Added: `NavInput.set` and `triangleCount`, `NavAreas.name`, `NavTileData.isEmpty`.
+- minSdk 24 follows S3-04's proposed finding; its phone rounds and its acceptance are still open.

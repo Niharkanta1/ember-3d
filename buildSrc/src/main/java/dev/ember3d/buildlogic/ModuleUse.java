@@ -13,6 +13,8 @@ public final class ModuleUse {
 
     /** The module whose users need the physics library's natives and Android 10. */
     public static final String PHYSICS = ":ember-physics";
+    /** The module whose users need Android 7 (F3-095). */
+    public static final String NAV = ":ember-nav";
 
     private ModuleUse() {
     }

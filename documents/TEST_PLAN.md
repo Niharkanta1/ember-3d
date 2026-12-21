@@ -34,7 +34,10 @@
 - **Carried-over tests** keep passing; when a ported package changes behaviour, its tests change in the same task with
   the reason in the report.
 
-## Current state (2026-12-20)
+## Current state (2026-12-21)
+- 2202 JVM tests, 2197 passed and 5 skipped (`gradlew -q build`, 2026-12-21 after I3-1000): the new `ember-nav` 38
+  (`NavMeshBuilderTest`, `NavMeshTilesTest`, `NavMeshBytesTest`, `NavBuildsTest`, `NavAreasTest`,
+  `NavMeshDrawingTest`, `NavMeshBenchmarkTest`, `ArchitectureTest`).
 - 2144 JVM tests, 2139 passed and 5 skipped (`gradlew -q build`, 2026-12-20, I3-980's desktop fixes):
   `GroundBuilderTest.largerAreasArePreparedBySizeOnce` (pool slots of any size made up front) and
   `AreaFightsTest.whereTheGroundOutsideIsNotMadeTheBarriersStandAtTheGatesHeight`; `BudgetMeterTest` now feeds a

@@ -211,6 +211,8 @@ Also: `PROJECT_STRUCTURE.md` (where things go) and `TRANSFER.md` (what came from
   and ground, the `kit-nav` bridge, `demo-navmesh`). The grid navigation stays unchanged beside them. The
   developer approved the specs and the task list 2026-12-21, every proposal as written (the nav worker thread
   included), and the download of recast4j for S3-04.
+  I3-1000 done 2026-12-21: `ember-nav` builds navmeshes solo or in tiles, saves them as bytes, builds tiles on the nav
+  worker thread and draws them for debugging (F3-095; Android minSdk 24 for games that use it).
   S3-04 run 2026-12-21 on desktop and the API 23 and 24 emulators (`demos/spike-s3-04`): recast4j 1.5.12 works from
   API 24 (its path search needs an API 24 constructor), every mesh is the same everywhere, the tile cache handles
   obstacles in under 2 ms, and crowds make 20 to 60 MB of garbage a second. The phone rounds

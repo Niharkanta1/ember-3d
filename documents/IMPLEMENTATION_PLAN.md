@@ -511,7 +511,7 @@ navigation: `ember.navgrid`, flow fields and `kit.ai`'s paths over heights are k
 | Task | Spec | Status | Needs |
 |---|---|---|---|
 | S3-04 recast4j | spike | Run 2026-12-21 on desktop and the API 23 and 24 emulators: works from API 24, every mesh the same everywhere, crowds make much garbage; the phone rounds are the developer's; finding proposed | — |
-| I3-1000 The `ember-nav` module and building navmeshes | F3-095 | Draft, approved 2026-12-21 | S3-04 |
+| I3-1000 The `ember-nav` module and building navmeshes | F3-095 | Done 2026-12-21; phone numbers with S3-04's rounds and I3-1060 | S3-04 |
 | I3-1010 Path queries | F3-096 | Draft, approved 2026-12-21 | I3-1000 |
 | I3-1020 Crowds | F3-097 | Draft, approved 2026-12-21 | I3-1010 |
 | I3-1030 Changes and streaming | F3-098 | Draft, approved 2026-12-21 | I3-1020 |
