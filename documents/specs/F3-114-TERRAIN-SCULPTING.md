@@ -32,7 +32,7 @@ Free 3D sculpting, layers of heights that stay apart.
 ## Design sketch
 ```java
 interface HeightBrush { void apply(HeightField field, float x, float z, float size, float strength, float seconds); }
-final class HeightBlockEdit implements Edit { int x, z, width, depth; short[] before, after; }  // only the touched block
+final class HeightBlockEdit implements Edit { int x, z, width, depth; short[] before, after; } // only the touched block
 ```
 Brushes and stamps are pure functions on heights, tested without a window. Chunks touched by a stroke are uploaded again
 each frame; collision and navmesh follow when the button is let go.
