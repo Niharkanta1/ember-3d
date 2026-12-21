@@ -90,15 +90,15 @@ public final class NavStreamer {
         keeper.tell();
     }
 
-    /** Asks for the nearest tile that is missing; false if none is. */
+    /** Asks for the nearest tile that is missing or whose ground has changed; false if none is. */
     private boolean askNearest() {
         int best = 0;
         float bestDistance = Float.MAX_VALUE;
         for (int z = mesh.tileZ(focusZ - keepRadius); z <= mesh.tileZ(focusZ + keepRadius); z++) {
             for (int x = mesh.tileX(focusX - keepRadius); x <= mesh.tileX(focusX + keepRadius); x++) {
                 int key = NavTilesChanged.pack(x, z);
-                if (!mesh.mayHave(x, z) || distance(x, z) > keepRadius || keeper.kept.contains(key)
-                        || keeper.building(key)) {
+                if (!mesh.mayHave(x, z) || distance(x, z) > keepRadius || keeper.building(key)
+                        || keeper.kept.contains(key) && !keeper.outdated(key)) {
                     continue;
                 }
                 float toX = (x + 0.5f) * tileSize - focusX;
@@ -125,11 +125,12 @@ public final class NavStreamer {
     }
 
     /**
-     * Whether the tile under a point has been built. Also true if there is nothing to walk on in it, or if building it
-     * failed (which is in the log).
+     * Whether the tile under a point has been built from its ground as it is now. Also true if there is nothing to walk
+     * on in it, or if building it failed (which is in the log).
      */
     public boolean ready(float x, float z) {
-        return keeper.known(NavTilesChanged.pack(mesh.tileX(x), mesh.tileZ(z)));
+        int key = NavTilesChanged.pack(mesh.tileX(x), mesh.tileZ(z));
+        return keeper.known(key) && !keeper.outdated(key);
     }
 
     /** Whether every tile near the focus was built at the last {@link #update}: the end of a loading screen. */

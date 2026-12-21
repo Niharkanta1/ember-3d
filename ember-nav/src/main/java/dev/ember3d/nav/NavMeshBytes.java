@@ -1,6 +1,7 @@
 package dev.ember3d.nav;
 
 import com.badlogic.gdx.math.collision.BoundingBox;
+import dev.ember3d.core.Log;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.nav.internal.BuiltTile;
 import dev.ember3d.nav.internal.DetourMesh;
@@ -20,16 +21,29 @@ public final class NavMeshBytes {
 
     /** "E3NM". */
     private static final int MAGIC = 'E' | '3' << 8 | 'N' << 16 | 'M' << 24;
-    private static final int VERSION = 1;
-    /** Magic, version, the settings' hash, the checksum of what follows. */
-    private static final int HEADER = 4 + 4 + 8 + 8;
+    private static final int VERSION = 2;
+    /** Magic, version, the hashes of the settings and the input, the checksum of what follows. */
+    private static final int HEADER = 4 + 4 + 8 + 8 + 8;
     /** The bounds and the number of tiles. */
     private static final int PREFIX = 6 * 4 + 4;
+
+    /** Where the input's hash is. */
+    private static final int INPUT_HASH = 4 + 4 + 8;
+    private static final Log LOG = Log.get("nav");
 
     private NavMeshBytes() {
     }
 
     public static byte[] write(NavMesh mesh) {
+        return write(mesh, 0L);
+    }
+
+    /** As {@link #write(NavMesh)}, with the input the mesh was built from noted, for {@link #readBaked}. */
+    public static byte[] write(NavMesh mesh, NavInput builtFrom) {
+        return write(mesh, builtFrom.hash());
+    }
+
+    private static byte[] write(NavMesh mesh, long inputHash) {
         DetourMesh from = mesh.detour();
         List<byte[]> tiles = new ArrayList<>();
         int size = HEADER + PREFIX;
@@ -50,7 +64,7 @@ public final class NavMeshBytes {
             out.put(tile);
         }
         ByteBuffer header = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN);
-        header.putInt(MAGIC).putInt(VERSION).putLong(mesh.settingsHash()).putLong(checksum(bytes));
+        header.putInt(MAGIC).putInt(VERSION).putLong(mesh.settingsHash()).putLong(inputHash).putLong(checksum(bytes));
         return bytes;
     }
 
@@ -78,6 +92,7 @@ public final class NavMeshBytes {
                     + Long.toHexString(settings.hash()) + ", found " + Long.toHexString(found)
                     + "): build the mesh again");
         }
+        in.getLong();   // the input's
         if (in.getLong() != checksum(bytes)) {
             throw new NavMeshFormatException("The navmesh is damaged: its checksum does not match");
         }
@@ -86,6 +101,31 @@ public final class NavMeshBytes {
         } catch (IOException | RuntimeException e) {
             throw new NavMeshFormatException("The navmesh's tiles cannot be read", e);
         }
+    }
+
+    /**
+     * A mesh baked by the asset tools ({@code bakeNavMeshes}), or null if it no longer fits: the level or the settings
+     * have changed since, or the bytes cannot be read. The log says which; build the mesh from the input then.
+     *
+     * @param level the level's input as it is now ({@link NavLevelInput#add})
+     */
+    public static NavMesh readBaked(byte[] bytes, NavMeshSettings expected, NavInput level) {
+        NavMesh mesh;
+        try {
+            mesh = read(bytes, expected);
+        } catch (NavMeshFormatException e) {
+            LOG.warn("The baked navmesh is not used: " + e.getMessage() + " (run bakeNavMeshes)");
+            return null;
+        }
+        long found = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).getLong(INPUT_HASH);
+        long now = level.hash();
+        if (found != now) {
+            LOG.warn("The baked navmesh is not used: the level has changed since it was baked (expected "
+                    + Long.toHexString(now) + ", found " + Long.toHexString(found) + "; run bakeNavMeshes)");
+            mesh.dispose();
+            return null;
+        }
+        return mesh;
     }
 
     private static NavMesh tiles(ByteBuffer in, NavMeshSettings settings) throws IOException {

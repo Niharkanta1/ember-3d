@@ -14,6 +14,7 @@ import com.badlogic.gdx.math.collision.BoundingBox;
 import dev.ember3d.HeadlessGdx;
 import dev.ember3d.assets.AssetLoadException;
 import dev.ember3d.assets.ModelGeometry;
+import dev.ember3d.assets.ModelNode;
 import java.util.ArrayList;
 import java.util.List;
 import net.mgsx.gltf.scene3d.scene.SceneAsset;
@@ -89,6 +90,34 @@ class ModelAssetsTest {
         assertThat(column.animations).extracting(a -> a.id).containsExactly("bend");
         assertThat(parts(assets.get("model.crate", SceneAsset.class)))
                 .as("the static crate loaded before it has no skin").allSatisfy(p -> assertThat(p.bones).isNull());
+    }
+
+    @Test
+    void aModelsNodesAreListedParentsFirst() {
+        load("models");
+
+        List<ModelNode> nodes = ModelNode.read(assets, "model.column");
+        assertThat(nodes).isNotEmpty();
+        assertThat(nodes).extracting(ModelNode::mesh).contains(true, false);
+        for (int i = 0; i < nodes.size(); i++) {
+            assertThat(nodes.get(i).parent()).isBetween(-1, i - 1);
+        }
+    }
+
+    @Test
+    void anyFileCanBeReadAsBytes() {
+        assets = new GdxAssets(AssetManifest.parse("""
+                { "version": 1, "assets": [
+                  { "id": "nav.crate", "path": "models/crate.glb", "type": "binary", "group": "all" },
+                  { "id": "nav.missing", "path": "models/missing.navmesh", "type": "binary", "group": "all",
+                    "optional": true }
+                ] }
+                """, "test manifest"), RESOLVER);
+        assets.loadGroup("all").finish();
+
+        assertThat(assets.get("nav.crate", byte[].class)).startsWith('g', 'l', 'T', 'F')
+                .hasSize((int) RESOLVER.resolve("models/crate.glb").length());
+        assertThat(assets.get("nav.missing", byte[].class)).isEmpty();
     }
 
     @Test

@@ -1,0 +1,12 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Ember3D bridge: kit features on ember-nav (ADR3-007); navmeshes on generated ground first (F3-099).'
+
+dependencies {
+    api project(':kits:kit-gameplay')
+    api project(':ember-nav')
+
+    testImplementation testFixtures(project(':ember-core'))
+}

@@ -45,6 +45,11 @@ public final class Level {
         return marker == null ? null : marker.owner;
     }
 
+    /** The world its entities are in. */
+    public World world() {
+        return world;
+    }
+
     /** The manifest ID of the level: its model asset, or its map (F3-057). */
     public String asset() {
         return asset;

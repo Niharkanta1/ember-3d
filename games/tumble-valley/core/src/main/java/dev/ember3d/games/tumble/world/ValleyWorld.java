@@ -332,6 +332,11 @@ public final class ValleyWorld {
         return state;
     }
 
+    /** What scattered the props, for tests. */
+    GroundBuilder builder() {
+        return builder;
+    }
+
     /** The builder's ground models made so far, for the debug line. */
     public int groundModels() {
         return builder.slotCount();

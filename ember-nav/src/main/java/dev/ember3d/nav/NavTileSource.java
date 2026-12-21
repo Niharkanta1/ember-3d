@@ -18,4 +18,12 @@ public interface NavTileSource {
      * @return false if there is no ground
      */
     boolean tileInput(int tileX, int tileZ, NavInput out);
+
+    /**
+     * A number that changes when the tile's ground does, as when generated ground is loaded or goes:
+     * {@link NavStreamer} asks each frame and has the tile built again. The default is for ground that stays as it is.
+     */
+    default int version(int tileX, int tileZ) {
+        return 0;
+    }
 }

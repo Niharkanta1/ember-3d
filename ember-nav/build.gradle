@@ -12,4 +12,7 @@ dependencies {
     implementation libs.recast4j.crowd
 
     testImplementation testFixtures(project(':ember-core'))
+    // Levels in NavLevelInputTest are loaded without a window.
+    testImplementation libs.gdx.backend.headless
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
 }

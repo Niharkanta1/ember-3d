@@ -34,9 +34,9 @@ flowchart TD
 | `ember-devtools` | Optional, dev | No | ImGui panels: entities, inspector, time, frame, assets, render views; grows into the in-game editor | in place (I3-060); Camera, Lighting and Shaders panels and Ctrl + click picking since I3-200 (F3-020); more 3D panels with their phases; the editor (F2) since I3-610 (F3-055), prefabs edited and saved since I3-620 (F3-056), growing in Phase 4b |
 | `kit-gameplay` | Kit | No | Feature packages (below), usable in any combination | in place (`kit.common`, I3-080; `kit.character`, I3-340; `kit.combat`, I3-350; `kit.ai`, I3-360); more packages per phase |
 | `ember-physics` | Optional | No | Rigid bodies, triggers, character and vehicle physics through Jolt (xJolt); no xJolt types in its API; Android minSdk 29, set by the build for every game whose core uses it | rigid bodies in place (I3-700, F3-060), rays, casts, overlaps, zones and hits (I3-710, F3-061), bodies from levels and maps (I3-720, F3-062), joints and movers (I3-730, F3-063), capsules for characters (I3-740, F3-064), water (I3-870, F3-082), ragdolls (I3-930, F3-089); the rest with Phase 5 (ADR3-005) |
-| `ember-nav` | Optional | No | Navigation meshes, path queries and crowds through recast4j; no recast4j types in its API; Android minSdk 24, set by the build for every game whose core uses it | building, tiles, saved bytes, the nav worker and drawing in place (I3-1000, F3-095), path queries (I3-1010, F3-096), crowds (I3-1020, F3-097), changes and streaming (I3-1030, F3-098) (ADR3-008) |
+| `ember-nav` | Optional | No | Navigation meshes, path queries and crowds through recast4j; no recast4j types in its API; Android minSdk 24, set by the build for every game whose core uses it | building, tiles, saved bytes, the nav worker and drawing in place (I3-1000, F3-095), path queries (I3-1010, F3-096), crowds (I3-1020, F3-097), changes and streaming (I3-1030, F3-098), input from levels and maps, baked files (I3-1040, F3-099) (ADR3-008) |
 | `kit-physics` | Bridge | No | `kit.character`, `kit.combat`, `kit.common`'s hits and triggers, `kit.ai`'s sight, and `kit.vehicle` on `ember-physics` | characters (I3-740, F3-064), shots, hits and aiming over heights (I3-880, F3-084), enemies' sight (I3-890, F3-085) breakable props (I3-910, F3-087) and explosions (I3-920, F3-088) in place; vehicles planned |
-| `kit-nav` | Bridge | No | `kit.ai` on `ember-nav` | planned (Phase 6) |
+| `kit-nav` | Bridge | No | `kit.procgen`'s ground and `kit.ai` on `ember-nav` | navmeshes on generated ground (I3-1040, F3-099); `kit.ai` with I3-1050 |
 | `games/<name>` | Game | — | A real game: core, desktop, android (ADR3-009) | planned (the first game, Phase 2) |
 | `demos/<name>` | Demo | — | Small feature demos per phase | `demo-empty` in place (I3-090); the others per phase |
 
@@ -48,7 +48,7 @@ Base package `dev.ember3d`; short form `ember.core` and so on.
 | `ember.core` | Log, time, timers, tweens, state machine, `@PublicApi`, the game loop | carried over |
 | `ember.event` | Event bus, scopes | carried over |
 | `ember.ecs` | World, entities, families, systems, `EntityRef`, `Transform` | carried over; 3D `Transform` and hierarchy (I3-010, done) |
-| `ember.assets` | Manifest, groups, async loading, hot reload | carried over; models, materials and environment types added (Phase 1); `ModelGeometry`, a model's or one node's triangles (I3-700, I3-720) |
+| `ember.assets` | Manifest, groups, async loading, hot reload | carried over; models, materials and environment types added (Phase 1); `ModelGeometry`, a model's or one node's triangles (I3-700, I3-720); `ModelNode` and files as bytes, type `binary` (I3-1040, F3-099) |
 | `ember.input` | Actions, axes, contexts, gamepads, touch controls, rebinding | carried over; pointer rays replace screen-to-world (I3-020, done); `TwinStick` since I3-330 (F3-027) |
 | `ember.audio` | Sounds, music, categories; positional sound, loops and emitters (F3-032) | carried over; positional sound in Phase 2 |
 | `ember.ui` | Scene2D UI, skins, HUD, menus, rebinding UI | carried over |
@@ -104,7 +104,8 @@ Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-0
 10. Android-safe Java only in `ember-core`, the kits and game and demo cores; file access only in `ember.assets` and
     `ember.save`; reflection only in `ember.data`.
 11. `internal` packages are not public API; public types carry `@PublicApi`.
-12. No package or module cycles.
+12. No package or module cycles. Tools may use engine modules where they need the engine's own reading of a file:
+    `tools/asset-tools` depends on `ember-core` and `ember-nav` to bake navmeshes (F3-099).
 13. `ember-devtools` depends on `ember-core` and on `kit-gameplay`, whose places it shows on sample ground in the map
     editor (F3-090); not on the optional modules, whose data reach it through `EditorOptions`.
 
@@ -131,7 +132,8 @@ The semirealistic tier may later move to clustered forward or deferred lighting 
 - **Models, materials, animations, levels and room modules** are glTF 2.0 files, authored in Blender, with the Ember
   add-on from Phase 3 (ADR3-003, amendment 1).
 - **Level objects:** nodes carry custom properties (glTF `extras`), for example `prefab`, `collider`, `spawn`,
-  `trigger` and `socket`. `ember.scene3d` turns them into entities.
+  `trigger` and `socket`. `ember.scene3d` turns them into entities. `nav` and `navLink` say what they are to a navmesh;
+  `bakeNavMeshes` writes `<level>.navmesh` beside a level (F3-099).
 - **Maps** (F3-057) are JSON files, `maps/<name>.map.json`, with objects placed over an optional glTF base; the same
   loader reads them. A map with room and socket properties is a room module for the world generator (F3-059).
 - **Generated worlds:** `kit.procgen` assembles room modules from a seed; saves keep the seed, the generator version

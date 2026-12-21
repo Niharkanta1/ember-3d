@@ -2,10 +2,15 @@ plugins {
     id 'java'
 }
 
-description = 'Asset tools (F3-007; Ember2D F-028): add new asset files to a game\'s manifest.json.'
+description = 'Asset tools (F3-007; Ember2D F-028): add new asset files to a game\'s manifest.json, bake navmeshes.'
 
 dependencies {
-    implementation libs.gdx.core   // JsonReader and JsonValue only; no natives are loaded
+    implementation libs.gdx.core
+    // bakeNavMeshes (F3-099) loads levels as a game does, without a window.
+    implementation project(':ember-core')
+    implementation project(':ember-nav')
+    implementation libs.gdx.backend.headless
+    runtimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
 }
 
 def assetsOf = { String game ->
@@ -19,6 +24,19 @@ def assetsOf = { String game ->
         throw new GradleException("No assets folder for '${game}': looked in ${candidates*.path.join(' and ')}")
     }
     found.absolutePath
+}
+
+// ./gradlew bakeNavMeshes -Pgame=my-game
+tasks.register('bakeNavMeshes', JavaExec) {
+    group = 'ember3d'
+    description = 'Bakes the navmeshes a game names in nav/bake.json, beside their levels (F3-099). Needs -Pgame.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember3d.tools.assets.AssetTools'
+    workingDir = rootDir
+    def game = providers.gradleProperty('game').orElse('')
+    argumentProviders.add({
+        ['bake', "--assets=${assetsOf(game.get())}"]
+    } as CommandLineArgumentProvider)
 }
 
 // ./gradlew assetManifest -Pgame=my-game [-Pprune=true]

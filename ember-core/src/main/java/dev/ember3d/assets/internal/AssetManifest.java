@@ -52,6 +52,8 @@ public final class AssetManifest {
         PARTICLE("particle", ParticleEffect.class),
         /** GLSL source text, {@code .glsl}, {@code .vert} or {@code .frag}, used by shader files (F3-011). */
         GLSL("glsl", String.class),
+        /** A file read as it is, such as a baked navmesh, {@code .navmesh} (F3-099): get it as {@code byte[]}. */
+        BINARY("binary", byte[].class),
         /** A shader file, {@code *.shader.json}: GLSL files, parameters, features, tiers and fallback (F3-011). */
         SHADER("shader", JsonValue.class),
         /** A material file, {@code *.material.json}: a shader, parameter values and render state (F3-011). */

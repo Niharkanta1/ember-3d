@@ -185,6 +185,9 @@ public final class ManifestTool {
         if (MODELS.contains(ext)) {
             type = MODEL_TYPE;   // F3-010
             id = "model." + name(file, "." + ext);
+        } else if (ext.equals("navmesh")) {
+            type = "binary";   // written by bakeNavMeshes (F3-099)
+            id = "nav." + name(file, ".navmesh");
         } else if (path.startsWith("prefabs/") && ext.equals("json")) {
             type = "prefab";
             id = path.substring("prefabs/".length(), path.length() - ".json".length());

@@ -2,6 +2,7 @@ package dev.ember3d.nav;
 
 import dev.ember3d.core.PublicApi;
 import java.util.Arrays;
+import java.util.List;
 
 /**
  * The kinds of ground a navmesh tells apart, at most {@value #MAX}. What each costs is a query's business, not the
@@ -56,6 +57,11 @@ public final class NavAreas {
             }
         }
         return -1;
+    }
+
+    /** The names of all areas there are now, by number. */
+    static List<String> names() {
+        return List.of(Arrays.copyOf(NAMES, count));
     }
 
     /** An area's name, or null if the number is not defined. */

@@ -1,0 +1,449 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "make_tower.py"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    13,
+    16,
+    19
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "name": "Ground",
+   "translation": [
+    0,
+    -0.1,
+    0
+   ],
+   "scale": [
+    40,
+    0.2,
+    40
+   ],
+   "mesh": 0,
+   "extras": {
+    "collider": "box"
+   }
+  },
+  {
+   "name": "Tower",
+   "translation": [
+    -12,
+    1.5,
+    -12
+   ],
+   "scale": [
+    12,
+    3,
+    12
+   ],
+   "mesh": 0,
+   "extras": {
+    "collider": "box"
+   }
+  },
+  {
+   "name": "Ledge",
+   "translation": [
+    12,
+    2.9,
+    -12
+   ],
+   "scale": [
+    10,
+    0.2,
+    10
+   ],
+   "mesh": 0,
+   "extras": {
+    "collider": "box"
+   }
+  },
+  {
+   "name": "Ramp",
+   "translation": [
+    12,
+    1.4060307379214092,
+    -2.9129858851506327
+   ],
+   "scale": [
+    3,
+    0.2,
+    8.771413200489262
+   ],
+   "mesh": 0,
+   "extras": {
+    "collider": "box"
+   },
+   "rotation": [
+    0.17364817766693033,
+    0,
+    0,
+    0.984807753012208
+   ]
+  },
+  {
+   "name": "Block",
+   "translation": [
+    -10,
+    1.5,
+    10
+   ],
+   "scale": [
+    5,
+    3,
+    5
+   ],
+   "mesh": 0,
+   "extras": {
+    "nav": "block"
+   }
+  },
+  {
+   "name": "Turned Block",
+   "translation": [
+    0,
+    2,
+    10
+   ],
+   "scale": [
+    4,
+    4,
+    4
+   ],
+   "mesh": 0,
+   "extras": {
+    "nav": "block"
+   },
+   "rotation": [
+    0,
+    0.3826834323650898,
+    0,
+    0.9238795325112867
+   ]
+  },
+  {
+   "name": "Pool",
+   "translation": [
+    10,
+    0,
+    12
+   ],
+   "scale": [
+    6,
+    1,
+    6
+   ],
+   "mesh": 0,
+   "extras": {
+    "nav": "water"
+   }
+  },
+  {
+   "name": "Lawn",
+   "translation": [
+    2,
+    0.01,
+    0
+   ],
+   "scale": [
+    4,
+    1,
+    4
+   ],
+   "mesh": 1,
+   "extras": {
+    "nav": "grass"
+   }
+  },
+  {
+   "name": "Bush",
+   "translation": [
+    -4,
+    0.5,
+    0
+   ],
+   "scale": [
+    2,
+    1,
+    2
+   ],
+   "mesh": 0,
+   "extras": {
+    "collider": "box",
+    "nav": "ignore"
+   }
+  },
+  {
+   "name": "Statue",
+   "translation": [
+    -8,
+    1,
+    0
+   ],
+   "scale": [
+    1,
+    2,
+    1
+   ],
+   "mesh": 0
+  },
+  {
+   "name": "Crate",
+   "translation": [
+    14,
+    0.5,
+    2
+   ],
+   "scale": [
+    1,
+    1,
+    1
+   ],
+   "mesh": 0,
+   "extras": {
+    "prefab": "prefab.crate"
+   }
+  },
+  {
+   "name": "Jump.start",
+   "translation": [
+    -5,
+    3,
+    -12
+   ]
+  },
+  {
+   "name": "Jump.end",
+   "translation": [
+    -4,
+    0,
+    -12
+   ]
+  },
+  {
+   "name": "Jump",
+   "translation": [
+    0,
+    0,
+    0
+   ],
+   "extras": {
+    "navLink": true,
+    "kind": "drop",
+    "id": 1
+   },
+   "children": [
+    11,
+    12
+   ]
+  },
+  {
+   "name": "Hop.start.001",
+   "translation": [
+    7.6,
+    3,
+    -12
+   ]
+  },
+  {
+   "name": "Hop.end.001",
+   "translation": [
+    -7,
+    3,
+    -14
+   ]
+  },
+  {
+   "name": "Hop",
+   "translation": [
+    0,
+    0,
+    0
+   ],
+   "extras": {
+    "navLink": true,
+    "bothWays": 1,
+    "radius": 1.0,
+    "id": 2
+   },
+   "children": [
+    14,
+    15
+   ]
+  },
+  {
+   "name": "Climb.start.002",
+   "translation": [
+    -12,
+    0,
+    -5
+   ]
+  },
+  {
+   "name": "Climb.end.002",
+   "translation": [
+    -12,
+    3,
+    -7
+   ]
+  },
+  {
+   "name": "Climb",
+   "translation": [
+    0,
+    0,
+    0
+   ],
+   "extras": {
+    "navLink": true,
+    "kind": "ladder",
+    "bothWays": true,
+    "id": 3
+   },
+   "children": [
+    17,
+    18
+   ]
+  }
+ ],
+ "meshes": [
+  {
+   "name": "cube",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1
+     },
+     "indices": 2
+    }
+   ]
+  },
+  {
+   "name": "sheet",
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 3,
+      "NORMAL": 4
+     },
+     "indices": 5
+    }
+   ]
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC3",
+   "min": [
+    -0.5,
+    -0.5,
+    -0.5
+   ],
+   "max": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5123,
+   "count": 36,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3",
+   "min": [
+    -0.5,
+    0,
+    -0.5
+   ],
+   "max": [
+    0.5,
+    0,
+    0.5
+   ]
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5123,
+   "count": 6,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 288
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 288,
+   "byteLength": 288
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 576,
+   "byteLength": 72
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 648,
+   "byteLength": 48
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 696,
+   "byteLength": 48
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 744,
+   "byteLength": 12
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 756,
+   "uri": "data:application/octet-stream;base64,AAAAvwAAAL8AAAA/AAAAvwAAAD8AAAA/AAAAvwAAAD8AAAC/AAAAvwAAAL8AAAC/AAAAPwAAAL8AAAC/AAAAPwAAAD8AAAC/AAAAPwAAAD8AAAA/AAAAPwAAAL8AAAA/AAAAPwAAAL8AAAC/AAAAPwAAAL8AAAA/AAAAvwAAAL8AAAA/AAAAvwAAAL8AAAC/AAAAvwAAAD8AAAC/AAAAvwAAAD8AAAA/AAAAPwAAAD8AAAA/AAAAPwAAAD8AAAC/AAAAvwAAAD8AAAC/AAAAPwAAAD8AAAC/AAAAPwAAAL8AAAC/AAAAvwAAAL8AAAC/AAAAvwAAAL8AAAA/AAAAPwAAAL8AAAA/AAAAPwAAAD8AAAA/AAAAvwAAAD8AAAA/AACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAABAAIAAAACAAMABAAFAAYABAAGAAcACAAJAAoACAAKAAsADAANAA4ADAAOAA8AEAARABIAEAASABMAFAAVABYAFAAWABcAAAAAvwAAAAAAAAC/AAAAvwAAAAAAAAA/AAAAPwAAAAAAAAA/AAAAPwAAAAAAAAC/AAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAABAAIAAAACAAMA"
+  }
+ ]
+}

@@ -23,6 +23,8 @@ public final class NavInput {
 
     final InputData data = new InputData();
     private final Vector3 point = new Vector3();
+    /** How far below its top a walked solid's inside ends, metres: the top itself must stay. */
+    private static final float UNDER_TOP = 0.5f;
 
     /** {@link #addTriangles(float[], int, int[], int, Matrix4, int)} for vertices already in world space. */
     public void addTriangles(float[] vertices, int vertexCount, int[] indices, int indexCount, int area) {
@@ -68,6 +70,25 @@ public final class NavInput {
             int b = first + indices[i + 1];
             int c = first + indices[i + 2];
             data.triangle(first + indices[i], mirrored ? c : b, mirrored ? b : c, area);
+        }
+    }
+
+    /**
+     * {@link #addTriangles(float[], int, int[], int, Matrix4, int)} for things that are solid, such as walls, blocks
+     * and props: inside them nothing is walked, not even a floor that goes through a hollow box. That holds for parts
+     * that are closed and convex; of others only the surface counts.
+     */
+    public void addSolid(float[] vertices, int vertexCount, int[] indices, int indexCount, Matrix4 transform,
+            int area) {
+        int first = data.vertices.size;
+        int firstIndex = data.triangles.size;
+        addTriangles(vertices, vertexCount, indices, indexCount, transform, area);
+        for (NavSolids.Solid solid : NavSolids.find(data.vertices.items, first / 3, vertexCount,
+                data.triangles.items, firstIndex, indexCount)) {
+            float top = area == NavAreas.NONE ? solid.maxY() : solid.maxY() - UNDER_TOP;
+            if (area == NavAreas.NONE || solid.flatTop() && top - solid.minY() >= UNDER_TOP) {
+                markPrism(solid.outline(), solid.minY(), top, NavAreas.NONE);
+            }
         }
     }
 
@@ -152,6 +173,14 @@ public final class NavInput {
     /** Triangles added so far. */
     public int triangleCount() {
         return data.areas.size;
+    }
+
+    /**
+     * A number for everything in here; a change gives another one. The same on every device, so a baked mesh knows its
+     * level ({@link NavMeshBytes#readBaked}).
+     */
+    public long hash() {
+        return data.hash();
     }
 
     /** Takes over a copy of another input, for {@link NavBuilds#request}. */

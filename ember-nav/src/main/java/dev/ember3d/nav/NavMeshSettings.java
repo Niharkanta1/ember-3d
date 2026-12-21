@@ -1,5 +1,6 @@
 package dev.ember3d.nav;
 
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.core.PublicApi;
 
 /**
@@ -36,6 +37,39 @@ public final class NavMeshSettings {
     public float detailSampleMaxError = 1f;
     /** Side of a tile, metres; 0 for one solo mesh. Tile (0, 0) starts at the world's origin. */
     public float tileSize = 32f;
+
+    /**
+     * Reads settings from a JSON object with some of these fields by name, the others at their defaults: the
+     * {@code "settings"} of a game's {@code nav/bake.json} (F3-099).
+     *
+     * @throws IllegalArgumentException naming an unknown key or a value that is no number
+     */
+    public static NavMeshSettings read(JsonValue json) {
+        NavMeshSettings s = new NavMeshSettings();
+        for (JsonValue v = json == null ? null : json.child; v != null; v = v.next) {
+            if (!v.isNumber()) {
+                throw new IllegalArgumentException("Navmesh setting \"" + v.name + "\" must be a number");
+            }
+            float value = v.asFloat();
+            switch (v.name) {
+                case "cellSize" -> s.cellSize = value;
+                case "cellHeight" -> s.cellHeight = value;
+                case "agentRadius" -> s.agentRadius = value;
+                case "agentHeight" -> s.agentHeight = value;
+                case "agentClimb" -> s.agentClimb = value;
+                case "agentMaxSlope" -> s.agentMaxSlope = value;
+                case "minRegionSize" -> s.minRegionSize = value;
+                case "maxEdgeLength" -> s.maxEdgeLength = value;
+                case "maxEdgeError" -> s.maxEdgeError = value;
+                case "detailSampleDistance" -> s.detailSampleDistance = value;
+                case "detailSampleMaxError" -> s.detailSampleMaxError = value;
+                case "tileSize" -> s.tileSize = value;
+                default -> throw new IllegalArgumentException("Unknown navmesh setting \"" + v.name
+                        + "\"; they are the fields of NavMeshSettings");
+            }
+        }
+        return s;
+    }
 
     /** A copy of these settings. */
     public NavMeshSettings copy() {

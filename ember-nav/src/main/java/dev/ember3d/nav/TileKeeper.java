@@ -2,6 +2,7 @@ package dev.ember3d.nav;
 
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.IntIntMap;
 import com.badlogic.gdx.utils.IntSet;
 import dev.ember3d.core.Log;
 import dev.ember3d.event.EventBus;
@@ -30,6 +31,9 @@ final class TileKeeper {
     final IntSet kept = new IntSet();
     /** Those of them that have been built once, though there may be nothing to walk on. */
     private final IntSet known = new IntSet();
+
+    /** The version of its ground each of them was built from last. */
+    private final IntIntMap versions = new IntIntMap();
 
     /** On the worker, oldest first: the tiles and their inputs. */
     private final IntArray flying = new IntArray();
@@ -72,10 +76,18 @@ final class TileKeeper {
         return known.contains(key);
     }
 
+    /** Whether a streamed tile was asked for before its ground changed. */
+    boolean outdated(int key) {
+        return source.version(NavTilesChanged.tileX(key), NavTilesChanged.tileZ(key)) != versions.get(key, 0);
+    }
+
     /** Has a tile built that is not being built now. */
     void build(int key) {
         int x = NavTilesChanged.tileX(key);
         int z = NavTilesChanged.tileZ(key);
+        if (streamed) {
+            versions.put(key, source.version(x, z));
+        }
         NavInput input = free.size > 0 ? free.pop() : new NavInput();
         input.clear();
         if (!source.tileInput(x, z, input) || input.triangleCount() == 0) {
@@ -124,6 +136,7 @@ final class TileKeeper {
     /** Takes away a tile that is no longer in {@link #kept}. */
     void drop(int key) {
         known.remove(key);
+        versions.remove(key, 0);
         if (mesh.removeTile(NavTilesChanged.tileX(key), NavTilesChanged.tileZ(key))) {
             changed.tiles().add(key);
         }

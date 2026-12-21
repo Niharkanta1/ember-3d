@@ -34,6 +34,7 @@ include 'ember-nav'       // I3-1000 (F3-095)
 // Kits (ADR3-007)
 include 'kits:kit-gameplay'        // feature packages dev.ember3d.kit.* (I3-080, F3-008)
 include 'kits:kit-physics'         // bridge to ember-physics (I3-740, F3-064)
+include 'kits:kit-nav'             // bridge to ember-nav (I3-1040, F3-099)
 
 // Build tools (F3-007)
 include 'tools:android-api-check'   // Android API guard (I3-070)

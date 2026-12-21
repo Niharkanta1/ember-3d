@@ -1,0 +1,366 @@
+package dev.ember3d.nav;
+
+import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.math.collision.BoundingBox;
+import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.assets.Assets;
+import dev.ember3d.assets.ModelGeometry;
+import dev.ember3d.assets.ModelNode;
+import dev.ember3d.core.PublicApi;
+import dev.ember3d.ecs.World;
+import dev.ember3d.render.Model;
+import dev.ember3d.scene3d.Level;
+import dev.ember3d.scene3d.LevelException;
+import dev.ember3d.scene3d.LevelNode;
+import dev.ember3d.scene3d.MapFile;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * Makes a navmesh's input from a level or map (F3-099), by the property {@code nav} of its nodes and objects:
+ * <ul>
+ *   <li>{@code walk}, the default of nodes with a {@code collider}: ground where its mesh faces up, a wall where not;
+ *       a closed box, pillar or wedge has no walkable inside;</li>
+ *   <li>{@code block}: cut out, its top as well;</li>
+ *   <li>{@code ignore}: left out though it has a collider;</li>
+ *   <li>an area's name ({@link NavAreas}), {@code water}: with a {@code collider}, or if the mesh is an open one such
+ *       as a sheet, ground of that area; a closed one without a collider only marks the ground inside it.</li>
+ * </ul>
+ * Nodes with neither are left out, and so are prefabs: give those a {@link MeshObstacle}.
+ *
+ * <p>An empty node with {@code navLink} is an off-mesh link between two children whose names are or end with
+ * {@code start} and {@code end} ({@code Ledge.start}; Blender's {@code .001} may follow); a map object has these as
+ * properties instead, points in its own frame ({@code "start": [0, 3, 0]}). More properties: {@code kind}
+ * ({@code jump}, the default, {@code drop}, {@code ladder}, {@code door}, {@code custom}), {@code bothWays} (false),
+ * {@code radius} (0.5) and {@code id} (0).
+ *
+ * <pre>{@code
+ * NavInput input = new NavInput();
+ * new NavLevelInput(assets).add(level, input);
+ * NavMesh mesh = new NavMeshBuilder(settings).build(input);
+ * }</pre>
+ *
+ * <p>With {@link #setTiling} it is also the source of a tiled mesh. For loading, not each frame.
+ */
+@PublicApi
+public final class NavLevelInput implements NavTileSource {
+
+    private static final String LINK = "navLink";
+    /** What a node without a mesh has as its collider: a cube of 1 m. */
+    private static final float[] CUBE = {-.5f, -.5f, -.5f, .5f, -.5f, -.5f, .5f, -.5f, .5f, -.5f, -.5f, .5f,
+            -.5f, .5f, -.5f, .5f, .5f, -.5f, .5f, .5f, .5f, -.5f, .5f, .5f};
+    private static final int[] CUBE_SIDES = {0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 5, 1, 0, 4, 5, 1, 6, 2, 1, 5, 6,
+            2, 7, 3, 2, 6, 7, 3, 4, 0, 3, 7, 4};
+
+    private final Assets assets;
+    private final JsonReader reader = new JsonReader();
+    private final NavInput collected = new NavInput();
+    /** Models read so far, by ID and node. */
+    private final Map<String, ModelGeometry> models = new HashMap<>();
+    private final Map<String, List<ModelNode>> nodes = new HashMap<>();
+    private int generation;
+    private float tileSize;
+    private float margin;
+    private BoundingBox bounds;
+
+    public NavLevelInput(Assets assets) {
+        this.assets = Objects.requireNonNull(assets, "assets");
+    }
+
+    /**
+     * Adds a loaded level or map where its entities are now, and keeps it for {@link #tileInput}.
+     *
+     * @return the triangles added
+     * @throws LevelException naming every node with a word or link that cannot be; nothing is added then
+     */
+    public int add(Level level, NavInput out) {
+        Reading reading = new Reading();
+        read(level, reading);
+        return finish(level.asset(), reading, out);
+    }
+
+    /**
+     * Adds a map's objects where the map puts them, without loading it.
+     *
+     * @param base also added: the level the map lies over, or null
+     * @return as {@link #add(Level, NavInput)}
+     */
+    public int add(MapFile map, Level base, NavInput out) {
+        Reading reading = new Reading();
+        if (base != null) {
+            read(base, reading);
+        }
+        for (MapFile.MapObject object : map.objects()) {
+            if (object.prefab() == null) {
+                node(object.where(), object.properties(), object.model(), null,
+                        new Matrix4(object.position(), object.rotation(), object.scale()), null, reading);
+            }
+        }
+        return finish("map", reading, out);
+    }
+
+    /** What one {@code add} has found. */
+    private final class Reading {
+        final NavInput input = new NavInput();
+        final List<String> problems = new ArrayList<>();
+
+        Reading() {
+            if (assets.generation() != generation) {   // reloaded
+                generation = assets.generation();
+                models.clear();
+                nodes.clear();
+            }
+        }
+    }
+
+    private int finish(String name, Reading reading, NavInput out) {
+        if (!reading.problems.isEmpty()) {
+            throw new LevelException("The navmesh input of '" + name + "' has problems", reading.problems);
+        }
+        collected.data.add(reading.input.data);
+        if (out != collected) {
+            out.data.add(reading.input.data);
+        }
+        return reading.input.triangleCount();
+    }
+
+    /** Forgets what was added, for the next level. */
+    public void clear() {
+        collected.clear();
+        models.clear();
+        nodes.clear();
+    }
+
+    private void read(Level level, Reading reading) {
+        World world = level.world();
+        IntArray entities = level.entities();
+        for (int i = 0; i < entities.size; i++) {
+            int entity = entities.get(i);
+            if (Level.of(world, entity) != level) {   // destroyed since
+                continue;
+            }
+            LevelNode marker = world.get(entity, LevelNode.class);
+            String where = marker.level + ", \"" + marker.node + "\"";
+            Matrix4 pose = world.transforms().getWorldMatrix(entity, new Matrix4());
+            if ("model".equals(assets.type(marker.level))) {
+                node(where, marker.properties, marker.level, marker.node, pose, marker, reading);
+            } else {
+                Model model = world.get(entity, Model.class);
+                node(where, marker.properties, model == null ? null : model.asset, null, pose, null, reading);
+            }
+        }
+    }
+
+    /**
+     * Reads one node or object.
+     *
+     * @param node of the model, or null for all of it
+     * @param links the node whose children are a link's ends, or null
+     */
+    private void node(String where, String properties, String model, String node, Matrix4 pose, LevelNode links,
+            Reading reading) {
+        if (!properties.contains("\"nav") && !properties.contains("\"collider\"")) {
+            return;
+        }
+        JsonValue json = reader.parse(properties);
+        if (json.has("prefab")) {
+            return;
+        }
+        if (yes(json.get(LINK))) {
+            link(where, json, pose, links, reading);
+            return;
+        }
+        boolean collider = json.has("collider");
+        String word = json.has(NavWord.KEY) ? json.get(NavWord.KEY).asString() : collider ? NavWord.WALK
+                : NavWord.IGNORE;
+        if (NavWord.IGNORE.equals(word)) {
+            return;
+        }
+        if (!NavWord.words().contains(word)) {
+            reading.problems.add(where + ": nav must be one of " + String.join(", ", NavWord.words()) + " (was \""
+                    + word + "\")");
+            return;
+        }
+        float[] vertices = CUBE;
+        int[] indices = CUBE_SIDES;
+        ModelGeometry geometry = geometry(model, node);
+        if (geometry != null) {
+            vertices = geometry.vertices;
+            indices = geometry.indices;
+        }
+        NavInput in = reading.input;
+        int count = vertices.length / 3;
+        if (word.equals(NavWord.BLOCK)) {
+            in.addSolid(vertices, count, indices, indices.length, pose, NavAreas.NONE);
+        } else if (word.equals(NavWord.WALK) || collider) {
+            in.addSolid(vertices, count, indices, indices.length, pose, area(word));
+        } else {
+            mark(vertices, count, indices, pose, area(word), in);
+        }
+    }
+
+    private static int area(String word) {
+        return word.equals(NavWord.WALK) ? NavAreas.GROUND : NavAreas.find(word);
+    }
+
+    /** An area without a collider: closed parts mark the ground inside them, a sheet is ground itself. */
+    private static void mark(float[] vertices, int count, int[] indices, Matrix4 pose, int area, NavInput in) {
+        NavInput placed = new NavInput();
+        placed.addTriangles(vertices, count, indices, indices.length, pose, area);
+        List<NavSolids.Solid> solids = NavSolids.find(placed.data.vertices.items, 0, count,
+                placed.data.triangles.items, 0, indices.length);
+        if (solids.isEmpty()) {
+            in.data.add(placed.data);
+        }
+        for (NavSolids.Solid solid : solids) {
+            in.markPrism(solid.outline(), solid.minY(), solid.maxY(), area);
+        }
+    }
+
+    /** The mesh of a node or model; null if it has none. */
+    private ModelGeometry geometry(String model, String node) {
+        if (model == null) {
+            return null;
+        }
+        String key = node == null ? model : model + "\n" + node;
+        if (!models.containsKey(key)) {
+            if (node == null) {
+                models.put(key, ModelGeometry.read(assets, model));
+            } else {
+                models.put(key, hasMesh(model, node) ? ModelGeometry.read(assets, model, node) : null);
+            }
+        }
+        return models.get(key);
+    }
+
+    private boolean hasMesh(String model, String node) {
+        for (ModelNode each : nodes(model)) {
+            if (each.name().equals(node)) {
+                return each.mesh();
+            }
+        }
+        return false;
+    }
+
+    private List<ModelNode> nodes(String model) {
+        return nodes.computeIfAbsent(model, m -> ModelNode.read(assets, m));
+    }
+
+    private void link(String where, JsonValue json, Matrix4 pose, LevelNode node, Reading reading) {
+        Vector3 start = end("start", where, json, pose, node, reading.problems);
+        Vector3 end = end("end", where, json, pose, node, reading.problems);
+        String kind = json.getString("kind", "jump");
+        NavLinkKind found = null;
+        StringBuilder all = new StringBuilder();
+        for (NavLinkKind each : NavLinkKind.values()) {
+            String name = each.name().toLowerCase(Locale.ROOT);
+            all.append(all.length() == 0 ? "" : ", ").append(name);
+            if (name.equals(kind)) {
+                found = each;
+            }
+        }
+        if (found == null) {
+            reading.problems.add(where + ": kind of a navLink must be one of " + all + " (was \"" + kind + "\")");
+        }
+        float radius = number(json, "radius", 0.5f, where, reading.problems);
+        float id = number(json, "id", 0f, where, reading.problems);
+        if (!(radius > 0f)) {
+            reading.problems.add(where + ": radius of a navLink must be above 0 (was " + radius + ")");
+        } else if (start != null && end != null && found != null) {
+            reading.input.addLink(start, end, radius, yes(json.get("bothWays")), found, (int) id);
+        }
+    }
+
+    private static float number(JsonValue json, String key, float fallback, String where, List<String> problems) {
+        JsonValue value = json.get(key);
+        if (value == null) {
+            return fallback;
+        }
+        if (!value.isNumber()) {
+            problems.add(where + ": " + key + " of a navLink must be a number");
+            return fallback;
+        }
+        return value.asFloat();
+    }
+
+    /** One end of a link in the world, or null with a problem. */
+    private Vector3 end(String which, String where, JsonValue json, Matrix4 pose, LevelNode node,
+            List<String> problems) {
+        JsonValue point = json.get(which);
+        if (point != null) {
+            if (point.isArray() && point.size == 3 && point.get(0).isNumber() && point.get(1).isNumber()
+                    && point.get(2).isNumber()) {
+                return new Vector3(point.getFloat(0), point.getFloat(1), point.getFloat(2)).mul(pose);
+            }
+            problems.add(where + ": " + which + " of a navLink must be [x, y, z]");
+            return null;
+        }
+        if (node == null) {
+            problems.add(where + ": a navLink needs \"" + which + "\": [x, y, z]");
+            return null;
+        }
+        List<ModelNode> all = nodes(node.level);
+        for (ModelNode child : all) {
+            if (child.parent() >= 0 && all.get(child.parent()).name().equals(node.node)
+                    && plain(child.name()).endsWith(which)) {
+                return child.local().getTranslation(new Vector3()).mul(pose);
+            }
+        }
+        problems.add(where + ": a navLink needs a child node whose name ends with \"" + which + "\"");
+        return null;
+    }
+
+    /** A name in lower case without the number Blender gives to copies. */
+    private static String plain(String name) {
+        int dot = name.lastIndexOf('.');
+        boolean numbered = dot > 0 && dot < name.length() - 1;
+        for (int i = dot + 1; numbered && i < name.length(); i++) {
+            numbered = Character.isDigit(name.charAt(i));
+        }
+        return (numbered ? name.substring(0, dot) : name).toLowerCase(Locale.ROOT);
+    }
+
+    /** Blender writes a tick as true or 1. */
+    private static boolean yes(JsonValue value) {
+        return value != null && (value.isBoolean() ? value.asBoolean() : value.isNumber() ? value.asFloat() != 0f
+                : value.isString() && value.asString().equalsIgnoreCase("true"));
+    }
+
+    /**
+     * Makes this the source of a tiled mesh's tiles.
+     *
+     * @param settings the mesh's
+     * @param bounds where there are tiles; null for all that was added
+     */
+    public void setTiling(NavMeshSettings settings, BoundingBox bounds) {
+        if (!settings.tiled()) {
+            throw new IllegalArgumentException("tileSize is 0: a solo mesh has no tiles");
+        }
+        tileSize = settings.tileSize;
+        margin = settings.tileMargin();
+        this.bounds = bounds == null ? null : new BoundingBox(bounds);
+    }
+
+    /** {@inheritDoc} From what was added; call {@link #setTiling} first. */
+    @Override
+    public boolean tileInput(int tileX, int tileZ, NavInput out) {
+        if (tileSize == 0f) {
+            throw new IllegalStateException("Call setTiling first");
+        }
+        float x = tileX * tileSize;
+        float z = tileZ * tileSize;
+        if (bounds != null && (x > bounds.max.x || x + tileSize < bounds.min.x || z > bounds.max.z
+                || z + tileSize < bounds.min.z)) {
+            return false;
+        }
+        collected.data.cut(x - margin, z - margin, x + tileSize + margin, z + tileSize + margin, out.data);
+        return out.triangleCount() > 0;
+    }
+}

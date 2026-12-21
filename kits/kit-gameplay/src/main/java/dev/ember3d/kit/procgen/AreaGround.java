@@ -19,6 +19,8 @@ public final class AreaGround {
     private AreaPlan plan;
     private int attempt;
     private int generation;
+    /** {@link Ground#versionAt}. */
+    int version;
 
     AreaGround(int samplesX, int samplesZ) {
         this.samplesX = samplesX;

@@ -109,6 +109,7 @@ public final class GdxAssets implements Assets, Disposable {
         AssetManager m = new AssetManager(resolver);
         m.setLoader(JsonValue.class, new JsonValueLoader(resolver));
         m.setLoader(String.class, new TextLoader(resolver));
+        m.setLoader(byte[].class, new BytesLoader(resolver));
         m.setLoader(Texture.class, new ColourTextures.Loader(resolver));   // grey pictures in colour (F3-077)
         m.setLoader(TiledMap.class, ".tmx", new MapLoaders.Tmx(resolver));
         m.setLoader(TiledMap.class, ".tmj", new MapLoaders.Tmj(resolver));
@@ -631,6 +632,7 @@ public final class GdxAssets implements Assets, Disposable {
             case PARTICLE -> new ParticleEffect();
             case PREFAB, CLIPS, ASM, ENVIRONMENT, EFFECT, SHADER, MATERIAL -> new JsonValue(JsonValue.ValueType.object);
             case GLSL -> "";
+            case BINARY -> new byte[0];
             case MODEL -> ModelLoading.emptyModel();
         };
     }

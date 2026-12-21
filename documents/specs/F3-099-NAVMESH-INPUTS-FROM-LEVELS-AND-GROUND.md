@@ -1,7 +1,8 @@
 # F3-099 — Navmesh inputs from levels, maps and generated ground
 
-- Status: Draft, approved by the developer 2026-12-21 with the rest of Phase 6's specs (F3-095 to F3-101), every
-  proposal as written (the nav worker thread included)
+- Status: Implemented 2026-12-21 (I3-1040), measured on desktop only; approved by the developer 2026-12-21 with the
+  rest of Phase 6's specs (F3-095 to F3-101), every proposal as written. Where the code differs from the text below,
+  the implementation notes at the end say so
 - Phase: 6
 - Module / package: `ember-nav` (`ember.nav`: levels and maps); `kit-nav` (new; `dev.ember3d.kit.nav`: generated
   ground); `tools/asset-tools` (baking)
@@ -127,3 +128,64 @@ In Blender: a node `Ledge.Link` with `navLink: true`, `kind: drop`, children `st
    area's heights before the worker reads them (as stated). Places and props are copied the same way.
 2. **Binary assets:** if `ember.assets` has no binary asset type, a small one is added in this task (named in the
    plan; rule 10 allows it there).
+
+## Implementation notes (I3-1040, 2026-12-21)
+- `NavLevelInput`, the level word `nav` (registered by `NavKit`, so the Blender add-on and the map editor know it from
+  the component schema) and the property `navLink`; `NavBake` with the Gradle task `bakeNavMeshes`; the module `kit-nav`
+  with `GroundNavSource`.
+- **Closed shapes have no walkable inside.** A box's floor is a floor to a mesh builder, too. `NavInput.addSolid` finds
+  the closed convex parts of a mesh (boxes, pillars, wedges) and marks their inside as `NONE`; flat tops stay walkable.
+- **What an area's name means:** with a `collider`, or on an open sheet, the mesh is ground of that area; a closed mesh
+  without a collider only marks the ground inside it (a pool's box).
+- **Links:** the children's names are, or end with, `start` and `end`, since names are unique in a level; the number
+  Blender adds to copies (`.001`) does not count. A map object gives `"start": [x, y, z]` and `"end"` in `properties`.
+  `kind` is `jump` unless given, `bothWays` false, `radius` 0.5 m, `id` 0.
+- **Baked files** carry a hash of their input beside the settings' one (`NavMeshBytes` format 2; files of format 1 are
+  refused with a message). `NavMeshBytes.readBaked(bytes, settings, input)` returns null with a warning when the level
+  or the settings have changed.
+- **Generated ground:** heights are split triangle by triangle into ground, water and deep water, along the diagonal the
+  ground is drawn with. Props and trunks are closed by circles of their radius and the agent's.
+
+```java
+GroundNavSource source = new GroundNavSource(ground, settings)
+        .setProps(groundBuilder)                          // scattered props and trees
+        .setPlaces(placeSolids, footprints, maps);        // hand-made places: solids, crates, their maps
+NavMesh baked = NavMeshBytes.readBaked(assets.get("nav.tower", byte[].class), settings, input);
+```
+
+**Good to know**
+- Run `assetManifest` after the first `bakeNavMeshes` of a level: the new file gets the ID `nav.<name>` and the type
+  `binary`.
+- A game's own areas go into `nav/bake.json` as `"areas": ["mud"]`, in the order the game defines them.
+- Prefabs are left out of a level's input. Give them a `MeshObstacle`.
+- A prop that is broken or pushed away stays closed until its tile is built again.
+- `NavLevelInput` reads entities where they are now: add the level before anything moves, or a baked mesh does not fit.
+
+**Checked**
+- `NavLevelInputTest` (criterion 1, with a test level of its own, since F3-101's is not made yet: every floor, blocks,
+  a turned block, a pool, a lawn, a ramp, three links, solo and in tiles; maps loaded or not; words, errors, hashes and
+  the warning), `NavBakeTest` (2, for a level and a map), `GroundNavSourceTest` (places' words, wading depths, tiles
+  built again) and `ValleyNavMeshTest` (3), `ModelAssetsTest` (binary assets, node lists), `ArchitectureTest` of
+  `kit-nav`.
+- Criterion 3: seed 7's valley has 40 ways between the gates of its areas, all found; 1157 samples of deep water, none
+  on the mesh. Both jump passages are walkable round their blocks, as F3-091 has them.
+- Criterion 4: with `api project(':ember-physics')` put into `kit-nav`, `verifyModuleDependencies` fails and names it
+  (tried by hand, then taken out).
+- Desktop: reading the 40 x 40 m test level 0.3 ms, a sheet of 20,000 triangles 2.7 ms; a valley tile's input 0.27 ms
+  median, 0.75 ms at the 95th percentile.
+- Not checked: the phone's times (F3-101's), and `nav` typed in Blender itself.
+
+**Deviations**
+- **Tiles are not the ground's areas.** Areas are centred on multiples of 32 m and tiles count from the origin, so a tile
+  lies over up to four areas. It is built with those that are loaded. New: `NavTileSource.version(tileX, tileZ)`, by
+  which `NavStreamer` builds a tile again when an area under it comes or goes (`Ground.versionAt`).
+- **`wadingDepth` is 0.9 m, not 0.6 m:** `AreaChecks` promises ways through an area only down to `MAX_WADE`; 0.6 m would
+  cut some.
+- `tileInput` runs on the main thread, as F3-098 has it, so nothing is shared with the worker.
+- `GroundNavSource.setProps` and `setPlaces` added: the ground alone does not know its props, nor a place's solids. With
+  `PhysicsPlaceSolids` a game passes in the physics' boxes without `kit-nav` seeing physics.
+- Added: `NavInput.addSolid` and `hash`, `NavMeshSettings.read`, `NavLevelInput.clear`; in `ember-core` the asset type
+  `binary` (`byte[]`; risk 2), `ModelNode` (nodes that make no entity, such as a link's ends) and `Level.world()`.
+- `tools/asset-tools` now depends on `ember-core` and `ember-nav`, with libGDX's headless backend: the baker loads a
+  level as a game does.
+- No links are made for the jumps in hand-made places; a place's map has no level to read them from yet.

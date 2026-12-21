@@ -14,6 +14,7 @@ public final class Ground {
 
     private final LongMap<AreaGround> byCell = new LongMap<>();
     private int areas;
+    private int added;
 
     /** The height in metres at world (x, z), or {@link Float#NaN} where no area is loaded. */
     public float heightAt(float x, float z) {
@@ -73,8 +74,18 @@ public final class Ground {
         return areas;
     }
 
+    /**
+     * A number for the area loaded at world (x, z): another one each time an area is loaded there, 0 for none. Lets a
+     * navmesh see that its ground has changed (F3-099).
+     */
+    public int versionAt(float x, float z) {
+        AreaGround a = areaAt(x, z);
+        return a == null ? 0 : a.version;
+    }
+
     /** Registers a built area for its cells. */
     void add(AreaGround area) {
+        area.version = ++added;
         forCells(area, area);
         areas++;
     }

@@ -10,6 +10,7 @@ dependencies {
     implementation project(':kits:kit-gameplay')
     implementation project(':kits:kit-physics')
     testImplementation testFixtures(project(':ember-core'))
+    testImplementation project(':kits:kit-nav')   // ValleyNavMeshTest (F3-099); the game itself does not use it
     testImplementation libs.gdx.backend.headless   // models and ground meshes in ValleyWorldTest
     testRuntimeOnly libs.xjolt.desktop
     testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }

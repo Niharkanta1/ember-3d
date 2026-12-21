@@ -6,8 +6,8 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Command line for the asset tools (F3-007; Ember2D F-028): {@code manifest --assets=<dir> [--prune=true]}. Ember2D's
- * {@code clips} command (2D sprite clips) is not ported.
+ * Command line for the asset tools (F3-007; Ember2D F-028): {@code manifest --assets=<dir> [--prune=true]} and
+ * {@code bake --assets=<dir>} (F3-099). Ember2D's {@code clips} command (2D sprite clips) is not ported.
  */
 public final class AssetTools {
 
@@ -16,7 +16,7 @@ public final class AssetTools {
 
     public static void main(String[] args) {
         if (args.length == 0) {
-            System.err.println("Usage: manifest --assets=<dir> [--prune=true]");
+            System.err.println("Usage: manifest --assets=<dir> [--prune=true], or bake --assets=<dir>");
             System.exit(1);
         }
         Map<String, String> o = new HashMap<>();
@@ -35,8 +35,10 @@ public final class AssetTools {
                 r.missing().forEach(a -> System.out.println("missing  " + a + "  (run with -Pprune=true to remove)"));
                 r.waiting().forEach(a -> System.out.println("waiting for Phase 1  " + a));
                 System.out.println(r.written() ? "manifest.json updated" : "manifest.json is up to date");
+            } else if (args[0].equals("bake")) {
+                NavBake.bake(assets).forEach(b -> System.out.println("baked    " + b));
             } else {
-                throw new IOException("Unknown command " + args[0] + " (manifest)");
+                throw new IOException("Unknown command " + args[0] + " (manifest, bake)");
             }
         } catch (IOException | IllegalArgumentException e) {
             System.err.println(e.getMessage());
