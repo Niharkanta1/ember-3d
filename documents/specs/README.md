@@ -102,6 +102,29 @@
 | F3-099 | Navmesh inputs from levels, maps and generated ground (`F3-099-NAVMESH-INPUTS-FROM-LEVELS-AND-GROUND.md`) | 6 | `ember-nav`, `kit-nav`, `tools/asset-tools` | Implemented 2026-12-21 (desktop numbers) |
 | F3-100 | `kit-nav`: the AI kit on navmeshes (`F3-100-KIT-NAV-BRIDGE.md`) | 6 | `kit-gameplay` (`kit.ai`), `kit-nav` | Implemented 2026-12-21 (speed not measured) |
 | F3-101 | `demo-navmesh`: agents and crowds on navmeshes (`F3-101-DEMO-NAVMESH.md`) | 6 | `demos/demo-navmesh` | Implemented 2026-12-21 (phone: crowd step over budget, accepted) |
+| F3-102 | The editor program and projects (`F3-102-EDITOR-PROGRAM.md`) | 7 | new `ember-editor` (`dev.ember3d.editor`), `ember-core` (`ember.app`), Gradle | Draft 2026-12-22, for the developer's review |
+| F3-103 | Undo, saving and recovery (`F3-103-EDITS-SAVING-RECOVERY.md`) | 7 | `ember-editor` | Draft 2026-12-22, for the developer's review |
+| F3-104 | Groups in maps, and the hierarchy panel (`F3-104-HIERARCHY-AND-GROUPS.md`) | 7 | `ember-core` (`ember.scene3d`), `ember-editor` | Draft 2026-12-22, for the developer's review |
+| F3-105 | Prefabs with children (`F3-105-PREFAB-CHILDREN.md`) | 7 | `ember-core` (`ember.data`), kits, `ember-editor` | Draft 2026-12-22, for the developer's review |
+| F3-106 | Asset browser and import (`F3-106-ASSET-BROWSER-IMPORT.md`) | 7 | `ember-editor`, `tools/asset-tools` | Draft 2026-12-22, for the developer's review |
+| F3-107 | Scene view with Blender's keys, inspector, materials (`F3-107-SCENE-VIEW-INSPECTOR-MATERIALS.md`) | 7 | `ember-editor`, `ember-core` (`ember.data`) | Draft 2026-12-22, for the developer's review |
+| F3-108 | Play mode (`F3-108-PLAY-MODE.md`) | 7 | `ember-editor` | Draft 2026-12-22, for the developer's review |
+| F3-109 | Tile sets and tile maps in games (`F3-109-TILE-MAPS.md`) | 7 | `ember-core` (new `ember.tiles`, `ember.scene3d`), bridges in `ember-physics`, `ember-nav` | Draft 2026-12-22, for the developer's review |
+| F3-110 | The tile builder (`F3-110-TILE-BUILDER.md`) | 7 | `ember-editor` | Draft 2026-12-22, for the developer's review |
+| F3-111 | The dungeon generator (`F3-111-DUNGEON-GENERATOR.md`) | 7 | `kit-gameplay` (`kit.procgen`) | Draft 2026-12-22, for the developer's review |
+| F3-112 | The dungeon builder (`F3-112-DUNGEON-BUILDER.md`) | 7 | `ember-editor` | Draft 2026-12-22, for the developer's review |
+| F3-113 | Terrain in games (`F3-113-TERRAIN.md`) | 7 | `ember-core` (new `ember.terrain`, `ember.scene3d`), bridges in `ember-physics`, `ember-nav` | Draft 2026-12-22, for the developer's review |
+| F3-114 | Sculpting terrain (`F3-114-TERRAIN-SCULPTING.md`) | 7 | `ember-editor` | Draft 2026-12-22, for the developer's review |
+| F3-115 | Terrain layers, paths and water (`F3-115-TERRAIN-LAYERS-WATER.md`) | 7 | `ember-editor`, `ember-core` (`ember.terrain`) | Draft 2026-12-22, for the developer's review |
+| F3-116 | Grass, trees and painted prefabs (`F3-116-TERRAIN-PLANTS-PREFABS.md`) | 7 | `ember-editor`, `ember-core` (`ember.terrain`) | Draft 2026-12-22, for the developer's review |
+| F3-117 | `demo-editor`, navmeshes in the editor, and the budgets (`F3-117-DEMO-EDITOR.md`) | 7 | `demos/demo-editor`, `ember-editor` | Draft 2026-12-22, for the developer's review |
+| F3-118 | The editor's workspace (`F3-118-EDITOR-WORKSPACE.md`) | 7 | `ember-editor` | Draft 2026-12-22, for the developer's review |
+| F3-119 | Shader graph (`F3-119-SHADER-GRAPH.md`) | 7 | `ember-editor` | Draft 2026-12-22, for the developer's review |
+| F3-120 | The particle system (`F3-120-PARTICLE-SYSTEM.md`) | 7 | `ember-core` (`ember.particles`), `ember-physics` | Draft 2026-12-22, for the developer's review |
+| F3-121 | Trails and beams (`F3-121-TRAILS-AND-BEAMS.md`) | 7 | `ember-core` (`ember.particles`) | Draft 2026-12-22, for the developer's review |
+| F3-122 | The particle editor (`F3-122-PARTICLE-EDITOR.md`) | 7 | `ember-editor` | Draft 2026-12-22, for the developer's review |
+| F3-123 | Several cameras and viewports (`F3-123-VIEWPORTS-AND-CAMERAS.md`) | 7 | `ember-core` (`ember.render`), `ember-editor` | Draft 2026-12-22, for the developer's review |
+| F3-124 | Environment, lights and post effects as data (`F3-124-ENVIRONMENT-LIGHTS-POST-EFFECTS.md`) | 7 | `ember-core` (`ember.render`, `ember.scene3d`), `ember-editor` | Draft 2026-12-22, for the developer's review |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |
