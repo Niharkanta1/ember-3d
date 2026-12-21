@@ -1,7 +1,7 @@
 # F3-101 — `demo-navmesh`: agents and crowds on navmeshes
 
 - Status: Implemented 2026-12-21 (I3-1060); desktop meets the budgets, the phone misses the crowd step's (notes at the
-  end), which is open with the developer, as are the phone rounds. Approved 2026-12-21, every proposal as written
+  end), accepted by the developer 2026-12-21; the three phone rounds are still the developer's. Approved 2026-12-21, every proposal as written
 - Phase: 6 (the exit demo)
 - Module / package: `demos/demo-navmesh` (`core`, `desktop`, `android`; `dev.ember3d.demo.navmesh`)
 - Depends on: F3-095 to F3-100
@@ -143,8 +143,9 @@ tiles (median), the mesh read from bytes (2.5 ms), the streaming (every tile wit
 collections (none stopped the game). The grid hunters' step was 0.20 ms median, 2.43 ms worst.
 1. *Crowd step: over twice its budget.* Of about 4.9 ms for 50 agents, avoiding each other takes 1.9, neighbours and walls
    1.0, corners 1.0 (Detour's own timers). `Avoidance.LOW` without `optimiseBySight` gave a median of 4.3 instead of 4.7
-   ms: settings alone do not reach 2 ms. **Open with the developer:** another budget, or a cheaper step in `ember-nav`
-   (planning at 30 Hz, or half of the agents each step) as a task of its own.
+   ms: settings alone do not reach 2 ms. **Accepted by the developer 2026-12-21** as measured;
+   the meter still names it as missed. If a game needs more: a cheaper step in `ember-nav` (planning at 30 Hz, or half
+   of the agents each step) as a task of its own.
 2. *Frames over 20 ms* are, as in F3-094, uneven times between frames: in the crowd runs as many fixed steps as frames
    ran (7021 and 7023), so hardly any 60 Hz frame was missed.
 3. *A crate's tile after 1.7 s* once; a second, shorter run's worst was 296 ms. Not traced.
