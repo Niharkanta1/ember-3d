@@ -104,6 +104,7 @@ include 'demos:spike-s3-11:android'
 include 'demos:spike-s3-04:core'      // spike S3-04, recast4j navmeshes (throwaway)
 include 'demos:spike-s3-04:desktop'
 include 'demos:spike-s3-04:android'
+include 'demos:spike-s3-12'           // spike S3-12, the editor program loading a project (throwaway)
 
 // ember-shooter (created by newGame, F3-007)
 include 'games:ember-shooter:core'

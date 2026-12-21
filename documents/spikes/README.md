@@ -13,3 +13,4 @@ One report per spike (`S3-xx`), from `../templates/SPIKE_TEMPLATE.md`. The plann
 | S3-09 | [`S3-09-RAGDOLLS.md`](S3-09-RAGDOLLS.md) | Run 2026-12-18 on desktop and the phone; finding accepted 2026-12-18 |
 | S3-10 | [`S3-10-GENERATED-GROUND.md`](S3-10-GENERATED-GROUND.md) | Run 2026-12-18 on desktop and the phone; finding accepted 2026-12-18 |
 | S3-11 | [`S3-11-GRASS-TREES-WATER.md`](S3-11-GRASS-TREES-WATER.md) | Run 2026-12-18 on desktop and the phone; finding accepted 2026-12-18 |
+| S3-12 | [`S3-12-EDITOR-PROGRAM.md`](S3-12-EDITOR-PROGRAM.md) | Run 2026-12-22 on desktop: yes, one program loads and reloads any game; finding proposed |

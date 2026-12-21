@@ -551,7 +551,7 @@ A program of the engine that opens games and demos, with tile, dungeon and terra
 **At a glance:**
 | Task | Spec | Requirements | Status | Needs |
 |---|---|---|---|---|
-| S3-12 Loading a project; the docked workspace | spike | ED-001, 003, 009, EQ-09 | Planned | — |
+| S3-12 Loading a project; the docked workspace | spike | ED-001, 003, 009, EQ-09 | Run 2026-12-22: yes; finding proposed | — |
 | S3-13 Tiles and terrain on the phone | spike | section 6's phone limits | Planned | — |
 | I3-1100 The editor program and projects | F3-102 | ED-001, 002, 009 to 011 | Planned | S3-12 |
 | I3-1105 Workspace | F3-118 | ED-003 to 008 | Planned | I3-1100 |

@@ -1,0 +1,31 @@
+plugins {
+    id 'application'
+}
+
+description = 'Spike S3-12 (the editor program: a loaded project, docked panels; throwaway).'
+
+dependencies {
+    implementation project(':ember-desktop')
+    implementation project(':ember-devtools')
+    implementation project(':ember-physics')
+    implementation project(':ember-nav')
+    implementation project(':kits:kit-gameplay')
+    implementation project(':kits:kit-physics')
+    implementation project(':kits:kit-nav')
+    implementation libs.gdx.gltf
+    implementation libs.imgui.lwjgl3
+    runtimeOnly libs.xjolt.desktop
+}
+
+application {
+    mainClass = 'dev.ember3d.spike.s312.EditorSpike'
+}
+
+tasks.named('run', JavaExec) {
+    // Only built here, never on the editor's classpath: the editor loads them itself.
+    dependsOn ':demos:demo-physics:core:classes', ':demos:demo-navmesh:core:classes',
+            ':demos:platformer-common:core:classes', ':demos:demo-platformer3d:core:classes',
+            ':games:tumble-valley:core:classes', ':games:ember-shooter:core:classes'
+    systemProperty 'ember.devMode', 'true'
+    systemProperty 'spike.root', rootProject.projectDir.absolutePath
+}
