@@ -1,0 +1,15 @@
+{ "version": 2, "priority": 2, "maxDistance": 50,
+  "emitters": [
+    { "name": "rim", "loop": true, "rate": 90, "space": "source", "shape": { "type": "ring", "radius": 1.25, "width": 0.15 },
+      "lifetime": [0.6, 1.1], "speed": [-0.5, -0.1], "swirl": { "speed": 150, "axis": [0, 0, 1] }, "direction": [0, 0, 1],
+      "size": { "value": [0.12, 0.3], "curve": [[0, 0.3], [0.3, 1], [1, 0]] },
+      "color": { "gradient": [[0, "#a070ff80"], [0.4, "#6030d8a0"], [1, "#2010ff00"]] },
+      "light": { "color": "#8050ff", "intensity": 8, "range": 6, "flicker": 0.1 } },
+    { "name": "drawn in", "loop": true, "rate": 40, "space": "source", "shape": { "type": "ring", "radius": 1.2, "width": 0.4 },
+      "direction": [0, 0, 1], "lifetime": 2, "speed": 0, "drag": 1.5, "swirl": { "speed": 210, "axis": [0, 0, 1] },
+      "pull": { "strength": 1.4, "end": 0.12 }, "size": { "value": [0.06, 0.12], "curve": [[0, 0], [0.2, 1], [1, 0.6]] },
+      "color": ["#3080b0b0", "#7040b0b0"] },
+    { "name": "veil", "loop": true, "rate": 6, "space": "source", "shape": "point", "speed": 0, "lifetime": [1, 1.6],
+      "size": { "value": 2.6, "curve": [[0, 0.8], [1, 1.05]] }, "spin": [40, 90], "color": "#201070",
+      "alpha": { "curve": [[0, 0], [0.4, 0.25], [1, 0]] } }
+  ] }

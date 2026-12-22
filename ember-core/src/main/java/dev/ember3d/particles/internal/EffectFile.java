@@ -46,7 +46,8 @@ final class EffectFile {
         switch (v.name) {
             case "version" -> {
                 if (!v.isLong() || v.asLong() != VERSION) {
-                    problems.add("version " + v.asString() + " is not supported (current is " + VERSION + ")");
+                    problems.add("version " + v.asString() + " is not supported (there are 1 and "
+                            + EffectReader.VERSION + ")");
                 }
             }
             case "texture" -> {

@@ -149,6 +149,8 @@ public class EmberGame implements ApplicationListener {
                 renderer.addBillboards(context.particlePool());   // F3-031
                 renderer.addBillboards(context.particlePool().surrounding());   // F3-074
                 renderer.setAir(context.particlePool().surrounding());
+                context.particlePool().playing().host(new GameEffects(context));   // F3-120
+                renderer.addBillboards(context.particlePool().playing());
             }
             if (assets.manifest().group(GLOBAL_GROUP) != null) {
                 assets.loadGroup(GLOBAL_GROUP).finish();

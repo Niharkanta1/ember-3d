@@ -47,6 +47,8 @@ public final class MaterialLibrary implements Materials {
     static final String OUTLINE_SHADER = "ember.outline";
     /** The internal shader of {@code LightCone} (F3-074). */
     static final String LIGHT_CONE_SHADER = "ember.light_cone";
+    /** The internal shader of particles with soft edges (F3-120). */
+    static final String PARTICLE_SHADER = "ember.particle";
     /** The last fallback of every shader. */
     static final String LAST_FALLBACK = "ember.unlit";
 
@@ -669,7 +671,8 @@ public final class MaterialLibrary implements Materials {
             return file;
         }
         if (!BUILT_IN.contains(id) && !BUILT_IN_POST.contains(id) && !id.equals(ERROR_SHADER)
-                && !id.equals(OUTLINE_SHADER) && !id.equals(LIGHT_CONE_SHADER)) {
+                && !id.equals(OUTLINE_SHADER) && !id.equals(LIGHT_CONE_SHADER)
+                && !id.equals(PARTICLE_SHADER)) {
             return null;
         }
         String path = GlslAssembler.CHUNK_PREFIX + id.substring("ember.".length()) + ".shader.json";

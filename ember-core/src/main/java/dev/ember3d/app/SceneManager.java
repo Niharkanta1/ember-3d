@@ -228,6 +228,16 @@ public final class SceneManager {
         return scene == null ? null : scene.worldInternal();
     }
 
+    /** Whether a scene of the stack has this world. */
+    boolean holds(World world) {
+        for (int i = 0; i < stack.size; i++) {
+            if (stack.get(i).worldInternal() == world) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Number of scenes in the stack. */
     public int depth() {
         return stack.size;

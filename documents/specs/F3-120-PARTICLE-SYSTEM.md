@@ -1,6 +1,6 @@
 # F3-120 — The particle system
 
-- Status: Approved 2026-12-22
+- Status: Implemented 2026-12-23
 - Phase: 7
 - Module / package: `ember-core` (`ember.particles`), `ember-physics`
 - Depends on: F3-031, F3-074
@@ -87,3 +87,31 @@ limits here.
 
 ## Risks and open questions
 Overdraw, not counting, is what slows phones: large smoke clouds. The editor's preview shows it (F3-122).
+
+## Implementation notes (2026-12-23)
+**Built**
+- `Particles` got `play`, `move`, `follow`, `stop`, `remove`, `isPlaying`, `effects`, `effectParticles` and
+  `collideWith`; new are `EffectSource`, `EffectSourceSystem` and `ParticleCollider`. Inside, `EffectPool` runs the
+  effects beside the old pool, which is as it was; `EffectReader` reads version 2.
+- `ParticleWalls` (`ember.scene3d`) and `ParticlePhysics` (`ember-physics`) are what particles may hit.
+- `GraphicsSettings` has `particles`, `particleShare`, `particleRays` and `softParticles`. Soft edges have a shader of
+  their own (`ember.particle`); lights and copies of models come to the renderer through `EffectSink`.
+- `demo-shaders`, key E: campfire, blast, portal and leaves, all from files. Guide: `guide/02`, section 12.
+
+**Deviations**
+- The keys follow the sample, with more of them; the guide lists all. `onHit.decal` names a texture, or an object with
+  its size, lifetime and colour.
+- Without a terrain the ground is flat at the height where the effect was played.
+- An emitter that others start makes its bursts at each event and does not start by itself.
+- `lit` gives a cloud one tint from the sky and the sun, not from lamps near it.
+- Effects under another scene, such as a pause menu, wait for it to go; the old particles are cleared as before.
+- Lights and copies of models are one frame behind the particles.
+
+**Measured**
+- Desktop: 20 000 particles take 0.4 ms to move and write.
+- **Phone (RMX3461): 2 000 particles take 2.0 ms (0.8 to move, 1.3 to write), not the 1.5 ms of the goal.** The demo
+  held 60 frames a second with 2 000 particles, and with all four effects. The limit stays at 2 000.
+- Sixteen rays a frame are enough for 200 particles at a wall without one getting through (`ParticleCollisionTest`).
+
+**Checked:** criterion 1 by all pictures of `demo-shaders` (the same as of the commit before, to the pixel) and the old
+tests; 2 and 3 by pictures on desktop, 2 on the phone too; 4 by `ForceTest`; 5 by `EffectsAllocationTest`; 6 above.

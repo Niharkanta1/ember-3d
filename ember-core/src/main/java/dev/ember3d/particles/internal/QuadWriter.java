@@ -117,11 +117,52 @@ final class QuadWriter {
             by = (uy * cos - ry * sin) * half;
             bz = (uz * cos - rz * sin) * half;
         }
+        corners(out, quad, px, py, pz, ax, ay, az, bx, by, bz, r, g, b, a);
+    }
+
+    private void corners(float[] out, int quad, float px, float py, float pz, float ax, float ay, float az, float bx,
+            float by, float bz, float r, float g, float b, float a) {
         int o = quad * 4 * BillboardSource.VERTEX_FLOATS;
-        o = vertex(out, o, px - ax - bx, py - ay - by, pz - az - bz, 0f, 1f, r, g, b, a);
-        o = vertex(out, o, px + ax - bx, py + ay - by, pz + az - bz, 1f, 1f, r, g, b, a);
-        o = vertex(out, o, px + ax + bx, py + ay + by, pz + az + bz, 1f, 0f, r, g, b, a);
-        vertex(out, o, px - ax + bx, py - ay + by, pz - az + bz, 0f, 0f, r, g, b, a);
+        o = vertex(out, o, px - ax - bx, py - ay - by, pz - az - bz, u0, v1, r, g, b, a);
+        o = vertex(out, o, px + ax - bx, py + ay - by, pz + az - bz, u1, v1, r, g, b, a);
+        o = vertex(out, o, px + ax + bx, py + ay + by, pz + az + bz, u1, v0, r, g, b, a);
+        vertex(out, o, px - ax + bx, py - ay + by, pz - az + bz, u0, v0, r, g, b, a);
+    }
+
+    // the part of the texture that is drawn (F3-120)
+    private float u0;
+    private float v0;
+    private float u1 = 1f;
+    private float v1 = 1f;
+
+    void wholePicture() {
+        u0 = 0f;
+        v0 = 0f;
+        u1 = 1f;
+        v1 = 1f;
+    }
+
+    /** One picture of a sheet, counted row by row from the top left. */
+    void picture(int number, int columns, int rows) {
+        u0 = (float) (number % columns) / columns;
+        v0 = (float) (number / columns) / rows;
+        u1 = u0 + 1f / columns;
+        v1 = v0 + 1f / rows;
+    }
+
+    /** A quad that lies flat, or stands upright and turns to the camera only round its height (F3-120). */
+    void standing(float[] out, int quad, float px, float py, float pz, float half, float angle, boolean flat, float r,
+            float g, float b, float a) {
+        float cos = MathUtils.cosDeg(angle) * half;
+        float sin = MathUtils.sinDeg(angle) * half;
+        if (flat) {
+            corners(out, quad, px, py, pz, cos, 0f, sin, sin, 0f, -cos, r, g, b, a);
+            return;
+        }
+        float l = (float) Math.sqrt(rx * rx + rz * rz);
+        float sx = l < 1e-5f ? 1f : rx / l;
+        float sz = l < 1e-5f ? 0f : rz / l;
+        corners(out, quad, px, py, pz, sx * half, 0f, sz * half, 0f, half, 0f, r, g, b, a);
     }
 
     /** A quad without a size, so that nothing is drawn. */

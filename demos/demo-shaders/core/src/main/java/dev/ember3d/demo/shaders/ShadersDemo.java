@@ -8,6 +8,15 @@ public final class ShadersDemo {
     /** The name used for log files and the app-data folder. */
     public static final String NAME = "demo-shaders";
 
+    /** Starts with the effects (F3-120) instead of the models. */
+    public static boolean effects;
+    /** Starts with the effects and tells what more and more particles cost. */
+    public static boolean measure;
+    /** Where measured lines go. */
+    public static java.util.function.Consumer<String> out = System.out::println;
+    /** The CPU time of the thread that calls it; the clock when a launcher knows none. */
+    public static java.util.function.LongSupplier cpuNanos = System::nanoTime;
+
     private ShadersDemo() {
     }
 
@@ -20,7 +29,7 @@ public final class ShadersDemo {
         config.components = new DemoComponents();
         config.defaultShader = "ember.toon";   // the cartoon look (ADR3-010); materials pick other shaders
         config.inputBindings = "input.demo";   // keys 1-6 and space or a tap switch post effects (F3-014)
-        config.firstScene = ModelScene::new;
+        config.firstScene = () -> effects || measure ? new EffectsScene() : new ModelScene();
         return config;
     }
 }

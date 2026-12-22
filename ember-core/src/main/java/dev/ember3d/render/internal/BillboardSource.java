@@ -41,6 +41,15 @@ public interface BillboardSource {
     /** Whether group {@code g} is added to the colour behind (true) or alpha blended (false). */
     boolean groupAdditive(int g);
 
+    /** Metres over which group {@code g} fades out in front of what stands behind it (F3-120); 0 for a hard edge. */
+    default float groupSoft(int g) {
+        return 0f;
+    }
+
+    /** The light of the scene in the open, for quads that take it (F3-120); 1 is white and full. */
+    default void light(float r, float g, float b) {
+    }
+
     /** Quads of group {@code g} in the last {@link #write}. */
     int groupCount(int g);
 

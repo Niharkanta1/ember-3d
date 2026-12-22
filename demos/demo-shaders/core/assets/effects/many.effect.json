@@ -1,0 +1,6 @@
+{ "version": 2, "priority": 9,
+  "emitters": [
+    { "name": "many", "bursts": [[0, 500]], "lifetime": 1000, "shape": { "type": "ball", "radius": 1.4 }, "speed": [0.2, 0.6],
+      "gravity": 0.01, "drag": 0.5, "wind": 0.02, "size": [0.05, 0.1],
+      "color": { "gradient": [[0, "#ffd080"], [1, "#4080ff"]] } }
+  ] }

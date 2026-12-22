@@ -480,6 +480,74 @@ Particles move with the game's scaled time, freeze while it is paused and are cl
 texture and blend is one draw call. When the pool is full new particles are dropped and counted in `dropped()`;
 `setCapacity` raises it.
 
+### Effects of several emitters
+A fire is flames, embers, smoke and a light. Such an effect is a file (`"type": "effect"` in the manifest) with several
+**emitters**, each with its own rate, shape, look and forces:
+```json
+{ "version": 2, "priority": 1, "maxDistance": 40,
+  "emitters": [
+    { "name": "flames", "loop": true, "rate": 45, "shape": { "type": "cone", "radius": 0.3, "angle": 8 },
+      "lifetime": [0.5, 0.9], "speed": [1.1, 1.9],
+      "size": { "value": [0.5, 0.8], "curve": [[0, 0.5], [0.3, 1], [1, 0]] },
+      "color": { "gradient": [[0, "#ffd27a"], [0.4, "#ff8a2a"], [1, "#40100000"]] },
+      "soft": 0.25, "light": { "color": "#ff9040", "intensity": 9, "range": 7, "flicker": 0.3 } },
+    { "name": "sparks", "bursts": [[0, 12], [0.5, 6, 10]], "gravity": 9.8, "draw": "stretched",
+      "collide": { "with": "ground", "bounce": 0.4 }, "onHit": { "decal": "texture.scorch", "chance": 0.2 } }
+  ] }
+```
+```java
+int fire = context.particles().play("effect.campfire", x, y, z);   // 0 when it was not started
+context.particles().move(fire, x, y, z);
+context.particles().stop(fire);                                    // the last flames burn out
+
+EffectSource torch = world().add(entity, new EffectSource());      // follows the entity, ends with it
+torch.effect = "effect.torch";
+world().addSystem(new EffectSourceSystem(world(), context.particles()));
+```
+`burst(name, ...)` plays such a file once too, so a weapon's `impactEffect` may name one.
+
+**A value** is a number, or two for a random one between them (`[1, 2]`). `speed`, `size` and `spin` may be an object
+with that `value` and a `curve` it is multiplied with over the particle's life: points `[time from 0 to 1, factor]`.
+
+| Key | What it does |
+|---|---|
+| `delay`, `length`, `loop` | When it begins, how long it makes particles (1 s), and whether it starts over |
+| `rate`, `perMetre`, `bursts` | Particles a second (or a `curve` over the length); for each metre that the source moves; `[seconds, count]` or `[seconds, least, most]` |
+| `max` | Most of them at once; worked out from the rate and lifetime when left out |
+| `space`, `inherit` | `"source"` carries the particles along with the effect; how much of the source's speed they start with |
+| `shape` | `point`, `ball`, `halfBall`, `cone`, `box`, `ring`, `line` or `model`, as a name or an object with `radius`, `angle`, `size`, `length`, `width`, `model`, `from` (`"all"` or `"edge"`) and `spread` in degrees |
+| `offset`, `direction` | Where the shape is, and which way its up points |
+| `lifetime`, `speed`, `size`, `turn`, `spin` | Of each particle; degrees, and degrees a second |
+| `color`, `alpha` | `"#rrggbb"` or `"#rrggbbaa"`, two of them to choose between, or a `gradient`; `alpha` is one more curve on it |
+| `gravity`, `drag`, `wind`, `wander` | Pulls down, slows, how much of the wind they take, and how much they stray |
+| `turbulence` | `strength`, `scale`, `speed`: a flow that stirs them |
+| `swirl` | `speed` in degrees a second round an `axis` through the effect |
+| `pull` | `strength` towards `to`; within `end` metres they are gone. Below 0 pushes away |
+| `collide` | `with`: `"ground"`, `"plane"` at a `height`, or a name you gave; `then`: `bounce`, `stick` or `die`; `bounce`, `friction`, `radius`, `hits` |
+| `onBirth`, `onHit`, `onDeath` | `start` another emitter's bursts there, leave a `decal`, play a `sound`; `chance` |
+| `draw` | `facing`, `stretched` along the motion, `flat` on the ground, `upright`, or copies of a `model` |
+| `texture`, `sheet`, `blend` | Nothing is a soft dot; `columns`, `rows`, `frames`, `random` or `perSecond`; `"additive"` or `"alpha"` |
+| `soft`, `sort`, `lit` | Metres over which it fades in front of what is behind it; the far ones first (for smoke); how much of the scene's light it takes |
+| `light` | One point light for the emitter: `color`, `intensity`, `range`, `flicker` |
+
+**The ground** is the scene's terrain. A scene without one has flat ground at the height where the effect was played;
+for anything that falls from above say `"with": "plane"` and its `height`. For walls, tell the scene's effects what
+they are:
+```java
+context.particles().collideWith("shapes", new ParticleWalls(collision, Layers.WALL));    // upright collision shapes
+context.particles().collideWith("physics", new ParticlePhysics(physics, ~0));            // bodies: a ray each
+```
+A few particles ask in each frame and the others wait for their turn, so one may turn back a little late, but none
+gets through.
+
+**Limits.** The graphics level says how many particles effects may have (`GraphicsSettings.particles`, 2 000 on a
+phone), what share of them is made, and how many ask for walls. When it is full, the effect with the lowest `priority`
+ends for a more important one. An effect past its `maxDistance` makes nothing until the camera comes near. What is
+large costs more than what is many: ten clouds of smoke over the whole screen are slower than a thousand sparks.
+
+A mistake in a file is said with its emitter and key; saved changes show in a running game. `demo-shaders` has a
+campfire, a blast, a portal and falling leaves (key E).
+
 ## 13. Sound in the world
 ```java
 context.audio().playAt("sfx.hit", x, y, z);

@@ -49,6 +49,18 @@ public final class GraphicsSettings {
 
     private final GraphicsLevel level;
 
+    /** Most particles of effects that play (F3-120) at once; the least important effects end first. */
+    public int particles;
+    /** The share of its particles that each emitter of an effect makes, 0 to 1. */
+    public float particleShare;
+    /** How many particles ask in a frame whether a wall is in their way; the others wait for their turn. */
+    public int particleRays;
+    /**
+     * Whether particles that ask for it fade out in front of what stands behind them. At {@link GraphicsLevel#MEDIUM}
+     * only on devices that read the depth in place; elsewhere it needs a copy of the picture's depth.
+     */
+    public boolean softParticles;
+
     private GraphicsSettings(GraphicsLevel level) {
         this.level = level;
     }
@@ -72,6 +84,9 @@ public final class GraphicsSettings {
                 grassKinds = 1;
                 ragdolls = 3;
                 areasDrawn = 3;
+                particles = 1000;
+                particleShare = 0.4f;
+                particleRays = 32;
             }
             case MEDIUM -> {
                 renderScale = 0.75f;
@@ -82,6 +97,9 @@ public final class GraphicsSettings {
                 grassKinds = 2;
                 ragdolls = 3;
                 areasDrawn = 5;
+                particles = 2000;
+                particleShare = 0.7f;
+                particleRays = 64;
             }
             case HIGH -> {
                 renderScale = 1f;
@@ -92,11 +110,15 @@ public final class GraphicsSettings {
                 grassKinds = Integer.MAX_VALUE;
                 ragdolls = 6;
                 areasDrawn = 9;
+                particles = 20_000;
+                particleShare = 1f;
+                particleRays = 256;
             }
         }
         instancedShadows = level == GraphicsLevel.HIGH;
         smoothSeeThrough = level == GraphicsLevel.HIGH;
         environmentEffects = true;
+        softParticles = level != GraphicsLevel.LOW;
     }
 
     /**
@@ -113,6 +135,9 @@ public final class GraphicsSettings {
         grassKinds = atLeast(wrong, "grassKinds", grassKinds, 1);
         ragdolls = atLeast(wrong, "ragdolls", ragdolls, 0);
         areasDrawn = atLeast(wrong, "areasDrawn", areasDrawn, 1);
+        particles = atLeast(wrong, "particles", particles, 0);
+        particleShare = within(wrong, "particleShare", particleShare, 0f, 1f, 1f);
+        particleRays = atLeast(wrong, "particleRays", particleRays, 0);
         return wrong.length() == 0 ? null : wrong.toString();
     }
 

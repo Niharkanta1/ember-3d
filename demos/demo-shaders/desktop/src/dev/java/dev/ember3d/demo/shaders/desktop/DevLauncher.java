@@ -1,7 +1,9 @@
 package dev.ember3d.demo.shaders.desktop;
 
+import dev.ember3d.demo.shaders.ShadersDemo;
 import dev.ember3d.devtools.DevTools;
 import dev.ember3d.devtools.DirectoryWatcher;
+import java.lang.management.ManagementFactory;
 import java.nio.file.Path;
 
 /**
@@ -15,6 +17,9 @@ public final class DevLauncher {
     }
 
     public static void main(String[] args) {
+        ShadersDemo.effects = Boolean.getBoolean("effects");
+        ShadersDemo.measure = Boolean.getBoolean("measure");
+        ShadersDemo.cpuNanos = ManagementFactory.getThreadMXBean()::getCurrentThreadCpuTime;
         DesktopLauncher.launch(config -> {
             String dir = System.getProperty("ember.assetsDir");
             if (dir != null && !dir.isBlank()) {

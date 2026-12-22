@@ -638,6 +638,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             }
         }
         addRecordBatches(modelStamp(), stamp, alpha);
+        addCopies(modelStamp(), stamp);
         instances.endFrame();
         if (animator != null) {
             animator.endFrame();
@@ -665,7 +666,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             drawColors(lead, delta);
         } else {
             for (int i = 0; i < billboards.size; i++) {   // the particles move all the same
-                billboards.get(i).prepare(delta, camera, libraryStamp, assets.generation());
+                billboards.get(i).prepare(delta, camera, libraryStamp, assets.generation(), false);
             }
         }
         drawCalls = drawnCalls;
@@ -684,6 +685,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             addInstance(entity, world.get(entity, Model.class), modelStamp(), libraryStamp, alpha);
         }
         addRecordBatches(modelStamp(), libraryStamp, alpha);
+        addCopies(modelStamp(), libraryStamp);
         drawColors(v, 0f);
         drawCalls = drawnCalls;
     }
@@ -739,13 +741,20 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         if (decalsReady) {
             providers.add(decals);
         }
+        boolean sceneDepth = v.readsSceneDepth;
+        boolean soft = softParticles && (library.depthFetch()
+                || v.drewSceneDepth && frame.sceneDepthReady.getAsBoolean());
         for (int i = 0; i < billboards.size; i++) {
             BillboardDraw b = billboards.get(i);
-            if (b.prepare(delta, camera, libraryStamp, assets.generation())) {
+            if (effects != null && delta > 0f) {
+                lights.open(openLight);
+                b.source().light(openLight.r, openLight.g, openLight.b);
+            }
+            if (b.prepare(delta, camera, libraryStamp, assets.generation(), soft)) {
                 providers.add(b);
+                sceneDepth |= softParticles && b.wantsDepth();   // as for the light cones below
             }
         }
-        boolean sceneDepth = v.readsSceneDepth;
         if (lightCones.prepare(world, alpha, lights, v.culling, libraryStamp,
                 library.depthFetch() || v.drewSceneDepth && frame.sceneDepthReady.getAsBoolean())) {
             providers.add(lightCones);
@@ -826,6 +835,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
      * draws per entity) or not at all (hidden, or the asset cannot be had: then it is skipped, true).
      */
     boolean addInstance(int entity, Model model, int generation, int stamp, float alpha) {
+        return addInstance(entity, model, generation, stamp, alpha, null);
+    }
+
+    /** {@code place}: where it is, for something that is no entity. */
+    private boolean addInstance(int entity, Model model, int generation, int stamp, float alpha, Matrix4 place) {
         if (model.asset == null) {
             return false;   // the usual path reports it
         }
@@ -870,13 +884,17 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         if (group.perEntity) {
             return false;
         }
-        if (library.devMode()) {
+        if (library.devMode() && place == null) {
             checkInstanceLimits(entity, model);
         }
         if (!model.visible || !view.showsLayer(model.layer)) {
             return true;
         }
-        world.transforms().getInterpolatedWorldMatrix(entity, alpha, scratch);
+        if (place != null) {
+            scratch.set(place);
+        } else {
+            world.transforms().getInterpolatedWorldMatrix(entity, alpha, scratch);
+        }
         if (model.cull) {
             ModelLights sphere = group.template.lights;
             scale.set(sphere.localX, sphere.localY, sphere.localZ).mul(scratch);
@@ -963,6 +981,35 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             }
         }
         billboards.add(new BillboardDraw(library, source));
+        if (source instanceof EffectSink) {
+            effects = (EffectSink) source;
+            lights.setEffects(effects);
+        }
+    }
+
+    private EffectSink effects;
+    private boolean softParticles;
+    private final com.badlogic.gdx.graphics.Color openLight = new com.badlogic.gdx.graphics.Color();
+    private final Model copied = new Model();
+    private final com.badlogic.gdx.math.Matrix4 copyPlace = new com.badlogic.gdx.math.Matrix4();
+
+    /** Whether particles that ask for it fade out in front of what stands behind them (F3-120). */
+    public void setSoftParticles(boolean on) {
+        softParticles = on;
+    }
+
+    /** Copies of models that effects throw about (F3-120), as they were after the last frame's move. */
+    private void addCopies(int generation, int stamp) {
+        int n = effects == null ? 0 : effects.copies();
+        for (int i = 0; i < n; i++) {
+            copied.asset = effects.copyModel(i);
+            copied.material = effects.copyMaterial(i);
+            effects.copyAt(i, copyPlace);
+            if (!addInstance(World.NONE, copied, generation, stamp, 1f, copyPlace)) {
+                library.report("effect-model:" + copied.asset, "An effect draws copies of '" + copied.asset
+                        + "', which cannot be drawn as instances (see the message before); it is left out");
+            }
+        }
     }
 
     /** Hands this frame's fog and shadow extras to the shaders (F3-073). */
@@ -1377,7 +1424,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         if (drawn.broken) {
             return false;
         }
-        MaterialParams overrides = world.get(entity, MaterialParams.class);
+        MaterialParams overrides = entity == World.NONE ? null : world.get(entity, MaterialParams.class);
         for (int i = 0; i < drawn.parts.size; i++) {
             EmberMaterialAttribute a = drawn.parts.get(i);
             a.overrides = overrides;
@@ -1606,7 +1653,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     }
 
     private Object fail(int entity, String key, String problem, RuntimeException cause) {
-        String name = world.name(entity);
+        String name = entity == World.NONE ? "an effect" : world.name(entity);
         String message = "Model on entity " + entity + (name == null ? "" : " ('" + name + "')") + " " + problem;
         if (library.devMode()) {
             throw new IllegalStateException(message, cause);

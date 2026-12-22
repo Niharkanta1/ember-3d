@@ -313,6 +313,13 @@ class ComponentSchemaTest {
                       "directionY": { "kind": "float", "default": 1 },
                       "directionZ": { "kind": "float", "default": 0 }
                     },
+                    "EffectSource": {
+                      "effect": { "kind": "string", "default": null },
+                      "playing": { "kind": "boolean", "default": true },
+                      "speed": { "kind": "float", "default": 1, "min": 0, "help": "1 is the effect's own speed" },
+                      "scale": { "kind": "float", "default": 1, "min": 0, "help": "1 is the effect's own size" },
+                      "offset": { "kind": "vector3", "default": [0, 0, 0] }
+                    },
                     "SoundEmitter": {
                       "sound": { "kind": "string", "default": null },
                       "volume": { "kind": "float", "default": 1, "min": 0, "max": 1 },

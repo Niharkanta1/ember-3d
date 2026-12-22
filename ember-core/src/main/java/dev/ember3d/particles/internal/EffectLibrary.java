@@ -34,12 +34,15 @@ final class EffectLibrary {
     private static final class Loaded {
         JsonValue source;
         ParticleEffect effect;
+        EffectData data;          // of version 2 (F3-120)
         int generation;
     }
 
     private final Map<String, ParticleEffect> defined = new HashMap<>();
     private final Map<String, ParticleEffect> builtIn = new HashMap<>();
     private final Map<String, Loaded> files = new HashMap<>();
+    /** Effects of one emitter, as {@link #data} gives them. */
+    private final Map<ParticleEffect, EffectData> simple = new java.util.IdentityHashMap<>();
     private final Set<String> warned = new HashSet<>();
     private Assets assets;
     private boolean strict;
@@ -49,6 +52,7 @@ final class EffectLibrary {
         this.assets = assets;
         this.strict = strict;
         files.clear();
+        simple.clear();
     }
 
     void define(String name, ParticleEffect effect) {
@@ -77,14 +81,49 @@ final class EffectLibrary {
             builtIn.put(name, effect);
             return effect;
         }
-        return file(name);
+        Loaded its = loaded(name);
+        return its == null ? null : its.effect;
+    }
+
+    /** A whole effect (F3-120), of any version; null, said once, when there is none. */
+    EffectData data(String name) {
+        if (!defined.containsKey(name) && !BUILT_IN.contains(name)) {
+            Loaded its = loaded(name);
+            if (its != null && its.data != null) {
+                return its.data;
+            }
+        }
+        ParticleEffect effect = named(name);
+        if (effect == null) {
+            return null;
+        }
+        EffectData out = simple.get(effect);
+        if (out == null) {
+            ParticlePool.check(effect);
+            out = EffectData.of(effect);
+            simple.put(effect, out);
+        }
+        return out;
+    }
+
+    /** Whether a name is a file with several emitters. */
+    boolean isWhole(String name) {
+        if (name == null || defined.containsKey(name) || BUILT_IN.contains(name)) {
+            return false;
+        }
+        Loaded its = loaded(name);
+        return its != null && its.data != null;
     }
 
     /** As {@link #get}; says once why there is none. */
     ParticleEffect named(String name) {
         ParticleEffect effect = get(name);
         if (effect == null && warned.add(String.valueOf(name))) {
-            if (isFile(name)) {
+            if (isWhole(name)) {
+                LOG.warn("The effect \"" + name + "\" (" + assets.path(name)
+                        + ") has emitters of its own: play it with "
+                        + "particles().play or an EffectSource");
+            } else if (isFile(name)) {
                 LOG.warn("The particle effect \"" + name + "\" (" + assets.path(name) + ") cannot be used: "
                         + (assets.isLoaded(name) ? "its file has problems" : "its asset group is not loaded"));
             } else {
@@ -111,10 +150,10 @@ final class EffectLibrary {
         return name != null && assets != null && assets.contains(name) && TYPE.equals(assets.type(name));
     }
 
-    private ParticleEffect file(String name) {
+    private Loaded loaded(String name) {
         Loaded known = files.get(name);
         if (known != null && known.generation == assets.generation()) {
-            return known.effect;
+            return known;
         }
         if (!isFile(name) || !assets.isLoaded(name)) {
             files.remove(name);
@@ -127,19 +166,35 @@ final class EffectLibrary {
         }
         known.generation = assets.generation();
         if (known.source == source) {
-            return known.effect;
+            return known;
         }
         boolean first = known.source == null;
         known.source = source;
         List<String> problems = new ArrayList<>();
-        ParticleEffect effect = EffectFile.read(source, problems);
+        EffectData data = EffectReader.is(source) ? EffectReader.read(source, problems) : null;
+        ParticleEffect effect = EffectReader.is(source) ? null : EffectFile.read(source, problems);
+        if (data != null) {
+            for (EmitterData e : data.emitters) {
+                named(e.texture, "texture", problems);
+                named(e.model, "model", problems);
+                named(e.material, "material", problems);
+                named(e.shapeModel, "model", problems);
+                for (EmitterData.Event event : new EmitterData.Event[] {e.birth, e.hit, e.death}) {
+                    if (event != null) {
+                        named(event.sound, "sound", problems);
+                        named(event.decal == null ? null : event.decal.texture, "texture", problems);
+                    }
+                }
+            }
+        }
         if (effect != null && effect.texture != null && !effect.texture.equals(ParticlePool.LEAF)
                 && !"texture".equals(assets.type(effect.texture))) {
             problems.add("\"texture\" names '" + effect.texture + "', which is no texture of the manifest");
         }
         if (problems.isEmpty()) {
             known.effect = effect;
-            return effect;
+            known.data = data;
+            return known;
         }
         String message = "The effect '" + name + "' (" + assets.path(name) + ") has " + problems.size()
                 + (problems.size() == 1 ? " problem" : " problems");
@@ -147,9 +202,15 @@ final class EffectLibrary {
             files.remove(name);
             throw new IllegalStateException(message + ":\n  " + String.join("\n  ", problems));
         }
-        LOG.error(message + (known.effect == null ? ":\n  " : "; what was read before stays:\n  ")
+        LOG.error(message + (known.effect == null && known.data == null ? ":\n  " : "; what was read before stays:\n  ")
                 + String.join("\n  ", problems));
-        return known.effect;
+        return known;
+    }
+
+    private void named(String id, String type, List<String> problems) {
+        if (id != null && !id.equals(ParticlePool.LEAF) && !(assets.contains(id) && type.equals(assets.type(id)))) {
+            problems.add("'" + id + "' is no " + type + " of the manifest");
+        }
     }
 
     private static ParticleEffect builtIn(String name) {

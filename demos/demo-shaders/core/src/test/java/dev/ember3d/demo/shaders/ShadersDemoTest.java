@@ -28,6 +28,30 @@ class ShadersDemoTest {
     }
 
     @Test
+    void theEffectsAreInTheManifestAndNameOnlyWhatIsThere() throws IOException {
+        JsonValue manifest = new JsonReader().parse(Files.readString(Path.of("assets/manifest.json")));
+        List<String> ids = new ArrayList<>();
+        List<String> files = new ArrayList<>();
+        for (JsonValue entry : manifest.get("assets")) {
+            ids.add(entry.getString("id"));
+            if ("effect".equals(entry.getString("type"))) {
+                files.add(entry.getString("path"));
+            }
+        }
+        assertThat(ids).contains(EffectsScene.EFFECTS);
+        for (String file : files) {
+            JsonValue effect = new JsonReader().parse(Files.readString(Path.of("assets", file)));
+            assertThat(effect.getInt("version")).isEqualTo(2);
+            for (JsonValue emitter : effect.get("emitters")) {
+                if (emitter.has("model")) {
+                    assertThat(ids).contains(emitter.getString("model"));
+                }
+            }
+        }
+        assertThat(Files.readString(Path.of("assets/input.json"))).contains("\"effects\": [\"E\"]");
+    }
+
+    @Test
     void everyModelTheSceneUsesIsAModelInTheManifest() throws IOException {
         JsonValue manifest = new JsonReader().parse(Files.readString(Path.of("assets/manifest.json")));
         List<String> models = new ArrayList<>();

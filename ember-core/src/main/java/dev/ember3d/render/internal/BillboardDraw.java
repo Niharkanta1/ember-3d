@@ -33,8 +33,11 @@ final class BillboardDraw implements RenderableProvider, Disposable {
 
     private final MaterialLibrary library;
     private final BillboardSource source;
-    private Mesh mesh;
+    /** Most quads of one mesh: its indices are 16 bits. */
+    private static final int MESH_QUADS = 16_384;
+    private final Array<Mesh> meshes = new Array<>(true, 1);
     private int meshCapacity;
+    private boolean soft;
     private float[] vertices = new float[0];
     private final Array<Material> materials = new Array<>(true, 4);
     private int materialStamp = Integer.MIN_VALUE;
@@ -58,7 +61,7 @@ final class BillboardDraw implements RenderableProvider, Disposable {
      * Advances the quads and writes this frame's vertices facing {@code camera}; false when there is nothing to draw.
      * Needs GL when there are quads.
      */
-    boolean prepare(float delta, Camera camera, int libraryStamp, int generation) {
+    boolean prepare(float delta, Camera camera, int libraryStamp, int generation, boolean soft) {
         source.look(camera);
         source.update(delta);
         draws = 0;
@@ -70,11 +73,19 @@ final class BillboardDraw implements RenderableProvider, Disposable {
             vertices = new float[capacity * 4 * BillboardSource.VERTEX_FLOATS];
         }
         int written = source.write(vertices, camera);
-        if (mesh == null || meshCapacity < capacity) {
-            createMesh(capacity);
+        if (meshCapacity < capacity && meshCapacity < MESH_QUADS) {
+            disposeMeshes();
+            meshCapacity = Math.min(capacity, MESH_QUADS);
         }
-        mesh.setVertices(vertices, 0, written * 4 * BillboardSource.VERTEX_FLOATS);
-        if (materialStamp != libraryStamp || materialGeneration != generation) {
+        for (int from = 0, m = 0; from < written; from += meshCapacity, m++) {
+            if (m == meshes.size) {
+                meshes.add(createMesh(meshCapacity));
+            }
+            meshes.get(m).setVertices(vertices, from * 4 * BillboardSource.VERTEX_FLOATS,
+                    Math.min(written - from, meshCapacity) * 4 * BillboardSource.VERTEX_FLOATS);
+        }
+        if (materialStamp != libraryStamp || materialGeneration != generation || this.soft != soft) {
+            this.soft = soft;
             for (Material m : materials) {
                 if (m != null) {
                     m.clear();
@@ -87,11 +98,25 @@ final class BillboardDraw implements RenderableProvider, Disposable {
         return written > 0;
     }
 
-    private void createMesh(int capacity) {
-        if (mesh != null) {
+    /** Whether any quad of the last {@link #prepare} wants a soft edge. */
+    boolean wantsDepth() {
+        for (int g = 0; g < source.groups(); g++) {
+            if (source.groupSoft(g) > 0f && source.groupCount(g) > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void disposeMeshes() {
+        for (Mesh mesh : meshes) {
             mesh.dispose();
         }
-        mesh = new Mesh(false, capacity * 4, capacity * 6, VertexAttribute.Position(),
+        meshes.clear();
+    }
+
+    private static Mesh createMesh(int capacity) {
+        Mesh mesh = new Mesh(false, capacity * 4, capacity * 6, VertexAttribute.Position(),
                 VertexAttribute.TexCoords(0), VertexAttribute.ColorUnpacked());
         short[] indices = new short[capacity * 6];
         for (int i = 0, v = 0; i < indices.length; i += 6, v += 4) {
@@ -103,7 +128,7 @@ final class BillboardDraw implements RenderableProvider, Disposable {
             indices[i + 5] = (short) v;
         }
         mesh.setIndices(indices);
-        meshCapacity = capacity;
+        return mesh;
     }
 
     @Override
@@ -118,17 +143,29 @@ final class BillboardDraw implements RenderableProvider, Disposable {
             if (material == null) {
                 continue;
             }
-            Renderable r = renderablePool.obtain();
-            r.meshPart.set("billboards", mesh, source.groupStart(g) * 6, n * 6, GL20.GL_TRIANGLES);
-            r.material = material;
-            r.worldTransform.idt();
-            r.environment = null;
-            r.bones = null;
-            r.userData = null;
-            r.shader = null;
-            renderables.add(r);
-            draws++;
+            int start = source.groupStart(g);
+            while (n > 0) {   // one draw call, unless it goes on in the next mesh
+                int at = start % meshCapacity;
+                int part = Math.min(n, meshCapacity - at);
+                add(renderables, renderablePool, material, meshes.get(start / meshCapacity), at, part);
+                start += part;
+                n -= part;
+            }
         }
+    }
+
+    private void add(Array<Renderable> renderables, Pool<Renderable> pool, Material material, Mesh mesh, int start,
+            int n) {
+        Renderable r = pool.obtain();
+        r.meshPart.set("billboards", mesh, start * 6, n * 6, GL20.GL_TRIANGLES);
+        r.material = material;
+        r.worldTransform.idt();
+        r.environment = null;
+        r.bones = null;
+        r.userData = null;
+        r.shader = null;
+        renderables.add(r);
+        draws++;
     }
 
     /** Group {@code g}'s material, made on first use; null when its texture cannot be had (logged). */
@@ -145,7 +182,8 @@ final class BillboardDraw implements RenderableProvider, Disposable {
         materials.set(g, m);
         Texture texture = textureId == null ? dot()
                 : textureId.equals(BillboardSource.LEAF) ? leaf() : library.texture(textureId);   // dev runs throw, naming it
-        ShaderEntry entry = texture == null ? null : library.entry(DecalDraw.SHADER);
+        ShaderEntry entry = texture == null ? null : library.entry(soft && source.groupSoft(g) > 0f
+                ? MaterialLibrary.PARTICLE_SHADER : DecalDraw.SHADER);
         if (texture == null || entry == null) {
             return null;   // an empty material marks the group as skipped until the next reload
         }
@@ -153,6 +191,10 @@ final class BillboardDraw implements RenderableProvider, Disposable {
         a.entity = -1;
         a.entry = entry;
         a.queue = QUEUE;
+        if (soft && source.groupSoft(g) > 0f) {
+            a.material = RenderAccess.hooks().newMaterial(null, entry.file);
+            RenderAccess.hooks().table(a.material).set("softness", 1, false, source.groupSoft(g), 0f, 0f, 0f);
+        }
         BlendingAttribute blending = source.groupAdditive(g)
                 ? new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE, 1f)
                 : new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA, 1f);
@@ -223,10 +265,7 @@ final class BillboardDraw implements RenderableProvider, Disposable {
 
     @Override
     public void dispose() {
-        if (mesh != null) {
-            mesh.dispose();
-            mesh = null;
-        }
+        disposeMeshes();
         if (dot != null) {
             dot.dispose();
             dot = null;

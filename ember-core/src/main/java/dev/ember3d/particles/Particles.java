@@ -1,5 +1,6 @@
 package dev.ember3d.particles;
 
+import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
 import dev.ember3d.core.PublicApi;
 
@@ -38,6 +39,55 @@ public interface Particles {
      * unknown name is logged once and emits nothing.
      */
     int emit(String name, float x, float y, float z, float dirX, float dirY, float dirZ, int count);
+
+    /**
+     * Plays an effect file (F3-120), such as {@code "effect.campfire"}: all its emitters, until they are done or
+     * {@link #stop} is called. It ends with the scene's world.
+     *
+     * <pre>{@code
+     * int fire = context.particles().play("effect.campfire", x, y, z);
+     * context.particles().stop(fire);      // no new flames; the last ones burn out
+     * }</pre>
+     *
+     * @return a handle for the other methods; 0 when nothing was started: the effect is unknown (said once), or too far
+     *     from the camera and over before anyone comes near. Handles are never used again, so an old one is harmless
+     */
+    int play(String effect, float x, float y, float z);
+
+    /** As {@link #play(String, float, float, float)}, with the effect's up along a direction of any length. */
+    int play(String effect, Vector3 position, Vector3 direction);
+
+    /** Moves an effect that plays; its next particles spread over the way. */
+    void move(int handle, float x, float y, float z);
+
+    /**
+     * As {@link #move}, with the effect's turn, speed and size, for something that calls it in every frame: when the
+     * calls end, the effect is stopped. {@link EffectSource} does this.
+     */
+    void follow(int handle, Vector3 position, Quaternion turn, float speed, float scale);
+
+    /** Makes no new particles for an effect; those that are there live to their end. */
+    void stop(int handle);
+
+    /** Ends an effect at once, with all its particles. */
+    void remove(int handle);
+
+    /** Whether an effect still makes particles or has any. */
+    boolean isPlaying(int handle);
+
+    /** How many effects play. */
+    int effects();
+
+    /** Particles of the effects that play; {@link #count()} has the others. */
+    int effectParticles();
+
+    /**
+     * Gives this scene's effects something to hit (F3-120), for emitters with {@code "collide": { "with": name }}.
+     * It goes with the scene's world. The ground and planes need none.
+     *
+     * @param collider null takes it away
+     */
+    void collideWith(String name, ParticleCollider collider);
 
     /** Removes every particle. */
     void clear();

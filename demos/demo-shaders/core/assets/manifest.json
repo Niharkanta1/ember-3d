@@ -28,6 +28,11 @@
     { "id": "material.monitor", "path": "materials/monitor.material.json", "type": "material", "group": "global" },
     { "id": "texture.lava", "path": "textures/lava.png", "type": "texture", "group": "global" },
     { "id": "texture.scorch", "path": "textures/scorch.png", "type": "texture", "group": "global" },
+    { "id": "effect.campfire", "path": "effects/campfire.effect.json", "type": "effect", "group": "global" },
+    { "id": "effect.blast", "path": "effects/blast.effect.json", "type": "effect", "group": "global" },
+    { "id": "effect.portal", "path": "effects/portal.effect.json", "type": "effect", "group": "global" },
+    { "id": "effect.leaves", "path": "effects/leaves.effect.json", "type": "effect", "group": "global" },
+    { "id": "effect.many", "path": "effects/many.effect.json", "type": "effect", "group": "global" },
     { "id": "sfx.impact", "path": "sounds/impact.wav", "type": "sound", "group": "global", "maxInstances": 4 },
     { "id": "sfx.fire", "path": "sounds/fire.wav", "type": "sound", "group": "global" },
     { "id": "input.demo", "path": "input.json", "type": "json", "group": "global" }

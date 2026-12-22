@@ -366,6 +366,40 @@ public final class SceneLights implements Disposable {
             pointRanges.add(c.range);
         }
         dropStale(pointObjects, world, pointFamily, PointLight.class);
+        int more = effects == null ? 0 : effects.lights();
+        for (int i = 0; i < more; i++) {   // F3-120
+            if (i == effectLights.size) {
+                effectLights.add(new PointLightEx());
+            }
+            PointLightEx light = effectLights.get(i);
+            light.intensity = effects.light(i, light.position, light.color);
+            points.add(light);
+            pointRanges.add(effects.lightRange(i));
+        }
+    }
+
+    private EffectSink effects;
+    private final Array<PointLightEx> effectLights = new Array<>(true, 4);
+
+    void setEffects(EffectSink effects) {
+        this.effects = effects;
+    }
+
+    /** About what a white thing in the open looks like this frame, on the screen's scale (F3-120). */
+    void open(Color out) {
+        out.set(ambient.color.r + below.x * 0.5f, ambient.color.g + below.y * 0.5f, ambient.color.b + below.z * 0.5f,
+                1f);
+        for (int i = 0; i < directional.size; i++) {
+            com.badlogic.gdx.graphics.g3d.environment.DirectionalLight sun = directional.get(i);
+            float part = 0.3f * (sun instanceof DirectionalLightEx ? ((DirectionalLightEx) sun).intensity : 1f);
+            out.r += sun.color.r * part;
+            out.g += sun.color.g * part;
+            out.b += sun.color.b * part;
+        }
+        out.r = (float) Math.pow(Math.min(1f, Math.max(0f, out.r)), 1.0 / 2.2);
+        out.g = (float) Math.pow(Math.min(1f, Math.max(0f, out.g)), 1.0 / 2.2);
+        out.b = (float) Math.pow(Math.min(1f, Math.max(0f, out.b)), 1.0 / 2.2);
+        out.a = 1f;
     }
 
     private void gatherSpots(World world, float alpha, boolean devMode) {

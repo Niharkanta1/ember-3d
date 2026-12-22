@@ -249,6 +249,25 @@ public final class Terrain {
         return cell(x, z) ? origin.y + height() : Float.NaN;
     }
 
+    /** The height of the highest terrain of a world at a place, or NaN where it has none (F3-120). */
+    public static float heightIn(World world, float x, float z) {
+        TerrainSystem system = world.system(TerrainSystem.class);
+        float out = Float.NaN;
+        for (int i = 0; system != null && i < system.terrains.size(); i++) {
+            float h = system.terrains.get(i).heightAt(x, z);
+            if (Float.isNaN(out) || h > out) {
+                out = h;
+            }
+        }
+        return out;
+    }
+
+    /** Whether a world has a terrain. */
+    public static boolean isIn(World world) {
+        TerrainSystem system = world.system(TerrainSystem.class);
+        return system != null && !system.terrains.isEmpty();
+    }
+
     /** The way the ground faces, of length 1; straight up outside and over a hole. */
     public Vector3 normalAt(float x, float z, Vector3 out) {
         if (!cell(x, z)) {

@@ -202,12 +202,25 @@ public final class GdxRenderer implements Renderer, Disposable {
         smoothSeeThrough = s.smoothSeeThrough;
         shadowMapSize = s.shadowMapSize;
         instancedShadows = s.instancedShadows;
+        softParticles = s.softParticles && (next == GraphicsLevel.HIGH || materials.depthFetch());
+        for (int i = 0; i < billboards.size(); i++) {
+            limit(billboards.get(i), s);
+        }
         if (worldPass != null) {
             applyLevel(worldPass);
         }
     }
 
+    private boolean softParticles;
+
+    private static void limit(BillboardSource source, GraphicsSettings s) {
+        if (source instanceof EffectSink) {
+            ((EffectSink) source).limits(s.particles, s.particleShare, s.particleRays);
+        }
+    }
+
     private void applyLevel(WorldPass pass) {
+        pass.setSoftParticles(softParticles);
         pass.setShadowMapSize(shadowMapSize);
         pass.setInstancedShadows(instancedShadows);
     }
@@ -295,6 +308,7 @@ public final class GdxRenderer implements Renderer, Disposable {
             return;
         }
         billboards.add(source);
+        limit(source, settings.computeIfAbsent(level, GraphicsSettings::of));
         if (worldPass != null) {
             worldPass.addBillboards(source);
         }

@@ -17,6 +17,7 @@ import dev.ember3d.camera.SideCamera;
 import dev.ember3d.camera.TopDownCamera;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.Transform;
+import dev.ember3d.particles.EffectSource;
 import dev.ember3d.particles.ParticleEmitter;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.EnvironmentArea;
@@ -130,6 +131,7 @@ public final class ComponentRegistry {
         register(RootMotion.class, RootMotion::new);
         register(AnimationStates.class, AnimationStates::new);   // F3-069
         register(ParticleEmitter.class, ParticleEmitter::new);   // F3-031
+        register(EffectSource.class, EffectSource::new);   // F3-120
         register(SoundEmitter.class, SoundEmitter::new);   // F3-032
     }
 

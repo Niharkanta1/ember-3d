@@ -55,6 +55,7 @@ import dev.ember3d.render.SpotLight;
  *       {@link Projectiles}),
  *       hidden with key 9;</li>
  *   <li>split screen and a monitor with key B (F3-123), see {@link ViewShowcase};</li>
+ *   <li>effects of several emitters with key E (F3-120), see {@link EffectsScene};</li>
  *   <li>post effects (F3-014) in presets, see {@link PostShowcase}, named by a caption at the bottom (F3-017).</li>
  * </ul>
  */
@@ -315,6 +316,10 @@ final class ModelScene extends Scene {
 
     @Override
     protected void update(float delta) {
+        if (context().input().justPressed("effects")) {
+            context().scenes().replace(new EffectsScene());
+            return;
+        }
         time += delta;
         post.update(delta, context().input());
         boolean cameraSwitched = context().input().justPressed("next_camera");

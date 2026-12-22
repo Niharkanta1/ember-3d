@@ -11,6 +11,7 @@ import dev.ember3d.collision.Collider;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.particles.EffectSource;
 import dev.ember3d.particles.ParticleEmitter;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.Model;
@@ -41,7 +42,7 @@ final class MapView {
     private static final Set<String> POSE = Set.of("position", "rotation", "scale", "parent", "attached");
     private static final float SAME_SCALE = 1e-4f;
     private static final List<Class<?>> SHOWING = List.of(PointLight.class, SpotLight.class, DirectionalLight.class,
-            ParticleEmitter.class, Collider.class);
+            ParticleEmitter.class, EffectSource.class, Collider.class);
 
     private static final class Shown {
         JsonValue json;

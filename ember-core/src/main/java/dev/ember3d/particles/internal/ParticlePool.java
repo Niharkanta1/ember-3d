@@ -2,10 +2,12 @@ package dev.ember3d.particles.internal;
 
 import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.math.MathUtils;
+import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.RandomXS128;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
 import dev.ember3d.assets.Assets;
+import dev.ember3d.particles.ParticleCollider;
 import dev.ember3d.particles.ParticleEffect;
 import dev.ember3d.particles.Particles;
 import dev.ember3d.render.internal.BillboardSource;
@@ -55,6 +57,7 @@ public final class ParticlePool implements Particles, BillboardSource {
     private final Wind wind = new Wind();
     private final QuadWriter quads = new QuadWriter();
     private final SurroundPool surrounding = new SurroundPool(effects, wind);
+    private final EffectPool playing = new EffectPool(effects, wind);
     private double time;
     private final RandomXS128 random = new RandomXS128();
 
@@ -103,6 +106,9 @@ public final class ParticlePool implements Particles, BillboardSource {
 
     @Override
     public int burst(String name, float x, float y, float z, float dirX, float dirY, float dirZ) {
+        if (effects.isWhole(name)) {   // F3-120: once, also when it would loop
+            return playing.play(name, x, y, z, whole.set(dirX, dirY, dirZ), true) == 0 ? 0 : 1;
+        }
         ParticleEffect effect = named(name);
         return effect == null ? 0 : burst(effect, x, y, z, dirX, dirY, dirZ);
     }
@@ -116,6 +122,64 @@ public final class ParticlePool implements Particles, BillboardSource {
     /** Gives it the game's assets, for effect files; {@code strict} makes a file with problems throw (dev runs). */
     public void bind(Assets assets, boolean strict) {
         effects.bind(assets, strict);
+        playing.bind(assets);
+    }
+
+    private final Vector3 whole = new Vector3();
+
+    /** The effects that play (F3-120), which are drawn beside these. */
+    public EffectPool playing() {
+        return playing;
+    }
+
+    @Override
+    public int play(String effect, float x, float y, float z) {
+        return playing.play(effect, x, y, z, null, false);
+    }
+
+    @Override
+    public int play(String effect, Vector3 position, Vector3 direction) {
+        return playing.play(effect, position.x, position.y, position.z, direction, false);
+    }
+
+    @Override
+    public void move(int handle, float x, float y, float z) {
+        playing.move(handle, x, y, z);
+    }
+
+    @Override
+    public void follow(int handle, Vector3 position, Quaternion turn, float speed, float scale) {
+        playing.follow(handle, position, turn, speed, scale);
+    }
+
+    @Override
+    public void stop(int handle) {
+        playing.stop(handle);
+    }
+
+    @Override
+    public void remove(int handle) {
+        playing.remove(handle);
+    }
+
+    @Override
+    public boolean isPlaying(int handle) {
+        return playing.isPlaying(handle);
+    }
+
+    @Override
+    public int effects() {
+        return playing.effectCount();
+    }
+
+    @Override
+    public int effectParticles() {
+        return playing.count();
+    }
+
+    @Override
+    public void collideWith(String name, ParticleCollider collider) {
+        playing.collideWith(Objects.requireNonNull(name, "name"), collider);
     }
 
     /** The particles around the camera (F3-074), which are drawn beside these. */
@@ -368,6 +432,7 @@ public final class ParticlePool implements Particles, BillboardSource {
     @Override
     public void setSeed(long seed) {
         random.setSeed(seed);
+        playing.setSeed(seed);
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -385,7 +450,7 @@ public final class ParticlePool implements Particles, BillboardSource {
         while (i < count) {
             age[i] += delta;
             if (age[i] >= life[i]) {
-                move(--count, i);   // the last takes its place, and is updated next
+                fill(--count, i);   // the last takes its place, and is updated next
                 continue;
             }
             int p = i * 3;
@@ -417,7 +482,7 @@ public final class ParticlePool implements Particles, BillboardSource {
     }
 
     /** Copies particle {@code from} into slot {@code to}. */
-    private void move(int from, int to) {
+    private void fill(int from, int to) {
         if (from == to) {
             return;
         }

@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "ember/particle.frag",
+  "features": ["fog", "transparent", "sceneDepth"],
+  "params": {
+    "softness": { "type": "float", "default": 0.3 }
+  },
+  "tiers": ["LOW_POLY", "SEMIREALISTIC"]
+}

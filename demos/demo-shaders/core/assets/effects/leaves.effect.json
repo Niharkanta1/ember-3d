@@ -1,0 +1,8 @@
+{ "version": 2, "maxDistance": 40,
+  "emitters": [
+    { "name": "leaves", "loop": true, "rate": 9, "shape": { "type": "box", "size": [4, 1, 4], "spread": 0 }, "max": 90,
+      "lifetime": [6, 9], "speed": 0, "gravity": 1.6, "drag": 1.6, "wind": 0.5, "wander": 0.5,
+      "turbulence": { "strength": 0.35, "scale": 1.5 }, "texture": "ember.leaf", "blend": "alpha", "lit": 0.8,
+      "size": { "value": [0.16, 0.28], "curve": [[0, 0], [0.05, 1], [0.92, 1], [1, 0]] }, "spin": [-160, 160],
+      "color": ["#d8902c", "#a8381c"], "collide": { "with": "plane", "height": 0, "then": "stick" } }
+  ] }
