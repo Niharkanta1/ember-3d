@@ -108,7 +108,7 @@ class OpenTreeTest {
         assertThat(list.isOpen("Prefabs:weapon")).isFalse();
         list.setOpen("Maps", false);
         list.setOpen("Prefabs:weapon", true);
-        OpenList next = new OpenList(list.recent(), list.toggled(), true, () -> { });
+        OpenList next = new OpenList(list.recent(), list.toggled(), true, false, () -> { });
         assertThat(next.isOpen("Maps")).isFalse();
         assertThat(next.isOpen("Prefabs:weapon")).isTrue();
         next.setOpen("Maps", true);

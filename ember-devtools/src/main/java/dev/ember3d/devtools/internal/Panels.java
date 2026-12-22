@@ -13,9 +13,12 @@ import dev.ember3d.core.Log;
 import dev.ember3d.core.Time;
 import dev.ember3d.data.ComponentRegistry;
 import dev.ember3d.data.FieldInfo;
+import dev.ember3d.devtools.internal.editor.Editor;
+import dev.ember3d.devtools.internal.editor.GameValue;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Renderer;
+import dev.ember3d.scene3d.LevelNode;
 import imgui.ImGui;
 import imgui.flag.ImGuiCond;
 import imgui.flag.ImGuiInputTextFlags;
@@ -62,10 +65,21 @@ final class Panels {
         this.render = new RenderPanels(state);
     }
 
-    void draw() {
-        state.editor.draw();
+    /** Only what belongs to the edited scene (F3-108). @param shapes see {@link #draw} */
+    void drawScene(boolean shapes) {
+        state.editor.draw(false);
+        if (shapes) {
+            render.drawShapes();
+        }
+    }
+
+    /** @param shapes whether the game was drawn since the last time; else shapes would be there twice */
+    void draw(boolean shapes) {
+        state.editor.draw(true);
         render.pick();
-        render.drawShapes();
+        if (shapes) {
+            render.drawShapes();
+        }
         if (!(state.view instanceof EmbeddedTools.PanelView)) {   // the editor program has its own (F3-118)
             menuBar();
         }
@@ -130,13 +144,7 @@ final class Panels {
                 ImGui.menuItem("Shaders", "", state.shadersOpen);
                 ImGui.endMenu();
             }
-            boolean editing = state.editor.isOpen();
-            if (!editing && ImGui.menuItem("Edit", "F2")) {
-                state.editor.tryOpen();
-            }
-            ImGui.textDisabled(editing
-                    ? "Right mouse + WASD/QE flies, middle pans, wheel zooms; F frames the selection, Home everything"
-                    : "F1 hides the dev tools; Ctrl + click selects a model");
+            ImGui.textDisabled("F1 hides the dev tools; Ctrl + click selects a model");
             ImGui.endMainMenuBar();
         }
     }
@@ -271,6 +279,9 @@ final class Panels {
                 if (ImGui.button("Copy as prefab JSON")) {
                     Gdx.app.getClipboard().setContents(PrefabJson.of(world, e, registry()));
                 }
+                if (state.toMap != null) {
+                    ImGui.textColored(1f, 0.7f, 0.3f, 1f, "The game's values: gone when it stops");
+                }
                 ImGui.separator();
                 components.clear();
                 world.components(e, components);
@@ -282,6 +293,7 @@ final class Panels {
                         // In the editor only the Transform can be undone yet, so the rest is read-only (F3-055).
                         Transform pose = inEditor && component instanceof Transform t ? t : null;
                         Object before = pose == null ? null : state.editor.beforeInspector(pose);
+                        toMap(world, e, component);
                         ImGui.beginDisabled(inEditor && pose == null);
                         for (FieldAccess.FieldView field : FieldAccess.fields(component, settable(component))) {
                             field(component, field);
@@ -439,6 +451,36 @@ final class Panels {
     }
 
     // ---- Time ----
+
+    /** The button that takes a component's values into the map its entity came from (F3-108). */
+    private void toMap(World world, int entity, Object component) {
+        int index = registry().types().indexOf(component.getClass());
+        LevelNode from = world.get(entity, LevelNode.class);
+        if (state.toMap == null || index < 0 || from == null
+                || !Editor.isMap(state.context.assets(), from.level)) {
+            return;
+        }
+        if (ImGui.smallButton("Apply to the map")) {
+            state.toMap.take(gameValue(from, List.copyOf(registry().names()).get(index), component));
+        }
+        if (ImGui.isItemHovered()) {
+            ImGui.setTooltip("Gives \"" + from.node + "\" in " + from.level + " these values; undo takes them back");
+        }
+    }
+
+    GameValue gameValue(LevelNode from, String name, Object component) {
+        return new GameValue(from.level, from.node, name, component instanceof Transform ? null
+                : PrefabJson.fields(component, name, registry()), component instanceof Transform t
+                ? copy(t) : null);
+    }
+
+    private static Transform copy(Transform t) {
+        Transform out = new Transform();
+        out.position.set(t.position);
+        out.rotation.set(t.rotation);
+        out.scale.set(t.scale);
+        return out;
+    }
 
     private void time() {
         ImGui.setNextWindowPos(10, 400, ImGuiCond.FirstUseEver);

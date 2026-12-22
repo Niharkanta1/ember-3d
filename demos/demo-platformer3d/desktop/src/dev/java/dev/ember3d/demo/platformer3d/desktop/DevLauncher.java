@@ -1,6 +1,5 @@
 package dev.ember3d.demo.platformer3d.desktop;
 
-import dev.ember3d.demo.platformer3d.Platformer3dProject;
 import dev.ember3d.devtools.DevTools;
 import dev.ember3d.devtools.DirectoryWatcher;
 import java.nio.file.Path;
@@ -22,6 +21,6 @@ public final class DevLauncher {
                 config.assetsDir = dir;
                 config.assetWatcher = DevTools.watch(new DirectoryWatcher(Path.of(dir)));
             }
-        }, game -> DevTools.wrap(game, new Platformer3dProject()));
+        }, DevTools::wrap);
     }
 }

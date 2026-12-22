@@ -102,6 +102,11 @@ record ProjectFile(Path folder, String name, String core, String project, Path a
         return folder.resolve("core/build/editor/classpath.json");
     }
 
+    /** Where saves of the copy that is edited go; it plays nothing, but it writes settings when it ends (F3-108). */
+    Path sceneSaves() {
+        return folder.resolve("build/editor/scene-saves");
+    }
+
     /** Where the game's saves go while it runs in the editor: never the player's own folder. */
     Path saves() {
         return folder.resolve("build/editor/saves");

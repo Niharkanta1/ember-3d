@@ -15,6 +15,7 @@ import dev.ember3d.ecs.World;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -67,6 +68,18 @@ public final class PrefabJson {
             components.addChild(name, fields);
         }
         return root.prettyPrint(JsonWriter.OutputType.json, 100);
+    }
+
+    /** Every field of a component that JSON can hold, also those with their default (F3-108). */
+    static Map<String, JsonValue> fields(Object component, String name, ComponentRegistry registry) {
+        Map<String, JsonValue> out = new LinkedHashMap<>();
+        for (FieldInfo info : registry.fields(name)) {
+            JsonValue json = json(read(component, info.name()));
+            if (json != null) {
+                out.put(info.name(), json);
+            }
+        }
+        return out;
     }
 
     private static Object read(Object component, String field) {

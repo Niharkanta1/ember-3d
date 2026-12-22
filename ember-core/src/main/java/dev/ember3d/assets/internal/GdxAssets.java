@@ -20,6 +20,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.ObjectMap;
 import com.badlogic.gdx.utils.ObjectSet;
 import dev.ember3d.assets.AssetLoadException;
+import dev.ember3d.assets.AssetOverlay;
 import dev.ember3d.assets.AssetReloadFailed;
 import dev.ember3d.assets.AssetReloaded;
 import dev.ember3d.assets.Assets;
@@ -156,6 +157,21 @@ public final class GdxAssets implements Assets, Disposable {
         }
         String folder = slashes(root.path());
         return load(manifestPath, folderResolver(folder), folder + "/");
+    }
+
+    /** As {@link #load(String, String)}, with some files from elsewhere (F3-108); {@code overlay} may be null. */
+    public static GdxAssets load(String manifestPath, String assetsDir, AssetOverlay overlay) {
+        if (overlay == null) {
+            return load(manifestPath, assetsDir);
+        }
+        String prefix = slashes(Gdx.files.absolute(assetsDir).path()) + "/";
+        FileHandleResolver disk = folderResolver(assetsDir);
+        return load(manifestPath, path -> {
+            FileHandle file = disk.resolve(path);
+            String p = slashes(path);
+            byte[] content = overlay.read(p.startsWith(prefix) ? p.substring(prefix.length()) : p);
+            return content == null ? file : new OverlayFile(file, content);
+        }, prefix);
     }
 
     /** Resolves paths relative to an absolute folder; absolute paths (dependencies of loaded assets) as they are. */

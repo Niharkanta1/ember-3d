@@ -18,7 +18,7 @@ import java.util.Locale;
 /**
  * A level whose bodies come from the word {@code body} on its nodes and objects (F3-062): hills, walls, a ramp and a
  * gate with a hidden zone from glTF, and a map over it with crates, barrels and tables that have room under them.
- * There is no code for any of them. Open {@code map.yard} in the editor (F2) to move things, and play it there (F5).
+ * There is no code for any of them. Open {@code map.yard} in the editor to move things, and play it there (F5).
  */
 class YardScene extends ThrowScene {
 

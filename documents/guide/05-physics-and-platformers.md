@@ -35,7 +35,8 @@ entity's forward is its `Transform`'s +Z.
 ```powershell
 .\gradlew.bat :demos:demo-platformer3d:desktop:run
 ```
-`run` is the dev build: F2 opens the level in the editor, F5 plays it again. On a phone, build the release
+`run` is the dev build. To change the level, open the demo in the editor (`gradlew editor -Pgame=demo-platformer3d`);
+F5 plays it there. On a phone, build the release
 (`:demos:demo-platformer3d:android:assembleRelease`) and install it; the release is what was measured (section 14).
 
 | | Side view (`25d`) | Third person (`3d`) | Gamepad | Touch |

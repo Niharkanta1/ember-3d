@@ -206,11 +206,19 @@ final class PrefabFiles {
             throws IOException {
         Path file = inside(assetsDir, manifest);
         String text = Files.readString(file, StandardCharsets.UTF_8);
+        String changed = withEntry(text, manifest, id, path, type);
+        if (!changed.equals(text)) {
+            SafeWrite.write(file, changed);
+        }
+    }
+
+    /** The manifest's text with an entry more, or the same text when it has it. */
+    static String withEntry(String text, String manifest, String id, String path, String type) throws IOException {
         JsonValue old = entries(text, manifest);
         for (JsonValue e = old.child; e != null; e = e.next) {
             if (id.equals(e.getString("id", null))) {
                 if (path.equals(e.getString("path", null))) {
-                    return;
+                    return text;
                 }
                 throw new IOException(manifest + " has another entry with the ID " + id);
             }
@@ -220,7 +228,7 @@ final class PrefabFiles {
             throw new IOException("Cannot add a line to " + manifest + "; add this entry by hand: "
                     + entry(id, path, type, ""));
         }
-        SafeWrite.write(file, changed);
+        return changed;
     }
 
     private static JsonValue entries(String text, String manifest) throws IOException {

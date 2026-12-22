@@ -44,7 +44,7 @@ import java.util.Locale;
  * systems, the button that calls the lift (E), the cameras and the caption. The camera follows from behind, is turned
  * with the arrows, the right stick, a drag on the right half of the screen or the mouse (M catches it), and changes to
  * a side view with V (F3-066). It is the dummy of KayKit, which throws with F and dodges with Q (F3-068, see
- * {@link WalkerMotions}). Open the map in the editor (F2) to change it, and play it there (F5).
+ * {@link WalkerMotions}). Open the map in the editor to change it, and play it there (F5).
  */
 final class WorksScene extends YardScene {
 

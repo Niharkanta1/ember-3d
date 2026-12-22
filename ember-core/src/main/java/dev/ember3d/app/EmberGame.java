@@ -10,6 +10,7 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.animation.internal.AnimationPlayer;
+import dev.ember3d.animation.internal.Characters;
 import dev.ember3d.assets.internal.AssetManifest;
 import dev.ember3d.assets.internal.GdxAssets;
 import dev.ember3d.audio.internal.GdxAudio;
@@ -71,7 +72,8 @@ public class EmberGame implements ApplicationListener {
     private int hotReloadResets;
 
     public EmberGame(EngineConfig config) {
-        this(config, c -> c.devMode && c.assetsDir != null ? GdxAssets.load(c.assetManifest, c.assetsDir)
+        this(config, c -> c.devMode && c.assetsDir != null ? GdxAssets.load(c.assetManifest, c.assetsDir,
+                c.assetOverlay)
                 : GdxAssets.load(c.assetManifest));
     }
 
@@ -354,6 +356,7 @@ public class EmberGame implements ApplicationListener {
         if (renderer != null) {
             renderer.dispose();   // engine-owned; after the game's services (reverse boot order)
         }
+        Characters.forget(assets);
         assets.dispose();
         LOG.info(failures.isEmpty() ? "Shut down" : "Shut down with " + failures.size() + " disposal failure(s)");
     }

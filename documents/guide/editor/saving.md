@@ -55,8 +55,7 @@ If you close the window without answering, you are asked again next time.
 
 ## Where it is kept
 Copies are in `<project>/core/build/editor/recovery`. They go when the file is saved or the project is closed normally.
-**`gradlew clean` deletes them,** so restore first. The editor inside a game (F2 without the editor program) keeps no
-copies.
+**`gradlew clean` deletes them,** so restore first.
 
 ## If something does not work
 | You see | Reason and remedy |

@@ -1,6 +1,5 @@
 package dev.ember3d.demo.physics.desktop;
 
-import dev.ember3d.demo.physics.PhysicsProject;
 import dev.ember3d.devtools.DevTools;
 import dev.ember3d.devtools.DirectoryWatcher;
 import java.nio.file.Path;
@@ -22,6 +21,6 @@ public final class DevLauncher {
                 config.assetsDir = dir;
                 config.assetWatcher = DevTools.watch(new DirectoryWatcher(Path.of(dir)));
             }
-        }, game -> DevTools.wrap(game, new PhysicsProject()));
+        }, DevTools::wrap);
     }
 }

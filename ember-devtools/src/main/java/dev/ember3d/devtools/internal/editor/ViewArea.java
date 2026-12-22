@@ -35,11 +35,6 @@ public class ViewArea {
         return ImGui.getIO().getWantCaptureMouse();
     }
 
-    /** Whether keys go to a panel, for example into a text field. */
-    public boolean keyboardTaken() {
-        return ImGui.getIO().getWantCaptureKeyboard();
-    }
-
     /** Before the handles are drawn: says into what. */
     public void beginHandles() {
         ImGuizmo.setDrawList(ImGui.getBackgroundDrawList());

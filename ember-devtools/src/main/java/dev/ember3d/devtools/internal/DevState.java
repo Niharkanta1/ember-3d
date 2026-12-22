@@ -57,11 +57,13 @@ public final class DevState {
     final Editor editor;
     /** Where the game's picture is (F3-102). */
     final ViewArea view;
+    /** Takes values of a played game into its map (F3-108); null where nothing is played. */
+    ToMap toMap;
     private final List<Subscription> subscriptions = new ArrayList<>();
 
     /**
      * @param open which panels are open
-     * @param files keeps several files open, or null
+     * @param files keeps several files open; null where nothing is edited
      */
     DevState(EngineContext context, GameProject project, ViewArea view, PanelFlags open, OpenFiles files) {
         this.entitiesOpen = open.of("Entities", true);

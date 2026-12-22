@@ -94,8 +94,8 @@ public final class Editor {
     }
 
     private static final Log LOG = Log.get("editor");
-    /** How long Play waits for the game to take over the saved map. */
-    private static final float PLAY_SECONDS = 5f;
+    /** How long a new prefab may take until the game has loaded it. */
+    private static final float LOAD_SECONDS = 5f;
     private static final float LOOK_DEGREES_PER_PIXEL = 0.2f;
     private static final float ORBIT_DEGREES_PER_PIXEL = 0.4f;
     /** Clicks this near to each other go to what is behind (F3-107), in pixels. */
@@ -121,8 +121,7 @@ public final class Editor {
     private final IntConsumer select;
     private final GameProject project;   // null: the game says nothing about itself
     private final ViewArea view;
-    private final OpenFiles files;       // null: one file at a time, in a game's dev build
-    private final Commands ownKeys;      // null: the editor program reads the keys
+    private final OpenFiles files;       // null in a game that is only played, where this never opens
 
     private EditorScene scene;   // not null from tryOpen() until the scene has exited
     private World world;         // not null while the scene runs
@@ -136,7 +135,6 @@ public final class Editor {
     // The open map (F3-058); null while something else is open. It stays while the game runs, with its undo steps.
     private MapEditor map;
     private boolean mapAssetsChanged;        // its base or a prefab was changed on disk
-    private float playIn = -1f;              // waiting for the game to take over the saved map
     private int previewRevision;
     private PrefabTree prefabTree;   // see prefabTree()
     private int prefabTreeOf;        // the assets' generation
@@ -224,7 +222,7 @@ public final class Editor {
     private final List<Choice> choices = new ArrayList<>();
     private boolean askNow;
 
-    /** Runs when a text field in use has been left, a few frames from now (Ctrl + S and F2 while typing). */
+    /** Runs when a text field in use has been left, a few frames from now (Ctrl + S and F5 while typing). */
     private Runnable whenSettled;
     private int settling;
 
@@ -250,18 +248,12 @@ public final class Editor {
      * @param select selects an entity in the dev tools ({@link World#NONE} for none)
      * @param project what the game says about itself, or null
      * @param view where the game's picture is
-     * @param files keeps other files open and reads the keys (F3-118); null when nothing does
+     * @param files keeps other files open (F3-118); null where this is never opened
      */
     public Editor(EngineContext context, Renderer renderer, IntSupplier selection, IntConsumer select,
             GameProject project, ViewArea view, OpenFiles files) {
         this.files = files;
         openList = files == null ? new OpenList(() -> { }) : files.openList();
-        if (files == null) {
-            ownKeys = new Commands();
-            commands(() -> this).forEach(ownKeys::add);
-        } else {
-            ownKeys = null;
-        }
         this.project = project;
         this.view = Objects.requireNonNull(view, "view");
         this.context = Objects.requireNonNull(context, "context");
@@ -280,8 +272,8 @@ public final class Editor {
         if (scene != null) {
             return false;
         }
-        if (renderer == null) {
-            LOG.warn("The editor needs a renderer");
+        if (renderer == null || files == null) {
+            LOG.warn("The editor needs a renderer and the editor program");
             return false;
         }
         if (context.scenes().current() == null || context.scenes().inTransition()) {
@@ -291,22 +283,6 @@ public final class Editor {
         scene = new EditorScene(this);
         context.scenes().push(scene);
         return true;
-    }
-
-    /** Returns to the game; asks first when there are changes. */
-    public void requestClose() {
-        if (isOpen()) {
-            settle(() -> {
-                if (files != null) {
-                    files.beforePlaying();
-                }
-                if (files != null && isFile()) {
-                    context.scenes().pop();   // the file stays open, with its changes
-                } else {
-                    unlessChanged(() -> context.scenes().pop());
-                }
-            });
-        }
     }
 
     /** Whether a prefab is open, whose components this draws itself (F3-056). */
@@ -419,6 +395,63 @@ public final class Editor {
         }
     }
 
+    // ---- For playing (F3-108) ----
+
+    /** Whether the open file is a map. */
+    public boolean showsMap() {
+        return restoring != null ? restoring.isMap() : map != null;
+    }
+
+    /** What keeps the open map from being played; empty also when it is no map. */
+    public List<String> problemsToPlay() {
+        if (!isOpen() || map == null) {
+            return List.of();
+        }
+        finishChange();
+        map.stopPlacing();
+        map.follow();
+        map.check();
+        return map.problems();
+    }
+
+    /** The panels in front of the others on their side when they were last drawn. */
+    public List<String> inFront() {
+        return isOpen() && map != null ? map.inFront() : List.of();
+    }
+
+    /** Whether the open map says where the player starts. */
+    public boolean hasPlayer() {
+        return isOpen() && map != null && PlayedFiles.player(map.document().json()) != null;
+    }
+
+    /** What the middle of the view looks at: a surface, or else what the camera turns round. */
+    public Vector3 lookedAt() {
+        SurfacePick.Hit there = surfaces().nearest(new Ray(renderer.camera().position, renderer.camera().direction),
+                e -> true);
+        return there == null ? fly.focus(new Vector3()) : there.point();
+    }
+
+    /** Where the played game's camera is, for "The game's camera". */
+    public void gameCamera(PerspectiveCamera camera) {
+        gamePosition.set(camera.position);
+        gameDirection.set(camera.direction);
+        gameUp.set(camera.up);
+        gameFieldOfView = camera.fieldOfView;
+    }
+
+    /** Takes over a component of the played game, as one step. Returns why it cannot, or null. */
+    public String take(GameValue value) {
+        if (!isOpen() || map == null || !map.document().id().equals(value.map())) {
+            return value.map() + " is not open";
+        }
+        if (!selectObject(value.object())) {
+            return value.map() + " has no object \"" + value.object() + "\" now";
+        }
+        String[] problem = new String[1];
+        once(() -> problem[0] = map.take(value));
+        return problem[0];
+    }
+
     // ---- For the editor program (F3-118) ----
 
     /** The asset that is open now, or that waits for the editor to open; null for none. */
@@ -520,7 +553,7 @@ public final class Editor {
         Command.Context panels = Command.Context.PANELS;
         Command.Context scene = Command.Context.SCENE;
         add(out, editor, "file.save", "File", "Save", "Writes the open map or prefab",
-                List.of(Key.ctrl(Input.Keys.S)), typing, Editor::isFile, null, e -> e.settle(() -> e.save(null)));
+                List.of(Key.ctrl(Input.Keys.S)), typing, Editor::isFile, null, e -> e.settle(e::save));
         add(out, editor, "edit.undo", "Edit", "Undo", "Takes the last change back",
                 List.of(Key.ctrl(Input.Keys.Z)), panels, e -> !e.dragging && e.history().undoLabel() != null, null,
                 Editor::undo);
@@ -678,9 +711,6 @@ public final class Editor {
         add(out, editor, "view.toolbar", "View", "Steps and state", "Shows or hides the bar at the top of the scene",
                 List.of(Key.of(Input.Keys.T)), scene, Editor::toolKeys, e -> e.toolbarShown,
                 e -> e.toolbarShown = !e.toolbarShown);
-        add(out, editor, "game.play", "Game", "Play map", "Saves the open map and plays it in the game",
-                List.of(Key.of(Input.Keys.F5)), typing, e -> e.map != null && e.playIn < 0f, null,
-                e -> e.settle(e::play));
         return out;
     }
 
@@ -802,14 +832,6 @@ public final class Editor {
                 fly.focus(new Vector3()));
     }
 
-    /** For the scripted checks: takes every change back, so that nothing is saved, and plays the map. */
-    public void playForCheck() {
-        while (history().undo()) {
-            continue;
-        }
-        play();
-    }
-
     public String makePrefabForCheck(String name, List<String> objects) {
         map.choose(map.document().state().items().stream().filter(i -> objects.contains(i.name()))
                 .map(MapDocument.Item::number).toList());
@@ -869,10 +891,8 @@ public final class Editor {
         surfaces = null;
         figure = null;
         gameView = 0f;
-        if (files != null) {   // F2 and Play leave the file open, with its undo steps
-            restoring = keep();
-            restoring.editing = false;
-        }
+        restoring = keep();   // the file stays open, with its undo steps
+        restoring.editing = false;
         PerspectiveCamera camera = renderer.camera();
         camera.position.set(gamePosition);
         camera.direction.set(gameDirection);
@@ -890,13 +910,8 @@ public final class Editor {
             finishChange();
         }
         document = null;
-        if (files == null && map != null && !unsaved()) {
-            map.leave();   // it opens again with the editor
-        } else {
-            closeFile();
-            previews = null;
-        }
-        playIn = -1f;
+        closeFile();
+        previews = null;
         mapAssetsChanged = false;
         question = null;
         choices.clear();
@@ -925,13 +940,6 @@ public final class Editor {
             }
         }
         moveCamera();
-        if (ownKeys != null) {
-            Command pressed = ownKeys.pressed(Key::justPressed,
-                    c -> c == Command.Context.TYPING || !view.keyboardTaken());
-            if (pressed != null) {
-                pressed.run().run();
-            }
-        }
         followMaterials();
         followPrefab();
         followMap();
@@ -940,7 +948,6 @@ public final class Editor {
         fly.applyTo(camera);
         renderer.setFlatView(fly.flatHeight(camera.fieldOfView));
         shapes();
-        waitToPlay();
         waitForPrefab();
     }
 
@@ -1120,9 +1127,7 @@ public final class Editor {
         next.isNew = isNew;
         next.manifest = context.config().assetManifest;
         next.onDisk = isNew ? null : readFile(path);
-        if (files != null) {
-            next.share(files.undoMemory());
-        }
+        next.share(files.undoMemory());
         return next;
     }
 
@@ -1201,7 +1206,7 @@ public final class Editor {
             if (material != null && material.document().id().equals(id)) {
                 return true;
             }
-            if (files != null && files.hasUnsaved(id)) {
+            if (files.hasUnsaved(id)) {
                 return false;
             }
             if (context.assets().contains(id)) {
@@ -1212,11 +1217,7 @@ public final class Editor {
         if (createdMaterial != null && canOpen(createdMaterial)) {
             String id = createdMaterial;
             createdMaterial = null;
-            if (files != null) {
-                files.open(id);
-            } else {
-                unlessChanged(() -> open(id, true));
-            }
+            files.open(id);
         }
     }
 
@@ -1272,7 +1273,7 @@ public final class Editor {
     /** Closes the open prefab or map. */
     private void closeFile() {
         if (material != null) {
-            boolean keep = files != null && material.document().unsaved();   // maps show it while its tab is open
+            boolean keep = material.document().unsaved();   // maps show it while its tab is open
             material.leave(keep);
             if (keep) {
                 shownMaterials.add(material.document().id());
@@ -1438,7 +1439,7 @@ public final class Editor {
     }
 
     private PrefabPanel.Pictures pictures() {
-        return files == null ? null : files::picture;
+        return files::picture;
     }
 
     private void changeComponents(String key, String label, PrefabDocument shown, PrefabPanel.Change change) {
@@ -1581,7 +1582,7 @@ public final class Editor {
             LOG.warn(id + " cannot hold the properties for the game of " + String.join(", ", made.lost()));
         }
         making = new Making(id, map.document().state(), made, "Make " + id + " of " + map.what(),
-                new float[] {PLAY_SECONDS});
+                new float[] {LOAD_SECONDS});
         return null;
     }
 
@@ -1629,7 +1630,7 @@ public final class Editor {
         MapDocument.Item item = map.main();
         String id = item.text("prefab");
         String path = context.assets().path(id);
-        if (assetsDir() == null || files != null && files.hasUnsaved(id)) {
+        if (assetsDir() == null || files.hasUnsaved(id)) {
             saveError = assetsDir() == null ? cannotSave() : id + " has changes that are not saved; save it first";
             return;
         }
@@ -1691,14 +1692,8 @@ public final class Editor {
                     public void applyToPrefab(Predicate<String> keys) {
                         Editor.this.settle(() -> Editor.this.applyToPrefab(keys));
                     }
-                }, project, marks -> {
-                    if (files != null) {
-                        files.keepMarks(id, marks);
-                    }
-                });
-        if (files != null) {
-            map.mark(files.marks(id));
-        }
+                }, project, marks -> files.keepMarks(id, marks));
+        map.mark(files.marks(id));
         map.pictures(pictures());
         map.enter(world);
         changing = -1;
@@ -1749,61 +1744,6 @@ public final class Editor {
         finishChange();
         change.run();
         finishChange();
-    }
-
-    /** Why the map cannot be played now, or null. */
-    private String cannotPlay() {
-        if (project == null) {
-            return "This game has no scene for maps: give DevTools.wrap its GameProject";
-        }
-        if (assetsDir() == null) {
-            return cannotSave();
-        }
-        return map.problems().isEmpty() ? null : "Repair the map's problems to play it";
-    }
-
-    /** Saves the map and starts it in the game's scene, in place of the scene that waits. */
-    private void play() {
-        finishChange();
-        map.follow();
-        map.check();
-        if (cannotPlay() != null) {
-            return;   // the toolbar says why
-        }
-        map.stopPlacing();
-        if (files != null) {
-            files.beforePlaying();
-        }
-        if (unsaved()) {
-            save(() -> playIn = PLAY_SECONDS);
-        } else {
-            playIn = PLAY_SECONDS;
-        }
-    }
-
-    private void waitToPlay() {
-        if (playIn < 0f || map == null) {
-            return;
-        }
-        MapDocument open = map.document();
-        Assets assets = context.assets();
-        if (assets.contains(open.id()) && assets.isLoaded(open.id())
-                && PrefabDocument.same(assets.get(open.id(), JsonValue.class), open.json())) {
-            playIn = -1f;
-            Scene played = project.mapScene(open.id());
-            if (played == null) {
-                saveError = "This game has no scene for maps (GameProject.mapScene)";
-                return;
-            }
-            LOG.info("Playing " + open.id());
-            context.scenes().pop();
-            context.scenes().replace(played);   // not on top: the waiting scene would hear its events
-            return;
-        }
-        playIn -= context.time().unscaledDelta();
-        if (playIn < 0f) {
-            saveError = "The game did not take over " + file().path + "; is hot reload on?";
-        }
     }
 
     /** A prefab's handles change its preview; when a drag ends, the turn or scale goes into the data. */
@@ -1867,7 +1807,7 @@ public final class Editor {
     }
 
     /** Saves the prefab or map, after asking when its file was changed by something else; then runs {@code next}. */
-    private void save(Runnable next) {
+    private void save() {
         finishChange();
         followPrefab();
         if (!isFile() || cannotSave() != null) {
@@ -1875,11 +1815,11 @@ public final class Editor {
         }
         String now = readFile();
         if (Objects.equals(now, file().onDisk)) {
-            write(next);
+            write();
         } else {
             ask(file().path + " was changed on disk since you opened it.", new Choice("Keep mine", () -> {
                 file().keepMine(now);
-                write(next);
+                write();
             }), new Choice("Take theirs", this::takeTheirs), new Choice("Cancel", () -> { }));
         }
     }
@@ -1892,7 +1832,7 @@ public final class Editor {
         return invalid.isEmpty() ? null : "Fix the problems in the Components panel first";
     }
 
-    private void write(Runnable next) {
+    private void write() {
         saved = null;
         saveError = null;
         try {
@@ -1905,9 +1845,6 @@ public final class Editor {
         changedOnDisk = false;
         saved = "Saved " + file().path;
         LOG.info(saved);
-        if (next != null) {
-            next.run();
-        }
     }
 
     /** {@code prefab.<name>}, or only the name when the manifest has prefabs and none has that prefix. */
@@ -1955,11 +1892,7 @@ public final class Editor {
             Runnable create = () -> openPrefab(at(new PrefabDocument(id, data, schema()),
                     PrefabFiles.FOLDER + name + ".json", true), true);
             ImGui.closeCurrentPopup();
-            if (copy && files == null) {
-                create.run();   // the changes go on in the copy
-            } else {
-                unlessChanged(create);
-            }
+            unlessChanged(create);
         }
         ImGui.endDisabled();
         ImGui.endPopup();
@@ -2016,14 +1949,11 @@ public final class Editor {
 
     /** Runs the action now, or after the user has saved or agreed to lose the changes. */
     private void unlessChanged(Runnable action) {
-        if (files != null && isFile()) {
+        if (isFile()) {
             files.leaving(keep());
             action.run();
         } else if (!unsaved()) {
             action.run();
-        } else if (isFile()) {
-            ask(file().id() + " has changes that are not saved.", new Choice("Save", () -> save(action)),
-                    new Choice("Lose them", action), new Choice("Keep editing", () -> { }));
         } else {
             ask("Lose " + levelHistory.changesSinceOpen()
                     + " change(s)? Blender writes glTF levels; make a map to keep objects.",
@@ -2039,7 +1969,7 @@ public final class Editor {
     }
 
     /** Leaves a text field in use, so that its text counts, and then runs the action. */
-    private void settle(Runnable action) {
+    public void settle(Runnable action) {
         whenSettled = action;
         settling = 2;
     }
@@ -2505,7 +2435,8 @@ public final class Editor {
     // ---- Panels and handles ----
 
     /** The handles, the toolbar, the Open panel and the question. Between {@code ImGui.newFrame} and its render. */
-    public void draw() {
+    /** @param panels false: only what belongs to the scene and the list of files, while the game has the panels */
+    public void draw(boolean panels) {
         if (!isOpen()) {
             return;
         }
@@ -2539,19 +2470,19 @@ public final class Editor {
             if (shape != null) {
                 shown.add(shape);   // does not keep the prefab from being saved
             }
-            if (panelShown) {
+            if (panels && panelShown) {
                 prefabPanel.draw(prefab, prefabTree(), prefabTree().node(part) == null ? "" : part, shown,
                         new PartChanges());
             }
         } else if (material != null) {
-            String on = panelShown ? material.draw() : null;
+            String on = panels && panelShown ? material.draw() : null;
             if (on != null) {
                 int old = document.entity(0);
                 document.replace(0, material.show(world));
                 world.destroy(old);
                 select.accept(World.NONE);
             }
-        } else if (map != null) {
+        } else if (map != null && panels) {
             map.draw(panelShown);
         }
         question();
@@ -2802,32 +2733,15 @@ public final class Editor {
                 ImGuiCond.Always, 0.5f, 0f);
         if (ImGui.begin("Editor", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove
                 | ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoSavedSettings)) {
-            if (files == null) {
-                toolButtons();
-            }
             step("m", settings.moveStep, 0.05f, 10f, "%.2f");
             step("deg", settings.turnStep, 1f, 90f, "%.0f");
             step("scale", settings.scaleStep, 0.01f, 1f, "%.2f");
-            if (files == null) {
-                if (ImGui.checkbox("Grid", grid)) {
-                    grid = !grid;
-                }
-                ImGui.sameLine();
-                if (ImGui.checkbox("Post effects", postEffects)) {
-                    postEffects = !postEffects;
-                    usePostEffects(postEffects);
-                }
-                historyButton("Undo", history().undoLabel(), this::undo);
-                ImGui.sameLine();
-                historyButton("Redo", history().redoLabel(), this::redo);
-                ImGui.sameLine();
-            }
             if (!isFile()) {
-                ImGui.textDisabled(levelHistory.changesSinceOpen() + " change(s); only maps and prefabs can be saved");
-            } else {
-                if (files == null) {
-                    saveButton();
+                ImGui.textDisabled(levelHistory.changesSinceOpen() + " change(s)");
+                if (ImGui.isItemHovered()) {
+                    ImGui.setTooltip("Only maps and prefabs can be saved");
                 }
+            } else {
                 saveState();
             }
             if (changedOnDisk && document != null) {
@@ -2846,59 +2760,15 @@ public final class Editor {
         ImGui.end();
     }
 
-    private void toolButtons() {
-        if (ImGui.button("Back to game (F2)")) {
-            requestClose();
-        }
-        for (Tool each : Tool.values()) {
-            ImGui.sameLine();
-            ImGui.beginDisabled(prefab != null && each == Tool.MOVE && !hasChild());   // a prefab has no position
-            if (ImGui.radioButton(each.word, tool == each)) {
-                tool = each;
-            }
-            ImGui.endDisabled();
-        }
-        ImGui.sameLine();
-        if (ImGui.button(worldAxes ? "World axes" : "Local axes")) {
-            worldAxes = !worldAxes;
-        }
-        if (ImGui.checkbox("Snap (Ctrl)", settings.snapping)) {
-            settings.snapping = !settings.snapping;
-        }
-        ImGui.sameLine();
-    }
-
-    private void saveButton() {
-        String reason = cannotSave();
-        ImGui.beginDisabled(reason != null || !unsaved());
-        if (ImGui.button("Save (Ctrl+S)")) {
-            save(null);
-        }
-        ImGui.endDisabled();
-        ImGui.sameLine();
-        if (ImGui.checkbox("Shapes", shapes)) {
-            shapes = !shapes;
-        }
-        if (map != null) {
-            String why = cannotPlay();
-            ImGui.sameLine();
-            ImGui.beginDisabled(why != null || playIn >= 0f);
-            if (ImGui.button(playIn >= 0f ? "Starting..." : "Play (F5)")) {
-                settle(this::play);
-            }
-            ImGui.endDisabled();
-        }
-    }
-
     /** Whether the file is saved, or why it cannot be saved or played. */
     private void saveState() {
         String reason = cannotSave();
-        String why = map == null ? null : cannotPlay();
-        if (why != null) {
-            if (files == null) {
-                ImGui.sameLine();
+        if (map != null && !map.problems().isEmpty()) {
+            ImGui.textDisabled(map.problems().size() + " problem(s)");
+            if (ImGui.isItemHovered()) {
+                ImGui.setTooltip("Repair them to play the map; the Map panel lists them");
             }
-            ImGui.textDisabled(why);
+            ImGui.sameLine();
         }
         if (saveError != null || reason != null) {
             ImGui.textColored(1f, 0.4f, 0.4f, 1f, saveError != null ? saveError : reason);
@@ -2914,14 +2784,6 @@ public final class Editor {
             value[0] = Math.max(least, Math.min(most, value[0]));   // typed values are not limited by ImGui
         }
         ImGui.sameLine();
-    }
-
-    private static void historyButton(String name, String label, Runnable action) {
-        ImGui.beginDisabled(label == null);
-        if (ImGui.button((label == null ? name : name + ": " + label) + "###" + name)) {
-            action.run();
-        }
-        ImGui.endDisabled();
     }
 
     private void openPanel() {
@@ -3025,22 +2887,17 @@ public final class Editor {
 
     private void openLine(String id, String label, String list) {
         Assets assets = context.assets();
-        boolean start = files != null && id.equals(files.startMap());
+        boolean start = id.equals(files.startMap());
         ImGui.beginDisabled(!assets.isLoaded(id));
         if (ImGui.selectable(label + (start ? "  (start map)" : "") + "###" + list + id,
                 document != null && document.asset().equals(id))) {
-            if (files != null) {
-                files.open(id);
-            } else {
-                finishChange();
-                unlessChanged(() -> open(id, true));
-            }
+            files.open(id);
         }
         ImGui.endDisabled();
         if (ImGui.isItemHovered()) {
             ImGui.setTooltip(id + "\n" + assets.path(id));
         }
-        if (files != null && isMap(assets, id) && ImGui.beginPopupContextItem()) {
+        if (isMap(assets, id) && ImGui.beginPopupContextItem()) {
             if (ImGui.menuItem("Set as start map", "", start, !start)) {
                 files.setStartMap(id);
             }
@@ -3081,8 +2938,8 @@ public final class Editor {
     }
 
     /** Whether an ID is a map (F3-057). */
-    static boolean isMap(Assets assets, String id) {
-        return "json".equals(assets.type(id)) && assets.isLoaded(id)
+    public static boolean isMap(Assets assets, String id) {
+        return assets.contains(id) && "json".equals(assets.type(id)) && assets.isLoaded(id)
                 && MapDocument.isMap(assets.get(id, JsonValue.class));
     }
 

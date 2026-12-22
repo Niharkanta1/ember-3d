@@ -129,3 +129,44 @@ computer on the phone, the list, each message), both with pictures; `workspace.m
 | The phone: "could" | A Must with its own task, I3-1162 |
 | Nothing on several scenes | The scene line, *Edit this map*, the start map |
 | Task after I3-1155 | Before I3-1152 |
+
+## Implementation notes: I3-1160 (2026-12-22)
+- **The trial came first** (a script with two copies, ten rounds each; removed again). Both copies ran side by side
+  without errors of the graphics driver, so the fallback was not needed:
+
+  | | Physics (`map.yard`) | Ember Shooter |
+  |---|---|---|
+  | Start of the played copy | 255 to 321 ms | 361 to 526 ms |
+  | Frame, one copy | 2.2 ms | 2.1 ms |
+  | Frame, both copies | 1.1 to 1.9 ms (the first number has the warm-up in it) | 2.1 to 3.2 ms |
+  | Heap, both / after Stop | 24 / 13 to 14 MB | 27 to 28 / 20 MB |
+  | Graphics memory, both / after Stop | 53 / 23 MB | 79 / 44 MB |
+
+- `EditorProgram` holds the edited copy (`host`, always in the editor over an `EmptyScene`) and `PlaySession` the played
+  one, which uses its class loader and always ends first. `PlayedFiles` makes the bytes of unsaved files, with the
+  manifest's lines for new ones and the moved spawn point. `EngineConfig.assetOverlay` gives them to the assets.
+- The editor's copy saves in `build/editor/scene-saves`, the played one in `build/editor/saves` as before.
+- *Restart* and *Play again* start a new copy. *Always play the start map* is kept for each project.
+- The panels in front below and at the sides are the same again after going from the scene to the game and back.
+- **Found on the way:** `Characters` (F3-068) kept a finished game's assets until its map of worlds was used again,
+  15 to 24 MB after ten rounds of Platformer 3D; a game now lets go of them when it ends. libGDX's own lists for each
+  application are emptied too.
+- F2 is out of the games: `DevTools.wrap(game, project)` is gone and the launchers use `DevTools.wrap(game)`. F1 stays.
+
+**Measured** (`gradlew :ember-editor:runChecks -Prounds=10`), from F5 to the game's first picture: Physics 168 to
+210 ms, Platformer 2.5D 481 to 524 ms, Platformer 3D 546 to 614 ms (limit 3 s). Heap after ten rounds: -1, 0 and 0 MB.
+Graphics memory: -2, +2 and 0 MB.
+
+**Deviations**
+- `EngineConfig.assetOverlay` and `AssetOverlay` are public, for tools only; `EmberGame` cannot take an internal type.
+- `PlayRequest` has no `unsaved`: the program collects the files when it starts the copy.
+- No headless `PlaySessionTest`: a copy needs a window. The scripted run covers it, `GameHostTest` the input of two
+  copies. Applying is tested with `RigidBody.mass` and a pose, not with an enemy's `Health`; the way is the same.
+- Ember Shooter has no map of its own, so its rounds were run only in the trial.
+
+**Checked:** `AssetOverlayTest`, `PlayedFilesTest`, `ApplyBackTest`, `WhatToPlayTest`, `GameHostTest`; `runChecks` plays
+all 13 projects beside their scene, and for Physics: an unsaved crate, keys to one panel only, undo while playing, one
+step, a value and a pose applied and undone, the next scene and *Edit this map*, errors in `enter`, `update` and between
+frames, Quit. *Play from here* starts in both platformers.
+
+**Not checked:** by hand; a game that catches the mouse (only in `GameHostTest`); that the scene is silent.

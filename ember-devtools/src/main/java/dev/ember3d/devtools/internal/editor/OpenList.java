@@ -18,6 +18,7 @@ public final class OpenList {
     private final List<String> recent = new ArrayList<>();
     private final Set<String> toggled = new TreeSet<>();
     private boolean byName = true;
+    private boolean playsStart;
     private final Runnable changed;
 
     /** @param changed runs after each change, to keep it */
@@ -26,11 +27,13 @@ public final class OpenList {
     }
 
     /** @param toggled the groups that are not as they are at first */
-    public OpenList(List<String> recent, Collection<String> toggled, boolean byName, Runnable changed) {
+    public OpenList(List<String> recent, Collection<String> toggled, boolean byName, boolean playsStart,
+            Runnable changed) {
         this(changed);
         recent.stream().distinct().limit(RECENT).forEach(this.recent::add);
         this.toggled.addAll(toggled);
         this.byName = byName;
+        this.playsStart = playsStart;
     }
 
     /** The files used last, the last one first. Some may be gone. */
@@ -48,6 +51,16 @@ public final class OpenList {
 
     void byName(boolean on) {
         byName = on;
+        changed.run();
+    }
+
+    /** Whether playing always begins with the start map (F3-108). */
+    public boolean playsStart() {
+        return playsStart;
+    }
+
+    public void playsStart(boolean on) {
+        playsStart = on;
         changed.run();
     }
 

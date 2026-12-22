@@ -1,6 +1,7 @@
 package dev.ember3d.app;
 
 import com.badlogic.gdx.graphics.Color;
+import dev.ember3d.assets.AssetOverlay;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.render.GraphicsLevel;
 import dev.ember3d.render.QualityTier;
@@ -165,6 +166,12 @@ public final class EngineConfig {
      * closes it at shutdown. {@code null} turns hot reload off.
      */
     public AssetWatcher assetWatcher = null;
+
+    /**
+     * Files read in place of those in {@link #assetsDir} (F3-108, dev builds only; ignored without it): the editor
+     * plays maps that are not saved. {@code null} reads all from disk.
+     */
+    public AssetOverlay assetOverlay = null;
 
     /**
      * Checks every field and throws one exception listing all problems.

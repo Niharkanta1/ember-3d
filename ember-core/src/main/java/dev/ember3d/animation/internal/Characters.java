@@ -51,6 +51,11 @@ public final class Characters {
         return c;
     }
 
+    /** A game has ended: lets go of its assets, which the map would hold until it is used again. */
+    public static void forget(Assets assets) {
+        WORLDS.values().removeIf(c -> c.assets == assets);
+    }
+
     /** One fixed step of an entity with {@link RootMotion}. */
     public void step(World world, int entity, float delta) {
         Animator a = world.get(entity, Animator.class);

@@ -9,8 +9,8 @@ It assumes levels and prefabs (chapter 01), room modules (chapter 03) and a game
 > has used the editor by hand yet. A map room was also played in a generated sector on a phone.
 
 ## 1. What you get
-- **An editor in the desktop dev build** of every game that uses the dev tools. F2 opens it on top of the running game,
-  and F2 goes back. Since I3-1100 the same editor also runs in a program of its own ([Projects](editor/projects.md)).
+- **An editor in a program of its own** that opens every game and demo of the repository
+  ([Projects](editor/projects.md)). Until I3-1160 it opened inside a running game with F2; that is gone.
 - **Prefabs:** make, change and save them, with a live preview.
 - **Maps** (`maps/<name>.map.json`): place prefabs, models, spawn points and markers, over a glTF level or over nothing,
   and play the map with F5.
@@ -23,10 +23,9 @@ together. A glTF level can be opened to look at and to try moves, but is not sav
 
 ## 2. Opening it and getting around
 ```powershell
-.\gradlew.bat :games:ember-shooter:desktop:run --args="--slot 3 --seed 7 --fresh"
+.\gradlew.bat editor -Pgame=ember-shooter
 ```
-`--fresh` overwrites save slot 3. When the run has started, press **F2**. The game stops where it is. Choose something
-in the **Open** panel on the right: a prefab, a map, or a model or room to look at.
+Choose something in the **Open** panel at the left: a prefab, a map, or a model or room to look at.
 
 | Input | Does |
 |---|---|
@@ -43,15 +42,14 @@ in the **Open** panel on the right: a prefab, a map, or a model or room to look 
 | Ctrl + G, Ctrl + P, Alt + P | Maps: group, set and clear the parent ([Hierarchy](editor/hierarchy.md)) |
 | Ctrl + C, X, V | Maps: copy, cut, paste, also to another map |
 | Esc | Maps: stop placing |
-| F5 | Maps: save and play |
-| F2 | Back to the game |
+| F5 | Play the map, or stop ([Playing](editor/play.md)) |
 
 These are Blender's keys; [The scene view](editor/scene-view.md) has all of them. The toolbar has the handles, axes,
 grid and shapes as buttons, and the snap steps: 0.5 m, 15° and 0.1 at first. If unsaved changes would be
-lost, the editor asks first. In the editor program several files stay open as tabs, keys can be changed, and the letters
+lost, the editor asks first. Several files stay open as tabs, keys can be changed, and the letters
 work only with the mouse over the scene ([The workspace](editor/workspace.md)).
 
-The panels can be moved by their titles. On a small window, Open and Place overlap at first.
+The panels can be moved by their tabs.
 
 ## 3. A prefab
 1. Open `prefab.crate` in the Open panel. Press **New prefab**, type `crate-heavy` and tick *Copy of prefab.crate*. The
@@ -137,20 +135,16 @@ its own.
 
 ## 5. Play in your own game
 The editor does not know how your game starts a level, so the game's project class tells it (`mapScene` and `roomCell`,
-see [Projects](editor/projects.md)). The editor program finds that class by itself. For F2 in the game, the dev launcher
-hands it over, where a generated game has `DevTools::wrap`:
-```java
-game -> DevTools.wrap(game, new MyProject())
-```
-Without it everything works except Play and rooms.
+see [Projects](editor/projects.md)). The editor finds that class by the name in
+`project.json`. Without `mapScene` everything works except *Play map*; without `roomCell`, rooms.
 
 The scene loads the map in `enter` and adds the player and your systems. Ember Shooter's `MapScene` is an example:
 - The player starts at the spawn point `player`, or in the origin, with the pistol. Spawners start at once.
 - After a death the map starts again. Esc goes to the title.
 - There are no doors, loot, stations or saving.
 
-**Play ends the run** that was waiting under the editor; it does not come back with F2. F2 from a played map opens the
-editor again with the map and its undo steps.
+**The game runs beside the scene**, with the map as it is now, saved or not. How to pause it, look into it and take
+values back into the map is in [Playing](editor/play.md).
 
 ![Playing a map](../specs/F3-058-play.png)
 
@@ -192,8 +186,7 @@ meet it soon; put it back afterwards.
 Your game also needs its golden tests updated, if it has tests that fix a seed's layout, as Ember Shooter has.
 
 ## 7. Working habits
-- **Save often, commit often.** In a game with F2, undo is gone when the game is closed or another file is
-  opened; the editor program keeps it longer ([more](editor/saving.md)).
+- **Save often, commit often.** Undo steps end with the program ([more](editor/saving.md)).
 - **Change the prefab, not the copies.** Use an override only when one object should differ.
 - **Check the manifest line in git** together with the new file; the two belong in one commit.
 - **The asset tool** gives a map made by hand its ID, `map.<name>` (chapter 00).
@@ -202,8 +195,6 @@ Your game also needs its golden tests updated, if it has tests that fix a seed's
 
 | You see | Why | Do |
 |---|---|---|
-| F2 does nothing | A release build, or no scene runs | Use `gradlew ...:run`; read the log |
-| F2 does nothing after saving a broken map elsewhere | The played map could not start | Repair the file in a text editor; the next good save starts it |
 | Play is grey | No `mapScene`, or the map has problems | Section 5; the list in the Map panel |
 | "This game has no rooms" | No `roomCell` | Section 5 |
 | Enemies do not appear in a played map | The spawner waits for another event than `room.fight` | Look at `Spawner.waitFor` |

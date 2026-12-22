@@ -7,20 +7,21 @@ import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.InputProcessor;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import com.badlogic.gdx.graphics.GL20;
-import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
-import dev.ember3d.app.EngineConfig;
+import com.badlogic.gdx.math.Vector3;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.LogConfig;
 import dev.ember3d.devtools.internal.EmbeddedTools;
 import dev.ember3d.devtools.internal.editor.Command;
 import dev.ember3d.devtools.internal.editor.Commands;
+import dev.ember3d.devtools.internal.editor.GameValue;
 import dev.ember3d.devtools.internal.editor.Key;
 import dev.ember3d.devtools.internal.editor.Document;
 import dev.ember3d.devtools.internal.editor.KeptFile;
 import dev.ember3d.devtools.internal.editor.ObjectMarks;
 import dev.ember3d.devtools.internal.editor.OpenFiles;
 import dev.ember3d.devtools.internal.editor.OpenList;
+import dev.ember3d.devtools.internal.editor.PlayedFiles;
 import dev.ember3d.devtools.internal.editor.Recovery;
 import dev.ember3d.devtools.internal.editor.UndoMemory;
 import imgui.ImGui;
@@ -56,9 +57,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import org.lwjgl.glfw.GLFW;
 
 /**
@@ -70,8 +71,9 @@ class EditorProgram extends ApplicationAdapter {
 
     static final String TITLE = "Ember3D Editor";
     private static final Log LOG = Log.get("editor");
-    private static final String GAME_PANEL = "Game###scene";
-    private static final String SCENE_PANEL = "Scene###scene";   // the same panel, while a map or prefab is edited
+    private static final String SCENE_PANEL = "Scene###scene";
+    /** The Scene panel is drawn this often while the game runs and nothing is done in the scene (F3-108). */
+    private static final float SCENE_SECONDS = 1f / 15f;
     /** A command of another menu would be reached by its key only; {@code MenusTest} looks for such. */
     static final List<String> MENUS = List.of("Project", "File", "Edit", "Transform", "Scene", "View", "Game",
             "Window");
@@ -80,11 +82,13 @@ class EditorProgram extends ApplicationAdapter {
     /** The toolbar's commands; null leaves a gap. */
     private static final List<String> TOOLBAR = Arrays.asList("file.save", "edit.undo", "edit.redo", null,
             "tool.move", "tool.rotate", "tool.scale", null, "scene.worldAxes", "scene.snap", "scene.grid",
-            "scene.shapes", null, "game.edit", "game.play");
+            "scene.shapes", null, "game.play", "game.start");
     private static final String QUESTION = "Unsaved changes";
     private static final String NEW_GAME = "New game";
     private static final String FOUND = "Unsaved work was found";
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("d MMM, HH:mm:ss", Locale.ENGLISH);
+    private static final int GAME_COLOUR = 0xFF3C9BFF;    // orange: blue, green and red from the left
+    private static final int SCENE_COLOUR = 0xFFE09050;   // blue
     private static final float[] RED = {1f, 0.45f, 0.4f, 1f};
 
     private final Path repo;
@@ -93,10 +97,20 @@ class EditorProgram extends ApplicationAdapter {
     private final String openAtStart;
     private final ImGuiImplGlfw glfw = new ImGuiImplGlfw();
     private final ImGuiImplGl3 gl3 = new ImGuiImplGl3();
-    private final EmbeddedTools.PanelView view = new EmbeddedTools.PanelView(GAME_PANEL);
+    private final EmbeddedTools.PanelView view = new EmbeddedTools.PanelView(SCENE_PANEL);
+    private final PlaySession play = new PlaySession();   // the copy that is played, beside the one in the scene
+    private final GamePanel playPanel;
+    private boolean gameChosen;     // the Game panel was chosen after the Scene panel, and has the panels round it
+    private boolean gameWasShown;
+    private boolean gameWasChosen;  // in the last frame
+    private int refocus;            // frames until the chosen panel has the keys, once the panels round it are there
+    private float sceneAge;         // seconds since the scene was drawn
+    private GameHost pressedIn;     // the copy whose picture a button went down on
+    private GameValue taken;        // a value of the played game, until its map is open
+
 
     private ProjectFile project;    // the open one, whether its game runs or not
-    private GameHost host;          // its game, while it runs
+    private GameHost host;          // the copy of its game that is edited, while it runs
     private KeptFile kept;          // what was open when its game ended, until the next one has taken it
     private String error;           // why no game runs
     private boolean building;       // the open project
@@ -112,6 +126,7 @@ class EditorProgram extends ApplicationAdapter {
     private final SearchBox search = new SearchBox();
     private final AssetBrowser browser;
     private final ImBoolean browserOpen;
+    private int sceneDock;          // where the Scene panel is docked
     private int logDock;            // where the log is docked: a new panel goes beside it
     private boolean assetOver;      // an asset is held over the picture
     private final Look look = new Look(gl3);
@@ -135,10 +150,11 @@ class EditorProgram extends ApplicationAdapter {
 
     private Texture picture;
     private boolean layoutDone;
-    private boolean logVisible;
-    private boolean logInFront;     // to be done when the next game has its panels
-    private int toFront;            // frames until the log comes to the front of the panels below
-    private boolean pressedInside;  // a button went down on the picture: the game also gets the rest of the drag
+    private String below;           // which of the panels below was in front in the last frame, or null
+    private String belowNext;       // the one to bring to the front when the next game has its panels
+    private List<String> front = List.of();   // the panels that come to the front after toFront frames
+    private List<String> sides = List.of();   // those in front at the sides when the game was chosen
+    private int toFront;
 
     private String question;
     private List<String> questionFiles = List.of();
@@ -158,8 +174,6 @@ class EditorProgram extends ApplicationAdapter {
 
     /** Where a project's copies of unsaved files are; the scripted checks have their own place. */
     Function<ProjectFile, Path> recoveryDir = p -> p.folder().resolve("core/build/editor/recovery");
-    /** For the scripted checks: changes to a game's configuration. */
-    Consumer<EngineConfig> configChange;
     /** For the scripted checks: runs inside the Build panel. */
     Runnable inBuildPanel;
     /** For the scripted checks: moves ImGui's pointer. */
@@ -177,6 +191,7 @@ class EditorProgram extends ApplicationAdapter {
         browserOpen = workspace.panels.of(AssetBrowser.NAME, true);
         browser = new AssetBrowser(new ForBrowser(), workspace);
         addCommands();
+        playPanel = new GamePanel(play, commands, r -> chosen = r, this::activate, this::tooltip);
         keysPanel = new KeysPanel(commands, workspace.keys);
         this.gradle = new GradleRunner(repo);
         this.openAtStart = openAtStart;
@@ -311,20 +326,22 @@ class EditorProgram extends ApplicationAdapter {
         endGame();
         error = null;
         long start = System.nanoTime();
-        GameHost started = new GameHost(project, (int) view.width, (int) view.height);
+        GameHost started = new GameHost(project, project.sceneSaves(), (int) view.width, (int) view.height);
         started.left = (int) view.x;
         started.top = (int) view.y;
         try {
-            started.open(ClasspathFile.read(project.classpathFile()), view, workspace.panels, new ToTabs(),
-                    configChange);
+            started.open(ClasspathFile.read(project.classpathFile()), null, view, workspace.panels, new ToTabs(),
+                    (its, config) -> config.firstScene = EmptyScene::new);
+            started.tools().startEditing();
             if (kept != null) {
+                kept.setEditing(true);
                 started.inside(() -> started.tools().restore(kept));
                 kept = null;
             }
             host = started;
-            if (logInFront) {
-                logInFront = false;
-                toFront = 3;
+            if (belowNext != null) {
+                toFront(List.of(belowNext));
+                belowNext = null;
             }
             LOG.info(project.name() + " runs after " + (System.nanoTime() - start) / 1_000_000 + " ms");
         } catch (Exception | LinkageError problem) {
@@ -335,6 +352,7 @@ class EditorProgram extends ApplicationAdapter {
 
     /** Ends the game and keeps what was open in it. */
     private void endGame() {
+        play.stop();   // its classes are the other copy's
         if (host == null) {
             return;
         }
@@ -351,8 +369,8 @@ class EditorProgram extends ApplicationAdapter {
         }
         lastClasses = host.close();
         host = null;
-        pressedInside = false;
-        logInFront |= logVisible;   // the next game's panels must not come in front of it
+        pressedIn = null;
+        belowNext = below != null ? below : belowNext;   // the next game's panels must not come in front of it
     }
 
     /** An exception out of the project's code. */
@@ -366,6 +384,8 @@ class EditorProgram extends ApplicationAdapter {
     void close() {
         rememberFiles();
         endGame();
+        play.clear();
+        taken = null;
         if (recovery != null) {
             if (found.isEmpty()) {   // else the user has not chosen yet, and is asked again
                 recovery.clear();
@@ -471,20 +491,17 @@ class EditorProgram extends ApplicationAdapter {
         if (recovery != null && found.isEmpty()) {
             recovery.follow(unsavedDocuments());
         }
-        if (host != null) {
+        shareInput();
+        if (host != null && sceneIsDue()) {
             try {
                 host.render();
-                copyPicture();
-                if (host.exitAsked()) {   // its Quit button: back to editing, over a new start of the game
-                    endGame();
-                    if (kept != null) {
-                        kept.setEditing(true);
-                    }
-                    load();
-                }
+                picture = host.copyPicture(picture);
             } catch (RuntimeException | LinkageError | StackOverflowError problem) {
                 failed(problem);
             }
+        }
+        if (play.render()) {
+            inGame(() -> host.tools().gameCamera(play.game().game().context().renderer().camera()));
         }
         Gdx.gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, 0);
         Gdx.gl.glViewport(0, 0, Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
@@ -535,42 +552,76 @@ class EditorProgram extends ApplicationAdapter {
         }
     }
 
-    /** The game drew into the window's lower left corner; the panel shows a copy of that. */
-    private void copyPicture() {
-        if (picture == null || picture.getWidth() != host.width() || picture.getHeight() != host.height()) {
-            if (picture != null) {
-                picture.dispose();
-            }
-            picture = new Texture(host.width(), host.height(), Pixmap.Format.RGB888);
+    /** Whether the scene is drawn in this frame: always, but not so often while only the game is looked at. */
+    private boolean sceneIsDue() {
+        sceneAge += Gdx.graphics.getDeltaTime();
+        boolean busy = !play.isRunning() || view.hovered || view.focused || wanted != null || taken != null
+                || pressedIn == host || ImGui.isAnyItemActive() || host.tools().takesKeys();
+        if (busy || sceneAge >= SCENE_SECONDS) {
+            sceneAge = 0f;
+            return true;
         }
-        Gdx.gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, 0);
-        picture.bind(0);
-        Gdx.gl.glCopyTexSubImage2D(GL20.GL_TEXTURE_2D, 0, 0, 0, 0, 0, picture.getWidth(), picture.getHeight());
+        return false;
+    }
+
+    /** Which copy sees the keyboard and the mouse now. */
+    private void shareInput() {
+        GameHost game = play.game();
+        if (host != null) {
+            host.keys(!play.view.focused);
+            host.pointer = game == null || pressedIn != game && !game.holdsCursor();
+        }
+        if (game != null) {
+            game.keys(play.view.focused && !ImGui.getIO().getWantTextInput());
+            game.pointer = pressedIn == game || pressedIn == null && play.view.hovered;
+            if (game.holdsCursor()) {   // the panels must not see where a mouse without a pointer would be
+                ImGui.getIO().addConfigFlags(ImGuiConfigFlags.NoMouse);
+                return;
+            }
+        }
+        ImGui.getIO().removeConfigFlags(ImGuiConfigFlags.NoMouse);
     }
 
     private void panels() {
         browser.follow();
         menuBar();
+        if (play.isShown() && !gameWasShown) {
+            placeGame();   // before the panels: one that is moved between them is no longer where it began
+        }
         dockSpace();
         followWanted();
         runCommand();
-        gamePanel();
-        logVisible = false;
+        scenePanel();
+        playedPanel();
+        below = null;
         panel("Log", logOpen, () -> {
-            logVisible = true;
+            below = "Log";
             logDock = ImGui.getWindowDockID();
             logPanel.draw(names, this::follow);
         });
         if (logDock != 0) {
             ImGui.setNextWindowDockID(logDock, ImGuiCond.FirstUseEver);
         }
-        panel(AssetBrowser.NAME, browserOpen, browser::draw);
+        panel(AssetBrowser.NAME, browserOpen, () -> {
+            below = AssetBrowser.NAME;
+            browser.draw();
+        });
         browser.drawImport();
-        panel("Build", buildOpen, this::buildLines);
+        panel("Build", buildOpen, () -> {
+            below = "Build";
+            buildLines();
+        });
         keysPanel.follow(keysOpen.get());
         panel("Keys", keysOpen, keysPanel::draw);
-        if (host != null) {
+        if (host != null && gameChosen) {
+            inGame(() -> host.tools().drawScene());
+            play.inside(() -> play.game().tools().draw());
+        } else if (host != null) {
             inGame(() -> host.tools().draw());
+        }
+        if (refocus > 0) {   // panels that have just appeared take the keys
+            refocus--;
+            ImGui.setWindowFocus(gameChosen ? play.view.window : view.window);
         }
         followTabs();
         Runnable found = search.draw(commands, () -> host == null ? List.of() : host.tools().openable(),
@@ -647,6 +698,7 @@ class EditorProgram extends ApplicationAdapter {
         for (Command c : EmbeddedTools.commands(() -> host == null ? null : host.tools(), workspace.panels)) {
             commands.add(c.id().startsWith("panel.") ? c : c.through(this::inGame));
         }
+        addPlayCommands();
         for (String name : List.of("Log", "Build", "Keys", AssetBrowser.NAME)) {
             ImBoolean open = workspace.panels.of(name, true);
             commands.add(new Command("panel." + name.toLowerCase(Locale.ROOT).replace(' ', '-'), "Window", name,
@@ -690,12 +742,12 @@ class EditorProgram extends ApplicationAdapter {
 
     private boolean isActive(Command.Context context) {
         boolean editing = host != null && host.tools().editing();
-        boolean gameHasKeys = host != null && !editing && view.focused;
+        boolean gameHasKeys = play.view.focused;
         return switch (context) {
             case EVERYWHERE -> true;
             case TYPING -> !gameHasKeys;
             case PANELS -> !gameHasKeys && !ImGui.getIO().getWantTextInput();
-            case SCENE -> editing && view.hovered && !ImGui.getIO().getWantTextInput();
+            case SCENE -> editing && view.hovered && !gameHasKeys && !ImGui.getIO().getWantTextInput();
         };
     }
 
@@ -716,11 +768,6 @@ class EditorProgram extends ApplicationAdapter {
         @Override
         public boolean hasUnsaved(String id) {
             return unsaved().contains(id);
-        }
-
-        @Override
-        public void beforePlaying() {
-            writeRecovery();
         }
 
         @Override
@@ -883,6 +930,7 @@ class EditorProgram extends ApplicationAdapter {
                     LOG.warn(wanted + " has no object \"" + wantedObject + "\" now");
                 }
                 wanted = null;
+                takeValue();
             } else {
                 Tabs.Tab tab = tabs.find(wanted);
                 boolean isKept = tab != null && tab.kept != null;
@@ -899,6 +947,195 @@ class EditorProgram extends ApplicationAdapter {
                 }
             }
         });
+    }
+
+    // ---- Playing (F3-108) ----
+
+    /** The map that F5 plays now, or null. */
+    String mapToPlay() {
+        if (host == null || !host.tools().editing() || !host.playsMaps()) {
+            return null;
+        }
+        EmbeddedTools tools = host.tools();
+        return PlayRequest.map(openList.playsStart(), project.startMap(), tools.showsMap() ? activeId() : null,
+                openList.recent().stream().filter(tools::isMap).toList());
+    }
+
+    /** Plays a map as it is now, saved or not, or the whole game; takes the place of what is played. */
+    private void play(PlayRequest what) {
+        if (host == null) {
+            return;
+        }
+        String map = what.map();
+        List<String> problems = new ArrayList<>();
+        if (map != null && map.equals(activeId())) {
+            inGame(() -> problems.addAll(host.tools().problemsToPlay()));
+        }
+        if (host == null) {
+            return;
+        }
+        if (!problems.isEmpty()) {
+            play.refuse(what, map + " has problems:\n" + String.join("\n", problems));
+            return;
+        }
+        writeRecovery();   // a crash in a native library would end the editor too
+        List<Document<?>> open = unsavedDocuments();
+        Map<String, byte[]> files;
+        try {
+            files = PlayedFiles.of(project.assets(), host.game().context().config().assetManifest, open);
+            if (what.startAt() != null) {
+                String path = PlayedFiles.path(open, map);
+                PlayedFiles.startAt(project.assets(), path != null ? path : host.tools().assetPath(map),
+                        what.startAt(), files);
+            }
+        } catch (IOException | RuntimeException e) {
+            play.refuse(what, "The open files cannot be played: " + e.getMessage());
+            return;
+        }
+        if (!play.isShown()) {
+            play.view.width = view.width / 2f;
+            play.view.height = view.height;
+        }
+        play.start(what, host, files, workspace.panels, this::take);
+        gameChosen = play.isRunning();
+        refocus = 3;
+    }
+
+    private void stopPlaying() {
+        play.stop();
+        gameChosen = false;
+        refocus = 3;
+    }
+
+    /** Leaves a text field in use first, so that its text is played too. */
+    private void playSoon(Supplier<PlayRequest> what) {
+        inGame(() -> host.tools().settle(() -> next = () -> play(what.get())));
+    }
+
+    private void playFromHere() {
+        Vector3[] at = new Vector3[1];
+        inGame(() -> at[0] = host.tools().lookedAt());
+        play(new PlayRequest(activeId(), at[0]));
+    }
+
+    private void addPlayCommands() {
+        Command.Context everywhere = Command.Context.EVERYWHERE;
+        commands.add(new Command("game.play", "Game", "Play map", "Plays the map in the Game panel as it is now, saved"
+                + " or not; the same key stops", List.of(Key.of(Input.Keys.F5)), everywhere,
+                () -> play.isRunning() || mapToPlay() != null, null, () -> {
+                    if (play.isRunning()) {
+                        next = this::stopPlaying;
+                    } else {
+                        playSoon(() -> new PlayRequest(mapToPlay(), null));
+                    }
+                }).showing(this::playLabel));
+        commands.add(new Command("game.start", "Game", "Play game", "Plays the whole game from its first scene",
+                List.of(Key.shift(Input.Keys.F5)), everywhere, () -> host != null && host.tools().editing(), null,
+                () -> playSoon(() -> new PlayRequest(null, null))));
+        commands.add(new Command("game.here", "Game", "Play from here", "Plays the open map with the player where the"
+                + " middle of the scene looks; needs a spawn point \"player\"", List.of(), Command.Context.PANELS,
+                () -> host != null && host.playsMaps() && host.tools().hasPlayer(), null,
+                () -> next = this::playFromHere));
+        commands.add(new Command("game.restart", "Game", "Restart", "Plays the same again, with the files as they are"
+                + " now", List.of(), Command.Context.PANELS, () -> host != null && host.tools().editing()
+                && play.request() != null, null, () -> playSoon(play::request)));
+        commands.add(new Command("game.pause", "Game", "Pause", "Stops the game's time, or lets it go on",
+                List.of(Key.of(Input.Keys.PAUSE)), everywhere, play::isRunning, play::isPaused,
+                () -> play.pause(!play.isPaused())));
+        commands.add(new Command("game.step", "Game", "Step", "One step of a game that is paused, 1/60 s; the key works"
+                + " in the Game panel", List.of(Key.of(Input.Keys.PERIOD)), everywhere,
+                () -> play.isPaused() && gameChosen, null, play::step));
+        commands.add(new Command("game.always", "Game", "Always play the start map", "Play map plays the project's"
+                + " start map, whatever file is open", List.of(), Command.Context.PANELS,
+                () -> project != null && project.startMap() != null, () -> openList != null && openList.playsStart(),
+                () -> openList.playsStart(!openList.playsStart())));
+        commands.add(new Command("game.release", "Game", "Give the keys back", "Lets go of the mouse and gives the keys"
+                + " to the Scene panel", List.of(Key.shift(Input.Keys.F1)), everywhere, play::isShown, null, () -> {
+                    gameChosen = false;
+                    refocus = 3;
+                }));
+    }
+
+    private String playLabel() {
+        String map = play.isRunning() ? null : mapToPlay();
+        return play.isRunning() ? "Stop" : map == null ? host != null && !host.playsMaps()
+                ? "Play map (the game has no GameProject.mapScene)" : "Play map" : "Play " + map;
+    }
+
+    /** The played game gives a value to its map, which opens first if it is not in front. */
+    private void take(GameValue value) {
+        next = () -> {
+            taken = value;
+            want(value.map(), null);
+        };
+    }
+
+    private void takeValue() {
+        if (taken == null) {
+            return;
+        }
+        GameValue value = taken;
+        taken = null;
+        String problem = value.map().equals(host.tools().openId()) ? host.tools().take(value)
+                : value.map() + " is not open";
+        if (problem == null) {
+            LOG.info(value.component() + " of " + value.object() + " is in " + value.map()
+                    + " as it was in the game, not saved yet");
+        } else {
+            LOG.warn("Not applied: " + problem);
+        }
+    }
+
+    /** The played game's panel, and which of the two panels was chosen last. */
+    private void playedPanel() {
+        boolean shown = play.isShown();
+        if (shown) {
+            playPanel.draw(play.isRunning() && gameChosen ? GAME_COLOUR : 0);
+        }
+        gameWasShown = shown;
+        if (!play.isRunning()) {
+            gameChosen = false;
+        } else if (refocus == 0 && (play.view.focused || view.focused)) {   // else a command has just chosen
+            gameChosen = play.view.focused;
+        }
+        if (gameWasChosen != gameChosen) {   // other panels come
+            gameWasChosen = gameChosen;
+            refocus = 5;
+            List<String> before = new ArrayList<>(gameChosen ? List.of() : sides);
+            if (gameChosen) {
+                sides = host == null ? List.of() : host.tools().inFront();
+            }
+            if (below != null) {
+                before.add(below);
+            }
+            toFront(before);
+        }
+    }
+
+    private void toFront(List<String> panels) {
+        front = panels;
+        toFront = 3;
+    }
+
+    /** Gives the Game panel the right half of the Scene's place, unless it has one of its own. */
+    private void placeGame() {
+        String own = "[Window][" + play.view.window.substring(play.view.window.indexOf("###") + 3) + "]";
+        String layout = ImGui.saveIniSettingsToMemory();
+        int at = layout.indexOf(own);
+        String entry = at < 0 ? "" : layout.substring(at, Math.max(at, layout.indexOf("\n\n", at) < 0
+                ? layout.length() : layout.indexOf("\n\n", at)));
+        int dock = entry.indexOf("DockId=");
+        boolean floats = at >= 0 && dock < 0;
+        boolean docked = dock >= 0 && imgui.internal.ImGui.dockBuilderGetNode(Integer.decode(
+                entry.substring(dock + 7).split("[,\\s]")[0])).isValidPtr();
+        if (floats || docked || sceneDock == 0) {
+            return;
+        }
+        ImInt left = new ImInt(sceneDock);
+        int right = imgui.internal.ImGui.dockBuilderSplitNode(sceneDock, ImGuiDir.Right, 0.5f, null, left);
+        imgui.internal.ImGui.dockBuilderDockWindow(SCENE_PANEL, left.get());
+        imgui.internal.ImGui.dockBuilderDockWindow(play.view.window, right);
+        imgui.internal.ImGui.dockBuilderFinish(imgui.internal.ImGui.getID("panels"));
     }
 
     /** Gives what was opened a tab, and writes down which files are open when that has changed. */
@@ -1011,15 +1248,18 @@ class EditorProgram extends ApplicationAdapter {
         ImGui.popStyleVar(3);
         int dock = ImGui.getID("panels");
         if (toFront > 0 && --toFront == 0) {
-            ImGui.setWindowFocus("Log");   // the panel docked last would be in front of it
+            front.forEach(ImGui::setWindowFocus);   // the panel docked last would be in front of them
         }
         if (openInFront > 0 && --openInFront == 0) {
             ImGui.setWindowFocus("Open");
         }
         if (!layoutDone) {
             layoutDone = true;
-            toFront = host == null ? 0 : 3;
-            logInFront = host == null;   // the game's panels come with it
+            if (host == null) {
+                belowNext = "Log";   // the game's panels come with it
+            } else {
+                toFront(List.of("Log"));
+            }
             layout(dock, io.getDisplaySizeX(), io.getDisplaySizeY() - 2f * line);
         }
         ImGui.dockSpace(dock);
@@ -1040,6 +1280,7 @@ class EditorProgram extends ApplicationAdapter {
         ImGui.pushClipRect(0f, 0f, end - 16f, io.getDisplaySizeY(), true);
         ImGui.textDisabled(building ? "Building " + project.name() + "..."
                 : host == null ? project == null ? "Choose a project" : project.name() + " does not run"
+                : gameChosen ? "The game has the keys. Shift + F1 gives them back, F5 stops"
                 : host.tools().hint());
         ImGui.popClipRect();
         ImGui.sameLine(end);
@@ -1074,7 +1315,7 @@ class EditorProgram extends ApplicationAdapter {
                 "Debug draw")) {
             imgui.internal.ImGui.dockBuilderDockWindow(name, down);
         }
-        imgui.internal.ImGui.dockBuilderDockWindow(GAME_PANEL, rest.get());
+        imgui.internal.ImGui.dockBuilderDockWindow(SCENE_PANEL, rest.get());
         imgui.internal.ImGui.dockBuilderFinish(dock);
     }
 
@@ -1115,7 +1356,7 @@ class EditorProgram extends ApplicationAdapter {
     private void tooltip(Command c) {
         if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled | ImGuiHoveredFlags.DelayShort)) {
             String key = commands.keyText(c);
-            ImGui.setTooltip(c.name() + (key.isEmpty() ? "" : " (" + key + ")") + "\n" + c.tooltip());
+            ImGui.setTooltip(c.label() + (key.isEmpty() ? "" : " (" + key + ")") + "\n" + c.tooltip());
         }
     }
 
@@ -1166,7 +1407,7 @@ class EditorProgram extends ApplicationAdapter {
                 ImGui.pushStyleColor(ImGuiCol.Button, ImGui.getColorU32(ImGuiCol.HeaderActive));
             }
             ImGui.beginDisabled(!c.allowed().getAsBoolean());
-            if (ImGui.button(c.name())) {
+            if (ImGui.button(id.equals("game.play") && play.isRunning() ? "Stop###game.play" : c.name() + "###" + id)) {
                 chosen = c.run();
             }
             ImGui.endDisabled();
@@ -1197,12 +1438,12 @@ class EditorProgram extends ApplicationAdapter {
         }
     }
 
-    private void gamePanel() {
-        view.window = host != null && host.tools().editing() ? SCENE_PANEL : GAME_PANEL;
+    private void scenePanel() {
         ImGui.begin(view.window, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
         if (host != null) {
             tabsAndTools();
         }
+        sceneDock = ImGui.getWindowDockID();
         ImVec2 at = ImGui.getCursorScreenPos();
         ImVec2 room = ImGui.getContentRegionAvail();
         view.x = at.x;
@@ -1215,6 +1456,10 @@ class EditorProgram extends ApplicationAdapter {
             if (picture != null) {
                 ImGui.image(picture.getTextureObjectHandle(), picture.getWidth(), picture.getHeight(), 0, 1, 1, 0);
                 view.hovered = ImGui.isItemHovered();
+                if (view.hovered && (ImGui.isMouseClicked(1) || ImGui.isMouseClicked(2))) {
+                    ImGui.setWindowFocus();   // ImGui itself does so for the left button only
+                }
+                GamePanel.frame(view, play.isRunning() && !gameChosen ? SCENE_COLOUR : 0);
                 assetOverPicture();
             }
             host.left = (int) at.x;
@@ -1541,70 +1786,87 @@ class EditorProgram extends ApplicationAdapter {
         ImGui.destroyContext();
     }
 
-    /** Hands the pointer to the game while it is on the picture, and keys while the Game panel was clicked last. */
+    PlaySession play() {
+        return play;
+    }
+
+    boolean gameChosen() {
+        return gameChosen;
+    }
+
+    /** Hands the pointer to the copy whose picture it is on, and keys to the panel that was clicked last. */
     private final class ToGame extends InputAdapter {
 
-        private boolean hand(boolean wanted, Predicate<InputProcessor> event) {
-            if (!wanted || host == null || question != null) {
+        private boolean hand(GameHost to, Predicate<InputProcessor> event) {
+            if (to == null || to != host && to != play.game() || question != null) {
                 return false;
             }
             try {
-                return host.deliver(event);
+                return to.deliver(event);
             } catch (RuntimeException | LinkageError problem) {
-                failed(problem);
+                if (to == host) {
+                    failed(problem);
+                } else {
+                    play.failed(problem, to.file());
+                }
                 return false;
             }
         }
 
-        private int x(int x) {
-            return x - host.left;
+        /** The copy whose picture the pointer is on, or null. */
+        private GameHost under() {
+            return play.view.hovered ? play.game() : view.hovered ? host : null;
         }
 
-        private int y(int y) {
-            return y - host.top;
+        private GameHost withKeys() {
+            return play.view.focused ? play.game() : view.focused ? host : null;
         }
 
         @Override
         public boolean touchDown(int x, int y, int pointer, int button) {
-            pressedInside = view.hovered;
-            return hand(view.hovered, p -> p.touchDown(x(x), y(y), pointer, button));
+            GameHost to = under();
+            pressedIn = to;
+            return hand(to, p -> p.touchDown(x - to.left, y - to.top, pointer, button));
         }
 
         @Override
         public boolean touchUp(int x, int y, int pointer, int button) {
-            boolean wanted = pressedInside;
-            pressedInside = false;
-            return hand(wanted, p -> p.touchUp(x(x), y(y), pointer, button));
+            GameHost to = pressedIn;
+            pressedIn = null;
+            return hand(to, p -> p.touchUp(x - to.left, y - to.top, pointer, button));
         }
 
         @Override
         public boolean touchDragged(int x, int y, int pointer) {
-            return hand(pressedInside, p -> p.touchDragged(x(x), y(y), pointer));
+            GameHost to = pressedIn;
+            return hand(to, p -> p.touchDragged(x - to.left, y - to.top, pointer));
         }
 
         @Override
         public boolean mouseMoved(int x, int y) {
-            return hand(view.hovered, p -> p.mouseMoved(x(x), y(y)));
+            GameHost to = under();
+            return hand(to, p -> p.mouseMoved(x - to.left, y - to.top));
         }
 
         @Override
         public boolean scrolled(float amountX, float amountY) {
-            return hand(view.hovered, p -> p.scrolled(amountX, amountY));
+            return hand(under(), p -> p.scrolled(amountX, amountY));
         }
 
         @Override
         public boolean keyDown(int key) {
-            return hand(view.focused, p -> p.keyDown(key));
+            return hand(withKeys(), p -> p.keyDown(key));
         }
 
         @Override
         public boolean keyUp(int key) {
-            return hand(true, p -> p.keyUp(key));   // always: a key must not stay down
+            hand(host, p -> p.keyUp(key));   // always, to both: a key must not stay down
+            return hand(play.game(), p -> p.keyUp(key));
         }
 
         @Override
         public boolean keyTyped(char character) {
-            return hand(view.focused, p -> p.keyTyped(character));
+            return hand(withKeys(), p -> p.keyTyped(character));
         }
     }
 }

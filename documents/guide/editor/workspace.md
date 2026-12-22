@@ -6,10 +6,11 @@
 | Part | What it is |
 |---|---|
 | Menu bar | Every command, with its key. Rest the mouse on one to read what it does |
-| **Scene** / **Game**, in the middle | The map or prefab you edit, or the running game. It is the same panel; its name says which |
-| Tabs in it | The open maps, prefabs and models. A dot means changes that are not saved |
-| Toolbar in it | The commands used most. Blue is switched on. The small bar over the picture has the snap steps |
-| Left | While editing: **[Hierarchy](hierarchy.md)** and **Map** (or **Objects**), and **Open**. While the game runs: **Entities** and **Time** |
+| **Scene**, in the middle | The map or prefab you edit |
+| **Game**, beside it while you play | The running game, with its own buttons ([Playing](play.md)) |
+| Tabs in the Scene | The open maps, prefabs and models. A dot means changes that are not saved |
+| Toolbar in the Scene | The commands used most. Blue is switched on. The small bar over the picture has the snap steps |
+| Left | **[Hierarchy](hierarchy.md)** and **Map** (or **Objects**), and **Open**. While the Game panel is chosen: **Entities** and **Time** |
 | Right | What is selected: **Object**, **Components** or **Inspector**; and **Place**, to add things to a map |
 | Below | **Log**, **Assets**, **Build** |
 | Status line | What the mouse does now, how many files are not saved, frames a second |
@@ -45,7 +46,7 @@ The number is how many files a group has.
 4. **Ctrl + S** saves the file in front, **Ctrl + Shift + S** all of them. **Ctrl + W** closes the tab, and asks first
    if it has changes.
 
-Going back to the game with F2 no longer asks: the file stays open. The editor asks about every file with changes when
+Playing never asks and never saves: the files stay open. The editor asks about every file with changes when
 you close the project or the window. The files of a project are open again when you open it next time. Undo steps do not
 outlast the program. More in [Undo, saving and recovery](saving.md).
 
@@ -66,8 +67,10 @@ Up and Down choose, Enter does it, Escape closes. Grey entries cannot be done no
 | **Ctrl + S**, **Ctrl + Shift + S** | Save, save all | also while typing |
 | **Ctrl + W** | Close file | also while typing |
 | **Ctrl + R** | Reload changed code | everywhere |
-| **F2** | Edit, or back to the game | everywhere |
-| **F5** | Play the map | also while typing |
+| **F5** | Play the map, or stop | everywhere |
+| **Shift + F5** | Play the whole game | everywhere |
+| **Pause**, **.** | Pause the game; one step of it (in the Game panel) | everywhere |
+| **Shift + F1** | The game gives the keys back | everywhere |
 | **Ctrl + =**, **Ctrl + -**, **Ctrl + 0** | Larger, smaller, standard text | also while typing |
 | G, R, S, B, the number pad ... | [Move, turn, scale, choose, look round](scene-view.md) | only with the mouse over the scene |
 | **Ctrl + G**, **Ctrl + P**, **Alt + P** | [Group, set and clear the parent](hierarchy.md) | unless you type |
@@ -109,7 +112,7 @@ Deleting a file brings the standard back. One that cannot be read is renamed to 
 |---|---|
 | A panel is gone | *Window* menu; or *Window > Reset layout* |
 | G, R or S does nothing | The mouse is not over the scene, or a text field has the keyboard: click into the scene |
-| Keys act in the game, not in the editor | The game has the keyboard. Press F2, or click another panel |
+| Keys act in the game, not in the editor | The game has the keyboard. Press Shift + F1, or click the scene |
 | "This panel failed: ..." | An error in that panel only. **Try again**, and report the lines in the log |
 | Buttons are cut off in a side panel | Make the panel wider or the text smaller |
 | A key you changed is not used | The log's warnings say why: another command has it |

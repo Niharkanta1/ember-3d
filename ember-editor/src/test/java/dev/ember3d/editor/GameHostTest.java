@@ -44,7 +44,7 @@ class GameHostTest {
         Gdx.input = real(Input.class, Map.of("getX", 500, "getY", 300));
         Gdx.files = real(Files.class, Map.of());
         file = new ProjectFile(dir, "Test", ":t:core", "p.Test", dir.resolve("assets"), null);
-        host = new GameHost(file, 640, 360);
+        host = new GameHost(file, file.saves(), 640, 360);
         host.left = 200;
         host.top = 100;
     }
@@ -107,6 +107,38 @@ class GameHostTest {
         assertThat(calls).doesNotContain("exit", "external");
     }
 
+    /** Two copies run at once: what is done in one must not reach the other (F3-108). */
+    @Test
+    void onlyTheChosenCopySeesKeysAndHoldsTheMouse() {
+        Gdx.input = real(Input.class, Map.of("isKeyPressed", true, "isButtonPressed", true, "getDeltaX", 7));
+        GameHost game = new GameHost(file, file.saves(), 640, 360);
+        game.keys(false);
+        game.pointer = false;
+        game.inside(() -> {
+            assertThat(Gdx.input.isKeyPressed(Input.Keys.W)).isFalse();
+            assertThat(Gdx.input.isButtonPressed(0)).isFalse();
+            assertThat(Gdx.input.getDeltaX()).isZero();
+            Gdx.input.setCursorCatched(true);
+            assertThat(Gdx.input.isCursorCatched()).as("the game believes so").isTrue();
+        });
+        assertThat(calls).doesNotContain("setCursorCatched");
+        assertThat(game.holdsCursor()).isFalse();
+        game.keys(true);
+        game.pointer = true;
+        assertThat(game.holdsCursor()).isTrue();
+        assertThat(calls.stream().filter("setCursorCatched"::equals)).hasSize(1);
+        game.inside(() -> {
+            assertThat(Gdx.input.isKeyPressed(Input.Keys.W)).isTrue();
+            assertThat(Gdx.input.isButtonPressed(0)).isTrue();
+            assertThat(Gdx.input.getDeltaX()).isEqualTo(7);
+        });
+        game.keys(false);   // Shift + F1
+        assertThat(game.holdsCursor()).isFalse();
+        game.keys(true);
+        game.close();
+        assertThat(game.holdsCursor()).as("a copy that ends lets go").isFalse();
+    }
+
     /** The gamepad backend posts itself again each time it runs: that must not hold the frame up. */
     @Test
     void whatPostsItselfAgainRunsOnceAFrame() {
@@ -143,12 +175,13 @@ class GameHostTest {
     @Test
     void aMissingOrWrongProjectClassIsNamed() throws Exception {
         ClasspathFile classpath = new ClasspathFile(dir, List.of(dir), List.of(), List.of());
-        assertThatThrownBy(() -> host.open(classpath, null, null, null, null)).isInstanceOf(IOException.class)
+        assertThatThrownBy(() -> host.open(classpath, null, null, null, null, null)).isInstanceOf(IOException.class)
                 .hasMessageContaining("p.Test").hasMessageContaining("project.json");
         assertThat(host.close()).isNotNull();
         ProjectFile wrong = new ProjectFile(dir, "Test", ":t:core", "java.lang.String", dir, null);
-        GameHost other = new GameHost(wrong, 1, 1);
-        assertThatThrownBy(() -> other.open(classpath, null, null, null, null)).hasMessageContaining("must implement");
+        GameHost other = new GameHost(wrong, wrong.saves(), 1, 1);
+        assertThatThrownBy(() -> other.open(classpath, null, null, null, null, null))
+                .hasMessageContaining("must implement");
         other.close();
     }
 

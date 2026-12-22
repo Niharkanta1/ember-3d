@@ -1,24 +1,32 @@
 package dev.ember3d.devtools.internal;
 
-import com.badlogic.gdx.Input;
+import com.badlogic.gdx.graphics.PerspectiveCamera;
+import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.app.EmberGame;
 import dev.ember3d.app.GameProject;
+import dev.ember3d.app.Scene;
 import dev.ember3d.core.Log;
+import dev.ember3d.data.ComponentRegistry;
 import dev.ember3d.devtools.internal.editor.Command;
 import dev.ember3d.devtools.internal.editor.Document;
 import dev.ember3d.devtools.internal.editor.Editor;
-import dev.ember3d.devtools.internal.editor.Key;
+import dev.ember3d.devtools.internal.editor.GameValue;
 import dev.ember3d.devtools.internal.editor.KeptFile;
 import dev.ember3d.devtools.internal.editor.OpenFiles;
 import dev.ember3d.devtools.internal.editor.ViewArea;
+import dev.ember3d.ecs.World;
 import dev.ember3d.input.InputCapture;
+import dev.ember3d.scene3d.LevelNode;
 import imgui.ImGui;
 import imgui.extension.imguizmo.ImGuizmo;
 import imgui.type.ImBoolean;
 import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -79,11 +87,6 @@ public final class EmbeddedTools {
         }
 
         @Override
-        public boolean keyboardTaken() {
-            return ImGui.getIO().getWantTextInput();
-        }
-
-        @Override
         public void beginHandles() {
             ImGui.begin(window);   // again in this frame: draws into the panel, so that others cover the handles
             ImGuizmo.setDrawList(ImGui.getWindowDrawList());
@@ -102,14 +105,15 @@ public final class EmbeddedTools {
     private final DevState state;
     private final Panels panels;
     private int reopenFrames;
+    private boolean drawn;      // the game drew a frame that has no debug shapes yet
 
     /**
      * @param game a game that has been created
      * @param open which panels are open; the program keeps it
-     * @param files the program's tabs (F3-118)
+     * @param files the program's tabs (F3-118); null for a copy that is only played (F3-108)
      */
     public EmbeddedTools(EmberGame game, GameProject project, PanelView view, PanelFlags open, OpenFiles files) {
-        state = new DevState(game.context(), project, view, open, Objects.requireNonNull(files, "files"));
+        state = new DevState(game.context(), project, view, open, files);
         panels = new Panels(state);
         game.context().input().setCapture(new InputCapture() {
             @Override
@@ -128,19 +132,27 @@ public final class EmbeddedTools {
     /** After each frame of the game, for the Frame panel: milliseconds. */
     public void frame(float whole, float engine) {
         state.frames.add(whole, engine);
+        drawn = true;
         if (editing()) {
             reopenFrames = 0;   // it was asked for twice; else it would open again when the user closes it
         } else if (reopenFrames > 0 && state.editor.canOpen()) {
             reopenFrames = 0;
             state.editor.tryOpen();
         } else if (reopenFrames > 0 && --reopenFrames == 0) {
-            LOG.warn("The game shows no scene the editor could open over; press F2 to try again");
+            LOG.warn("The game shows no scene the editor could open over");
         }
     }
 
     /** Draws every open panel, between {@code ImGui.newFrame} and {@code ImGui.render}. */
     public void draw() {
-        panels.draw();
+        panels.draw(drawn);
+        drawn = false;
+    }
+
+    /** Draws only what belongs to the scene, while the played copy's panels are shown (F3-108). */
+    public void drawScene() {
+        panels.drawScene(drawn);
+        drawn = false;
     }
 
     /**
@@ -153,9 +165,6 @@ public final class EmbeddedTools {
             EmbeddedTools now = tools.get();
             return now == null ? null : now.state.editor;
         }));
-        out.add(new Command("game.edit", "Game", "Edit", "Opens the map and prefab editor over the game, and goes back",
-                List.of(Key.of(Input.Keys.F2)), Command.Context.EVERYWHERE, () -> tools.get() != null,
-                () -> tools.get() != null && tools.get().editing(), () -> tools.get().toggleEditor()));
         for (String panel : PANELS) {
             ImBoolean flag = open.of(panel, PANELS.indexOf(panel) < 3);
             out.add(new Command("panel." + panel.toLowerCase(Locale.ROOT).replace(' ', '-'), "Window", panel,
@@ -163,15 +172,6 @@ public final class EmbeddedTools {
                     () -> flag.set(!flag.get())));
         }
         return out;
-    }
-
-    /** Opens the map and prefab editor over the game, or returns to the game. */
-    public void toggleEditor() {
-        if (state.editor.isOpen()) {
-            state.editor.requestClose();
-        } else {
-            state.editor.tryOpen();
-        }
     }
 
     /** Whether the map and prefab editor is open. */
@@ -184,6 +184,101 @@ public final class EmbeddedTools {
         if (!editing()) {
             reopenFrames = 600;
         }
+    }
+
+    // ---- Playing (F3-108) ----
+
+    /** A scene on the stack of the played game, with the maps its entities came from. */
+    public record PlayedScene(String name, List<String> maps) {
+        @Override
+        public String toString() {
+            return maps.isEmpty() ? name : name + " (" + maps.get(0)
+                    + (maps.size() > 1 ? " and " + (maps.size() - 1) + " more" : "") + ")";
+        }
+    }
+
+    /** The scenes on the stack, the running one first. Looks at every entity: not for each frame. */
+    public List<PlayedScene> scenes() {
+        List<PlayedScene> out = new ArrayList<>();
+        for (Scene scene : state.context.scenes().stack()) {
+            World world = state.context.scenes().worldOf(scene);
+            Set<String> maps = new LinkedHashSet<>();
+            Set<String> others = new HashSet<>();
+            IntArray entities = new IntArray();
+            world.entities(entities);
+            for (int i = 0; i < entities.size; i++) {
+                LevelNode from = world.get(entities.get(i), LevelNode.class);
+                if (from != null && from.level != null && !maps.contains(from.level) && others.add(from.level)
+                        && isMap(from.level)) {
+                    maps.add(from.level);
+                }
+            }
+            out.add(new PlayedScene(scene.getClass().getSimpleName(), List.copyOf(maps)));
+        }
+        return out;
+    }
+
+    /** Lets the Inspector give values of this copy to the map they came from. */
+    public void setToMap(ToMap toMap) {
+        state.toMap = toMap;
+    }
+
+    /** Whether this is a map that is loaded. */
+    public boolean isMap(String id) {
+        return Editor.isMap(state.context.assets(), id);
+    }
+
+    /** Whether the open file is a map, saved or not. */
+    public boolean showsMap() {
+        return state.editor.showsMap();
+    }
+
+    /** What keeps the open map from being played. */
+    public List<String> problemsToPlay() {
+        return state.editor.problemsToPlay();
+    }
+
+    /** The panels of the open map that were in front of the others on their side when they were last drawn. */
+    public List<String> inFront() {
+        return state.editor.inFront();
+    }
+
+    /** Whether the open map has the spawn point of the player. */
+    public boolean hasPlayer() {
+        return state.editor.hasPlayer();
+    }
+
+    /** The place in the middle of the view. */
+    public Vector3 lookedAt() {
+        return state.editor.lookedAt();
+    }
+
+    /** Where the played game's camera is now. */
+    public void gameCamera(PerspectiveCamera camera) {
+        state.editor.gameCamera(camera);
+    }
+
+    /** Takes a value of the played game into the open map. Returns why it cannot, or null. */
+    public String take(GameValue value) {
+        return state.editor.take(value);
+    }
+
+    /** Runs an action once a text field in use has been left, so that its text counts. */
+    public void settle(Runnable action) {
+        state.editor.settle(action);
+    }
+
+    /** For the scripted checks: gives a component of a map object in this copy to its map, as the button does. */
+    public void takeForCheck(String object, String component) {
+        World world = state.world();
+        int entity = world.findByName(object);
+        state.toMap.take(panels.gameValue(world.get(entity, LevelNode.class), component,
+                world.get(entity, componentType(component))));
+    }
+
+    private Class<?> componentType(String name) {
+        ComponentRegistry registry = state.context.prefabs().registry();
+        return registry.types().get(List.copyOf(registry.names()).indexOf(name));
     }
 
     /** The ID of what the editor shows, or will show when it opens; null for nothing. */
@@ -272,8 +367,7 @@ public final class EmbeddedTools {
 
     /** What the mouse does now, for the status line. */
     public String hint() {
-        return editing() ? state.editor.hint() : "Ctrl + click selects a model; a click into the scene gives the game"
-                + " the keyboard";
+        return editing() ? state.editor.hint() : "";
     }
 
     /** For the scripted checks: opens a map in the open editor and changes one thing in it. */
@@ -289,11 +383,6 @@ public final class EmbeddedTools {
     /** For the scripted checks: the open map's selection, tool and view. */
     public Editor.SceneState sceneForCheck() {
         return state.editor.stateForCheck();
-    }
-
-    /** For the scripted checks: takes the last change back and plays the map. */
-    public void playForCheck() {
-        state.editor.playForCheck();
     }
 
     /** For the scripted checks: makes a prefab of objects of the open map. Returns why it cannot, or null. */

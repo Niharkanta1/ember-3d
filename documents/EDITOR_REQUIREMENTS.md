@@ -379,7 +379,7 @@ After step 3 the editor is already useful for the FPS (7b): tiles, prefabs with 
 - **Loading a project's code** into the editor's process is new here. S3-12 tries it before the first spec; the
   fallback is to start the editor again with the project's classes.
 - **A hard crash of a native library** while playing takes the editor with it. Recovery (ED-083) limits the loss.
-- **Two editors for a while:** F2 in the games stays until the new program does all it does (I3-1160), then goes. The
+- **Two editors for a while:** F2 in the games stayed until the new program did all it does; it went with I3-1160. The
   F1 panels stay in the games.
 - **Ease of use** is not proved by tests. The developer tries each step by hand before the next begins.
 

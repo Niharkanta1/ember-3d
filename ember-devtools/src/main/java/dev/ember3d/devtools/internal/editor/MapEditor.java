@@ -71,6 +71,9 @@ final class MapEditor {
         void applyToPrefab(Predicate<String> keys);
     }
 
+    private static final String MAP = "Map###editorMap";
+    private static final String OBJECT = "Object###editorObject";
+    private static final String PLACE = "Place###editorPlace";
     private static final Color ALSO_SELECTED = new Color(1f, 0.75f, 0.2f, 1f);
     private static final Color CELLS = new Color(0.3f, 0.9f, 1f, 1f);
     private static final Color SOCKET = new Color(1f, 0.5f, 0.9f, 1f);
@@ -79,6 +82,9 @@ final class MapEditor {
     private static final Set<String> NOT_MADE_BY_WORDS = Set.of("Transform", "Model", "LevelNode", "SpawnPoint");
     private static final int MAX_BOXES = 500;   // around selected objects
     private static final List<String> COLLIDERS = List.of("box", "circle");
+
+    private boolean mapInFront;     // else the hierarchy
+    private boolean placeInFront;   // else the Object panel
 
     private final EngineContext context;
     private final Renderer renderer;
@@ -1001,7 +1007,8 @@ final class MapEditor {
     private void mapPanel() {
         ImGui.setNextWindowPos(10f, 120f, ImGuiCond.FirstUseEver);
         ImGui.setNextWindowSize(300f, 320f, ImGuiCond.FirstUseEver);
-        if (ImGui.begin("Map###editorMap")) {
+        mapInFront = ImGui.begin(MAP);
+        if (mapInFront) {
             MapDocument.State state = document.state();
             ImGui.text("Base: " + (state.base() == null ? "none" : state.base()));
             ImGui.sameLine();
@@ -1062,7 +1069,7 @@ final class MapEditor {
     private void objectPanel() {
         ImGui.setNextWindowPos(10f, 450f, ImGuiCond.FirstUseEver);
         ImGui.setNextWindowSize(360f, 260f, ImGuiCond.FirstUseEver);
-        if (ImGui.begin("Object###editorObject")) {
+        if (ImGui.begin(OBJECT)) {
             MapDocument.Item item = main();
             if (item == null) {
                 ImGui.textDisabled("Click an object, or several with Shift");
@@ -1344,6 +1351,32 @@ final class MapEditor {
                 state -> changed(state, objects, change, schema));
     }
 
+    /** Gives the selected object what a component of it was in the played game (F3-108). */
+    String take(GameValue value) {
+        String label = "Take " + value.component() + " of " + main().name() + " from the game";
+        if (value.pose() != null) {
+            Transform now = new Transform();
+            tree().pose(main(), now);
+            Pose from = Pose.of(now);
+            List<Integer> numbers = List.copyOf(selected);
+            changes.change("take", label, state -> MapDocument.transformed(state, numbers, from, value.pose()));
+            return null;
+        }
+        part = "";
+        if (!loadShown()) {
+            return "The prefab of " + main().name() + " cannot be read";
+        }
+        List<Shown> objects = shown;
+        changes.change("take", label, state -> changed(state, objects,
+                (of, root) -> of.withValues(root, value.component(), value.values()), schema));
+        return null;
+    }
+
+    /** The panels in front of the others on their side when they were last drawn. */
+    List<String> inFront() {
+        return List.of(mapInFront ? MAP : HierarchyPanel.WINDOW, placeInFront ? PLACE : OBJECT);
+    }
+
     private boolean samePrefab() {
         String prefab = main().text("prefab");
         return selected.stream().allMatch(number -> tree().item(number).text("prefab").equals(prefab));
@@ -1450,7 +1483,8 @@ final class MapEditor {
     private void placePanel() {
         ImGui.setNextWindowPos(ImGui.getIO().getDisplaySizeX() - 290f, 450f, ImGuiCond.FirstUseEver);
         ImGui.setNextWindowSize(280f, 260f, ImGuiCond.FirstUseEver);
-        if (ImGui.begin("Place###editorPlace")) {
+        placeInFront = ImGui.begin(PLACE);
+        if (placeInFront) {
             if (placing != null) {
                 ImGui.textColored(0.4f, 1f, 0.6f, 1f, "Click in the map; Esc stops");
             } else {

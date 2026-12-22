@@ -7,6 +7,14 @@ import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputProcessor;
 import com.badlogic.gdx.LifecycleListener;
+import com.badlogic.gdx.graphics.Cubemap;
+import com.badlogic.gdx.graphics.GL20;
+import com.badlogic.gdx.graphics.Mesh;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.TextureArray;
+import com.badlogic.gdx.graphics.glutils.GLFrameBuffer;
+import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.utils.Clipboard;
 import dev.ember3d.app.EmberGame;
 import dev.ember3d.app.EngineConfig;
@@ -28,6 +36,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Queue;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import org.lwjgl.glfw.GLFW;
@@ -51,13 +60,22 @@ final class GameHost {
     int top;
 
     private final ProjectFile file;
+    private final Path saves;
     private final Queue<Runnable> posted = new ArrayDeque<>();
     private final List<LifecycleListener> listeners = new ArrayList<>();
     private URLClassLoader loader;
+    private boolean ownsLoader;     // else another copy of the same project does, and outlives this one
     private EmberGame game;
     private EmbeddedTools tools;
     private InputProcessor processor;
     private boolean exitAsked;
+    private boolean keys = true;        // may see which keys are down, and hold the mouse
+    private boolean wantsCursor;
+    private boolean holdsCursor;
+    /** Whether the game sees the mouse move and which buttons are down; else they belong to the other copy. */
+    boolean pointer = true;
+    /** Changed files this copy does not hear of, by their path in the assets folder. */
+    Predicate<String> ignored = path -> false;
 
     private final Application realApp = Gdx.app;
     private final Graphics realGraphics = Gdx.graphics;
@@ -75,6 +93,15 @@ final class GameHost {
     private final Input input = standIn(Input.class, realInput, (name, args) -> switch (name) {
         case "getX" -> args.length == 0 ? realInput.getX() - left : null;
         case "getY" -> args.length == 0 ? realInput.getY() - top : null;
+        case "isKeyPressed", "isKeyJustPressed" -> keys ? null : false;
+        case "isButtonPressed", "isButtonJustPressed", "isTouched", "justTouched" -> pointer ? null : false;
+        case "getDeltaX", "getDeltaY" -> pointer ? null : 0;
+        case "setCursorCatched" -> {
+            wantsCursor = (boolean) args[0];
+            followCursor();
+            yield NOTHING;
+        }
+        case "isCursorCatched" -> wantsCursor;
         case "getInputProcessor" -> processor == null ? NOTHING : processor;
         case "setInputProcessor" -> {
             processor = (InputProcessor) args[0];
@@ -113,8 +140,10 @@ final class GameHost {
         default -> null;
     });
 
-    GameHost(ProjectFile file, int width, int height) {
+    /** @param saves where the game's saves go */
+    GameHost(ProjectFile file, Path saves, int width, int height) {
         this.file = file;
+        this.saves = saves;
         this.width = Math.max(1, width);
         this.height = Math.max(1, height);
     }
@@ -133,20 +162,24 @@ final class GameHost {
     }
 
     private Path saves() {
-        return file.saves();
+        return saves;
     }
 
     /**
      * Loads the project's classes and starts the game up to its first scene. After an exception, {@link #close} still
      * has to be called.
      *
+     * @param beside a copy of the same project that runs already and gives its classes; or null
      * @param panels which panels are open
-     * @param files the program's tabs
-     * @param change last changes to the configuration, for tests; or null
+     * @param files the program's tabs; null for a copy that is only played
+     * @param change last changes to the configuration
      */
-    void open(ClasspathFile classpath, EmbeddedTools.PanelView view, PanelFlags panels, OpenFiles files,
-            Consumer<EngineConfig> change) throws Exception {
-        loader = new URLClassLoader(loaderName(), classpath.urls(), GameHost.class.getClassLoader());
+    void open(ClasspathFile classpath, GameHost beside, EmbeddedTools.PanelView view, PanelFlags panels,
+            OpenFiles files, BiConsumer<GameProject, EngineConfig> change) throws Exception {
+        // One loader for both copies: native libraries can be loaded by one only (F3-108).
+        ownsLoader = beside == null;
+        loader = ownsLoader ? new URLClassLoader(loaderName(), classpath.urls(), GameHost.class.getClassLoader())
+                : beside.loader;
         AssetWatcher[] watcher = new AssetWatcher[1];
         try {
             GameProject[] project = new GameProject[1];
@@ -165,11 +198,9 @@ final class GameHost {
                 EngineConfig config = project[0].config(true);
                 config.devMode = true;
                 config.assetsDir = file.assets().toString();
-                watcher[0] = DevTools.watch(new DirectoryWatcher(file.assets()));
+                watcher[0] = DevTools.watch(watchFiles());
                 config.assetWatcher = watcher[0];
-                if (change != null) {
-                    change.accept(config);
-                }
+                change.accept(project[0], config);
                 EmberGame next = new EmberGame(config);
                 next.create();
                 game = next;
@@ -184,6 +215,25 @@ final class GameHost {
         }
     }
 
+    private AssetWatcher watchFiles() {
+        AssetWatcher all = new DirectoryWatcher(file.assets());
+        return new AssetWatcher() {
+            @Override
+            public void drainChanges(Consumer<String> changedPath) {
+                all.drainChanges(path -> {
+                    if (!ignored.test(path)) {
+                        changedPath.accept(path);
+                    }
+                });
+            }
+
+            @Override
+            public void close() {
+                all.close();
+            }
+        };
+    }
+
     private GameProject make(Class<?> type) {
         try {
             var constructor = type.getDeclaredConstructor();
@@ -196,6 +246,34 @@ final class GameHost {
             throw new IllegalStateException(type.getName() + " cannot be made: " + e.getCause(), e.getCause());
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException(type.getName() + " needs a constructor without arguments", e);
+        }
+    }
+
+    /** Whether the project can play a map by itself. */
+    boolean playsMaps() {
+        try {
+            return loader.loadClass(file.project()).getMethod("mapScene", String.class).getDeclaringClass()
+                    != GameProject.class;
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return false;
+        }
+    }
+
+    /** Whether the keyboard, and the mouse if the game wants to hold it, are this copy's now. */
+    void keys(boolean on) {
+        keys = on;
+        followCursor();
+    }
+
+    /** Whether the game holds the mouse now. */
+    boolean holdsCursor() {
+        return holdsCursor;
+    }
+
+    private void followCursor() {
+        if (holdsCursor != (wantsCursor && keys)) {
+            holdsCursor = !holdsCursor;
+            realInput.setCursorCatched(holdsCursor);
         }
     }
 
@@ -243,6 +321,21 @@ final class GameHost {
             game.render();
             tools.frame(realGraphics.getDeltaTime() * 1000f, (System.nanoTime() - start) / 1e6f);
         });
+    }
+
+    /** The game drew into the window's lower left corner; returns a copy of that, in {@code old} if it fits. */
+    Texture copyPicture(Texture old) {
+        Texture to = old;
+        if (to == null || to.getWidth() != width || to.getHeight() != height) {
+            if (to != null) {
+                to.dispose();
+            }
+            to = new Texture(width, height, Pixmap.Format.RGB888);
+        }
+        Gdx.gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, 0);
+        to.bind(0);
+        Gdx.gl.glCopyTexSubImage2D(GL20.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
+        return to;
     }
 
     /** What was posted up to now; what these post again waits a frame (the gamepad backend does so for ever). */
@@ -304,6 +397,7 @@ final class GameHost {
             for (LifecycleListener listener : List.copyOf(listeners)) {
                 inside(listener::dispose);
             }
+            inside(GameHost::forgetApplication);
         } catch (RuntimeException | LinkageError e) {
             LOG.error(file.name() + " failed while it was closed", e);
         }
@@ -312,8 +406,10 @@ final class GameHost {
         tools = null;
         game = null;
         processor = null;
-        realInput.setCursorCatched(false);
-        if (loader == null) {
+        wantsCursor = false;
+        followCursor();
+        if (loader == null || !ownsLoader) {
+            loader = null;
             return null;
         }
         try {
@@ -324,6 +420,16 @@ final class GameHost {
         WeakReference<ClassLoader> gone = new WeakReference<>(loader);
         loader = null;
         return gone;
+    }
+
+    /** libGDX keeps lists for each application, also when it has ended. */
+    private static void forgetApplication() {
+        Mesh.clearAllMeshes(Gdx.app);
+        Texture.clearAllTextures(Gdx.app);
+        Cubemap.clearAllCubemaps(Gdx.app);
+        TextureArray.clearAllTextureArrays(Gdx.app);
+        ShaderProgram.clearAllShaderPrograms(Gdx.app);
+        GLFrameBuffer.clearAllFrameBuffers(Gdx.app);
     }
 
     private String loaderName() {

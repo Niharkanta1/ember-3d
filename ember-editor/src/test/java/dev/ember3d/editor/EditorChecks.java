@@ -9,9 +9,12 @@ import com.badlogic.gdx.graphics.Color;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.LogLevel;
 import dev.ember3d.desktop.DesktopLogging;
+import dev.ember3d.devtools.internal.EmbeddedTools;
 import dev.ember3d.devtools.internal.editor.Command;
 import dev.ember3d.devtools.internal.editor.Editor;
 import dev.ember3d.devtools.internal.editor.KeptFile;
+import dev.ember3d.devtools.internal.editor.PlayedFiles;
+import dev.ember3d.ecs.World;
 import imgui.ImGui;
 import imgui.flag.ImGuiPopupFlags;
 import java.io.IOException;
@@ -138,8 +141,8 @@ public final class EditorChecks {
                 switch (frame[0]++) {
                     case 5 -> activate("map.yard");
                     case 40 -> host().inside(() -> host().tools().openForCheck("map.yard"));
-                    case 50 -> commands().find("game.edit").run().run();   // back to the game: writes the copies
-                    case 60 -> Runtime.getRuntime().halt(7);
+                    case 50 -> commands().find("game.play").run().run();   // writes the copies
+                    case 80 -> Runtime.getRuntime().halt(7);
                     default -> { }
                 }
             }
@@ -261,7 +264,11 @@ public final class EditorChecks {
 
     private void script() {
         picture("start-page", 20);
+        String only = System.getProperty("ember.checks.projects", "");
         for (ProjectFile p : List.copyOf(projects.projects())) {
+            if (!only.isEmpty() && !List.of(only.split(",")).contains(p.id())) {
+                continue;
+            }
             open(p.id());
             then(() -> {
                 say("%s: first frame after %d ms", p.name(), millis());
@@ -287,10 +294,10 @@ public final class EditorChecks {
                 say("%s opens with %s after %d ms", p.name(), first, shownAfter);
                 expect(program.host().tools().editing() && Objects.equals(first, program.activeId()),
                         p.name() + " must open in the scene with " + first + ", not " + program.activeId());
-                program.host().inside(program.host().tools()::toggleEditor);
+                expect(program.host().game().context().scenes().depth() == 2, "nothing of the game may start: "
+                        + program.host().game().context().scenes().stack());
             });
-            after(20, () -> expect(program.host() != null && !program.host().tools().editing(),
-                    p.name() + ": the game must run: " + program.error()));
+            plays(p);
         }
         open("demo-physics");
         assetBrowser();
@@ -315,20 +322,16 @@ public final class EditorChecks {
         manyObjects();
         hierarchy();
         prefabs();
-        then(() -> program.host().inside(() -> program.host().tools().playForCheck()));
-        picture("map-played", 120);
-        then(() -> {
-            String scene = program.host().game().context().scenes().current().getClass().getSimpleName();
-            say("playing the map runs %s", scene);
-            expect(scene.equals("YardScene") && !program.host().tools().editing(), "the map must be played: " + scene);
-        });
+        playing();
         materials();
         // The map again, with one change, and its game's own Quit button in another project.
         open("demo-world");
-        after(20, () -> program.host().inside(program.host().tools()::toggleEditor));
-        after(60, () -> click(0, 43));
+        after(30, () -> program.commands().find("game.start").run().run());
+        picture("quit", 60);
+        then(() -> clickIn(program.play().view, 0, 57));
         after(20, () -> {
-            expect(program.host() != null && program.host().tools().editing(), "a click on Quit must reach the game");
+            expect(!program.play().isRunning() && program.play().error() == null && program.host() != null,
+                    "a click on Quit must reach the game and end it");
             program.beforePanels = null;
         });
         open("demo-physics");
@@ -364,9 +367,9 @@ public final class EditorChecks {
         // Errors in the setup, in enter and in update.
         fails("setup", "config.devMode = devMode;",
                 "if (devMode) { throw new IllegalStateException(\"broken setup\"); }");
-        fails("enter", "config.devMode = devMode;", "config.devMode = devMode; "
+        failsPlaying("enter", "config.devMode = devMode;", "config.devMode = devMode; "
                 + scene("throw new IllegalStateException(\"broken enter\");", ""));
-        fails("update", "config.devMode = devMode;", "config.devMode = devMode; " + scene("",
+        failsPlaying("update", "config.devMode = devMode;", "config.devMode = devMode; " + scene("",
                 "throw new IllegalStateException(\"broken update\");"));
         then(() -> {
             putBack();
@@ -377,10 +380,6 @@ public final class EditorChecks {
             KeptFile file = program.openFile();
             expect(file != null && file.steps() == 1, "the map must have outlived the errors");
         });
-        // Quit.
-        then(() -> program.host().inside(() -> Gdx.app.exit()));
-        after(20, () -> expect(program.host() != null && program.host().tools().editing(),
-                "Quit must lead back to editing"));
         // Ten reloads.
         then(() -> heap = usedHeap());
         for (int i = 0; i < 10; i++) {
@@ -862,6 +861,324 @@ public final class EditorChecks {
         picture("error-in-" + where, 5);
     }
 
+    /** An error in a scene of the game ends only the copy that is played. */
+    private void failsPlaying(String where, String find, String replace) {
+        then(() -> {
+            putBack();
+            change(find, replace);
+            program.reload();
+        });
+        after(20, () -> {
+            expect(program.host() != null && program.error() == null, "the scene must not run the game's " + where);
+            program.commands().find("game.start").run().run();
+        });
+        after(20, () -> {
+            String why = program.play().error();
+            say("broken %s: %s", where, why);
+            expect(!program.play().isRunning() && why != null && why.contains("broken " + where)
+                    && why.contains("PhysicsDemo.java:"), "the error in " + where + " must be shown");
+            expect(program.host() != null && program.openFile() != null && program.openFile().steps() == 1,
+                    "the scene must go on after an error in " + where);
+        });
+        picture("error-in-" + where, 5);
+        then(() -> program.play().stop());
+    }
+
+    // ---- Playing beside the scene (F3-108) ----
+
+    private byte[] yard;
+    private long tick;
+    private double timeWas;
+
+    /** The whole game runs beside the scene, and so does its map when it can play one. */
+    private void plays(ProjectFile p) {
+        then(() -> {
+            begin();
+            program.commands().find("game.start").run().run();
+        });
+        steps.add(new Step(() -> frames > 600 || program.play().isShown(),
+                () -> say("%s plays after %d ms", p.name(), millis())));
+        picture(p.id() + "-game", 40);
+        then(() -> {
+            menus(p.name() + " while it runs");
+            expect(program.play().isRunning(), p.name() + ": the game must run: " + program.play().error());
+            expect(program.host() != null && program.host().tools().editing(), p.name() + ": and the scene too");
+            say("%s: %s", p.name(), GamePanel.line(program.play().scenes()));
+        });
+        boolean hasMap = p.startMap() != null && !p.id().equals("tumble-valley") && !p.id().equals("proto-heights");
+        int rounds = hasMap ? Integer.getInteger("ember.checks.rounds", 3) : 0;
+        then(() -> {
+            if (rounds > 0 && program.play().isRunning()) {
+                key(GLFW.GLFW_KEY_F5, 0);
+            }
+        });
+        after(5, () -> {
+            if (rounds == 0) {
+                return;
+            }
+            heap = usedHeap();
+            video = freeVideo();
+            sceneBefore = shown(scene()) + " " + program.openFile().steps();
+        });
+        for (int i = 0; i < rounds; i++) {
+            then(() -> {
+                if (program.play().isRunning()) {
+                    key(GLFW.GLFW_KEY_F5, 0);
+                }
+            });
+            after(5, () -> {
+                expect(!program.play().isRunning(), "F5 must stop the game");
+                begin();
+                key(GLFW.GLFW_KEY_F5, 0);
+            });
+            steps.add(new Step(() -> frames > 600 || frames > 3 && program.play().isShown(), () -> {
+                say("%s plays %s after %d ms", p.name(), program.play().request().map(), millis());
+                expect(millis() < 3000, "playing must begin within 3 s");
+            }));
+            after(30, () -> {
+                expect(program.play().isRunning(), p.name() + ": the map must run: " + program.play().error());
+                String line = GamePanel.line(program.play().scenes());
+                expect(line.contains("(" + p.startMap()), "the line must name the map: " + line);
+            });
+        }
+        then(() -> {
+            if (rounds > 0) {
+                key(GLFW.GLFW_KEY_F5, 0);
+            }
+        });
+        after(10, () -> {
+            if (rounds > 0) {
+                String now = shown(scene()) + " " + program.openFile().steps();
+                expect(now.equals(sceneBefore), "the scene must be as before: " + sceneBefore + " became " + now);
+                long grown = usedHeap() - heap;
+                say("%s, %d rounds: heap %+d MB, video %+d MB", p.name(), rounds, grown >> 20,
+                        video - freeVideo() >> 10);
+                expect(grown < 8L << 20, p.name() + ": the heap grew by " + (grown >> 20) + " MB");
+                key(GLFW.GLFW_KEY_F5, 0);
+            }
+        });
+        then(() -> {
+            Command here = program.commands().find("game.here");
+            fromHere = rounds > 0 && here.allowed().getAsBoolean();
+            if (fromHere) {
+                here.run().run();
+            }
+        });
+        after(40, () -> {
+            if (fromHere) {
+                say("%s plays from here: %s", p.name(), program.play().request());
+                expect(program.play().isRunning() && program.play().request().startAt() != null,
+                        p.name() + " must play from here: " + program.play().error());
+            }
+        });
+        picture(p.id() + "-map", hasMap ? 20 : 1);
+        then(() -> program.play().stop());
+        after(5, () -> { });
+    }
+
+    private String sceneBefore;
+    private boolean fromHere;
+    private int video;
+
+    /** Free video memory in KB, where the driver tells (NVIDIA); else 0. */
+    private static int freeVideo() {
+        java.nio.IntBuffer out = com.badlogic.gdx.utils.BufferUtils.newIntBuffer(16);
+        Gdx.gl.glGetIntegerv(0x9049, out);
+        while (Gdx.gl.glGetError() != 0) {   // not known to this driver
+        }
+        return out.get(0);
+    }
+
+    /** The yard with an unsaved crate, played while it is edited. */
+    private void playing() {
+        then(() -> {
+            for (int i = 0; i < 50 && program.openFile().steps() > 0; i++) {
+                program.commands().find("edit.undo").run().run();
+            }
+        });
+        after(10, () -> {
+            yard = readBytes(assets().resolve("maps/yard.map.json"));
+            stepsBefore = program.openFile().steps();
+            allNames = program.host().tools().objects();
+            program.host().inside(() -> program.host().tools().editorForCheck().fillForCheck("prefab.crate", 1));
+        });
+        after(5, () -> key(GLFW.GLFW_KEY_F5, 0));
+        picture("map-played", 120);
+        then(() -> {
+            PlaySession play = program.play();
+            String line = GamePanel.line(play.scenes());
+            say("playing the map runs %s", line);
+            expect(line.equals("YardScene (map.yard)"), "the map must be played: " + line);
+            expect(program.gameChosen() && play.view.focused, "the game must have the keys at first");
+            expect(program.view().width > 100f && play.view.width > 100f
+                    && (program.view().x + program.view().width <= play.view.x + 1f
+                    || play.view.x + play.view.width <= program.view().x + 1f), "both must be seen side by side");
+            List<String> now = program.host().tools().objects();
+            String added = now.get(now.size() - 1);
+            expect(!allNames.contains(added) && playedWorld().findByName(added) != World.NONE,
+                    "the unsaved crate must be in the game: " + added);
+            expect(Arrays.equals(yard, readBytes(assets().resolve("maps/yard.map.json"))), "nothing may be written");
+            pointer(handleX(0), handleY(), false);   // over the scene, but the game was clicked last
+        });
+        keys("S in the game does nothing in the scene", s -> s.mode().equals("NONE"), GLFW.GLFW_KEY_S);
+        then(() -> hold(true, GLFW.GLFW_KEY_W));
+        after(3, () -> {
+            expect(isDown(program.play().game()) && !isDown(program.host()), "W is down for the game only");
+            hold(false, GLFW.GLFW_KEY_W);
+            key(GLFW.GLFW_KEY_F1, GLFW.GLFW_MOD_SHIFT);
+        });
+        after(10, () -> {
+            expect(!program.gameChosen() && !program.play().view.focused && program.view().focused,
+                    "Shift + F1 must give the keys to the scene");
+            hold(true, GLFW.GLFW_KEY_W);
+        });
+        after(3, () -> {
+            expect(!isDown(program.play().game()) && isDown(program.host()), "W is down for the scene only");
+            hold(false, GLFW.GLFW_KEY_W);
+            key(GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL);
+        });
+        picture("edited-while-played", 20);
+        after(5, () -> {
+            expect(program.openFile().steps() == stepsBefore && program.play().isRunning(),
+                    "the scene must be edited while the game runs: " + program.openFile().steps());
+            key(GLFW.GLFW_KEY_PAUSE, 0);
+        });
+        after(5, () -> {
+            expect(program.play().isPaused(), "the Pause key must pause");
+            var time = program.play().game().game().context().time();
+            tick = time.fixedTick();
+            timeWas = time.elapsed();
+            program.play().step();
+        });
+        after(5, () -> {   // the first one fills up the step that the last frame had begun
+            var time = program.play().game().game().context().time();
+            expect(time.fixedTick() == tick + 1, "a step must be one tick: " + (time.fixedTick() - tick));
+            tick = time.fixedTick();
+            timeWas = time.elapsed();
+            program.play().step();
+        });
+        after(5, () -> {
+            var time = program.play().game().game().context().time();
+            expect(time.fixedTick() == tick + 1 && Math.abs(time.elapsed() - timeWas - 1f / 60f) < 1e-4f,
+                    "a step must be 1/60 s: " + (time.elapsed() - timeWas) + " " + (time.fixedTick() - tick));
+            key(GLFW.GLFW_KEY_PAUSE, 0);
+            // A value of the game, taken into the map.
+            program.play().inside(() -> {
+                World world = playedWorld();
+                world.get(world.findByName("crate-1"), dev.ember3d.physics.RigidBody.class).mass = 42f;
+                program.play().game().tools().takeForCheck("crate-1", "RigidBody");
+            });
+        });
+        after(20, () -> {
+            String undo = program.commands().find("edit.undo").label();
+            expect(program.openFile().steps() == stepsBefore + 1
+                    && undo.equals("Undo Take RigidBody of crate-1 from the game"), "it must be one step: " + undo);
+            String text = openText();
+            expect(text.contains("\"RigidBody.mass\": 42") && !text.contains("RigidBody.friction"),
+                    "only what differs may be in the map: " + text.lines().filter(l -> l.contains("crate-1")).toList());
+            program.commands().find("edit.undo").run().run();
+            program.play().inside(() -> program.play().game().tools().takeForCheck("crate-1", "Transform"));
+        });
+        after(20, () -> {
+            expect(program.openFile().steps() == stepsBefore + 1, "a pose must be one step");
+            say("the crate's pose in the map: %s", openText().lines().filter(l -> l.contains("\"crate-1\"")).toList());
+            program.commands().find("edit.undo").run().run();
+            clickIn(program.play().view, 0, 0);
+        });
+        picture("game-chosen", 30);
+        then(() -> pointer(100f, 415f, false));   // barrel-on-1 in the Entities panel
+        after(3, () -> pointer(100f, 415f, true));
+        after(3, () -> pointer(100f, 415f, false));
+        after(10, () -> pointer(1300f, 143f, false));   // its RigidBody, in the Inspector
+        after(3, () -> pointer(1300f, 143f, true));
+        after(3, () -> pointer(1300f, 143f, false));
+        picture("inspector-game", 20);
+        then(() -> clickIn(program.play().view, 131, 235));   // the demo's own button to the next scene
+        after(60, () -> {
+            String line = GamePanel.line(program.play().scenes());
+            expect(line.equals("WorksScene (map.works)"), "the line must follow the game: " + line);
+            expect("map.yard".equals(program.activeId()), "the scene must stay on its file");
+            EmbeddedTools.PanelView at = program.play().view;
+            pointer(at.x + 60f, at.y - 12f, false);   // Edit this map
+        });
+        after(5, () -> pointer(program.play().view.x + 60f, program.play().view.y - 12f, true));
+        after(5, () -> pointer(program.play().view.x + 60f, program.play().view.y - 12f, false));
+        picture("edit-this-map", 60);
+        then(() -> {
+            expect("map.works".equals(program.activeId()), "Edit this map must open it: " + program.activeId());
+            expect(program.play().isRunning(), "and the game goes on");
+            program.commands().find("file.close").run().run();
+        });
+        after(20, () -> expect("map.yard".equals(program.activeId()), "back to the yard: " + program.activeId()));
+        then(() -> {
+            expect(program.gameChosen(), "a click must choose the game");
+            program.beforePanels = null;
+            program.play().inside(() -> Gdx.app.postRunnable(() -> {
+                throw new IllegalStateException("broken while playing");
+            }));
+        });
+        after(10, () -> {
+            expect(!program.play().isRunning() && program.play().error().contains("broken while playing"),
+                    "the error must be shown: " + program.play().error());
+            expect(program.host() != null && "map.yard".equals(program.activeId()), "the scene must go on");
+        });
+        picture("game-failed", 5);
+        then(() -> {
+            program.play().stop();
+            heap = usedHeap();
+        });
+        for (int i = 0; i < 10; i++) {
+            then(() -> key(GLFW.GLFW_KEY_F5, 0));
+            after(20, () -> {
+                expect(program.play().isRunning(), "round after round: " + program.play().error());
+                key(GLFW.GLFW_KEY_F5, 0);
+            });
+            after(5, () -> expect(!program.play().isRunning(), "F5 must stop"));
+        }
+        then(() -> {
+            long now = usedHeap();
+            say("ten rounds of playing: heap %d MB before, %d MB after", heap >> 20, now >> 20);
+            expect(now - heap < 5L << 20, "the heap grew by " + (now - heap >> 20) + " MB");
+        });
+    }
+
+    private World playedWorld() {
+        return program.play().game().game().context().scenes().currentWorld();
+    }
+
+    private String openText() {
+        return new String(files108().get("maps/yard.map.json"), StandardCharsets.UTF_8);
+    }
+
+    private Map<String, byte[]> files108() {
+        try {
+            return PlayedFiles.of(assets(), "manifest.json", List.of(program.host().tools().document()));
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private static boolean isDown(GameHost copy) {
+        boolean[] out = new boolean[1];
+        copy.inside(() -> out[0] = Gdx.input.isKeyPressed(com.badlogic.gdx.Input.Keys.W));
+        return out[0];
+    }
+
+    private static void hold(boolean down, int key) {
+        long window = ((Lwjgl3Graphics) Gdx.graphics).getWindow().getWindowHandle();
+        GLFWKeyCallback callback = GLFW.glfwSetKeyCallback(window, null);
+        GLFW.glfwSetKeyCallback(window, callback);
+        callback.invoke(window, key, 0, down ? GLFW.GLFW_PRESS : GLFW.GLFW_RELEASE, 0);
+    }
+
+    private static byte[] readBytes(Path file) {
+        try {
+            return Files.readAllBytes(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** Groups, copies and frees objects of the open map with the keys, and drags one in the hierarchy (F3-104). */
     private void hierarchy() {
         then(() -> {
@@ -1000,6 +1317,7 @@ public final class EditorChecks {
 
     /** A model is imported and put into a map by one drag; another gets a new name everywhere, and then its old one. */
     private void assetBrowser() {
+        steps.add(new Step(() -> program.activeId() != null, () -> { }));
         after(10, () -> {
             ImGui.setWindowFocus(AssetBrowser.NAME);
             program.activate("map.yard");
@@ -1108,12 +1426,7 @@ public final class EditorChecks {
         });
         then(() -> program.commands().find("file.close").run().run());   // the next opening starts as the first did
         after(30, () -> {
-            if (program.host().tools().editing()) {
-                program.host().inside(program.host().tools()::toggleEditor);
-            }
-        });
-        after(30, () -> {
-            expect(!program.host().tools().editing() && program.tabs().ids().isEmpty(), "nothing may stay open: "
+            expect(program.tabs().ids().isEmpty(), "nothing may stay open: "
                     + program.tabs().ids());
             putAssetsBack();
             program.close();
@@ -1166,16 +1479,20 @@ public final class EditorChecks {
         };
     }
 
-    /** Clicks in the game, from the middle of its picture. */
-    private void click(int right, int below) {
-        int x = (int) handleX(right);
-        int y = (int) handleY() + below;
+    /** Clicks in a panel, from the middle of its picture. */
+    private void clickIn(EmbeddedTools.PanelView in, int right, int below) {
+        int x = (int) (in.x + in.width / 2f + right);
+        int y = (int) (in.y + in.height / 2f + below);
         pointer(x, y, false);
         List<Step> rest = new ArrayList<>(steps);
         steps.clear();
         after(4, () -> Gdx.input.getInputProcessor().mouseMoved(x, y));
-        after(2, () -> Gdx.input.getInputProcessor().touchDown(x, y, 0, 0));
-        after(4, () -> Gdx.input.getInputProcessor().touchUp(x, y, 0, 0));
+        after(2, () -> {
+            pointer(x, y, true);
+            Gdx.input.getInputProcessor().touchDown(x, y, 0, 0);
+        });
+        after(3, () -> pointer(x, y, false));
+        after(2, () -> Gdx.input.getInputProcessor().touchUp(x, y, 0, 0));
         steps.addAll(rest);
     }
 

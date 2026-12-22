@@ -12,7 +12,9 @@ import dev.ember3d.core.internal.TimeState;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.internal.DefaultEventBus;
 import dev.ember3d.ui.Ui;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
@@ -229,6 +231,20 @@ public final class SceneManager {
     /** Number of scenes in the stack. */
     public int depth() {
         return stack.size;
+    }
+
+    /** The scenes in the stack, the running one first (dev tools, F3-108). */
+    public List<Scene> stack() {
+        List<Scene> out = new ArrayList<>(stack.size);
+        for (int i = stack.size - 1; i >= 0; i--) {
+            out.add(stack.get(i));
+        }
+        return out;
+    }
+
+    /** The world of a scene in the stack (dev tools, F3-108). */
+    public World worldOf(Scene scene) {
+        return scene.worldInternal();
     }
 
     void attach(EngineContext context) {

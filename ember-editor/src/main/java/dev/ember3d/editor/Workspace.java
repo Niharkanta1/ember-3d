@@ -141,7 +141,8 @@ final class Workspace {
         OpenList[] out = new OpenList[1];
         Runnable changed = () -> write(project, out[0]);
         out[0] = entry == null || !entry.isObject() ? new OpenList(changed) : new OpenList(names(entry.get("recent")),
-                names(entry.get("toggled")), entry.getBoolean("byName", true), changed);
+                names(entry.get("toggled")), entry.getBoolean("byName", true),
+                entry.getBoolean("playsStart", false), changed);
         return out[0];
     }
 
@@ -155,6 +156,7 @@ final class Workspace {
         entry.addChild("recent", array(list.recent()));
         entry.addChild("toggled", array(list.toggled()));
         entry.addChild("byName", new JsonValue(list.byName()));
+        entry.addChild("playsStart", new JsonValue(list.playsStart()));
         json.addChild(project.toString(), entry);
         SetAside.write(openListFile, json.prettyPrint(JsonWriter.OutputType.json, 80));
     }

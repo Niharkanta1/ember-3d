@@ -26,6 +26,8 @@ final class HierarchyPanel {
     private static final String DRAGGED = "map objects";
 
     private final MapEditor map;
+    static final String WINDOW = "Hierarchy###editorHierarchy";
+
     private final MapEditor.Changes changes;
     private final PrefabLibrary prefabs;
     private final Hierarchy hierarchy = new Hierarchy(this::componentsOf);
@@ -120,7 +122,7 @@ final class HierarchyPanel {
         }
         ImGui.setNextWindowPos(320f, 120f, ImGuiCond.FirstUseEver);
         ImGui.setNextWindowSize(300f, 420f, ImGuiCond.FirstUseEver);
-        if (ImGui.begin("Hierarchy###editorHierarchy")) {
+        if (ImGui.begin(WINDOW)) {
             ImGui.setNextItemWidth(-1f);
             ImGui.inputTextWithHint("##hierarchyFilter", map.tree().state().items().size() + " object(s); filter",
                     filter);

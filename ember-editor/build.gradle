@@ -50,6 +50,8 @@ tasks.register('runChecks', JavaExec) {
     classpath = sourceSets.test.runtimeClasspath
     mainClass = 'dev.ember3d.editor.EditorChecks'
     systemProperty 'ember.devMode', 'true'
+    systemProperty 'ember.checks.projects', findProperty('only') ?: ''   // -Ponly=demo-physics: only these
+    systemProperty 'ember.checks.rounds', findProperty('rounds') ?: '3'   // of playing the map of each project
     systemProperty 'ember.repo', rootDir.absolutePath
     if (System.getProperty('os.name').toLowerCase().contains('mac')) {
         jvmArgs '-XstartOnFirstThread'

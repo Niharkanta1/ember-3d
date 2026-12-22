@@ -30,6 +30,10 @@ public final class KeptFile {
         return document == null ? null : document.id();
     }
 
+    public boolean isMap() {
+        return document instanceof MapDocument;
+    }
+
     /** Whether the editor was open, not the game playing. */
     public boolean editing() {
         return editing;
