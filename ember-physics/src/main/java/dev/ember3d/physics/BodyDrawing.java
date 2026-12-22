@@ -104,6 +104,7 @@ final class BodyDrawing implements ComponentDrawing<RigidBody> {
             case SPHERE -> capsule(shape.a, 0f);
             case CYLINDER -> cylinder(shape.a, shape.b / 2f);
             case HEIGHT_FIELD -> grid(shape);
+            case BOXES -> boxes(shape);
             default -> capsule(shape.a, Math.max(0f, shape.b / 2f - shape.a));
         }
         return null;
@@ -132,6 +133,24 @@ final class BodyDrawing implements ComponentDrawing<RigidBody> {
                 line(-x, i * y, j * z, x, i * y, j * z);
                 line(i * x, -y, j * z, i * x, y, j * z);
                 line(i * x, j * y, -z, i * x, j * y, z);
+            }
+        }
+    }
+
+    private void boxes(ShapeData shape) {
+        float[] s = shape.boxes;
+        Vector3 at = new Vector3(position);
+        for (int i = 0; i < s.length; i += 6) {
+            position.set(at).add(rotation.transform(a.set(s[i], s[i + 1], s[i + 2])));
+            box(s[i + 3], s[i + 4], s[i + 5]);
+        }
+        position.set(at);
+        for (int i = 0; i + 2 < shape.indices.length; i += 3) {
+            for (int k = 0; k < 3; k++) {
+                int from = shape.indices[i + k] * 3;
+                int to = shape.indices[i + (k + 1) % 3] * 3;
+                float[] p = shape.points;
+                line(p[from], p[from + 1], p[from + 2], p[to], p[to + 1], p[to + 2]);
             }
         }
     }

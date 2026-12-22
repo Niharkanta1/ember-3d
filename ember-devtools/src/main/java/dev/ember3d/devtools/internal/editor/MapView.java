@@ -229,6 +229,7 @@ final class MapView {
      */
     int load(MapDocument.Item item) {
         JsonValue alone = document.json(null, null, List.of(item));
+        alone.remove("tiles");   // the map's, not the object's
         IntArray made;
         try {
             made = loader.setStrict(true).loadData(world, document.id(), alone).entities();

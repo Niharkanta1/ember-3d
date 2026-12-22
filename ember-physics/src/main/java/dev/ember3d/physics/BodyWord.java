@@ -4,6 +4,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.BoundingBox;
 import dev.ember3d.data.LevelWord;
 import dev.ember3d.data.MeshRef;
+import dev.ember3d.data.SolidParts;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import java.util.List;
@@ -44,6 +45,20 @@ final class BodyWord implements LevelWord {
         }
         world.add(entity, body);
         return null;
+    }
+
+    @Override
+    public void applySolid(World world, int entity, SolidParts parts) {
+        world.remove(entity, RigidBody.class);
+        if (parts == null || parts.isEmpty()) {
+            return;
+        }
+        RigidBody body = new RigidBody();
+        body.shape = RigidBody.Shape.BOXES;
+        body.boxes = parts.boxes();
+        body.vertices = parts.vertices();
+        body.indices = parts.indices();
+        world.add(entity, body);
     }
 
     /** The sizes before the entity's scale, so that with it the shape is as large as the scaled bounds. */

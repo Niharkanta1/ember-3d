@@ -190,8 +190,8 @@ class MapDocumentTest {
     @Test
     void whatCouldNotBeKeptIsNotOpened() {
         for (String[] each : new String[][] {
-                {"{ \"version\": 4, \"objects\": [] }", "not a map of version 1 to 3"},
-                {"{ \"version\": 1, \"components\": {} }", "not a map of version 1 to 3"},
+                {"{ \"version\": 5, \"objects\": [] }", "not a map of version 1 to 4"},
+                {"{ \"version\": 1, \"components\": {} }", "not a map of version 1 to 4"},
                 {"{ \"version\": 1, \"objects\": [ { \"spawn\": \"x\" } ] }", "object 1 has no name"},
                 {"{ \"version\": 1, \"objects\": [ 5 ] }", "object 1 has no name"},
                 {"{ \"version\": 1, \"objects\": [ { \"name\": \"a\" }, { \"name\": \"a\" } ] }", "two objects are called"},
@@ -199,6 +199,10 @@ class MapDocumentTest {
             assertThatThrownBy(() -> new MapDocument("map.x", json(each[0]))).as(each[0])
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining(each[1]);
         }
+        MapDocument tiled = new MapDocument("map.x", json("{ \"version\": 4, \"objects\": [], "
+                + "\"tiles\": [ { \"map\": \"tilemap.house\" } ] }"));
+        assertThat(MapFiles.text(tiled.json())).as("tiles are kept in a version that has them (F3-109)")
+                .contains("\"version\": 4").contains("\"map\": \"tilemap.house\"");
         MapDocument odd = new MapDocument("map.x", json("{ \"version\": 1, \"note\": \"mine\", \"objects\": [ "
                 + "{ \"name\": \"a\", \"postion\": [1, 2, 3] } ] }"));
         assertThat(MapFiles.text(odd.json())).as("unknown keys are kept; the loader reports them")

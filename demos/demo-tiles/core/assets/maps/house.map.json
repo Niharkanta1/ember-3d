@@ -1,0 +1,9 @@
+{
+  "version": 4,
+  "environment": "env.day",
+  "objects": [
+    { "name": "player", "prefab": "prefab.player", "position": [19, 0.05, 28.4], "rotation": [180, 0, 0], "scale": 1 },
+    { "name": "guard", "prefab": "prefab.guard", "position": [15, 0.05, 17], "rotation": [0, 0, 0], "scale": 1 }
+  ],
+  "tiles": [ { "name": "house", "map": "tilemap.house" } ]
+}

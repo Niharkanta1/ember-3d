@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.pawn-player", "material": "material.tiles" },
+  "CapsuleBody": { "radius": 0.35, "height": 1.6, "layer": 1 },
+  "CharacterController": { "speed": 4 },
+  "CharacterControls": { "moveAxis": "move" },
+  "Team": { "id": 1 },
+  "Health": { "max": 1 }
+ }
+}

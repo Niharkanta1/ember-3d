@@ -16,6 +16,7 @@ import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelException;
 import dev.ember3d.scene3d.LevelNode;
 import dev.ember3d.scene3d.MapFile;
+import dev.ember3d.tiles.TileMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -47,12 +48,17 @@ import java.util.Objects;
  * NavMesh mesh = new NavMeshBuilder(settings).build(input);
  * }</pre>
  *
+ * <p>The tile maps of a level or map (F3-109) come with it: floors as {@code walk}, walls and blocks as {@code block},
+ * or as their tile set says. {@link #tileInput} reads those of a level as they are then, and {@link #version} changes
+ * with them, so a {@link NavStreamer} follows a wall that is taken away.
+ *
  * <p>With {@link #setTiling} it is also the source of a tiled mesh. For loading, not each frame.
  */
 @PublicApi
 public final class NavLevelInput implements NavTileSource {
 
     private static final String LINK = "navLink";
+    private static final float FAR = 1e9f;
     /** What a node without a mesh has as its collider: a cube of 1 m. */
     private static final float[] CUBE = {-.5f, -.5f, -.5f, .5f, -.5f, -.5f, .5f, -.5f, .5f, -.5f, -.5f, .5f,
             -.5f, .5f, -.5f, .5f, .5f, -.5f, .5f, .5f, .5f, -.5f, .5f, .5f};
@@ -62,9 +68,13 @@ public final class NavLevelInput implements NavTileSource {
     private final Assets assets;
     private final JsonReader reader = new JsonReader();
     private final NavInput collected = new NavInput();
+    /** Of the levels and maps added; not in {@link #collected}, as they change. */
+    private final List<TileMap> tileMaps = new ArrayList<>();
+    private final NavInput live = new NavInput();
     /** Models read so far, by ID and node. */
     private final Map<String, ModelGeometry> models = new HashMap<>();
     private final Map<String, List<ModelNode>> nodes = new HashMap<>();
+    private final Matrix4 box = new Matrix4();
     private int generation;
     private float tileSize;
     private float margin;
@@ -83,6 +93,7 @@ public final class NavLevelInput implements NavTileSource {
     public int add(Level level, NavInput out) {
         Reading reading = new Reading();
         read(level, reading);
+        reading.tiles.addAll(level.tileMaps());
         return finish(level.asset(), reading, out);
     }
 
@@ -96,6 +107,15 @@ public final class NavLevelInput implements NavTileSource {
         Reading reading = new Reading();
         if (base != null) {
             read(base, reading);
+            reading.tiles.addAll(base.tileMaps());
+        }
+        for (MapFile.Tiles tiles : map.tiles()) {
+            List<String> problems = new ArrayList<>();
+            TileMap read = TileMap.read(assets, tiles.map(), tiles.pose(), problems);
+            problems.forEach(problem -> reading.problems.add(tiles.where() + ": " + problem));
+            if (read != null) {
+                reading.tiles.add(read);
+            }
         }
         for (MapFile.MapObject object : map.objects()) {
             if (object.prefab() == null) {
@@ -109,6 +129,7 @@ public final class NavLevelInput implements NavTileSource {
     /** What one {@code add} has found. */
     private final class Reading {
         final NavInput input = new NavInput();
+        final List<TileMap> tiles = new ArrayList<>();
         final List<String> problems = new ArrayList<>();
 
         Reading() {
@@ -121,19 +142,51 @@ public final class NavLevelInput implements NavTileSource {
     }
 
     private int finish(String name, Reading reading, NavInput out) {
+        NavInput tiles = new NavInput();
+        for (TileMap map : reading.tiles) {
+            addTiles(map, -FAR, -FAR, FAR, FAR, tiles, reading.problems);
+        }
         if (!reading.problems.isEmpty()) {
             throw new LevelException("The navmesh input of '" + name + "' has problems", reading.problems);
         }
         collected.data.add(reading.input.data);
-        if (out != collected) {
-            out.data.add(reading.input.data);
-        }
-        return reading.input.triangleCount();
+        tileMaps.addAll(reading.tiles);
+        out.data.add(reading.input.data);
+        out.data.add(tiles.data);
+        return reading.input.triangleCount() + tiles.triangleCount();
+    }
+
+    private void addTiles(TileMap map, float minX, float minZ, float maxX, float maxZ, NavInput out,
+            List<String> problems) {
+        map.solids(minX, minZ, maxX, maxZ, (nav, parts, pose) -> {
+            if (nav.equals(NavWord.IGNORE)) {
+                return;
+            }
+            if (!NavWord.words().contains(nav)) {
+                String problem = map.asset() + ": nav of a tile group must be one of "
+                        + String.join(", ", NavWord.words()) + " (was \"" + nav + "\")";
+                if (!problems.contains(problem)) {
+                    problems.add(problem);
+                }
+                return;
+            }
+            int area = nav.equals(NavWord.BLOCK) ? NavAreas.NONE : area(nav);
+            float[] b = parts.boxes();
+            for (int i = 0; i < b.length; i += 6) {
+                box.set(pose).translate(b[i], b[i + 1], b[i + 2]).scale(2f * b[i + 3], 2f * b[i + 4], 2f * b[i + 5]);
+                out.addSolid(CUBE, CUBE.length / 3, CUBE_SIDES, CUBE_SIDES.length, box, area);
+            }
+            if (parts.indices().length > 0) {
+                out.addSolid(parts.vertices(), parts.vertices().length / 3, parts.indices(), parts.indices().length,
+                        pose, area);
+            }
+        });
     }
 
     /** Forgets what was added, for the next level. */
     public void clear() {
         collected.clear();
+        tileMaps.clear();
         models.clear();
         nodes.clear();
     }
@@ -361,6 +414,26 @@ public final class NavLevelInput implements NavTileSource {
             return false;
         }
         collected.data.cut(x - margin, z - margin, x + tileSize + margin, z + tileSize + margin, out.data);
+        if (!tileMaps.isEmpty()) {
+            live.clear();
+            for (TileMap map : tileMaps) {
+                addTiles(map, x - margin, z - margin, x + tileSize + margin, z + tileSize + margin, live,
+                        new ArrayList<>());
+            }
+            live.data.cut(x - margin, z - margin, x + tileSize + margin, z + tileSize + margin, out.data);
+        }
         return out.triangleCount() > 0;
+    }
+
+    /** {@inheritDoc} It changes with the tile maps of the levels that were added. */
+    @Override
+    public int version(int tileX, int tileZ) {
+        int sum = 0;
+        float x = tileX * tileSize;
+        float z = tileZ * tileSize;
+        for (int i = 0; i < tileMaps.size(); i++) {
+            sum += tileMaps.get(i).version(x - margin, z - margin, x + tileSize + margin, z + tileSize + margin);
+        }
+        return sum;
     }
 }

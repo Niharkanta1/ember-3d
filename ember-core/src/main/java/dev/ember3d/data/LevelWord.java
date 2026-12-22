@@ -26,4 +26,12 @@ public interface LevelWord {
      * @return null, or why it cannot, for the loader's list of problems
      */
     String apply(World world, int entity, MeshRef mesh, String value);
+
+    /**
+     * Makes the ground of a tile map solid for this word's module (F3-109): gives the entity, which has its
+     * {@code Transform}, a component of these parts, in place of one given before. {@code null} or empty parts take it
+     * away. By default nothing happens.
+     */
+    default void applySolid(World world, int entity, SolidParts parts) {
+    }
 }

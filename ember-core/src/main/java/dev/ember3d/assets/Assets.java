@@ -61,6 +61,21 @@ public interface Assets {
     }
 
     /**
+     * Registers one model made of copies of other models under {@code id} (F3-109), loaded at once: a mesh for each
+     * material, so that hundreds of copies are a few draw calls. The copies are baked in; the sources may be used
+     * elsewhere and must stay loaded, as their textures are drawn. Release it with {@link #unload(String)}.
+     *
+     * @param copies at least one
+     * @param oneMaterial true when the {@code Model} component names a material for all of it: then the materials of
+     *     the copies do not part the meshes
+     * @throws IllegalArgumentException if the id is taken, a source is no loaded model or has a skeleton, or nothing
+     *     has triangles
+     */
+    default void createModel(String id, List<ModelCopy> copies, boolean oneMaterial) {
+        throw new UnsupportedOperationException("these assets cannot make models");
+    }
+
+    /**
      * Rewrites a made model's vertices and indices in its GL mesh; nothing is allocated. Entities that draw the model
      * show the change at once; a {@code Model} component added after the call gets bounds that fit it.
      *
@@ -79,6 +94,11 @@ public interface Assets {
      */
     default void unload(String id) {
         throw new UnsupportedOperationException("these assets cannot make models");
+    }
+
+    /** Increases with every {@link #unload}: whoever keeps a model by its id looks again, as the id may be reused. */
+    default int unloads() {
+        return 0;
     }
 
     /**

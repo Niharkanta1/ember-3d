@@ -42,7 +42,8 @@ final class ShapeReader {
         if (c.shape == null) {
             return fail("RigidBody.shape is null");
         }
-        if (c.trigger && (c.shape == RigidBody.Shape.MESH || c.shape == RigidBody.Shape.HEIGHT_FIELD)) {
+        if (c.trigger && (c.shape == RigidBody.Shape.MESH || c.shape == RigidBody.Shape.HEIGHT_FIELD
+                || c.shape == RigidBody.Shape.BOXES)) {
             return fail("RigidBody.shape " + c.shape + " is not for a trigger, as a surface has no inside; use HULL");
         }
         float sx = Math.abs(scale.x);
@@ -101,6 +102,9 @@ final class ShapeReader {
             case HEIGHT_FIELD -> {
                 return heightField(c, scale, out);
             }
+            case BOXES -> {
+                return boxes(c, scale, out);
+            }
             case HULLS -> {
                 return hulls(c, scale, out);
             }
@@ -139,6 +143,44 @@ final class ShapeReader {
         out.c = c.cellSize * scale.z;
         out.heights = c.heights;
         out.samples = n;
+        return out;
+    }
+
+    private ShapeData boxes(RigidBody c, Vector3 scale, ShapeData out) {
+        if (c.type != RigidBody.Type.STATIC) {
+            return fail("RigidBody.shape BOXES is only for type STATIC, not " + c.type);
+        }
+        float[] given = c.boxes == null ? new float[0] : c.boxes;
+        boolean triangles = c.vertices != null && c.indices != null && c.indices.length > 0;
+        if (given.length % 6 != 0 || given.length == 0 && !triangles) {
+            return fail("RigidBody.boxes holds " + given.length + " numbers and needs six for each box");
+        }
+        out.boxes = given.clone();
+        for (int i = 0; i < given.length; i += 6) {
+            for (int axis = 0; axis < 3; axis++) {
+                float s = axis == 0 ? scale.x : axis == 1 ? scale.y : scale.z;
+                out.boxes[i + axis] *= s;
+                out.boxes[i + 3 + axis] *= Math.abs(s);
+                if (!Float.isFinite(out.boxes[i + axis]) || !good(out.boxes[i + 3 + axis])) {
+                    return fail("RigidBody.boxes: box " + i / 6 + " needs a finite centre and sizes above 0");
+                }
+            }
+        }
+        out.indices = triangles ? c.indices : new int[0];
+        if (triangles) {
+            for (int index : out.indices) {
+                if (index < 0 || index * 3 + 2 >= c.vertices.length) {
+                    return fail("RigidBody.indices names point " + index + " of " + c.vertices.length / 3);
+                }
+            }
+            if (scale.x * scale.y * scale.z < 0f) {
+                return fail("RigidBody.shape BOXES with triangles: the entity's scale " + scale + " is mirrored");
+            }
+            out.points = scaled(c.vertices, scale, "RigidBody.vertices");
+            if (out.points == null) {
+                return null;
+            }
+        }
         return out;
     }
 

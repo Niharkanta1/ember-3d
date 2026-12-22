@@ -116,10 +116,7 @@ final class Shapes {
     private Shape base(ShapeData data) {
         Shape shape;
         switch (data.kind) {
-            case BOX -> {
-                v.Set(data.a, data.b, data.c);
-                shape = new BoxShape(v, Math.min(EDGE, 0.2f * Math.min(data.a, Math.min(data.b, data.c))));
-            }
+            case BOX -> shape = box(data.a, data.b, data.c);
             case SPHERE -> shape = new SphereShape(data.a);
             case CAPSULE -> {
                 float straight = data.b / 2f - data.a;
@@ -132,6 +129,9 @@ final class Shapes {
             }
             case HULL -> {
                 return hull(data.points);
+            }
+            case BOXES -> {
+                return boxes(data);
             }
             case HULLS -> {
                 return hulls(data);
@@ -176,6 +176,36 @@ final class Shapes {
         }
         ConvexHullShapeSettings settings = new ConvexHullShapeSettings(list);
         list.dispose();
+        return create(settings);
+    }
+
+    private BoxShape box(float x, float y, float z) {
+        v.Set(x, y, z);
+        return new BoxShape(v, Math.min(EDGE, 0.2f * Math.min(x, Math.min(y, z))));
+    }
+
+    /** Boxes, and triangles if there are any, as one shape (F3-109). */
+    private Shape boxes(ShapeData data) {
+        StaticCompoundShapeSettings settings = new StaticCompoundShapeSettings();
+        q.Set(0f, 0f, 0f, 1f);
+        float[] b = data.boxes;
+        for (int i = 0; i < b.length; i += 6) {
+            Shape part = box(b[i + 3], b[i + 4], b[i + 5]);
+            part.AddRef();
+            v.Set(b[i], b[i + 1], b[i + 2]);
+            settings.AddShape(v, q, part);
+            part.Release();   // the settings, and then the whole, keep it
+        }
+        if (data.indices.length > 0) {
+            Shape part = mesh(data.points, data.indices);
+            if (part == null) {
+                settings.dispose();
+                return null;
+            }
+            v.Set(0f, 0f, 0f);
+            settings.AddShape(v, q, part);
+            part.Release();
+        }
         return create(settings);
     }
 

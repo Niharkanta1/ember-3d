@@ -19,7 +19,8 @@ task (the developer's rule, 2026-12-22). The phase's chapter, `../07-editor.md`,
 | [The Object panel](inspector.md) | Values of one object or many, help for your own components | I3-1150, 2026-12-22 |
 | [Materials](materials.md) | Changing and making materials on a ball, a cube or a model | I3-1150, 2026-12-22 |
 | [Environment, lights and post effects](environment.md) | Sky, sun, fog, bloom and other effects, lights, areas with their own mood, day and night | I3-1155, 2026-12-22 |
+| [Tile maps](tiles.md) | Writing tile sets and tile maps, what the editor does with them until the tile builder | I3-1170, 2026-12-22 |
 | [Maps and prefabs](../04b-map-and-prefab-editor.md) | The map and prefab editor, with rooms for generated worlds | Phase 4b, keys of I3-1150 |
 
-**Not there yet:** tiles, dungeons, terrain, particles and the shader graph. Their pages come with them; the order is in
+**Not there yet:** painting tiles, dungeons, terrain, particles and the shader graph. Their pages come with them; the order is in
 `../../IMPLEMENTATION_PLAN.md`, Phase 7.

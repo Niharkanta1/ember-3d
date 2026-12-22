@@ -1,0 +1,17 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Tiles demo (F3-109): a house of tiles, and a city of 10 000 cells; shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    implementation project(':ember-physics')
+    implementation project(':ember-nav')
+    implementation project(':kits:kit-physics')
+    implementation project(':kits:kit-nav')
+    testImplementation testFixtures(project(':ember-core'))
+    testImplementation libs.gdx.backend.headless   // the house without a window
+    testRuntimeOnly libs.xjolt.desktop
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+}

@@ -339,6 +339,18 @@ public final class World {
         systemsByPhase[system.phase().ordinal()].add(system);
     }
 
+    /** The system of this class that was added, or null. */
+    public <T extends EntitySystem> T system(Class<T> type) {
+        for (Array<EntitySystem> systems : systemsByPhase) {
+            for (EntitySystem system : systems) {
+                if (system.getClass() == type) {
+                    return type.cast(system);
+                }
+            }
+        }
+        return null;
+    }
+
     /**
      * Runs this phase's systems. The scene manager calls it for the active scene's world (I-070); call it
      * yourself only for worlds you run manually. {@code FIXED} first copies every transform's current state to

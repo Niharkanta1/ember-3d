@@ -19,7 +19,7 @@ import net.mgsx.gltf.scene3d.scene.SceneModel;
  * own material is matte (metallic 0, roughness 1): glTF's defaults are fully metallic, which draws black without a sky
  * picture to reflect.
  */
-final class MadeModel {
+final class MadeModel implements Made {
 
     /** GL meshes made since start; tests count them to see that a pool is reused. */
     private static int meshesMade;
@@ -106,21 +106,21 @@ final class MadeModel {
         }
         mesh.setVertices(vertices, 0, vertexCount * stride);
         mesh.setIndices(data.indices, 0, indexCount);
-        bounds(p);
+        bounds(part, p, vertexCount, 3, 0);
     }
 
     /**
      * The part's bounds from the positions. {@code MeshPart.update()} would read them back from the GL buffer through
      * every index, which took tens of milliseconds for a ground area on the phone.
      */
-    private void bounds(float[] p) {
+    static void bounds(MeshPart part, float[] p, int count, int stride, int offset) {
         float minX = Float.POSITIVE_INFINITY;
         float minY = Float.POSITIVE_INFINITY;
         float minZ = Float.POSITIVE_INFINITY;
         float maxX = Float.NEGATIVE_INFINITY;
         float maxY = Float.NEGATIVE_INFINITY;
         float maxZ = Float.NEGATIVE_INFINITY;
-        for (int i = 0; i < vertexCount * 3; i += 3) {
+        for (int i = offset; i < count * stride; i += stride) {
             minX = Math.min(minX, p[i]);
             maxX = Math.max(maxX, p[i]);
             minY = Math.min(minY, p[i + 1]);
@@ -133,7 +133,13 @@ final class MadeModel {
         part.radius = part.halfExtents.len();
     }
 
-    void dispose() {
+    @Override
+    public SceneAsset asset() {
+        return asset;
+    }
+
+    @Override
+    public void dispose() {
         model.dispose();
     }
 

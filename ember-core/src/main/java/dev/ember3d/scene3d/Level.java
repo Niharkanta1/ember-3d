@@ -4,6 +4,9 @@ import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.ObjectIntMap;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.World;
+import dev.ember3d.tiles.TileMap;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -19,13 +22,15 @@ public final class Level {
     private final String asset;
     private final String environment;
     private final IntArray entities;
-    private final LevelNode[] markers;
+    private final List<LevelNode> markers;
     private final ObjectIntMap<String> byNode;
     private final Map<String, String> parents;   // of map objects, by name
+    private final Map<String, TileMap> tiles;
     private final List<String> problems;
 
-    Level(World world, String asset, String environment, IntArray entities, LevelNode[] markers,
-            ObjectIntMap<String> byNode, Map<String, String> parents, List<String> problems) {
+    Level(World world, String asset, String environment, IntArray entities, List<LevelNode> markers,
+            ObjectIntMap<String> byNode, Map<String, String> parents, Map<String, TileMap> tiles,
+            List<String> problems) {
         this.world = world;
         this.asset = asset;
         this.environment = environment;
@@ -33,6 +38,7 @@ public final class Level {
         this.markers = markers;
         this.byNode = byNode;
         this.parents = parents;
+        this.tiles = tiles;
         this.problems = List.copyOf(problems);
         for (LevelNode marker : markers) {
             marker.owner = this;
@@ -104,14 +110,24 @@ public final class Level {
         Objects.requireNonNull(out, "out");
         int index = parents.isEmpty() ? -1 : indexOf(entity);
         if (mine(index)) {
-            String name = markers[index].node;
+            String name = markers.get(index).node;
             for (int i = 0; i < entities.size; i++) {
-                if (name.equals(parents.get(markers[i].node)) && mine(i)) {
+                if (name.equals(parents.get(markers.get(i).node)) && mine(i)) {
                     out.add(entities.get(i));
                 }
             }
         }
         return out;
+    }
+
+    /** The tile maps of the map (F3-109), in file order. */
+    public Collection<TileMap> tileMaps() {
+        return Collections.unmodifiableCollection(tiles.values());
+    }
+
+    /** The tile map with this name, which is its asset ID where the map gives it none; null if there is none. */
+    public TileMap tiles(String name) {
+        return tiles.get(name);
     }
 
     /** Problems with nodes that were skipped when the loader was not strict; empty otherwise. */
@@ -121,6 +137,7 @@ public final class Level {
 
     /** Destroys the level's entities that are still alive. */
     public void unload() {
+        tiles.values().forEach(TileMap::release);
         for (int i = 0; i < entities.size; i++) {
             if (mine(i)) {
                 world.destroy(entities.get(i));
@@ -143,6 +160,6 @@ public final class Level {
             return false;
         }
         int entity = entities.get(i);
-        return world.isAlive(entity) && world.get(entity, LevelNode.class) == markers[i];
+        return world.isAlive(entity) && world.get(entity, LevelNode.class) == markers.get(i);
     }
 }

@@ -26,6 +26,7 @@ import dev.ember3d.assets.AssetReloaded;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.assets.AsyncLoad;
 import dev.ember3d.assets.MeshData;
+import dev.ember3d.assets.ModelCopy;
 import dev.ember3d.core.Log;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -91,7 +92,9 @@ public final class GdxAssets implements Assets, Disposable {
     private final ObjectMap<String, Object> fallbacks = new ObjectMap<>();
     private final ObjectMap<String, TextureRegion> regions = new ObjectMap<>();
     private final ObjectSet<String> warnedRegions = new ObjectSet<>();
-    private final ObjectMap<String, MadeModel> made = new ObjectMap<>();   // models made from code (F3-078)
+    private final ObjectMap<String, Made> made = new ObjectMap<>();   // models made from code (F3-078)
+    private final MergedModels merged = new MergedModels();
+    private int unloads;
     private Pixmap magentaPixmap;
     private Texture magentaTexture;
     private BitmapFont fallbackFont;
@@ -223,13 +226,13 @@ public final class GdxAssets implements Assets, Disposable {
 
     @Override
     public <T> T get(String id, Class<T> type) {
-        MadeModel model = made.get(id);
+        Made model = made.get(id);
         if (model != null) {
             if (!type.isAssignableFrom(SceneAsset.class)) {
                 throw new IllegalArgumentException("Asset \"" + id + "\" is a model made from code, not a "
                         + type.getSimpleName());
             }
-            return type.cast(model.asset);
+            return type.cast(model.asset());
         }
         AssetManifest.Entry entry = entry(id);
         if (!type.isAssignableFrom(entry.type().assetClass())) {
@@ -563,6 +566,17 @@ public final class GdxAssets implements Assets, Disposable {
 
     @Override
     public void createModel(String id, MeshData mesh) {
+        free(id);
+        made.put(id, new MadeModel(id, mesh));
+    }
+
+    @Override
+    public void createModel(String id, List<ModelCopy> copies, boolean oneMaterial) {
+        free(id);
+        made.put(id, merged.make(this, id, copies, oneMaterial));
+    }
+
+    private void free(String id) {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException("A made model needs an id");
         }
@@ -572,12 +586,13 @@ public final class GdxAssets implements Assets, Disposable {
         if (made.containsKey(id)) {
             throw new IllegalArgumentException("Model id \"" + id + "\" is taken by a made model; unload it first");
         }
-        made.put(id, new MadeModel(id, mesh));
     }
 
     @Override
     public void updateModel(String id, MeshData mesh) {
-        MadeModel model = madeModel(id);
+        if (!(madeModel(id) instanceof MadeModel model)) {
+            throw new IllegalArgumentException("Model \"" + id + "\" is made of others and cannot be rewritten");
+        }
         mesh.check(id);
         String mismatch = model.mismatch(mesh);
         if (mismatch != null) {
@@ -590,10 +605,16 @@ public final class GdxAssets implements Assets, Disposable {
     public void unload(String id) {
         madeModel(id).dispose();
         made.remove(id);
+        unloads++;
     }
 
-    private MadeModel madeModel(String id) {
-        MadeModel model = made.get(id);
+    @Override
+    public int unloads() {
+        return unloads;
+    }
+
+    private Made madeModel(String id) {
+        Made model = made.get(id);
         if (model == null) {
             throw new IllegalArgumentException("No model was made under \"" + id + "\"");
         }
@@ -607,7 +628,7 @@ public final class GdxAssets implements Assets, Disposable {
 
     @Override
     public void dispose() {
-        for (MadeModel model : made.values()) {
+        for (Made model : made.values()) {
             model.dispose();
         }
         made.clear();

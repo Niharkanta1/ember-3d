@@ -25,20 +25,41 @@ import java.util.Set;
  *
  * <p>Version 3 (F3-104) lets an object name a {@code "parent"}, another object of the map: its pose is then relative to
  * the parent's. {@link #objects()} has the poses as written, {@link #placed()} and {@link #worldPose} where they are.
+ *
+ * <p>Version 4 (F3-109) adds {@code "tiles"}, the tile maps of the map: {@code { "name": "house", "map":
+ * "tilemap.house", "position": [0, 0, 0], "rotation": 90 }}, all but {@code map} optional, turned in degrees about +Y.
  */
 @PublicApi
 public final class MapFile {
 
     /** The version maps are written with. */
-    public static final int VERSION = 3;
+    public static final int VERSION = 4;
     /** The oldest version still read. */
     public static final int OLDEST = 1;
 
-    private static final String FILE_KEYS = "version, base, environment, objects, place (version 2)";
+    private static final String FILE_KEYS = "version, base, environment, objects, place (version 2), tiles (version 4)";
+    private static final String TILE_KEYS = "name, map, position, rotation";
     private static final String OBJECT_KEYS =
             "name, position, rotation, scale, prefab, spawn, model, collider, set, properties, parent, attached";
     /** Keys of an object that game properties may not repeat, because {@link LevelNode#properties} has both. */
     private static final Set<String> OWN_KEYS = Set.of("prefab", "spawn", "model", "collider");
+
+    /**
+     * One placed tile map (F3-109).
+     *
+     * @param name its own name in the map; the asset ID when it has none
+     * @param where for messages
+     * @param map the asset ID of the tile map file
+     * @param rotation degrees about +Y
+     */
+    @PublicApi
+    public record Tiles(String name, String where, String map, Vector3 position, float rotation) {
+
+        /** Where its cell (0, 0) begins, in the map. */
+        public Matrix4 pose() {
+            return new Matrix4(position, new Quaternion(Vector3.Y, rotation), new Vector3(1f, 1f, 1f));
+        }
+    }
 
     /**
      * One placed object; at most one of prefab, spawn and model is not null.
@@ -65,17 +86,19 @@ public final class MapFile {
     private final List<MapObject> objects;
     private final int version;
     private final JsonValue place;
+    private final List<Tiles> tiles;
     /** Where the objects that have a parent are in the map, by name. */
     private final Map<String, Matrix4> poses;
     private List<MapObject> placed;
 
     private MapFile(String base, String environment, List<MapObject> objects, int version, JsonValue place,
-            Map<String, Matrix4> poses) {
+            List<Tiles> tiles, Map<String, Matrix4> poses) {
         this.base = base;
         this.environment = environment;
         this.objects = objects;
         this.version = version;
         this.place = place;
+        this.tiles = tiles;
         this.poses = poses;
     }
 
@@ -127,9 +150,14 @@ public final class MapFile {
         return pose != null ? out.set(pose) : out.set(object.position(), object.rotation(), object.scale());
     }
 
-    /** The version the file was written with: 1 to 3. */
+    /** The version the file was written with: 1 to 4. */
     public int version() {
         return version;
+    }
+
+    /** The tile maps placed in the map (F3-109), in file order. */
+    public List<Tiles> tiles() {
+        return tiles;
     }
 
     /** The {@code "place"} header as written (F3-090), or null when the map is no place; not to be changed. */
@@ -160,6 +188,7 @@ public final class MapFile {
         JsonValue environment = null;
         JsonValue objects = null;
         JsonValue place = null;
+        JsonValue tiles = null;
         for (JsonValue v = root != null && root.isObject() ? root.child : null; v != null; v = v.next) {
             switch (v.name) {
                 case "version" -> version = v;
@@ -167,6 +196,7 @@ public final class MapFile {
                 case "environment" -> environment = v;
                 case "objects" -> objects = v;
                 case "place" -> place = v;
+                case "tiles" -> tiles = v;
                 default -> problems.add(id + ": unknown key \"" + v.name + "\" (known: " + FILE_KEYS + ")");
             }
         }
@@ -189,6 +219,12 @@ public final class MapFile {
         if (!unusable.isEmpty()) {
             throw new LevelException("'" + id + "' is not a map this engine can load", unusable);
         }
+        List<Tiles> tileMaps = new ArrayList<>();
+        if (tiles != null && version.asLong() < 4) {
+            problems.add(id + ": \"tiles\" needs version 4 (the file says " + version.asLong() + "); it is left out");
+        } else if (tiles != null) {
+            tileMaps = tiles(id, tiles, problems);
+        }
         List<MapObject> out = new ArrayList<>();
         Set<String> names = new HashSet<>();
         int index = 0;
@@ -201,7 +237,63 @@ public final class MapFile {
         Map<String, Matrix4> poses = new HashMap<>();
         out = placeable(out, names, poses, problems);
         return new MapFile(base == null ? null : text(base, id, problems),
-                environment == null ? null : text(environment, id, problems), out, version.asInt(), place, poses);
+                environment == null ? null : text(environment, id, problems), out, version.asInt(), place,
+                List.copyOf(tileMaps), poses);
+    }
+
+    private static List<Tiles> tiles(String id, JsonValue json, List<String> problems) {
+        List<Tiles> out = new ArrayList<>();
+        if (!json.isArray()) {
+            problems.add(id + ": \"tiles\" must be a list; it is left out");
+            return out;
+        }
+        Set<String> names = new HashSet<>();
+        int number = 1;
+        for (JsonValue v = json.child; v != null; v = v.next, number++) {
+            String where = id + ", tiles " + number;
+            int before = problems.size();
+            String name = null;
+            String map = null;
+            Vector3 position = new Vector3();
+            float rotation = 0f;
+            if (!v.isObject()) {
+                problems.add(where + ": must be an object ({ \"map\": ... })");
+            }
+            for (JsonValue k = v.isObject() ? v.child : null; k != null; k = k.next) {
+                switch (k.name) {
+                    case "name" -> name = text(k, where, problems);
+                    case "map" -> map = text(k, where, problems);
+                    case "position" -> {
+                        if (k.isArray() && k.size == 3 && k.get(0).isNumber() && k.get(1).isNumber()
+                                && k.get(2).isNumber()) {
+                            position.set(k.getFloat(0), k.getFloat(1), k.getFloat(2));
+                        } else {
+                            problems.add(where + ": \"position\" must be [x, y, z]");
+                        }
+                    }
+                    case "rotation" -> {
+                        if (k.isNumber()) {
+                            rotation = k.asFloat();
+                        } else {
+                            problems.add(where + ": \"rotation\" must be a number of degrees");
+                        }
+                    }
+                    default -> problems.add(where + ": unknown key \"" + k.name + "\" (known: " + TILE_KEYS + ")");
+                }
+            }
+            if (problems.size() > before) {
+                continue;
+            }
+            name = name == null ? map : name;
+            if (map == null) {
+                problems.add(where + ": names no \"map\"");
+            } else if (!names.add(name)) {
+                problems.add(where + ": other tiles are called \"" + name + "\"; give each a \"name\"");
+            } else {
+                out.add(new Tiles(name, where, map, position, rotation));
+            }
+        }
+        return out;
     }
 
     /**

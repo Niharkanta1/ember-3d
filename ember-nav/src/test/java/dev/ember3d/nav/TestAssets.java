@@ -36,8 +36,18 @@ final class TestAssets implements AutoCloseable {
     final World world = new World(true);
     final LevelLoader loader;
 
-    /** The tower as it is, or with some of its text changed, and a map over it. */
-    TestAssets(Path folder, String tower, String map) throws IOException {
+    /**
+     * The tower as it is, or with some of its text changed, and a map over it.
+     *
+     * @param jsons more files: the id and the text of each
+     */
+    TestAssets(Path folder, String tower, String map, String... jsons) throws IOException {
+        StringBuilder more = new StringBuilder();
+        for (int i = 0; i < jsons.length; i += 2) {
+            Files.writeString(folder.resolve(jsons[i] + ".json"), jsons[i + 1]);
+            more.append(", { \"id\": \"").append(jsons[i]).append("\", \"path\": \"").append(jsons[i])
+                    .append(".json\", \"type\": \"json\", \"group\": \"all\" }\n");
+        }
         Files.writeString(folder.resolve("tower.gltf"), tower);
         Files.writeString(folder.resolve("yard.map.json"), map);
         Files.writeString(folder.resolve("crate.json"), "{ \"version\": 1, \"components\": { \"Transform\": {} } }");
@@ -47,7 +57,7 @@ final class TestAssets implements AutoCloseable {
         Gdx.gl20 = nothing(GL20.class);
         Gdx.gl = Gdx.gl20;
         Gdx.app = nothing(Application.class);
-        assets = new GdxAssets(AssetManifest.parse(MANIFEST, "test"),
+        assets = new GdxAssets(AssetManifest.parse(MANIFEST.replace("] }", more.append("] }")), "test"),
                 path -> Gdx.files.absolute(Path.of(path).isAbsolute() ? path : folder.resolve(path).toString()));
         assets.loadGroup("all").finish();
         ComponentRegistry registry = new ComponentRegistry();

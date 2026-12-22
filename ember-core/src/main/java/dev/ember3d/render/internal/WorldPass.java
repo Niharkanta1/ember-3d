@@ -377,7 +377,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     private final EnvironmentStage stage;
     private final SkyDraw sky;
     /** Instanced groups by asset, then by material ("" for none) (F3-018). */
-    private final ObjectMap<String, ObjectMap<String, InstancedGroup>> groups = new ObjectMap<>();
+    final ObjectMap<String, ObjectMap<String, InstancedGroup>> groups = new ObjectMap<>();
     private final Array<InstancedGroup> activeGroups = new Array<>(false, 8);
     private final Instanced instanced = new Instanced();
     private final InstancedShadows instancedShadowCasters = new InstancedShadows();
@@ -562,7 +562,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         instancedEntities.clear();
         int stamp = libraryStamp;
         beginInstancedFrame();
-        instances.beginFrame(assets.generation());
+        instances.beginFrame(modelStamp());
         if (animator != null) {
             animator.beginFrame(world, delta, alpha);
         }
@@ -571,7 +571,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             int entity = entities.get(i);
             Model model = world.get(entity, Model.class);
             if (model.instanced && model.node == null
-                    && addInstance(entity, model, assets.generation(), stamp, alpha)) {
+                    && addInstance(entity, model, modelStamp(), stamp, alpha)) {
                 if (others.size > 0 && model.visible) {
                     instancedEntities.add(entity);
                 }
@@ -637,7 +637,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
                 }
             }
         }
-        addRecordBatches(assets.generation(), stamp, alpha);
+        addRecordBatches(modelStamp(), stamp, alpha);
         instances.endFrame();
         if (animator != null) {
             animator.endFrame();
@@ -681,9 +681,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         beginInstancedFrame();
         for (int i = 0; i < instancedEntities.size; i++) {
             int entity = instancedEntities.get(i);
-            addInstance(entity, world.get(entity, Model.class), assets.generation(), libraryStamp, alpha);
+            addInstance(entity, world.get(entity, Model.class), modelStamp(), libraryStamp, alpha);
         }
-        addRecordBatches(assets.generation(), libraryStamp, alpha);
+        addRecordBatches(modelStamp(), libraryStamp, alpha);
         drawColors(v, 0f);
         drawCalls = drawnCalls;
     }
@@ -816,6 +816,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         return lead.culling.culled();
     }
 
+    /** Changes when an asset may be another one than before: at a reload, or when a made model is unloaded (F3-109). */
+    int modelStamp() {
+        return assets.generation() + assets.unloads();
+    }
+
     /**
      * Adds an instanced entity to its group (F3-018). False when the entity is drawn on its own instead (the group
      * draws per entity) or not at all (hidden, or the asset cannot be had: then it is skipped, true).
@@ -836,7 +841,12 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             byMaterial.put(materialKey, group);
         }
         if (group.generation != generation) {
-            group.reset();
+            int reloads = assets.generation();
+            if (group.reloads != reloads || group.template == null
+                    || resolve(entity, model.asset) != group.template.asset) {   // else another model was unloaded
+                group.reset();
+                group.reloads = reloads;
+            }
             group.generation = generation;
         }
         if (group.template == null) {
@@ -994,7 +1004,12 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
                 continue;
             }
             if (b.generation != generation || !c.model.equals(b.asset)) {
-                b.release(recordPool);
+                int reloads = assets.generation();
+                if (b.reloads != reloads || b.template == null || !c.model.equals(b.asset)
+                        || resolve(entity, c.model) != b.template.asset) {
+                    b.release(recordPool);
+                    b.reloads = reloads;
+                }
                 b.generation = generation;
             }
             if (b.template == null) {

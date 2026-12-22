@@ -2,6 +2,7 @@ package dev.ember3d.render.internal;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.utils.BufferUtils;
+import java.nio.Buffer;
 import java.nio.IntBuffer;
 
 /**
@@ -58,6 +59,7 @@ final class GpuTimes {
     }
 
     void dispose() {
+        ((Buffer) names).clear();   // making them left the desktop's position at the end
         Gdx.gl30.glDeleteQueries(names.capacity(), names);
     }
 }

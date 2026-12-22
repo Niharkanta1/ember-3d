@@ -24,6 +24,7 @@ import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.PointLight;
 import dev.ember3d.render.SpotLight;
+import dev.ember3d.tiles.TileMap;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -220,6 +221,7 @@ public final class LevelLoader {
     private Level finish(Build build, String id, String summary) {
         if (!build.problems.isEmpty()) {
             if (strict) {
+                build.tiles.values().forEach(TileMap::release);
                 for (int i = 0; i < build.entities.size; i++) {
                     build.world.destroy(build.entities.get(i));
                 }
@@ -229,8 +231,9 @@ public final class LevelLoader {
                 LOG.error(p + " (skipped)");
             }
         }
-        return new Level(build.world, id, build.environment, build.entities, build.markers.toArray(new LevelNode[0]), build.byNode,
-                build.parents, build.problems);
+        build.level = new Level(build.world, id, build.environment, build.entities, build.markers, build.byNode,
+                build.parents, build.tiles, build.problems);
+        return build.level;
     }
 
     /** What one {@link #load} call has made so far. */
@@ -241,13 +244,36 @@ public final class LevelLoader {
         final ObjectIntMap<String> byNode = new ObjectIntMap<>();
         /** The parents of map objects (F3-104), by the object's name. */
         final Map<String, String> parents = new HashMap<>();
+        final Map<String, TileMap> tiles = new LinkedHashMap<>();
         final List<String> problems = new ArrayList<>();
         final Set<String> names = new HashSet<>();
+        /** Null until it is loaded. */
+        Level level;
         String environment;
         private String environmentWhere;
 
         Build(World world) {
             this.world = world;
+        }
+
+        /**
+         * Counts an entity in under its name. Tile maps also do it later, when a chunk changes: then the new entity
+         * takes the place of the one that had the name.
+         */
+        void add(int entity, LevelNode marker) {
+            world.add(entity, marker);
+            world.setName(entity, marker.node);
+            int old = byNode.get(marker.node, World.NONE);
+            int index = old == World.NONE ? -1 : entities.indexOf(old);
+            if (index >= 0) {
+                entities.set(index, entity);
+                markers.set(index, marker);
+            } else {
+                entities.add(entity);
+                markers.add(marker);
+            }
+            byNode.put(marker.node, entity);
+            marker.owner = level;
         }
 
         /** Takes the level's environment (F3-072), which everything that names one must agree on. */
@@ -308,6 +334,9 @@ public final class LevelLoader {
                 readNodes(build, map.base(), nodes, placement, out);
             }
         }
+        for (MapFile.Tiles tiles : map.tiles()) {
+            readTiles(build, id, tiles, placement, out);
+        }
         Map<String, BoundingBox> boxes = new HashMap<>();
         List<MapFile.MapObject> usable = new ArrayList<>();
         Map<String, List<MapFile.MapObject>> attached = new HashMap<>();
@@ -333,6 +362,29 @@ public final class LevelLoader {
                 out.add(new LevelLoading.Part(order(object, attached),
                         () -> placeWithAttached(build, id, map, object, World.NONE, placement, boxes, attached)));
             }
+        }
+    }
+
+    /** A tile map is a part for each of its chunks. */
+    private void readTiles(Build build, String id, MapFile.Tiles tiles, Matrix4 placement,
+            List<LevelLoading.Part> out) {
+        List<String> problems = new ArrayList<>();
+        Matrix4 pose = placement == null ? tiles.pose() : new Matrix4(placement).mul(tiles.pose());
+        TileMap map = TileMap.read(assets, tiles.map(), pose, problems);
+        for (String problem : problems) {
+            build.problems.add(tiles.where() + ": " + problem);
+        }
+        if (map == null) {
+            return;
+        }
+        build.tiles.put(tiles.name(), map);
+        out.add(new LevelLoading.Part(LevelLoading.Order.PLAIN, () -> {
+            map.place(build.world, prefabs.registry(), (entity, name) ->
+                    build.add(entity, new LevelNode(id, tiles.name() + " " + name, "{}")));
+            map.update(0L);
+        }));
+        for (int i = map.waiting(); i > 1; i--) {
+            out.add(new LevelLoading.Part(LevelLoading.Order.PLAIN, () -> map.update(System.nanoTime())));
         }
     }
 
@@ -452,11 +504,7 @@ public final class LevelLoader {
             }
         }
         LevelNode marker = new LevelNode(asset, name, props.json);
-        world.add(entity, marker);
-        world.setName(entity, name);
-        build.entities.add(entity);
-        build.markers.add(marker);
-        build.byNode.put(name, entity);
+        build.add(entity, marker);
         return entity;
     }
 

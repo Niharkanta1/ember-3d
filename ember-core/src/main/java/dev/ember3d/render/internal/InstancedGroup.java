@@ -25,6 +25,8 @@ final class InstancedGroup implements Disposable {
     final String material;
     /** The asset generation the template was made for. */
     int generation = Integer.MIN_VALUE;
+    /** The asset reloads the template was made after. */
+    int reloads = Integer.MIN_VALUE;
     /** The template instance; null until the first entity of the group is drawn. */
     WorldPass.Drawn template;
     /** Drawn one entity at a time instead (skinned asset, or a shader without "instanced"); decided per stamp. */

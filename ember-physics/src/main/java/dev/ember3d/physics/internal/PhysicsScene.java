@@ -222,7 +222,8 @@ public final class PhysicsScene {
         }
         float mass = 0f;
         float space = 0f;
-        if (data.kind != ShapeData.Kind.MESH && data.kind != ShapeData.Kind.HEIGHT_FIELD) {
+        if (data.kind != ShapeData.Kind.MESH && data.kind != ShapeData.Kind.HEIGHT_FIELD
+                && data.kind != ShapeData.Kind.BOXES) {
             float volume = shape.GetVolume();
             if (!(volume > 1e-9f)) {
                 shape.Release();

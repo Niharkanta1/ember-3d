@@ -181,6 +181,29 @@ class CreatedModelTest {
     }
 
     @Test
+    void anInstancedGroupTakesTheNewModelWhenAnIdIsUsedAgainAndKeepsItWhenAnotherIsUnloaded() {
+        assets.createModel("ground.test", square(2f));
+        assets.createModel("ground.other", square(2f));
+        Model model = new Model("ground.test");
+        model.material = "material.painted";
+        model.instanced = true;
+        model.visible = false;
+        int entity = entity(model);
+        pass.addInstance(entity, model, pass.modelStamp(), library.stamp(), 1f);
+        InstancedGroup group = pass.groups.get("ground.test").get("material.painted");
+        WorldPass.Drawn first = group.template;
+
+        assets.unload("ground.other");
+        pass.addInstance(entity, model, pass.modelStamp(), library.stamp(), 1f);
+        assertThat(group.template).isSameAs(first);
+
+        assets.unload("ground.test");
+        assets.createModel("ground.test", square(3f));
+        pass.addInstance(entity, model, pass.modelStamp(), library.stamp(), 1f);
+        assertThat(group.template.asset).isSameAs(assets.get("ground.test", SceneAsset.class));
+    }
+
+    @Test
     void unloadingFreesTheIdAndWithUvsTheMeshHasTextureCoordinates() {
         assets.createModel("ground.test", square(2f));
         assets.unload("ground.test");

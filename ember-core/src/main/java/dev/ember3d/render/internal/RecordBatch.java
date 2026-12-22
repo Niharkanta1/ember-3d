@@ -89,6 +89,8 @@ final class RecordBatch {
     final Model model = new Model();
     /** The asset generation the template was made for. */
     int generation = Integer.MIN_VALUE;
+    /** The asset reloads the template was made after. */
+    int reloads = Integer.MIN_VALUE;
     /** The template's asset id. */
     String asset;
     WorldPass.Drawn template;

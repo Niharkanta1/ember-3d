@@ -65,6 +65,9 @@ include 'demos:demo-physics:android'
 include 'demos:demo-ground:core'     // generated ground: themed areas joined by paths, built while playing (I3-840, F3-078)
 include 'demos:demo-ground:desktop'
 include 'demos:demo-ground:android'
+include 'demos:demo-tiles:core'      // tile maps: a house and a city of tiles (I3-1170, F3-109)
+include 'demos:demo-tiles:desktop'
+include 'demos:demo-tiles:android'
 include 'demos:demo-navmesh:core'    // Phase 6 exit demo: navmeshes, crowds, streaming (I3-1060, F3-101)
 include 'demos:demo-navmesh:desktop'
 include 'demos:demo-navmesh:android'

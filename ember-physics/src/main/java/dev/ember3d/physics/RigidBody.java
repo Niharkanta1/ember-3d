@@ -51,7 +51,12 @@ public final class RigidBody {
          */
         HEIGHT_FIELD,
         /** A cylinder along Y of {@link #radius} and {@link #height} (the whole height), with round edges of 2 cm. */
-        CYLINDER
+        CYLINDER,
+        /**
+         * All of {@link #boxes}, and the triangles of {@link #vertices} and {@link #indices} if they are set, as one
+         * body: ground and walls made of parts, as of a tile map (F3-109). Only for static bodies; made from code.
+         */
+        BOXES
     }
 
     public Type type = Type.STATIC;
@@ -79,6 +84,8 @@ public final class RigidBody {
     public int heightSamples;
     /** {@code HEIGHT_FIELD}: metres between samples. */
     public float cellSize = 0.5f;
+    /** {@code BOXES}: the centre x, y, z of each box in metres, and half its size along each axis. From code only. */
+    public float[] boxes;
     /** {@code HULL}, {@code HULLS} and {@code MESH}: the ID of a loaded model asset. */
     public String model;
     /**

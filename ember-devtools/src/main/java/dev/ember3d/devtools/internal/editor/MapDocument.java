@@ -347,6 +347,9 @@ final class MapDocument extends Document<MapDocument.State> {
         }
         for (JsonValue v = others.child; v != null; v = v.next) {
             out.addChild(v.name, PrefabDocument.copy(v));
+            if (v.name.equals("tiles")) {   // F3-109; the editor keeps them and shows them once it can paint them
+                out.get("version").set(4L, null);
+            }
         }
         return out;
     }

@@ -1,0 +1,15 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+description = 'Tiles demo (F3-109): Android launcher.'
+
+ext.emberApp = [
+        namespace    : 'dev.ember3d.demo.tiles.android',
+        applicationId: 'dev.ember3d.demo.tiles',
+        core         : ':demos:demo-tiles:core',
+        components   : 'dev.ember3d.demo.tiles.TilesComponents',
+        assets       : 'demos/demo-tiles/core/assets',
+        extraNatives : [],
+]
+apply from: rootProject.file('gradle/ember-android-app.gradle')

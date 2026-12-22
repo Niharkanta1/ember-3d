@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "assets": [
+    { "id": "model.floor", "path": "models/floor.gltf", "type": "model", "group": "global" },
+    { "id": "model.floor-cracked", "path": "models/floor-cracked.gltf", "type": "model", "group": "global" },
+    { "id": "model.grass", "path": "models/grass.gltf", "type": "model", "group": "global" },
+    { "id": "model.grass-tuft", "path": "models/grass-tuft.gltf", "type": "model", "group": "global" },
+    { "id": "model.wall", "path": "models/wall.gltf", "type": "model", "group": "global" },
+    { "id": "model.post", "path": "models/post.gltf", "type": "model", "group": "global" },
+    { "id": "model.door", "path": "models/door.gltf", "type": "model", "group": "global" },
+    { "id": "model.window", "path": "models/window.gltf", "type": "model", "group": "global" },
+    { "id": "model.stairs", "path": "models/stairs.gltf", "type": "model", "group": "global" },
+    { "id": "model.rock", "path": "models/rock.gltf", "type": "model", "group": "global" },
+    { "id": "model.pawn-player", "path": "models/pawn-player.gltf", "type": "model", "group": "global" },
+    { "id": "model.pawn-guard", "path": "models/pawn-guard.gltf", "type": "model", "group": "global" },
+    { "id": "model.mark", "path": "models/mark.gltf", "type": "model", "group": "global" },
+    { "id": "material.tiles", "path": "materials/tiles.material.json", "type": "material", "group": "global" },
+    { "id": "env.day", "path": "environments/day.env.json", "type": "environment", "group": "global" },
+    { "id": "tileset.stone", "path": "tilesets/stone.tileset.json", "type": "json", "group": "global" },
+    { "id": "tilemap.house", "path": "tilemaps/house.tilemap.json", "type": "json", "group": "global" },
+    { "id": "tilemap.city", "path": "tilemaps/city.tilemap.json", "type": "json", "group": "global" },
+    { "id": "input.tiles", "path": "input.json", "type": "json", "group": "global" },
+    { "id": "map.house", "path": "maps/house.map.json", "type": "json", "group": "global" },
+    { "id": "prefab.player", "path": "prefabs/player.json", "type": "prefab", "group": "global" },
+    { "id": "prefab.guard", "path": "prefabs/guard.json", "type": "prefab", "group": "global" }
+  ]
+}
