@@ -40,6 +40,24 @@ final class PrefabPanel {
         void change(String key, String label, UnaryOperator<JsonValue> change);
     }
 
+    /** Takes what the tree of a prefab's entities asks for (F3-105). */
+    interface Parts {
+        void choose(String path);
+
+        /** @param chosen the path that is chosen after it */
+        void change(String key, String label, UnaryOperator<JsonValue> change, String chosen);
+
+        void duplicate();
+
+        void delete();
+    }
+
+    /** For the menu of a changed field of a map's object: writes one value into the prefab. */
+    interface Applying {
+        void apply(String component, String field);
+    }
+
+    private static final String DRAGGED = "prefabPart";
     private static final float LABEL_WIDTH = 130f;
     private static final String[] RECTANGLE = {"x", "y", "width", "height"};
 
@@ -49,6 +67,11 @@ final class PrefabPanel {
     /** For "Fit to model" (F3-062), or null where it is not offered. */
     private final FitWords fit;
     private String fitError;
+
+    Applying applying;          // null: there is no prefab to write to
+    private PrefabTree overTree;
+    private String overPart;
+    private Schema over;
 
     private final Map<String, ImString> buffers = new HashMap<>();
     private String typing;      // the text field in use; its buffer is not overwritten
@@ -70,7 +93,8 @@ final class PrefabPanel {
         this.changes = changes;
     }
 
-    void draw(PrefabDocument document, List<String> problems) {
+    /** @param part the path of the entity whose components show */
+    void draw(PrefabDocument document, PrefabTree tree, String part, List<String> problems, Parts parts) {
         ImGui.setNextWindowPos(10f, 390f, ImGuiCond.FirstUseEver);
         ImGui.setNextWindowSize(360f, 320f, ImGuiCond.FirstUseEver);
         if (ImGui.begin("Components###editorComponents")) {
@@ -79,12 +103,163 @@ final class PrefabPanel {
                 ImGui.textColored(1f, 0.4f, 0.4f, 1f, "Problem:");
                 ImGui.textWrapped(problem);
             }
-            List<String> free = new ArrayList<>(schema.names());
             beginTexts();
-            components(document, schema, free);
+            parts(tree, part, document.id(), parts);
+            ImGui.separator();
+            PrefabTree.Node node = tree.node(part);
+            ImGui.pushID(part);
+            if (!node.isRoot()) {
+                child(tree, node, parts);
+            }
+            if (node.owner == null) {
+                List<String> free = new ArrayList<>(schema.names());
+                if (!node.isRoot()) {
+                    free.remove("Transform");   // its pose is above
+                }
+                components(node.isRoot() ? document : new PrefabDocument(part, tree.view(part), schema), schema, free);
+            } else {
+                if (tree != overTree || !part.equals(overPart)) {
+                    over = schema.over(PrefabTree.form(node.standard));
+                    overTree = tree;
+                    overPart = part;
+                }
+                components(new PrefabDocument(part, tree.view(part), over), over, List.of());
+            }
+            ImGui.popID();
             endTexts();
         }
         ImGui.end();
+    }
+
+    // ---- The entities of a prefab (F3-105) ----
+
+    /** A line for each entity; the path of the one clicked, or null. */
+    static String lines(List<PrefabTree.Node> nodes, String root, String chosen, Consumer<PrefabTree.Node> each) {
+        String clicked = null;
+        for (PrefabTree.Node node : nodes) {
+            float in = node.depth() * ImGui.getTreeNodeToLabelSpacing() * 0.7f;
+            if (in > 0f) {
+                ImGui.indent(in);
+            }
+            String what = node.prefab != null ? "  (" + node.prefab + ")" : "";
+            boolean gray = node.json == null;
+            if (gray) {
+                ImGui.pushStyleColor(ImGuiCol.Text, ImGui.getColorU32(ImGuiCol.TextDisabled));
+            }
+            if (ImGui.selectable((node.isRoot() ? root : node.name()) + what + "###part" + node.path,
+                    node.path.equals(chosen))) {
+                clicked = node.path;
+            }
+            if (gray) {
+                ImGui.popStyleColor();
+            }
+            if (each != null) {
+                each.accept(node);
+            }
+            if (in > 0f) {
+                ImGui.unindent(in);
+            }
+        }
+        return clicked;
+    }
+
+    private void parts(PrefabTree tree, String part, String id, Parts parts) {
+        PrefabTree.Node chosen = tree.node(part);
+        String clicked = lines(tree.nodes(), id, part, node -> {
+            if (node.isOwnChild() && ImGui.beginDragDropSource()) {
+                ImGui.setDragDropPayload(DRAGGED, node.path);
+                ImGui.text(node.name());
+                ImGui.endDragDropSource();
+            }
+            if (node.json != null && ImGui.beginDragDropTarget()) {
+                String dropped = ImGui.acceptDragDropPayload(DRAGGED);
+                PrefabTree.Node moved = dropped == null ? null : tree.node(dropped);
+                if (moved != null && !node.path.equals(moved.parent) && !node.path.equals(dropped)
+                        && !node.path.startsWith(dropped + "/")) {
+                    parts.change("move" + dropped, "Set the parent of " + moved.name(),
+                            root -> tree.changed(root).reparented(dropped, node.path),
+                            PrefabTree.join(node.path, tree.freeName(node.path, moved.name())));
+                }
+                ImGui.endDragDropTarget();
+            }
+        });
+        if (clicked != null) {
+            parts.choose(clicked);
+        }
+        ImGui.beginDisabled(chosen.json == null);
+        if (ImGui.button("Add child")) {
+            add(tree, part, "child", null, parts);
+        }
+        ImGui.setItemTooltip("a new entity below the chosen one");
+        ImGui.sameLine();
+        if (ImGui.button("Add prefab")) {
+            filter.set("");
+            ImGui.openPopup("addPrefab");
+        }
+        ImGui.setItemTooltip("another prefab below the chosen entity");
+        ImGui.endDisabled();
+        if (ImGui.beginPopup("addPrefab")) {
+            List<String> ids = ids("prefab");
+            ids.remove(id);
+            String prefab = choose(ids);
+            if (prefab != null) {
+                add(tree, part, MapDocument.stem(prefab), prefab, parts);
+            }
+            ImGui.endPopup();
+        }
+        ImGui.beginDisabled(!chosen.isOwnChild());
+        if (ImGui.button("Copy")) {
+            parts.duplicate();
+        }
+        ImGui.setItemTooltip("a copy beside the chosen child");
+        ImGui.sameLine();
+        if (ImGui.button("Delete")) {
+            parts.delete();
+        }
+        ImGui.endDisabled();
+    }
+
+    private void add(PrefabTree tree, String parent, String wanted, String prefab, Parts parts) {
+        String base = schema.component(wanted) == null ? wanted : wanted + "-1";   // names of components are not free
+        String name = tree.freeName(parent, base);
+        MapDocument.Item child = new MapDocument.Item(0, new JsonValue(JsonValue.ValueType.object))
+                .with("name", new JsonValue(name));
+        MapDocument.Item made = prefab != null ? child.with("prefab", new JsonValue(prefab))
+                : child.with("components", new JsonValue(JsonValue.ValueType.object));
+        parts.change("add" + parent + name, "Add " + name, root -> tree.changed(root).withChild(parent, made.json()),
+                PrefabTree.join(parent, name));
+    }
+
+    /** The name and pose of a child, or why they are not here. */
+    private void child(PrefabTree tree, PrefabTree.Node node, Parts parts) {
+        if (node.json == null) {
+            ImGui.textDisabled("inside " + tree.node(node.owner).prefab
+                    + "; its values can be changed for this prefab");
+            return;
+        }
+        String path = node.path;
+        ImGui.pushItemWidth(Math.max(80f, ImGui.getContentRegionAvailX() - LABEL_WIDTH));
+        String typed = text("name " + path, "name", node.name());
+        String wanted = typed == null ? "" : typed.trim();
+        if (!wanted.isEmpty() && !wanted.equals(node.name())) {
+            String name = tree.freeName(node.parent, schema.component(wanted) == null ? wanted : wanted + "-1");
+            parts.change("name" + path, "Rename " + node.name(), root -> tree.changed(root).renamed(path, name),
+                    PrefabTree.join(node.parent, name));
+        }
+        ImGui.setItemTooltip("maps that change values of this child name it by its path;\n"
+                + "their changes do not follow a new name");
+        MapDocument.Item item = new MapDocument.Item(0, node.json);
+        for (String key : new String[] {"position", "rotation", "scale"}) {
+            System.arraycopy(item.numbers(key), 0, f3, 0, 3);
+            if (ImGui.dragFloat3(key, f3, key.equals("rotation") ? 0.5f : 0.02f)) {
+                float x = f3[0];
+                float y = f3[1];
+                float z = f3[2];
+                parts.change(key + path, "Change " + node.name(),
+                        root -> tree.changed(root).with(path, i -> i.withNumbers(key, x, y, z)), path);
+            }
+        }
+        ImGui.popItemWidth();
     }
 
     /** Before and after everything that uses {@link #text}, once a frame. */
@@ -265,9 +440,12 @@ final class PrefabPanel {
         if (ImGui.beginPopupContextItem("reset")) {
             ImGui.pushStyleColor(ImGuiCol.Text, textColour);
             ImGui.beginDisabled(document.value(component, field) == null);
-            if (ImGui.menuItem("Reset to default")) {
+            if (ImGui.menuItem(applying == null ? "Reset to default" : "Back to the prefab's value")) {
                 changes.change("0" + component + "." + field, "Reset " + component + "." + field,
                         root -> document.withValue(root, component, field, null));
+            }
+            if (applying != null && ImGui.menuItem("Apply to prefab")) {
+                applying.apply(component, field);
             }
             ImGui.endDisabled();
             ImGui.popStyleColor();

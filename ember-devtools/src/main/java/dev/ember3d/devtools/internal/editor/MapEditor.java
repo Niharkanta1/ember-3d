@@ -16,6 +16,7 @@ import dev.ember3d.app.GameProject;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
+import dev.ember3d.devtools.internal.PrefabJson;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Renderer;
@@ -31,10 +32,12 @@ import imgui.type.ImInt;
 import imgui.type.ImString;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
 /**
@@ -55,6 +58,12 @@ final class MapEditor {
 
         /** Runs an action when a text in use counts, so that it goes to the object it was typed for. */
         void settle(Runnable action);
+
+        /** Asks for a name and makes a prefab of the selection. */
+        void makePrefab();
+
+        /** Writes changes of the main object into its prefab: the keys of its {@code set} that fit. */
+        void applyToPrefab(Predicate<String> keys);
     }
 
     private static final Color ALSO_SELECTED = new Color(1f, 0.75f, 0.2f, 1f);
@@ -62,6 +71,7 @@ final class MapEditor {
     private static final Color SOCKET = new Color(1f, 0.5f, 0.9f, 1f);
     private static final float LIFT = 0.05f;   // above the floor, metres
     private static final String NONE = "none";
+    private static final Set<String> NOT_MADE_BY_WORDS = Set.of("Transform", "Model", "LevelNode", "SpawnPoint");
     private static final int MAX_BOXES = 500;   // around selected objects
     private static final List<String> COLLIDERS = List.of("box", "circle");
 
@@ -109,12 +119,17 @@ final class MapEditor {
     private final ImString placeFilter = new ImString(64);
     private final ImString tag = new ImString("player", 64);
     private final float[] f3 = new float[3];
+    private final IntArray below = new IntArray();
     private final BoundingBox box = new BoundingBox();
     private final Matrix4 matrix = new Matrix4();
 
     private String overOf;       // the prefab the schema below is for
+    private PrefabTree overTree;
+    private String part = "";    // the entity of the main object's prefab whose components show (F3-105)
+    private int partOf = -1;
     private int overGeneration;
     private JsonValue overData;
+    private String overPart;
     private Schema over;
 
     MapEditor(EngineContext context, Renderer renderer, PrefabLibrary previews, Schema schema, MapDocument document,
@@ -528,6 +543,88 @@ final class MapEditor {
         selectAdded(copies);
     }
 
+    // ---- Prefabs (F3-105) ----
+
+    /** The map with the selection as a prefab that is still to be written. */
+    PrefabMaker.Made madePrefab(String id) {
+        MapDocument.Item group = document.make(
+                MapDocument.freeName(document.state(), view.baseNames(), MapDocument.stem(id)),
+                new JsonValue(JsonValue.ValueType.object));
+        return PrefabMaker.make(document.state(), selection(), id, previews.version(), group, this::componentsOf,
+                name -> schema.component(name) != null);
+    }
+
+    /** What an object that is no prefab consists of; what its level words make is taken from its entity. */
+    private JsonValue componentsOf(MapDocument.Item item) {
+        JsonValue out = MapDocument.value(MapDocument.components(item, null), "components");
+        if (item.kind().equals("model")) {
+            JsonValue model = MapDocument.value(out, "Model");
+            JsonValue with = PrefabPanel.with(
+                    model == null ? new JsonValue(JsonValue.ValueType.object) : model, "asset", new JsonValue(item.text("model")));
+            out = PrefabPanel.with(out, "Model", with);
+        }
+        boolean words = !item.text("collider").isEmpty()
+                || previews.registry().levelWords().stream().anyMatch(word -> !item.text(word).isEmpty());
+        if (words && world.isAlive(view.entity(item.number()))) {
+            JsonValue all = new JsonReader().parse(
+                    PrefabJson.of(world, view.entity(item.number()), previews.registry())).get("components");
+            for (JsonValue c = all.child; c != null; c = c.next) {
+                if (!NOT_MADE_BY_WORDS.contains(c.name)) {
+                    out = PrefabPanel.with(out, c.name, PrefabDocument.copy(c));
+                }
+            }
+        }
+        return out;
+    }
+
+    boolean hasPrefabSelected() {
+        return selected.stream().anyMatch(n -> tree().item(n) != null && tree().item(n).kind().equals("prefab"));
+    }
+
+    /** Whether the main object changes values of its prefab. */
+    boolean hasOverrides() {
+        MapDocument.Item main = main();
+        return main != null && main.kind().equals("prefab") && MapDocument.value(main.json(), "set") != null;
+    }
+
+    /** Takes the prefabs of the selected objects apart. */
+    void unpackSelection() {
+        List<Integer> numbers = selection().stream().filter(n -> tree().item(n).kind().equals("prefab"))
+                .filter(n -> !view.isBroken(n)).toList();
+        if (numbers.isEmpty()) {
+            return;
+        }
+        Set<String> taken = new HashSet<>(view.baseNames());
+        List<MapDocument.Item> made = new ArrayList<>();   // once, so that a repeated change has the same numbers
+        MapDocument.State now = document.state();
+        for (int number : numbers) {
+            PrefabTree prefab = new PrefabTree(previews.data(now.item(number).text("prefab")), previews::data);
+            now = PrefabMaker.unpacked(now, number, prefab, schema, wanted -> {
+                String name = MapDocument.freeName(document.state(), taken, wanted);
+                taken.add(name);
+                made.add(document.make(name, new JsonValue(JsonValue.ValueType.object)));
+                return made.get(made.size() - 1);
+            });
+        }
+        MapDocument.State after = now;
+        changes.change("unpack", "Unpack " + what(), state -> after);
+        hierarchy.open(numbers);
+    }
+
+    /** The selected objects are as their prefabs again. */
+    void takeBackOverrides() {
+        List<Integer> numbers = selection();
+        changes.change("takeBack", "Take back the changes of " + what(), state -> {
+            MapDocument.State out = state;
+            for (int number : numbers) {
+                if (out.item(number).kind().equals("prefab")) {
+                    out = out.with(out.item(number).with("set", null));
+                }
+            }
+            return out;
+        });
+    }
+
     /** The selection for a label: a name, or how many. */
     String what() {
         return selected.size() == 1 ? main().name() : selected.size() + " objects";
@@ -624,9 +721,19 @@ final class MapEditor {
         IntArray entities = selectedEntities();
         for (int i = 0; i < Math.min(entities.size, MAX_BOXES); i++) {
             int entity = entities.get(i) == main ? World.NONE : entities.get(i);
-            if (entity != World.NONE && renderer.picking().localBounds(world, entity, box, matrix)) {
-                context.debug().box(box, matrix, ALSO_SELECTED);
+            box(entity);
+            below.clear();
+            world.transforms().getChildren(entities.get(i), below);
+            for (int c = 0; c < below.size; c++) {   // grows: the entities of a prefab (F3-105)
+                box(below.get(c));
+                world.transforms().getChildren(below.get(c), below);
             }
+        }
+    }
+
+    private void box(int entity) {
+        if (entity != World.NONE && renderer.picking().localBounds(world, entity, box, matrix)) {
+            context.debug().box(box, matrix, ALSO_SELECTED);
         }
     }
 
@@ -740,6 +847,7 @@ final class MapEditor {
                     ImGui.popStyleColor();
                 }
                 ImGui.separator();
+                prefabButtons(item);
                 overrides(item);
                 ImGui.separator();
                 properties(item);
@@ -857,12 +965,51 @@ final class MapEditor {
 
     // ---- Overrides ----
 
+    private void prefabButtons(MapDocument.Item item) {
+        if (ImGui.button("Make prefab...")) {
+            scene.makePrefab();
+        }
+        ImGui.setItemTooltip("a prefab of the selected objects and what is below them");
+        if (!item.kind().equals("prefab")) {
+            return;
+        }
+        ImGui.sameLine();
+        if (ImGui.button("Unpack")) {
+            unpackSelection();
+        }
+        ImGui.setItemTooltip("takes the prefab apart into objects of this map");
+        ImGui.beginDisabled(!hasOverrides());
+        if (ImGui.button("Apply all")) {
+            scene.applyToPrefab(key -> true);
+        }
+        ImGui.setItemTooltip("writes what is changed here into the prefab, for all that use it;\n"
+                + "right click a value to apply only that");
+        ImGui.sameLine();
+        if (ImGui.button("Take back all")) {
+            takeBackOverrides();
+        }
+        ImGui.setItemTooltip("this object is as its prefab again");
+        ImGui.endDisabled();
+    }
+
     private void overrides(MapDocument.Item item) {
         boolean prefab = item.kind().equals("prefab");
         if (prefab && !loadOver(item.text("prefab"))) {
             ImGui.textColored(1f, 0.8f, 0.3f, 1f, "The prefab cannot be read");
             return;
         }
+        if (prefab && overTree.nodes().size() > 1) {
+            String chosen = PrefabPanel.lines(overTree.nodes(), item.name(), part, null);
+            if (chosen != null) {
+                scene.settle(() -> part = chosen);
+            }
+            ImGui.separator();
+        }
+        String path = prefab ? part : "";
+        components.applying = !prefab ? null : (component, field) -> {
+            String key = (path.isEmpty() ? "" : path + ".") + component + "." + field;
+            scene.applyToPrefab(key::equals);
+        };
         Schema shown = prefab ? over : schema;
         List<String> free = new ArrayList<>();
         if (!prefab) {
@@ -873,18 +1020,23 @@ final class MapEditor {
                 }
             }
         }
-        components.components(new PrefabDocument(item.name(),
-                MapDocument.components(item, prefab ? overData : null), shown), shown, free);
+        ImGui.pushID(path);
+        components.components(new PrefabDocument(item.name(), MapDocument.components(
+                MapDocument.value(item.json(), "set"), path, prefab ? overData : null), shown), shown, free);
+        ImGui.popID();
     }
 
     private void changeComponents(String key, String label, UnaryOperator<JsonValue> change) {
         MapDocument.Item item = main();
         boolean prefab = item.kind().equals("prefab");
         JsonValue own = prefab ? overData : null;
-        changes.change("set " + item.number() + key, label + " of " + item.name(), state -> {
+        String path = prefab ? part : "";
+        String of = " of " + PrefabTree.join(item.name(), path);
+        changes.change("set " + item.number() + path + key, label + of, state -> {
             MapDocument.Item before = state.item(item.number());
-            return state.with(MapDocument.withComponents(before, change.apply(MapDocument.components(before, own)),
-                    prefab, schema));
+            JsonValue set = MapDocument.value(before.json(), "set");
+            return state.with(before.with("set", MapDocument.withComponents(set, path,
+                    change.apply(MapDocument.components(set, path, own)), prefab, schema)));
         });
     }
 
@@ -893,12 +1045,23 @@ final class MapEditor {
         if (!prefab.equals(overOf) || overGeneration != context.assets().generation()) {
             overOf = prefab;
             overGeneration = context.assets().generation();
+            overPart = null;
             try {
-                overData = previews.data(prefab);
-                over = schema.over(overData);
+                overTree = new PrefabTree(previews.data(prefab), previews::data);
             } catch (RuntimeException e) {
+                overTree = null;
                 over = null;
             }
+        }
+        int main = selected.get(selected.size() - 1);
+        if (partOf != main || overTree != null && overTree.node(part) == null) {
+            part = "";
+            partOf = main;
+        }
+        if (overTree != null && !part.equals(overPart)) {
+            overPart = part;
+            overData = overTree.node(part).components;
+            over = schema.over(PrefabTree.form(overData));
         }
         return over != null;
     }

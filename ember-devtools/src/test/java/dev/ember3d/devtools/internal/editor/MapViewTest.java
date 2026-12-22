@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.data.ComponentRegistry;
@@ -25,7 +26,9 @@ class MapViewTest {
 
     private static final Map<String, JsonValue> JSON = Map.of("prefab.crate", MapDocumentTest.json(
             "{ \"version\": 1, \"components\": { \"Transform\": { \"scale\": [2, 2, 2], \"rotation\": [90, 0, 0] }, "
-                    + "\"Outline\": { \"width\": 3 } } }"));
+                    + "\"Outline\": { \"width\": 3 } } }"), "prefab.pole", MapDocumentTest.json(
+            "{ \"version\": 1, \"components\": {}, \"children\": [ { \"name\": \"top\", \"position\": [0, 3, 0], "
+                    + "\"components\": { \"Outline\": { \"width\": 1 } } } ] }"));
 
     private final World world = new World(true);
     private final MapDocument map = new MapDocument("map.yard",
@@ -155,5 +158,20 @@ class MapViewTest {
         assertThat(world.entityCount()).isEqualTo(4);
         assertThat(view.baseNames()).isEmpty();
         assertThat(view.problems()).hasSize(1).allMatch(p -> p.contains("room.none"));
+    }
+
+    @Test
+    void aClickOnAChildOfAPrefabIsAClickOnItsObject() {
+        view.follow(map.state());
+        change(item("crate-2").with("prefab", new JsonValue("prefab.pole"))
+                .with("set", MapDocumentTest.json("{ \"top.Outline.width\": 6 }")));
+        IntArray below = new IntArray();
+        world.transforms().getChildren(entity("crate-2"), below);
+
+        assertThat(below.size).isEqualTo(1);
+        assertThat(world.get(below.get(0), Outline.class).width).isEqualTo(6f);
+        assertThat(view.number(below.get(0))).isEqualTo(item("crate-2").number());
+        change(item("crate-2").with("prefab", new JsonValue("prefab.crate")).with("set", null));
+        assertThat(world.isAlive(below.get(0))).as("the children go with the object").isFalse();
     }
 }

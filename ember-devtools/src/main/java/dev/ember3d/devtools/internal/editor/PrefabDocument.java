@@ -195,7 +195,10 @@ final class PrefabDocument extends Document<JsonValue> {
                 parts.map(p -> new Part(p.name, copy(p.json))), label);
     }
 
-    /** A component and its values. */
+    /** The name of the last part, and its key in the file; no component is called that. */
+    private static final String CHILDREN = "children";
+
+    /** A component and its values, or all children (F3-105). */
     private record Part(String name, JsonValue json) {
     }
 
@@ -203,6 +206,10 @@ final class PrefabDocument extends Document<JsonValue> {
         List<Part> out = new ArrayList<>();
         for (JsonValue c = root.get("components").child; c != null; c = c.next) {
             out.add(new Part(c.name, c));
+        }
+        JsonValue children = MapDocument.value(root, "children");
+        if (children != null) {
+            out.add(new Part(CHILDREN, children));
         }
         return out;
     }
@@ -222,7 +229,7 @@ final class PrefabDocument extends Document<JsonValue> {
 
         private void show(int version, List<Part> all) {
             JsonValue root = empty(version);
-            all.forEach(p -> root.get("components").addChild(p.name, copy(p.json)));
+            all.forEach(p -> (p.name.equals(CHILDREN) ? root : root.get("components")).addChild(p.name, copy(p.json)));
             document.show(root);
         }
 

@@ -51,7 +51,28 @@ final class PrefabFiles {
             }
             out.append(end);
         }
-        return out.append(prefab.get("components").child == null ? "}\n}\n" : "\n }\n}\n").toString();
+        out.append(prefab.get("components").child == null ? "}" : "\n }");
+        JsonValue children = MapDocument.value(prefab, "children");
+        if (children != null && children.child != null) {
+            out.append(",\n \"children\": ").append(wrapped(children, 1, 13));
+        }
+        return out.append("\n}\n").toString();
+    }
+
+    /** A value on one line where it fits, otherwise its parts on lines of their own (a prefab's children, F3-105). */
+    private static String wrapped(JsonValue v, int indent, int column) {
+        String line = inline(v);
+        if (v.child == null || column + line.length() + 1 <= WIDTH && !(v.isArray() && v.child.isObject())) {
+            return line;
+        }
+        StringBuilder out = new StringBuilder(v.isObject() ? "{" : "[");
+        String space = " ".repeat(indent + 1);
+        for (JsonValue item = v.child; item != null; item = item.next) {
+            String key = v.isObject() ? quoted(item.name) + ": " : "";
+            out.append('\n').append(space).append(key)
+                    .append(wrapped(item, indent + 1, indent + 1 + key.length())).append(item.next == null ? "" : ",");
+        }
+        return out.append('\n').append(" ".repeat(indent)).append(v.isObject() ? "}" : "]").toString();
     }
 
     /** A value on one line. */

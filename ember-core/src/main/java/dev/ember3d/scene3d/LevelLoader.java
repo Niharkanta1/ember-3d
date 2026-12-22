@@ -38,7 +38,7 @@ import java.util.Set;
  * (F3-057, ADR3-013). Of a glTF file, each node of the default scene, by its custom properties (glTF {@code extras}):
  * <ul>
  *   <li>{@code prefab}: the prefab spawns at the node's pose (its rotation and scale combined with the prefab's);
- *       {@code Component.field} properties are prefab overrides; the node's mesh is a placeholder, not drawn;</li>
+ *       {@code Component.field} and {@code child/path.Component.field} properties are prefab overrides; the node's mesh is a placeholder, not drawn;</li>
  *   <li>{@code spawn}: a marker entity with {@link SpawnPoint} (its mesh, if any, is not drawn);</li>
  *   <li>a punctual light: a {@link DirectionalLight}, {@link PointLight} or {@link SpotLight};</li>
  *   <li>a mesh: an entity drawing the node ({@link Model#node}), unless {@code hidden} is true;
@@ -600,6 +600,16 @@ public final class LevelLoader {
         }
     }
 
+    /** {@code Component.field}, or that of a prefab's child: {@code post/lamp.Component.field} (F3-105). */
+    private static boolean isField(String key) {
+        int dot = key.indexOf('.');
+        if (dot <= 0) {
+            return false;
+        }
+        return Character.isUpperCase(key.charAt(0))
+                || key.indexOf('.', dot + 1) > dot + 1 && Character.isUpperCase(key.charAt(dot + 1));
+    }
+
     /** A node's custom properties, sorted by use. */
     private static final class Properties {
         String prefab;
@@ -647,8 +657,7 @@ public final class LevelLoader {
                     case "environment" -> p.environment = v.asString();
                     case "hidden" -> p.hidden = v.isBoolean() ? v.asBoolean() : v.isNumber() && v.asFloat() != 0f;
                     default -> {
-                        int dot = key.indexOf('.');
-                        if (dot > 0 && Character.isUpperCase(key.charAt(0))) {
+                        if (isField(key)) {
                             p.fields.put(key, v);
                         } else if (registry.levelWord(key) != null) {
                             p.words.put(key, v.asString());

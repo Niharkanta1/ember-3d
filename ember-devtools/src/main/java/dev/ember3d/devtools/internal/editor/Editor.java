@@ -12,6 +12,7 @@ import com.badlogic.gdx.math.collision.BoundingBox;
 import com.badlogic.gdx.math.collision.Ray;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.IntMap;
+import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.GameProject;
@@ -42,6 +43,7 @@ import imgui.extension.imguizmo.ImGuizmo;
 import imgui.extension.imguizmo.flag.Mode;
 import imgui.extension.imguizmo.flag.Operation;
 import imgui.flag.ImGuiCond;
+import imgui.flag.ImGuiInputTextFlags;
 import imgui.flag.ImGuiWindowFlags;
 import imgui.type.ImBoolean;
 import imgui.type.ImString;
@@ -51,6 +53,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -102,6 +105,7 @@ public final class Editor {
     private static final Color LIGHT = new Color(1f, 0.8f, 0.3f, 1f);
     private static final Color OTHER = new Color(0.7f, 0.7f, 1f, 1f);
     private static final String QUESTION = "Unsaved changes";
+    private static final String MAKE_PREFAB = "Make prefab";
 
     private final EngineContext context;
     private final Renderer renderer;   // null on headless backends
@@ -123,6 +127,13 @@ public final class Editor {
     private boolean mapAssetsChanged;        // its base or a prefab was changed on disk
     private float playIn = -1f;              // waiting for the game to take over the saved map
     private int previewRevision;
+    private PrefabTree prefabTree;   // see prefabTree()
+    private int prefabTreeOf;        // the assets' generation
+    private String part = "";        // the path of the prefab's entity that is chosen (F3-105)
+    private int partEntity = World.NONE;
+    private boolean namePrefab;      // the question for a new prefab's name opens
+    private String nameProblem;
+    private Making making;
     private PrefabLibrary previews;
     private Schema schema;
     private PrefabPanel prefabPanel;
@@ -469,11 +480,14 @@ public final class Editor {
             case "edit.redo" -> c.showing(() -> named("Redo", editor.get(), e -> e.history().redoLabel()));
             default -> c;
         });
-        add(out, editor, "edit.duplicate", "Edit", "Duplicate", "Copies the selected objects of the map",
-                List.of(Key.ctrl(Input.Keys.D)), panels, Editor::hasMap, null, e -> e.once(e.map::duplicateSelection));
-        add(out, editor, "edit.delete", "Edit", "Delete", "Deletes the selected objects of the map",
-                List.of(Key.of(Input.Keys.FORWARD_DEL), Key.of(Input.Keys.DEL)), panels, Editor::hasMap, null,
-                e -> e.once(e.map::deleteSelection));
+        add(out, editor, "edit.duplicate", "Edit", "Duplicate",
+                "Copies the selected objects of the map, or child of the prefab",
+                List.of(Key.ctrl(Input.Keys.D)), panels, e -> e.hasMap() || e.hasChild(), null,
+                e -> e.once(e::duplicate));
+        add(out, editor, "edit.delete", "Edit", "Delete",
+                "Deletes the selected objects of the map, or child of the prefab",
+                List.of(Key.of(Input.Keys.FORWARD_DEL), Key.of(Input.Keys.DEL)), panels,
+                e -> e.hasMap() || e.hasChild(), null, e -> e.once(e::delete));
         add(out, editor, "edit.cut", "Edit", "Cut", "Copies the selected objects of the map and deletes them",
                 List.of(Key.ctrl(Input.Keys.X)), panels, Editor::hasSelection, null, e -> {
                     e.copy();
@@ -495,6 +509,18 @@ public final class Editor {
                 "Takes the selected objects out of their group or parent; nothing moves",
                 List.of(Key.alt(Input.Keys.P)), panels, Editor::hasSelection, null,
                 e -> e.once(e.map::freeSelection));
+        add(out, editor, "prefab.make", "Edit", "Make prefab...",
+                "Makes a prefab of the selected objects and what is below them", List.of(), panels,
+                Editor::hasSelection, null, e -> e.settle(e::askForPrefabName));
+        add(out, editor, "prefab.unpack", "Edit", "Unpack prefab",
+                "Takes the prefabs of the selected objects apart into objects of the map", List.of(), panels,
+                e -> e.hasMap() && e.map.hasPrefabSelected(), null, e -> e.once(e.map::unpackSelection));
+        add(out, editor, "prefab.apply", "Edit", "Apply changes to prefab",
+                "Writes what the selected object changes into its prefab, for all that use it", List.of(), panels,
+                e -> e.hasMap() && e.map.hasOverrides(), null, e -> e.settle(() -> e.applyToPrefab(key -> true)));
+        add(out, editor, "prefab.takeBack", "Edit", "Take back changes of prefab",
+                "Makes the selected objects as their prefabs again", List.of(), panels,
+                e -> e.hasMap() && e.map.hasPrefabSelected(), null, e -> e.once(e.map::takeBackOverrides));
         add(out, editor, "edit.selectAll", "Edit", "Select all", "Selects every object of the map",
                 List.of(Key.ctrl(Input.Keys.A)), panels, Editor::hasMap, null, e -> e.map.selectAll());
         add(out, editor, "edit.stopPlacing", "Edit", "Stop placing", "Ends putting down objects with each click",
@@ -503,7 +529,7 @@ public final class Editor {
         for (Tool tool : Tool.values()) {
             add(out, editor, "tool." + tool.word.toLowerCase(Locale.ROOT), "Scene", tool.word,
                     tool.word + " the selected objects with handles", List.of(Key.of(tool.key)), scene,
-                    e -> e.toolKeys() && (e.prefab == null || tool != Tool.MOVE), e -> e.tool == tool,
+                    e -> e.toolKeys() && (e.prefab == null || tool != Tool.MOVE || e.hasChild()), e -> e.tool == tool,
                     e -> e.tool = tool);
         }
         add(out, editor, "scene.worldAxes", "Scene", "World axes",
@@ -581,6 +607,26 @@ public final class Editor {
             continue;
         }
         play();
+    }
+
+    public String makePrefabForCheck(String name, List<String> objects) {
+        map.choose(map.document().state().items().stream().filter(i -> objects.contains(i.name()))
+                .map(MapDocument.Item::number).toList());
+        return makePrefab(name);
+    }
+
+    public void overrideForCheck(String object, String set) {
+        selectObject(object);
+        MapDocument.Item item = map.main();
+        once(() -> changeMap("check", "Change " + object,
+                state -> state.with(item.with("set", new JsonReader().parse(set)))));
+    }
+
+    public String choosePartForCheck(String path) {
+        choosePart(path);
+        followSelection();
+        return part + " " + (selected() == World.NONE ? null
+                : world.transforms().getWorldPosition(selected(), new Vector3()));
     }
 
     private float roomCell() {
@@ -684,6 +730,7 @@ public final class Editor {
         fly.applyTo(renderer.camera());
         shapes();
         waitToPlay();
+        waitForPrefab();
     }
 
     void assetReloaded(AssetReloaded event) {
@@ -693,6 +740,8 @@ public final class Editor {
         if (prefab != null) {
             if (event.id().equals(prefab.id())) {
                 fileChanged();
+            } else if (isPrefab(context.assets(), event.id())) {
+                previewRevision = prefab.revision() - 1;   // it may be in this one
             }
         } else if (map != null) {
             if (event.id().equals(map.document().id())) {
@@ -880,6 +929,8 @@ public final class Editor {
             moveAgain = true;
         }
         previewRevision = prefab.revision() - 1;
+        prefabTree = null;
+        part = "";
         followPrefab();
         if (frame) {
             frameAll();
@@ -891,7 +942,7 @@ public final class Editor {
         if (schema == null) {
             schema = new Schema(context.prefabs().registry());
             prefabPanel = new PrefabPanel(context.assets(), schema, new FitWords(context.prefabs().registry()),
-                    this::changePrefab);
+                    this::changeComponents);
         }
         return schema;
     }
@@ -903,6 +954,8 @@ public final class Editor {
             map = null;
         }
         prefab = null;
+        prefabTree = null;
+        making = null;
         invalid.clear();
         changingKey = null;
         outsideAsked = false;
@@ -912,10 +965,17 @@ public final class Editor {
 
     /** Spawns the preview again when the data has changed; the last good one stays when it is invalid. */
     private void followPrefab() {
-        if (prefab == null || previewRevision == prefab.revision()) {
+        if (prefab == null) {
+            return;
+        }
+        followSelection();
+        if (previewRevision == prefab.revision()) {
             return;
         }
         previewRevision = prefab.revision();
+        if (prefabTree().node(part) == null) {
+            part = "";   // undone or gone
+        }
         invalid.clear();
         int entity;
         try {
@@ -930,18 +990,103 @@ public final class Editor {
         world.setName(entity, prefab.id());
         if (document.size() == 0) {
             document.add(entity);
-            select.accept(entity);
+            choosePart("");
             return;
         }
         int old = document.entity(0);
-        boolean wasSelected = old != World.NONE && old == selected();
+        boolean wasSelected = selected() != World.NONE;
         document.replace(0, entity);
         if (old != World.NONE) {
             world.destroy(old);
         }
         if (wasSelected) {
-            select.accept(entity);
+            choosePart(part);
         }
+    }
+
+    /** The open prefab's entities, those of the prefabs in it included. */
+    private PrefabTree prefabTree() {
+        int generation = context.assets().generation();
+        if (prefabTree == null || prefabTree.root() != prefab.json() || prefabTreeOf != generation) {
+            prefabTree = new PrefabTree(prefab.json(), id -> previews().data(id));
+            prefabTreeOf = generation;
+        }
+        return prefabTree;
+    }
+
+    /** Makes the entity that was clicked in the scene the chosen part. */
+    private void followSelection() {
+        int now = selected();
+        if (now == partEntity || !invalid.isEmpty()) {
+            return;   // an invalid prefab still shows its last good entities, which the data does not match
+        }
+        String found = "";
+        for (PrefabTree.Node node : prefabTree().nodes()) {
+            if (now != World.NONE && entityOf(node.path) == now) {
+                found = node.path;
+            }
+        }
+        part = found;
+        partEntity = now;
+    }
+
+    /** The entity of a part of the open prefab, or {@link World#NONE}. */
+    private int entityOf(String path) {
+        int root = document.entity(0);
+        if (path.isEmpty() || root == World.NONE) {
+            return root;
+        }
+        try {
+            return previews().child(world, root, path);
+        } catch (IllegalArgumentException e) {
+            return World.NONE;   // it is in the data, but not in what could be spawned
+        }
+    }
+
+    private void choosePart(String path) {
+        part = path;
+        int entity = entityOf(path);
+        select.accept(entity == World.NONE ? document.entity(0) : entity);
+        partEntity = selected();
+    }
+
+    /** A child of the open prefab's own file is chosen: it can be moved, copied and deleted. */
+    private boolean hasChild() {
+        PrefabTree.Node node = prefab == null || dragging ? null : prefabTree().node(part);
+        return node != null && node.isOwnChild();
+    }
+
+    private void duplicate() {
+        if (map != null) {
+            map.duplicateSelection();
+            return;
+        }
+        PrefabTree tree = prefabTree();
+        PrefabTree.Node node = tree.node(part);
+        String name = tree.freeName(node.parent, node.name().replaceAll("-\\d+$", ""));
+        JsonValue copy = new MapDocument.Item(0, node.json).with("name", new JsonValue(name)).json();
+        changePrefab("duplicate", "Duplicate " + part, root -> tree.changed(root).withChild(node.parent, copy));
+        part = PrefabTree.join(node.parent, name);
+    }
+
+    private void delete() {
+        if (map != null) {
+            map.deleteSelection();
+            return;
+        }
+        PrefabTree tree = prefabTree();
+        String path = part;
+        changePrefab("delete", "Delete " + path, root -> tree.changed(root).without(path));
+        part = tree.node(path).parent;
+    }
+
+    private void changeComponents(String key, String label, UnaryOperator<JsonValue> change) {
+        PrefabTree tree = prefabTree();
+        String path = part;
+        changePrefab(path + " " + key, path.isEmpty() ? label : label + " of " + path, root -> {
+            PrefabTree now = tree.changed(root);
+            return now.withView(path, change.apply(now.view(path)));
+        });
     }
 
     private void changePrefab(String key, String label, UnaryOperator<JsonValue> change) {
@@ -951,6 +1096,207 @@ public final class Editor {
             prefab.beginStep(label);
         }
         prefab.change(change.apply(prefab.stepStart()));
+    }
+
+    /** What the tree in the Components panel asks for. */
+    private final class PartChanges implements PrefabPanel.Parts {
+        @Override
+        public void choose(String path) {
+            settle(() -> choosePart(path));
+        }
+
+        @Override
+        public void change(String key, String label, UnaryOperator<JsonValue> change, String chosen) {
+            if (chosen.equals(part)) {
+                changePrefab(key, label, change);   // a number being dragged
+            } else {
+                once(() -> changePrefab(key, label, change));
+                part = chosen;
+            }
+        }
+
+        @Override
+        public void duplicate() {
+            settle(() -> once(Editor.this::duplicate));
+        }
+
+        @Override
+        public void delete() {
+            settle(() -> once(Editor.this::delete));
+        }
+    }
+
+    // ---- Prefabs of a map's objects (F3-105) ----
+
+    /** A prefab was written; its objects change when the game has loaded it. */
+    private record Making(String id, MapDocument.State from, PrefabMaker.Made made, String label, float[] left) {
+    }
+
+    private void askForPrefabName() {
+        if (assetsDir() == null) {
+            saveError = cannotSave();
+            return;
+        }
+        newName.set("");
+        nameProblem = null;
+        namePrefab = true;
+    }
+
+    private void prefabName() {
+        if (namePrefab) {
+            namePrefab = false;
+            ImGui.openPopup(MAKE_PREFAB);
+        }
+        ImGui.setNextWindowPos(ImGui.getIO().getDisplaySizeX() / 2f, ImGui.getIO().getDisplaySizeY() / 2f,
+                ImGuiCond.Appearing, 0.5f, 0.5f);
+        if (!ImGui.beginPopupModal(MAKE_PREFAB, new ImBoolean(true), ImGuiWindowFlags.AlwaysAutoResize)) {
+            return;
+        }
+        if (map == null || map.main() == null) {
+            ImGui.closeCurrentPopup();
+            ImGui.endPopup();
+            return;
+        }
+        ImGui.text("A prefab of " + map.what() + " and what is below");
+        if (ImGui.isWindowAppearing()) {
+            ImGui.setKeyboardFocusHere();
+        }
+        ImGui.setNextItemWidth(22f * ImGui.getFontSize());
+        boolean enter = ImGui.inputTextWithHint("##prefabName", "name", newName, ImGuiInputTextFlags.EnterReturnsTrue);
+        String name = newName.get().trim();
+        String problem = nameTaken(name);
+        ImGui.textDisabled(problem != null ? problem : newId(name) + "\n" + PrefabFiles.FOLDER + name + ".json");
+        if (nameProblem != null) {
+            ImGui.pushTextWrapPos(26f * ImGui.getFontSize());
+            ImGui.textColored(1f, 0.4f, 0.4f, 1f, nameProblem);
+            ImGui.popTextWrapPos();
+        }
+        ImGui.beginDisabled(problem != null);
+        if (ImGui.button("Make prefab") || enter && problem == null) {
+            nameProblem = makePrefab(name);
+            if (nameProblem == null) {
+                ImGui.closeCurrentPopup();
+            }
+        }
+        ImGui.endDisabled();
+        ImGui.sameLine();
+        if (ImGui.button("Cancel")) {
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endPopup();
+    }
+
+    /** Why a new prefab cannot have this name, or null. */
+    private String nameTaken(String name) {
+        String problem = PrefabFiles.problem(assetsDir(), name);
+        return problem == null && context.assets().contains(newId(name)) ? newId(name) + " exists already" : problem;
+    }
+
+    /** Writes a prefab of the selection; the objects change when the game knows it. Returns why it cannot, or null. */
+    String makePrefab(String name) {
+        finishChange();
+        map.follow();
+        String id = newId(name);
+        PrefabMaker.Made made;
+        try {
+            made = map.madePrefab(id);
+        } catch (IllegalArgumentException e) {
+            return e.getMessage();
+        }
+        String problem = problemOf(id, made.prefab());
+        if (problem != null) {
+            return problem;
+        }
+        String path = PrefabFiles.FOLDER + name + ".json";
+        try {
+            PrefabFiles.save(assetsDir(), path, made.prefab());
+            PrefabFiles.addToManifest(assetsDir(), context.config().assetManifest, id, path);
+        } catch (IOException e) {
+            LOG.error("Cannot write " + path, e);
+            return "Not written: " + e.getMessage();
+        }
+        LOG.info("Made " + id);
+        if (!made.lost().isEmpty()) {
+            LOG.warn(id + " cannot hold the properties for the game of " + String.join(", ", made.lost()));
+        }
+        making = new Making(id, map.document().state(), made, "Make " + id + " of " + map.what(),
+                new float[] {PLAY_SECONDS});
+        return null;
+    }
+
+    /** Why a prefab cannot be spawned, or null. */
+    private String problemOf(String id, JsonValue data) {
+        World checked = new World(false);
+        try {
+            previews().spawnData(checked, id, data, 0f, 0f, 0f);
+            return null;
+        } catch (PrefabException e) {
+            return String.join("\n", e.problems());
+        } catch (RuntimeException e) {
+            return String.valueOf(e.getMessage());
+        } finally {
+            checked.clear();
+        }
+    }
+
+    private void waitForPrefab() {
+        if (making == null || map == null) {
+            return;
+        }
+        Making now = making;
+        if (context.assets().contains(now.id()) && context.assets().isLoaded(now.id())) {
+            making = null;
+            finishChange();
+            if (map.document().state() != now.from()) {
+                saveError = now.id() + " is made, but the map was changed meanwhile; its objects stay";
+                return;
+            }
+            once(() -> changeMap("make", now.label(), state -> now.made().state()));
+            map.select(now.made().instance(), false);
+            return;
+        }
+        now.left()[0] -= context.time().unscaledDelta();
+        if (now.left()[0] < 0f) {
+            making = null;
+            saveError = "The game did not load " + now.id() + "; is hot reload on?";
+        }
+    }
+
+    /** Writes changes of the main object into its prefab, as one step with taking them off the object. */
+    void applyToPrefab(Predicate<String> keys) {
+        finishChange();
+        MapDocument.Item item = map.main();
+        String id = item.text("prefab");
+        String path = context.assets().path(id);
+        if (assetsDir() == null || files != null && files.hasUnsaved(id)) {
+            saveError = assetsDir() == null ? cannotSave() : id + " has changes that are not saved; save it first";
+            return;
+        }
+        try {
+            String before = PrefabFiles.read(assetsDir(), path);
+            PrefabMaker.Applied applied = PrefabMaker.apply(new PrefabTree(previews().data(id), previews()::data),
+                    MapDocument.value(item.json(), "set"), keys);
+            if (before == null || applied.count() == 0) {
+                saveError = before == null ? path + " is gone" : "The place of a prefab's child cannot be applied";
+                return;
+            }
+            String problem = problemOf(id, applied.prefab());
+            if (problem != null) {
+                saveError = problem;
+                return;
+            }
+            String after = PrefabFiles.save(assetsDir(), path, applied.prefab());
+            MapDocument.State now = map.document().state();
+            map.document().perform(new FileEdit(map.document().edit(now,
+                    now.with(item.with("set", applied.set())),
+                    "Apply " + applied.count() + " change(s) of " + item.name() + " to " + id),
+                    assetsDir().resolve(path), before, after));
+            saveError = null;
+            LOG.info("Wrote " + applied.count() + " change(s) of " + item.name() + " into " + path);
+        } catch (IOException | RuntimeException e) {
+            LOG.error("Cannot change " + id, e);
+            saveError = "Not applied: " + e.getMessage();
+        }
     }
 
     // ---- Maps (F3-058) ----
@@ -973,6 +1319,16 @@ public final class Editor {
                     @Override
                     public void settle(Runnable action) {
                         Editor.this.settle(action);
+                    }
+
+                    @Override
+                    public void makePrefab() {
+                        Editor.this.settle(Editor.this::askForPrefabName);
+                    }
+
+                    @Override
+                    public void applyToPrefab(Predicate<String> keys) {
+                        Editor.this.settle(() -> Editor.this.applyToPrefab(keys));
                     }
                 }, project);
         map.enter(world);
@@ -1428,6 +1784,9 @@ public final class Editor {
                     out.add(document.entity(i));
                 }
             }
+            for (int i = 0; prefab != null && i < out.size; i++) {   // grows
+                world.transforms().getChildren(out.get(i), out);
+            }
         }
         return out;
     }
@@ -1439,7 +1798,17 @@ public final class Editor {
 
     /** The entity's model box in the world, or a small box around its position. */
     private BoundingBox extent(int e, BoundingBox out) {
-        if (!renderer.picking().bounds(world, e, out)) {
+        IntArray below = new IntArray();
+        world.transforms().getChildren(e, below);
+        boolean any = renderer.picking().bounds(world, e, out);
+        if (!any) {
+            out.inf();
+        }
+        BoundingBox each = new BoundingBox();
+        for (int i = 0; i < below.size; i++) {   // the entities of a prefab (F3-105)
+            out.ext(extent(below.get(i), each));
+        }
+        if (!any && below.size == 0) {
             world.transforms().getWorldPosition(e, position);
             out.set(point.set(position).sub(MARKER), position.add(MARKER));
         }
@@ -1483,7 +1852,8 @@ public final class Editor {
 
     /** Whether a thing is shown as a marker, because it has no model to see or click. */
     private boolean hasMarker(int e) {
-        return e != World.NONE && world.has(e, Transform.class) && !world.has(e, Model.class);
+        return e != World.NONE && world.has(e, Transform.class) && !world.has(e, Model.class)
+                && (map == null || isLight(e) || world.transforms().getParent(e) == World.NONE);
     }
 
     // ---- Panels and handles ----
@@ -1520,11 +1890,13 @@ public final class Editor {
             if (shape != null) {
                 shown.add(shape);   // does not keep the prefab from being saved
             }
-            prefabPanel.draw(prefab, shown);
+            prefabPanel.draw(prefab, prefabTree(), prefabTree().node(part) == null ? "" : part, shown,
+                    new PartChanges());
         } else if (map != null) {
             map.draw();
         }
         question();
+        prefabName();
     }
 
     /** Draws the selected object's handles and applies a drag. Returns whether the mouse is on them. */
@@ -1534,6 +1906,16 @@ public final class Editor {
         MapDocument.Item item = map == null || map.isPlacing() ? null : map.main();
         if (item != null) {
             t = dragging ? handle : map.tree().pose(item, handle);   // a drag keeps its own exact pose
+        }
+        boolean child = hasChild() || prefab != null && dragging && changing < 0;
+        if (child && selected() != World.NONE) {
+            t = handle;
+            if (!dragging) {
+                HandleMath.decompose(world.transforms().getWorldMatrix(selected(), new Matrix4()), t.position,
+                        t.rotation, t.scale);
+            }
+        } else if (prefab != null && tool == Tool.MOVE) {
+            t = null;   // only a child has a place
         }
         if (t == null) {
             endDrag();
@@ -1562,7 +1944,7 @@ public final class Editor {
             if (!dragging) {
                 finishChange();
                 dragging = true;
-                changing = item != null ? -1 : object;
+                changing = item != null || child ? -1 : object;
                 changingFrom = Pose.of(t);
             }
             HandleMath.decompose(matrix, position, rotation, scale);
@@ -1584,6 +1966,13 @@ public final class Editor {
                 changeMap("drag",
                         (tool == Tool.MOVE ? "Move " : tool == Tool.ROTATE ? "Rotate " : "Scale ") + map.what(),
                         state -> MapDocument.transformed(state, numbers, from, handle));
+            } else if (child) {
+                PrefabTree tree = prefabTree();
+                String path = part;
+                String key = tool == Tool.MOVE ? "position" : tool == Tool.ROTATE ? "rotation" : "scale";
+                Matrix4 to = new Matrix4(t.position, t.rotation, t.scale);
+                changePrefab("drag", (tool == Tool.MOVE ? "Move " : tool == Tool.ROTATE ? "Rotate " : "Scale ") + path,
+                        root -> tree.changed(root).placed(path, to, Set.of(key)));
             }
         } else {
             endDrag();
@@ -1736,7 +2125,7 @@ public final class Editor {
         }
         for (Tool each : Tool.values()) {
             ImGui.sameLine();
-            ImGui.beginDisabled(prefab != null && each == Tool.MOVE);   // a prefab has no position
+            ImGui.beginDisabled(prefab != null && each == Tool.MOVE && !hasChild());   // a prefab has no position
             if (ImGui.radioButton(each.label, tool == each)) {
                 tool = each;
             }

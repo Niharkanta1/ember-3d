@@ -48,18 +48,20 @@ public final class World {
 
     private static final Log LOG = Log.get("ecs");
 
-    private enum OpType { DESTROY, ADD, REMOVE }
+    private enum OpType { DESTROY, ADD, REMOVE, ATTACH }
 
     private static final class Op implements Pool.Poolable {
         OpType type;
         int entity;
         Object component;
         Class<?> componentType;
+        int parent = NONE;
 
         @Override
         public void reset() {
             component = null;
             componentType = null;
+            parent = NONE;
         }
     }
 
@@ -520,6 +522,16 @@ public final class World {
         applyPending();
     }
 
+    /** For {@link Transforms#attach}. */
+    void attach(int child, int parent) {
+        if (runningSystem) {
+            queue(OpType.ATTACH, child, null, null);
+            pending.peek().parent = parent;
+        } else {
+            transforms.setParent(child, parent, false);
+        }
+    }
+
     /** The Transform of a live entity, or null (dead, or no Transform). */
     Transform transformOf(int entity) {
         return isAlive(entity) ? (Transform) transformStore.get(entity & INDEX_MASK) : null;
@@ -551,6 +563,11 @@ public final class World {
                     case DESTROY -> applyDestroy(op.entity);
                     case ADD -> applyAdd(op.entity, op.component);
                     case REMOVE -> applyRemove(op.entity, op.componentType);
+                    case ATTACH -> {
+                        if (transformOf(op.entity) != null && transformOf(op.parent) != null) {
+                            transforms.setParent(op.entity, op.parent, false);
+                        }
+                    }
                 }
             }
             opPool.free(op);

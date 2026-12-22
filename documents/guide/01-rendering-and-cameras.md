@@ -93,6 +93,7 @@ Usually you write it as a prefab instead (`prefabs/crate.json`):
 ```java
 int crate = context.prefabs().spawn(world(), "prefab.crate", 2f, 0f, 3f);
 ```
+A prefab can also have [children](editor/prefabs.md), such as a lamp on a post.
 `Model`'s fields:
 
 | Field | Default | Use |

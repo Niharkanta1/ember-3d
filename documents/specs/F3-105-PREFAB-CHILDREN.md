@@ -1,6 +1,6 @@
 # F3-105 — Prefabs with children
 
-- Status: Approved 2026-12-22
+- Status: Implemented 2026-12-22
 - Phase: 7
 - Module / package: `ember-core` (`ember.data`), kits, `ember-editor`
 - Depends on: F3-003, F3-056, F3-104
@@ -67,3 +67,39 @@ Spawning a one-entity prefab: no slower than today, within 5%. A root with 5 chi
 ## Risks and open questions
 1. The largest engine change of this phase. It lands before the builders use it, with every demo run once.
 2. Physics bodies on children stay limited. *Proposed:* enough until vehicles (Phase 8).
+
+## Implementation notes (2026-12-22)
+**Delivered:** in `ember-core` `PrefabLibrary` (`child`, `prefabChildren`, paths in overrides), `PrefabParts` (on the
+root; pools use it), `Transforms.attach`, `ComponentRegistry.registerChildRule`; the rule for bodies in
+`ember-physics`; `EntityPool`. In `ember-devtools` `PrefabTree` (a prefab's data as a tree, and its changes),
+`PrefabMaker` (make, unpack, apply), `FileEdit` (a step that also writes a file), and changes in the panels and
+`Editor`. Guide: `guide/editor/prefabs.md`.
+
+**How it works**
+- A file is parsed once into a flat list of parts, parents first, with nested prefabs and their `set` worked in. All
+  components are made and all overrides checked before the first entity exists, so a mistake leaves nothing half made.
+- Inside a system, children and their links are queued with the other changes, so `child` finds them a step later.
+- A pooled entity keeps its children alive without components while it is free. One that was destroyed is made again.
+- A name is refused if it holds `/` or `.`, or is that of a component: so a path and a component are never confused.
+- *Make prefab* writes the file, waits until the game has loaded it, and then changes the map in one step.
+- `collider` and level words such as `body` become the components they make.
+
+**Checked**
+- Criterion 1: `PrefabGoldenTest`, and every game and demo opened in `runChecks`. 2: `PrefabOverridePathTest`,
+  `PrefabTreeTest`, `MapViewTest`. 3: `PrefabChildrenTest`, `EntityPoolChildrenTest`. 4: `MakePrefabEditTest`.
+  5: `EntityPoolChildrenTest`. Also `PrefabCycleTest`, `PrefabChildBodyTest`.
+- `runChecks`: a table made a prefab, given children by hand, changed, applied, unpacked and undone in the real editor.
+- **Spawn time** (three components each, median of 60 runs of 20 000, desktop): one entity 154 ns, 191 ns before this
+  task. With five children 1 030 ns: 5.4 times what one entity took before.
+
+**Deviations**
+- Measured against today's faster single spawn, five children cost 7 times as much, not 6. The first version was
+  slower for one entity too; building messages only when needed and arrays instead of maps made both quicker.
+- `PrefabParts`, `Transforms.attach` and `registerChildRule` are not in the sketch.
+- Footprints read the root's body only; that is where solid bodies are.
+- *Properties for the game* of objects below the root are lost in *Make prefab*; the log names them.
+- An override of a child's place stays with the object when changes are applied.
+- The Blender add-on takes keys with a child's path without checking them; the game does.
+
+**Not checked:** use by hand, on a phone, and dragging lines of the prefab's tree with the mouse. The add-on's own
+tests need Blender.

@@ -261,6 +261,21 @@ public final class EmbeddedTools {
         state.editor.playForCheck();
     }
 
+    /** For the scripted checks: makes a prefab of objects of the open map. Returns why it cannot, or null. */
+    public String makePrefabForCheck(String name, List<String> objects) {
+        return state.editor.makePrefabForCheck(name, objects);
+    }
+
+    /** For the scripted checks: gives an object of the open map this {@code set}. */
+    public void overrideForCheck(String object, String set) {
+        state.editor.overrideForCheck(object, set);
+    }
+
+    /** For the scripted checks: chooses a child of the open prefab, and says where it is in the world. */
+    public String choosePartForCheck(String path) {
+        return state.editor.choosePartForCheck(path);
+    }
+
     /** The open map or prefab, for {@link #restore} after a reload or to save it. */
     public KeptFile keep() {
         return state.editor.keep();

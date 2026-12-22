@@ -512,31 +512,46 @@ final class MapDocument extends Document<MapDocument.State> {
      * @param prefab the prefab's data, or null for an object that is none
      */
     static JsonValue components(Item item, JsonValue prefab) {
+        return components(value(item.json(), "set"), "", prefab == null ? null : value(prefab, "components"));
+    }
+
+    /**
+     * What a {@code set} says about one entity of a prefab (F3-105).
+     *
+     * @param path of the prefab's child, or an empty text for the root
+     * @param own the entity's components in the prefab; null for an object that is none
+     */
+    static JsonValue components(JsonValue set, String path, JsonValue own) {
         JsonValue components = new JsonValue(JsonValue.ValueType.object);
-        JsonValue own = prefab == null ? null : value(prefab, "components");
         for (JsonValue c = own == null ? null : own.child; c != null; c = c.next) {
             if (!c.name.equals("Transform")) {
                 components.addChild(c.name, new JsonValue(JsonValue.ValueType.object));
             }
         }
-        JsonValue set = value(item.json(), "set");
         for (JsonValue v = set == null || !set.isObject() ? null : set.child; v != null; v = v.next) {
-            int dot = v.name.indexOf('.');
-            if (dot <= 0 || v.name.startsWith("Transform.")) {
+            String key = keyOf(v.name, path);
+            int dot = key == null ? -1 : key.indexOf('.');
+            if (dot <= 0) {
                 continue;
             }
-            String component = v.name.substring(0, dot);
+            String component = key.substring(0, dot);
             JsonValue c = value(components, component);
             if (c == null) {
                 c = new JsonValue(JsonValue.ValueType.object);
                 components.addChild(component, c);
             }
-            c.addChild(v.name.substring(dot + 1), PrefabDocument.copy(v));
+            c.addChild(key.substring(dot + 1), PrefabDocument.copy(v));
         }
-        JsonValue out = new JsonValue(JsonValue.ValueType.object);
-        out.addChild("version", new JsonValue(1L));
-        out.addChild("components", components);
-        return out;
+        return PrefabTree.form(components);
+    }
+
+    /** {@code Component.field} of a key for that entity; null for another's, and for its {@code Transform}. */
+    private static String keyOf(String key, String path) {
+        if (!PrefabTree.childOf(key).equals(path)) {
+            return null;
+        }
+        String own = path.isEmpty() ? key : key.substring(path.length() + 1);
+        return own.startsWith("Transform.") ? null : own;
     }
 
     /**
@@ -544,15 +559,21 @@ final class MapDocument extends Document<MapDocument.State> {
      * be written in a map, so on an object without a prefab it gets its first field, at its default.
      */
     static Item withComponents(Item item, JsonValue changed, boolean prefab, Schema schema) {
+        return item.with("set", withComponents(value(item.json(), "set"), "", changed, prefab, schema));
+    }
+
+    /** A {@code set} with the changed form of what it says about one entity; null when nothing is left in it. */
+    static JsonValue withComponents(JsonValue old, String path, JsonValue changed, boolean prefab, Schema schema) {
         JsonValue components = value(changed, "components");
-        JsonValue old = value(item.json(), "set");
+        String front = path.isEmpty() ? "" : path + ".";
         JsonValue set = new JsonValue(JsonValue.ValueType.object);
         for (JsonValue v = old == null || !old.isObject() ? null : old.child; v != null; v = v.next) {
-            int dot = v.name.indexOf('.');
+            String key = keyOf(v.name, path);
+            int dot = key == null ? -1 : key.indexOf('.');
             JsonValue kept = v;
-            if (dot > 0 && !v.name.startsWith("Transform.")) {
-                JsonValue c = value(components, v.name.substring(0, dot));
-                kept = c == null ? null : value(c, v.name.substring(dot + 1));
+            if (dot > 0) {
+                JsonValue c = value(components, key.substring(0, dot));
+                kept = c == null ? null : value(c, key.substring(dot + 1));
             }
             if (kept != null) {
                 set.addChild(v.name, PrefabDocument.copy(kept));
@@ -560,8 +581,8 @@ final class MapDocument extends Document<MapDocument.State> {
         }
         for (JsonValue c = components.child; c != null; c = c.next) {
             for (JsonValue f = c.child; f != null; f = f.next) {
-                if (value(set, c.name + "." + f.name) == null) {
-                    set.addChild(c.name + "." + f.name, PrefabDocument.copy(f));
+                if (value(set, front + c.name + "." + f.name) == null) {
+                    set.addChild(front + c.name + "." + f.name, PrefabDocument.copy(f));
                 }
             }
             Schema.Field first = prefab || c.child != null ? null : firstField(schema.component(c.name));
@@ -569,7 +590,7 @@ final class MapDocument extends Document<MapDocument.State> {
                 set.addChild(c.name + "." + first.name(), PrefabDocument.copy(first.standard()));
             }
         }
-        return item.with("set", set.child == null ? null : set);
+        return set.child == null ? null : set;
     }
 
     /** The first field that has a default data can hold; null when a map cannot add the component. */

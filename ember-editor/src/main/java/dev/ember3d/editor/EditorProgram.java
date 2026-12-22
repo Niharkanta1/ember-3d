@@ -665,6 +665,11 @@ class EditorProgram extends ApplicationAdapter {
         }
 
         @Override
+        public boolean hasUnsaved(String id) {
+            return unsaved().contains(id);
+        }
+
+        @Override
         public void beforePlaying() {
             writeRecovery();
         }

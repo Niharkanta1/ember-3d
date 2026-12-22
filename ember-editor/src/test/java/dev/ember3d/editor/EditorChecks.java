@@ -49,6 +49,7 @@ public final class EditorChecks {
     private final ProjectList projects;
     private EditorProgram program;
     private String before;
+    private String manifest;
     private int frames;
     private long started;
     private volatile long lastFrame = System.nanoTime();
@@ -82,6 +83,7 @@ public final class EditorChecks {
         DesktopLogging.configure(true, "ember-editor-checks");
         EditorChecks checks = new EditorChecks();
         checks.before = Files.readString(checks.source);
+        checks.manifest = Files.readString(checks.assets().resolve("manifest.json"));
         try {
             checks.script();
             checks.watch();
@@ -96,6 +98,7 @@ public final class EditorChecks {
             }
         } finally {
             Files.writeString(checks.source, checks.before);
+            checks.putAssetsBack();
             Log.get("editor").info("Checks ended");
             DesktopLogging.shutdown();
         }
@@ -217,6 +220,7 @@ public final class EditorChecks {
                 System.out.println("  " + at);
             }
             putBack();
+            putAssetsBack();
             Runtime.getRuntime().halt(1);
         }, "checks-watchdog");
         thread.setDaemon(true);
@@ -254,6 +258,7 @@ public final class EditorChecks {
             expect(dragged == 2, "a drag of a handle must be one step, there are " + dragged);
         });
         hierarchy();
+        prefabs();
         then(() -> program.host().inside(() -> program.host().tools().playForCheck()));
         picture("map-played", 120);
         then(() -> {
@@ -576,6 +581,97 @@ public final class EditorChecks {
         });
     }
 
+    // ---- Prefabs with children (F3-105) ----
+
+    private static final String CHILDREN = """
+            ,
+             "children": [
+              { "name": "barrel", "position": [0, 0.8, 0], "scale": 0.7,
+               "components": { "Model": { "asset": "model.barrel" } },
+               "children": [
+                { "name": "lamp", "position": [0, 2, 0],
+                 "components": { "PointLight": { "range": 6, "intensity": 8 } } } ] } ]
+            }
+            """;
+
+    private Path assets() {
+        return repo.resolve("demos/demo-physics/core/assets");
+    }
+
+    private Path made() {
+        return assets().resolve("prefabs/check-table.json");
+    }
+
+    private static String read(Path file) {
+        try {
+            return Files.readString(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** A table becomes a prefab, which gets children by hand; it is shown, changed, applied, unpacked, undone. */
+    private void prefabs() {
+        then(() -> program.host().inside(() -> {
+            String refused = program.host().tools().makePrefabForCheck("check-no", List.of("table-3", "crate-4"));
+            expect(refused != null && refused.contains("KINEMATIC") && !Files.exists(
+                    assets().resolve("prefabs/check-no.json")), "bodies on children must be refused: " + refused);
+            String why = program.host().tools().makePrefabForCheck("check-table", List.of("table-2"));
+            expect(why == null, "a prefab of a table: " + why);
+        }));
+        after(120, () -> {
+            String undo = program.commands().find("edit.undo").label();
+            expect(undo.equals("Undo Make prefab.check-table of table-2"), "making must be the last step: " + undo);
+            objects("a prefab of one object stands for it", 0);
+            String text = read(made()).stripTrailing();
+            expect(text.contains("\"RigidBody\"") && text.contains("model.table"), "the table's parts: " + text);
+            try {
+                Files.writeString(made(), text.substring(0, text.length() - 1).stripTrailing() + CHILDREN);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        after(120, () -> program.host().inside(() -> program.host().tools().overrideForCheck("table-2",
+                "{ \"barrel/lamp.PointLight.range\": 9 }")));
+        after(5, () -> ImGui.setWindowFocus("Object###editorObject"));
+        picture("prefab-in-map", 10);
+        then(() -> {
+            before105 = read(made());
+            program.commands().find("prefab.apply").run().run();
+        });
+        after(120, () -> {
+            expect(read(made()).contains("\"range\": 9"), "the range must be in the prefab: " + read(made()));
+            program.commands().find("edit.undo").run().run();
+        });
+        after(120, () -> {
+            expect(read(made()).equals(before105), "undo must write the prefab back: " + read(made()));
+            program.commands().find("edit.undo").run().run();   // the range
+            program.commands().find("prefab.unpack").run().run();
+        });
+        after(10, () -> objects("the barrel and the lamp are objects now", 2));
+        picture("prefab-unpacked", 5);
+        then(() -> program.commands().find("edit.undo").run().run());
+        after(5, () -> {
+            objects("one undo must pack them again", 0);
+            program.activate("prefab.check-table");
+        });
+        after(40, () -> program.host().inside(() -> {
+            String part = program.host().tools().choosePartForCheck("barrel/lamp");
+            say("the lamp of the open prefab: %s", part);
+            expect(part.equals("barrel/lamp (0.0,2.2,0.0)"), "the lamp must be chosen, at its place: " + part);
+        }));
+        picture("prefab-tree", 10);
+        then(() -> program.host().inside(() -> program.commands().find("edit.duplicate").run().run()));
+        after(5, () -> {
+            expect(program.openFile().steps() == 1, "a copy of a child is one step");
+            program.commands().find("edit.undo").run().run();
+            key(GLFW.GLFW_KEY_W, GLFW.GLFW_MOD_CONTROL);   // its tab goes, the map's stays
+        });
+        after(40, () -> expect("map.yard".equals(program.activeId()), "the map must show again"));
+    }
+
+    private String before105;   // the made prefab's file
+
     /** The pointer on a line of the hierarchy, which are counted from the first object. */
     private void line(int right, int number, boolean down) {
         String ini = ImGui.saveIniSettingsToMemory();
@@ -676,6 +772,15 @@ public final class EditorChecks {
 
     private void putBack() {
         write(before);
+    }
+
+    private void putAssetsBack() {
+        try {
+            Files.deleteIfExists(made());
+            Files.writeString(assets().resolve("manifest.json"), manifest);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private void write(String text) {

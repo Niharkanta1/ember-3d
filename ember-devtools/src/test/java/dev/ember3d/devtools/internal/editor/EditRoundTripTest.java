@@ -64,6 +64,11 @@ class EditRoundTripTest {
         moved.rotation.setEulerAngles(30f, 10f, 5f);
         out.add(new Example(new TransformEdit(level, object, before, Pose.of(moved)),
                 () -> Pose.of(level.transform(object)).toString()));
+        MapDocument applied = new MapDocument("map.yard", MapDocumentTest.json(MapDocumentTest.YARD));
+        MapDocument.State s = applied.state();
+        Path none = Path.of("build", "no-such-folder", "prefab.json");   // its files: MakePrefabEditTest
+        out.add(new Example(new FileEdit(applied.edit(s, s.withBase(null), "Apply"), none, "old", "new"),
+                () -> applied.text().get()));
         return out;
     }
 

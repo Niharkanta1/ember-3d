@@ -140,6 +140,12 @@ final class FieldSetter {
             write(component, null);
             return;
         }
+        if (type.isPrimitive() && (kind == Kind.FLOAT && value instanceof Float
+                || kind == Kind.INT && value instanceof Integer || kind == Kind.LONG && value instanceof Long
+                || kind == Kind.DOUBLE && value instanceof Double)) {
+            write(component, value);   // as it is: a pool's reset must not make a new number object
+            return;
+        }
         switch (kind) {
             case INT -> write(component, (int) integral(value, Integer.MIN_VALUE, Integer.MAX_VALUE));
             case LONG -> write(component, integral(value, Long.MIN_VALUE, Long.MAX_VALUE));

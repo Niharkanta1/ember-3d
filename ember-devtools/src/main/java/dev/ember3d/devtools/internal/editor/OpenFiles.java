@@ -12,6 +12,9 @@ public interface OpenFiles {
     /** The editor is about to show something else than this file, which may have changes. */
     void leaving(KeptFile file);
 
+    /** Whether a file that is open beside the shown one has changes that are not saved. */
+    boolean hasUnsaved(String id);
+
     /** The game is about to play in place of the editor, and may end the program with it. */
     void beforePlaying();
 

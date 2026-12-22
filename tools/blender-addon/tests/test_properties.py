@@ -24,6 +24,8 @@ class PropertiesTest(unittest.TestCase):
         self.assertFalse(P.is_field_key("outline.width"))
         self.assertFalse(P.is_field_key(".width"))
         self.assertFalse(P.is_field_key("prefab"))
+        self.assertFalse(P.is_field_key("Lamp.PointLight.range"))
+        self.assertFalse(P.is_field_key("Post/lamp.PointLight.range"))
         self.assertEqual(P.split_field("MaterialParams.tint.r"), ("MaterialParams", "tint.r"))
 
     def test_values_by_kind(self):

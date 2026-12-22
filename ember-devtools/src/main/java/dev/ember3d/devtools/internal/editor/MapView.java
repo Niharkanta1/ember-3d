@@ -127,9 +127,13 @@ final class MapView {
         return s == null ? World.NONE : s.entity;
     }
 
-    /** The object of an entity, or -1 for the base and everything else. */
+    /** The object of an entity or of one of its prefab's children, or -1 for the base and everything else. */
     int number(int entity) {
-        return numbers.get(entity, -1);
+        int e = entity;
+        while (e != World.NONE && !numbers.containsKey(e)) {
+            e = world.transforms().getParent(e);
+        }
+        return e == World.NONE ? -1 : numbers.get(e, -1);
     }
 
     /** Whether the loader could not make the object, so that a plain marker stands for it. */

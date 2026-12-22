@@ -70,7 +70,8 @@ The panels can be moved by their titles. On a small window, Open and Place overl
   for a component of yours to appear.
 - **Asset fields** have a `...` button with the matching IDs. Animation clips are listed from the model.
 - **Problem:** an impossible value is shown in red with the same message the game would give, and cannot be saved.
-- **Move has no meaning** for a prefab, since whoever spawns it gives the position. Only rotate and scale work.
+- **Children:** a prefab can hold several entities, see [Prefabs with children](editor/prefabs.md).
+- **Move has no meaning** for a prefab itself, since whoever spawns it gives the position. It works for its children.
 - **The first save of a hand-written file reflows it,** so its first diff is bigger than your change.
 
 ## 4. A map
@@ -95,7 +96,8 @@ The panels can be moved by their titles. On a small window, Open and Place overl
 | Marker | Anything else: a light, a trigger, a room's settings |
 
 - **Overrides:** the Object panel shows the prefab's components. A field changed there belongs to this one object and is
-  saved in its `set`; resetting it goes back to the prefab's value.
+  saved in its `set`; resetting it goes back to the prefab's value. It can also be
+  [applied to the prefab](editor/prefabs.md).
 - **Properties for the game** are keys of your own, read by your systems from `LevelNode`.
 - **Problems** are listed at the top of the Map panel, each with the object's name. Play needs a map without problems.
 
@@ -210,7 +212,6 @@ Your game also needs its golden tests updated, if it has tests that fix a seed's
 | The room never appears in a world | Not in `modules`, a low weight, or an old save slot | Section 6; start a new world |
 
 ## 9. Known limits
-- **One entity per prefab.** A lamp with its post and its light needs two objects in a map.
 - **Objects are picked by their box,** so a click beside a round or hollow thing may select it.
 - **No walls tool, no terrain.** Build repeated pieces from duplicates and [groups](editor/hierarchy.md).
 - **Panel places are not remembered** between runs.

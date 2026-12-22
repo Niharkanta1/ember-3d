@@ -334,9 +334,10 @@ final class HierarchyPanel {
         return components.computeIfAbsent(prefab, id -> {
             List<String> out = new ArrayList<>();
             try {
-                JsonValue all = MapDocument.value(prefabs.data(id), "components");
-                for (JsonValue v = all == null ? null : all.child; v != null; v = v.next) {
-                    out.add(v.name);
+                for (PrefabTree.Node node : new PrefabTree(prefabs.data(id), prefabs::data).nodes()) {
+                    for (JsonValue v = node.components.child; v != null; v = v.next) {
+                        out.add(v.name);
+                    }
                 }
             } catch (RuntimeException e) {
                 return List.of();   // the map's problems name it

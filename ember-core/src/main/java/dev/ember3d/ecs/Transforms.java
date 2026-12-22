@@ -93,6 +93,15 @@ public final class Transforms {
         childTransform.skipInterpolation();
     }
 
+    /**
+     * Parents an entity that is being made: like {@link #setParent(int, int, boolean) setParent(child, parent, false)},
+     * but queued while a system runs, as {@code world.add} is, so it may follow the adding of both transforms (F3-105).
+     * A queued link is left out if one of the two is gone by then.
+     */
+    public void attach(int child, int parent) {
+        world.attach(child, parent);
+    }
+
     /** Detaches {@code child} from its parent, keeping its world placement. Same as {@code setParent(child, NONE)}. */
     public void clearParent(int child) {
         setParent(child, World.NONE, true);

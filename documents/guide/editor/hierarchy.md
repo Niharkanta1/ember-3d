@@ -37,6 +37,8 @@ lines only show where a found one belongs. To look in one place, put it before t
 
 Move, turn or scale the group, and all in it goes along. The file changes by one line.
 
+To use the same group in many places, make a [prefab](prefabs.md) of it.
+
 ## Parents
 Any object can be the parent of others, not only a group.
 

@@ -62,7 +62,13 @@ def one_of(values):
 
 def is_field_key(key):
     """A Component.field key, as LevelLoader tells them: a dot after the first character, an upper-case start."""
-    return key.find(".") > 0 and key[0].isupper()
+    return key.find(".") > 0 and key[0].isupper() and not is_child_key(key)
+
+
+def is_child_key(key):
+    """child/path.Component.field, which changes a child of the node's prefab; the game checks those."""
+    parts = key.split(".", 2)
+    return len(parts) > 1 and ("/" in parts[0] or len(parts) == 3 and parts[0] != "" and parts[1][:1].isupper())
 
 
 def split_field(key):

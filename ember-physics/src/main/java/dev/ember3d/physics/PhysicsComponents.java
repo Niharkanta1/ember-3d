@@ -22,6 +22,8 @@ public final class PhysicsComponents implements ComponentSetup {
         registry.register(Water.class, Water::new);
         registry.register(Ragdoll.class, Ragdoll::new);
         registry.registerLevelWord(new BodyWord());
+        registry.registerChildRule(RigidBody.class, b -> b.type == RigidBody.Type.KINEMATIC || b.trigger ? null
+                : "a child's body must be KINEMATIC or a trigger; put others on the root");
         registry.registerDrawing(RigidBody.class, new BodyDrawing());
         registry.registerDrawing(Joint.class, new JointDrawing());
         registry.registerDrawing(PathMover.class, new PathMoverDrawing());

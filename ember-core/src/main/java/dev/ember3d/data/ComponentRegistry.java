@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -97,6 +98,8 @@ public final class ComponentRegistry {
     private final Map<Class<?>, Type> byClass = new LinkedHashMap<>();
     private final Map<String, LevelWord> words = new LinkedHashMap<>();
     private final Map<Class<?>, ComponentDrawing<?>> drawings = new LinkedHashMap<>();
+
+    private final Map<Class<?>, Function<Object, String>> childRules = new LinkedHashMap<>();
 
     /** A registry with the engine components. */
     public ComponentRegistry() {
@@ -198,6 +201,27 @@ public final class ComponentRegistry {
             throw new IllegalArgumentException(component.getName() + " already has a drawing");
         }
         return this;
+    }
+
+    /**
+     * Limits a component on the children of prefabs (F3-105). Returns this.
+     *
+     * @param rule given the component with its values: why a child cannot have it, or null when it can
+     * @throws IllegalArgumentException if the component already has a rule
+     */
+    public <T> ComponentRegistry registerChildRule(Class<T> component, Function<T, String> rule) {
+        Objects.requireNonNull(component, "component");
+        Objects.requireNonNull(rule, "rule");
+        if (childRules.putIfAbsent(component, c -> rule.apply(component.cast(c))) != null) {
+            throw new IllegalArgumentException(component.getName() + " already has a rule for children");
+        }
+        return this;
+    }
+
+    /** Why a prefab's child cannot have this component, or null. */
+    String childProblem(Object component) {
+        Function<Object, String> rule = childRules.get(component.getClass());
+        return rule == null ? null : rule.apply(component);
     }
 
     /** How a component is drawn, or null. */

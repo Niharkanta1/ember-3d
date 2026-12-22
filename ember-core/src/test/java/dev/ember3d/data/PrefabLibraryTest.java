@@ -230,7 +230,7 @@ class PrefabLibraryTest {
 
         assertThat(e).hasMessageStartingWith("Invalid prefab \"broken\"");
         assertThat(e.problems()).containsExactly(
-                "prefabs/broken.json: unknown field \"extra\" (expected version, components)",
+                "prefabs/broken.json: unknown field \"extra\" (expected version, components, children)",
                 "prefabs/broken.json: unknown component \"Ghost\" (registered: [Transform, Model, MaterialParams, "
                         + "DirectionalLight, PointLight, SpotLight, Outline, GroundShadow, Flicker, LightCone, TopDownCamera, OrbitCamera, CameraShake, FollowCamera, SideCamera, "
                         + "CameraZone, Collider, Mover, Animator, AnimationLayer, RootMotion, AnimationStates, ParticleEmitter, SoundEmitter, "

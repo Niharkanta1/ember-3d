@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.IntMap;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.data.PrefabLibrary;
+import dev.ember3d.data.PrefabParts;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import java.util.ArrayList;
@@ -16,7 +17,8 @@ import java.util.function.IntSupplier;
  * Reuses entities that are spawned often, such as effects and pickups (F-021). {@link #free(int)} takes every component
  * but its {@link Pooled} marker off an entity and keeps them; {@link #obtain(float, float, float)} resets them, attaches them
  * again and moves the entity. A freed entity stays alive with only the marker, so no system sees it. After warm-up no new entities or component
- * instances are created. {@link Despawn#despawn} returns pooled entities here automatically.
+ * instances are created. The children of a prefab (F3-105) are freed and reset with it; one that was destroyed
+ * is made again. {@link Despawn#despawn} returns pooled entities here automatically.
  *
  * <pre>{@code
  * EntityPool sparks = EntityPool.ofPrefab(world(), ctx.prefabs(), "fx/spark", 16);
@@ -77,6 +79,11 @@ public final class EntityPool {
                 }
                 world.add(e, c);
             }
+            for (int i = 0; i < components.size(); i++) {
+                if (components.get(i) instanceof PrefabParts parts) {
+                    parts.attach(world, e);
+                }
+            }
             world.get(e, Pooled.class).inUse = true;   // the marker stays on while the entity is free
         } else {
             e = make();
@@ -100,6 +107,10 @@ public final class EntityPool {
             throw new IllegalArgumentException("Entity " + entity + " is not in use in this pool");
         }
         pooled.inUse = false;
+        PrefabParts parts = world.get(entity, PrefabParts.class);
+        if (parts != null) {
+            parts.detach(world);
+        }
         List<Object> components = detached.get(entity);
         if (components == null) {
             components = new ArrayList<>();
