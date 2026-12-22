@@ -53,6 +53,7 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
@@ -87,7 +88,6 @@ public final class Editor {
     }
 
     private static final Log LOG = Log.get("editor");
-    private static final int UNDO_STEPS = 200;
     /** How long Play waits for the game to take over the saved map. */
     private static final float PLAY_SECONDS = 5f;
     private static final float LOOK_DEGREES_PER_PIXEL = 0.2f;
@@ -120,13 +120,8 @@ public final class Editor {
     private PrefabDocument prefab;
     // The open map (F3-058); null while something else is open. It stays while the game runs, with its undo steps.
     private MapEditor map;
-    private MapDocument.State changingMap;   // the map before the change being made
     private boolean mapAssetsChanged;        // its base or a prefab was changed on disk
     private float playIn = -1f;              // waiting for the game to take over the saved map
-    // The open prefab's or map's file.
-    private String filePath;      // relative to the assets folder
-    private boolean fileIsNew;    // its file or its manifest entry is not written yet
-    private String fileOnDisk;    // the file's text when opened or saved; null when there was none
     private int previewRevision;
     private PrefabLibrary previews;
     private Schema schema;
@@ -137,10 +132,11 @@ public final class Editor {
     private final IntMap<String> shapeProblems = new IntMap<>();
     private String saved;           // the toolbar's message about the last save
     private String saveError;
-    private EditHistory history = new EditHistory(UNDO_STEPS);
+    private EditHistory levelHistory = new EditHistory(Document.UNDO_STEPS);   // of test moves in a level or model
     private final List<String> problems = new ArrayList<>();
     private String error;
     private boolean changedOnDisk;
+    private boolean outsideAsked;   // about that change; not again until the next one
 
     private KeptFile restoring;   // to be opened with the editor (F3-102)
 
@@ -175,10 +171,8 @@ public final class Editor {
     private int changing = -1;
     private Pose changingFrom;
     private boolean dragging;
-    // The same for a prefab's data: which field, and the data before.
+    // The same for a document: which field its open step belongs to; null for none.
     private String changingKey;
-    private String changingLabel;
-    private JsonValue changingData;
 
     /** A button of a question. */
     private record Choice(String label, Runnable action) {
@@ -261,6 +255,9 @@ public final class Editor {
     public void requestClose() {
         if (isOpen()) {
             settle(() -> {
+                if (files != null) {
+                    files.beforePlaying();
+                }
                 if (files != null && isFile()) {
                     context.scenes().pop();   // the file stays open, with its changes
                 } else {
@@ -308,19 +305,10 @@ public final class Editor {
         if (!isFile()) {
             return kept;
         }
-        kept.id = fileId();
-        kept.path = filePath;
-        kept.isNew = fileIsNew;
-        kept.manifest = context.config().assetManifest;
-        kept.onDisk = fileOnDisk;
+        kept.document = file();
         if (map != null) {
-            kept.map = map.document();
             kept.selected = List.copyOf(map.selection());
-        } else {
-            kept.prefab = prefab.json();
-            kept.openPrefab = prefab;
         }
-        kept.history = history;
         return kept;
     }
 
@@ -351,31 +339,23 @@ public final class Editor {
     /** Goes on with a kept file in place of what is open; on failure what was open stays. */
     private void show(KeptFile kept) {
         fly.set(kept.fly);
-        if (kept.id == null) {
+        if (kept.document == null) {
             return;
         }
         try {
-            if (kept.map != null) {
-                openMap(kept.map, kept.path, kept.isNew, false);
-                history = kept.history;
+            if (kept.document instanceof MapDocument itsMap) {
+                openMap(itsMap, kept.frame);
                 for (int number : kept.selected) {
                     map.select(number, true);
                 }
-            } else if (kept.openPrefab != null) {
-                openPrefab(kept.openPrefab, kept.path, kept.isNew, false);
-                history = kept.history;
             } else {
-                JsonValue before = kept.isNew || !kept.prefabChanged ? kept.prefab : previews().data(kept.id);
-                openPrefab(kept.id, kept.path, before, kept.isNew, false);
-                if (kept.prefabChanged && !kept.isNew) {
-                    history.run(prefab.edit(kept.prefab, "Changes from before the reload"));
-                }
+                openPrefab((PrefabDocument) kept.document, kept.frame);
             }
-            fileOnDisk = kept.onDisk;
-            changedOnDisk = !kept.isNew && !Objects.equals(readFile(), fileOnDisk);
+            kept.frame = false;
+            changedOnDisk = !file().isNew && !Objects.equals(readFile(), file().onDisk);
         } catch (RuntimeException e) {
-            LOG.error("Cannot open " + kept.id + " again", e);
-            error = "Cannot open " + kept.id + " again: " + e.getMessage();
+            LOG.error("Cannot open " + kept.id() + " again", e);
+            error = "Cannot open " + kept.id() + " again: " + e.getMessage();
         }
     }
 
@@ -383,12 +363,17 @@ public final class Editor {
 
     /** The asset that is open now, or that waits for the editor to open; null for none. */
     public String openId() {
-        return restoring != null ? restoring.id : isOpen() && document != null ? document.asset() : null;
+        return restoring != null ? restoring.id() : isOpen() && document != null ? document.asset() : null;
     }
 
     /** Whether the open map or prefab has changes that are not saved. */
     public boolean openIsUnsaved() {
         return restoring != null ? restoring.unsaved() : isFile() && unsaved();
+    }
+
+    /** The open map or prefab, or the one that waits for the editor to open; null for none. */
+    public Document<?> openDocument() {
+        return restoring != null ? restoring.document : file();
     }
 
     /** Whether an ID is something this can open. */
@@ -420,9 +405,12 @@ public final class Editor {
         finishChange();
         select.accept(World.NONE);
         document.close();
+        if (isFile()) {
+            file().history.close();
+        }
         closeFile();
         document = null;
-        history = new EditHistory(UNDO_STEPS);
+        levelHistory.clear();
         problems.clear();
         error = null;
         changedOnDisk = false;
@@ -469,11 +457,16 @@ public final class Editor {
         add(out, editor, "file.save", "File", "Save", "Writes the open map or prefab",
                 List.of(Key.ctrl(Input.Keys.S)), typing, Editor::isFile, null, e -> e.settle(() -> e.save(null)));
         add(out, editor, "edit.undo", "Edit", "Undo", "Takes the last change back",
-                List.of(Key.ctrl(Input.Keys.Z)), panels, e -> !e.dragging && e.history.undoLabel() != null, null,
+                List.of(Key.ctrl(Input.Keys.Z)), panels, e -> !e.dragging && e.history().undoLabel() != null, null,
                 Editor::undo);
         add(out, editor, "edit.redo", "Edit", "Redo", "Makes the change again that was taken back",
                 List.of(Key.ctrl(Input.Keys.Y), Key.ctrlShift(Input.Keys.Z)), panels,
-                e -> !e.dragging && e.history.redoLabel() != null, null, Editor::redo);
+                e -> !e.dragging && e.history().redoLabel() != null, null, Editor::redo);
+        out.replaceAll(c -> switch (c.id()) {
+            case "edit.undo" -> c.showing(() -> named("Undo", editor.get(), e -> e.history().undoLabel()));
+            case "edit.redo" -> c.showing(() -> named("Redo", editor.get(), e -> e.history().redoLabel()));
+            default -> c;
+        });
         add(out, editor, "edit.duplicate", "Edit", "Duplicate", "Copies the selected objects of the map",
                 List.of(Key.ctrl(Input.Keys.D)), panels, Editor::hasMap, null, e -> e.once(e.map::duplicateSelection));
         add(out, editor, "edit.delete", "Edit", "Delete", "Deletes the selected objects of the map",
@@ -525,6 +518,11 @@ public final class Editor {
         }, on, () -> run.accept(editor.get())));
     }
 
+    private static String named(String name, Editor editor, Function<Editor, String> label) {
+        String what = editor == null || !editor.isOpen() ? null : label.apply(editor);
+        return what == null ? name : name + " " + what;
+    }
+
     private boolean hasMap() {
         return map != null && !dragging;   // undoing or deleting in a drag would mix two changes
     }
@@ -542,7 +540,7 @@ public final class Editor {
 
     /** For the scripted checks: takes every change back, so that nothing is saved, and plays the map. */
     public void playForCheck() {
-        while (history.undo()) {
+        while (history().undo()) {
             continue;
         }
         play();
@@ -575,7 +573,7 @@ public final class Editor {
         if (map != null) {   // it was open when the editor closed
             document = new EditDocument(world, map.document().id());
             map.enter(world);
-            changedOnDisk = !Objects.equals(readFile(), fileOnDisk);
+            changedOnDisk = !Objects.equals(readFile(), file().onDisk);
         }
         restoreInWorld();
     }
@@ -598,11 +596,13 @@ public final class Editor {
         select.accept(World.NONE);
         context.input().releaseAll();   // keys held in the editor must not act in the game
         problems.clear();
+        if (changingKey != null) {
+            finishChange();
+        }
         document = null;
         if (files == null && map != null && !unsaved()) {
             map.leave();   // it opens again with the editor
         } else {
-            history = new EditHistory(UNDO_STEPS);   // not cleared: a KeptFile may hold the old one (F3-102)
             closeFile();
             previews = null;
         }
@@ -614,9 +614,8 @@ public final class Editor {
         error = null;
         changing = -1;
         changingFrom = null;
-        changingMap = null;
-        changingKey = null;
         dragging = false;
+        levelHistory.clear();
         flying = false;
         panning = false;
         changedOnDisk = false;
@@ -626,8 +625,14 @@ public final class Editor {
 
     /** Once per frame before the world is drawn: keys, the camera, the grid and the markers. */
     void update() {
-        if (changedOnDisk && document != null && changing < 0 && changingKey == null && !unsaved()) {
-            open(document.asset(), false);
+        if (changedOnDisk && document != null && changing < 0 && changingKey == null) {
+            if (unsaved()) {
+                askAboutOutside(false);
+            } else if (isFile()) {
+                takeTheirs();
+            } else {
+                open(document.asset(), false);
+            }
         }
         moveCamera();
         if (ownKeys != null) {
@@ -649,16 +654,57 @@ public final class Editor {
             return;
         }
         if (prefab != null) {
-            changedOnDisk |= event.id().equals(prefab.id()) && !Objects.equals(readFile(), fileOnDisk);
+            if (event.id().equals(prefab.id())) {
+                fileChanged();
+            }
         } else if (map != null) {
             if (event.id().equals(map.document().id())) {
-                changedOnDisk |= !Objects.equals(readFile(), fileOnDisk);
+                fileChanged();
             } else {
                 mapAssetsChanged = true;
             }
         } else if (event.id().equals(document.asset()) || isPrefab(context.assets(), event.id())) {
             changedOnDisk = true;   // a level shows its prefabs too
         }
+    }
+
+    private void fileChanged() {
+        if (!Objects.equals(readFile(), file().onDisk)) {
+            changedOnDisk = true;
+            outsideAsked = false;
+        }
+    }
+
+    /** Shows what something else wrote into the open file; undo brings back what was there. */
+    private void takeTheirs() {
+        changedOnDisk = false;
+        String text = readFile();
+        if (text == null) {
+            file().keepMine(null);
+            error = file().path + " is gone; Save writes it again";
+            return;
+        }
+        try {
+            file().takeTheirs(text);
+            LOG.info("Took over " + file().path + ", which was changed on disk");
+        } catch (RuntimeException e) {
+            file().keepMine(text);
+            error = file().path + " was changed on disk and cannot be shown: " + e.getMessage();
+            LOG.warn(error);
+        }
+    }
+
+    /** @param again also when the user has closed the question before */
+    private void askAboutOutside(boolean again) {
+        if (!isFile() || question != null || outsideAsked && !again) {
+            return;
+        }
+        outsideAsked = true;
+        ask(file().path + " was changed on disk, and has changes here that are not saved.",
+                new Choice("Keep mine", () -> {
+                    file().keepMine(readFile());
+                    changedOnDisk = false;
+                }), new Choice("Take theirs", this::takeTheirs));
     }
 
     // ---- Opening ----
@@ -669,11 +715,12 @@ public final class Editor {
             changedOnDisk = false;
             try {
                 if (isMap(context.assets(), asset)) {
-                    openMap(asset, context.assets().path(asset), context.assets().get(asset, JsonValue.class), false,
-                            frame);
+                    openMap(at(new MapDocument(asset, context.assets().get(asset, JsonValue.class)),
+                            context.assets().path(asset), false), frame);
                     return;
                 }
-                openPrefab(asset, context.assets().path(asset), previews().data(asset), false, frame);
+                openPrefab(at(new PrefabDocument(asset, previews().data(asset), schema()),
+                        context.assets().path(asset), false), frame);
             } catch (RuntimeException e) {
                 LOG.error("Cannot open " + asset, e);
                 error = "Cannot open " + asset + ": " + e.getMessage();
@@ -712,7 +759,7 @@ public final class Editor {
             }
             document.add(entity);
         }
-        history = new EditHistory(UNDO_STEPS);   // a tab may hold the old one
+        levelHistory.clear();
         changing = -1;
         changingFrom = null;
         error = null;
@@ -761,12 +808,21 @@ public final class Editor {
 
     // ---- Prefabs (F3-056) ----
 
-    private void openPrefab(String id, String path, JsonValue data, boolean isNew, boolean frame) {
-        openPrefab(new PrefabDocument(id, data, schema()), path, isNew, frame);
+    /** Tells a document where its file is. */
+    private <D extends Document<?>> D at(D next, String path, boolean isNew) {
+        next.path = path;
+        next.isNew = isNew;
+        next.manifest = context.config().assetManifest;
+        next.onDisk = isNew ? null : readFile(path);
+        if (files != null) {
+            next.share(files.undoMemory());
+        }
+        return next;
     }
 
-    private void openPrefab(PrefabDocument next, String path, boolean isNew, boolean frame) {
+    private void openPrefab(PrefabDocument next, boolean frame) {
         String id = next.id();
+        next.meet(schema());
         if (next.components() == null || !next.components().isObject()) {
             throw new IllegalArgumentException("it has no \"components\" object");
         }
@@ -777,10 +833,6 @@ public final class Editor {
         closeFile();
         document = new EditDocument(world, id);
         prefab = next;
-        filePath = path;
-        fileIsNew = isNew;
-        fileOnDisk = isNew ? null : readFile();
-        history = new EditHistory(UNDO_STEPS);   // a tab may hold the old one
         changing = -1;
         changingFrom = null;
         error = null;
@@ -795,7 +847,7 @@ public final class Editor {
         if (frame) {
             frameAll();
         }
-        LOG.info("Opened " + id + (isNew ? " (new)" : ""));
+        LOG.info("Opened " + id + (next.isNew ? " (new)" : ""));
     }
 
     private Schema schema() {
@@ -813,14 +865,10 @@ public final class Editor {
             map.leave();
             map = null;
         }
-        changingMap = null;
         prefab = null;
-        filePath = null;
-        fileIsNew = false;
-        fileOnDisk = null;
         invalid.clear();
         changingKey = null;
-        changingData = null;
+        outsideAsked = false;
         saved = null;
         saveError = null;
     }
@@ -863,19 +911,14 @@ public final class Editor {
         if (!key.equals(changingKey)) {
             finishChange();
             changingKey = key;
-            changingLabel = label;
-            changingData = prefab.json();
+            prefab.beginStep(label);
         }
-        prefab.show(change.apply(changingData));
+        prefab.change(change.apply(prefab.stepStart()));
     }
 
     // ---- Maps (F3-058) ----
 
-    private void openMap(String id, String path, JsonValue data, boolean isNew, boolean frame) {
-        openMap(new MapDocument(id, data), path, isNew, frame);
-    }
-
-    private void openMap(MapDocument next, String path, boolean isNew, boolean frame) {
+    private void openMap(MapDocument next, boolean frame) {
         String id = next.id();
         select.accept(World.NONE);
         if (document != null) {
@@ -886,10 +929,6 @@ public final class Editor {
         map = new MapEditor(context, renderer, previews(), schema(), next, roomCell(),
                 shapeProblems, this::changeMap, project);
         map.enter(world);
-        filePath = path;
-        fileIsNew = isNew;
-        fileOnDisk = isNew ? null : readFile();
-        history = new EditHistory(UNDO_STEPS);   // a tab may hold the old one
         changing = -1;
         changingFrom = null;
         error = null;
@@ -902,7 +941,7 @@ public final class Editor {
         if (frame) {
             frameAll();
         }
-        LOG.info("Opened " + id + (isNew ? " (new)" : "") + " (" + next.state().items().size() + " objects)");
+        LOG.info("Opened " + id + (next.isNew ? " (new)" : "") + " (" + next.state().items().size() + " objects)");
     }
 
     /** Shows the map as it is now, and keeps the dev tools' selection on its main object. */
@@ -927,10 +966,10 @@ public final class Editor {
         if (!key.equals(changingKey)) {
             finishChange();
             changingKey = key;
-            changingLabel = label;
-            changingMap = map.document().state();
+            map.document().beginStep(label);
         }
-        map.document().show(map.snapped(changingMap, change.apply(changingMap)));
+        MapDocument.State before = map.document().stepStart();
+        map.document().change(map.snapped(before, change.apply(before)));
     }
 
     /** A change that is complete at once, so that the next one is another step. */
@@ -960,6 +999,9 @@ public final class Editor {
             return;   // the toolbar says why
         }
         map.stopPlacing();
+        if (files != null) {
+            files.beforePlaying();
+        }
         if (unsaved()) {
             save(() -> playIn = PLAY_SECONDS);
         } else {
@@ -988,7 +1030,7 @@ public final class Editor {
         }
         playIn -= context.time().unscaledDelta();
         if (playIn < 0f) {
-            saveError = "The game did not take over " + filePath + "; is hot reload on?";
+            saveError = "The game did not take over " + file().path + "; is hot reload on?";
         }
     }
 
@@ -1006,7 +1048,7 @@ public final class Editor {
             after = prefab.withValue(after, "Transform", "scale",
                     PrefabPanel.array(rounded(now.sx()), rounded(now.sy()), rounded(now.sz())));
         }
-        history.run(prefab.edit(after, what + prefab.id()));
+        prefab.perform(prefab.edit(after, what + prefab.id()));
     }
 
     /** To 0.001, so that float noise of the handles does not get into files. */
@@ -1024,16 +1066,24 @@ public final class Editor {
         return prefab != null || map != null;
     }
 
-    /** The open prefab's or map's ID. */
-    private String fileId() {
-        return map != null ? map.document().id() : prefab.id();
+    /** The open prefab or map; null for none. */
+    private Document<?> file() {
+        return map != null ? map.document() : prefab;
+    }
+
+    private EditHistory history() {
+        return isFile() ? file().history : levelHistory;
     }
 
     /** The open file's text now; null when there is none or it cannot be read. */
     private String readFile() {
+        return readFile(file().path);
+    }
+
+    private String readFile(String path) {
         Path dir = assetsDir();
         try {
-            return dir == null ? null : PrefabFiles.read(dir, filePath);
+            return dir == null ? null : PrefabFiles.read(dir, path);
         } catch (IOException e) {
             return null;
         }
@@ -1041,7 +1091,7 @@ public final class Editor {
 
     /** Whether leaving now would lose something. */
     private boolean unsaved() {
-        return history.unsaved() || fileIsNew;
+        return isFile() ? file().unsaved() : levelHistory.unsaved();
     }
 
     /** Saves the prefab or map, after asking when its file was changed by something else; then runs {@code next}. */
@@ -1051,11 +1101,14 @@ public final class Editor {
         if (!isFile() || cannotSave() != null) {
             return;   // the toolbar says why
         }
-        if (Objects.equals(readFile(), fileOnDisk)) {
+        String now = readFile();
+        if (Objects.equals(now, file().onDisk)) {
             write(next);
         } else {
-            ask(filePath + " was changed on disk since you opened it. Overwrite it?",
-                    new Choice("Overwrite", () -> write(next)), new Choice("Cancel", () -> { }));
+            ask(file().path + " was changed on disk since you opened it.", new Choice("Keep mine", () -> {
+                file().keepMine(now);
+                write(next);
+            }), new Choice("Take theirs", this::takeTheirs), new Choice("Cancel", () -> { }));
         }
     }
 
@@ -1068,25 +1121,17 @@ public final class Editor {
     }
 
     private void write(Runnable next) {
-        Path dir = assetsDir();
         saved = null;
         saveError = null;
         try {
-            fileOnDisk = PrefabFiles.save(dir, filePath,
-                    map != null ? MapFiles.text(map.document().json()) : PrefabFiles.text(prefab.json()));
-            if (fileIsNew) {
-                PrefabFiles.addToManifest(dir, context.config().assetManifest, fileId(), filePath,
-                        map != null ? "json" : "prefab");
-                fileIsNew = false;
-            }
+            file().save(assetsDir());
         } catch (IOException | RuntimeException e) {
-            LOG.error("Cannot save " + fileId(), e);
+            LOG.error("Cannot save " + file().id(), e);
             saveError = "Not saved: " + e;
             return;
         }
-        history.markSaved();
         changedOnDisk = false;
-        saved = "Saved " + filePath;
+        saved = "Saved " + file().path;
         LOG.info(saved);
         if (next != null) {
             next.run();
@@ -1135,7 +1180,8 @@ public final class Editor {
             finishChange();
             boolean copy = prefab != null && newIsCopy.get();
             JsonValue data = copy ? prefab.json() : PrefabDocument.empty(context.prefabs().version());
-            Runnable create = () -> openPrefab(id, PrefabFiles.FOLDER + name + ".json", data, true, true);
+            Runnable create = () -> openPrefab(at(new PrefabDocument(id, data, schema()),
+                    PrefabFiles.FOLDER + name + ".json", true), true);
             ImGui.closeCurrentPopup();
             if (copy && files == null) {
                 create.run();   // the changes go on in the copy
@@ -1186,7 +1232,7 @@ public final class Editor {
             ImGui.closeCurrentPopup();
             finishChange();
             JsonValue data = MapDocument.empty(newMapBase);
-            unlessChanged(() -> openMap(id, path, data, true, true));
+            unlessChanged(() -> openMap(at(new MapDocument(id, data), path, true), true));
         }
         ImGui.endDisabled();
         ImGui.endPopup();
@@ -1204,10 +1250,10 @@ public final class Editor {
         } else if (!unsaved()) {
             action.run();
         } else if (isFile()) {
-            ask(fileId() + " has changes that are not saved.", new Choice("Save", () -> save(action)),
+            ask(file().id() + " has changes that are not saved.", new Choice("Save", () -> save(action)),
                     new Choice("Lose them", action), new Choice("Keep editing", () -> { }));
         } else {
-            ask("Lose " + history.changesSinceOpen()
+            ask("Lose " + levelHistory.changesSinceOpen()
                     + " change(s)? Blender writes glTF levels; make a map to keep objects.",
                     new Choice("Lose them", action), new Choice("Keep editing", () -> { }));
         }
@@ -1275,12 +1321,16 @@ public final class Editor {
 
     private void undo() {
         finishChange();
-        history.undo();
+        String other = history().undoBlockedBy();
+        saveError = other == null ? null : "Undo the later changes in " + other + " first";
+        history().undo();
     }
 
     private void redo() {
         finishChange();
-        history.redo();
+        String other = history().redoBlockedBy();
+        saveError = other == null ? null : "Redo the earlier changes in " + other + " first";
+        history().redo();
     }
 
     private void frameSelection() {
@@ -1492,20 +1542,9 @@ public final class Editor {
 
     /** Records the change being made as one edit, if it changed anything. */
     private void finishChange() {
-        if (changingMap != null) {
-            MapDocument.State after = map.document().state();
-            if (after != changingMap) {
-                history.record(map.document().edit(changingMap, after, changingLabel));
-            }
-            changingMap = null;
+        if (changingKey != null) {
+            file().endStep();
             changingKey = null;
-        } else if (changingKey != null) {
-            JsonValue after = prefab.json();
-            if (!PrefabDocument.same(changingData, after)) {
-                history.record(prefab.edit(changingData, after, changingLabel));
-            }
-            changingKey = null;
-            changingData = null;
         }
         if (changing < 0) {
             return;
@@ -1516,7 +1555,7 @@ public final class Editor {
             if (!now.equals(changingFrom) && prefab != null) {
                 poseToData(now);
             } else if (!now.equals(changingFrom)) {
-                history.record(new TransformEdit(document, changing, changingFrom, now));
+                levelHistory.record(new TransformEdit(document, changing, changingFrom, now));
             }
         }
         changing = -1;
@@ -1604,13 +1643,13 @@ public final class Editor {
                     postEffects = !postEffects;
                     usePostEffects(postEffects);
                 }
-                historyButton("Undo", history.undoLabel(), this::undo);
+                historyButton("Undo", history().undoLabel(), this::undo);
                 ImGui.sameLine();
-                historyButton("Redo", history.redoLabel(), this::redo);
+                historyButton("Redo", history().redoLabel(), this::redo);
                 ImGui.sameLine();
             }
             if (!isFile()) {
-                ImGui.textDisabled(history.changesSinceOpen() + " change(s); only maps and prefabs can be saved");
+                ImGui.textDisabled(levelHistory.changesSinceOpen() + " change(s); only maps and prefabs can be saved");
             } else {
                 if (files == null) {
                     saveButton();
@@ -1620,14 +1659,10 @@ public final class Editor {
             if (changedOnDisk && document != null) {
                 ImGui.textColored(1f, 0.8f, 0.3f, 1f, "Changed on disk");
                 ImGui.sameLine();
-                if (ImGui.button("Reopen")) {
+                if (ImGui.button(isFile() ? "Choose..." : "Reopen")) {
                     String asset = document.asset();
-                    if (files != null && unsaved()) {
-                        ask("Lose the changes to " + asset + " and show what is on disk?",
-                                new Choice("Lose them", () -> open(asset, false)),
-                                new Choice("Keep editing", () -> { }));
-                    } else if (files != null) {
-                        open(asset, false);
+                    if (isFile()) {
+                        askAboutOutside(true);
                     } else {
                         unlessChanged(() -> open(asset, false));
                     }
@@ -1694,7 +1729,7 @@ public final class Editor {
         if (saveError != null || reason != null) {
             ImGui.textColored(1f, 0.4f, 0.4f, 1f, saveError != null ? saveError : reason);
         } else {
-            ImGui.textDisabled(unsaved() ? fileIsNew ? "New, not saved yet" : "Not saved"
+            ImGui.textDisabled(unsaved() ? isFile() && file().isNew ? "New, not saved yet" : "Not saved"
                     : saved != null ? saved : "No changes");
         }
     }

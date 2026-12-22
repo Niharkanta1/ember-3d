@@ -22,7 +22,9 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWCharCallback;
 import org.lwjgl.glfw.GLFWKeyCallback;
@@ -70,9 +72,13 @@ public final class EditorChecks {
                 super.render();
             }
         };
+        program.recoveryDir = p -> out.resolve("recovery").resolve(p.id());
     }
 
     public static void main(String[] args) throws IOException {
+        if (args.length > 0) {
+            crash(Path.of(args[0]));
+        }
         DesktopLogging.configure(true, "ember-editor-checks");
         EditorChecks checks = new EditorChecks();
         checks.before = Files.readString(checks.source);
@@ -82,6 +88,10 @@ public final class EditorChecks {
             EditorMain.open(checks.program, true);
             if (checks.steps.isEmpty()) {
                 checks.secondStart();
+                EditorMain.open(checks.program, true);
+            }
+            if (checks.steps.isEmpty()) {
+                checks.afterCrash();
                 EditorMain.open(checks.program, true);
             }
         } finally {
@@ -95,6 +105,100 @@ public final class EditorChecks {
         checks.problems.forEach(p -> System.out.println("PROBLEM " + p));
         System.out.println(checks.problems.isEmpty() ? "ALL CHECKS PASSED" : "CHECKS FAILED");
         System.exit(checks.problems.isEmpty() ? 0 : 1);
+    }
+
+    // ---- A crash (F3-103) ----
+
+    /** In a process of its own: changes a map and a prefab, plays, and stops dead without any of the usual ends. */
+    private static void crash(Path out) throws IOException {
+        Path repo = Path.of(System.getProperty("ember.repo"));
+        int[] frame = {0};
+        ProjectList projects = new ProjectList(repo, out.resolve("projects.json"));
+        EditorProgram program = new EditorProgram(repo, projects, new Workspace(out), "demo-physics") {
+            @Override
+            public void render() {
+                super.render();
+                if (busy() || host() == null) {
+                    return;
+                }
+                switch (frame[0]++) {
+                    case 5 -> activate("map.yard");
+                    case 40 -> host().inside(() -> host().tools().openForCheck("map.yard"));
+                    case 50 -> commands().find("game.edit").run().run();   // back to the game: writes the copies
+                    case 60 -> Runtime.getRuntime().halt(7);
+                    default -> { }
+                }
+            }
+        };
+        program.recoveryDir = p -> out.resolve("recovery").resolve(p.id());
+        EditorMain.open(program, true);
+        System.exit(1);
+    }
+
+    private void crashInAnotherProcess() {
+        try {
+            Path own = out.resolve("crash");
+            Files.createDirectories(own);
+            for (String file : List.of("layout.ini", "workspace.json", "open-files.json", "keys.json")) {
+                Files.deleteIfExists(own.resolve(file));
+            }
+            List<String> command = new ArrayList<>(List.of(
+                    ProcessHandle.current().info().command().orElseThrow()));
+            for (String property : List.of("ember.repo", "ember.devMode")) {
+                if (System.getProperty(property) != null) {
+                    command.add("-D" + property + "=" + System.getProperty(property));
+                }
+            }
+            command.addAll(List.of("-cp", System.getProperty("java.class.path"), EditorChecks.class.getName(),
+                    own.toString()));
+            Process process = new ProcessBuilder(command).redirectErrorStream(true)
+                    .redirectOutput(own.resolve("output.txt").toFile()).start();
+            boolean ended = process.waitFor(50, TimeUnit.SECONDS);
+            if (!ended) {
+                process.destroyForcibly();
+            }
+            expect(ended && process.exitValue() == 7, "the crashing editor must halt by itself, see " + own);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** What the crash left is offered at the next start, and restored with its step. */
+    private void afterCrash() {
+        crashInAnotherProcess();
+        frames = 0;
+        start("demo-physics");
+        program.recoveryDir = p -> out.resolve("crash/recovery").resolve(p.id());
+        after(30, () -> {
+            expect(program.found().size() == 1 && program.found().get(0).id().equals("map.yard"),
+                    "the crash must have left the map: " + program.found());
+            say("found after the crash: %s", program.found());
+        });
+        picture("found", 5);
+        then(() -> program.answerFound(true));
+        after(40, () -> {
+            KeptFile file = program.openFile();
+            expect(file != null && "map.yard".equals(file.id()) && file.unsaved() && file.steps() == 1
+                    && program.host().tools().editing(), "the map must be open again, with its change");
+            String undo = program.commands().find("edit.undo").label();
+            expect(undo.equals("Undo Changes from before the crash"), "the menu must name the step: " + undo);
+        });
+        picture("restored", 5);
+        then(() -> {
+            program.commands().find("edit.undo").run().run();
+            expect(program.unsaved().isEmpty(), "undo must lead back to the file: " + program.unsaved());
+        });
+        then(() -> program.close());
+        after(5, () -> {
+            try (Stream<Path> left = Files.list(out.resolve("crash/recovery/demo-physics"))) {
+                expect(left.noneMatch(f -> f.toString().endsWith(".json")), "a normal end must leave no copies");
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            Gdx.app.exit();
+        });
     }
 
     /** Ends the run when no frame has come for a minute, with where it hangs and the source put back. */

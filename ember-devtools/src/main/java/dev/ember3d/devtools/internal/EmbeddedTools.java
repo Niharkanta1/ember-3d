@@ -5,6 +5,7 @@ import dev.ember3d.app.EmberGame;
 import dev.ember3d.app.GameProject;
 import dev.ember3d.core.Log;
 import dev.ember3d.devtools.internal.editor.Command;
+import dev.ember3d.devtools.internal.editor.Document;
 import dev.ember3d.devtools.internal.editor.Editor;
 import dev.ember3d.devtools.internal.editor.Key;
 import dev.ember3d.devtools.internal.editor.KeptFile;
@@ -263,6 +264,11 @@ public final class EmbeddedTools {
     /** The open map or prefab, for {@link #restore} after a reload or to save it. */
     public KeptFile keep() {
         return state.editor.keep();
+    }
+
+    /** The document that is open, or that waits for the editor to open; null for none. Ends no drag. */
+    public Document<?> document() {
+        return state.editor.openDocument();
     }
 
     /** Goes on with what was open before the game was loaded again. */

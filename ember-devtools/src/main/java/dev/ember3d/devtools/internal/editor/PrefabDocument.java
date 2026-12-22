@@ -3,25 +3,27 @@ package dev.ember3d.devtools.internal.editor;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 /**
  * The open prefab as JSON (F3-056): the one truth that the panel shows, the preview is spawned from and Save writes.
  * JSON values given out are never changed; every change makes a new tree. Knows nothing of ImGui, GL or files.
  */
-final class PrefabDocument {
+final class PrefabDocument extends Document<JsonValue> {
 
-    private final String id;
-    private final Schema schema;
+    private Schema schema;   // knows the game's classes; null while no game runs
     private JsonValue json;
-    private int revision;
 
+    /** @param schema the game's components; null when {@link #meet} gives them later, before any change */
     PrefabDocument(String id, JsonValue json, Schema schema) {
-        this.id = Objects.requireNonNull(id, "id");
+        super(id);
         this.json = Objects.requireNonNull(json, "json");
-        this.schema = Objects.requireNonNull(schema, "schema");
+        this.schema = schema;
     }
 
     /** An empty prefab's data. */
@@ -29,24 +31,49 @@ final class PrefabDocument {
         return new JsonReader().parse("{\"version\": " + version + ", \"components\": {}}");
     }
 
-    String id() {
-        return id;
+    /** Goes on with the components of the game that runs now. */
+    void meet(Schema schema) {
+        this.schema = Objects.requireNonNull(schema, "schema");
+    }
+
+    @Override
+    void forgetGame() {
+        schema = null;
+    }
+
+    @Override
+    JsonValue content() {
+        return json;
+    }
+
+    @Override
+    void put(JsonValue json) {
+        this.json = json;
+    }
+
+    @Override
+    JsonValue read(JsonValue json) {
+        JsonValue components = json.isObject() ? json.get("components") : null;
+        if (components == null || !components.isObject() || json.get("version") == null) {
+            throw new IllegalArgumentException("it is not a prefab");
+        }
+        return json;
+    }
+
+    @Override
+    Supplier<String> text() {
+        JsonValue now = json;
+        return () -> PrefabFiles.text(now);
+    }
+
+    @Override
+    String type() {
+        return "prefab";
     }
 
     /** The data as it is now; not to be changed. */
     JsonValue json() {
         return json;
-    }
-
-    /** Counts changes, so the preview knows when to follow. */
-    int revision() {
-        return revision;
-    }
-
-    /** Shows other data, without recording an edit. */
-    void show(JsonValue json) {
-        this.json = Objects.requireNonNull(json, "json");
-        revision++;
     }
 
     JsonValue components() {
@@ -159,20 +186,61 @@ final class PrefabDocument {
         return edit(json, after, label);
     }
 
+    @Override
     Edit edit(JsonValue before, JsonValue after, String label) {
-        return new Change(this, before, after, label);
+        ListChange<Part> parts = ListChange.between(parts(before), parts(after), Part::name,
+                (a, b) -> PrefabFiles.inline(a.json).equals(PrefabFiles.inline(b.json)));
+        // Copies, since a value of a tree holds the whole tree.
+        return new Change(this, before.getInt("version"), after.getInt("version"),
+                parts.map(p -> new Part(p.name, copy(p.json))), label);
     }
 
-    private record Change(PrefabDocument document, JsonValue before, JsonValue after, String label) implements Edit {
+    /** A component and its values. */
+    private record Part(String name, JsonValue json) {
+    }
+
+    private static List<Part> parts(JsonValue root) {
+        List<Part> out = new ArrayList<>();
+        for (JsonValue c = root.get("components").child; c != null; c = c.next) {
+            out.add(new Part(c.name, c));
+        }
+        return out;
+    }
+
+    private record Change(PrefabDocument document, int before, int after, ListChange<Part> parts, String label)
+            implements Edit {
 
         @Override
         public void apply() {
-            document.show(after);
+            show(after, parts.apply(PrefabDocument.parts(document.json)));
         }
 
         @Override
         public void revert() {
-            document.show(before);
+            show(before, parts.revert(PrefabDocument.parts(document.json)));
+        }
+
+        private void show(int version, List<Part> all) {
+            JsonValue root = empty(version);
+            all.forEach(p -> root.get("components").addChild(p.name, copy(p.json)));
+            document.show(root);
+        }
+
+        @Override
+        public long bytes() {
+            long out = 200;
+            for (ListChange.At<Part> each : parts.before()) {
+                out += PrefabFiles.bytes(each.value().json);
+            }
+            for (ListChange.At<Part> each : parts.after()) {
+                out += PrefabFiles.bytes(each.value().json);
+            }
+            return out;
+        }
+
+        @Override
+        public boolean changesNothing() {
+            return before == after && parts.isEmpty();
         }
     }
 

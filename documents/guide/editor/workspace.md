@@ -31,7 +31,7 @@ The panels, the text size and the size of the window are the same at the next st
 
 Going back to the game with F2 no longer asks: the file stays open. The editor asks about every file with changes when
 you close the project or the window. The files of a project are open again when you open it next time, and if you were
-editing, the editor is too. Undo steps do not outlast the program.
+editing, the editor is too. Undo steps do not outlast the program. More in [Undo, saving and recovery](saving.md).
 
 A model or glTF level has a tab too, but its test moves are lost when you leave it; the editor asks.
 

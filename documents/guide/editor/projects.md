@@ -45,9 +45,8 @@ in a game, with its panels docked at the sides.
 2. Press **Ctrl + R**. The old game goes on while Gradle builds.
 3. The game starts again with the new code.
 
-What stays: the open maps with their undo steps and selection, the camera, and open prefabs with their changes. If you
-were editing, the editor is open again. What does not stay: the state of the running game, prefabs' undo steps, and
-moves tried in a glTF level.
+What stays: the open maps and prefabs with their changes and undo steps, the selection, and the camera. If you were
+editing, the editor is open again. What does not stay: the state of the running game, and moves tried in a glTF level.
 
 If the code does not compile, the game keeps its last classes and the Build panel shows the error.
 
@@ -60,7 +59,7 @@ An exception in the game ends the game, not the editor. The Game panel shows wha
 ![An error in a scene's update, with its line, and the map that is kept](img/projects-error.png)
 
 Repair it and press Ctrl + R. The open map is kept with its undo steps, also when it was not saved. A crash inside a
-native library still closes the editor and loses what was not saved, until I3-1110 brings recovery.
+native library still closes the editor; the next start offers what was not saved ([after a crash](saving.md)).
 
 - **Quit** in a game's own menu does not close the editor. The game starts again with the map editor open over it.
 - **Saves:** games run here save to `<project>/build/editor/saves`. The saves of your real games are never touched.

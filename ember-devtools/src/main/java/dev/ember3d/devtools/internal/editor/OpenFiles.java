@@ -11,4 +11,10 @@ public interface OpenFiles {
 
     /** The editor is about to show something else than this file, which may have changes. */
     void leaving(KeptFile file);
+
+    /** The game is about to play in place of the editor, and may end the program with it. */
+    void beforePlaying();
+
+    /** Where the undo steps of all open files count together. */
+    UndoMemory undoMemory();
 }

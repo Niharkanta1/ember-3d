@@ -1,0 +1,174 @@
+package dev.ember3d.devtools.internal.editor;
+
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.Objects;
+import java.util.function.Supplier;
+
+/**
+ * A file that is open for editing (F3-103): its content, its undo steps and how it is written. Each kind of file has
+ * its own class. Outlives the game it was opened in, so it holds none of the game's classes after {@link #forgetGame}.
+ *
+ * @param <S> the content at one moment; never changed, every change makes another
+ */
+public abstract class Document<S> {
+
+    static final int UNDO_STEPS = 200;
+
+    final String id;
+    final EditHistory history;
+    /** Relative to the assets folder. */
+    String path;
+    /** Its file or its manifest entry is not written yet. */
+    boolean isNew;
+    /** The asset manifest, relative to the assets folder. */
+    String manifest;
+    /** The file's text when it was opened or saved; null when there was none. */
+    String onDisk;
+
+    private int revision;
+    private String stepName;   // of the step that is being made; null for none
+    private S stepStart;
+
+    Document(String id) {
+        this.id = Objects.requireNonNull(id, "id");
+        history = new EditHistory(UNDO_STEPS, id);
+    }
+
+    /** The asset's ID. */
+    public final String id() {
+        return id;
+    }
+
+    /** Counts its undo steps together with those of the other open files. */
+    public final void share(UndoMemory memory) {
+        history.share(memory);
+    }
+
+    // ---- What each kind of file says about itself ----
+
+    abstract S content();
+
+    /** Puts other content in place of the present one, without a step: for edits. */
+    abstract void put(S content);
+
+    /** The content of a file, matched to the present one so that things in both stay the same things. */
+    abstract S read(JsonValue json);
+
+    /** The change from one content to another; it holds only what differs. */
+    abstract Edit edit(S before, S after, String label);
+
+    /** What makes the file's text. It may run on another thread, while this changes. */
+    abstract Supplier<String> text();
+
+    /** The type of its manifest entry. */
+    abstract String type();
+
+    /** Lets go of what knows the game's classes. */
+    void forgetGame() {
+    }
+
+    // ---- Changes ----
+
+    /** Counts changes, so that views know when to follow. */
+    final int revision() {
+        return revision;
+    }
+
+    final void show(S content) {
+        put(Objects.requireNonNull(content, "content"));
+        revision++;
+    }
+
+    /** Applies an edit as one step. */
+    final void perform(Edit edit) {
+        if (stepName != null) {
+            throw new IllegalStateException("\"" + stepName + "\" has not ended");
+        }
+        history.run(edit);
+    }
+
+    /** What {@link #change} shows until {@link #endStep} becomes one step: a drag, a stroke, a number being typed. */
+    final void beginStep(String name) {
+        if (stepName != null) {
+            throw new IllegalStateException("\"" + stepName + "\" has not ended");
+        }
+        stepName = Objects.requireNonNull(name, "name");
+        stepStart = content();
+    }
+
+    /** The content when the step began. */
+    final S stepStart() {
+        if (stepName == null) {
+            throw new IllegalStateException("a change to " + id + " outside of a step");
+        }
+        return stepStart;
+    }
+
+    /** Shows other content as part of the step. */
+    final void change(S content) {
+        stepStart();
+        show(content);
+    }
+
+    /** Adds the step, unless nothing is different. */
+    final void endStep() {
+        Edit edit = edit(stepStart(), content(), stepName);
+        stepName = null;
+        stepStart = null;
+        if (!edit.changesNothing()) {
+            history.record(edit);
+        }
+    }
+
+    // ---- The file ----
+
+    /** Whether something would be lost without {@link #save}. */
+    public final boolean unsaved() {
+        return isNew || history.unsaved() || stepName != null;
+    }
+
+    /**
+     * Writes the file, and the manifest for a new one. Does nothing when there are no changes.
+     *
+     * @throws IOException also when the file was changed by something else since it was opened; the file is whole then
+     *                     and the changes are still unsaved
+     */
+    final void save(Path assetsDir) throws IOException {
+        if (!unsaved()) {
+            return;
+        }
+        if (!Objects.equals(PrefabFiles.read(assetsDir, path), onDisk)) {
+            throw new IOException(path + " was changed on disk since you opened it");
+        }
+        onDisk = PrefabFiles.save(assetsDir, path, text().get());
+        if (isNew) {
+            PrefabFiles.addToManifest(assetsDir, manifest, id, path, type());
+            isNew = false;
+        }
+        history.markSaved();
+    }
+
+    /** Something else changed the file, and the content here goes over it with the next save. */
+    final void keepMine(String theirs) {
+        onDisk = theirs;
+        history.forgetSaved();
+    }
+
+    /**
+     * Something else changed the file: shows its content, as a step that can be undone.
+     *
+     * @throws RuntimeException when the text cannot be used; nothing is changed then
+     */
+    final void takeTheirs(String theirs) {
+        Edit edit = edit(content(), read(new JsonReader().parse(theirs)), "Changes from outside");
+        if (!edit.changesNothing()) {
+            perform(edit);
+        }
+        onDisk = theirs;
+        isNew = false;
+        history.markSaved();
+    }
+}

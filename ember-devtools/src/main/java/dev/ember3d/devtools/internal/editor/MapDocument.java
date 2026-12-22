@@ -7,17 +7,20 @@ import dev.ember3d.ecs.Transform;
 import dev.ember3d.scene3d.MapFile;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * The open map (F3-058): its base and its objects as JSON, each object with a number that never changes. States and the
  * JSON in them are never changed; every edit makes a new state, and objects it does not touch keep their JSON. Knows
  * nothing of ImGui, GL or files.
  */
-final class MapDocument {
+final class MapDocument extends Document<MapDocument.State> {
 
     /** An object's keys in the order they are written (F3-057's table). */
     private static final List<String> KEYS = List.of("name", "prefab", "spawn", "model", "position", "rotation",
@@ -168,18 +171,16 @@ final class MapDocument {
         }
     }
 
-    private final String id;
-    /** Keys of the file the editor does not know; the loader reports them, and they are kept. */
-    private final JsonValue others = new JsonValue(JsonValue.ValueType.object);
+    /** Keys of the file the editor does not know; the loader reports them, and they are kept. Never changed. */
+    private JsonValue others = new JsonValue(JsonValue.ValueType.object);
     private State state;
-    private int revision;
     private int nextNumber;
 
     /**
      * @throws IllegalArgumentException when the editor could not keep everything in the data, listing why
      */
     MapDocument(String id, JsonValue json) {
-        this.id = Objects.requireNonNull(id, "id");
+        super(id);
         JsonValue objects = json.isObject() ? value(json, "objects") : null;
         JsonValue number = json.isObject() ? value(json, "version") : null;
         if (objects == null || !objects.isArray() || number == null || !number.isLong() || number.asLong() < 1
@@ -249,23 +250,45 @@ final class MapDocument {
         return objects != null && objects.isArray() && value(json, "version") != null;
     }
 
-    String id() {
-        return id;
-    }
-
     State state() {
         return state;
     }
 
-    /** Counts changes, so the view knows when to follow. */
-    int revision() {
-        return revision;
+    @Override
+    State content() {
+        return state;
     }
 
-    /** Shows another state, without recording an edit. */
-    void show(State state) {
-        this.state = Objects.requireNonNull(state, "state");
-        revision++;
+    @Override
+    void put(State state) {
+        this.state = state;
+    }
+
+    /** Objects keep their number by their name. Keys the editor does not know are taken over for good. */
+    @Override
+    State read(JsonValue json) {
+        MapDocument theirs = new MapDocument(id, json);
+        Map<String, Integer> numbers = new HashMap<>();
+        state.items().forEach(item -> numbers.put(item.name(), item.number()));
+        List<Item> items = new ArrayList<>();
+        for (Item item : theirs.state.items()) {
+            Integer number = numbers.get(item.name());
+            items.add(new Item(number != null ? number : nextNumber++, item.json()));
+        }
+        others = theirs.others;
+        return new State(theirs.state.base(), theirs.state.environment(), List.copyOf(items), theirs.state.place());
+    }
+
+    @Override
+    Supplier<String> text() {
+        State now = state;
+        JsonValue rest = others;
+        return () -> MapFiles.text(json(now.base(), now.environment(), now.items(), now.place(), rest));
+    }
+
+    @Override
+    String type() {
+        return "json";
     }
 
     /** The whole map, as Save writes it. */
@@ -280,6 +303,11 @@ final class MapDocument {
 
     /** A map with these objects and this place header (F3-090; null: none, and version 1). */
     JsonValue json(String base, String environment, List<Item> items, JsonValue place) {
+        return json(base, environment, items, place, others);
+    }
+
+    private static JsonValue json(String base, String environment, List<Item> items, JsonValue place,
+            JsonValue others) {
         JsonValue out = empty(base, environment);
         if (place != null) {
             out.get("version").set(2L, null);
@@ -385,20 +413,55 @@ final class MapDocument {
     }
 
     /** The change from one state to another, as one step. */
+    @Override
     Edit edit(State before, State after, String label) {
-        return new Change(this, before, after, label);
+        return new Change(this, header(before), header(after),
+                ListChange.between(before.items(), after.items(), Item::number, (a, b) -> alike(a.json(), b.json())),
+                label);
     }
 
-    private record Change(MapDocument document, State before, State after, String label) implements Edit {
+    private static State header(State state) {
+        return new State(state.base(), state.environment(), List.of(), state.place());
+    }
+
+    /** The same text in a file. */
+    private static boolean alike(JsonValue a, JsonValue b) {
+        return a == b || a != null && b != null && PrefabFiles.inline(a).equals(PrefabFiles.inline(b));
+    }
+
+    /** @param before what the map says beside its objects, without them */
+    private record Change(MapDocument document, State before, State after, ListChange<Item> items, String label)
+            implements Edit {
 
         @Override
         public void apply() {
-            document.show(after);
+            document.show(new State(after.base(), after.environment(), items.apply(document.state().items()),
+                    after.place()));
         }
 
         @Override
         public void revert() {
-            document.show(before);
+            document.show(new State(before.base(), before.environment(), items.revert(document.state().items()),
+                    before.place()));
+        }
+
+        @Override
+        public long bytes() {
+            long out = 200;
+            for (ListChange.At<Item> each : items.before()) {
+                out += PrefabFiles.bytes(each.value().json());
+            }
+            for (ListChange.At<Item> each : items.after()) {
+                out += PrefabFiles.bytes(each.value().json());
+            }
+            return out;
+        }
+
+        @Override
+        public boolean changesNothing() {
+            return items.isEmpty() && Objects.equals(before.base(), after.base())
+                    && Objects.equals(before.environment(), after.environment())
+                    && alike(before.place(), after.place());
         }
     }
 

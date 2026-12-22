@@ -111,7 +111,8 @@ The panels can be moved by their titles. On a small window, Open and Place overl
 }
 ```
 `rotation` is yaw, pitch and roll in degrees. The full list of keys is in F3-057. When the file changes on disk, the
-open map follows if you have no unsaved changes.
+open map follows, as a step you can undo; with unsaved changes it asks whose to keep
+([more](editor/saving.md)).
 
 **In your game** a map loads like a glTF level, with the same `LevelLoader`:
 ```java
@@ -188,7 +189,8 @@ meet it soon; put it back afterwards.
 Your game also needs its golden tests updated, if it has tests that fix a seed's layout, as Ember Shooter has.
 
 ## 7. Working habits
-- **Save often, commit often.** Undo is gone when the game is closed, or when another file is opened.
+- **Save often, commit often.** In a game with F2, undo is gone when the game is closed or another file is
+  opened; the editor program keeps it longer ([more](editor/saving.md)).
 - **Change the prefab, not the copies.** Use an override only when one object should differ.
 - **Check the manifest line in git** together with the new file; the two belong in one commit.
 - **The asset tool** gives a map made by hand its ID, `map.<name>` (chapter 00).

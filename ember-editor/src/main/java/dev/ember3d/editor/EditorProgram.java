@@ -16,8 +16,11 @@ import dev.ember3d.devtools.internal.EmbeddedTools;
 import dev.ember3d.devtools.internal.editor.Command;
 import dev.ember3d.devtools.internal.editor.Commands;
 import dev.ember3d.devtools.internal.editor.Key;
+import dev.ember3d.devtools.internal.editor.Document;
 import dev.ember3d.devtools.internal.editor.KeptFile;
 import dev.ember3d.devtools.internal.editor.OpenFiles;
+import dev.ember3d.devtools.internal.editor.Recovery;
+import dev.ember3d.devtools.internal.editor.UndoMemory;
 import imgui.ImGui;
 import imgui.ImGuiIO;
 import imgui.ImVec2;
@@ -40,6 +43,8 @@ import imgui.type.ImString;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.nio.file.Path;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -48,6 +53,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import org.lwjgl.glfw.GLFW;
 
@@ -71,6 +77,8 @@ class EditorProgram extends ApplicationAdapter {
             "scene.shapes", null, "game.edit", "game.play");
     private static final String QUESTION = "Unsaved changes";
     private static final String NEW_GAME = "New game";
+    private static final String FOUND = "Unsaved work was found";
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("d MMM, HH:mm:ss", Locale.ENGLISH);
     private static final float[] RED = {1f, 0.45f, 0.4f, 1f};
 
     private final Path repo;
@@ -106,6 +114,11 @@ class EditorProgram extends ApplicationAdapter {
     private String drawnTab;        // the tab that was in front when the tabs were drawn last
     private Workspace.OpenIds remembered = Workspace.OpenIds.NONE;
 
+    private final UndoMemory undoMemory = new UndoMemory();
+    private Recovery recovery;      // of the open project
+    private List<Recovery.Found> found = List.of();   // what a crash left, until the user has chosen
+    private boolean foundNow;
+
     private Texture picture;
     private boolean layoutDone;
     private boolean logVisible;
@@ -129,6 +142,8 @@ class EditorProgram extends ApplicationAdapter {
     private final ImBoolean keysOpen;
     private int shownLines;
 
+    /** Where a project's copies of unsaved files are; the scripted checks have their own place. */
+    Function<ProjectFile, Path> recoveryDir = p -> p.folder().resolve("core/build/editor/recovery");
     /** For the scripted checks: changes to a game's configuration. */
     Consumer<EngineConfig> configChange;
     /** For the scripted checks: runs inside the Build panel. */
@@ -193,11 +208,50 @@ class EditorProgram extends ApplicationAdapter {
         sources = new SourceFiles(next.assets(), sourceRoots(next));
         remembered = workspace.files(next.folder());
         remembered.ids().forEach(tabs::of);
-        if (remembered.editing() && remembered.active() != null) {
-            want(remembered.active(), null);
+        recovery = new Recovery(recoveryDir.apply(next));
+        found = recovery.found();
+        foundNow = !found.isEmpty();
+        if (found.isEmpty()) {
+            showRemembered();
         }
         projects.opened(next);
         buildOrLoad();
+    }
+
+    private void showRemembered() {
+        if (remembered.editing() && remembered.active() != null) {
+            want(remembered.active(), null);
+        }
+    }
+
+    /** Opens what a crash left, unsaved, or removes it. */
+    void answerFound(boolean restore) {
+        String first = null;
+        for (Recovery.Found each : restore ? found : List.<Recovery.Found>of()) {
+            try {
+                KeptFile file = recovery.restore(each);
+                file.document().share(undoMemory);
+                tabs.of(each.id()).kept = file;
+                first = first == null ? each.id() : first;
+            } catch (IOException e) {
+                LOG.error("Not restored: " + each.id(), e);
+            }
+        }
+        if (!restore) {
+            recovery.clear();
+        }
+        found = List.of();
+        if (first != null) {
+            LOG.info("Restored from before the crash: " + String.join(", ", unsaved()));
+            want(first, null);
+        } else {
+            showRemembered();
+        }
+    }
+
+    /** What a crash left of the open project, until it is answered. */
+    List<Recovery.Found> found() {
+        return found;
     }
 
     /** Takes over changed code: builds, and only then ends the running game and loads it again. */
@@ -277,6 +331,14 @@ class EditorProgram extends ApplicationAdapter {
     void close() {
         rememberFiles();
         endGame();
+        if (recovery != null) {
+            if (found.isEmpty()) {   // else the user has not chosen yet, and is asked again
+                recovery.clear();
+            }
+            recovery.close();
+            recovery = null;
+        }
+        found = List.of();
         tabs.clear();
         wanted = null;
         sources = null;
@@ -292,6 +354,27 @@ class EditorProgram extends ApplicationAdapter {
         boolean changed = host != null ? host.tools().unsaved() : kept != null && kept.unsaved();
         return tabs.ids().stream().filter(id -> id.equals(active) ? changed
                 : tabs.find(id).kept != null && tabs.find(id).kept.unsaved()).toList();
+    }
+
+    private List<Document<?>> unsavedDocuments() {
+        String active = activeId();
+        List<Document<?>> out = new ArrayList<>();
+        for (Tabs.Tab tab : tabs.all()) {
+            Document<?> document = !tab.id.equals(active) ? tab.kept == null ? null : tab.kept.document()
+                    : host != null ? host.tools().document() : kept.document();
+            if (document != null && document.unsaved()) {
+                out.add(document);
+            }
+        }
+        return out;
+    }
+
+    /** Writes the copies for after a crash now, and waits for them. */
+    void writeRecovery() {
+        if (recovery != null && found.isEmpty()) {
+            recovery.write(unsavedDocuments());
+            recovery.await();
+        }
     }
 
     /** The file that is shown, whether a game runs or not; null for none. */
@@ -346,6 +429,9 @@ class EditorProgram extends ApplicationAdapter {
             action.run();
         }
         followGradle();
+        if (recovery != null && found.isEmpty()) {
+            recovery.follow(unsavedDocuments());
+        }
         if (host != null) {
             try {
                 host.render();
@@ -445,6 +531,7 @@ class EditorProgram extends ApplicationAdapter {
                 () -> host == null ? List.of() : host.tools().objects(), this::activate, this::selectObject);
         chosen = found != null ? found : chosen;
         question();
+        foundQuestion();
         newGame();
     }
 
@@ -541,7 +628,7 @@ class EditorProgram extends ApplicationAdapter {
     private void runCommand() {
         Runnable now = chosen;
         chosen = null;
-        boolean busy = question != null || keysPanel.isChoosing()
+        boolean busy = question != null || !found.isEmpty() || keysPanel.isChoosing()
                 || ImGui.isPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
         if (now == null && !busy) {
             Command pressed = commands.pressed(Key::justPressed, this::isActive);
@@ -576,6 +663,16 @@ class EditorProgram extends ApplicationAdapter {
         public void leaving(KeptFile file) {
             tabs.of(file.id()).kept = file;
         }
+
+        @Override
+        public void beforePlaying() {
+            writeRecovery();
+        }
+
+        @Override
+        public UndoMemory undoMemory() {
+            return undoMemory;
+        }
     }
 
     /** Shows a map, prefab or model, in its tab if it has one; opens the editor over the game when needed. */
@@ -603,7 +700,9 @@ class EditorProgram extends ApplicationAdapter {
             EmbeddedTools tools = host.tools();
             if (--wantedFrames < 0) {
                 LOG.warn("Cannot open " + wanted + ": the game has no such map, prefab or model, or did not load it");
-                tabs.remove(wanted);
+                if (tabs.find(wanted) != null && tabs.find(wanted).kept == null) {
+                    tabs.remove(wanted);
+                }
                 wanted = null;
             } else if (!tools.editing()) {
                 if (wantedFrames == 599) {
@@ -644,7 +743,7 @@ class EditorProgram extends ApplicationAdapter {
     }
 
     private void rememberFiles() {
-        if (project == null || host == null || wanted != null) {
+        if (project == null || host == null || wanted != null || !found.isEmpty()) {
             return;   // while something is being opened, what was written before still holds
         }
         EmbeddedTools tools = host.tools();
@@ -826,7 +925,8 @@ class EditorProgram extends ApplicationAdapter {
                     ImGui.separator();
                 }
                 group = itsGroup;
-                if (ImGui.menuItem(c.name(), commands.keyText(c), c.checked() != null && c.checked().getAsBoolean(),
+                if (ImGui.menuItem(c.label() + "###" + c.id(), commands.keyText(c), c.checked() != null
+                        && c.checked().getAsBoolean(),
                         c.allowed().getAsBoolean())) {
                     chosen = c.run();
                 }
@@ -1061,6 +1161,34 @@ class EditorProgram extends ApplicationAdapter {
         ImGui.endPopup();
         if (go) {
             next = afterQuestion;
+        }
+    }
+
+    private void foundQuestion() {
+        if (found.isEmpty()) {
+            return;
+        }
+        if (foundNow) {
+            ImGui.openPopup(FOUND);
+            foundNow = false;
+        }
+        centre();
+        if (!ImGui.beginPopupModal(FOUND, ImGuiWindowFlags.AlwaysAutoResize)) {
+            return;
+        }
+        ImGui.text("The editor ended before these files of " + project.name() + " were saved:");
+        for (Recovery.Found each : found) {
+            ImGui.bulletText(each.id() + "   as it was on " + TIME.format(each.time().atZone(ZoneId.systemDefault())));
+        }
+        boolean restore = ImGui.button("Restore");
+        ImGui.sameLine();
+        boolean remove = ImGui.button("Remove them");
+        if (restore || remove) {
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endPopup();
+        if (restore || remove) {
+            next = () -> answerFound(restore);
         }
     }
 

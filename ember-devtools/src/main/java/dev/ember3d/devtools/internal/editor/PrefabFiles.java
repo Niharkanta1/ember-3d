@@ -88,6 +88,15 @@ final class PrefabFiles {
         return (float) d == d ? Float.toString((float) d) : Double.toString(d);
     }
 
+    /** About how much memory a value takes. */
+    static long bytes(JsonValue v) {
+        long out = 80 + (v.isString() ? 2L * v.asString().length() : 0);
+        for (JsonValue item = v.child; item != null; item = item.next) {
+            out += bytes(item);
+        }
+        return out;
+    }
+
     static String quoted(String text) {
         StringBuilder out = new StringBuilder("\"");
         for (int i = 0; i < text.length(); i++) {
@@ -117,15 +126,18 @@ final class PrefabFiles {
         return save(assetsDir, path, text(prefab));
     }
 
-    /** Writes a file with the line endings it had, and returns the text written. */
+    /**
+     * Writes a file with the line endings it had, and returns the text written. A file that has this text already is
+     * not touched.
+     */
     static String save(Path assetsDir, String path, String text) throws IOException {
         String old = read(assetsDir, path);
         if (old != null && old.contains("\r\n")) {
             text = text.replace("\n", "\r\n");
         }
-        Path file = inside(assetsDir, path);
-        Files.createDirectories(file.getParent());
-        Files.writeString(file, text, StandardCharsets.UTF_8);
+        if (!text.equals(old)) {
+            SafeWrite.write(inside(assetsDir, path), text);
+        }
         return text;
     }
 
@@ -187,7 +199,7 @@ final class PrefabFiles {
             throw new IOException("Cannot add a line to " + manifest + "; add this entry by hand: "
                     + entry(id, path, type, ""));
         }
-        Files.writeString(file, changed, StandardCharsets.UTF_8);
+        SafeWrite.write(file, changed);
     }
 
     private static JsonValue entries(String text, String manifest) throws IOException {
