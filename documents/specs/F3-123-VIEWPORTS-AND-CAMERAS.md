@@ -1,11 +1,12 @@
 # F3-123 — Several cameras and viewports
 
-- Status: Approved 2026-12-22
+- Status: Approved 2026-12-22; change of 2026-12-22 awaits approval: the playing game beside the scene view (ED-272)
+  moved to F3-108
 - Phase: 7
 - Module / package: `ember-core` (`ember.render`), `ember-editor`
-- Depends on: F3-107
+- Depends on: F3-107, F3-108
 - Tasks: I3-1152
-- Requirements: ED-270 to 275
+- Requirements: ED-270, 271, 273 to 275
 
 ## Goal
 The renderer draws a world through more than one camera: for the editor's views, split screen, and pictures inside the
@@ -19,7 +20,7 @@ game.
 - **Texture views** are a texture with an ID of the game's, used by materials and the UI. They can be drawn every n-th
   frame.
 - **Editor:** one, two or four views, each with a camera, direction and look (lit, unlit, wire); a small view for a
-  selected camera; the playing game beside the scene view; panels in windows of their own if ImGui's viewports work with
+  selected camera; two maps side by side; panels in windows of their own if ImGui's viewports work with
   libGDX (tried first, dropped if not).
 - **Pointer and picking** take a view: `picking().ray(view, x, y)`.
 
