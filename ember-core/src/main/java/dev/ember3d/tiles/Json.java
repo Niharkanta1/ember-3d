@@ -31,7 +31,11 @@ final class Json {
             problems.add("'" + id + "' is no loaded " + what + " (type \"json\" in the manifest)");
             return null;
         }
-        JsonValue root = assets.get(id, JsonValue.class);
+        return file(id, assets.get(id, JsonValue.class), what, version, problems);
+    }
+
+    /** The same for JSON that is not in the assets, such as a file with changes that are not saved. */
+    static Json file(String id, JsonValue root, String what, int version, List<String> problems) {
         if (!root.isObject()) {
             problems.add("'" + id + "' is no " + what);
             return null;

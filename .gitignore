@@ -43,5 +43,5 @@ __pycache__/
 # Synty's pack: its licence keeps source files within the team, and this repository is public (ADR3-014)
 assests/prototype-synty/
 # What the editor imports from it
-demos/demo-editor/core/assets/synty/
-demos/demo-editor/core/assets/prefabs/synty_*.json
+demos/*/core/assets/synty/
+demos/*/core/assets/prefabs/synty_*.json

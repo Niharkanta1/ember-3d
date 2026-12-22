@@ -135,6 +135,8 @@ public final class Recovery implements AutoCloseable {
             Document<?> document = switch (json.getString("kind")) {
                 case "map" -> new MapDocument(found.id(), start);
                 case "environment" -> new EnvironmentDocument(found.id(), start);
+                case "tilemap" -> new TileMapDocument(found.id(), start);
+                case "tileset" -> new TileSetDocument(found.id(), start);
                 case "material" -> new MaterialDocument(found.id(), start);
                 default -> new PrefabDocument(found.id(), start, null);
             };
@@ -194,7 +196,8 @@ public final class Recovery implements AutoCloseable {
             JsonValue json = new JsonValue(JsonValue.ValueType.object);
             json.addChild("version", new JsonValue(1));
             json.addChild("id", new JsonValue(d.id()));
-            json.addChild("kind", new JsonValue(d instanceof MapDocument ? "map" : d.type()));
+            json.addChild("kind", new JsonValue(d instanceof MapDocument ? "map"
+                    : d instanceof TileMapDocument ? "tilemap" : d instanceof TileSetDocument ? "tileset" : d.type()));
             json.addChild("path", new JsonValue(d.path));
             json.addChild("manifest", new JsonValue(d.manifest));
             json.addChild("new", new JsonValue(d.isNew));

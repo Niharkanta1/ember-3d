@@ -33,7 +33,7 @@ class MapViewTest {
     private final World world = new World(true);
     private final MapDocument map = new MapDocument("map.yard",
             MapDocumentTest.json(MapDocumentTest.YARD.replace("  \"base\": \"room.yard\",\n", "")));
-    private final MapView view = new MapView(world, loader(), map);
+    private final MapView view = new MapView(world, loader(), map, null, null, id -> null);
 
     private static LevelLoader loader() {
         Assets assets = (Assets) Proxy.newProxyInstance(Assets.class.getClassLoader(), new Class<?>[] {Assets.class},

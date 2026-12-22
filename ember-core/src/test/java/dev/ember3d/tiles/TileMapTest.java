@@ -11,10 +11,12 @@ import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.assets.ModelCopy;
 import dev.ember3d.collision.Collider;
 import dev.ember3d.data.SolidParts;
+import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Model;
 import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelException;
+import dev.ember3d.scene3d.LevelNode;
 import java.lang.management.ManagementFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -248,6 +250,51 @@ class TileMapTest {
             allocated = Math.min(allocated, threads.getThreadAllocatedBytes(id) - start);
         }
         assertThat(allocated).as("bytes over 1,000 frames without changes").isZero();
+    }
+
+    @Test
+    void aPieceSetWhilePlayingBringsItsPrefabWhichStaysUntilThePlaceIsPaintedAgain() throws Exception {
+        List<String> problems = new ArrayList<>();
+        game = new TileAssets(folder, Map.of("tileset.test", TileAssets.SET.replace("\"name\": \"door\", ",
+                "\"name\": \"door\", \"prefab\": \"prefab.leaf\", "), "tilemap.room", ROOM, "map.m", MAP,
+                "prefab.leaf", "{ \"version\": 1, \"components\": {} }"));
+        World world = new World(true);
+        TileMap map = game.loader.load(world, "map.m").tiles("house");
+        int before = world.entityCount();
+        map.setWall(5, 5, TileSide.MINUS_X, 0, map.group("wall"));
+        map.setPiece(5, 5, TileSide.MINUS_X, 0, "door", 2);
+        assertThat(map.prefabs()).containsExactly("prefab.leaf");
+        map.update(Long.MAX_VALUE);
+        int leaf = leaf(world);
+        assertThat(leaf).isNotEqualTo(World.NONE);
+        Transform t = world.get(leaf, Transform.class);
+        Vector3 middle = map.centre(5, 5, 0, new Vector3());
+        assertThat(t.position.dst(middle)).as("on the edge").isEqualTo(1f,
+                org.assertj.core.api.Assertions.within(1e-3f));
+
+        map.setFloor(8, 8, 0, map.group("floor"));
+        map.update(Long.MAX_VALUE);
+        assertThat(world.isAlive(leaf)).as("it may stand open").isTrue();
+
+        map.setWall(5, 5, TileSide.MINUS_X, 0, 0);
+        map.update(Long.MAX_VALUE);
+        assertThat(world.isAlive(leaf)).isFalse();
+        assertThat(world.entityCount()).isGreaterThanOrEqualTo(before);
+        assertThatThrownBy(() -> map.setPiece(5, 5, TileSide.MINUS_X, 0, "door", 0)).hasMessageContaining("Nothing");
+        assertThatThrownBy(() -> map.setPiece(8, 8, null, 0, "hatch", 0)).hasMessageContaining("hatch");
+    }
+
+    /** The entity of a prefab that a piece brought, which has no more than a place. */
+    private static int leaf(World world) {
+        IntArray all = new IntArray();
+        world.entities(all);
+        for (int i = all.size - 1; i >= 0; i--) {
+            LevelNode node = world.get(all.get(i), LevelNode.class);
+            if (node != null && node.node.contains("prefab.leaf")) {
+                return all.get(i);
+            }
+        }
+        return World.NONE;
     }
 
     @Test

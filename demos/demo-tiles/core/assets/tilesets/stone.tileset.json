@@ -6,7 +6,7 @@
     { "role": "middle", "model": "model.grass", "weight": 3 },
     { "role": "middle", "model": "model.grass-tuft", "turn": "any" } ] },
   { "name": "stairs", "kind": "floor", "collider": "mesh", "pieces": [
-    { "role": "middle", "model": "model.stairs", "size": [1, 2] } ] },
+    { "role": "middle", "name": "stairs", "model": "model.stairs", "size": [1, 2], "opens": true } ] },
   { "name": "wall", "kind": "wall", "pieces": [
     { "role": "straight", "model": "model.wall" },
     { "role": "end", "model": "model.post" },

@@ -216,7 +216,16 @@ final class MapTree {
     }
 
     private List<Integer> movable(Collection<Integer> numbers, int parent) {
-        return numbers.stream().filter(n -> n != parent && !isBelow(parent, n)).toList();
+        if (isTiles(parent)) {
+            return List.of();
+        }
+        return numbers.stream().filter(n -> n != parent && !isBelow(parent, n) && !isTiles(n)).toList();
+    }
+
+    /** A tile map has no parent and is none: the file lists them apart (F3-110). */
+    private boolean isTiles(int number) {
+        MapDocument.Item item = byNumber.get(number);
+        return item != null && item.kind().equals(MapDocument.TILES);
     }
 
     /** Each of the objects without its parent, where it was; also where a parent and its child are both among them. */

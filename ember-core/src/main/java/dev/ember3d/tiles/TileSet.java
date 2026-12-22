@@ -43,6 +43,8 @@ final class TileSet {
         String name;
         Role role;
         String model;
+        /** Is spawned where the piece stands, such as a door that opens; or null. */
+        String prefab;
         int weight = 1;
         /** Quarter turns; {@link #ANY} for one by chance where the rules leave it open. */
         int turn;
@@ -109,7 +111,13 @@ final class TileSet {
 
     /** The set, or null; what is wrong is added to {@code problems}. */
     static TileSet read(Assets assets, String id, List<String> problems) {
-        Json file = Json.file(assets, id, "tile set", VERSION, problems);
+        return read(assets, id, null, problems);
+    }
+
+    /** @param json what the file says, or null for the asset */
+    static TileSet read(Assets assets, String id, JsonValue json, List<String> problems) {
+        Json file = json == null ? Json.file(assets, id, "tile set", VERSION, problems)
+                : Json.file(id, json, "tile set", VERSION, problems);
         if (file == null) {
             return null;
         }
@@ -187,6 +195,8 @@ final class TileSet {
         p.turn = json.turn("turn", true);
         json.numbers("offset", 3, value -> p.offset.set(value[0], value[1], value[2]));
         p.solid = json.word("collider", Solid.class, g.solid);
+        p.prefab = json.text("prefab", null);
+        json.get("opens");   // for the editor: the floor above is left out over it
         json.numbers("size", 2, value -> {
             p.cellsX = Math.max(1, Math.round(value[0]));
             p.cellsZ = Math.max(1, Math.round(value[1]));

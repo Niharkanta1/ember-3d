@@ -109,8 +109,8 @@
 | F3-106 | Asset browser and import (`F3-106-ASSET-BROWSER-IMPORT.md`) | 7 | `ember-editor`, `ember-devtools`, `tools/asset-tools` | Implemented 2026-12-22 |
 | F3-107 | Scene view with Blender's keys, inspector, materials (`F3-107-SCENE-VIEW-INSPECTOR-MATERIALS.md`) | 7 | `ember-editor`, `ember-devtools`, `ember-core` | Implemented 2026-12-22 |
 | F3-108 | Play mode (`F3-108-PLAY-MODE.md`) | 7 | `ember-editor`, `ember-android` | Approved 2026-12-22, changed the same day |
-| F3-109 | Tile sets and tile maps in games (`F3-109-TILE-MAPS.md`) | 7 | `ember-core` (new `ember.tiles`, `ember.scene3d`), bridges in `ember-physics`, `ember-nav` | Approved 2026-12-22 |
-| F3-110 | The tile builder (`F3-110-TILE-BUILDER.md`) | 7 | `ember-editor` | Approved 2026-12-22 |
+| F3-109 | Tile sets and tile maps in games (`F3-109-TILE-MAPS.md`) | 7 | `ember-core` (new `ember.tiles`, `ember.scene3d`), bridges in `ember-physics`, `ember-nav` | Implemented 2026-12-22 |
+| F3-110 | The tile builder (`F3-110-TILE-BUILDER.md`) | 7 | `ember-devtools`, `ember-editor`, `ember-core` | Implemented 2026-12-23 |
 | F3-111 | The dungeon generator (`F3-111-DUNGEON-GENERATOR.md`) | 7 | `kit-gameplay` (`kit.procgen`) | Approved 2026-12-22 |
 | F3-112 | The dungeon builder (`F3-112-DUNGEON-BUILDER.md`) | 7 | `ember-editor` | Approved 2026-12-22 |
 | F3-113 | Terrain in games (`F3-113-TERRAIN.md`) | 7 | `ember-core` (new `ember.terrain`, `ember.scene3d`), bridges in `ember-physics`, `ember-nav` | Approved 2026-12-22 |

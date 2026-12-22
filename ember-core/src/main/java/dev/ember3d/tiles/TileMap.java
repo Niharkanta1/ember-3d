@@ -6,11 +6,14 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.IntMap;
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.assets.ModelCopy;
 import dev.ember3d.collision.Collider;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.data.ComponentRegistry;
+import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.data.SolidParts;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
@@ -19,6 +22,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Floors, walls and blocks painted on a grid (F3-109). A map names its tile maps, and loading it draws them and makes
@@ -51,6 +56,11 @@ public final class TileMap {
         String model;
         TileSolids solids;
         int version;
+        /** What pieces with a prefab have spawned, by place (layer * 256 + cell); or null. */
+        IntMap<Spawned> spawned;
+    }
+
+    private record Spawned(String prefab, int turn, int entity) {
     }
 
     /** Is told each entity a placed map makes, with a name for it that no other of the map has. */
@@ -88,6 +98,8 @@ public final class TileMap {
     /** Null while it is not placed. */
     private TileSystem system;
     private ComponentRegistry registry;
+    /** Null: pieces spawn nothing. */
+    private PrefabLibrary prefabs;
     private Made made = (entity, name) -> { };
     private int reloads;
     private int models;
@@ -114,6 +126,17 @@ public final class TileMap {
      * @return the map, or null with the reasons added to {@code problems}
      */
     public static TileMap read(Assets assets, String id, Matrix4 pose, List<String> problems) {
+        return read(assets, id, null, null, pose, problems);
+    }
+
+    /**
+     * The same from JSON in place of the files, for an editor that shows changes before they are saved.
+     *
+     * @param map what the tile map's file would say, or null for the asset {@code id}
+     * @param set what its tile set's file would say, or null for the asset the map names
+     */
+    public static TileMap read(Assets assets, String id, JsonValue map, JsonValue set, Matrix4 pose,
+            List<String> problems) {
         Objects.requireNonNull(assets, "assets");
         Objects.requireNonNull(id, "id");
         if (pose != null) {
@@ -124,7 +147,7 @@ public final class TileMap {
                 return null;
             }
         }
-        TileMapFile file = TileMapFile.read(assets, id, problems);
+        TileMapFile file = TileMapFile.read(assets, id, map, set, problems);
         return file == null ? null : new TileMap(assets, id, file, pose);
     }
 
@@ -173,6 +196,40 @@ public final class TileMap {
         check(group, true);
         grid.set(layer(side), x + (side == TileSide.PLUS_X ? 1 : 0), z + (side == TileSide.PLUS_Z ? 1 : 0), storey,
                 group);
+    }
+
+    /**
+     * Sets a piece by its name in place of the one the rules choose, such as a door; it stays when neighbours change
+     * and goes when its place is painted again. It shows after the next {@link #update}.
+     *
+     * @param side of the cell for a piece of a wall, or null for the cell's own
+     * @param turn quarter turns
+     * @throws IllegalArgumentException if nothing is painted there, or its group has no piece of this name
+     */
+    public void setPiece(int x, int z, TileSide side, int storey, String piece, int turn) {
+        int layer = side == null ? TileGrid.CELLS : layer(side);
+        int cellX = x + (side == TileSide.PLUS_X ? 1 : 0);
+        int cellZ = z + (side == TileSide.PLUS_Z ? 1 : 0);
+        int group = grid.get(layer, cellX, cellZ, storey);
+        TileSet.Piece found = group == 0 ? null : set.group(group).named(piece);
+        if (found == null) {
+            throw new IllegalArgumentException(group == 0 ? "Nothing is painted at " + x + ", " + z + ", storey "
+                    + storey : "The group \"" + groupName(group) + "\" has no piece \"" + piece + "\"");
+        }
+        grid.fix(layer, cellX, cellZ, storey, set.group(group).pieces.indexOf(found), turn & 3);
+    }
+
+    /** The prefabs its painted pieces spawn, such as doors. */
+    public Set<String> prefabs() {
+        Set<String> out = new TreeSet<>();
+        for (TileGrid.Chunk chunk : grid.chunks.values()) {
+            each(chunk, (layer, at) -> {
+                if (rules.piece.prefab != null) {
+                    out.add(rules.piece.prefab);
+                }
+            });
+        }
+        return out;
     }
 
     private static int layer(TileSide side) {
@@ -236,11 +293,20 @@ public final class TileMap {
      * @throws IllegalStateException if it is placed already
      */
     public void place(World world, ComponentRegistry registry, Made made) {
+        place(world, registry, null, made);
+    }
+
+    /**
+     * The same with the prefabs of pieces that have one: each is spawned where its piece stands, turned as it is, and
+     * lives until another piece takes the place.
+     */
+    public void place(World world, ComponentRegistry registry, PrefabLibrary prefabs, Made made) {
         if (this.world != null) {
             throw new IllegalStateException("The tile map '" + id + "' is placed already");
         }
         this.world = Objects.requireNonNull(world, "world");
         this.registry = registry;
+        this.prefabs = prefabs;
         this.made = made == null ? this.made : made;
         system = TileSystem.of(world);
         system.maps.add(this);
@@ -360,6 +426,43 @@ public final class TileMap {
             built.colliders.add(entity);
             made.made(entity, name + " solid " + i / 5);
         }
+        if (prefabs != null) {
+            spawn(chunk, built, name);
+        }
+    }
+
+    /** What is there already stays as it is: a door that was opened. */
+    private void spawn(TileGrid.Chunk chunk, Built built, String name) {
+        IntMap<Spawned> before = built.spawned;
+        IntMap<Spawned> now = new IntMap<>();
+        each(chunk, (layer, at) -> {
+            String prefab = rules.piece.prefab;
+            if (prefab == null) {
+                return;
+            }
+            int place = layer << 8 | at;
+            Spawned there = before == null ? null : before.get(place);
+            if (there != null && there.prefab.equals(prefab) && there.turn == rules.turn) {
+                now.put(place, before.remove(place));
+                return;
+            }
+            TileSolids.pose(set.cell, layer, at & 15, at >> 4, rules.turn, Vector3.Zero, pose).getTranslation(point);
+            toWorld(chunk.x * size() + point.x, chunk.storey * set.storey, chunk.z * size() + point.z, point);
+            int entity = prefabs.spawn(world, prefab, point.x, point.y, point.z);
+            Transform t = world.get(entity, Transform.class);
+            if (t != null) {
+                t.rotation.mulLeft(new Quaternion(Vector3.Y, rules.turn * 90f)).mulLeft(rotation);
+                t.skipInterpolation();
+            }
+            now.put(place, new Spawned(prefab, rules.turn, entity));
+            made.made(entity, name + " " + prefab + " " + (at & 15) + "," + (at >> 4) + " " + layer);
+        });
+        if (before != null) {
+            for (Spawned gone : before.values()) {
+                world.destroy(gone.entity);
+            }
+        }
+        built.spawned = now.size == 0 ? null : now;
     }
 
     private static Built built(TileGrid.Chunk chunk) {
@@ -385,6 +488,18 @@ public final class TileMap {
 
     private List<ModelCopy> copies(TileGrid.Chunk chunk) {
         List<ModelCopy> out = new ArrayList<>();
+        each(chunk, (layer, at) -> out.add(new ModelCopy(rules.piece.model, TileSolids.pose(set.cell, layer, at & 15,
+                at >> 4, rules.turn, rules.piece.offset, new Matrix4()))));
+        return out;
+    }
+
+    private interface Place {
+        /** {@code layer} 3 is a post; the piece is in {@link #rules}. */
+        void piece(int layer, int at);
+    }
+
+    /** Asks the rules about each place of a chunk that has a piece. */
+    private void each(TileGrid.Chunk chunk, Place visitor) {
         for (int layer = 0; layer < 4; layer++) {
             for (int at = 0; at < TileGrid.SIZE * TileGrid.SIZE; at++) {
                 int x = chunk.x * TileGrid.SIZE + (at & 15);
@@ -397,12 +512,10 @@ public final class TileMap {
                     rules.wall(layer, x, z, chunk.storey);
                 }
                 if (rules.piece != null) {
-                    out.add(new ModelCopy(rules.piece.model, TileSolids.pose(set.cell, layer, at & 15, at >> 4,
-                            rules.turn, rules.piece.offset, new Matrix4())));
+                    visitor.piece(layer, at);
                 }
             }
         }
-        return out;
     }
 
     /**
@@ -469,6 +582,11 @@ public final class TileMap {
             world.destroy(built.entity);
             for (int i = 0; i < built.colliders.size; i++) {
                 world.destroy(built.colliders.get(i));
+            }
+            if (built.spawned != null) {
+                for (Spawned each : built.spawned.values()) {
+                    world.destroy(each.entity);
+                }
             }
             if (built.model != null && assets.contains(built.model)) {   // else the assets are gone already
                 assets.unload(built.model);

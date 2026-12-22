@@ -31,8 +31,19 @@ class KeyTableTest {
         "Ctrl+Shift+Z, edit.redo", "., transform.each", "End, transform.fall"})
     void aKeyOfTheTableHasItsCommand(String key, String id) {
         Key pressed = Key.parse(key);
-        List<Command> found = commands.all().stream().filter(c -> commands.keys(c).contains(pressed)).toList();
+        List<Command> found = commands.all().stream().filter(c -> commands.keys(c).contains(pressed)
+                && (c.context() == Context.TILES) == id.startsWith("tiles.")).toList();
         assertThat(found).extracting(Command::id).containsExactly(id);
+    }
+
+    /** Painting has keys of its own, which go before those of the scene (F3-110). */
+    @ParameterizedTest
+    @CsvSource({"B, tiles.brush", "L, tiles.line", "R, tiles.rectangle", "Shift+R, tiles.room", "F, tiles.fill",
+        "I, tiles.pick", "C, tiles.select", "Q, tiles.turnLeft", "E, tiles.turnRight", "M, tiles.mirror",
+        "Page Up, tiles.storeyUp", "Page Down, tiles.storeyDown", "G, tiles.move", "Shift+D, tiles.duplicate",
+        "Ctrl+V, tiles.paste", "X, tiles.delete", "Escape, tiles.stop"})
+    void aKeyOfTheTileBuilderHasItsCommand(String key, String id) {
+        aKeyOfTheTableHasItsCommand(key, id);
     }
 
     @Test

@@ -293,6 +293,16 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("tiles".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-110
+            tiles();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("guess".equals(System.getProperty("ember.checks.part"))) {   // a tile set from models of one's own
+            guessed(System.getProperty("ember.checks.guess", ""));
+            then(() -> Gdx.app.exit());
+            return;
+        }
         String only = System.getProperty("ember.checks.projects", "");
         for (ProjectFile p : List.copyOf(projects.projects())) {
             if (!only.isEmpty() && !List.of(only.split(",")).contains(p.id())) {
@@ -361,6 +371,7 @@ public final class EditorChecks {
         onDevice();
         materials();
         environments();
+        tiles();
         cameraPicture();
         // The map again, with one change, and its game's own Quit button in another project.
         open("demo-world");
@@ -1185,6 +1196,300 @@ public final class EditorChecks {
             }
             expect(opened, "a new environment must open once the game has loaded it, not " + program.activeId());
         });
+    }
+
+    // ---- The tile builder (F3-110) ----
+
+    private String textBefore;
+    private double slowest;
+
+    private Path tiled(String path) {
+        return repo.resolve("demos/demo-tiles/core/assets").resolve(path);
+    }
+
+    private List<String> mapProblems() {
+        List<String> out = new ArrayList<>();
+        inEditor(e -> out.addAll(e.problemsToPlay()));
+        return out;
+    }
+
+    private String tileText() {
+        String[] text = new String[1];
+        inEditor(e -> text[0] = e.tilesForCheck());
+        return text[0];
+    }
+
+    private float[] cell(float x, float z) {
+        float[][] at = new float[1][];
+        inEditor(e -> at[0] = e.cellForCheck(x, z));
+        return at[0];
+    }
+
+    /** Drags the mouse from one place of the tile map to another, each counted in cells. */
+    private void stroke(String tool, String group, String piece, int storey, float x0, float z0, float x1, float z1) {
+        after(2, () -> inEditor(e -> e.paintForCheck(tool, group, piece, storey)));
+        drag(x0, z0, x1, z1);
+    }
+
+    private void drag(float x0, float z0, float x1, float z1) {
+        after(3, () -> pointer(cell(x0, z0)[0], cell(x0, z0)[1], false));
+        after(3, () -> pointer(cell(x0, z0)[0], cell(x0, z0)[1], true));
+        for (int i = 1; i <= 6; i++) {
+            float part = i / 6f;
+            after(1, () -> {
+                float[] at = cell(x0 + (x1 - x0) * part, z0 + (z1 - z0) * part);
+                pointer(at[0], at[1], true);
+            });
+        }
+        after(2, () -> pointer(cell(x1, z1)[0], cell(x1, z1)[1], false));
+        after(3, () -> { });
+    }
+
+    private void door(String piece, int storey, float x, float z) {
+        stroke("BRUSH", "wall", piece, storey, x, z, x, z);
+    }
+
+    private static int count(String text, String part) {
+        return text.split(java.util.regex.Pattern.quote(part), -1).length - 1;
+    }
+
+    /** A house of two storeys with six rooms, doors, windows, stairs and a roof, by mouse and keys only. */
+    private void tiles() {
+        yard();
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.house")));
+        after(20, () -> program.host().inside(() -> program.host().tools().selectObject("house")));
+        after(3, () -> key(GLFW.GLFW_KEY_KP_DECIMAL, 0));
+        picture("tiles-in-map", 20);
+        after(3, () -> {
+            expect(mapProblems().isEmpty(), "the map: " + mapProblems());
+            pointer(program.view().x + 300f, program.view().y + 300f, false);
+        });
+        after(3, () -> key(GLFW.GLFW_KEY_TAB, 0));
+        after(20, () -> {
+            expect("tilemap.house".equals(program.activeId()), "Tab must open the tiles: " + program.activeId());
+            key(GLFW.GLFW_KEY_TAB, 0);
+        });
+        after(20, () -> {
+            expect("map.house".equals(program.activeId()) && scene().selected().equals(List.of("house")),
+                    "and go back: " + program.activeId() + " " + scene().selected());
+            program.activate("map.check-yard");
+        });
+        after(20, () -> inEditor(e -> e.createTilesForCheck("check-house", "tileset.stone")));
+        steps.add(new Step(() -> frames >= 200 || "tilemap.check-house".equals(program.activeId()), () ->
+                expect("tilemap.check-house".equals(program.activeId()), "a new tile map must open: "
+                        + program.activeId())));
+        after(10, () -> pointer(program.view().x + 300f, program.view().y + 300f, false));
+        after(3, () -> key(GLFW.GLFW_KEY_HOME, 0));
+        after(3, () -> key(GLFW.GLFW_KEY_KP_7, 0));
+        after(10, () -> { });
+        stroke("RECTANGLE", "grass", null, 0, -0.5f, -0.5f, 9.5f, 5.5f);
+        rooms();
+        after(3, () -> {
+            String text = tileText();
+            expect(count(text, "\"door\"") == 5 && count(text, "\"window\"") == 5
+                    && count(text, "\"piece\": \"stairs\"") == 1, "all doors and windows: " + text);
+            List<String> wrong = new ArrayList<>();
+            inEditor(e -> wrong.addAll(e.tileProblemsForCheck()));
+            expect(wrong.isEmpty(), "nothing may be wrong: " + wrong);
+        });
+        stroke("RECTANGLE", "floor", null, 2, 0.5f, 0.5f, 8.5f, 2.5f);
+        after(3, () -> {
+            expect(program.openFile().steps() == 19, "each stroke is one step: " + program.openFile().steps());
+            key(GLFW.GLFW_KEY_PAGE_DOWN, 0);
+        });
+        after(5, () -> key(GLFW.GLFW_KEY_PAGE_DOWN, 0));
+        after(5, () -> inEditor(e -> e.lookForCheck(-35f, -40f)));
+        picture("tiles-ground", 20);
+        after(3, () -> key(GLFW.GLFW_KEY_PAGE_UP, 0));
+        after(3, () -> pointer(program.view().x + 60f, program.view().y + 460f, false));
+        picture("tiles-upstairs", 20);
+        after(3, () -> key(GLFW.GLFW_KEY_PAGE_UP, 0));
+        picture("tiles-roof", 20);
+        // A wall is erased from its corner; undo brings all back.
+        after(3, () -> key(GLFW.GLFW_KEY_PAGE_DOWN, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_PAGE_DOWN, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_KP_7, 0));
+        after(10, () -> {
+            textBefore = tileText();
+            inEditor(e -> e.paintForCheck("LINE", "wall", null, 0));
+            hold(true, GLFW.GLFW_KEY_LEFT_CONTROL);
+        });
+        drag(0f, 0f, 2f, 0f);
+        after(3, () -> {
+            hold(false, GLFW.GLFW_KEY_LEFT_CONTROL);
+            expect(!tileText().equals(textBefore), "Ctrl must erase the walls");
+        });
+        after(3, () -> key(GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL));
+        after(5, () -> {
+            expect(tileText().equals(textBefore), "undo must bring all back");
+            key(GLFW.GLFW_KEY_C, 0);
+        });
+        // The first room with its two doors is copied, turned and put down beside the house.
+        drag(0.5f, 0.5f, 2.5f, 2.5f);
+        after(3, () -> key(GLFW.GLFW_KEY_D, GLFW.GLFW_MOD_SHIFT));
+        after(5, () -> key(GLFW.GLFW_KEY_Q, 0));
+        after(5, () -> pointer(cell(4.5f, 4.5f)[0], cell(4.5f, 4.5f)[1], false));
+        after(5, () -> pointer(cell(4.5f, 4.5f)[0], cell(4.5f, 4.5f)[1], true));
+        after(3, () -> pointer(cell(4.5f, 4.5f)[0], cell(4.5f, 4.5f)[1], false));
+        picture("tiles-copied", 10);
+        after(3, () -> {
+            String text = tileText();
+            // -X follows -Z and +X +Z: the front door is at +X now, the one to the next room at -Z.
+            expect(text.contains("{ \"x\": 6, \"z\": 4, \"wall\": \"z\", \"piece\": \"door\"")
+                    && text.contains("{ \"x\": 4, \"z\": 3, \"wall\": \"x\", \"piece\": \"door\""),
+                    "the copy's doors must be at the right sides: "
+                    + text.lines().filter(l -> l.contains("door")).toList());
+            inEditor(e -> e.stampForCheck("check-room", true));
+            expect(Files.exists(tiled("tilemaps/stamps/check-room.stamp.json")), "the stamp must be kept");
+            inEditor(e -> e.stampForCheck("check-room", false));
+        });
+        after(5, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        after(5, () -> {
+            expect(program.openFile().steps() == 20, "a stamp that is not put down is no step: "
+                    + program.openFile().steps());
+            key(GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL);
+        });
+        after(5, () -> expect(tileText().equals(textBefore), "undone"));
+        // A large one: how long a stroke takes until it is seen.
+        after(3, () -> {
+            double[] took = new double[3];
+            inEditor(e -> System.arraycopy(e.largeTilesForCheck(), 0, took, 0, 3));
+            say("10,000 cells: a stroke is seen after %.1f ms, undone after %.1f ms, first %.0f ms", took[0], took[1],
+                    took[2]);
+            expect(took[0] < 33 && took[1] < 50, "a stroke on 10,000 cells must be quick");
+        });
+        after(5, () -> {
+            expect(tileText().equals(textBefore), "the house is there again");
+            key(GLFW.GLFW_KEY_TAB, 0);
+        });
+        after(20, () -> {
+            expect("map.check-yard".equals(program.activeId()) && scene().selected().equals(List.of("check-house-1")),
+                    "back in the map, which has it: " + program.activeId() + " " + scene().selected());
+            inEditor(e -> e.lookForCheck(-35f, -30f));
+        });
+        picture("tiles-back", 30);
+        after(3, () -> expect(mapProblems().isEmpty(), "with changes that are not saved: "
+                + mapProblems()));
+        after(3, () -> command("file.saveAll"));
+        after(20, () -> {
+            expect(read(tiled("maps/check-yard.map.json")).contains("\"map\": \"tilemap.check-house\"")
+                    && read(tiled("tilemaps/check-house.tilemap.json")).equals(textBefore), "both must be saved");
+            command("edit.undo");
+        });
+        after(10, () -> command("edit.redo"));
+        // Tile sets.
+        after(10, () -> program.activate("tileset.stone"));
+        for (boolean down : new boolean[] {false, true, false}) {   // the header of the walls
+            after(down ? 3 : 20, () -> pointer(1450f, 270f, down));
+        }
+        picture("tileset", 40);
+        after(3, () -> {
+            List<String> wrong = new ArrayList<>();
+            inEditor(e -> wrong.addAll(e.tileProblemsForCheck()));
+            expect("tileset.stone".equals(program.activeId()) && wrong.isEmpty(), "the set: " + wrong);
+            program.activate("map.check-yard");
+        });
+        after(20, () -> inEditor(e -> e.createTileSetForCheck("check-set")));
+        steps.add(new Step(() -> frames >= 200 || "tileset.check-set".equals(program.activeId()), () ->
+                expect("tileset.check-set".equals(program.activeId()), "a new tile set must open: "
+                        + program.activeId())));
+        after(5, () -> inEditor(e -> e.guessForCheck("")));
+        picture("tileset-guessed", 30);
+        after(3, () -> {
+            String text = tileText();
+            List<String> wrong = new ArrayList<>();
+            inEditor(e -> wrong.addAll(e.tileProblemsForCheck()));
+            say("guessed: %d pieces, problems %s", count(text, "\"role\""), wrong);
+            expect(wrong.isEmpty() && text.contains("\"model.wall\"") && text.contains("\"opens\": true"),
+                    "the demo's models must make a set: " + text);
+        });
+        cleanTiles();
+    }
+
+    /** An empty map in the Tiles demo, for its time here. */
+    private void yard() {
+        then(() -> {
+            before105 = read(tiled("manifest.json"));
+            write(tiled("maps/check-yard.map.json"), ("{ \"version\": 1, \"environment\": \"env.day\", "
+                    + "\"objects\": [] }").getBytes(StandardCharsets.UTF_8));
+            write(tiled("manifest.json"), before105.replaceFirst("\"assets\": \\[", "\"assets\": [ { \"id\": "
+                    + "\"map.check-yard\", \"path\": \"maps/check-yard.map.json\", \"type\": \"json\", "
+                    + "\"group\": \"global\" },").getBytes(StandardCharsets.UTF_8));
+        });
+        open("demo-tiles");
+    }
+
+    /** Six rooms on two storeys with doors, windows and stairs. */
+    private void rooms() {
+        for (int storey = 0; storey < 2; storey++) {
+            for (int room = 0; room < 3; room++) {
+                stroke("ROOM", "floor", null, storey, room * 3 + 0.5f, 0.5f, room * 3 + 2.5f, 2.5f);
+            }
+            door("door", storey, 3.02f, 1.5f);
+            door("door", storey, 6.02f, 1.5f);
+            door("window", storey, 4.5f, 2.98f);
+            door("window", storey, 7.5f, 2.98f);
+        }
+        door("door", 0, 1.5f, 2.98f);
+        door("window", 1, 1.5f, 2.98f);
+        stroke("BRUSH", "stairs", "stairs", 0, 8.5f, 2.5f, 8.5f, 2.5f);
+    }
+
+    private void cleanTiles() {
+        after(3, () -> command("file.saveAll"));
+        after(10, () -> {
+            write(tiled("manifest.json"), before105.getBytes(StandardCharsets.UTF_8));
+            for (String made : List.of("maps/check-yard.map.json", "tilemaps/check-house.tilemap.json",
+                    "tilemaps/stamps/check-room.stamp.json", "tilemaps/stamps", "tilesets/check-set.tileset.json")) {
+                try {
+                    Files.deleteIfExists(tiled(made));
+                } catch (IOException e) {
+                    throw new UncheckedIOException(e);
+                }
+            }
+        });
+    }
+
+    /**
+     * A tile set made from models that only this computer has (-Ppart=guess -Pguess=synty), and a house with it. The
+     * models were imported into the Tiles demo before, for this run only.
+     */
+    private void guessed(String models) {
+        yard();
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.check-yard")));
+        after(20, () -> inEditor(e -> e.createTileSetForCheck("check-set")));
+        steps.add(new Step(() -> "tileset.check-set".equals(program.activeId()) || frames >= 200,
+                () -> inEditor(e -> e.guessForCheck(models))));
+        picture("guess-set", 40);
+        after(3, () -> {
+            List<String> wrong = new ArrayList<>();
+            inEditor(e -> wrong.addAll(e.tileProblemsForCheck()));
+            say("guessed from %s: %s%n%s", models, wrong, tileText());
+            expect(wrong.isEmpty(), "the guessed set must have no problems: " + wrong);
+            command("file.save");
+        });
+        after(30, () -> program.activate("map.check-yard"));
+        after(20, () -> inEditor(e -> e.createTilesForCheck("check-house", "tileset.check-set")));
+        steps.add(new Step(() -> frames >= 200 || "tilemap.check-house".equals(program.activeId()), () -> { }));
+        after(10, () -> pointer(program.view().x + 300f, program.view().y + 300f, false));
+        after(3, () -> key(GLFW.GLFW_KEY_HOME, 0));
+        after(3, () -> key(GLFW.GLFW_KEY_KP_7, 0));
+        after(10, () -> { });
+        rooms();
+        stroke("RECTANGLE", "floor", null, 2, 0.5f, 0.5f, 8.5f, 2.5f);
+        after(3, () -> {
+            List<String> wrong = new ArrayList<>();
+            inEditor(e -> wrong.addAll(e.tileProblemsForCheck()));
+            expect(wrong.isEmpty(), "nothing may be wrong with the house: " + wrong);
+            inEditor(e -> e.lookForCheck(-35f, -30f));
+        });
+        picture("guess-house", 20);
+        after(3, () -> key(GLFW.GLFW_KEY_PAGE_DOWN, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_PAGE_DOWN, 0));
+        picture("guess-ground", 20);
+        cleanTiles();
     }
 
     private float[] dotAt(int index) {

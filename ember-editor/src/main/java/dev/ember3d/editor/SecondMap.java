@@ -1,6 +1,7 @@
 package dev.ember3d.editor;
 
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.core.Log;
 import dev.ember3d.devtools.internal.EmbeddedTools;
 import dev.ember3d.devtools.internal.PanelFlags;
@@ -247,6 +248,11 @@ final class SecondMap {
         @Override
         public boolean hasUnsaved(String id) {
             return false;
+        }
+
+        @Override
+        public JsonValue changed(String id) {
+            return null;
         }
 
         @Override

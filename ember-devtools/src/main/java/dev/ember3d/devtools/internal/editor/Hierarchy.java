@@ -88,7 +88,8 @@ final class Hierarchy {
             boolean found = switch (where) {
                 case "name" -> has(item.name(), what);
                 case "kind" -> has(kind, what);
-                case "prefab", "model", "spawn" -> item.kind().equals(where) && has(item.text(where), what);
+                case "prefab", "model", "spawn", MapDocument.TILES -> item.kind().equals(where)
+                        && has(item.text(where), what);
                 case "component" -> component(item, what);
                 default -> has(item.name(), word) || has(kind, word) || has(item.text(item.kind()), word)
                         || component(item, word);

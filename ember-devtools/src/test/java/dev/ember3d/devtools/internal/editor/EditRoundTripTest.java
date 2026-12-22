@@ -58,6 +58,12 @@ class EditRoundTripTest {
         EnvironmentDocument light = new EnvironmentDocument("env.x", EnvironmentDocument.empty());
         out.add(new Example(light.edit(light.content(), EnvironmentDocument.with(light.content(), "fog", "end",
                 new JsonValue(30L)), "Change"), () -> light.text().get()));
+        TileMapDocument tiles = new TileMapDocument("tilemap.x", TileMapDocument.empty("tileset.x"));
+        out.add(new Example(tiles.edit(tiles.content(), tiles.content().paint().set(
+                new TileState.Place(TileState.CELLS, 1, 2, 0), "floor").done(), "Paint"), () -> tiles.text().get()));
+        TileSetDocument set = new TileSetDocument("tileset.x", TileSetDocument.empty());
+        out.add(new Example(set.edit(set.content(), TileSetDocument.withNewGroup(set.content(), "wall", "wall"),
+                "Change"), () -> set.text().get()));
         World world = new World(true);
         EditDocument level = new EditDocument(world, "level.x");
         int entity = world.create();

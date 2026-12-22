@@ -1,5 +1,7 @@
 package dev.ember3d.devtools.internal.editor;
 
+import com.badlogic.gdx.utils.JsonValue;
+
 /**
  * Keeps several maps and prefabs open beside the one the editor shows (F3-118): the editor program's tabs. Without it,
  * as in a game's dev build, the editor holds one file and asks before it lets go of changes.
@@ -17,6 +19,9 @@ public interface OpenFiles {
 
     /** Whether a file that is open beside the shown one has changes that are not saved. */
     boolean hasUnsaved(String id);
+
+    /** What a file that is open beside the shown one says with its changes; null when it has none (F3-110). */
+    JsonValue changed(String id);
 
     /** What was hidden and locked in a map when it was last open (F3-107). */
     ObjectMarks marks(String id);

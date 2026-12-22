@@ -6,7 +6,9 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.IntIntMap;
 import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.assets.Assets;
 import dev.ember3d.collision.Collider;
+import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.particles.ParticleEmitter;
@@ -27,6 +29,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Keeps the editor's world equal to the open map (F3-058). Entities come from the game's own {@link LevelLoader}. Only
@@ -44,6 +47,8 @@ final class MapView {
         int entity;
         boolean broken;
         boolean concealed;
+        TileView tiles;       // of a tile map; its root is the entity
+        List<String> problems = List.of();   // of the same
         /** Its place in the map; the entity has no parent (F3-104). */
         final Matrix4 matrix = new Matrix4();
         final Vector3 scale = new Vector3();   // when it was made
@@ -54,6 +59,9 @@ final class MapView {
     private final World world;
     private final LevelLoader loader;
     private final MapDocument document;
+    private final Assets assets;
+    private final PrefabLibrary prefabs;
+    private final Function<String, JsonValue> open;
     private final Map<Integer, Shown> shown = new HashMap<>();
     private final IntIntMap numbers = new IntIntMap();   // by entity
     private final Transform pose = new Transform();
@@ -65,9 +73,16 @@ final class MapView {
     private Set<Integer> hidden = Set.of();
     private Set<Class<?>> drawn = Set.of();
 
-    /** @param loader its strictness is changed as needed */
-    MapView(World world, LevelLoader loader, MapDocument document) {
+    /**
+     * @param loader its strictness is changed as needed
+     * @param open what a file that is open beside this one says with its changes, or null
+     */
+    MapView(World world, LevelLoader loader, MapDocument document, Assets assets, PrefabLibrary prefabs,
+            Function<String, JsonValue> open) {
         this.world = world;
+        this.assets = assets;
+        this.prefabs = prefabs;
+        this.open = open;
         this.loader = loader;
         this.document = document;
     }
@@ -144,6 +159,11 @@ final class MapView {
 
     private void destroy(Shown s) {
         numbers.remove(s.entity, -1);
+        if (s.tiles != null) {
+            s.tiles.release();
+            s.tiles = null;
+        }
+        s.problems = List.of();
         world.destroy(s.entity);
     }
 
@@ -207,20 +227,45 @@ final class MapView {
 
     /** @param item without a parent, at {@link #pose} */
     private void make(Shown s, MapDocument.Item item) {
+        if (item.kind().equals(MapDocument.TILES)) {
+            makeTiles(s, item);
+            return;
+        }
         s.entity = load(item);
         s.broken = s.entity == World.NONE;
         if (s.broken) {
-            s.entity = world.create();
-            Transform t = world.add(s.entity, new Transform());
-            t.position.set(pose.position);
-            t.rotation.set(pose.rotation);
-            t.scale.set(pose.scale);
-            t.skipInterpolation();
-            world.setName(s.entity, item.name());
+            s.entity = plain(item);
             s.own.idt();
         } else {
             s.own.set(pose.rotation).conjugate().mul(world.get(s.entity, Transform.class).rotation);
         }
+    }
+
+    private int plain(MapDocument.Item item) {
+        int entity = world.create();
+        Transform t = world.add(entity, new Transform());
+        t.position.set(pose.position);
+        t.rotation.set(pose.rotation);
+        t.scale.set(pose.scale);
+        t.skipInterpolation();
+        world.setName(entity, item.name());
+        return entity;
+    }
+
+    private void makeTiles(Shown s, MapDocument.Item item) {
+        s.entity = plain(item);
+        s.own.idt();
+        String id = item.text(MapDocument.TILES);
+        List<String> found = new ArrayList<>();
+        try {
+            JsonValue json = open.apply(id);
+            s.tiles = TileView.of(world, assets, prefabs, id, json, open.apply(TileView.set(assets, id, json)),
+                    s.entity, found);
+        } catch (RuntimeException e) {   // such as a file that is no tile map
+            found.add(e.getMessage());
+        }
+        s.broken = s.tiles == null;
+        s.problems = found.stream().map(p -> document.id() + ", tiles \"" + item.name() + "\": " + p).toList();
     }
 
     /**
@@ -229,7 +274,6 @@ final class MapView {
      */
     int load(MapDocument.Item item) {
         JsonValue alone = document.json(null, null, List.of(item));
-        alone.remove("tiles");   // the map's, not the object's
         IntArray made;
         try {
             made = loader.setStrict(true).loadData(world, document.id(), alone).entities();
@@ -276,14 +320,22 @@ final class MapView {
     List<String> problems(Consumer<World> whole) {
         World checked = new World(false);
         try {
-            loader.setStrict(true).loadData(checked, document.id(), document.json());
+            JsonValue json = document.json();
+            json.remove(MapDocument.TILES);   // checked when they were made, which takes longer for large ones
+            loader.setStrict(true).loadData(checked, document.id(), json);
             whole.accept(checked);
-            return List.of();
+            return tileProblems();
         } catch (LevelException e) {
-            return new ArrayList<>(e.problems());
+            List<String> out = new ArrayList<>(e.problems());
+            out.addAll(tileProblems());
+            return out;
         } finally {
             checked.clear();
         }
+    }
+
+    private List<String> tileProblems() {
+        return shown.values().stream().flatMap(s -> s.problems.stream()).toList();
     }
 
     /** Whether two versions of an object differ only in where they are; their size is compared in the map. */

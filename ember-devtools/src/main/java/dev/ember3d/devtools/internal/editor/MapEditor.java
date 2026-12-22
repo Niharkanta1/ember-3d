@@ -45,6 +45,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
@@ -61,6 +62,9 @@ final class MapEditor {
 
     /** What the panels need of the editor beside changes. */
     interface Scene {
+        /** Asks for the name of a new tile map, which comes into this map. */
+        void newTileMap();
+
         /** Moves the camera to the selection. */
         void look();
 
@@ -101,6 +105,7 @@ final class MapEditor {
         MADE.put("(sun light)", "\"rotation\": [30, 50, 0], \"set\": { \"DirectionalLight.intensity\": 3 }");
         MADE.put("(environment area)", "\"set\": { \"EnvironmentArea.halfSize\": [5, 3, 5] }");
     }
+    private static final String NEW_TILES = "(new tile map)";
     private static final Set<String> NOT_MADE_BY_WORDS = Set.of("Transform", "Model", "LevelNode", "SpawnPoint");
     private static final int MAX_BOXES = 500;   // around selected objects
     private static final List<String> COLLIDERS = List.of("box", "circle");
@@ -176,12 +181,14 @@ final class MapEditor {
     private final Map<String, PrefabTree> trees = new HashMap<>();   // of the prefabs that objects are of
     private final Map<String, Schema> overs = new HashMap<>();       // with their values as defaults, by part
     private int treesOf;
+    private final Function<String, JsonValue> changed;   // files open beside this one, see MapView
     private String part = "";    // the entity of the main object's prefab whose components show (F3-105)
     private int partOf = -1;
 
     MapEditor(EngineContext context, Renderer renderer, PrefabLibrary previews, Schema schema, MapDocument document,
             float cell, IntMap<String> shapeProblems, Changes changes, Scene scene, GameProject project,
-            Consumer<ObjectMarks> keepMarks) {
+            Consumer<ObjectMarks> keepMarks, Function<String, JsonValue> changed) {
+        this.changed = changed;
         this.keepMarks = keepMarks;
         this.shapeProblems = shapeProblems;
         this.place = new PlacePanel(context, project, document, changes);
@@ -244,7 +251,8 @@ final class MapEditor {
     /** The editor has opened: shows the map in its world. */
     void enter(World world) {
         this.world = world;
-        view = new MapView(world, new LevelLoader(context.assets(), previews), document);
+        view = new MapView(world, new LevelLoader(context.assets(), previews), document, context.assets(), previews,
+                changed);
         shownRevision = document.revision() - 1;
         checkedRevision = document.revision() - 1;
         place.enter(world);
@@ -833,6 +841,12 @@ final class MapEditor {
             List<String> ids = new ArrayList<>(components.ids("prefab"));
             ids.addAll(components.ids("model"));
             ids.removeIf(id -> !context.assets().isLoaded(id));
+            for (String id : context.assets().ids()) {
+                if (TileView.isTileMap(context.assets(), id)) {
+                    ids.add(id);
+                }
+            }
+            ids.add(NEW_TILES);
             ids.add("(marker)");
             ids.addAll(MADE.keySet());
             if (Exits.canBeMade(schema)) {
@@ -845,6 +859,10 @@ final class MapEditor {
                 placeMade(chosen);
             } else if (EXIT.equals(chosen)) {
                 askForTarget = true;
+            } else if (NEW_TILES.equals(chosen)) {
+                scene.newTileMap();
+            } else if (chosen != null && TileView.isTileMap(context.assets(), chosen)) {
+                startPlacing(MapDocument.TILES, chosen, MapDocument.stem(chosen));
             } else if (chosen != null) {
                 startPlacing("model".equals(context.assets().type(chosen)) ? "model" : "prefab", chosen,
                         MapDocument.stem(chosen));
@@ -886,6 +904,17 @@ final class MapEditor {
             }
         }
         return out;
+    }
+
+    private boolean hasTilesSelected() {
+        return selected.stream().anyMatch(n -> tree().item(n) != null
+                && tree().item(n).kind().equals(MapDocument.TILES));
+    }
+
+    /** The tile map that is selected last, or null. */
+    MapDocument.Item tiles() {
+        MapDocument.Item main = main();
+        return main != null && main.kind().equals(MapDocument.TILES) ? main : null;
     }
 
     boolean hasPrefabSelected() {
@@ -1268,8 +1297,11 @@ final class MapEditor {
                 }
                 numbers("position", 0.05f);
                 numbers("rotation", 0.5f);
-                numbers("scale", 0.02f);
-                if (selection().stream().noneMatch(n -> tree().item(n).kind().equals("prefab"))) {
+                boolean tiles = hasTilesSelected();
+                if (!tiles) {
+                    numbers("scale", 0.02f);
+                }
+                if (!tiles && selection().stream().noneMatch(n -> tree().item(n).kind().equals("prefab"))) {
                     word("collider", COLLIDERS);
                     for (String key : previews.registry().levelWords()) {   // "body" in a game with physics (F3-062)
                         word(key, previews.registry().levelWord(key).values());
@@ -1284,9 +1316,18 @@ final class MapEditor {
                 }
                 ImGui.separator();
                 exitSection();
-                prefabButtons(item);
-                overrides(item);
-                if (!several) {
+                if (tiles) {
+                    ImGui.beginDisabled(several);
+                    if (ImGui.button("Edit tiles")) {
+                        scene.openAsset(item.text(MapDocument.TILES));
+                    }
+                    ImGui.endDisabled();
+                    ImGui.setItemTooltip("Tab in the scene");
+                } else {
+                    prefabButtons(item);
+                    overrides(item);
+                }
+                if (!several && !tiles) {
                     ImGui.separator();
                     properties(item);
                 }
@@ -1321,7 +1362,8 @@ final class MapEditor {
         if (ImGui.beginPopup("parent")) {
             List<String> names = new ArrayList<>(List.of("(none)"));
             for (MapDocument.Item each : tree().state().items()) {
-                if (each.number() != item.number() && !tree().isBelow(each.number(), item.number())) {
+                if (each.number() != item.number() && !each.kind().equals(MapDocument.TILES)
+                        && !tree().isBelow(each.number(), item.number())) {
                     names.add(each.name());
                 }
             }
@@ -1350,6 +1392,10 @@ final class MapEditor {
         String kind = item.kind();
         if (kind.equals("marker")) {
             ImGui.textDisabled("a marker");
+            return;
+        }
+        if (kind.equals(MapDocument.TILES)) {
+            ImGui.text("tile map " + item.text(kind));
             return;
         }
         String text = components.text("kind", kind.equals("spawn") ? "spawn tag" : kind, item.text(kind));

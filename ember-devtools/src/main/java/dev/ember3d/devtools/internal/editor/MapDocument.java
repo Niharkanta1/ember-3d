@@ -24,8 +24,10 @@ import java.util.function.Supplier;
  */
 final class MapDocument extends Document<MapDocument.State> {
 
+    /** The kind of an item that is a tile map (F3-109); its key has the asset. The file lists them apart. */
+    static final String TILES = "tiles";
     /** An object's keys in the order they are written (F3-057's table). */
-    private static final List<String> KEYS = List.of("name", "parent", "attached", "prefab", "spawn", "model",
+    private static final List<String> KEYS = List.of("name", "parent", "attached", "prefab", "spawn", "model", TILES,
             "position", "rotation", "scale", "collider", "set", "properties");
 
     /** One object of the map. */
@@ -40,9 +42,9 @@ final class MapDocument extends Document<MapDocument.State> {
             return text("parent");
         }
 
-        /** What it is: {@code prefab}, {@code spawn}, {@code model}, or {@code marker}. */
+        /** What it is: {@code prefab}, {@code spawn}, {@code model}, {@code tiles}, or {@code marker}. */
         String kind() {
-            for (String kind : new String[] {"prefab", "spawn", "model"}) {
+            for (String kind : new String[] {"prefab", "spawn", "model", TILES}) {
                 if (value(json, kind) != null) {
                     return kind;
                 }
@@ -107,6 +109,14 @@ final class MapDocument extends Document<MapDocument.State> {
 
         /** With {@code position}, {@code rotation} or {@code scale}, to 0.001; left out at its default. */
         Item withNumbers(String key, float x, float y, float z) {
+            if (value(json, TILES) != null) {   // stands upright and has its set's size
+                if (key.equals("scale")) {
+                    return this;
+                } else if (key.equals("rotation")) {
+                    y = 0f;
+                    z = 0f;
+                }
+            }
             float standard = key.equals("scale") ? 1f : 0f;
             float least = key.equals("scale") ? 0.001f : -Float.MAX_VALUE;   // a map's scale must be above 0
             float a = Math.max(least, rounded(x));
@@ -213,7 +223,7 @@ final class MapDocument extends Document<MapDocument.State> {
         }
         for (JsonValue v = json.child; v != null; v = v.next) {
             if (!v.name.equals("version") && !v.name.equals("base") && !v.name.equals("environment")
-                    && !v.name.equals("objects") && !v.name.equals("place")) {
+                    && !v.name.equals("objects") && !v.name.equals("place") && !v.name.equals(TILES)) {
                 others.addChild(v.name, PrefabDocument.copy(v));
             }
         }
@@ -243,6 +253,7 @@ final class MapDocument extends Document<MapDocument.State> {
             }
             items.add(new Item(nextNumber++, PrefabDocument.copy(v)));
         }
+        tiles(value(json, TILES), items, names, mistakes);
         if (!mistakes.isEmpty()) {
             throw new IllegalArgumentException("repair the file first: " + String.join("; ", mistakes));
         }
@@ -250,6 +261,55 @@ final class MapDocument extends Document<MapDocument.State> {
         state = new State(base == null ? null : base.asString(),
                 environment == null ? null : environment.asString(), List.copyOf(items),
                 place == null ? null : PrefabDocument.copy(place));
+    }
+
+    /** Reads the file's list of tile maps, each as an item; their names may be those of objects nowhere else. */
+    private void tiles(JsonValue tiles, List<Item> items, Set<String> names, List<String> mistakes) {
+        if (tiles != null && !tiles.isArray()) {
+            mistakes.add("\"tiles\" must be a list");
+            return;
+        }
+        for (JsonValue v = tiles == null ? null : tiles.child; v != null; v = v.next) {
+            JsonValue map = v.isObject() ? value(v, "map") : null;
+            JsonValue turn = v.isObject() ? value(v, "rotation") : null;
+            if (map == null || !map.isString() || !threeNumbers(value(v, "position"))
+                    || turn != null && !turn.isNumber()) {
+                mistakes.add("a tile map needs \"map\", three numbers as \"position\" and one as \"rotation\"");
+                continue;
+            }
+            String name = v.getString("name", map.asString());
+            if (!names.add(name)) {
+                mistakes.add("two objects are called \"" + name + "\"");
+            }
+            JsonValue out = new JsonValue(JsonValue.ValueType.object);
+            out.addChild("name", new JsonValue(name));
+            out.addChild(TILES, new JsonValue(map.asString()));
+            for (JsonValue each = v.child; each != null; each = each.next) {
+                if (each.name.equals("rotation")) {
+                    out.addChild("rotation", PrefabPanel.array(turn.asFloat(), 0f, 0f));
+                } else if (!each.name.equals("name") && !each.name.equals("map")) {
+                    out.addChild(each.name, PrefabDocument.copy(each));
+                }
+            }
+            items.add(new Item(nextNumber++, out));
+        }
+    }
+
+    /** An item as the file lists tile maps. */
+    private static JsonValue tiles(Item item) {
+        JsonValue out = new JsonValue(JsonValue.ValueType.object);
+        if (!item.name().equals(item.text(TILES))) {
+            out.addChild("name", new JsonValue(item.name()));
+        }
+        out.addChild("map", new JsonValue(item.text(TILES)));
+        for (JsonValue v = item.json().child; v != null; v = v.next) {
+            if (v.name.equals("rotation")) {
+                out.addChild("rotation", new JsonValue((double) item.numbers("rotation")[0]));
+            } else if (!v.name.equals("name") && !v.name.equals(TILES)) {
+                out.addChild(v.name, PrefabDocument.copy(v));
+            }
+        }
+        return out;
     }
 
     /** A new map's data. */
@@ -339,7 +399,12 @@ final class MapDocument extends Document<MapDocument.State> {
             out.get("version").set(2L, null);
             out.addChild("place", PrefabDocument.copy(place));
         }
+        JsonValue tiles = new JsonValue(JsonValue.ValueType.array);
         for (Item item : items) {
+            if (item.kind().equals(TILES)) {
+                tiles.addChild(tiles(item));
+                continue;
+            }
             out.get("objects").addChild(PrefabDocument.copy(item.json()));
             if (value(item.json(), "parent") != null || value(item.json(), "attached") != null) {
                 out.get("version").set(3L, null);
@@ -347,9 +412,10 @@ final class MapDocument extends Document<MapDocument.State> {
         }
         for (JsonValue v = others.child; v != null; v = v.next) {
             out.addChild(v.name, PrefabDocument.copy(v));
-            if (v.name.equals("tiles")) {   // F3-109; the editor keeps them and shows them once it can paint them
-                out.get("version").set(4L, null);
-            }
+        }
+        if (tiles.child != null) {
+            out.get("version").set(4L, null);
+            out.addChild(TILES, tiles);
         }
         return out;
     }

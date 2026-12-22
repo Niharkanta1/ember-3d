@@ -107,6 +107,11 @@ public abstract class Document<S> {
         return stepStart;
     }
 
+    /** The same, or this when no step is being made. */
+    final S stepStartOr(S other) {
+        return stepName == null ? other : stepStart;
+    }
+
     /** Shows other content as part of the step. */
     final void change(S content) {
         stepStart();

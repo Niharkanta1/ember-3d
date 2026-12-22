@@ -96,6 +96,7 @@ final class KeysPanel {
                 case TYPING -> "also while typing";
                 case PANELS -> "unless typing";
                 case SCENE -> "mouse over the scene";
+                case TILES -> "mouse over the scene, painting tiles";
             });
             ImGui.tableNextColumn();
             if (!keys.isEmpty() && ImGui.smallButton("None")) {

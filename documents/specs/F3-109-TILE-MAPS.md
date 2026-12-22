@@ -138,3 +138,6 @@ from I3-1155); fixed. `yard.map.json` is stored as the editor writes it, which `
 instead of below 0.5 s. Alone it passes.
 
 **Not checked:** several materials in one tile set on the phone, and tile maps in generated worlds (`kit.procgen`).
+
+**Later (F3-110, 2026-12-23):** pieces may have `prefab` and `opens`; `TileMap.setPiece` and `prefabs`; the editor shows
+and paints tile maps.

@@ -43,6 +43,10 @@ final class PrefabMaker {
             throw new IllegalArgumentException("Nothing is selected");
         }
         for (int number : tree.withBelow(numbers)) {
+            if (tree.item(number).kind().equals(MapDocument.TILES)) {
+                throw new IllegalArgumentException(tree.item(number).name()
+                        + " is a tile map, which only a map can have");
+            }
             if (tree.item(number).kind().equals("spawn")) {
                 throw new IllegalArgumentException(tree.item(number).name()
                         + " is a spawn point, which only a map can have");

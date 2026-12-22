@@ -28,7 +28,9 @@ public record Command(String id, String menu, String name, String tooltip, List<
         /** Unless text is typed. */
         PANELS,
         /** Only while the mouse is on the scene. */
-        SCENE
+        SCENE,
+        /** The same while a tile map is open, whose tools have keys of their own (F3-110). */
+        TILES
     }
 
     public Command(String id, String menu, String name, String tooltip, List<Key> keys, Context context,

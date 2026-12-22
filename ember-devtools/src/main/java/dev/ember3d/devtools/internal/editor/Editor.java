@@ -56,6 +56,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -139,8 +140,17 @@ public final class Editor {
     private final Set<String> shownEnvironments = new HashSet<>();   // the same
     private String litMap;         // what an environment that is opened next is shown in
     private JsonValue litMapJson;
+    private TileMapEditor tiles;       // F3-110
+    private TileSetEditor tileSet;
+    /** By tile map, the map it was opened from and its name there. */
+    private final Map<String, TileMapEditor.Host> tileHosts = new HashMap<>();
+    private String createdTiles;       // opens when the game has loaded it
+    private String createdTilesIn;     // the map it comes into, or null
+    private boolean nameTiles;         // the question for a new tile map's name opens
+    private String newTilesSet;
     private EnvironmentAreaSystem areas;
     private boolean showAreas = true;
+    private String withoutFog;              // the environment, while a tile set is open
     private boolean effectsOff;             // those of environments, for the game's settings to come back
     private boolean effectsBefore;
     private ShapeHandles shapeHandles;
@@ -348,6 +358,7 @@ public final class Editor {
             return restoring;   // it waits for the editor to open
         }
         endDrag();
+        stopHeldTiles();
         finishChange();
         KeptFile kept = new KeptFile();
         kept.editing = isOpen();
@@ -391,8 +402,12 @@ public final class Editor {
 
     /** Goes on with a kept file in place of what is open; on failure what was open stays. */
     private void show(KeptFile kept) {
-        fly.set(kept.fly);
-        views.restore(kept.views);
+        boolean inside = map != null && kept.document instanceof TileMapDocument && itemOf(kept.id()) != null
+                || tiles != null && tiles.host() != null && tiles.host().map().equals(kept.id());
+        if (!inside) {   // between a map and its tiles the camera stays
+            fly.set(kept.fly);
+            views.restore(kept.views);
+        }
         if (kept.document == null) {
             return;
         }
@@ -407,6 +422,10 @@ public final class Editor {
                 openMaterial(itsMaterial, kept.frame);
             } else if (kept.document instanceof EnvironmentDocument itsEnvironment) {
                 openEnvironment(itsEnvironment, kept.frame);
+            } else if (kept.document instanceof TileMapDocument itsTiles) {
+                openTiles(itsTiles, kept.frame);
+            } else if (kept.document instanceof TileSetDocument itsSet) {
+                openTileSet(itsSet, kept.frame);
             } else {
                 openPrefab((PrefabDocument) kept.document, kept.frame);
             }
@@ -498,7 +517,7 @@ public final class Editor {
         return assets.contains(id) && assets.isLoaded(id)
                 && ("model".equals(assets.type(id)) || "material".equals(assets.type(id))
                 || "environment".equals(assets.type(id)) || isPrefab(assets, id)
-                || isMap(assets, id));
+                || isMap(assets, id) || TileView.isTileMap(assets, id) || TileView.isTileSet(assets, id));
     }
 
     /** Opens an asset in the open editor; {@link OpenFiles#leaving} gets the file that was open. */
@@ -560,6 +579,12 @@ public final class Editor {
         }
         if (tools != null && tools.isActive()) {
             return tools.hint();
+        }
+        if (tiles != null && !flying) {
+            return tiles.hint();
+        }
+        if (tileSet != null && !flying) {
+            return "The test area shows every role of the set; Home shows all of it";
         }
         return flying ? "W A S D and Q E fly, Shift faster" : dragging ? "Ctrl turns snapping round"
                 : "G moves, R turns, S scales; middle mouse turns the view, with Shift it pans, the wheel zooms; "
@@ -765,7 +790,74 @@ public final class Editor {
         add(out, editor, "view.toolbar", "View", "Steps and state", "Shows or hides the bar at the top of the scene",
                 List.of(Key.of(Input.Keys.T)), scene, Editor::toolKeys, e -> e.toolbarShown,
                 e -> e.toolbarShown = !e.toolbarShown);
+        tileCommands(out, editor);
         return out;
+    }
+
+    private static void tileCommands(List<Command> out, Supplier<Editor> editor) {
+        add(out, editor, "tiles.edit", "Tiles", "Edit tiles",
+                "Opens the selected tile map for painting, and goes back to its map", List.of(Key.of(Input.Keys.TAB)),
+                Command.Context.SCENE, e -> e.toolKeys() && (e.map != null && e.map.tiles() != null
+                || e.tiles != null && e.tiles.host() != null), e -> e.tiles != null, Editor::switchTiles);
+        tile(out, editor, "brush", "Brush", "Paints under the mouse; with Ctrl it erases", Key.of(Input.Keys.B),
+                TileStroke.Tool.BRUSH);
+        tile(out, editor, "line", "Line", "Paints from one place to another", Key.of(Input.Keys.L),
+                TileStroke.Tool.LINE);
+        tile(out, editor, "rectangle", "Rectangle", "Paints an area, or the walls round it", Key.of(Input.Keys.R),
+                TileStroke.Tool.RECTANGLE);
+        tile(out, editor, "room", "Room", "Paints a floor with walls round it", Key.shift(Input.Keys.R),
+                TileStroke.Tool.ROOM);
+        tile(out, editor, "fill", "Fill", "Paints everything alike as far as the walls", Key.of(Input.Keys.F),
+                TileStroke.Tool.FILL);
+        tile(out, editor, "pick", "Pick", "Goes on with the tile that is clicked", Key.of(Input.Keys.I),
+                TileStroke.Tool.PICK);
+        tile(out, editor, "select", "Select cells", "A box over cells, to move, copy and turn",
+                Key.of(Input.Keys.C), TileStroke.Tool.SELECT);
+        Predicate<Editor> open = Editor::hasTiles;
+        Predicate<Editor> box = e -> e.hasTiles() && e.tiles.hasBox();
+        tile(out, editor, "turnLeft", "Turn left", "Turns the piece or the copied part by a quarter",
+                List.of(Key.of(Input.Keys.Q)), open, e -> e.tiles.turn(1));
+        tile(out, editor, "turnRight", "Turn right", "Turns the piece or the copied part the other way",
+                List.of(Key.of(Input.Keys.E)), open, e -> e.tiles.turn(3));
+        tile(out, editor, "mirror", "Mirror", "Mirrors the copied part", List.of(Key.of(Input.Keys.M)),
+                e -> e.hasTiles() && e.tiles.isFloating(), e -> e.tiles.mirror());
+        tile(out, editor, "storeyUp", "Storey above", "Paints one storey higher; those above are hidden",
+                List.of(Key.of(Input.Keys.PAGE_UP)), open, e -> e.tiles.storey(1));
+        tile(out, editor, "storeyDown", "Storey below", "Paints one storey lower",
+                List.of(Key.of(Input.Keys.PAGE_DOWN)), open, e -> e.tiles.storey(-1));
+        tile(out, editor, "move", "Move cells", "The part in the box follows the mouse until a click",
+                List.of(Key.of(Input.Keys.G)), box, e -> e.tiles.move(false));
+        tile(out, editor, "duplicate", "Copy cells", "A copy of the part in the box follows the mouse",
+                List.of(Key.shift(Input.Keys.D)), box, e -> e.tiles.move(true));
+        tile(out, editor, "copy", "Copy cells to the clipboard", "For this or another tile map",
+                List.of(Key.ctrl(Input.Keys.C)), box, e -> e.tiles.copy());
+        tile(out, editor, "cut", "Cut cells", "Copies the part in the box and deletes it",
+                List.of(Key.ctrl(Input.Keys.X)), box, e -> {
+                    e.tiles.copy();
+                    e.once(e.tiles::delete);
+                });
+        tile(out, editor, "paste", "Paste cells", "The copied part follows the mouse until a click",
+                List.of(Key.ctrl(Input.Keys.V)), open, e -> e.tiles.paste());
+        tile(out, editor, "delete", "Delete cells", "Clears what is in the box",
+                List.of(Key.of(Input.Keys.X), Key.of(Input.Keys.FORWARD_DEL), Key.of(Input.Keys.DEL)), box,
+                e -> e.once(e.tiles::delete));
+        tile(out, editor, "stop", "Stop", "Ends a move, copy or box", List.of(Key.of(Input.Keys.ESCAPE)),
+                e -> e.hasTiles() && (e.tiles.isFloating() || e.tiles.hasBox()), Editor::stopTiles);
+    }
+
+    private static void tile(List<Command> out, Supplier<Editor> editor, String id, String name, String tooltip,
+            Key key, TileStroke.Tool tool) {
+        add(out, editor, "tiles." + id, "Tiles", name, tooltip, List.of(key), Command.Context.TILES,
+                Editor::hasTiles, e -> e.tiles != null && e.tiles.tool() == tool, e -> e.tiles.tool(tool));
+    }
+
+    private static void tile(List<Command> out, Supplier<Editor> editor, String id, String name, String tooltip,
+            List<Key> keys, Predicate<Editor> allowed, Consumer<Editor> run) {
+        add(out, editor, "tiles." + id, "Tiles", name, tooltip, keys, Command.Context.TILES, allowed, null, run);
+    }
+
+    private boolean hasTiles() {
+        return tiles != null && toolKeys();
     }
 
     private static void view(List<Command> out, Supplier<Editor> editor, String id, String from, float yaw, float pitch,
@@ -927,6 +1019,90 @@ public final class Editor {
         return renderer.materials().get(id).getFloat(param);
     }
 
+    /** For the scripted checks: what paints the open tile map. */
+    public void paintForCheck(String tool, String group, String piece, int storey) {
+        tiles.paintWith(group, piece);
+        tiles.tool(TileStroke.Tool.valueOf(tool));
+        tiles.storey(storey - tiles.storey());
+    }
+
+    /** For the scripted checks: where a place of the open tile map is in the window, counted in cells. */
+    public float[] cellForCheck(float x, float z) {
+        Vector2 at = tools.onScreen(tiles.at(x, z));
+        return new float[] {view.x() + at.x, view.y() + at.y};
+    }
+
+    /** For the scripted checks: the open tile map or tile set as it would be saved. */
+    public String tilesForCheck() {
+        return tiles != null ? tiles.document().text().get() : tileSet != null ? tileSet.document().text().get() : null;
+    }
+
+    /** For the scripted checks: what is wrong with the open tile map or set. */
+    public List<String> tileProblemsForCheck() {
+        return tiles != null ? tiles.problems() : tileSet.problems();
+    }
+
+    /** For the scripted checks: a tile map or set as the buttons make it. */
+    public void createTilesForCheck(String name, String set) {
+        createTiles(name, set);
+    }
+
+    /**
+     * For the scripted checks: milliseconds until a stroke on 10,000 cells shows, until it is undone, and what showing
+     * all took. The tile map is as before then.
+     */
+    public double[] largeTilesForCheck() {
+        TileMapDocument open = tiles.document();
+        int storey = tiles.storey();
+        TileState before = open.content();
+        TileState.Painter all = before.paint();
+        TileShapes.rectangle(100, 100, 199, 199, storey).forEach(p -> all.set(p, "floor"));
+        long start = System.nanoTime();
+        open.show(all.done());
+        tiles.follow();
+        double first = (System.nanoTime() - start) / 1e6;
+        double[] worst = new double[2];
+        for (int i = 0; i < 20; i++) {
+            int x = 105 + i * 4;
+            start = System.nanoTime();
+            once(() -> changeTiles("large", "Paint", state -> state.paint()
+                    .set(new TileState.Place(TileState.CELLS, x, x, storey), "grass").done()));
+            tiles.follow();
+            long shown = System.nanoTime();
+            open.history.undo();
+            tiles.follow();
+            worst[0] = Math.max(worst[0], (shown - start) / 1e6);
+            worst[1] = Math.max(worst[1], (System.nanoTime() - shown) / 1e6);
+        }
+        open.show(before);
+        tiles.follow();
+        return new double[] {worst[0], worst[1], first};
+    }
+
+    /** For the scripted checks: looks at everything from there. */
+    public void lookForCheck(float yaw, float pitch) {
+        fly.setFlat(false);
+        fly.yaw = yaw;
+        fly.pitch = pitch;
+        frameAll();
+    }
+
+    public void createTileSetForCheck(String name) {
+        createTileSet(name);
+    }
+
+    public void guessForCheck(String text) {
+        once(() -> tileSet.guess(text));
+    }
+
+    public void stampForCheck(String name, boolean save) {
+        if (save) {
+            tiles.saveStamp(name);
+        } else {
+            tiles.useStamp(name);
+        }
+    }
+
     /** For the scripted checks: how many parts the scene has, which is worked in, and their looks and directions. */
     public String viewsForCheck() {
         SceneViews.Kept now = views.keep();
@@ -1074,6 +1250,7 @@ public final class Editor {
         moveCamera();
         followMaterials();
         followEnvironments();
+        followTiles();
         followPrefab();
         followMap();
         PerspectiveCamera camera = renderer.camera();
@@ -1090,7 +1267,7 @@ public final class Editor {
         if (document == null) {
             return;
         }
-        if (material != null || environment != null) {
+        if (looksOnly()) {
             if (event.id().equals(file().id())) {
                 fileChanged();
             }
@@ -1169,6 +1346,16 @@ public final class Editor {
                 }
                 if ("environment".equals(context.assets().type(asset))) {
                     openEnvironment(at(new EnvironmentDocument(asset, context.assets().get(asset, JsonValue.class)),
+                            context.assets().path(asset), false), frame);
+                    return;
+                }
+                if (TileView.isTileMap(context.assets(), asset)) {
+                    openTiles(at(new TileMapDocument(asset, context.assets().get(asset, JsonValue.class)),
+                            context.assets().path(asset), false), frame);
+                    return;
+                }
+                if (TileView.isTileSet(context.assets(), asset)) {
+                    openTileSet(at(new TileSetDocument(asset, context.assets().get(asset, JsonValue.class)),
                             context.assets().path(asset), false), frame);
                     return;
                 }
@@ -1454,6 +1641,252 @@ public final class Editor {
         }
     }
 
+    // ---- Tile maps and tile sets (F3-110) ----
+
+    /** The tile map of this asset in the open map: the selected one, or the first; null for none. */
+    private MapDocument.Item itemOf(String id) {
+        MapDocument.Item main = map.tiles();
+        if (main != null && main.text(MapDocument.TILES).equals(id)) {
+            return main;
+        }
+        return map.document().state().items().stream().filter(i -> i.kind().equals(MapDocument.TILES)
+                && i.text(MapDocument.TILES).equals(id)).findFirst().orElse(null);
+    }
+
+    private void openTiles(TileMapDocument next, boolean frame) {
+        TileMapEditor.Host host = tileHosts.get(next.id());
+        MapDocument.Item item = map == null ? null : itemOf(next.id());
+        if (item != null) {
+            host = new TileMapEditor.Host(map.document().id(),
+                    map.document().unsaved() ? PrefabDocument.copy(map.document().json()) : null, item.name());
+            frame = false;
+        } else if (host != null) {
+            host = context.assets().contains(host.map()) && isMap(context.assets(), host.map())
+                    ? new TileMapEditor.Host(host.map(), files.changed(host.map()), host.item()) : null;
+        }
+        startOther(next.id());
+        tiles = new TileMapEditor(next, context.assets(), previews(), prefabPanel, host, files::changed, assetsDir(),
+                this::changeTiles);
+        IntArray made = tiles.show(world);
+        for (int i = 0; i < made.size; i++) {
+            document.add(made.get(i));
+        }
+        if (tiles.host() != null) {
+            tileHosts.put(next.id(), new TileMapEditor.Host(tiles.host().map(), null, tiles.item()));
+            try {
+                renderer.environment().show(tiles.environment());
+            } catch (RuntimeException e) {
+                LOG.warn("The environment of " + tiles.host().map() + " cannot be shown: " + e.getMessage());
+            }
+        }
+        if (frame) {
+            frameAll();
+        }
+        LOG.info("Opened " + next.id());
+    }
+
+    private void openTileSet(TileSetDocument next, boolean frame) {
+        startOther(next.id());
+        tileSet = new TileSetEditor(next, context.assets(), previews(), prefabPanel, this::changeTileSet);
+        document.add(tileSet.show(world));
+        clearFog();
+        if (frame) {
+            frameAll();
+        }
+        LOG.info("Opened " + next.id());
+    }
+
+    /** The test area of a tile set is seen without the fog of the game's environment. */
+    private void clearFog() {
+        String id = renderer.environment().current();
+        if (id == null || files.hasUnsaved(id) || !"environment".equals(context.assets().type(id))) {
+            return;
+        }
+        JsonValue clear = PrefabDocument.copy(context.assets().get(id, JsonValue.class));
+        clear.remove("fog");
+        renderer.environment().preview(id, clear);
+        withoutFog = id;
+    }
+
+    /** Lets go of what is open, for a file of another kind. */
+    private void startOther(String id) {
+        select.accept(World.NONE);
+        if (document != null) {
+            document.close();
+        }
+        closeFile();
+        document = new EditDocument(world, id);
+        schema();   // makes the panel whose text fields and lists it uses
+        changing = -1;
+        changingFrom = null;
+        error = null;
+        problems.clear();
+        changedOnDisk = false;
+    }
+
+    private void changeTiles(String key, String label, UnaryOperator<TileState> change) {
+        TileMapDocument open = tiles.document();
+        if (!key.equals(changingKey)) {
+            finishChange();
+            changingKey = key;
+            open.beginStep(label);
+        }
+        open.change(change.apply(open.stepStart()));
+    }
+
+    private void changeTileSet(String key, String label, UnaryOperator<JsonValue> change) {
+        TileSetDocument open = tileSet.document();
+        if (!key.equals(changingKey)) {
+            finishChange();
+            changingKey = key;
+            open.beginStep(label);
+        }
+        open.change(change.apply(open.stepStart()));
+    }
+
+    /** From a map into its tiles, and back. */
+    private void switchTiles() {
+        if (tiles != null) {
+            files.open(tiles.host().map());
+        } else {
+            files.open(map.tiles().text(MapDocument.TILES));
+        }
+    }
+
+    private void stopTiles() {
+        if (tiles.isFloating()) {
+            tiles.stop();
+            finishChange();
+        } else {
+            tiles.select(null);
+        }
+    }
+
+    private void followTiles() {
+        if (tiles != null) {
+            tiles.follow();
+        } else if (tileSet != null) {
+            tileSet.follow();
+            if (tileSet.hasBegun()) {
+                frameAll();
+            }
+        }
+        if (createdTiles == null || !canOpen(createdTiles)) {
+            return;
+        }
+        String id = createdTiles;
+        createdTiles = null;
+        if (createdTilesIn != null && map != null && map.document().id().equals(createdTilesIn)) {
+            fly.focus(point);
+            MapDocument.Item made = map.document().make(MapDocument.freeName(map.document().state(), map.baseNames(),
+                    MapDocument.stem(id)), new JsonReader().parse("{ \"tiles\": \"" + id + "\", \"position\": ["
+                    + Math.round(point.x) + ", 0, " + Math.round(point.z) + "] }"));
+            once(() -> changeMap("tiles", "Add " + made.name(), state -> state.with(made)));
+            map.select(made.number(), false);
+        }
+        files.open(id);
+    }
+
+    /** Asks for the name and the set of a new tile map. */
+    private void newTiles() {
+        if (nameTiles) {
+            nameTiles = false;
+            newName.set("");
+            ImGui.openPopup("New tile map###newTiles");
+        }
+        if (!ImGui.beginPopupModal("New tile map###newTiles", ImGuiWindowFlags.AlwaysAutoResize)) {
+            return;
+        }
+        List<String> sets = context.assets().ids().stream().filter(id -> TileView.isTileSet(context.assets(), id))
+                .sorted().toList();
+        if (!sets.contains(newTilesSet)) {
+            newTilesSet = sets.isEmpty() ? null : sets.get(0);
+        }
+        if (sets.isEmpty()) {
+            ImGui.text("Make a tile set first: \"New tile set\" in the Open panel.");
+        }
+        ImGui.setNextItemWidth(240f);
+        ImGui.inputTextWithHint("##name", "name", newName);
+        ImGui.setNextItemWidth(240f);
+        if (ImGui.beginCombo("set", newTilesSet == null ? "(none)" : newTilesSet)) {
+            for (String id : sets) {
+                if (ImGui.selectable(id, id.equals(newTilesSet))) {
+                    newTilesSet = id;
+                }
+            }
+            ImGui.endCombo();
+        }
+        String name = newName.get().trim();
+        String wrong = newFileProblem(name, "tilemap." + name, TileMapDocument.FOLDER, TileMapDocument.ENDING);
+        ImGui.textDisabled(wrong != null ? wrong : "tilemap." + name
+                + (map == null ? "" : ", put into " + map.document().id()));
+        ImGui.beginDisabled(wrong != null || newTilesSet == null);
+        if (ImGui.button("Create")) {
+            createTiles(name, newTilesSet);
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endDisabled();
+        ImGui.sameLine();
+        if (ImGui.button("Cancel")) {
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endPopup();
+    }
+
+    private String newFileProblem(String name, String id, String folder, String ending) {
+        return !name.matches("[a-z][a-z0-9-]*") ? "small letters, digits and -"
+                : context.assets().contains(id) ? id + " exists"
+                : PrefabFiles.problem(assetsDir(), name, folder, ending);
+    }
+
+    /** It opens once the game has taken it over, and comes into the open map then. */
+    private void createTiles(String name, String set) {
+        TileMapDocument made = at(new TileMapDocument("tilemap." + name, TileMapDocument.empty(set)),
+                TileMapDocument.FOLDER + name + TileMapDocument.ENDING, true);
+        createdTilesIn = map == null ? null : map.document().id();
+        create(made);
+    }
+
+    private void createTileSet(String name) {
+        createdTilesIn = null;
+        create(at(new TileSetDocument("tileset." + name, tileSet == null ? TileSetDocument.empty()
+                : PrefabDocument.copy(tileSet.document().content())),
+                TileSetDocument.FOLDER + name + TileSetDocument.ENDING, true));
+    }
+
+    private void create(Document<?> made) {
+        try {
+            made.save(assetsDir());
+            createdTiles = made.id();
+        } catch (IOException e) {
+            error = "Cannot write " + made.path + ": " + e.getMessage();
+        }
+    }
+
+    private void newTileSet() {
+        if (ImGui.button("New tile set")) {
+            newName.set("");
+            ImGui.openPopup("newTileSet");
+        }
+        if (!ImGui.beginPopup("newTileSet")) {
+            return;
+        }
+        ImGui.text(tileSet == null ? TileSetDocument.FOLDER : "A copy of " + tileSet.document().id() + ": "
+                + TileSetDocument.FOLDER);
+        ImGui.setNextItemWidth(200f);
+        ImGui.inputTextWithHint("##name", "name", newName);
+        String name = newName.get().trim();
+        String wrong = newFileProblem(name, "tileset." + name, TileSetDocument.FOLDER, TileSetDocument.ENDING);
+        ImGui.textDisabled(wrong != null ? wrong : "tileset." + name);
+        ImGui.beginDisabled(wrong != null);
+        if (ImGui.button("Create")) {
+            createTileSet(name);
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endDisabled();
+        ImGui.endPopup();
+    }
+
     /** Shows the open material as it is now, and lets go of changes to others that were given up. */
     private void followMaterials() {
         if (material != null) {
@@ -1529,6 +1962,18 @@ public final class Editor {
 
     /** Closes the open prefab or map. */
     private void closeFile() {
+        if (tiles != null) {
+            tiles.leave();
+            tiles = null;
+        }
+        if (tileSet != null) {
+            tileSet.leave();
+            tileSet = null;
+            if (withoutFog != null) {
+                renderer.environment().preview(withoutFog, null);
+                withoutFog = null;
+            }
+        }
         if (environment != null) {
             boolean keep = environment.document().unsaved();   // maps show it while its tab is open
             environment.leave(keep);
@@ -1951,6 +2396,11 @@ public final class Editor {
                     }
 
                     @Override
+                    public void newTileMap() {
+                        nameTiles = true;
+                    }
+
+                    @Override
                     public void makePrefab() {
                         Editor.this.settle(Editor.this::askForPrefabName);
                     }
@@ -1969,7 +2419,7 @@ public final class Editor {
                     public void openAsset(String id) {
                         files.open(id);
                     }
-                }, project, marks -> files.keepMarks(id, marks));
+                }, project, marks -> files.keepMarks(id, marks), files::changed);
         map.mark(files.marks(id));
         map.pictures(pictures());
         map.enter(world);
@@ -2052,13 +2502,14 @@ public final class Editor {
 
     /** Whether what is open can be saved: a prefab or a map. */
     private boolean isFile() {
-        return prefab != null || map != null || material != null || environment != null;
+        return prefab != null || map != null || looksOnly();
     }
 
     /** The open prefab or map; null for none. */
     private Document<?> file() {
         return map != null ? map.document() : material != null ? material.document()
-                : environment != null ? environment.document() : prefab;
+                : environment != null ? environment.document() : tiles != null ? tiles.document()
+                : tileSet != null ? tileSet.document() : prefab;
     }
 
     private EditHistory history() {
@@ -2086,6 +2537,7 @@ public final class Editor {
 
     /** Saves the prefab or map, after asking when its file was changed by something else; then runs {@code next}. */
     private void save() {
+        stopHeldTiles();
         finishChange();
         followPrefab();
         if (!isFile() || cannotSave() != null) {
@@ -2315,6 +2767,11 @@ public final class Editor {
     }
 
     private void undo() {
+        if (tiles != null && tiles.isHeld()) {   // that is what is taken back
+            tiles.stop();
+            finishChange();
+            return;
+        }
         finishChange();
         String other = history().undoBlockedBy();
         saveError = other == null ? null : "Undo the later changes in " + other + " first";
@@ -2322,10 +2779,18 @@ public final class Editor {
     }
 
     private void redo() {
+        stopHeldTiles();
         finishChange();
         String other = history().redoBlockedBy();
         saveError = other == null ? null : "Redo the earlier changes in " + other + " first";
         history().redo();
+    }
+
+    /** A part that still follows the mouse is no change yet. */
+    private void stopHeldTiles() {
+        if (tiles != null && tiles.isHeld()) {
+            tiles.stop();
+        }
     }
 
     private void frameSelection() {
@@ -2351,6 +2816,16 @@ public final class Editor {
 
     private void frameAll() {
         if (document == null) {
+            return;
+        }
+        if (tiles != null) {
+            tiles.extent(all);
+            frame(all);
+            return;
+        }
+        if (tileSet != null) {
+            tileSet.extent(all);
+            frame(all);
             return;
         }
         all.inf();
@@ -2426,9 +2901,9 @@ public final class Editor {
             UnaryOperator<MapDocument.State> copies, UnaryOperator<JsonValue> copy) {
     }
 
-    /** Whether what is seen only shows the open file: a material or an environment. */
+    /** Whether what is seen only shows the open file: a material, an environment, a tile map or a tile set. */
     public boolean looksOnly() {
-        return material != null || environment != null;
+        return material != null || environment != null || tiles != null || tileSet != null;
     }
 
     private boolean canTransform(TransformTool.Kind kind) {
@@ -2678,7 +3153,9 @@ public final class Editor {
 
     private void shapes() {
         DebugOverlay debug = context.debug();
-        if (grid) {
+        if (tiles != null) {
+            tiles.shapes(debug, grid);
+        } else if (grid) {
             fly.focus(point);
             int cx = Math.round(point.x);
             int cz = Math.round(point.z);
@@ -2706,7 +3183,7 @@ public final class Editor {
         IntArray shown = shown();
         for (int i = 0; i < shown.size; i++) {
             int e = shown.get(i);
-            if (hasMarker(e)) {
+            if (tiles == null && tileSet == null && hasMarker(e)) {
                 world.transforms().getWorldPosition(e, position);
                 debug.sphere(position.x, position.y, position.z, MARKER,
                         world.has(e, SpawnPoint.class) ? SPAWN : isLight(e) ? LIGHT : OTHER);
@@ -2753,10 +3230,14 @@ public final class Editor {
         boolean free = !view.pointerTaken() && question == null && !onHandle && !flying && !taken;
         if (environment != null) {
             onHandle |= environment.pointer(free);
+        } else if (tiles != null) {
+            onHandle |= tiles.pointer(view.pointerTaken() || question != null || flying || taken || panning ? null
+                    : tools.ray(ImGui.getMousePosX() - view.x(), ImGui.getMousePosY() - view.y()), free, ctrl());
         } else if (map != null && !map.isPlacing() && handlesShown) {
             onHandle |= shapeHandles.pointer(map, tools, view, free, settings.step(TransformTool.Kind.MOVE, ctrl()));
         }
-        boolean held = environment != null && environment.isHeld() || shapeHandles.isHeld();
+        boolean held = environment != null && environment.isHeld() || tiles != null && tiles.isHeld()
+                || shapeHandles.isHeld();
         if (!dragging && !taken && !held && (changing >= 0 || changingKey != null) && !ImGui.isAnyItemActive()) {
             finishChange();   // an inspector or component field was let go
         }
@@ -2799,11 +3280,21 @@ public final class Editor {
             if (panels && panelShown && environment.draw()) {
                 lightAgain();
             }
+        } else if (tiles != null) {
+            String on = panels && panelShown ? tiles.draw() : null;
+            if (on != null) {
+                files.open(on);
+            }
+        } else if (tileSet != null) {
+            if (panels && panelShown) {
+                tileSet.draw();
+            }
         } else if (map != null && panels) {
             map.draw(panelShown);
         }
         question();
         prefabName();
+        newTiles();
     }
 
     /**
@@ -3111,7 +3602,7 @@ public final class Editor {
             openList.used(document.asset());
         }
         if (ImGui.begin("Open")) {
-            ImGui.text(document == null ? "Choose a map, prefab, model, material or environment"
+            ImGui.text(document == null ? "Choose a map, prefab, model, material, environment or tile set"
                     : "Open: " + document.asset());
             if (error != null) {
                 ImGui.textColored(1f, 0.4f, 0.4f, 1f, "Error:");
@@ -3128,6 +3619,11 @@ public final class Editor {
             newMaterial();
             ImGui.sameLine();
             newEnvironment();
+            if (ImGui.button("New tile map")) {
+                nameTiles = true;
+            }
+            ImGui.sameLine();
+            newTileSet();
             ImGui.setNextItemWidth(-ImGui.getFrameHeight() - 6f);
             ImGui.inputTextWithHint("##openFilter", "filter", filter);
             ImGui.sameLine();
@@ -3230,7 +3726,9 @@ public final class Editor {
         return "model".equals(assets.type(id)) ? OpenTree.Kind.MODEL
                 : "material".equals(assets.type(id)) ? OpenTree.Kind.MATERIAL
                 : "environment".equals(assets.type(id)) ? OpenTree.Kind.ENVIRONMENT
-                : isPrefab(assets, id) ? OpenTree.Kind.PREFAB : isMap(assets, id) ? OpenTree.Kind.MAP : null;
+                : isPrefab(assets, id) ? OpenTree.Kind.PREFAB : isMap(assets, id) ? OpenTree.Kind.MAP
+                : TileView.isTileMap(assets, id) ? OpenTree.Kind.TILE_MAP
+                : TileView.isTileSet(assets, id) ? OpenTree.Kind.TILE_SET : null;
     }
 
     /** The first loaded map by ID; null for none. */

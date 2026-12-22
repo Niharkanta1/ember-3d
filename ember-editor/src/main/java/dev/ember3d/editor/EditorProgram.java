@@ -9,6 +9,7 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.LogConfig;
 import dev.ember3d.devtools.internal.EmbeddedTools;
@@ -76,7 +77,7 @@ class EditorProgram extends ApplicationAdapter {
     /** The Scene panel is drawn this often while the game runs and nothing is done in the scene (F3-108). */
     private static final float SCENE_SECONDS = 1f / 15f;
     /** A command of another menu would be reached by its key only; {@code MenusTest} looks for such. */
-    static final List<String> MENUS = List.of("Project", "File", "Edit", "Transform", "Scene", "View", "Game",
+    static final List<String> MENUS = List.of("Project", "File", "Edit", "Transform", "Scene", "Tiles", "View", "Game",
             "Window");
     private static final List<String> OPEN_AT_FIRST = List.of("Entities", "Inspector", "Time", "Assets", "Log",
             "Build", AssetBrowser.NAME);
@@ -798,7 +799,7 @@ class EditorProgram extends ApplicationAdapter {
             case EVERYWHERE -> true;
             case TYPING -> !gameHasKeys;
             case PANELS -> !gameHasKeys && !ImGui.getIO().getWantTextInput();
-            case SCENE -> editing && view.hovered && !gameHasKeys && !ImGui.getIO().getWantTextInput();
+            case SCENE, TILES -> editing && view.hovered && !gameHasKeys && !ImGui.getIO().getWantTextInput();
         };
     }
 
@@ -824,6 +825,12 @@ class EditorProgram extends ApplicationAdapter {
         @Override
         public boolean hasUnsaved(String id) {
             return unsaved().contains(id);
+        }
+
+        @Override
+        public JsonValue changed(String id) {
+            Tabs.Tab tab = id == null || id.equals(activeId()) ? null : tabs.find(id);
+            return tab == null || tab.kept == null ? null : tab.kept.changed();
         }
 
         @Override

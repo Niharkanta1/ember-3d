@@ -1,6 +1,6 @@
 # F3-110 — The tile builder
 
-- Status: Approved 2026-12-22
+- Status: Implemented 2026-12-23 (approved 2026-12-22)
 - Phase: 7
 - Module / package: `ember-editor`
 - Depends on: F3-107, F3-109
@@ -53,3 +53,40 @@ A stroke is seen within 33 ms on a map of 10 000 cells (only touched chunks are 
 ## Risks and open questions
 Walls on edges and blocks in cells mixed in one set may confuse. *Proposed:* the palette shows them apart; the guide
 says when to take which.
+
+## Implementation notes (2026-12-23)
+- **Where:** `dev.ember3d.devtools.internal.editor`: `TileState` (the painted tiles, unchanging, shared by chunk),
+  `TileMapDocument`, `TileShapes` and `TileStroke` (what a stroke paints), `TilePart` (copied, turned, mirrored),
+  `TileMapEditor` (tools and the panel *Tiles*), `TileView` (shown by the game's own `TileMap`); `TileSetDocument`,
+  `TileSetEditor`, `TileSetGuess`.
+- **A tile map is a file and a tab of its own**, shown at its place in the map it was opened from. In a map it is an
+  object of the kind `tiles`, with a position and a turn.
+- **Core:** `TileMap.setPiece`, `TileMap.prefabs`; a tile set's piece may have `prefab` and `opens`. Prefabs of pieces
+  appear with the tiles, stay while the piece stays, and go with it.
+- **Guide:** `guide/editor/tiles.md`.
+
+**Deviations**
+- The code is in `ember-devtools`' editor package, where the other documents are, not in `ember-editor`.
+- A door's prefab hangs on the piece in the tile set and appears where the piece stands. It is not written into the map
+  as an object: it follows when the piece is moved, turned or replaced.
+- Added: the key **C** (select cells), **M** (mirror), and a tool of its own for *Room*.
+- Stamps are files in `tilemaps/stamps/` outside the manifest, as games do not need them.
+- Painting the floor above stairs again closes the opening; the guide says so.
+- The test area is shown without the environment's fog.
+- `TileStroke` is the choice that is painted (group, piece, turn) and gives the new state; there is no `TileTool`.
+
+**Measured** (desktop, 10 000 cells more in the open tile map, worst of 20 strokes): changing the tiles and making the
+chunk again takes 1.0 to 1.4 ms, undo 1.0 to 3.2 ms. A frame comes on top. Limits: 33 and 50 ms.
+
+**Checked**
+1. `runChecks -Ppart=tiles` builds the house with mouse and keys in 19 strokes: two storeys, six rooms, five doors, five
+   windows, stairs, a roof; saves it, and checks every criterion below in the window.
+2. The wall is erased from its corner and undo gives the same file. Ends and corners: `TileRulesTest` (F3-109).
+3. `TileMapEditTest`, `TileStrokeTest`.
+4. `TileSelectionTest` and the scripted run: copied, turned, put down, both doors at the right sides.
+5. `runChecks -Ppart=guess -Pguess=sm_buildings` with 80 building models of the Synty pack, imported for the run only:
+   a set of 2 m cells without problems, and the same house with it. The set needed no correction. Nothing of the pack
+   is in git; imports into `synty/` folders of all demos are ignored now.
+
+**Not checked:** a door's prefab in a demo (only in `TileMapTest`; the Tiles demo has open doorways), the panels by
+hand, and tile maps painted here on the phone.

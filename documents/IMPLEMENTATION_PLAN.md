@@ -567,7 +567,7 @@ A program of the engine that opens games and demos, with tile, dungeon and terra
 | I3-1152 Several cameras in the renderer; viewports | F3-123 | ED-270, 271, 273 to 275 | Implemented 2026-12-22; ED-275 dropped after a trial | I3-1160 |
 | I3-1155 Environment, lights and post effects | F3-124 | ED-250 to 258 | Implemented 2026-12-22 | I3-1150 |
 | I3-1170 Tile sets and tile maps in games | F3-109 | ED-120, 125, 126 | Implemented 2026-12-22 | S3-13, I3-1120 |
-| I3-1180 Tile builder | F3-110 | ED-120 to 124, 127, 128 | Spec approved 2026-12-22 | I3-1150, I3-1170 |
+| I3-1180 Tile builder | F3-110 | ED-120 to 124, 127, 128 | Implemented 2026-12-23 | I3-1150, I3-1170 |
 | I3-1190 Dungeon generator | F3-111 | ED-141, 144 to 147 | Spec approved 2026-12-22 | I3-1170 |
 | I3-1200 Dungeon builder | F3-112 | ED-140 to 145 | Spec approved 2026-12-22 | I3-1180, I3-1190 |
 | I3-1210 Terrain in games | F3-113 | ED-160, 169, 171 | Spec approved 2026-12-22 | S3-13, I3-1120 |

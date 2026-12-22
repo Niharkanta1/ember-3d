@@ -136,6 +136,12 @@ final class AssetIndex {
                 if (json.has("objects") && json.has("version")) {
                     return "map";
                 }
+                if (json.has("set") && json.has("storeys")) {
+                    return "tile map";
+                }
+                if (json.has("version") && json.has("cell") && json.has("groups")) {
+                    return "tile set";
+                }
             }
         } catch (RuntimeException e) {
             return "json";   // broken; the game says so

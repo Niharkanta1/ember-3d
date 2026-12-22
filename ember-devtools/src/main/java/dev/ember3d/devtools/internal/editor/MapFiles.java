@@ -16,7 +16,7 @@ final class MapFiles {
         StringBuilder out = new StringBuilder("{");
         for (JsonValue v = map.child; v != null; v = v.next) {
             out.append("\n  ").append(PrefabFiles.quoted(v.name)).append(": ");
-            if (v.name.equals("objects") && v.child != null) {
+            if ((v.name.equals("objects") || v.name.equals(MapDocument.TILES)) && v.child != null) {
                 out.append('[');
                 for (JsonValue object = v.child; object != null; object = object.next) {
                     object(out, object);

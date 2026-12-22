@@ -1,5 +1,7 @@
 package dev.ember3d.devtools.internal.editor;
 
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
@@ -33,6 +35,11 @@ public final class KeptFile {
 
     public boolean isMap() {
         return document instanceof MapDocument;
+    }
+
+    /** What the file says with its changes; null when it has none that are not saved (F3-110). */
+    public JsonValue changed() {
+        return unsaved() ? new JsonReader().parse(document.text().get()) : null;
     }
 
     /** Whether the editor was open, not the game playing. */

@@ -377,9 +377,17 @@ public final class LevelLoader {
         if (map == null) {
             return;
         }
+        boolean known = true;
+        for (String prefab : map.prefabs()) {
+            if (!prefabs.contains(prefab)) {
+                build.problems.add(tiles.where() + ": a piece brings \"" + prefab + "\", which is no prefab");
+                known = false;
+            }
+        }
+        PrefabLibrary brought = known ? prefabs : null;
         build.tiles.put(tiles.name(), map);
         out.add(new LevelLoading.Part(LevelLoading.Order.PLAIN, () -> {
-            map.place(build.world, prefabs.registry(), (entity, name) ->
+            map.place(build.world, prefabs.registry(), brought, (entity, name) ->
                     build.add(entity, new LevelNode(id, tiles.name() + " " + name, "{}")));
             map.update(0L);
         }));

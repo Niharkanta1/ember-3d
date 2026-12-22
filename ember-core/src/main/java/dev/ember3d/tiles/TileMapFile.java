@@ -30,7 +30,13 @@ final class TileMapFile {
 
     /** The map, or null; what is wrong is added to {@code problems}. */
     static TileMapFile read(Assets assets, String id, List<String> problems) {
-        Json file = Json.file(assets, id, "tile map", VERSION, problems);
+        return read(assets, id, null, null, problems);
+    }
+
+    /** @param json what the file says, or null for the asset; {@code setJson} the same for its tile set */
+    static TileMapFile read(Assets assets, String id, JsonValue json, JsonValue setJson, List<String> problems) {
+        Json file = json == null ? Json.file(assets, id, "tile map", VERSION, problems)
+                : Json.file(id, json, "tile map", VERSION, problems);
         if (file == null) {
             return null;
         }
@@ -40,7 +46,7 @@ final class TileMapFile {
             file.problem("names no \"set\"");
             return null;
         }
-        TileSet set = TileSet.read(assets, setId, problems);
+        TileSet set = TileSet.read(assets, setId, setJson, problems);
         if (set == null) {
             return null;
         }
