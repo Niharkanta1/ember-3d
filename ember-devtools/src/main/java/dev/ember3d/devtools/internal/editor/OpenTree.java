@@ -19,6 +19,7 @@ final class OpenTree {
     /** The kinds of files, in the order they are shown. */
     enum Kind {
         MAP("Maps", "map."), PREFAB("Prefabs", "prefab."), MATERIAL("Materials", "material."),
+        ENVIRONMENT("Environments", "env."),
         MODEL("Models", "model.");
 
         final String title;

@@ -801,7 +801,7 @@ final class PrefabPanel {
         if (name.equals("model") || component.equals("Model") && name.equals("asset")) {
             return "model";
         }
-        for (String kind : new String[] {"material", "sound", "music", "prefab"}) {
+        for (String kind : new String[] {"material", "environment", "sound", "music", "prefab"}) {
             if (name.contains(kind)) {
                 return kind;
             }

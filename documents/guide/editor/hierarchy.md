@@ -17,7 +17,7 @@ The **Hierarchy** panel, on the left beside **Map**, lists everything in the ope
 The selection is the same as in the scene. When you click something there, the list opens its group and goes to it.
 
 - **Base** at the top opens to the names in the level below the map. They are changed in Blender, not here.
-- **Environment** names the light, sky and fog; choose it in the Map panel.
+- **Environment** names the light, sky and fog; choose or [edit it](environment.md) in the Map panel.
 - A red line is an object the game cannot make. The Map panel says why.
 
 **The filter** looks for each word in the name, the kind, the asset and the components: `crate` or `rigidbody`. Gray

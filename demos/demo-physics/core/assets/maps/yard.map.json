@@ -34,6 +34,15 @@
     { "name": "walker", "prefab": "prefab.walker", "position": [-2, 0.1, 0.7], "rotation": [-90, 0, 0] },
     { "name": "exit-works", "position": [-5.2, 0.9, 1.2],
       "set": { "RigidBody.trigger": true, "RigidBody.halfExtents": [0.2, 1, 1], "TriggerZone.tag": "player", "MapExit.map": "map.works", "MapExit.arrival": "gate" } },
-    { "name": "from-works", "spawn": "gate", "position": [-4, 0.1, 1.2], "rotation": [90, 0, 0] }
+    { "name": "from-works", "spawn": "gate", "position": [-4, 0.1, 1.2], "rotation": [90, 0, 0] },
+    { "name": "cave", "position": [-14, 1.5, 13],
+      "set": { "EnvironmentArea.environment": "env.cave", "EnvironmentArea.halfSize": [2.8, 2, 2.8],
+        "EnvironmentArea.blend": 3 } },
+    { "name": "cave-back", "model": "model.box", "position": [-17, 1, 13], "scale": [0.4, 4.4, 6.4], "body": "box" },
+    { "name": "cave-left", "model": "model.box", "position": [-14, 1, 16], "scale": [5.6, 4.4, 0.4], "body": "box" },
+    { "name": "cave-right", "model": "model.box", "position": [-14, 1, 10], "scale": [5.6, 4.4, 0.4], "body": "box" },
+    { "name": "cave-roof", "model": "model.box", "position": [-14, 3.4, 13], "scale": [6.4, 0.4, 6.4], "body": "box" },
+    { "name": "cave-lamp", "position": [-15.5, 2.6, 13],
+      "set": { "PointLight.color": "#ffb060", "PointLight.intensity": 9, "PointLight.range": 6 } }
   ]
 }

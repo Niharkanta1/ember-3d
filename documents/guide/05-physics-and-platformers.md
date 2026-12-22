@@ -355,6 +355,9 @@ rain, snow or fireflies in a box around the camera; their number follows the qua
 file (`"environment": "env.valley"`), and a trigger with `EnvironmentZone.environment` changes it smoothly when the hero
 enters, over `blendSeconds` (2.5 s); `LevelRun` switches it, and back when the hero leaves.
 
+Since file version 2 an environment can also hold post effects, and areas in a map can have environments of their own,
+without triggers: see [the editor's page](editor/environment.md).
+
 **`GroundShadow`** on the hero draws a round shadow straight below it, which shows where a jump lands. In the valley it
 matters more than any other aid.
 

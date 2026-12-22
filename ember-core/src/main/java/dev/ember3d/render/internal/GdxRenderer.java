@@ -95,6 +95,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         this.materials = new MaterialLibrary(tier, false);
         this.window = new SeeThroughWindow(() -> smoothSeeThrough);
         this.environment = new EnvironmentStage(lighting, clearColor, materials::assets, materials::devMode);
+        environment.setPostShaders(materials::postShader, tier);
         this.post = new PostChain(materials);
         post.setEnvironment(environment);
         this.rebindScene = () -> current.post().rebind();
@@ -197,6 +198,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         }
         post.setRenderScale(s.renderScale);
         environment.setLevelShadowDistance(s.shadowDistance);
+        environment.setLevel(next, s.environmentEffects);
         smoothSeeThrough = s.smoothSeeThrough;
         shadowMapSize = s.shadowMapSize;
         instancedShadows = s.instancedShadows;

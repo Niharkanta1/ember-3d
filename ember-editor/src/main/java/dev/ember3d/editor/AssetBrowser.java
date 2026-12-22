@@ -40,7 +40,7 @@ final class AssetBrowser {
     /** What ImGui calls a dragged asset; its ID is the content. The panels of the dev tools take it too. */
     static final String DRAGGED = "ember.asset";
     private static final Log LOG = Log.get("editor");
-    private static final Set<String> OPENED = Set.of("model", "prefab", "map", "material");
+    private static final Set<String> OPENED = Set.of("model", "prefab", "map", "material", "environment");
     private static final Set<String> VIEWED = Set.of("png", "jpg", "jpeg", "json", "txt", "glsl", "vert", "frag");
     private static final String RENAME = "Rename asset";
     private static final String DELETE = "Delete asset";

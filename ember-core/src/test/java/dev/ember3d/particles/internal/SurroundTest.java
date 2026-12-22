@@ -14,6 +14,10 @@ import org.junit.jupiter.api.Test;
 /** Particles around the camera and the wind (F3-074, criteria 2, 3, 4 and 6). */
 class SurroundTest {
 
+    static {
+        com.badlogic.gdx.utils.GdxNativesLoader.load();   // the camera multiplies matrices natively
+    }
+
     private static final float FRAME = 1f / 60f;
     private static final float[] BOX = {16f, 10f, 16f};
     private static final float[] DOWN = {0f, -1f, 0f};

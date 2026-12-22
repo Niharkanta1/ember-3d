@@ -14,6 +14,7 @@ import dev.ember3d.app.EmberGame;
 import dev.ember3d.app.EngineConfig;
 import dev.ember3d.demo.shaders.ShadersDemo;
 import dev.ember3d.desktop.DesktopGraphics;
+import dev.ember3d.render.Environments;
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.Proxy;
 import java.util.Map;
@@ -28,7 +29,8 @@ import java.util.TreeMap;
 public final class PictureChecks extends ApplicationAdapter {
 
     private static final Map<Integer, String> PICTURES = new TreeMap<>(Map.of(60, "glow", 100, "pixelated",
-            140, "plain", 180, "edges", 220, "top-down", 260, "split", 300, "monitor"));
+            140, "plain", 180, "edges", 220, "top-down", 260, "split", 300, "monitor", 340, "environment",
+            350, "environment-half"));
     private static final Map<Integer, Integer> KEYS = Map.of(2, Keys.NUM_9, 61, Keys.SPACE, 101, Keys.SPACE,
             141, Keys.SPACE, 142, Keys.SPACE, 181, Keys.C, 221, Keys.B, 261, Keys.B);
 
@@ -82,6 +84,7 @@ public final class PictureChecks extends ApplicationAdapter {
         if (key != null) {
             Gdx.input.getInputProcessor().keyDown(key);
         }
+        environments();
         game.render();
         if (key != null) {
             Gdx.input.getInputProcessor().keyUp(key);
@@ -96,6 +99,23 @@ public final class PictureChecks extends ApplicationAdapter {
         }
         if (PICTURES.isEmpty()) {
             time();
+        }
+    }
+
+    /** An environment's own list of effects (F3-124), in full and half over the game's light. */
+    private void environments() {
+        if (frame < 330 || frame > 351) {
+            return;
+        }
+        Environments environments = game.context().renderer().environment();
+        switch (frame) {
+            case 330 -> environments.show("env.monitor");
+            case 341 -> {
+                environments.show(null);
+                environments.over("env.monitor", 0.5f);
+            }
+            case 351 -> environments.clearOver();
+            default -> { }
         }
     }
 

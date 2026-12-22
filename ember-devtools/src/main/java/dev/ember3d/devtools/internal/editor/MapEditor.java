@@ -37,6 +37,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -74,6 +75,9 @@ final class MapEditor {
 
         /** Opens another map with one of its objects selected; null for none. */
         void open(String map, String object);
+
+        /** Opens another file (F3-124). */
+        void openAsset(String id);
     }
 
     private static final String MAP = "Map###editorMap";
@@ -85,6 +89,18 @@ final class MapEditor {
     private static final float LIFT = 0.05f;   // above the floor, metres
     private static final String NONE = "none";
     private static final String EXIT = "(exit to another map)";
+    /** Objects that need no prefab (F3-124), with what they are made of. */
+    private static final Map<String, String> MADE = new LinkedHashMap<>();
+    /** Lights are put down so many metres above what was clicked. */
+    private static final float LIGHT_HEIGHT = 2.5f;
+
+    static {
+        MADE.put("(point light)", "\"set\": { \"PointLight.intensity\": 10, \"PointLight.range\": 8 }");
+        MADE.put("(spot light)", "\"rotation\": [0, 90, 0], "
+                + "\"set\": { \"SpotLight.intensity\": 25, \"SpotLight.range\": 10 }");
+        MADE.put("(sun light)", "\"rotation\": [30, 50, 0], \"set\": { \"DirectionalLight.intensity\": 3 }");
+        MADE.put("(environment area)", "\"set\": { \"EnvironmentArea.halfSize\": [5, 3, 5] }");
+    }
     private static final Set<String> NOT_MADE_BY_WORDS = Set.of("Transform", "Model", "LevelNode", "SpawnPoint");
     private static final int MAX_BOXES = 500;   // around selected objects
     private static final List<String> COLLIDERS = List.of("box", "circle");
@@ -115,6 +131,7 @@ final class MapEditor {
     private List<String> warnings = List.of();   // of exits; the map can be played all the same (F3-126)
     private final Exits exits;
     private boolean askForTarget;
+    private LightCount lights;
     /** Why the environment cannot be shown, or null. */
     private String environmentProblem;
 
@@ -131,6 +148,7 @@ final class MapEditor {
     /** What is being placed: its keys without name and position; null while nothing is. */
     private JsonValue placing;
     private String placingName;
+    private float raised;           // metres above what is under the mouse
     private int ghost = World.NONE;
     private String dragged;         // the asset that is dragged into the view (F3-106)
     private SurfacePick surface;
@@ -287,6 +305,7 @@ final class MapEditor {
         if (checkedRevision != document.revision()) {
             checkedRevision = document.revision();
             warnings = List.of();
+            lights = LightCount.of(world, (e, out) -> renderer.picking().bounds(world, e, out));
             Set<String> all = new LinkedHashSet<>(view.problems(
                     whole -> warnings = List.copyOf(exits.check(whole, document.id()))));
             all.addAll(roomProblems());
@@ -815,12 +834,15 @@ final class MapEditor {
             ids.addAll(components.ids("model"));
             ids.removeIf(id -> !context.assets().isLoaded(id));
             ids.add("(marker)");
+            ids.addAll(MADE.keySet());
             if (Exits.canBeMade(schema)) {
                 ids.add(EXIT);
             }
             String chosen = components.chooseAsset(ids);
             if (chosen != null && chosen.equals("(marker)")) {
                 startPlacing(null, null, "marker");
+            } else if (MADE.containsKey(chosen)) {
+                placeMade(chosen);
             } else if (EXIT.equals(chosen)) {
                 askForTarget = true;
             } else if (chosen != null) {
@@ -925,6 +947,17 @@ final class MapEditor {
         return placing != null;
     }
 
+    /** Begins to place a light or an area (F3-124), one of {@link #MADE}. */
+    void placeMade(String what) {
+        startPlacing(new JsonReader().parse("{ " + MADE.get(what) + " }"),
+                what.substring(1, what.length() - 1).replace(' ', '-'));
+        raised = what.endsWith("light)") ? LIGHT_HEIGHT : 0f;
+    }
+
+    World world() {
+        return world;
+    }
+
     private void startPlacing(String key, String value, String name) {
         JsonValue keys = new JsonValue(JsonValue.ValueType.object);
         if (key != null) {
@@ -936,6 +969,7 @@ final class MapEditor {
     private void startPlacing(JsonValue keys, String name) {
         stopPlacing();
         placing = keys;
+        raised = 0f;
         placingName = name;
         ghost = view.load(document.make("placing", placing));
         if (ghost == World.NONE) {
@@ -963,7 +997,7 @@ final class MapEditor {
             return;   // the plane is not under the mouse
         }
         at.set(ray.direction).scl(distance).add(ray.origin);
-        at.y = height[0];
+        at.y = height[0] + raised;
         if (step > 0f) {
             at.x = Math.round(at.x / step) * step;
             at.z = Math.round(at.z / step) * step;
@@ -1127,6 +1161,14 @@ final class MapEditor {
             ImGui.text("Environment: " + (state.environment() != null ? state.environment()
                     : view.baseEnvironment() != null ? view.baseEnvironment() + " (the base's)" : "none"));
             ImGui.sameLine();
+            String shownNow = environment();
+            if (shownNow != null) {
+                if (ImGui.smallButton("Edit##environment")) {
+                    scene.openAsset(shownNow);
+                }
+                ImGui.setItemTooltip("Sky, sun, fog and post effects, with this map in their light");
+                ImGui.sameLine();
+            }
             if (ImGui.smallButton("Change##environment")) {
                 ImGui.openPopup("environment");
             }
@@ -1144,6 +1186,7 @@ final class MapEditor {
                 }
                 ImGui.endPopup();
             }
+            lights();
             if (!problems.isEmpty() && ImGui.collapsingHeader(problems.size() + " problem(s)###mapProblems",
                     ImGuiTreeNodeFlags.DefaultOpen)) {
                 for (String problem : problems) {
@@ -1165,6 +1208,37 @@ final class MapEditor {
             mapDock = ImGui.getWindowDockID();
         }
         ImGui.end();
+    }
+
+    /** How many lights there are, and whether an object has more than are drawn on it (F3-124). */
+    private void lights() {
+        if (lights == null || !lights.any()) {
+            return;
+        }
+        ImGui.textDisabled("Lights: " + lights.allPoints() + " point, " + lights.allSpots() + " spot, "
+                + lights.suns() + " sun");
+        int points = LightCount.mostPoints(renderer.qualityTier());
+        int spots = LightCount.mostSpots(renderer.qualityTier());
+        mostLit(lights.points(), points, "point", lights.pointsOn());
+        mostLit(lights.spots(), spots, "spot", lights.spotsOn());
+    }
+
+    private void mostLit(int count, int most, String kind, int entity) {
+        if (count == 0) {
+            return;
+        }
+        MapDocument.Item item = tree().item(number(entity));
+        String text = "  most on one object: " + count + " " + kind + " (" + (item == null ? "the base"
+                : item.name()) + ")";
+        if (count > most) {
+            ImGui.textColored(1f, 0.8f, 0.3f, 1f, text + "; only the " + most + " strongest light it");
+        } else {
+            ImGui.textDisabled(text);
+        }
+    }
+
+    LightCount lightCount() {
+        return lights;
     }
 
     /** What an object is, for a list. */
@@ -1446,7 +1520,8 @@ final class MapEditor {
         return state.withAll(out);
     }
 
-    void setForCheck(String component, String field, JsonValue value) {
+    /** Sets a value of all selected objects. */
+    void setValue(String component, String field, JsonValue value) {
         loadShown();
         changeComponents(component + "." + field, "Change " + component + "." + field, shown.get(0).document(),
                 (document, root) -> document.withValue(root, component, field, value));

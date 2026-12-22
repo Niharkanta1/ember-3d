@@ -8,6 +8,7 @@
     { "id": "glsl.water.frag", "path": "shaders/water.frag", "type": "glsl", "group": "global" },
     { "id": "glsl.waves.glsl", "path": "shaders/waves.glsl", "type": "glsl", "group": "global" },
     { "id": "shader.water", "path": "shaders/water.shader.json", "type": "shader", "group": "global" },
+    { "id": "env.monitor", "path": "environments/monitor.env.json", "type": "environment", "group": "global" },
     { "id": "material.water", "path": "materials/water.material.json", "type": "material", "group": "global" },
     { "id": "material.glow", "path": "materials/glow.material.json", "type": "material", "group": "global" },
     { "id": "material.flash", "path": "materials/flash.material.json", "type": "material", "group": "global" },

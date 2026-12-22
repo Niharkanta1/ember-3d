@@ -55,6 +55,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -159,6 +160,7 @@ class EditorProgram extends ApplicationAdapter {
     private List<String> front = List.of();   // the panels that come to the front after toFront frames
     private List<String> sides = List.of();   // those in front at the sides when the game was chosen
     private int toFront;
+    private String ownPanelOf;      // the file whose panel came to the front
 
     private String question;
     private List<String> questionFiles = List.of();
@@ -1380,6 +1382,13 @@ class EditorProgram extends ApplicationAdapter {
             gameChosen = false;
         } else if (refocus == 0 && (play.view.focused || view.focused)) {   // else a command has just chosen
             gameChosen = play.view.focused;
+        }
+        if (host != null && !Objects.equals(ownPanelOf, activeId())) {
+            ownPanelOf = activeId();
+            if (host.tools().editorForCheck().looksOnly()) {   // all there is to it is in its panel
+                toFront(List.of("Components###editorComponents"));
+                refocus = Math.max(refocus, 5);
+            }
         }
         if (gameWasChosen != gameChosen) {   // other panels come
             gameWasChosen = gameChosen;

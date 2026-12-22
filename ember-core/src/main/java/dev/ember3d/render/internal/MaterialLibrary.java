@@ -274,6 +274,24 @@ public final class MaterialLibrary implements Materials {
         return out;
     }
 
+    /** The shaders that can be post effects; one with mistakes is left out, as its own load reports it. */
+    List<String> postShaders() {
+        List<String> out = new ArrayList<>(BUILT_IN_POST);
+        if (assets != null) {
+            for (String id : assets.ids()) {
+                if ("shader".equals(assets.type(id)) && assets.isLoaded(id)) {
+                    try {
+                        postShader(id);
+                        out.add(id);
+                    } catch (IllegalArgumentException e) {
+                        // a material's
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
     private Material read(String materialId, JsonValue json) {
         List<String> problems = new ArrayList<>();
         String where = assets.path(materialId);

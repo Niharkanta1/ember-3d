@@ -44,6 +44,9 @@ public final class GraphicsSettings {
     /** Generated areas drawn around the player, 1 or more. */
     public int areasDrawn;
 
+    /** The post effects that environments bring along (F3-124) are drawn; those the game adds always are. */
+    public boolean environmentEffects;
+
     private final GraphicsLevel level;
 
     private GraphicsSettings(GraphicsLevel level) {
@@ -93,6 +96,7 @@ public final class GraphicsSettings {
         }
         instancedShadows = level == GraphicsLevel.HIGH;
         smoothSeeThrough = level == GraphicsLevel.HIGH;
+        environmentEffects = true;
     }
 
     /**

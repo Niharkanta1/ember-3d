@@ -19,6 +19,7 @@ import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.particles.ParticleEmitter;
 import dev.ember3d.render.DirectionalLight;
+import dev.ember3d.render.EnvironmentArea;
 import dev.ember3d.render.Flicker;
 import dev.ember3d.render.GroundShadow;
 import dev.ember3d.render.LightCone;
@@ -120,6 +121,8 @@ public final class ComponentRegistry {
         register(SideCamera.class, SideCamera::new);
         register(CameraZone.class, CameraZone::new);
         registerDrawing(CameraZone.class, new CameraZoneDrawing());
+        register(EnvironmentArea.class, EnvironmentArea::new);   // F3-124
+        registerDrawing(EnvironmentArea.class, new EnvironmentAreaDrawing());
         register(Collider.class, Collider::new);   // F3-023
         register(Mover.class, Mover::new);
         register(Animator.class, Animator::new);   // F3-026

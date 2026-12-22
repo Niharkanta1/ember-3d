@@ -234,6 +234,15 @@ class ComponentSchemaTest {
                       "blend": { "kind": "float", "default": 0.8 },
                       "priority": { "kind": "int", "default": 0 }
                     },
+                    "EnvironmentArea": {
+                      "environment": { "kind": "string", "default": "", "help": "the environment inside" },
+                      "halfSize": { "kind": "vector3", "default": [5, 5, 5], "min": 0, "unit": "m",\
+                 "help": "from the middle to the sides" },
+                      "ball": { "kind": "boolean", "default": false, "help": "a ball instead of a box" },
+                      "blend": { "kind": "float", "default": 3, "min": 0, "unit": "m",\
+                 "help": "how far outside it begins" },
+                      "priority": { "kind": "int", "default": 0, "help": "the higher one lies over the others" }
+                    },
                     "Collider": {
                       "shape": { "kind": "enum", "values": ["CIRCLE", "BOX", "POLYGON"], "default": "CIRCLE" },
                       "radius": { "kind": "float", "default": 0.5, "min": 0, "unit": "m", "help": "of a CIRCLE" },

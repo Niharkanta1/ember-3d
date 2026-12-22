@@ -3,17 +3,27 @@ package dev.ember3d.render.internal;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
+import dev.ember3d.assets.internal.ShaderFiles.Param;
+import dev.ember3d.assets.internal.ShaderFiles.ParamType;
+import dev.ember3d.assets.internal.ShaderFiles.ShaderFile;
 import dev.ember3d.core.Log;
 import dev.ember3d.render.EnvironmentValues;
 import dev.ember3d.render.Environments;
+import dev.ember3d.render.GraphicsLevel;
 import dev.ember3d.render.Lighting;
+import dev.ember3d.render.PostEffect;
+import dev.ember3d.render.QualityTier;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -59,6 +69,8 @@ public final class EnvironmentStage implements Environments {
     static final int MAX_PICTURES = 3;
     /** Effects in the air of one file (F3-074); in a blend there can be more. */
     static final int MAX_AIR = 8;
+    /** Environments over the shown one (F3-124). */
+    static final int MAX_OVER = 8;
 
     private static final Log LOG = Log.get("render");
 
@@ -84,10 +96,16 @@ public final class EnvironmentStage implements Environments {
         float windX;
         float windZ;
         float gusts;
+        /** The post effects that run, with their values (F3-124). */
+        final PostList post = new PostList();
 
-        void clearAir() {
+        void dropAir() {
             Arrays.fill(air, null);
             airCount = 0;
+        }
+
+        void clearAir() {
+            dropAir();
             wind = false;
             windX = 0f;
             windZ = 0f;
@@ -124,6 +142,7 @@ public final class EnvironmentStage implements Environments {
 
         void set(Look o) {
             setAir(o);
+            post.set(o.post);
             System.arraycopy(o.v, 0, v, 0, COUNT);
             sky = o.sky;
             sun = o.sun;
@@ -165,6 +184,25 @@ public final class EnvironmentStage implements Environments {
         }
     }
 
+    /** An environment that is drawn, alone or as a part of what is: its file and what that names. */
+    private static final class Shown {
+        final String id;
+        JsonValue source;
+        /** Null when it cannot be used; that was logged. */
+        EnvironmentFile file;
+        SkyPicture picture;
+        PostList.Item[] post = {};
+        List<String> problems = List.of();
+
+        Shown(String id) {
+            this.id = id;
+        }
+    }
+
+    /** A post effect that the renderer draws, for each shader and how many of it there are. */
+    private record Drawn(PostEffect effect, ShaderFile shader, int nth) {
+    }
+
     private final Lighting lighting;
     private final Color clearColor;
     private final Supplier<Assets> assets;
@@ -178,16 +216,34 @@ public final class EnvironmentStage implements Environments {
     /** Where the running blend started, where it goes, and the two mixed. */
     private final Look from = new Look();
     private final Look to = new Look();
+    private final Look timed = new Look();
+    /** Those over it (F3-124): each is what is below it with its own parts, and two take turns to hold the mix. */
+    private final Look over = new Look();
+    private final Look[] stack = {new Look(), new Look()};
+    private final Look[] hours = {new Look(), new Look()};
     private final Look mixed = new Look();
     /** {@link #mixed} with the game's values on top: what is drawn. */
     final Look look = new Look();
     /** No file is shown and nothing is written: the renderer draws from {@link Lighting} alone. */
     private boolean plain = true;
 
-    private String current;
-    private JsonValue source;
-    private EnvironmentFile file;
-    private SkyPicture picture;
+    private Shown shown;
+    private final Shown[] overs = new Shown[MAX_OVER];
+    private final float[] shares = new float[MAX_OVER];
+    private int overCount;
+    /** Those that are drawn as a part of another, by ID. */
+    private final Map<String, Shown> others = new HashMap<>();
+    private final Map<String, JsonValue> previews = new HashMap<>();
+    /** The time of the shown file's day, in hours. */
+    private float hour;
+    private Function<String, ShaderFile> postShaders;
+    private QualityTier tier = QualityTier.LOW_POLY;
+    private GraphicsLevel level = GraphicsLevel.HIGH;
+    private boolean effectsOn = true;
+    private final List<Drawn> pool = new ArrayList<>();
+    private final Array<PostEffect> effects = new Array<>(true, 8);
+    private boolean measuring;
+    private float[] milliseconds = {};
     private int generation;
     private float seconds;
     private float elapsed;
@@ -218,6 +274,18 @@ public final class EnvironmentStage implements Environments {
         levelShadowDistance = metres;
     }
 
+    /** Where the shaders of post effects come from (F3-124); without it environments have none. */
+    void setPostShaders(Function<String, ShaderFile> shaders, QualityTier tier) {
+        postShaders = shaders;
+        this.tier = tier;
+    }
+
+    /** Which entries of the lists of post effects run. */
+    void setLevel(GraphicsLevel level, boolean effectsOn) {
+        this.level = level;
+        this.effectsOn = effectsOn;
+    }
+
     // ---- Environments ----
 
     @Override
@@ -230,24 +298,25 @@ public final class EnvironmentStage implements Environments {
         if (!(seconds >= 0f) || Float.isInfinite(seconds)) {
             throw new IllegalArgumentException("seconds must be 0 or more (was " + seconds + ")");
         }
-        if (Objects.equals(id, current)) {
+        if (Objects.equals(id, current())) {
             if (seconds == 0f) {
                 blending = false;
             }
             return;
         }
-        EnvironmentFile next = null;
-        JsonValue json = null;
+        Shown next = null;
         if (id != null) {
-            json = json(id);
-            next = read(id, json, devMode.getAsBoolean());
-            if (next == null) {
+            next = load(id, devMode.getAsBoolean());
+            if (next.file == null) {
                 return;   // logged; what is shown stays
             }
         }
         work();
-        from.set(mixed);
-        take(id, json, next);
+        from.set(blending ? timed : to);
+        shown = next;
+        if (next != null && next.file.day != null) {
+            hour = next.file.day.start();
+        }
         this.seconds = seconds;
         elapsed = 0f;
         blending = seconds > 0f;
@@ -257,7 +326,7 @@ public final class EnvironmentStage implements Environments {
 
     @Override
     public String current() {
-        return current;
+        return shown == null ? null : shown.id;
     }
 
     @Override
@@ -270,19 +339,177 @@ public final class EnvironmentStage implements Environments {
         return values;
     }
 
-    private void take(String id, JsonValue json, EnvironmentFile next) {
-        current = id;
-        source = json;
-        file = next;
-        picture = next == null || next.sky == null || next.sky.picture() == null ? null
-                : picture(next.sky.picture(), next.sky.turn());
-        if (assets.get() != null) {
-            generation = assets.get().generation();
+    @Override
+    public void over(String id, float share) {
+        if (!(share >= 0f && share <= 1f)) {
+            throw new IllegalArgumentException("share must be from 0 to 1 (was " + share + ")");
+        }
+        Shown next = other(id);
+        if (next.file == null || share == 0f) {
+            return;
+        }
+        if (overCount == MAX_OVER) {   // the lowest is the one that counts least
+            System.arraycopy(overs, 1, overs, 0, MAX_OVER - 1);
+            System.arraycopy(shares, 1, shares, 0, MAX_OVER - 1);
+            overCount--;
+        }
+        overs[overCount] = next;
+        shares[overCount++] = share;
+    }
+
+    @Override
+    public void clearOver() {
+        Arrays.fill(overs, null);
+        overCount = 0;
+    }
+
+    @Override
+    public float hour() {
+        return shown != null && shown.file.day != null ? hour : -1f;
+    }
+
+    @Override
+    public void setHour(float hour) {
+        if (!(hour >= 0f && hour <= 24f)) {
+            throw new IllegalArgumentException("hour must be from 0 to 24 (was " + hour + ")");
+        }
+        this.hour = hour % 24f;
+    }
+
+    @Override
+    public List<String> preview(String id, JsonValue content) {
+        file(id);   // names a wrong ID
+        if (content == null) {
+            if (previews.remove(id) == null) {
+                return List.of();
+            }
+        } else {
+            List<String> problems = new ArrayList<>();
+            check(content, problems);
+            if (!problems.isEmpty()) {
+                throw new IllegalArgumentException(String.join("\n", problems));
+            }
+            previews.put(id, content);
+        }
+        Shown now = null;
+        for (Shown each : drawn(id)) {
+            refresh(each);
+            now = each;
+        }
+        return now != null ? now.problems : content == null ? List.of() : load(id, false).problems;
+    }
+
+    @Override
+    public void measure(boolean on) {
+        measuring = on;
+        milliseconds = new float[on ? EnvironmentFile.MAX_POST : 0];
+        Arrays.fill(milliseconds, -1f);
+    }
+
+    @Override
+    public float milliseconds(int entry) {
+        return entry >= 0 && entry < milliseconds.length ? milliseconds[entry] : -1f;
+    }
+
+    boolean measuring() {
+        return measuring;
+    }
+
+    /** What an effect of the shown file took, in milliseconds; for entries of others this does nothing. */
+    void measured(int entry, float took) {
+        if (entry >= 0 && entry < milliseconds.length) {
+            float was = milliseconds[entry];
+            milliseconds[entry] = was < 0f ? took : was + (took - was) * 0.1f;
         }
     }
 
-    /** The same picture as one that is being left, or a new one. */
+    /** The post effects of this frame, before the game's own; their values are those of the last {@link #resolve}. */
+    Array<PostEffect> effects() {
+        return effects;
+    }
+
+    /** The place of an effect in the shown file's list, or -1. */
+    int entry(int effect) {
+        return effect < mixed.post.size() ? mixed.post.get(effect).entry : -1;
+    }
+
+    private List<Shown> drawn(String id) {
+        List<Shown> out = new ArrayList<>();
+        if (shown != null && shown.id.equals(id)) {
+            out.add(shown);
+        }
+        if (others.containsKey(id)) {
+            out.add(others.get(id));
+        }
+        return out;
+    }
+
+    // ---- files ----
+
+    /** An environment that is a part of what is drawn; its file is null when it cannot be used. */
+    private Shown other(String id) {
+        Shown found = others.get(id);
+        if (found == null) {
+            found = load(id, devMode.getAsBoolean());
+            others.put(id, found);
+        }
+        return found;
+    }
+
+    private Shown load(String id, boolean strict) {
+        Shown next = new Shown(id);
+        JsonValue json = json(id);
+        next.source = json;
+        next.file = read(id, json, strict);
+        follow(next);
+        return next;
+    }
+
+    /** Takes over what its file has now; one with problems leaves it as it is. */
+    private void refresh(Shown s) {
+        JsonValue json = json(s.id);
+        if (json != s.source) {
+            s.source = json;
+            EnvironmentFile next = read(s.id, json, false);
+            if (next == null) {
+                return;
+            }
+            s.file = next;
+        }
+        follow(s);
+    }
+
+    /** Finds what the file names: its picture and the shaders of its post effects. */
+    private void follow(Shown s) {
+        if (s.file == null) {
+            return;
+        }
+        EnvironmentFile.Sky sky = s.file.sky;
+        s.picture = sky == null || sky.picture() == null ? null : picture(sky.picture(), sky.turn());
+        List<String> problems = new ArrayList<>(s.file.postProblems);
+        s.post = postShaders == null ? new PostList.Item[0] : PostList.read(s.file, postShaders, problems);
+        if (!problems.isEmpty() && !problems.equals(s.problems)) {
+            LOG.error("The environment '" + s.id + "' (" + assets.get().path(s.id)
+                    + ") has mistakes in its post effects; the rest runs:\n  " + String.join("\n  ", problems));
+        }
+        s.problems = problems;
+    }
+
+    /** The same picture as one that is drawn already, or a new one. */
     private SkyPicture picture(String id, float turn) {
+        if (shown != null && shown.picture != null && shown.picture.id.equals(id) && shown.picture.turn == turn) {
+            return shown.picture;
+        }
+        for (int i = 0; i < mixed.pictureCount; i++) {
+            if (mixed.pictures[i].id.equals(id) && mixed.pictures[i].turn == turn) {
+                return mixed.pictures[i];
+            }
+        }
+        for (Shown each : others.values()) {
+            if (each.picture != null && each.picture.id.equals(id) && each.picture.turn == turn) {
+                return each.picture;
+            }
+        }
         for (int i = 0; i < from.pictureCount; i++) {
             if (from.pictures[i].id.equals(id) && from.pictures[i].turn == turn) {
                 return from.pictures[i];
@@ -292,6 +519,11 @@ public final class EnvironmentStage implements Environments {
     }
 
     private JsonValue json(String id) {
+        JsonValue file = file(id);
+        return previews.getOrDefault(id, file);
+    }
+
+    private JsonValue file(String id) {
         Assets a = assets.get();
         if (a == null) {
             throw new IllegalStateException("Environment '" + id + "' cannot be shown before the assets are there");
@@ -312,12 +544,8 @@ public final class EnvironmentStage implements Environments {
     /** Reads the file; with problems it throws or logs them and returns null. */
     private EnvironmentFile read(String id, JsonValue json, boolean strict) {
         List<String> problems = new ArrayList<>();
-        EnvironmentFile read = EnvironmentFile.read(json, problems);
+        EnvironmentFile read = check(json, problems);
         Assets a = assets.get();
-        if (read != null && read.sky != null && read.sky.picture() != null
-                && !"texture".equals(a.type(read.sky.picture()))) {
-            problems.add("sky: \"picture\" names '" + read.sky.picture() + "', which is no texture of the manifest");
-        }
         if (problems.isEmpty()) {
             return read;
         }
@@ -330,6 +558,25 @@ public final class EnvironmentStage implements Environments {
         return null;
     }
 
+    /** Reads a file and looks for what it names. */
+    private EnvironmentFile check(JsonValue json, List<String> problems) {
+        EnvironmentFile read = EnvironmentFile.read(json, problems);
+        Assets a = assets.get();
+        if (read != null && read.sky != null && read.sky.picture() != null
+                && !"texture".equals(a.type(read.sky.picture()))) {
+            problems.add("sky: \"picture\" names '" + read.sky.picture() + "', which is no texture of the manifest");
+        }
+        if (read != null && read.day != null) {
+            for (EnvironmentFile.Time time : read.day.times()) {
+                if (!"environment".equals(a.type(time.environment()))) {
+                    problems.add("day: \"times\" names '" + time.environment()
+                            + "', which is no environment of the manifest");
+                }
+            }
+        }
+        return read;
+    }
+
     // ---- the frame ----
 
     /** Moves the blend on and reads a file again that was changed on disk. */
@@ -339,20 +586,20 @@ public final class EnvironmentStage implements Environments {
             blending = elapsed < seconds;
         }
         Assets a = assets.get();
-        if (current == null || a == null || a.generation() == generation) {
+        if (shown != null && shown.file.day != null) {
+            hour = (hour + delta * 24f / shown.file.day.length()) % 24f;
+        }
+        if (a == null || a.generation() == generation) {
             return;
         }
         generation = a.generation();
-        if (!a.contains(current) || !a.isLoaded(current)) {
-            return;
+        pool.clear();   // shaders can be others now
+        if (shown != null && a.contains(shown.id) && a.isLoaded(shown.id)) {
+            refresh(shown);
         }
-        JsonValue json = a.get(current, JsonValue.class);
-        if (json != source) {
-            EnvironmentFile next = read(current, json, false);
-            if (next != null) {
-                take(current, json, next);
-            }
-            source = json;
+        others.values().removeIf(each -> !a.contains(each.id) || !a.isLoaded(each.id));
+        for (Shown each : others.values()) {
+            refresh(each);
         }
     }
 
@@ -371,7 +618,7 @@ public final class EnvironmentStage implements Environments {
         work();
         look.set(mixed);
         boolean wrote = readWritten();
-        plain = current == null && !blending && !wrote;
+        plain = shown == null && !blending && !wrote && overCount == 0;
         if (!look.sky && look.v[FOG_SKY] > 0f) {
             look.v[FOG_SKY] = 0f;
             if (!noSkyReported) {
@@ -404,9 +651,26 @@ public final class EnvironmentStage implements Environments {
 
     /** Whether the picture is graded at its end; asked before the frame is worked out. */
     boolean grades() {
-        return file != null && file.grade != null || blending && from.grade || neutral(values.exposure)
+        for (int i = 0; i < overCount; i++) {
+            if (grades(overs[i])) {
+                return true;
+            }
+        }
+        return shown != null && grades(shown) || blending && from.grade || neutral(values.exposure)
                 || neutral(values.contrast) || neutral(values.saturation) || neutral(values.tint.r)
                 || neutral(values.tint.g) || neutral(values.tint.b);
+    }
+
+    private boolean grades(Shown s) {
+        if (s.file.day != null) {
+            for (int i = 0; i < s.file.day.times().size(); i++) {
+                Shown part = other(s.file.day.times().get(i).environment());
+                if (part.file != null && part.file.grade != null) {
+                    return true;
+                }
+            }
+        }
+        return s.file.grade != null;
     }
 
     private static boolean neutral(float v) {
@@ -415,16 +679,102 @@ public final class EnvironmentStage implements Environments {
 
     /** Works out {@link #mixed}. */
     private void work() {
-        side(to);
-        if (!blending) {
-            mixed.set(to);
-            return;
+        lighting(to);
+        if (shown != null) {
+            side(shown, to);
         }
-        mix(from, to, elapsed / seconds, mixed);
+        Look now = to;
+        if (blending) {
+            mix(from, to, elapsed / seconds, timed);
+            now = timed;
+        }
+        for (int i = 0; i < overCount; i++) {
+            over.set(now);
+            side(overs[i], over);
+            Look next = stack[i & 1];
+            mix(now, over, shares[i], next);
+            if (shares[i] < 0.5f) {   // else its own, as at the start of a blend
+                next.v[SHADOW_DISTANCE] = now.v[SHADOW_DISTANCE];
+                next.v[SHADOW_SOFTNESS] = now.v[SHADOW_SOFTNESS];
+            }
+            now = next;
+        }
+        mixed.set(now);
+        draw();
     }
 
-    /** The shown file over {@link Lighting}. */
-    private void side(Look out) {
+    /** An environment over what is there; the parts its file leaves out stay. */
+    private void side(Shown s, Look out) {
+        if (s.file.day != null) {
+            day(s.file.day, out);
+        }
+        side(s.file, s, out);
+    }
+
+    /** The two environments that the hour is between. */
+    private void day(EnvironmentFile.Day day, Look out) {
+        List<EnvironmentFile.Time> times = day.times();
+        int after = 0;
+        while (after < times.size() && times.get(after).at() <= hour) {
+            after++;
+        }
+        EnvironmentFile.Time a = times.get((after + times.size() - 1) % times.size());
+        EnvironmentFile.Time b = times.get(after % times.size());
+        float way = (b.at() - a.at() + 24f) % 24f;
+        float gone = (hour - a.at() + 24f) % 24f;
+        hours[0].set(out);
+        hours[1].set(out);
+        hour(a, hours[0]);
+        hour(b, hours[1]);
+        mix(hours[0], hours[1], way == 0f ? 0f : gone / way, out);
+    }
+
+    private void hour(EnvironmentFile.Time time, Look out) {
+        Shown s = other(time.environment());
+        if (s.file != null) {
+            side(s.file, s, out);   // a day within a day is not looked at
+        }
+    }
+
+    /** Hands the list of post effects to those that are drawn. */
+    private void draw() {
+        effects.clear();
+        PostList list = mixed.post;
+        for (int i = 0; i < list.size(); i++) {
+            PostList.Item item = list.get(i);
+            PostEffect effect = drawn(item);
+            ParamTable table = RenderAccess.hooks().table(effect);
+            List<Param> params = item.shader.params();
+            for (int p = 0; p < params.size(); p++) {
+                Param param = params.get(p);
+                float[] v = item.values;
+                if (param.type() != ParamType.TEXTURE) {
+                    table.set(param.name(), param.type().size, param.type() == ParamType.COLOR, v[p * 4],
+                            v[p * 4 + 1], v[p * 4 + 2], v[p * 4 + 3]);
+                } else if (item.textures[p] != null) {
+                    table.setTexture(param.name(), item.textures[p]);
+                } else {
+                    table.remove(param.name());
+                }
+            }
+            effects.add(effect);
+        }
+    }
+
+    private PostEffect drawn(PostList.Item item) {
+        for (int i = 0; i < pool.size(); i++) {
+            Drawn d = pool.get(i);
+            if (d.shader == item.shader && d.nth == item.nth) {
+                return d.effect;
+            }
+        }
+        PostEffect made = RenderAccess.hooks().newPostEffect(item.shader);
+        pool.add(new Drawn(made, item.shader, item.nth));
+        return made;
+    }
+
+    /** What {@link Lighting} says. */
+    private void lighting(Look out) {
         float[] v = out.v;
         Color fog = lighting.fogColor.a > 0f ? lighting.fogColor : clearColor;
         for (int at = SKY_TOP; at <= SKY_GROUND; at += 3) {
@@ -463,15 +813,15 @@ public final class EnvironmentStage implements Environments {
         out.shadowFade = false;
         out.clearPictures();
         out.clearAir();
-        if (file != null) {
-            side(file, out);
-        }
+        out.post.clear();
     }
 
-    private void side(EnvironmentFile f, Look out) {
+    private void side(EnvironmentFile f, Shown s, Look out) {
         float[] v = out.v;
+        SkyPicture picture = s.picture;
         if (f.sky != null) {
             out.sky = true;
+            out.clearPictures();
             if (picture == null) {
                 System.arraycopy(f.sky.top(), 0, v, SKY_TOP, 3);
                 System.arraycopy(f.sky.horizon(), 0, v, SKY_HORIZON, 3);
@@ -528,6 +878,7 @@ public final class EnvironmentStage implements Environments {
             }
         }
         if (f.air != null) {
+            out.dropAir();
             for (int i = 0; i < f.air.size(); i++) {
                 out.addAir(f.air.get(i), f.air.get(i).amount());
             }
@@ -537,6 +888,16 @@ public final class EnvironmentStage implements Environments {
             out.windX = f.wind.x();
             out.windZ = f.wind.z();
             out.gusts = f.wind.gusts();
+        }
+        if (f.hasPost) {
+            out.post.clear();
+            for (int i = 0; i < s.post.length && effectsOn; i++) {
+                if (s.post[i] != null && f.post.get(i).enabled()
+                        && PostList.runs(f.post.get(i).from(), tier, level)) {
+                    s.post[i].entry = s == shown ? f.post.get(i).entry() : -1;
+                    out.post.add(s.post[i]);
+                }
+            }
         }
         if (f.grade != null) {
             out.grade = true;
@@ -592,12 +953,13 @@ public final class EnvironmentStage implements Environments {
         out.windX = a.windX + (b.windX - a.windX) * t;
         out.windZ = a.windZ + (b.windZ - a.windZ) * t;
         out.gusts = a.wind && b.wind ? a.gusts + (b.gusts - a.gusts) * t : a.wind ? a.gusts : b.gusts;
+        out.post.mix(a.post, b.post, t);
         out.clearPictures();
         for (int i = 0; i < b.pictureCount; i++) {
             out.add(b.pictures[i], b.weights[i] * t);
         }
         for (int i = 0; i < a.pictureCount; i++) {
-            if (a.pictures[i] != picture) {
+            if (shown == null || a.pictures[i] != shown.picture) {
                 a.pictures[i].use(texture(a.pictures[i].id));
             }
             out.add(a.pictures[i], a.weights[i] * (1f - t));

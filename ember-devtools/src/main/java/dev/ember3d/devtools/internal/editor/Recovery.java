@@ -134,6 +134,7 @@ public final class Recovery implements AutoCloseable {
             JsonValue start = new JsonReader().parse(isNew || onDisk == null ? text : onDisk);
             Document<?> document = switch (json.getString("kind")) {
                 case "map" -> new MapDocument(found.id(), start);
+                case "environment" -> new EnvironmentDocument(found.id(), start);
                 case "material" -> new MaterialDocument(found.id(), start);
                 default -> new PrefabDocument(found.id(), start, null);
             };

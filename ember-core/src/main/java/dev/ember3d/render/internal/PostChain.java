@@ -1,5 +1,6 @@
 package dev.ember3d.render.internal;
 
+import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
@@ -11,6 +12,7 @@ import com.badlogic.gdx.graphics.VertexAttributes;
 import com.badlogic.gdx.graphics.glutils.FrameBuffer;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import com.badlogic.gdx.utils.Array;
+import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.Disposable;
 import dev.ember3d.assets.internal.ShaderFiles.Param;
 import dev.ember3d.assets.internal.ShaderFiles.ParamType;
@@ -92,6 +94,9 @@ public final class PostChain implements PostEffects, Disposable {
     /** This frame's effects to draw, with their shader entries: filled by {@link #plan()}. */
     private final Array<PostEffect> planned = new Array<>(true, 8);
     private final Array<ShaderEntry> plannedEntries = new Array<>(true, 8);
+    /** For each planned effect its place in the shown environment's list, or -1. */
+    private final IntArray plannedPlaces = new IntArray();
+    private GpuTimes times;
     private final FrameUniforms frame = new FrameUniforms();
     private final Map<ShaderEntry, Program> programs = new IdentityHashMap<>();
     private final Map<ShaderEntry, Program> brightPrograms = new IdentityHashMap<>();
@@ -146,7 +151,7 @@ public final class PostChain implements PostEffects, Disposable {
         if (index < 0 || index > effects.size) {
             throw new IndexOutOfBoundsException("index " + index + " is outside 0 to " + effects.size);
         }
-        PostEffect effect = RenderAccess.hooks().newPostEffect(library.postShader(shaderId));
+        PostEffect effect = create(shaderId);
         effects.insert(index, effect);
         return effect;
     }
@@ -186,6 +191,16 @@ public final class PostChain implements PostEffects, Disposable {
         return null;
     }
 
+    @Override
+    public PostEffect create(String shaderId) {
+        return RenderAccess.hooks().newPostEffect(library.postShader(shaderId));
+    }
+
+    @Override
+    public List<String> shaders() {
+        return library.postShaders();
+    }
+
     // ---- the frame ----
 
     /**
@@ -200,6 +215,10 @@ public final class PostChain implements PostEffects, Disposable {
         }
         planned.clear();
         plannedEntries.clear();
+        plannedPlaces.clear();
+        for (int i = 0; environment != null && i < environment.effects().size; i++) {
+            planOfEnvironment(i);
+        }
         for (int i = 0; i < used.size; i++) {
             plan(used.get(i));
         }
@@ -217,6 +236,20 @@ public final class PostChain implements PostEffects, Disposable {
             }
         }
         return planned.size;
+    }
+
+    private void planOfEnvironment(int i) {
+        PostEffect e = environment.effects().get(i);
+        int before = planned.size;
+        try {
+            plan(e);
+        } catch (IllegalArgumentException | IllegalStateException ex) {   // its shader has gone since
+            library.report("environment-post:" + e.shader(), "The environment's post effect '" + e.shader()
+                    + "' is left out: " + ex.getMessage());
+        }
+        if (planned.size > before) {
+            plannedPlaces.add(environment.entry(i));
+        }
     }
 
     private void plan(PostEffect e) {
@@ -430,11 +463,18 @@ public final class PostChain implements PostEffects, Disposable {
         int pass = 0;
         int inputWidth = scene.width;
         int inputHeight = scene.height;
+        boolean measuring = environment != null && environment.measuring() && plannedPlaces.size > 0
+                && Gdx.app.getType() == Application.ApplicationType.Desktop;
+        if (measuring) {
+            times = times == null ? new GpuTimes() : times;
+            measuring = times.begin(environment);
+        }
         for (int i = 0; i <= last; i++) {
             Program p = chosen[i];
             if (p == null) {
                 continue;
             }
+            boolean measured = measuring && i < plannedPlaces.size && times.start(plannedPlaces.get(i));
             PostEffect effect = planned.get(i);
             ShaderEntry entry = plannedEntries.get(i);
             // effects before pixelate run at the scene's low resolution; pixelate scales up to the window
@@ -470,6 +510,9 @@ public final class PostChain implements PostEffects, Disposable {
                 inputWidth = outWidth;
                 inputHeight = outHeight;
             }
+            if (measured) {
+                times.stop();
+            }
             pass++;
         }
         gl.glActiveTexture(GL20.GL_TEXTURE0);   // SpriteBatch binds to the active unit
@@ -483,6 +526,10 @@ public final class PostChain implements PostEffects, Disposable {
         if (targets != null) {
             targets.dispose();
             targets = null;
+        }
+        if (times != null) {
+            times.dispose();
+            times = null;
         }
         if (triangle != null) {
             triangle.dispose();

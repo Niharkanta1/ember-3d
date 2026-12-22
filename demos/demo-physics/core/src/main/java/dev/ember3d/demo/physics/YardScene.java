@@ -35,6 +35,7 @@ import dev.ember3d.physics.CastHit;
 import dev.ember3d.physics.Physics;
 import dev.ember3d.physics.RigidBody;
 import dev.ember3d.render.DirectionalLight;
+import dev.ember3d.render.EnvironmentAreaSystem;
 import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelLoader;
 import java.util.Locale;
@@ -72,6 +73,7 @@ class YardScene extends ThrowScene {
     int walker = World.NONE;
     private FollowCamera follow;
     private SideCamera side;
+    private EnvironmentAreaSystem areas;
     private boolean caught;
     private final Vector3 start = new Vector3();
     private float landed;
@@ -100,6 +102,8 @@ class YardScene extends ThrowScene {
         world().addSystem(new FollowCameraSystem(world(), context.renderer().camera(), context.time(), context.input(),
                 new PhysicsCameraProbe(physics)));
         world().addSystem(new SideCameraSystem(world(), context.renderer().camera(), context.time()));
+        areas = new EnvironmentAreaSystem(world(), context.renderer().environment(), context.renderer().camera());
+        world().addSystem(areas);   // the cave (F3-124), by where the walker is
         world().addSystem(new CharacterAnimationSystem(world(), context.events()));
         world().addSystem(new AnimationStatesSystem(world(), context.assets(), context.events()));
         if (carried != null) {
@@ -205,6 +209,7 @@ class YardScene extends ThrowScene {
             world().remove(sun, DirectionalLight.class);   // the file has its own
         }
         arrive();
+        areas.follow(world().findByName("walker"));
         physics.makeBodies();
         loading = (loaded - start) / 1e6f;
         bodies = (System.nanoTime() - loaded) / 1e6f;

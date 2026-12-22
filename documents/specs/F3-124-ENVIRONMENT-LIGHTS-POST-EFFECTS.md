@@ -69,3 +69,46 @@ in
 ## Risks and open questions
 Two environments with the same effects in another order cannot be blended smoothly. *Proposed:* the new order is taken
 at once, the strengths fade.
+
+## Implementation notes (I3-1155, 2026-12-22)
+**How it is built**
+- `EnvironmentFile` reads version 2 (`post`, `day`); `PostList` holds, mixes and filters the effects;
+  `EnvironmentStage` lays the environments of areas over the shown one. `PostChain` runs the environment's effects
+  first, then the game's, then the grading.
+- A file without `post` leaves the effects of what is below it; `"post": []` removes them. An effect that only one of
+  two environments has fades by its first parameter of `strength`, `intensity`, `amount` or `opacity`; one with none of
+  these comes in at the half.
+- `"from"` takes a graphics level (`LOW`, `MEDIUM`, `HIGH`) or a tier (`LOW_POLY`, `SEMIREALISTIC`). Phones start at
+  `MEDIUM`, so `HIGH` is what "the phone leaves out" means in the panel.
+- An area is full inside and fades over `blend` metres outside. At most 8 lie over each other. An environment that is
+  missing or broken is left out and named once in the log.
+- **Editor:** `EnvironmentDocument`, `EnvironmentEditor` (the panel, a map or shapes in its light, the sun's dragging),
+  `ParamFields` (shared with materials), `ShapeHandles` (dots of lights and areas), `LightShapes`, `LightCount`.
+- **Demos:** a cave in the Physics demo's yard (`env.cave`); `env.monitor` in the shader demo, whose list begins with
+  the demo's own scanlines.
+
+**Deviations**
+- More API than sketched: `Environments.over`, `clearOver`, `hour`, `setHour`, `preview`, `measure`, `milliseconds`;
+  `PostEffects.create`, `shaders`; `GraphicsSettings.environmentEffects`; `EnvironmentArea.ball`;
+  `EnvironmentAreaSystem.follow`.
+- Flicker is the component `Flicker` of F3-074, added in the Object panel; the lights have no field of their own.
+- The blend distance is a value in the Object panel; its lines are drawn but not dragged.
+- The count of lights takes every light that reaches an object's ball round its box, so it can be a little too high.
+
+**Measured**
+
+| What | Limit | Result |
+|---|---|---|
+| Blending two environments | 0.05 ms | below it, in `PostListBlendTest`; no allocation per frame |
+| Shader demo with effects from Java, five pictures | the same | no pixel differs |
+| Bloom, grading and vignette on the phone (RMX3461, release build), from Java and from an environment | the same cost | 60 frames a second with either; CPU time of a frame 8.6 to 11.8 ms and 10.1 to 11.7 ms |
+
+- The phone lowers its clock until the work fills the frame, so its CPU times overlap even with no effects added
+  (10.8 to 12.0 ms). They show no extra cost, but do not prove that there is none. The GPU's time was not measured.
+
+**Checked:** `EnvironmentFileV2Test`, `PostListBlendTest`, `TierFilterTest`, `EnvironmentAreaSystemTest`,
+`EnvironmentDocumentTest`, `LightsTest`; two more pictures in `runPictures`; `runChecks` (`-Ppart=environment` for this
+part alone): a light placed and its range dragged, an area, fog and sun changed and undone, effects added and moved,
+saved and played, into the cave and out again, a new environment.
+
+**Not checked:** *Day and night* in the panel, the spot light's dots with the mouse, and the cave on the phone.

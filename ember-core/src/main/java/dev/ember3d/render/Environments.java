@@ -1,6 +1,8 @@
 package dev.ember3d.render;
 
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.core.PublicApi;
+import java.util.List;
 
 /**
  * The environment (F3-072), from {@code renderer.environment()}: which {@code *.env.json} file gives the world its sky,
@@ -47,4 +49,43 @@ public interface Environments {
      * frame and then replaced, so write each frame for as long as it should last, for example for lightning.
      */
     EnvironmentValues values();
+
+    /**
+     * Lays another environment over what is shown (F3-124), as {@link EnvironmentAreaSystem} does: the parts its file
+     * has take the place of those below by the share, the parts it leaves out stay. Later calls lie over earlier ones,
+     * eight at most. It lasts until {@link #clearOver}. The first call for an ID reads its file;
+     * after that calls make no objects.
+     *
+     * @param share 0 for none of it to 1 for all of it
+     * @throws IllegalArgumentException as {@link #show(String)} does
+     */
+    void over(String id, float share);
+
+    /** Takes away everything that {@link #over} laid over the shown environment. */
+    void clearOver();
+
+    /** The time of day, 0 to 24, of a shown environment that has a {@code "day"} (F3-124); -1 for any other. */
+    float hour();
+
+    /** Sets the time of day, 0 to 24. Showing an environment with a {@code "day"} sets its own start. */
+    void setHour(float hour);
+
+    /**
+     * Uses other content than the file's for an environment, wherever it is drawn, for the editor's unsaved changes
+     * (F3-124). It lasts until {@code null}, which brings the file's back.
+     *
+     * @return the mistakes in its list of post effects, which do not keep the rest from running
+     * @throws IllegalArgumentException for an unknown ID or content with other problems (all of them, one a line);
+     *     nothing changes then
+     */
+    List<String> preview(String id, JsonValue content);
+
+    /** Measures from now on what each post effect of the shown environment takes, on desktops only (F3-124). */
+    void measure(boolean on);
+
+    /**
+     * What an entry of the shown environment's list of post effects takes on the graphics card, in milliseconds,
+     * smoothed; -1 while that is not known.
+     */
+    float milliseconds(int entry);
 }

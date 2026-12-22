@@ -173,7 +173,8 @@ final class EnvironmentPanel {
      * @param file the shown file, or null: whether there is a sky, and its picture, are not in the values
      */
     static String json(EnvironmentValues v, JsonValue file) {
-        StringBuilder b = new StringBuilder("{\n  \"version\": 1");
+        StringBuilder b = new StringBuilder("{\n  \"version\": ")
+                .append(file != null && (file.has("post") || file.has("day")) ? 2 : 1);
         JsonValue sky = file == null ? null : file.get("sky");
         if (sky != null) {
             b.append(",\n  \"sky\": { ");
@@ -225,7 +226,7 @@ final class EnvironmentPanel {
                     .append(number(v.contrast)).append(", \"saturation\": ").append(number(v.saturation))
                     .append(", \"tint\": ").append(hex(v.tint)).append(" }");
         }
-        for (String part : new String[] {"air", "wind"}) {   // not among the values: as the file has them (F3-074)
+        for (String part : new String[] {"air", "wind", "post", "day"}) {   // as the file has them (F3-074)
             JsonValue kept = file == null ? null : file.get(part);
             if (kept != null) {
                 b.append(",\n  \"").append(part).append("\": ").append(kept.toJson(JsonWriter.OutputType.json));

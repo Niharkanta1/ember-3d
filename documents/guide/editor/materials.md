@@ -26,6 +26,8 @@ With another shader, values it does not know are left out.
 2. Type a name, such as `rust`, and press **Create**. It is written at once and opens as `material.rust`.
 3. Put it on something: in a prefab, `Model` > `material` > `...`.
 
+To make it shine beyond its edges, its environment needs [bloom](environment.md#post-effects).
+
 ## If something does not work
 | You see | Reason and remedy |
 |---|---|

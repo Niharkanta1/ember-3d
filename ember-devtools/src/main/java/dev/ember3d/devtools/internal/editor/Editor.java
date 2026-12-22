@@ -27,6 +27,8 @@ import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.DirectionalLight;
+import dev.ember3d.render.EnvironmentAreaSystem;
+import dev.ember3d.render.GraphicsSettings;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.PickHit;
 import dev.ember3d.render.PointLight;
@@ -133,7 +135,17 @@ public final class Editor {
     // The open prefab (F3-056); null while a level or model is open.
     private PrefabDocument prefab;
     private MaterialEditor material;
+    private EnvironmentEditor environment;
+    private final Set<String> shownEnvironments = new HashSet<>();   // the same
+    private String litMap;         // what an environment that is opened next is shown in
+    private JsonValue litMapJson;
+    private EnvironmentAreaSystem areas;
+    private boolean showAreas = true;
+    private boolean effectsOff;             // those of environments, for the game's settings to come back
+    private boolean effectsBefore;
+    private ShapeHandles shapeHandles;
     private final Set<String> shownMaterials = new HashSet<>();   // with changes that no file has
+    private String createdEnvironment;   // the same
     private String createdMaterial;   // opens when the game has loaded it
     // The open map (F3-058); null while something else is open. It stays while the game runs, with its undo steps.
     private MapEditor map;
@@ -393,6 +405,8 @@ public final class Editor {
                 }
             } else if (kept.document instanceof MaterialDocument itsMaterial) {
                 openMaterial(itsMaterial, kept.frame);
+            } else if (kept.document instanceof EnvironmentDocument itsEnvironment) {
+                openEnvironment(itsEnvironment, kept.frame);
             } else {
                 openPrefab((PrefabDocument) kept.document, kept.frame);
             }
@@ -482,7 +496,8 @@ public final class Editor {
     public boolean canOpen(String id) {
         Assets assets = context.assets();
         return assets.contains(id) && assets.isLoaded(id)
-                && ("model".equals(assets.type(id)) || "material".equals(assets.type(id)) || isPrefab(assets, id)
+                && ("model".equals(assets.type(id)) || "material".equals(assets.type(id))
+                || "environment".equals(assets.type(id)) || isPrefab(assets, id)
                 || isMap(assets, id));
     }
 
@@ -690,7 +705,15 @@ public final class Editor {
                 List.of(), scene, Editor::toolKeys, e -> e.figure != null, Editor::toggleFigure);
         add(out, editor, "scene.ruler", "Scene", "Ruler", "Measures between two points", List.of(), scene,
                 Editor::toolKeys, e -> e.tools.mode() == SceneTools.Mode.MEASURE, e -> e.tools.measure());
-        add(out, editor, "scene.postEffects", "Scene", "Post effects", "Shows the game's post effects while editing",
+        add(out, editor, "scene.areas", "Scene", "Environments of areas",
+                "Shows an area's environment while the camera is in it", List.of(), scene, Editor::toolKeys,
+                e -> e.showAreas, e -> e.showAreas = !e.showAreas);
+        add(out, editor, "environment.sun", "Scene", "Turn the sun",
+                "Dragging in the scene turns the sun of the open environment", List.of(), panels,
+                e -> e.environment != null, e -> e.environment != null && e.environment.isTurning(),
+                e -> e.environment.turning(!e.environment.isTurning()));
+        add(out, editor, "scene.postEffects", "Scene", "Post effects",
+                "Shows the post effects of the game and its environments",
                 List.of(), scene, Editor::toolKeys, e -> e.postEffects, e -> {
                     e.postEffects = !e.postEffects;
                     e.usePostEffects(e.postEffects);
@@ -850,13 +873,53 @@ public final class Editor {
     public void setForCheck(String component, String field, float value) {
         JsonValue json = new JsonValue((double) value);
         once(() -> {
-            if (material != null) {
+            if (environment != null) {
+                changeEnvironment(component + "." + field, "Change " + component + " " + field,
+                        root -> EnvironmentDocument.with(root, component, field, json));
+            } else if (material != null) {
                 changeMaterial("param " + field, "Change " + field,
                         root -> MaterialDocument.withParam(root, field, json));
             } else {
-                map.setForCheck(component, field, json);
+                map.setValue(component, field, json);
             }
         });
+    }
+
+    /** For the scripted checks: adds a post effect to the open environment and moves it by so many places. */
+    public void addEffectForCheck(String shader, int by) {
+        once(() -> environment.addEffect(shader));
+        int last = EnvironmentDocument.list(environment.document().content(), EnvironmentDocument.POST).size() - 1;
+        for (int i = 0; i < Math.abs(by); i++) {
+            int at = last + i * Integer.signum(by);
+            once(() -> environment.moveEffect(at, Integer.signum(by)));
+        }
+    }
+
+    /** For the scripted checks: begins to place a light or an area, as the Add list does. */
+    public void placeForCheck(String what) {
+        map.placeMade(what);
+    }
+
+    /** For the scripted checks: where a dot of the selected object is in the scene view, or null. */
+    public float[] dotForCheck(int index) {
+        List<ShapeHandles.Dot> dots = ShapeHandles.of(world, map.mainEntity());
+        if (index >= dots.size()) {
+            return null;
+        }
+        Vector2 at = tools.onScreen(dots.get(index).at());
+        return new float[] {view.x() + at.x, view.y() + at.y, dots.get(index).distance()};
+    }
+
+    /** For the scripted checks: how many point lights there are and reach the object lit by most. */
+    public int[] lightsForCheck() {
+        LightCount lights = map.lightCount();
+        return new int[] {lights.allPoints(), lights.points()};
+    }
+
+    /** For the scripted checks: what the open environment is shown in, and its text. */
+    public String environmentForCheck() {
+        return environment == null ? null : environment.map() + "\n"
+                + EnvironmentDocument.text(environment.document().content());
     }
 
     /** For the scripted checks: a value of a material as the game has it. */
@@ -939,17 +1002,21 @@ public final class Editor {
         usePostEffects(postEffects);
         fly.applyTo(camera);
         views.open(renderer);
+        shapeHandles = new ShapeHandles();
         tools = new SceneTools(camera, view, fly, settings, new Things());
         if (map != null) {   // it was open when the editor closed
             document = new EditDocument(world, map.document().id());
             map.enter(world);
             changedOnDisk = !Objects.equals(readFile(), file().onDisk);
         }
+        areas = new EnvironmentAreaSystem(world, renderer.environment(), camera);
+        world.addSystem(areas);
         restoreInWorld();
     }
 
     void exited() {
         tools.end(false);
+        finishChange();
         renderer.setFlatView(0f);
         restoring = keep();   // the file stays open, with its undo steps
         restoring.editing = false;
@@ -964,17 +1031,15 @@ public final class Editor {
         camera.fieldOfView = gameFieldOfView;
         camera.near = gameNear;
         camera.far = gameFar;
+        closeFile();   // an environment's preview goes before the game's own is shown
         renderer.environment().show(gameEnvironment);
+        renderer.environment().clearOver();
         context.debug().setVisible(gameOverlay);
         usePostEffects(true);
         select.accept(World.NONE);
         context.input().releaseAll();   // keys held in the editor must not act in the game
         problems.clear();
-        if (changingKey != null) {
-            finishChange();
-        }
         document = null;
-        closeFile();
         previews = null;
         mapAssetsChanged = false;
         question = null;
@@ -1008,6 +1073,7 @@ public final class Editor {
         }
         moveCamera();
         followMaterials();
+        followEnvironments();
         followPrefab();
         followMap();
         PerspectiveCamera camera = renderer.camera();
@@ -1024,8 +1090,8 @@ public final class Editor {
         if (document == null) {
             return;
         }
-        if (material != null) {
-            if (event.id().equals(material.document().id())) {
+        if (material != null || environment != null) {
+            if (event.id().equals(file().id())) {
                 fileChanged();
             }
         } else if (prefab != null) {
@@ -1098,6 +1164,11 @@ public final class Editor {
                 }
                 if ("material".equals(context.assets().type(asset))) {
                     openMaterial(at(new MaterialDocument(asset, context.assets().get(asset, JsonValue.class)),
+                            context.assets().path(asset), false), frame);
+                    return;
+                }
+                if ("environment".equals(context.assets().type(asset))) {
+                    openEnvironment(at(new EnvironmentDocument(asset, context.assets().get(asset, JsonValue.class)),
                             context.assets().path(asset), false), frame);
                     return;
                 }
@@ -1266,6 +1337,123 @@ public final class Editor {
         open.change(change.apply(open.stepStart()));
     }
 
+    // ---- Environments (F3-124) ----
+
+    private void openEnvironment(EnvironmentDocument next, boolean frame) {
+        if (map != null) {   // it stays in sight
+            litMap = map.document().id();
+            litMapJson = map.document().unsaved() ? PrefabDocument.copy(map.document().json()) : null;
+            frame = false;
+        }
+        select.accept(World.NONE);
+        if (document != null) {
+            document.close();
+        }
+        closeFile();
+        document = new EditDocument(world, next.id());
+        schema();   // makes the panel whose text fields and lists it uses
+        environment = new EnvironmentEditor(next, context.assets(), renderer, prefabPanel, litMap, litMapJson,
+                this::changeEnvironment);
+        changing = -1;
+        changingFrom = null;
+        error = null;
+        problems.clear();
+        changedOnDisk = false;
+        environment.enter();
+        lightAgain();
+        if (frame) {
+            frameAll();
+        }
+        LOG.info("Opened " + next.id());
+    }
+
+    /** Makes what the open environment lights. */
+    private void lightAgain() {
+        select.accept(World.NONE);
+        document.close();
+        IntArray made = environment.show(world, previews());
+        for (int i = 0; i < made.size; i++) {
+            document.add(made.get(i));
+        }
+    }
+
+    private void changeEnvironment(String key, String label, UnaryOperator<JsonValue> change) {
+        EnvironmentDocument open = environment.document();
+        if (!key.equals(changingKey)) {
+            finishChange();
+            changingKey = key;
+            open.beginStep(label);
+        }
+        open.change(change.apply(open.stepStart()));
+    }
+
+    private void followEnvironments() {
+        if (environment != null) {
+            environment.follow();
+        }
+        areas.enabled = map != null && showAreas;
+        if (!areas.enabled) {
+            renderer.environment().clearOver();
+        }
+        shownEnvironments.removeIf(id -> {
+            if (environment != null && environment.document().id().equals(id)) {
+                return true;
+            }
+            if (files.hasUnsaved(id)) {
+                return false;
+            }
+            if (context.assets().contains(id)) {
+                renderer.environment().preview(id, null);
+            }
+            return true;
+        });
+        if (createdEnvironment != null && canOpen(createdEnvironment)) {
+            String id = createdEnvironment;
+            createdEnvironment = null;
+            files.open(id);
+        }
+    }
+
+    /** Writes a new environment, like the open one if there is one; it opens once the game has taken it over. */
+    private void newEnvironment() {
+        if (ImGui.button("New environment")) {
+            newName.set("");
+            ImGui.openPopup("newEnvironment");
+        }
+        if (!ImGui.beginPopup("newEnvironment")) {
+            return;
+        }
+        ImGui.text(environment == null ? "environments/" : "A copy of " + environment.document().id()
+                + ": environments/");
+        ImGui.setNextItemWidth(200f);
+        ImGui.inputTextWithHint("##name", "name", newName);
+        String name = newName.get().trim();
+        String id = "env." + name;
+        boolean right = name.matches("[a-z][a-z0-9-]*");
+        ImGui.textDisabled(!right ? "small letters, digits and -" : context.assets().contains(id)
+                ? id + " exists" : id);
+        ImGui.beginDisabled(!right || context.assets().contains(id));
+        if (ImGui.button("Create")) {
+            createEnvironment(name);
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endDisabled();
+        ImGui.endPopup();
+    }
+
+    /** What the button does; public for the scripted checks. */
+    public void createEnvironment(String name) {
+        String id = "env." + name;
+        EnvironmentDocument made = at(new EnvironmentDocument(id, environment == null ? EnvironmentDocument.empty()
+                : PrefabDocument.copy(environment.document().content())), "environments/" + name + ".env.json", true);
+        try {
+            made.save(assetsDir());
+            createdEnvironment = id;
+        } catch (IOException e) {
+            error = "Cannot write " + made.path + ": " + e.getMessage();
+        }
+    }
+
     /** Shows the open material as it is now, and lets go of changes to others that were given up. */
     private void followMaterials() {
         if (material != null) {
@@ -1341,6 +1529,15 @@ public final class Editor {
 
     /** Closes the open prefab or map. */
     private void closeFile() {
+        if (environment != null) {
+            boolean keep = environment.document().unsaved();   // maps show it while its tab is open
+            environment.leave(keep);
+            if (keep) {
+                shownEnvironments.add(environment.document().id());
+            }
+            litMap = environment.map();
+            environment = null;
+        }
         if (material != null) {
             boolean keep = material.document().unsaved();   // maps show it while its tab is open
             material.leave(keep);
@@ -1739,6 +1936,7 @@ public final class Editor {
             document.close();
         }
         closeFile();
+        litMapJson = null;
         document = new EditDocument(world, id);   // the map keeps its objects itself
         map = new MapEditor(context, renderer, previews(), schema(), next, roomCell(),
                 shapeProblems, this::changeMap, new MapEditor.Scene() {
@@ -1765,6 +1963,11 @@ public final class Editor {
                     @Override
                     public void open(String map, String object) {
                         files.open(map, object);
+                    }
+
+                    @Override
+                    public void openAsset(String id) {
+                        files.open(id);
                     }
                 }, project, marks -> files.keepMarks(id, marks));
         map.mark(files.marks(id));
@@ -1849,12 +2052,13 @@ public final class Editor {
 
     /** Whether what is open can be saved: a prefab or a map. */
     private boolean isFile() {
-        return prefab != null || map != null || material != null;
+        return prefab != null || map != null || material != null || environment != null;
     }
 
     /** The open prefab or map; null for none. */
     private Document<?> file() {
-        return map != null ? map.document() : material != null ? material.document() : prefab;
+        return map != null ? map.document() : material != null ? material.document()
+                : environment != null ? environment.document() : prefab;
     }
 
     private EditHistory history() {
@@ -2130,6 +2334,9 @@ public final class Editor {
             IntArray chosen = map.selectedEntities();
             for (int i = 0; i < chosen.size; i++) {
                 all.ext(extent(chosen.get(i), box));
+                for (ShapeHandles.Dot dot : ShapeHandles.of(world, chosen.get(i))) {   // all a light reaches
+                    all.ext(dot.at());
+                }
             }
             if (all.isValid()) {
                 frame(all);
@@ -2149,7 +2356,8 @@ public final class Editor {
         all.inf();
         IntArray shown = shown();
         for (int i = 0; i < shown.size; i++) {
-            if (world.has(shown.get(i), Transform.class)) {
+            if (world.has(shown.get(i), Transform.class)
+                    && !EnvironmentEditor.FLOOR.equals(world.name(shown.get(i)))) {
                 all.ext(extent(shown.get(i), box));
             }
         }
@@ -2218,8 +2426,13 @@ public final class Editor {
             UnaryOperator<MapDocument.State> copies, UnaryOperator<JsonValue> copy) {
     }
 
+    /** Whether what is seen only shows the open file: a material or an environment. */
+    public boolean looksOnly() {
+        return material != null || environment != null;
+    }
+
     private boolean canTransform(TransformTool.Kind kind) {
-        if (!toolKeys() || document == null || material != null || map != null && map.isPlacing()) {
+        if (!toolKeys() || document == null || looksOnly() || map != null && map.isPlacing()) {
             return false;
         }
         return map != null ? map.main() != null : prefab != null ? hasChild() || part.isEmpty()
@@ -2482,6 +2695,11 @@ public final class Editor {
             }
         }
         tools.shapes(debug);
+        if (environment != null) {
+            environment.shapes(debug, renderer.camera(), fly.focus(point));
+        } else if (map != null && !map.isPlacing() && handlesShown) {
+            shapeHandles.shapes(world, map.mainEntity(), renderer.camera(), debug);
+        }
         if (figure != null) {
             figureShape(debug);
         }
@@ -2532,7 +2750,14 @@ public final class Editor {
         views.draw(toolbarShown);
         boolean onHandle = handles();
         boolean taken = tools.frame();
-        if (!dragging && !taken && (changing >= 0 || changingKey != null) && !ImGui.isAnyItemActive()) {
+        boolean free = !view.pointerTaken() && question == null && !onHandle && !flying && !taken;
+        if (environment != null) {
+            onHandle |= environment.pointer(free);
+        } else if (map != null && !map.isPlacing() && handlesShown) {
+            onHandle |= shapeHandles.pointer(map, tools, view, free, settings.step(TransformTool.Kind.MOVE, ctrl()));
+        }
+        boolean held = environment != null && environment.isHeld() || shapeHandles.isHeld();
+        if (!dragging && !taken && !held && (changing >= 0 || changingKey != null) && !ImGui.isAnyItemActive()) {
             finishChange();   // an inspector or component field was let go
         }
         ImGuiIO io = ImGui.getIO();
@@ -2569,6 +2794,10 @@ public final class Editor {
                 document.replace(0, material.show(world));
                 world.destroy(old);
                 select.accept(World.NONE);
+            }
+        } else if (environment != null) {
+            if (panels && panelShown && environment.draw()) {
+                lightAgain();
             }
         } else if (map != null && panels) {
             map.draw(panelShown);
@@ -2611,7 +2840,7 @@ public final class Editor {
         if (tools.mode() == SceneTools.Mode.TRANSFORM) {
             return false;   // it changes the same things
         }
-        if (!handlesShown || material != null) {
+        if (!handlesShown || looksOnly()) {
             endDrag();
             return false;
         }
@@ -2882,7 +3111,8 @@ public final class Editor {
             openList.used(document.asset());
         }
         if (ImGui.begin("Open")) {
-            ImGui.text(document == null ? "Choose a map, room, model or prefab" : "Open: " + document.asset());
+            ImGui.text(document == null ? "Choose a map, prefab, model, material or environment"
+                    : "Open: " + document.asset());
             if (error != null) {
                 ImGui.textColored(1f, 0.4f, 0.4f, 1f, "Error:");
                 ImGui.textWrapped(error);
@@ -2896,6 +3126,8 @@ public final class Editor {
             ImGui.sameLine();
             newMap();
             newMaterial();
+            ImGui.sameLine();
+            newEnvironment();
             ImGui.setNextItemWidth(-ImGui.getFrameHeight() - 6f);
             ImGui.inputTextWithHint("##openFilter", "filter", filter);
             ImGui.sameLine();
@@ -2997,6 +3229,7 @@ public final class Editor {
     private static OpenTree.Kind kind(Assets assets, String id) {
         return "model".equals(assets.type(id)) ? OpenTree.Kind.MODEL
                 : "material".equals(assets.type(id)) ? OpenTree.Kind.MATERIAL
+                : "environment".equals(assets.type(id)) ? OpenTree.Kind.ENVIRONMENT
                 : isPrefab(assets, id) ? OpenTree.Kind.PREFAB : isMap(assets, id) ? OpenTree.Kind.MAP : null;
     }
 
@@ -3069,6 +3302,17 @@ public final class Editor {
 
     /** Switches the game's post effects off, or those it switched off on again. */
     private void usePostEffects(boolean on) {
+        if (on == effectsOff) {
+            GraphicsSettings settings = renderer.graphics();
+            if (effectsOff) {
+                settings.environmentEffects = effectsBefore;
+            } else {
+                effectsBefore = settings.environmentEffects;
+                settings.environmentEffects = false;
+            }
+            effectsOff = !on;
+            renderer.setGraphicsLevel(renderer.graphicsLevel());
+        }
         if (on) {
             switchedOff.forEach(effect -> effect.enabled = true);
             switchedOff.clear();

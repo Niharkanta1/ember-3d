@@ -15,6 +15,8 @@ import dev.ember3d.devtools.internal.editor.Editor;
 import dev.ember3d.devtools.internal.editor.KeptFile;
 import dev.ember3d.devtools.internal.editor.PlayedFiles;
 import dev.ember3d.ecs.World;
+import dev.ember3d.render.EnvironmentValues;
+import dev.ember3d.render.Environments;
 import imgui.ImGui;
 import imgui.flag.ImGuiPopupFlags;
 import java.io.IOException;
@@ -34,7 +36,9 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWCharCallback;
@@ -106,7 +110,7 @@ public final class EditorChecks {
             checks.script();
             checks.watch();
             EditorMain.open(checks.program, true);
-            boolean all = !"views".equals(System.getProperty("ember.checks.part"));
+            boolean all = System.getProperty("ember.checks.part", "").isEmpty();
             if (all && checks.steps.isEmpty()) {
                 checks.secondStart();
                 EditorMain.open(checks.program, true);
@@ -284,6 +288,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("environment".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-124
+            environments();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         String only = System.getProperty("ember.checks.projects", "");
         for (ProjectFile p : List.copyOf(projects.projects())) {
             if (!only.isEmpty() && !List.of(only.split(",")).contains(p.id())) {
@@ -351,6 +360,7 @@ public final class EditorChecks {
         exits();
         onDevice();
         materials();
+        environments();
         cameraPicture();
         // The map again, with one change, and its game's own Quit button in another project.
         open("demo-world");
@@ -991,6 +1001,196 @@ public final class EditorChecks {
             }
             expect(opened, "a new material must open once the game has loaded it, not " + program.activeId());
         });
+    }
+
+    // ---- Environments, lights and areas (F3-124) ----
+
+    private float[] dot;
+    private byte[] fileBefore;
+
+    private EnvironmentValues light() {
+        return program.host().game().context().renderer().environment().values();
+    }
+
+    private void inEditor(Consumer<Editor> action) {
+        program.host().inside(() -> action.accept(program.host().tools().editorForCheck()));
+    }
+
+    /** The pointer goes to a place in the window, is pressed there, moves on and is let go. */
+    private void drag(Supplier<float[]> from, float right, float down) {
+        after(3, () -> {
+            dot = from.get();
+            pointer(dot[0], dot[1], false);
+        });
+        after(4, () -> pointer(dot[0], dot[1], true));
+        for (int i = 1; i <= 5; i++) {
+            float part = i / 5f;
+            after(2, () -> pointer(dot[0] + right * part, dot[1] + down * part, true));
+        }
+        after(3, () -> pointer(dot[0] + right, dot[1] + down, false));
+        after(4, () -> { });
+    }
+
+    private void environments() {
+        open("demo-physics");
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.yard")));
+        after(30, () -> {
+            stepsBefore = program.openFile().steps();
+            inEditor(e -> e.placeForCheck("(point light)"));
+        });
+        clickAt(560f, 330f);
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        after(10, () -> {
+            expect(program.openFile().steps() == stepsBefore + 1 && scene().selected().equals(List.of("point-light-1")),
+                    "a click must place a light: " + scene().selected());
+            int[] lights = new int[2];
+            inEditor(e -> System.arraycopy(e.lightsForCheck(), 0, lights, 0, 2));
+            say("%d point lights, %d on the object lit by most", lights[0], lights[1]);
+            expect(lights[0] == 3 && lights[1] >= 1, "the yard's two and this one: " + lights[0]);
+        });
+        after(3, () -> key(GLFW.GLFW_KEY_KP_DECIMAL, 0));
+        picture("light-placed", 20);
+        drag(() -> dotAt(0), 60f, 20f);
+        after(5, () -> {
+            float before = dot[2];
+            float now = dotAt(0)[2];
+            say("the light's range was dragged from %.2f to %.2f m", before, now);
+            expect(before == 8f && Math.abs(now - before) > 0.2f && program.openFile().steps() == stepsBefore + 2,
+                    "a drag of a dot must change the range in one step: " + program.openFile().steps());
+            key(GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL);
+        });
+        after(8, () -> {
+            expect(dotAt(0)[2] == 8f, "undone");
+            key(GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL);
+        });
+        after(8, () -> program.host().inside(() -> program.host().tools().selectObject("cave")));
+        after(3, () -> key(GLFW.GLFW_KEY_KP_DECIMAL, 0));
+        picture("area", 20);
+        after(3, () -> program.host().inside(() -> program.host().tools().selectObject("walker")));
+        after(3, () -> key(GLFW.GLFW_KEY_KP_DECIMAL, 0));   // out of the cave
+        // The environment of the map, shown in it.
+        after(3, () -> program.activate("env.day"));
+        after(20, () -> {
+            String shown = program.host().tools().editorForCheck().environmentForCheck();
+            expect(shown != null && shown.startsWith("map.yard\n"), "it must be shown in the map: " + shown);
+            expect(light().fogEnd == 120f, "the day's fog: " + light().fogEnd);
+        });
+        picture("environment", 20);
+        for (int y : new int[] {180, 124}) {   // the headers of the fog and the sun
+            after(3, () -> pointer(1450f, y, false));
+            after(3, () -> pointer(1450f, y, true));
+            after(3, () -> pointer(1450f, y, false));
+        }
+        after(3, () -> inEditor(e -> e.setForCheck("fog", "end", 30f)));
+        after(5, () -> {
+            expect(light().fogEnd == 30f, "a change must show at once: " + light().fogEnd);
+            command("environment.sun");
+        });
+        after(3, () -> dot = new float[] {light().sunDirection.x, light().sunDirection.y});
+        drag(() -> new float[] {handleX(0), handleY(), light().sunDirection.x}, 150f, 40f);
+        picture("environment-sun", 10);
+        after(3, () -> {
+            expect(Math.abs(light().sunDirection.x - dot[2]) > 0.1f && program.openFile().steps() == 2,
+                    "dragging must turn the sun in one step: " + light().sunDirection + ", "
+                    + program.openFile().steps());
+            command("environment.sun");
+            key(GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL);
+        });
+        after(8, () -> {
+            expect(light().sunDirection.x == dot[2] && program.openFile().steps() == 1, "the turn must be undone");
+            inEditor(e -> e.addEffectForCheck("ember.vignette", 0));
+            inEditor(e -> e.addEffectForCheck("ember.glow", -1));
+            fileBefore = readBytes(assets().resolve("environments/day.env.json"));
+        });
+        picture("environment-post", 30);
+        after(3, () -> {
+            String text = program.host().tools().editorForCheck().environmentForCheck();
+            expect(text.contains("\"version\": 2") && text.indexOf("ember.glow") < text.indexOf("ember.vignette"),
+                    "bloom must come first: " + text);
+            program.activate("map.yard");   // which shows it, unsaved
+        });
+        after(20, () -> {
+            expect(light().fogEnd == 30f, "the map must show the unsaved environment: " + light().fogEnd);
+            program.activate("env.day");
+        });
+        after(20, () -> command("file.save"));
+        after(20, () -> {
+            say("saved: %s", new String(readBytes(assets().resolve("environments/day.env.json")),
+                    StandardCharsets.UTF_8).lines().filter(l -> l.contains("post") || l.contains("ember.")).toList());
+            program.activate("map.yard");
+        });
+        after(20, () -> key(GLFW.GLFW_KEY_F5, 0));
+        picture("environment-played", 120);
+        after(3, () -> {
+            Environments played = program.play().game().game().context().renderer().environment();
+            expect(played.values().fogEnd == 30f, "the game must have what was saved: " + played.values().fogEnd);
+            walkerTo(-14f, 0.6f, 13f);
+        });
+        picture("cave-played", 90);
+        after(3, () -> {
+            Environments played = program.play().game().game().context().renderer().environment();
+            expect(Math.abs(played.values().fogEnd - 22f) < 0.01f, "the cave's fog: " + played.values().fogEnd);
+            walkerTo(-9.7f, 0.6f, 13f);
+        });
+        after(20, () -> {
+            float half = program.play().game().game().context().renderer().environment().values().fogEnd;
+            say("the fog ends at 22 m in the cave, at %.1f m on the way out, at 30 m outside", half);
+            expect(half > 22.1f && half < 29.9f, "outside it goes over: " + half);
+            walkerTo(0f, 0.6f, 0f);
+        });
+        after(20, () -> {
+            float out = program.play().game().game().context().renderer().environment().values().fogEnd;
+            expect(out == 30f, "and is gone: " + out);
+            program.play().stop();
+            write(assets().resolve("environments/day.env.json"), fileBefore);
+        });
+        after(90, () -> {
+            expect(light().fogEnd == 120f, "a file changed outside must show again: " + light().fogEnd);
+            program.activate("env.day");
+        });
+        after(20, () -> command("file.close"));
+        after(20, () -> expect("map.yard".equals(program.activeId()), "only the map stays: " + program.activeId()));
+        // An effect of the game's own, before the bloom.
+        open("demo-shaders");
+        after(20, () -> program.activate("env.monitor"));
+        picture("environment-own", 40);
+        after(3, () -> {
+            float[] took = {-1f};
+            program.host().inside(() -> took[0] = program.host().game().context().renderer().environment()
+                    .milliseconds(0));
+            say("the scanlines take %.3f ms here", took[0]);
+            expect(took[0] >= 0f, "each effect's time must be measured");
+            inEditor(e -> e.addEffectForCheck("shader.scanlines", -2));
+        });
+        after(5, () -> {
+            String text = program.host().tools().editorForCheck().environmentForCheck();
+            expect(text.lastIndexOf("shader.scanlines") < text.indexOf("ember.glow"),
+                    "moved before the bloom: " + text);
+            program.commands().find("edit.undo").run().run();
+        });
+        Path demo = repo.resolve("demos/demo-shaders/core/assets");
+        Path made = demo.resolve("environments/check-made.env.json");
+        after(3, () -> {
+            before105 = read(demo.resolve("manifest.json"));
+            inEditor(e -> e.createEnvironment("check-made"));
+        });
+        after(200, () -> {
+            boolean opened = "env.check-made".equals(program.activeId()) && Files.exists(made);
+            try {
+                Files.writeString(demo.resolve("manifest.json"), before105);
+                Files.deleteIfExists(made);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            expect(opened, "a new environment must open once the game has loaded it, not " + program.activeId());
+        });
+    }
+
+    private float[] dotAt(int index) {
+        float[][] out = new float[1][];
+        inEditor(e -> out[0] = e.dotForCheck(index));
+        return out[0];
     }
 
     private float game(String material) {

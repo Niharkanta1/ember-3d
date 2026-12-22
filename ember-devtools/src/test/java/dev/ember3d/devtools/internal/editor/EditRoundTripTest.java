@@ -55,6 +55,9 @@ class EditRoundTripTest {
         MaterialDocument material = new MaterialDocument("material.x", MaterialDocument.empty());
         out.add(new Example(material.edit(material.content(), MaterialDocument.withParam(material.content(), "glow",
                 new JsonValue(2.5)), "Change"), () -> material.text().get()));
+        EnvironmentDocument light = new EnvironmentDocument("env.x", EnvironmentDocument.empty());
+        out.add(new Example(light.edit(light.content(), EnvironmentDocument.with(light.content(), "fog", "end",
+                new JsonValue(30L)), "Change"), () -> light.text().get()));
         World world = new World(true);
         EditDocument level = new EditDocument(world, "level.x");
         int entity = world.create();

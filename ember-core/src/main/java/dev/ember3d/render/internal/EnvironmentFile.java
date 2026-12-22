@@ -13,7 +13,9 @@ import java.util.List;
  */
 final class EnvironmentFile {
 
-    static final int VERSION = 1;
+    static final int VERSION = 2;
+    /** Post effects of one file (F3-124). */
+    static final int MAX_POST = 16;
     /** The gamma models are drawn with ({@code ember/output.glsl}). */
     static final float GAMMA = 2.2f;
 
@@ -52,6 +54,21 @@ final class EnvironmentFile {
     record Grade(float exposure, float contrast, float saturation, float[] tint) {
     }
 
+    /**
+     * A post effect (F3-124). {@code from} is the lowest quality tier or graphics level it runs at, or null;
+     * {@code json} has its parameters, which only its shader can tell.
+     */
+    record Post(int entry, String shader, String from, boolean enabled, JsonValue json) {
+    }
+
+    /** Another environment at an hour of the day, 0 to 24 (F3-124). */
+    record Time(float at, String environment) {
+    }
+
+    /** A day (F3-124): it takes {@code length} seconds and begins at {@code start} o'clock. */
+    record Day(float length, float start, List<Time> times) {
+    }
+
     final Sky sky;
     final Sun sun;
     final Ambient ambient;
@@ -61,9 +78,16 @@ final class EnvironmentFile {
     /** Empty without any; null when the file says nothing. */
     final List<Air> air;
     final Wind wind;
+    /** In the order they run; mistakes in it are in {@link #postProblems} and do not keep the rest from running. */
+    final List<Post> post;
+    /** Whether the file says anything about post effects; an empty list takes away those of what is below it. */
+    final boolean hasPost;
+    final List<String> postProblems;
+    /** Null for a file that is the same at any hour. */
+    final Day day;
 
     private EnvironmentFile(Sky sky, Sun sun, Ambient ambient, Fog fog, Grade grade, Shadows shadows,
-            List<Air> air, Wind wind) {
+            List<Air> air, Wind wind, boolean hasPost, List<Post> post, List<String> postProblems, Day day) {
         this.sky = sky;
         this.sun = sun;
         this.ambient = ambient;
@@ -72,13 +96,17 @@ final class EnvironmentFile {
         this.shadows = shadows;
         this.air = air;
         this.wind = wind;
+        this.hasPost = hasPost;
+        this.post = post;
+        this.postProblems = postProblems;
+        this.day = day;
     }
 
     /** Reads a file; null when it has problems, which are all added to {@code problems}. */
     static EnvironmentFile read(JsonValue root, List<String> problems) {
         int before = problems.size();
         if (root == null || !root.isObject()) {
-            problems.add("must be an object ({ \"version\": 1, ... })");
+            problems.add("must be an object ({ \"version\": 2, ... })");
             return null;
         }
         JsonValue version = null;
@@ -90,6 +118,8 @@ final class EnvironmentFile {
         Part shadows = null;
         JsonValue air = null;
         Part wind = null;
+        JsonValue post = null;
+        Part day = null;
         for (JsonValue v = root.child; v != null; v = v.next) {
             switch (v.name) {
                 case "version" -> version = v;
@@ -102,15 +132,20 @@ final class EnvironmentFile {
                 case "shadows" -> shadows = new Part(v, problems, "softness", "distance", "strength");
                 case "air" -> air = v;
                 case "wind" -> wind = new Part(v, problems, "yaw", "speed", "gusts");
+                case "post" -> post = v;
+                case "day" -> day = new Part(v, problems, "length", "start", "times");
                 default -> problems.add("unknown key \"" + v.name
-                        + "\" (known: version, sky, sun, ambient, fog, grade, shadows, air, wind)");
+                        + "\" (known: version, sky, sun, ambient, fog, grade, shadows, air, wind, post, day)");
             }
         }
         if (version == null || !version.isLong()) {
             problems.add("\"version\" is required (a whole number; current is " + VERSION + ")");
-        } else if (version.asLong() != VERSION) {
+        } else if (version.asLong() < 1 || version.asLong() > VERSION) {
             problems.add("version " + version.asLong() + " is not supported (current is " + VERSION + ")");
+        } else if (version.asLong() < 2 && (post != null || day != null)) {
+            problems.add("\"" + (post != null ? "post" : "day") + "\" needs \"version\": 2");
         }
+        List<String> postProblems = new ArrayList<>();
         EnvironmentFile file = new EnvironmentFile(
                 sky == null ? null : sky(sky),
                 sun == null ? null : sun(sun),
@@ -121,7 +156,9 @@ final class EnvironmentFile {
                         grade.color("tint", false)),
                 shadows == null ? null : shadows(shadows),
                 air == null ? null : air(air, problems),
-                wind == null ? null : wind(wind));
+                wind == null ? null : wind(wind),
+                post != null, post == null ? List.of() : post(post, postProblems), postProblems,
+                day == null ? null : day(day));
         return problems.size() > before ? null : file;
     }
 
@@ -226,6 +263,69 @@ final class EnvironmentFile {
         return all;
     }
 
+    /** Whether a key of an effect's entry is no parameter. */
+    static boolean isPostKey(String key) {
+        return key.equals("shader") || key.equals("from") || key.equals("enabled");
+    }
+
+    private static List<Post> post(JsonValue list, List<String> problems) {
+        List<Post> all = new ArrayList<>();
+        if (!list.isArray()) {
+            problems.add("post: must be a list of effects ([ { \"shader\": \"ember.glow\", ... } ])");
+            return all;
+        }
+        int i = 0;
+        for (JsonValue v = list.child; v != null; v = v.next, i++) {
+            String where = "post[" + i + "]: ";
+            JsonValue shader = v.isObject() ? Part.value(v, "shader") : null;
+            if (shader == null || !shader.isString() || shader.asString().isBlank()) {
+                problems.add(where + "\"shader\" must be the ID of a post effect's shader");
+                continue;
+            }
+            if (all.size() == MAX_POST) {
+                problems.add(where + MAX_POST + " effects are the most; this and later ones are left out");
+                break;
+            }
+            JsonValue from = Part.value(v, "from");
+            if (from != null && !(from.isString() && PostList.isFrom(from.asString()))) {
+                problems.add(where + "\"from\" must be one of " + String.join(", ", PostList.FROM));
+                from = null;
+            }
+            JsonValue enabled = Part.value(v, "enabled");
+            if (enabled != null && !enabled.isBoolean()) {
+                problems.add(where + "\"enabled\" must be true or false");
+                enabled = null;
+            }
+            all.add(new Post(i, shader.asString(), from == null ? null : from.asString(),
+                    enabled == null || enabled.asBoolean(), v));
+        }
+        return all;
+    }
+
+    private static Day day(Part p) {
+        p.required("times");
+        List<Time> all = new ArrayList<>();
+        JsonValue times = p.value("times");
+        if (times != null && (!times.isArray() || times.size < 2)) {
+            p.problem("\"times\" must be a list of two or more ([ { \"at\": 6, \"environment\": ... }, ... ])");
+        }
+        int i = 0;
+        for (JsonValue v = times == null || !times.isArray() ? null : times.child; v != null; v = v.next, i++) {
+            Part t = Part.within(v, p.problems, "day.times[" + i + "]", "at", "environment");
+            t.required("at");
+            JsonValue id = t.value("environment");
+            if (id == null || !id.isString() || id.asString().isBlank()) {
+                t.problem("\"environment\" must be the ID of an environment");
+            }
+            float at = t.number("at", 0f, 0f, 24f);
+            if (!all.isEmpty() && !(at > all.get(all.size() - 1).at)) {
+                t.problem("\"at\" (" + Part.text(at) + ") must be later than the one before it");
+            }
+            all.add(new Time(at, id != null && id.isString() ? id.asString() : ""));
+        }
+        return new Day(p.number("length", 600f, 1f, 1e6f), p.number("start", 12f, 0f, 24f), all);
+    }
+
     private static Wind wind(Part p) {
         p.required("yaw");
         p.required("speed");
@@ -297,6 +397,10 @@ final class EnvironmentFile {
 
         /** By exact name; {@code JsonValue.get} ignores upper and lower case. */
         JsonValue value(String key) {
+            return value(json, key);
+        }
+
+        static JsonValue value(JsonValue json, String key) {
             for (JsonValue v = json.isObject() ? json.child : null; v != null; v = v.next) {
                 if (v.name.equals(key)) {
                     return v;

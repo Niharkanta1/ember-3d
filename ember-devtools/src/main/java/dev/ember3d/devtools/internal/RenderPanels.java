@@ -9,6 +9,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.BoundingBox;
 import com.badlogic.gdx.math.collision.Ray;
 import com.badlogic.gdx.utils.IntArray;
+import dev.ember3d.devtools.internal.editor.LightShapes;
 import dev.ember3d.camera.OrbitCamera;
 import dev.ember3d.camera.TopDownCamera;
 import dev.ember3d.data.ComponentDrawing;
@@ -45,7 +46,6 @@ final class RenderPanels {
 
     private static final Color SELECTION = new Color(1f, 0.9f, 0.1f, 1f);
     private static final Color BOUNDS = new Color(0.4f, 0.9f, 1f, 1f);
-    private static final Color LIGHT = new Color(1f, 0.8f, 0.4f, 1f);
     private static final Color COLLIDER = new Color(0.3f, 1f, 0.4f, 1f);
     private static final Color TRIGGER = new Color(1f, 0.8f, 0.2f, 1f);
     private final FloatArray outline = new FloatArray();
@@ -184,54 +184,7 @@ final class RenderPanels {
         ids.clear();
         world.entities(ids);
         for (int i = 0; i < ids.size; i++) {
-            int e = ids.get(i);
-            if (world.get(e, Transform.class) == null) {
-                continue;
-            }
-            PointLight point = world.get(e, PointLight.class);
-            SpotLight spot = world.get(e, SpotLight.class);
-            DirectionalLight sun = world.get(e, DirectionalLight.class);
-            if (point == null && spot == null && sun == null) {
-                continue;
-            }
-            world.transforms().getWorldPosition(e, position);
-            world.transforms().getWorldForward(e, direction);
-            if (point != null) {
-                debug.sphere(position.x, position.y, position.z, point.range, LIGHT);
-            }
-            if (spot != null) {
-                spotCone(debug, spot);
-            }
-            if (sun != null) {
-                debug.line(position.x, position.y, position.z, position.x + direction.x * 3f,
-                        position.y + direction.y * 3f, position.z + direction.z * 3f, LIGHT);
-                debug.cross(position.x, position.y, position.z, 0.5f, LIGHT);
-            }
-        }
-    }
-
-    /** Four lines from the light to the rim of its cone at its range, and the rim as a 16-sided ring. */
-    private void spotCone(DebugOverlay debug, SpotLight spot) {
-        Vector3 side = new Vector3(direction).crs(Vector3.Y);
-        if (side.isZero(1e-4f)) {
-            side.set(Vector3.X);
-        }
-        side.nor();
-        Vector3 up = new Vector3(side).crs(direction).nor();
-        float radius = spot.range * (float) Math.tan(Math.toRadians(spot.outerAngle));
-        Vector3 centre = new Vector3(direction).scl(spot.range).add(position);
-        Vector3 previous = new Vector3();
-        Vector3 point = new Vector3();
-        for (int i = 0; i <= 16; i++) {
-            double a = Math.PI * 2 * i / 16;
-            point.set(centre).mulAdd(side, (float) Math.cos(a) * radius).mulAdd(up, (float) Math.sin(a) * radius);
-            if (i > 0) {
-                debug.line(previous.x, previous.y, previous.z, point.x, point.y, point.z, LIGHT);
-            }
-            if (i % 4 == 0 && i < 16) {
-                debug.line(position.x, position.y, position.z, point.x, point.y, point.z, LIGHT);
-            }
-            previous.set(point);
+            LightShapes.draw(world, ids.get(i), debug);
         }
     }
 
