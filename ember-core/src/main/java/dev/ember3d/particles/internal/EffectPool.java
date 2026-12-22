@@ -148,21 +148,10 @@ public final class EffectPool implements BillboardSource, EffectSink {
         if (p == null) {
             return 0;
         }
-        int n = data.emitters.length;
-        if (p.clouds.length < n) {
-            p.clouds = new Cloud[n];
-            p.carry = new float[n];
-            p.walked = new float[n];
-            p.shownLight = new float[n];
-        }
-        Arrays.fill(p.carry, 0f);
-        Arrays.fill(p.walked, 0f);
-        Arrays.fill(p.shownLight, 0f);
+        begin(p, data);
         p.used = true;
         p.id = name;
-        p.data = data;
         p.world = host.world();
-        p.time = 0;
         p.speed = 1f;
         p.scale = 1f;
         p.once = once;
@@ -180,6 +169,22 @@ public final class EffectPool implements BillboardSource, EffectSink {
         }
         playing.add(p);
         return p.handle();
+    }
+
+    /** From its start, without any particles. */
+    private static void begin(PlayedEffect p, EffectData data) {
+        int n = data.emitters.length;
+        if (p.clouds.length < n) {
+            p.clouds = new Cloud[n];
+            p.carry = new float[n];
+            p.walked = new float[n];
+            p.shownLight = new float[n];
+        }
+        Arrays.fill(p.carry, 0f);
+        Arrays.fill(p.walked, 0f);
+        Arrays.fill(p.shownLight, 0f);
+        p.data = data;
+        p.time = 0;
     }
 
     private final Quaternion quaternion = new Quaternion();
@@ -291,6 +296,16 @@ public final class EffectPool implements BillboardSource, EffectSink {
     }
 
     private void end(PlayedEffect p) {
+        clear(p);
+        p.used = false;
+        p.data = null;
+        p.world = null;
+        p.generation = p.generation + 1 & (1 << 31 - SLOT_BITS) - 1;
+        p.generation = Math.max(1, p.generation);
+        playing.removeValue(p, true);
+    }
+
+    private void clear(PlayedEffect p) {
         for (int i = 0; i < p.data.emitters.length; i++) {
             Cloud c = p.clouds[i];
             if (c != null) {
@@ -303,12 +318,6 @@ public final class EffectPool implements BillboardSource, EffectSink {
                 p.clouds[i] = null;
             }
         }
-        p.used = false;
-        p.data = null;
-        p.world = null;
-        p.generation = p.generation + 1 & (1 << 31 - SLOT_BITS) - 1;
-        p.generation = Math.max(1, p.generation);
-        playing.removeValue(p, true);
     }
 
     private Array<Cloud> spare(int size) {
@@ -327,6 +336,13 @@ public final class EffectPool implements BillboardSource, EffectSink {
             Array<Cloud> its = spare(1 << bits);
             c = its.size > 0 ? its.pop() : new Cloud(1 << bits);
             p.clouds[emitter] = c;
+        } else if (c.size < p.data.emitters[emitter].max) {   // its file asks for more since it began
+            p.clouds[emitter] = null;
+            Cloud larger = cloud(p, emitter);
+            larger.take(c);
+            c.count = 0;
+            spare(c.size).add(c);
+            return larger;
         }
         return c;
     }
@@ -341,11 +357,27 @@ public final class EffectPool implements BillboardSource, EffectSink {
         looked = true;
     }
 
+    /** For tools (F3-122): how fast it goes. */
+    float pace = 1f;
+    private long updating;
+    private long writing;
+
+    /** What the last frame took. */
+    long nanos() {
+        return updating + writing;
+    }
+
     @Override
     public void update(float delta) {
-        if (!(delta > 0f)) {
+        if (!(delta * pace > 0f)) {
             return;
         }
+        long start = System.nanoTime();
+        advance(delta * pace);
+        updating = System.nanoTime() - start;
+    }
+
+    private void advance(float delta) {
         World world = host.world();
         time += delta;
         raysLeft = rays;
@@ -364,20 +396,13 @@ public final class EffectPool implements BillboardSource, EffectSink {
                 continue;
             }
             EffectData now = effects.data(p.id);
-            if (now == null || now != p.data && now.emitters.length != p.data.emitters.length) {
-                boolean again = now != null;
-                String id = p.id;
-                float x = p.x;
-                float y = p.y;
-                float z = p.z;
-                end(p);   // its file has other emitters now: from the start
-                if (again && p.followed) {
-                    continue;
-                }
-                if (again) {
-                    play(id, x, y, z, null, false);
-                }
+            if (now == null) {
+                end(p);
                 continue;
+            }
+            if (now != p.data && now.emitters.length != p.data.emitters.length) {
+                clear(p);
+                begin(p, now);   // its file has other emitters now: from the start
             }
             p.data = now;
             if (p.followed && p.asked < frame - 1) {
@@ -1202,6 +1227,13 @@ public final class EffectPool implements BillboardSource, EffectSink {
 
     @Override
     public int write(float[] out, Camera camera) {
+        long start = System.nanoTime();
+        int n = quads(out, camera);
+        writing = System.nanoTime() - start;
+        return n;
+    }
+
+    private int quads(float[] out, Camera camera) {
         looks.reset();
         far(camera);
         int all = 0;

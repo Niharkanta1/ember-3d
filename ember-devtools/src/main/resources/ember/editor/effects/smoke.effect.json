@@ -1,0 +1,6 @@
+{ "version": 2, "maxDistance": 80, "emitters": [
+  { "name": "smoke", "loop": true, "rate": 9, "shape": { "type": "cone", "radius": 0.25, "angle": 8 },
+    "lifetime": [3, 4.5], "speed": [0.9, 1.5], "drag": 0.15, "size": { "value": [1.3, 1.9], "curve": [[0, 0.35], [1, 1.5]] },
+    "turn": [0, 360], "spin": [-20, 20], "color": ["#8a8680", "#6c6864"],
+    "alpha": { "curve": [[0, 0], [0.15, 0.55], [1, 0]] }, "texture": "texture.fx-smoke", "sheet": { "columns": 2, "rows": 2, "random": true }, "blend": "alpha", "sort": true, "lit": 0.7, "soft": 0.4,
+    "wind": 0.8, "turbulence": { "strength": 0.3, "scale": 1.5 } } ] }

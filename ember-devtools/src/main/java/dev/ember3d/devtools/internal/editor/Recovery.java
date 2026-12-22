@@ -140,6 +140,8 @@ public final class Recovery implements AutoCloseable {
                 case "terrain" -> new TerrainDocument(found.id(), new JsonReader().parse(text), null,
                         json.getString("path").replaceAll("\\.terrain\\.json$", TerrainDocument.NUMBERS));
                 case "dungeon" -> new DungeonDocument(found.id(), start);
+                case "effect" -> new EffectDocument(found.id(), false, start);
+                case "trail" -> new EffectDocument(found.id(), true, start);
                 case "material" -> new MaterialDocument(found.id(), start);
                 default -> new PrefabDocument(found.id(), start, null);
             };

@@ -1,0 +1,13 @@
+{ "version": 2, "maxDistance": 80, "emitters": [
+  { "name": "water", "loop": true, "rate": 90, "offset": [0, 4, 0], "direction": [0, 0, 1],
+    "shape": { "type": "line", "length": 2, "spread": 4 }, "lifetime": 0.95, "speed": [0.7, 1], "gravity": 9.8,
+    "draw": "stretched", "stretch": 0.09, "size": { "value": [0.16, 0.26], "curve": [[0, 0.7], [1, 1.2]] },
+    "color": ["#d8ecf4", "#b4d6e6"], "alpha": { "curve": [[0, 0], [0.1, 0.55], [1, 0.4]] }, "blend": "alpha", "lit": 0.6,
+    "collide": { "with": "ground", "then": "die" }, "onHit": { "start": "drops", "chance": 0.35 } },
+  { "name": "drops", "bursts": [[0, 2, 3]], "shape": { "type": "cone", "radius": 0.05, "angle": 40 },
+    "lifetime": [0.3, 0.5], "speed": [1.2, 2.4], "gravity": 9.8, "size": [0.03, 0.05], "color": "#e4f2f8c0",
+    "blend": "alpha", "lit": 0.6 },
+  { "name": "spray", "loop": true, "rate": 8, "offset": [0, 0.15, 0.8], "shape": { "type": "box", "size": [2.2, 0.1, 0.5] },
+    "lifetime": [1.2, 2], "speed": [0.3, 0.7], "size": { "value": [0.9, 1.4], "curve": [[0, 0.5], [1, 1.3]] },
+    "turn": [0, 360], "color": "#e8f4fa", "alpha": { "curve": [[0, 0], [0.25, 0.22], [1, 0]] }, "texture": "texture.fx-smoke", "sheet": { "columns": 2, "rows": 2, "random": true }, "blend": "alpha",
+    "lit": 0.7, "soft": 0.4, "wind": 0.5 } ] }

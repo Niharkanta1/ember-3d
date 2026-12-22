@@ -1,6 +1,6 @@
 # F3-122 — The particle editor
 
-- Status: Approved 2026-12-22
+- Status: Implemented 2026-12-23
 - Phase: 7
 - Module / package: `ember-editor`
 - Depends on: F3-107, F3-120, F3-121
@@ -51,3 +51,32 @@ The preview runs the game's own `Particles` in a world of its own, so it shows w
 ## Risks and open questions
 The PC's milliseconds say little about the phone. *Proposed:* the limit counts particles and overdraw, with the phone's
 measured cost for each.
+
+## Implementation notes (I3-1243, 2026-12-23)
+- **Core:** `EffectPreview` (`Particles.preview()`) shows content that no file has, sets the pace, goes on by hand,
+  gives the corners of all quads and the cost. The editor uses the game's own reader for problems; the last good
+  content goes on playing.
+- **Files that change:** an effect whose file gets another number of emitters now begins again in its place, with its
+  handle. Before, an `EffectSource` lost it.
+- `EffectFields` is the table of all keys, with kind, limits and help; the panel is drawn from it. `EffectDocumentTest`
+  writes every field in every form and has the game's reader read it, so table and reader cannot drift apart.
+- `EffectStage` plays the open file: ground, wall, figure or map; the source's way; its own time. Going to a time starts
+  again with the seed and takes up to 300 steps.
+- `CurveMath` and `CurveWidget` are free of effects, for the shader graph and others.
+- `ReadyEffects`: eleven files in `ember-devtools/src/main/resources/ember/editor/effects`, their three pictures made by
+  `tools/dev-scripts/make_effect_pictures.py`. A new effect copies the pictures it names into the game.
+- Effects are placed in maps as objects with `"set": { "EffectSource.effect": id }`. The scenes of `demo-tiles` got an
+  `EffectSourceSystem`.
+
+**Deviations:** help comes from the table and not from `@FieldHelp`, since effects are files and not components. The
+preview runs in the editor's world, not in one of its own. The wall is only hit by emitters that name a collider, as
+in a game. `CurveWidget` takes and returns the file's lists instead of a `CurveValue`.
+
+**Measured on the phone (RMX3461):** 48 layers over the whole screen stay at 60 fps, 96 take 28 ms a frame, so a layer
+costs at most 0.3 ms. The estimate counts 0.001 ms a particle, 0.026 ms a trail and 0.3 ms a layer; over 4 ms it is red.
+
+**Checked:** `runChecks -Ppart=effects`: a campfire from an empty effect, each change one step, undo and redo, a mistake
+that is told, saved, placed in a map with a click, seen there and in the played map; an explosion, a blade and lightning
+from ready ones. **Not checked:** panels by hand, dragging of the dots, curves and bars with a real mouse (their
+arithmetic is tested), the ready effects on the phone.
+Full tests 2939, 0 failed, 6 skipped; the pictures of `demo-shaders` are as before.

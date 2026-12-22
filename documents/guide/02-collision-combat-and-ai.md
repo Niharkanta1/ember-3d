@@ -548,6 +548,8 @@ large costs more than what is many: ten clouds of smoke over the whole screen ar
 A mistake in a file is said with its emitter and key; saved changes show in a running game. `demo-shaders` has a
 campfire, a blast, a portal and falling leaves (key E).
 
+Effects, trails and beams are made and tried in the editor: see [its page about effects](editor/effects.md).
+
 ### Trails and beams
 A trail is a ribbon behind something that moves. Add `new TrailSystem(world, context.particles())` to the scene, then
 give an entity one of these components (in code, in a prefab or in a map):

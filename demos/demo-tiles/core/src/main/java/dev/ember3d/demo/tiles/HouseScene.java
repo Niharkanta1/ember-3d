@@ -18,6 +18,7 @@ import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.ai.Brain;
 import dev.ember3d.kit.character.CharacterControlsSystem;
+import dev.ember3d.particles.EffectSourceSystem;
 import dev.ember3d.render.Model;
 import dev.ember3d.terrain.TerrainPlantSystem;
 
@@ -63,6 +64,7 @@ final class HouseScene extends Scene {
         if (play.player != World.NONE) {
             camera.target = world().ref(play.player);
         }
+        world().addSystem(new EffectSourceSystem(world(), context.particles()));
         world().addSystem(new TopDownCameraSystem(world(), context.renderer().camera(), context.time()));
         Table row = new Table();
         row.setFillParent(true);

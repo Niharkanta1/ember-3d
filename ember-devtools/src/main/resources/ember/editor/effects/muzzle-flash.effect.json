@@ -1,0 +1,12 @@
+{ "version": 2, "priority": 3, "maxDistance": 60, "emitters": [
+  { "name": "star", "bursts": [[0, 1]], "space": "source", "offset": [0, 0, 0.1], "lifetime": 0.05, "speed": 0,
+    "turn": [0, 360], "size": [0.45, 0.6], "texture": "texture.fx-flash", "color": "#ffe0a0",
+    "light": { "color": "#ffc070", "intensity": 14, "range": 5 } },
+  { "name": "tongue", "bursts": [[0, 5]], "space": "source", "direction": [0, 0, 1],
+    "shape": { "type": "cone", "radius": 0.02, "angle": 6 }, "lifetime": [0.04, 0.07], "speed": [3, 7],
+    "size": { "value": [0.16, 0.26], "curve": [[0, 0.6], [1, 0.3]] },
+    "color": { "gradient": [[0, "#fff0c0"], [1, "#ff8020"]] } },
+  { "name": "smoke", "bursts": [[0, 2]], "direction": [0, 0, 1], "shape": { "type": "cone", "radius": 0.02, "angle": 12 },
+    "lifetime": [0.4, 0.7], "speed": [0.5, 1.2], "drag": 2, "size": { "value": 0.35, "curve": [[0, 0.4], [1, 1.4]] },
+    "turn": [0, 360], "color": "#a09a92", "alpha": { "curve": [[0, 0.3], [1, 0]] }, "texture": "texture.fx-smoke", "sheet": { "columns": 2, "rows": 2, "random": true }, "blend": "alpha", "lit": 0.7 }
+  ] }

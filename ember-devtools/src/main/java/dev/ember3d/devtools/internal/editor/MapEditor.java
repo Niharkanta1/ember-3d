@@ -846,6 +846,7 @@ final class MapEditor {
             ImGui.textDisabled("Add, then click where");
             List<String> ids = new ArrayList<>(components.ids("prefab"));
             ids.addAll(components.ids("model"));
+            ids.addAll(components.ids("effect"));
             ids.removeIf(id -> !context.assets().isLoaded(id));
             for (String id : context.assets().ids()) {
                 if (TileView.isTileMap(context.assets(), id) || !hasTerrain() && isTerrain(context.assets(), id)) {
@@ -872,8 +873,7 @@ final class MapEditor {
             } else if (chosen != null && isTerrain(context.assets(), chosen)) {
                 addTerrain(chosen);
             } else if (chosen != null) {
-                startPlacing("model".equals(context.assets().type(chosen)) ? "model" : "prefab", chosen,
-                        MapDocument.stem(chosen));
+                startPlacing(chosen);
             }
             ImGui.endPopup();
         }
@@ -1026,6 +1026,17 @@ final class MapEditor {
         return world;
     }
 
+    /** An effect comes as an object with an EffectSource (F3-122). */
+    void startPlacing(String asset) {
+        String type = context.assets().type(asset);
+        if ("effect".equals(type)) {
+            startPlacing(new JsonReader().parse("{ \"set\": { \"EffectSource.effect\": "
+                    + PrefabFiles.quoted(asset) + " } }"), MapDocument.stem(asset));
+        } else {
+            startPlacing("model".equals(type) ? "model" : "prefab", asset, MapDocument.stem(asset));
+        }
+    }
+
     private void startPlacing(String key, String value, String name) {
         JsonValue keys = new JsonValue(JsonValue.ValueType.object);
         if (key != null) {
@@ -1088,7 +1099,7 @@ final class MapEditor {
     boolean canPlace(String id) {
         Assets assets = context.assets();
         return assets.contains(id) && assets.isLoaded(id)
-                && ("model".equals(assets.type(id)) || Editor.isPrefab(assets, id));
+                && ("model".equals(assets.type(id)) || "effect".equals(assets.type(id)) || Editor.isPrefab(assets, id));
     }
 
     /**
@@ -1097,7 +1108,7 @@ final class MapEditor {
      */
     void drag(String id, Ray ray, float step) {
         if (!id.equals(dragged) || placing == null) {
-            startPlacing("model".equals(context.assets().type(id)) ? "model" : "prefab", id, MapDocument.stem(id));
+            startPlacing(id);
             dragged = id;
             surface = new SurfacePick(world, context.assets(), renderer.picking());
         }
@@ -1797,13 +1808,15 @@ final class MapEditor {
             ImGui.inputTextWithHint("##placeFilter", "filter", placeFilter);
             String wanted = placeFilter.get().trim().toLowerCase(Locale.ROOT);
             if (ImGui.beginChild("placeList")) {
-                for (String kind : new String[] {"prefab", "model"}) {
+                for (String kind : new String[] {"prefab", "model", "effect"}) {
                     for (String id : components.ids(kind)) {
                         if (id.toLowerCase(Locale.ROOT).contains(wanted)) {
                             ImGui.beginDisabled(!context.assets().isLoaded(id));
-                            boolean now = placing != null && id.equals(placing.getString(kind, null));
+                            boolean now = placing != null && (id.equals(placing.getString(kind, null))
+                                    || placing.has("set") && id.equals(placing.get("set").getString(
+                                    "EffectSource.effect", null)));
                             if (ImGui.selectable(id, now)) {
-                                startPlacing(kind, id, MapDocument.stem(id));
+                                startPlacing(id);
                             }
                             ImGui.endDisabled();
                         }

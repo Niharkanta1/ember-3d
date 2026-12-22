@@ -280,11 +280,27 @@ public final class RibbonPool implements BillboardSource {
         this.bones = bones;
     }
 
+    /** For tools (F3-122): how fast it goes. */
+    float pace = 1f;
+    private long updating;
+    private long writing;
+
+    /** What the last frame took. */
+    long nanos() {
+        return updating + writing;
+    }
+
     @Override
     public void update(float delta) {
-        if (!(delta > 0f)) {
+        if (!(delta * pace > 0f)) {
             return;
         }
+        long start = System.nanoTime();
+        advance(delta * pace);
+        updating = System.nanoTime() - start;
+    }
+
+    private void advance(float delta) {
         World world = host.world();
         double before = time;
         time += delta;
@@ -560,6 +576,13 @@ public final class RibbonPool implements BillboardSource {
 
     @Override
     public int write(float[] out, Camera camera) {
+        long start = System.nanoTime();
+        int n = quads(out, camera);
+        writing = System.nanoTime() - start;
+        return n;
+    }
+
+    private int quads(float[] out, Camera camera) {
         eye.set(camera.position);
         look.set(camera.direction);
         parallel = camera.projection.val[Matrix4.M33] != 0f;

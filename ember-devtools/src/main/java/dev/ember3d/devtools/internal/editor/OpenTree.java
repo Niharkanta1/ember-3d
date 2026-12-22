@@ -21,6 +21,7 @@ final class OpenTree {
         MAP("Maps", "map."), PREFAB("Prefabs", "prefab."), MATERIAL("Materials", "material."),
         ENVIRONMENT("Environments", "env."), TILE_MAP("Tile maps", "tilemap."), TILE_SET("Tile sets", "tileset."),
         DUNGEON("Dungeons", "dungeon."), TERRAIN("Terrain", "terrain."),
+        EFFECT("Effects", "effect."), TRAIL("Trails and beams", "trail."),
         MODEL("Models", "model.");
 
         final String title;

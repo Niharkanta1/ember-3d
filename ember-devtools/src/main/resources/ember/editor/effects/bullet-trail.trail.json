@@ -1,0 +1,2 @@
+{ "version": 1, "seconds": 0.12, "pointEvery": 0.3, "width": [0.035, 0.01],
+  "color": { "gradient": [[0, "#fff4d0"], [0.3, "#ffc060c0"], [1, "#ff902000"]] } }

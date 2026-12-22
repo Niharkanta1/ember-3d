@@ -108,6 +108,7 @@ class EditorProgram extends ApplicationAdapter {
     private final SecondMap second = new SecondMap(r -> chosen = r, this::activate);   // beside the edited one
     private boolean secondWasShown;
     private boolean planWasShown;
+    private boolean timeWasShown;
     private boolean gameChosen;     // the Game panel was chosen after the Scene panel, and has the panels round it
     private boolean gameWasShown;
     private boolean gameWasChosen;  // in the last frame
@@ -642,6 +643,12 @@ class EditorProgram extends ApplicationAdapter {
             placeBeside("Plan###editorPlan");
         }
         planWasShown = plan;
+        boolean time = host != null && host.tools().editing() && host.tools().showsEffect();
+        if (time && !timeWasShown) {
+            placeWithLog("Time line###editorTimeline");
+            toFront(List.of("Time line###editorTimeline"));
+        }
+        timeWasShown = time;
         dockSpace();
         followWanted();
         runCommand();
@@ -1482,6 +1489,26 @@ class EditorProgram extends ApplicationAdapter {
         imgui.internal.ImGui.dockBuilderDockWindow(SCENE_PANEL, left.get());
         imgui.internal.ImGui.dockBuilderDockWindow(window, right);
         imgui.internal.ImGui.dockBuilderFinish(imgui.internal.ImGui.getID("panels"));
+    }
+
+    /** Into the group of the log, unless the user has given it another place. */
+    private void placeWithLog(String window) {
+        String layout = ImGui.saveIniSettingsToMemory();
+        if (dockOf(layout, window.substring(window.indexOf("###") + 3)) != null) {
+            return;
+        }
+        Integer log = dockOf(layout, "Log");
+        if (log != null && imgui.internal.ImGui.dockBuilderGetNode(log).isValidPtr()) {
+            imgui.internal.ImGui.dockBuilderDockWindow(window, log);
+        }
+    }
+
+    private static Integer dockOf(String layout, String window) {
+        int at = layout.indexOf("[Window][" + window + "]");
+        int end = at < 0 ? -1 : layout.indexOf("\n\n", at);
+        String entry = at < 0 ? "" : layout.substring(at, end < 0 ? layout.length() : end);
+        int dock = entry.indexOf("DockId=");
+        return dock < 0 ? null : Integer.decode(entry.substring(dock + 7).split("[,\\s]")[0]);
     }
 
     /** Gives what was opened a tab, and writes down which files are open when that has changed. */

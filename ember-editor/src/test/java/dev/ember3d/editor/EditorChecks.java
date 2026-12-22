@@ -308,6 +308,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("effects".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-122
+            effects();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("guess".equals(System.getProperty("ember.checks.part"))) {   // a tile set from models of one's own
             guessed(System.getProperty("ember.checks.guess", ""));
             then(() -> Gdx.app.exit());
@@ -1567,6 +1572,115 @@ public final class EditorChecks {
         cleanTiles();
     }
 
+    private void effect(String what, String name, String value) {
+        after(1, () -> inEditor(e -> e.effectForCheck(what, name, value)));
+    }
+
+    private void effectOpens(String id) {
+        steps.add(new Step(() -> frames >= 300 || id.equals(program.activeId()), () ->
+                expect(id.equals(program.activeId()), id + " must open, not " + program.activeId())));
+        after(10, () -> inEditor(e -> expect(e.effectProblemForCheck() == null, id + ": "
+                + e.effectProblemForCheck())));
+    }
+
+    private String effectText() {
+        String[] out = new String[1];
+        inEditor(e -> out[0] = e.effectTextForCheck());
+        return out[0];
+    }
+
+    /** A campfire from an empty effect, saved, placed in a map and played; then a blast, a blade and lightning. */
+    private void effects() {
+        yard("{ \"name\": \"player\", \"prefab\": \"prefab.player\", \"position\": [19, 0.05, 28.4] } ], "
+                + "\"tiles\": [ { \"name\": \"house\", \"map\": \"tilemap.house\" }");
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.check-yard")));
+        after(20, () -> inEditor(e -> e.effectForCheck("new", "check-camp", "0")));
+        effectOpens("effect.check-camp");
+        picture("effect-empty", 60);
+        effect("rename", "flames", "0");
+        effect("set", "rate", "45");
+        effect("set", "shape.type", "\"cone\"");
+        effect("set", "shape.radius", "0.28");
+        effect("set", "shape.angle", "8");
+        effect("set", "lifetime", "[0.5, 0.95]");
+        effect("set", "speed", "[1.1, 1.9]");
+        effect("set", "size", "{ \"value\": [0.55, 0.85], \"curve\": [[0, 0.5], [0.25, 1], [1, 0.1]] }");
+        effect("set", "color", "{ \"gradient\": [[0, \"#ffd27a\"], [0.35, \"#ff8a2a\"], [0.8, \"#c0301080\"], "
+                + "[1, \"#40100000\"]] }");
+        effect("set", "alpha", "{ \"curve\": [[0, 0], [0.15, 0.4], [1, 0.3]] }");
+        effect("on", "Turbulence", "");
+        effect("set", "turbulence.strength", "0.3");
+        effect("on", "Light", "");
+        effect("add", "", "");
+        effect("choose", "", "1");
+        effect("rename", "smoke", "1");
+        effect("set", "rate", "7");
+        effect("set", "offset", "[0, 0.9, 0]");
+        effect("set", "lifetime", "[2.5, 4]");
+        effect("set", "size", "{ \"value\": [1, 1.5], \"curve\": [[0, 0.35], [1, 1.5]] }");
+        effect("set", "color", "\"#55504c\"");
+        effect("set", "alpha", "{ \"curve\": [[0, 0], [0.2, 0.3], [1, 0]] }");
+        effect("set", "blend", "\"alpha\"");
+        effect("choose", "", "0");
+        after(5, () -> {
+            expect(program.openFile().steps() == 22, "every change is one step: " + program.openFile().steps());
+            inEditor(e -> expect(e.effectProblemForCheck() == null, "the campfire: " + e.effectProblemForCheck()));
+        });
+        picture("effect-campfire", 200);
+        effect("at", "", "2.5");
+        picture("effect-at", 10);
+        after(3, () -> {
+            textBefore = effectText();
+            command("edit.undo");
+        });
+        after(3, () -> {
+            expect(!effectText().equals(textBefore), "undo takes the last change back");
+            command("edit.redo");
+        });
+        after(3, () -> expect(effectText().equals(textBefore), "redo brings it back"));
+        effect("set", "shape.type", "\"model\"");
+        after(3, () -> inEditor(e -> {
+            String problem = e.effectProblemForCheck();
+            expect(problem != null && problem.contains("model"), "a shape without its model must be told: " + problem);
+        }));
+        after(3, () -> command("edit.undo"));
+        after(3, () -> command("file.save"));
+        after(10, () -> {
+            expect(read(tiled("effects/check-camp.effect.json")).contains("\"name\": \"smoke\""), "it is saved");
+            program.activate("map.check-yard");
+        });
+        after(20, () -> {
+            stepsBefore = program.openFile().steps();
+            program.host().inside(() -> program.host().tools().selectObject("player"));
+        });
+        after(3, () -> key(GLFW.GLFW_KEY_KP_DECIMAL, 0));
+        after(20, () -> inEditor(e -> e.placeForCheck("effect.check-camp")));
+        clickAt(640f, 300f);
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        after(5, () -> expect(program.openFile().steps() == stepsBefore + 1, "a click must place the effect: "
+                + program.openFile().steps()));
+        picture("effect-in-map", 150);
+        after(3, () -> command("file.save"));
+        after(10, () -> expect(read(tiled("maps/check-yard.map.json")).contains("effect.check-camp"),
+                "the map has it: " + read(tiled("maps/check-yard.map.json"))));
+        dungeonPlays("map.check-yard", "effect-plays");
+        after(5, () -> inEditor(e -> e.effectForCheck("new", "check-blast", "5")));
+        effectOpens("effect.check-blast");
+        effect("at", "", "0.35");
+        picture("effect-blast", 10);
+        after(5, () -> inEditor(e -> e.effectForCheck("new", "check-sword", "10")));
+        effectOpens("trail.check-sword");
+        effect("as", "", "BLADE");
+        effect("speed", "", "0.1");
+        picture("trail-sword", 150);   // in the middle of a swing
+        after(5, () -> inEditor(e -> e.effectForCheck("new", "check-bolt", "12")));
+        effectOpens("trail.check-bolt");
+        effect("as", "", "BEAM");
+        picture("trail-bolt", 30);
+        cleanTiles();
+    }
+
     private void dungeonPlays(String id, String picture) {
         after(5, () -> key(GLFW.GLFW_KEY_F5, 0));
         steps.add(new Step(() -> frames > 600 || frames > 3 && program.play().isShown(), () -> { }));
@@ -1863,7 +1977,10 @@ public final class EditorChecks {
                     "tilemaps/stamps/check-room.stamp.json", "tilemaps/stamps", "tilesets/check-set.tileset.json",
                     "dungeons/check-crypt.dungeon.json", "maps/check-crypt.map.json",
                     "tilemaps/check-crypt.tilemap.json", "terrain/check-hills.terrain",
-                    "terrain/check-hills.terrain.json", "terrain/check-hills.plants")) {
+                    "terrain/check-hills.terrain.json", "terrain/check-hills.plants",
+                    "effects/check-camp.effect.json", "effects/check-blast.effect.json",
+                    "trails/check-sword.trail.json", "trails/check-bolt.trail.json", "effects", "trails",
+                    "textures/fx-smoke.png", "textures/fx-flash.png")) {
                 try {
                     Files.deleteIfExists(tiled(made));
                 } catch (IOException e) {

@@ -1,0 +1,9 @@
+{ "version": 2, "priority": 2, "maxDistance": 40, "emitters": [
+  { "name": "sparks", "bursts": [[0, 25, 35]], "shape": { "type": "cone", "radius": 0.03, "angle": 45 },
+    "lifetime": [0.4, 0.9], "speed": [3, 7], "gravity": 9.8, "drag": 0.4, "draw": "stretched", "stretch": 0.03,
+    "size": { "value": [0.03, 0.06], "curve": [[0, 1], [1, 0.3]] },
+    "color": { "gradient": [[0, "#fff4d0"], [0.4, "#ffb040"], [1, "#ff400000"]] },
+    "collide": { "with": "ground", "bounce": 0.4, "friction": 0.25 } },
+  { "name": "glow", "bursts": [[0, 1]], "lifetime": 0.12, "speed": 0, "size": { "value": 0.8, "curve": [[0, 1], [1, 0.4]] },
+    "color": { "gradient": [[0, "#ffe0a0"], [1, "#ff900000"]] },
+    "light": { "color": "#ffc070", "intensity": 10, "range": 4 } } ] }

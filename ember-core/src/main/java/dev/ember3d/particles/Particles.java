@@ -92,6 +92,9 @@ public interface Particles {
      */
     int beam(String style, Vector3 from, Vector3 to, float seconds);
 
+    /** For tools that show effects while they are made. */
+    EffectPreview preview();
+
     /** How many trails and beams there are. */
     int trails();
 

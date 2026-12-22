@@ -69,6 +69,10 @@ final class EffectLibrary {
 
     /** The effect of that name, or null. A file that is not loaded is null too. */
     ParticleEffect get(String name) {
+        Loaded tried = shown.get(name);
+        if (tried != null) {
+            return tried.effect;
+        }
         ParticleEffect effect = defined.get(name);
         if (effect != null) {
             return effect;
@@ -88,6 +92,10 @@ final class EffectLibrary {
 
     /** A whole effect (F3-120), of any version; null, said once, when there is none. */
     EffectData data(String name) {
+        Loaded tried = shown.get(name);
+        if (tried != null && tried.data != null) {
+            return tried.data;
+        }
         if (!defined.containsKey(name) && !BUILT_IN.contains(name)) {
             Loaded its = loaded(name);
             if (its != null && its.data != null) {
@@ -169,7 +177,8 @@ final class EffectLibrary {
 
     /** A trail or beam by name; null, said once, when there is none. */
     TrailData trail(String name) {
-        TrailData out = trails.get(name);
+        Loaded tried = shown.get(name);
+        TrailData out = tried != null ? tried.trail : trails.get(name);
         if (out == null && isFile(name, TRAIL)) {
             Loaded its = loaded(name, TRAIL);
             out = its == null ? null : its.trail;
@@ -190,6 +199,61 @@ final class EffectLibrary {
 
     private Loaded loaded(String name) {
         return loaded(name, TYPE);
+    }
+
+    // ---- what tools show in place of files (F3-122) ----
+
+    private final Map<String, Loaded> shown = new HashMap<>();
+
+    void show(String id, boolean isTrail, JsonValue content) {
+        if (content == null) {
+            shown.remove(id);
+            return;
+        }
+        List<String> problems = new ArrayList<>();
+        Loaded made = read(content, isTrail, problems);
+        if (!problems.isEmpty()) {
+            throw new IllegalArgumentException(String.join("\n", problems));
+        }
+        if (made.effect != null) {
+            ParticlePool.check(made.effect);
+        }
+        shown.put(id, made);
+    }
+
+    private Loaded read(JsonValue source, boolean isTrail, List<String> problems) {
+        Loaded out = new Loaded();
+        boolean whole = !isTrail && EffectReader.is(source);
+        out.trail = isTrail ? EffectReader.readTrail(source, problems) : null;
+        out.data = whole ? EffectReader.read(source, problems) : null;
+        out.effect = isTrail || whole ? null : EffectFile.read(source, problems);
+        if (out.trail != null) {
+            named(out.trail.texture, "texture", problems);
+        }
+        if (out.data != null) {
+            for (EmitterData e : out.data.emitters) {
+                named(e.texture, "texture", problems);
+                named(e.model, "model", problems);
+                named(e.material, "material", problems);
+                named(e.shapeModel, "model", problems);
+                named(e.trail == null ? null : e.trail.texture, "texture", problems);
+                if (e.trailName != null && trail(e.trailName) == null) {
+                    problems.add("'" + e.trailName + "' is no trail");
+                }
+                for (EmitterData.Event event : new EmitterData.Event[] {e.birth, e.hit, e.death}) {
+                    if (event != null) {
+                        named(event.sound, "sound", problems);
+                        named(event.decal == null ? null : event.decal.texture, "texture", problems);
+                    }
+                }
+            }
+        }
+        if (out.effect != null && out.effect.texture != null
+                && !out.effect.texture.equals(ParticlePool.LEAF)
+                && !"texture".equals(assets.type(out.effect.texture))) {
+            problems.add("\"texture\" names '" + out.effect.texture + "', which is no texture of the manifest");
+        }
+        return out;
     }
 
     private Loaded loaded(String name, String type) {
@@ -214,39 +278,11 @@ final class EffectLibrary {
         known.source = source;
         List<String> problems = new ArrayList<>();
         boolean isTrail = type.equals(TRAIL);
-        boolean whole = !isTrail && EffectReader.is(source);
-        TrailData trail = isTrail ? EffectReader.readTrail(source, problems) : null;
-        EffectData data = whole ? EffectReader.read(source, problems) : null;
-        ParticleEffect effect = isTrail || whole ? null : EffectFile.read(source, problems);
-        if (trail != null) {
-            named(trail.texture, "texture", problems);
-        }
-        if (data != null) {
-            for (EmitterData e : data.emitters) {
-                named(e.texture, "texture", problems);
-                named(e.model, "model", problems);
-                named(e.material, "material", problems);
-                named(e.shapeModel, "model", problems);
-                named(e.trail == null ? null : e.trail.texture, "texture", problems);
-                if (e.trailName != null && trail(e.trailName) == null) {
-                    problems.add("'" + e.trailName + "' is no trail");
-                }
-                for (EmitterData.Event event : new EmitterData.Event[] {e.birth, e.hit, e.death}) {
-                    if (event != null) {
-                        named(event.sound, "sound", problems);
-                        named(event.decal == null ? null : event.decal.texture, "texture", problems);
-                    }
-                }
-            }
-        }
-        if (effect != null && effect.texture != null && !effect.texture.equals(ParticlePool.LEAF)
-                && !"texture".equals(assets.type(effect.texture))) {
-            problems.add("\"texture\" names '" + effect.texture + "', which is no texture of the manifest");
-        }
+        Loaded read = read(source, isTrail, problems);
         if (problems.isEmpty()) {
-            known.effect = effect;
-            known.data = data;
-            known.trail = trail;
+            known.effect = read.effect;
+            known.data = read.data;
+            known.trail = read.trail;
             return known;
         }
         String message = (isTrail ? "The trail '" : "The effect '") + name + "' (" + assets.path(name) + ") has "

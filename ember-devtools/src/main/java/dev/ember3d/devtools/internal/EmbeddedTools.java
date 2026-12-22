@@ -249,6 +249,11 @@ public final class EmbeddedTools {
         return state.editor.showsMap();
     }
 
+    /** Whether the open file is an effect or a trail. */
+    public boolean showsEffect() {
+        return state.editor.showsEffect();
+    }
+
     /** Whether the open file is a dungeon, saved or not. */
     public boolean showsDungeon() {
         return state.editor.showsDungeon();

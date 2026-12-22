@@ -67,6 +67,9 @@ class EditRoundTripTest {
         DungeonDocument dungeon = new DungeonDocument("dungeon.x", DungeonDocument.empty("tileset.x"));
         out.add(new Example(dungeon.edit(dungeon.content(), DungeonDocument.with(dungeon.content(),
                 new JsonValue("key.x"), "roles", 1, "lock"), "Change"), () -> dungeon.text().get()));
+        EffectDocument effect = new EffectDocument("effect.x", false, EffectDocument.empty(false));
+        out.add(new Example(effect.edit(effect.content(), EffectDocument.add(effect.content()), "Add an emitter"),
+                () -> effect.text().get()));
         TerrainDocument ground = new TerrainDocument("terrain.x", TerrainDocument.empty("x", 0f),
                 TerrainDocument.ground(64, 1f, -10f, 10f, 0f, 0f), "terrain/x.terrain");
         HeightField field = new HeightField(ground.content());

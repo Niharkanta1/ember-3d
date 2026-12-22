@@ -20,6 +20,7 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.kit.character.CharacterControlsSystem;
 import dev.ember3d.kit.procgen.DungeonGenerator;
 import dev.ember3d.kit.procgen.DungeonRules;
+import dev.ember3d.particles.EffectSourceSystem;
 import dev.ember3d.render.Model;
 import dev.ember3d.scene3d.RoomModules;
 import java.util.Locale;
@@ -68,6 +69,7 @@ final class DungeonScene extends Scene {
         camera = world().add(world().create(), new TopDownCamera());
         camera.distance = 17f;
         camera.pitch = 58f;
+        world().addSystem(new EffectSourceSystem(world(), context.particles()));
         world().addSystem(new TopDownCameraSystem(world(), context.renderer().camera(), context.time()));
         Table row = new Table();
         row.setFillParent(true);

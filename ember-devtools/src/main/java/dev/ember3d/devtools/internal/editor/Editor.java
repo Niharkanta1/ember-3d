@@ -27,6 +27,8 @@ import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.procgen.DungeonLayout;
+import dev.ember3d.particles.EffectSourceSystem;
+import dev.ember3d.particles.TrailSystem;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.EnvironmentAreaSystem;
 import dev.ember3d.render.GraphicsSettings;
@@ -149,6 +151,11 @@ public final class Editor {
     private TerrainPlantSystem grass;  // of the scene
     private TileSetEditor tileSet;
     private DungeonEditor dungeon;     // F3-112
+    private EffectEditor effect;       // F3-122
+    private EffectSourceSystem effectSources;
+    private boolean showEffects = true;
+    /** Effects with changes that no file has, and whether they are trails; maps show them while their tab is open. */
+    private final Map<String, Boolean> shownEffects = new HashMap<>();
     private String dungeonMap = "";   // the map it is turned into
     /** By tile map, the map it was opened from and its name there. */
     private final Map<String, TileMapEditor.Host> tileHosts = new HashMap<>();
@@ -446,6 +453,8 @@ public final class Editor {
                 openTileSet(itsSet, kept.frame);
             } else if (kept.document instanceof DungeonDocument itsDungeon) {
                 openDungeon(itsDungeon, kept.frame);
+            } else if (kept.document instanceof EffectDocument itsEffect) {
+                openEffect(itsEffect, kept.frame);
             } else {
                 openPrefab((PrefabDocument) kept.document, kept.frame);
             }
@@ -467,6 +476,11 @@ public final class Editor {
     /** Whether the open file is a dungeon (F3-112), which can be played too. */
     public boolean showsDungeon() {
         return restoring != null ? restoring.document instanceof DungeonDocument : dungeon != null;
+    }
+
+    /** Whether the open file is an effect or a trail (F3-122), which has a time line. */
+    public boolean showsEffect() {
+        return effect != null;
     }
 
     /** What keeps the open map or dungeon from being played; empty also when it is neither. */
@@ -544,7 +558,7 @@ public final class Editor {
         Assets assets = context.assets();
         return assets.contains(id) && assets.isLoaded(id)
                 && ("model".equals(assets.type(id)) || "material".equals(assets.type(id))
-                || "environment".equals(assets.type(id)) || isPrefab(assets, id)
+                || "environment".equals(assets.type(id)) || isEffect(assets, id) || isPrefab(assets, id)
                 || isMap(assets, id) || TileView.isTileMap(assets, id) || TileView.isTileSet(assets, id)
                 || isDungeon(assets, id) || MapEditor.isTerrain(assets, id));
     }
@@ -620,6 +634,9 @@ public final class Editor {
         }
         if (dungeon != null && !flying) {
             return dungeon.tool.help;
+        }
+        if (effect != null && !flying) {
+            return "Drag the dots of the shape; click the time line to see the effect at that time";
         }
         return flying ? "W A S D and Q E fly, Shift faster" : dragging ? "Ctrl turns snapping round"
                 : "G moves, R turns, S scales; middle mouse turns the view, with Shift it pans, the wheel zooms; "
@@ -768,6 +785,9 @@ public final class Editor {
         add(out, editor, "scene.areas", "Scene", "Environments of areas",
                 "Shows an area's environment while the camera is in it", List.of(), scene, Editor::toolKeys,
                 e -> e.showAreas, e -> e.showAreas = !e.showAreas);
+        add(out, editor, "scene.effects", "Scene", "Effects",
+                "Plays the effects and trails of the open map or prefab", List.of(), scene, Editor::toolKeys,
+                e -> e.showEffects, e -> e.showEffects = !e.showEffects);
         add(out, editor, "environment.sun", "Scene", "Turn the sun",
                 "Dragging in the scene turns the sun of the open environment", List.of(), panels,
                 e -> e.environment != null, e -> e.environment != null && e.environment.isTurning(),
@@ -1069,7 +1089,11 @@ public final class Editor {
 
     /** For the scripted checks: begins to place a light or an area, as the Add list does. */
     public void placeForCheck(String what) {
-        map.placeMade(what);
+        if (map.canPlace(what)) {
+            map.startPlacing(what);
+        } else {
+            map.placeMade(what);
+        }
     }
 
     /** For the scripted checks: where a dot of the selected object is in the scene view, or null. */
@@ -1327,6 +1351,10 @@ public final class Editor {
         }
         areas = new EnvironmentAreaSystem(world, renderer.environment(), camera);
         world.addSystem(areas);
+        effectSources = new EffectSourceSystem(world, context.particles());
+        world.addSystem(effectSources);
+        world.addSystem(new TrailSystem(world, context.particles()));
+        world.addSystem(new EffectStage.Mover(world, () -> effect == null ? null : effect.stage));
         restoreInWorld();
     }
 
@@ -1390,6 +1418,7 @@ public final class Editor {
         moveCamera();
         followMaterials();
         followEnvironments();
+        followEffects();
         followTiles();
         followPrefab();
         followMap();
@@ -1488,6 +1517,12 @@ public final class Editor {
                 if ("environment".equals(context.assets().type(asset))) {
                     openEnvironment(at(new EnvironmentDocument(asset, context.assets().get(asset, JsonValue.class)),
                             context.assets().path(asset), false), frame);
+                    return;
+                }
+                if (isEffect(context.assets(), asset)) {
+                    openEffect(at(new EffectDocument(asset, "trail".equals(context.assets().type(asset)),
+                            context.assets().get(asset, JsonValue.class)), context.assets().path(asset), false),
+                            frame);
                     return;
                 }
                 if (TileView.isTileMap(context.assets(), asset)) {
@@ -1673,6 +1708,164 @@ public final class Editor {
             open.beginStep(label);
         }
         open.change(change.apply(open.stepStart()));
+    }
+
+    // ---- Effects and trails (F3-122) ----
+
+    static boolean isEffect(Assets assets, String id) {
+        return ("effect".equals(assets.type(id)) || "trail".equals(assets.type(id))) && assets.isLoaded(id);
+    }
+
+    private void openEffect(EffectDocument next, boolean frame) {
+        if (map != null) {   // it can be played in it
+            litMap = map.document().id();
+            litMapJson = map.document().unsaved() ? PrefabDocument.copy(map.document().json()) : null;
+        }
+        startOther(next.id());
+        effect = new EffectEditor(next, context.assets(), context.particles(), renderer, prefabPanel, litMap,
+                litMapJson, this::changeEffect);
+        aroundEffect();
+        if (frame) {
+            frameAll();
+        }
+        LOG.info("Opened " + next.id());
+    }
+
+    private void aroundEffect() {
+        select.accept(World.NONE);
+        document.close();
+        IntArray made = effect.show(world, previews(), fly.focus(point));
+        for (int i = 0; i < made.size; i++) {
+            document.add(made.get(i));
+        }
+    }
+
+    private void changeEffect(String key, String label, UnaryOperator<JsonValue> change) {
+        EffectDocument open = effect.document();
+        if (!key.equals(changingKey)) {
+            finishChange();
+            changingKey = key;
+            open.beginStep(label);
+        }
+        open.change(change.apply(open.stepStart()));
+    }
+
+    private void followEffects() {
+        effectSources.enabled = showEffects;
+        if (effect != null) {
+            if (effect.isAgain()) {
+                aroundEffect();
+            }
+            effect.follow(context.time().delta(), context.time().alpha());
+        }
+        shownEffects.entrySet().removeIf(each -> {
+            if (effect != null && effect.document().id().equals(each.getKey())) {
+                return true;
+            }
+            if (files.hasUnsaved(each.getKey())) {
+                return false;
+            }
+            context.particles().preview().show(each.getKey(), each.getValue(), null);
+            return true;
+        });
+    }
+
+    private int beginsAs;
+
+    private void newEffect() {
+        if (ImGui.button("New effect")) {
+            newName.set("");
+            beginsAs = 0;
+            ImGui.openPopup("newEffect");
+        }
+        ImGui.setItemTooltip("particles, trails and beams");
+        if (!ImGui.beginPopup("newEffect")) {
+            return;
+        }
+        List<String> begins = new ArrayList<>(List.of("an empty effect", "an empty trail or beam"));
+        ReadyEffects.ALL.forEach(r -> begins.add(r.title() + (r.trail() ? " (trail)" : "")
+                + (r.desktop() ? ", for desktop" : "")));
+        if (effect != null) {
+            begins.add("a copy of " + effect.document().id());
+        }
+        ImGui.setNextItemWidth(200f);
+        if (ImGui.beginCombo("begins as", begins.get(Math.min(beginsAs, begins.size() - 1)))) {
+            for (int i = 0; i < begins.size(); i++) {
+                if (ImGui.selectable(begins.get(i), i == beginsAs)) {
+                    beginsAs = i;
+                }
+            }
+            ImGui.endCombo();
+        }
+        ImGui.setNextItemWidth(200f);
+        ImGui.inputTextWithHint("##name", "name", newName);
+        String name = newName.get().trim();
+        EffectDocument its = beginning(beginsAs, "new");
+        String kind = its.type();
+        String wrong = newFileProblem(name, kind + "." + name, kind + "s/", "." + kind + ".json");
+        ImGui.textDisabled(wrong != null ? wrong : kind + "." + name);
+        ImGui.beginDisabled(wrong != null);
+        if (ImGui.button("Create")) {
+            createEffect(name, beginsAs);
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endDisabled();
+        ImGui.endPopup();
+    }
+
+    /** @param as 0 and 1 are empty, then the ready ones, then the open one */
+    private EffectDocument beginning(int as, String name) {
+        boolean ready = as >= 2 && as < 2 + ReadyEffects.ALL.size();
+        boolean copy = !ready && as >= 2;
+        boolean trail = ready ? ReadyEffects.ALL.get(as - 2).trail() : copy ? effect.document().isTrail() : as == 1;
+        JsonValue content = ready ? ReadyEffects.ALL.get(as - 2).content()
+                : copy ? PrefabDocument.copy(effect.document().content()) : EffectDocument.empty(trail);
+        return new EffectDocument((trail ? "trail." : "effect.") + name, trail, content);
+    }
+
+    private void createEffect(String name, int as) {
+        EffectDocument made = beginning(as, name);
+        at(made, made.type() + "s/" + name + "." + made.type() + ".json", true);
+        try {
+            ReadyEffects.bring(made.content(), context.assets(), assetsDir(), made.manifest);
+        } catch (IOException e) {
+            error = "Cannot write the pictures of " + made.id() + ": " + e.getMessage();
+            return;
+        }
+        createdTilesIn = null;
+        create(made);
+    }
+
+    /** For the scripted checks: what the buttons do. */
+    public void effectForCheck(String what, String name, String value) {
+        finishChange();
+        switch (what) {
+            case "new" -> createEffect(name, Integer.parseInt(value));
+            case "set" -> effect.set(name, new JsonReader().parse("[" + value + "]").child);
+            case "on" -> effect.module(name, true);
+            case "off" -> effect.module(name, false);
+            case "add" -> effect.once("Add an emitter", EffectDocument::add);
+            case "rename" -> effect.once("Rename", root -> EffectDocument.rename(root, Integer.parseInt(value), name));
+            case "choose" -> effect.choose(Integer.parseInt(value));
+            case "at" -> effect.stage.show(Float.parseFloat(value));
+            case "place" -> effect.around(value);
+            case "motion" -> effect.motion(EffectStage.Motion.valueOf(value));
+            case "as" -> effect.as(EffectStage.As.valueOf(value));
+            case "speed" -> effect.stage.speed = Float.parseFloat(value);
+            case "play" -> effect.stage.playing = true;
+            default -> throw new IllegalArgumentException(what);
+        }
+        finishChange();
+    }
+
+    /** For the scripted checks: what is wrong with the open effect; null when nothing is. */
+    public String effectProblemForCheck() {
+        return effect.problem();
+    }
+
+    /** For the scripted checks: the effect as it would be saved. */
+    public String effectTextForCheck() {
+        return effect.document().text().get();
     }
 
     // ---- Environments (F3-124) ----
@@ -2512,6 +2705,14 @@ public final class Editor {
                 withoutFog = null;
             }
         }
+        if (effect != null) {
+            boolean keep = effect.document().unsaved();   // maps show it while its tab is open
+            effect.leave(keep);
+            if (keep) {
+                shownEffects.put(effect.document().id(), effect.document().isTrail());
+            }
+            effect = null;
+        }
         if (environment != null) {
             boolean keep = environment.document().unsaved();   // maps show it while its tab is open
             environment.leave(keep);
@@ -3046,6 +3247,7 @@ public final class Editor {
     /** The open prefab or map; null for none. */
     private Document<?> file() {
         return map != null ? map.document() : material != null ? material.document()
+                : effect != null ? effect.document()
                 : environment != null ? environment.document() : tiles != null ? tiles.document()
                 : terrain != null ? terrain.document()
                 : tileSet != null ? tileSet.document() : dungeon != null ? dungeon.document() : prefab;
@@ -3384,6 +3586,11 @@ public final class Editor {
             frame(all);
             return;
         }
+        if (effect != null) {
+            effect.extent(all);
+            frame(all);
+            return;
+        }
         if (dungeon != null) {
             dungeon.extent(all);
             frame(all);
@@ -3468,12 +3675,12 @@ public final class Editor {
     }
 
     /**
-     * Whether what is seen only shows the open file: a material, an environment, a tile map, a tile set, a dungeon or
-     * a terrain.
+     * Whether what is seen only shows the open file: a material, an environment, a tile map, a tile set, a dungeon,
+     * a terrain or an effect.
      */
     public boolean looksOnly() {
         return material != null || environment != null || tiles != null || tileSet != null || dungeon != null
-                || terrain != null;
+                || terrain != null || effect != null;
     }
 
     private boolean canTransform(TransformTool.Kind kind) {
@@ -3744,7 +3951,9 @@ public final class Editor {
             }
         }
         tools.shapes(debug);
-        if (environment != null) {
+        if (effect != null) {
+            effect.shapes(debug, renderer.camera());
+        } else if (environment != null) {
             environment.shapes(debug, renderer.camera(), fly.focus(point));
         } else if (map != null && !map.isPlacing() && handlesShown) {
             shapeHandles.shapes(world, map.mainEntity(), renderer.camera(), debug);
@@ -3755,7 +3964,8 @@ public final class Editor {
         IntArray shown = shown();
         for (int i = 0; i < shown.size; i++) {
             int e = shown.get(i);
-            if (tiles == null && tileSet == null && dungeon == null && terrain == null && hasMarker(e)) {
+            if (tiles == null && tileSet == null && dungeon == null && terrain == null && effect == null
+                    && hasMarker(e)) {
                 world.transforms().getWorldPosition(e, position);
                 debug.sphere(position.x, position.y, position.z, MARKER,
                         world.has(e, SpawnPoint.class) ? SPAWN : isLight(e) ? LIGHT : OTHER);
@@ -3802,6 +4012,8 @@ public final class Editor {
         boolean free = !view.pointerTaken() && question == null && !onHandle && !flying && !taken;
         if (environment != null) {
             onHandle |= environment.pointer(free);
+        } else if (effect != null) {
+            onHandle |= effect.pointer(tools, view, free, settings.step(TransformTool.Kind.MOVE, ctrl()));
         } else if (tiles != null) {
             onHandle |= tiles.pointer(view.pointerTaken() || question != null || flying || taken || panning ? null
                     : tools.ray(ImGui.getMousePosX() - view.x(), ImGui.getMousePosY() - view.y()), free, ctrl());
@@ -3813,7 +4025,7 @@ public final class Editor {
             onHandle |= shapeHandles.pointer(map, tools, view, free, settings.step(TransformTool.Kind.MOVE, ctrl()));
         }
         boolean held = environment != null && environment.isHeld() || tiles != null && tiles.isHeld()
-                || terrain != null && terrain.isHeld() || shapeHandles.isHeld();
+                || terrain != null && terrain.isHeld() || effect != null && effect.isHeld() || shapeHandles.isHeld();
         if (!dragging && !taken && !held && (changing >= 0 || changingKey != null) && !ImGui.isAnyItemActive()) {
             finishChange();   // an inspector or component field was let go
         }
@@ -3856,6 +4068,10 @@ public final class Editor {
             if (panels && panelShown && environment.draw()) {
                 lightAgain();
             }
+        } else if (effect != null) {
+            if (panels && panelShown) {
+                effect.draw();
+            }
         } else if (tiles != null) {
             String on = panels && panelShown ? tiles.draw() : null;
             if (on != null) {
@@ -3893,7 +4109,7 @@ public final class Editor {
             return "Open a map to put it there";
         }
         if (!map.canPlace(id)) {
-            return "Only prefabs and models that are loaded can be put into a map";
+            return "Only prefabs, models and effects that are loaded can be put into a map";
         }
         gameView = views.followHeld(x, y, gameView);
         ray.set(tools.ray(whole.x() + x - view.x(), whole.y() + y - view.y()));
@@ -4190,7 +4406,8 @@ public final class Editor {
             openList.used(document.asset());
         }
         if (ImGui.begin("Open")) {
-            ImGui.text(document == null ? "Choose a map, prefab, model, material, environment, tile set or dungeon"
+            ImGui.text(document == null ? "Choose a map, prefab, model, material, environment, effect, tile set or"
+                    + " dungeon"
                     : "Open: " + document.asset());
             if (error != null) {
                 ImGui.textColored(1f, 0.4f, 0.4f, 1f, "Error:");
@@ -4217,6 +4434,7 @@ public final class Editor {
             if (ImGui.button("New terrain")) {
                 nameTerrain = true;
             }
+            newEffect();
             ImGui.setNextItemWidth(-ImGui.getFrameHeight() - 6f);
             ImGui.inputTextWithHint("##openFilter", "filter", filter);
             ImGui.sameLine();
@@ -4319,6 +4537,8 @@ public final class Editor {
         return "model".equals(assets.type(id)) ? OpenTree.Kind.MODEL
                 : "material".equals(assets.type(id)) ? OpenTree.Kind.MATERIAL
                 : "environment".equals(assets.type(id)) ? OpenTree.Kind.ENVIRONMENT
+                : "effect".equals(assets.type(id)) ? OpenTree.Kind.EFFECT
+                : "trail".equals(assets.type(id)) ? OpenTree.Kind.TRAIL
                 : isPrefab(assets, id) ? OpenTree.Kind.PREFAB : isMap(assets, id) ? OpenTree.Kind.MAP
                 : TileView.isTileMap(assets, id) ? OpenTree.Kind.TILE_MAP
                 : TileView.isTileSet(assets, id) ? OpenTree.Kind.TILE_SET

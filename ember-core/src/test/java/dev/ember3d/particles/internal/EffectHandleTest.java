@@ -156,5 +156,7 @@ class EffectHandleTest {
         fx.file("effect.fire", FIRE + ", " + FIRE);
         fx.run(5);
         assertThat(fx.pool.effects()).as("again, with both emitters").isEqualTo(1);
+        assertThat(fx.pool.isPlaying(h)).as("for whoever carries it").isTrue();
+        assertThat(fx.cloud(h, 1).count).isPositive();
     }
 }

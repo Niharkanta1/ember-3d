@@ -7,6 +7,7 @@ import com.badlogic.gdx.math.RandomXS128;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
 import dev.ember3d.assets.Assets;
+import dev.ember3d.particles.EffectPreview;
 import dev.ember3d.particles.ParticleCollider;
 import dev.ember3d.particles.ParticleEffect;
 import dev.ember3d.particles.Particles;
@@ -182,6 +183,13 @@ public final class ParticlePool implements Particles, BillboardSource {
     @Override
     public int beam(String style, Vector3 from, Vector3 to, float seconds) {
         return ribbons.beam(style, from, to, seconds);
+    }
+
+    private final Preview preview = new Preview(effects, playing, ribbons);
+
+    @Override
+    public EffectPreview preview() {
+        return preview;
     }
 
     @Override

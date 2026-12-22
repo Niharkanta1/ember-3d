@@ -47,6 +47,22 @@ final class Cloud {
         depth = new float[size];
     }
 
+    /** Takes all of a smaller one over. */
+    void take(Cloud c) {
+        count = c.count;
+        System.arraycopy(c.position, 0, position, 0, count * 3);
+        System.arraycopy(c.velocity, 0, velocity, 0, count * 3);
+        System.arraycopy(c.checked, 0, checked, 0, count * 3);
+        System.arraycopy(c.age, 0, age, 0, count);
+        System.arraycopy(c.life, 0, life, 0, count);
+        System.arraycopy(c.large, 0, large, 0, count);
+        System.arraycopy(c.turn, 0, turn, 0, count);
+        System.arraycopy(c.spin, 0, spin, 0, count);
+        System.arraycopy(c.mix, 0, mix, 0, count);
+        System.arraycopy(c.hits, 0, hits, 0, count);
+        System.arraycopy(c.trail, 0, trail, 0, count);
+    }
+
     /** The last takes the place of one that ended. */
     void end(int i) {
         int last = --count;

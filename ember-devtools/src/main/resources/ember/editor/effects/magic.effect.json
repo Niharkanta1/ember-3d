@@ -1,0 +1,11 @@
+{ "version": 2, "priority": 2, "maxDistance": 50, "emitters": [
+  { "name": "ring", "loop": true, "rate": 45, "shape": { "type": "ring", "radius": 0.9 }, "lifetime": [0.9, 1.5],
+    "speed": 0, "gravity": -1.4, "swirl": { "speed": 150 }, "size": { "value": [0.06, 0.13], "curve": [[0, 0], [0.2, 1], [1, 0]] },
+    "color": { "gradient": [[0, "#ffffff"], [0.3, "#a070ff"], [1, "#3020ff00"]], "or": [[0, "#ffffff"], [0.3, "#40d0ff"], [1, "#2040ff00"]] },
+    "light": { "color": "#8070ff", "intensity": 7, "range": 5, "flicker": 0.15 } },
+  { "name": "motes", "loop": true, "rate": 7, "shape": { "type": "ball", "radius": 1.6, "from": "edge" }, "offset": [0, 1, 0],
+    "lifetime": 1.6, "speed": 0, "pull": { "strength": 2.5, "to": [0, 1, 0], "end": 0.12 }, "swirl": { "speed": 60 },
+    "size": 0.05, "color": "#c0b0ff", "trail": { "seconds": 0.3, "width": [0.05, 0], "color": "#9070ff" } },
+  { "name": "floor", "loop": true, "rate": 1.5, "offset": [0, 0.03, 0], "draw": "flat", "lifetime": 1.2, "speed": 0,
+    "size": { "value": 2.6, "curve": [[0, 0.6], [1, 1]] }, "color": "#5040c0", "alpha": { "curve": [[0, 0], [0.4, 0.6], [1, 0]] } }
+  ] }
