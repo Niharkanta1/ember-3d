@@ -93,7 +93,8 @@ class EffectHandleTest {
         s.offset.set(0f, 2f, 0f);
         TimeState time = new TimeState(1f / 60f);
         Runnable frame = () -> {
-            world.runPhase(Phase.LATE, time);
+            world.runPhase(Phase.FIXED, time);   // keeps where things were
+            world.runPhase(Phase.RENDER, time);
             fx.run(1);
         };
         for (int i = 0; i < 30; i++) {

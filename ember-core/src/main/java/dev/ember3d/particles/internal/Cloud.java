@@ -18,6 +18,7 @@ final class Cloud {
     final float[] spin;
     final float[] mix;            // between the two colours; also what is random for good
     final int[] hits;
+    final int[] trail;            // of the ribbons, or 0 (F3-121)
     final int[] order;            // for drawing the far ones first
     final float[] depth;
     boolean seen;                 // by the camera that is written for
@@ -41,6 +42,7 @@ final class Cloud {
         spin = new float[size];
         mix = new float[size];
         hits = new int[size];
+        trail = new int[size];
         order = new int[size];
         depth = new float[size];
     }
@@ -63,6 +65,7 @@ final class Cloud {
         spin[i] = spin[last];
         mix[i] = mix[last];
         hits[i] = hits[last];
+        trail[i] = trail[last];
     }
 
     void noBounds() {

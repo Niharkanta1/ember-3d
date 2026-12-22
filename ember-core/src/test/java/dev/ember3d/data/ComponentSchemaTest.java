@@ -320,6 +320,25 @@ class ComponentSchemaTest {
                       "scale": { "kind": "float", "default": 1, "min": 0, "help": "1 is the effect's own size" },
                       "offset": { "kind": "vector3", "default": [0, 0, 0] }
                     },
+                    "Trail": {
+                      "style": { "kind": "string", "default": "ember.trail" },
+                      "bone": { "kind": "string", "default": null, "help": "of the model; empty: the entity" },
+                      "offset": { "kind": "vector3", "default": [0, 0, 0] },
+                      "active": { "kind": "boolean", "default": true }
+                    },
+                    "BladeTrail": {
+                      "style": { "kind": "string", "default": "ember.blade" },
+                      "bone": { "kind": "string", "default": null, "help": "of the model; empty: the entity" },
+                      "base": { "kind": "vector3", "default": [0, 0, 0] },
+                      "tip": { "kind": "vector3", "default": [0, 0, 1] },
+                      "active": { "kind": "boolean", "default": false }
+                    },
+                    "Beam": {
+                      "style": { "kind": "string", "default": "ember.lightning" },
+                      "offset": { "kind": "vector3", "default": [0, 0, 0] },
+                      "end": { "kind": "vector3", "default": [0, 0, 0] },
+                      "active": { "kind": "boolean", "default": true }
+                    },
                     "SoundEmitter": {
                       "sound": { "kind": "string", "default": null },
                       "volume": { "kind": "float", "default": 1, "min": 0, "max": 1 },

@@ -81,6 +81,20 @@ public interface Particles {
     /** Particles of the effects that play; {@link #count()} has the others. */
     int effectParticles();
 
+    /** Makes a trail or beam style of code known by a name (F3-121); a file, {@code *.trail.json}, has its ID. */
+    void defineTrail(String name, TrailStyle style);
+
+    /**
+     * Draws a beam for a moment (F3-121), such as a stroke of lightning; it fades over {@code seconds}. The engine has
+     * {@code "ember.lightning"} and {@code "ember.laser"}. One that lasts is a {@link Beam}.
+     *
+     * @return a handle, or 0 when there is no such style (said once)
+     */
+    int beam(String style, Vector3 from, Vector3 to, float seconds);
+
+    /** How many trails and beams there are. */
+    int trails();
+
     /**
      * Gives this scene's effects something to hit (F3-120), for emitters with {@code "collide": { "with": name }}.
      * It goes with the scene's world. The ground and planes need none.

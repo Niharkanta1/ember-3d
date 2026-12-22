@@ -35,6 +35,7 @@ final class EffectLibrary {
         JsonValue source;
         ParticleEffect effect;
         EffectData data;          // of version 2 (F3-120)
+        TrailData trail;          // F3-121
         int generation;
     }
 
@@ -147,15 +148,56 @@ final class EffectLibrary {
     }
 
     private boolean isFile(String name) {
-        return name != null && assets != null && assets.contains(name) && TYPE.equals(assets.type(name));
+        return isFile(name, TYPE);
+    }
+
+    private boolean isFile(String name, String type) {
+        return name != null && assets != null && assets.contains(name) && type.equals(assets.type(name));
+    }
+
+    // ---- trails (F3-121) ----
+
+    private static final String TRAIL = "trail";
+    private final Map<String, TrailData> trails = new HashMap<>();
+
+    void defineTrail(String name, TrailData trail) {
+        if (TrailData.builtIn(name) != null) {
+            throw new IllegalArgumentException("'" + name + "' is a trail of the engine; use another name");
+        }
+        trails.put(name, trail);
+    }
+
+    /** A trail or beam by name; null, said once, when there is none. */
+    TrailData trail(String name) {
+        TrailData out = trails.get(name);
+        if (out == null && isFile(name, TRAIL)) {
+            Loaded its = loaded(name, TRAIL);
+            out = its == null ? null : its.trail;
+        } else if (out == null) {
+            out = name == null ? null : TrailData.builtIn(name);
+            if (out != null) {
+                trails.put(name, out);
+            }
+        }
+        if (out == null && warned.add("trail " + name)) {
+            LOG.warn(isFile(name, TRAIL) ? "The trail \"" + name + "\" (" + assets.path(name) + ") cannot be used: "
+                    + (assets.isLoaded(name) ? "its file has problems" : "its asset group is not loaded")
+                    : "Unknown trail \"" + name + "\"; the engine has ember.trail, ember.blade, ember.lightning and "
+                    + "ember.laser");
+        }
+        return out;
     }
 
     private Loaded loaded(String name) {
+        return loaded(name, TYPE);
+    }
+
+    private Loaded loaded(String name, String type) {
         Loaded known = files.get(name);
         if (known != null && known.generation == assets.generation()) {
             return known;
         }
-        if (!isFile(name) || !assets.isLoaded(name)) {
+        if (!isFile(name, type) || !assets.isLoaded(name)) {
             files.remove(name);
             return null;
         }
@@ -171,14 +213,24 @@ final class EffectLibrary {
         boolean first = known.source == null;
         known.source = source;
         List<String> problems = new ArrayList<>();
-        EffectData data = EffectReader.is(source) ? EffectReader.read(source, problems) : null;
-        ParticleEffect effect = EffectReader.is(source) ? null : EffectFile.read(source, problems);
+        boolean isTrail = type.equals(TRAIL);
+        boolean whole = !isTrail && EffectReader.is(source);
+        TrailData trail = isTrail ? EffectReader.readTrail(source, problems) : null;
+        EffectData data = whole ? EffectReader.read(source, problems) : null;
+        ParticleEffect effect = isTrail || whole ? null : EffectFile.read(source, problems);
+        if (trail != null) {
+            named(trail.texture, "texture", problems);
+        }
         if (data != null) {
             for (EmitterData e : data.emitters) {
                 named(e.texture, "texture", problems);
                 named(e.model, "model", problems);
                 named(e.material, "material", problems);
                 named(e.shapeModel, "model", problems);
+                named(e.trail == null ? null : e.trail.texture, "texture", problems);
+                if (e.trailName != null && trail(e.trailName) == null) {
+                    problems.add("'" + e.trailName + "' is no trail");
+                }
                 for (EmitterData.Event event : new EmitterData.Event[] {e.birth, e.hit, e.death}) {
                     if (event != null) {
                         named(event.sound, "sound", problems);
@@ -194,15 +246,18 @@ final class EffectLibrary {
         if (problems.isEmpty()) {
             known.effect = effect;
             known.data = data;
+            known.trail = trail;
             return known;
         }
-        String message = "The effect '" + name + "' (" + assets.path(name) + ") has " + problems.size()
+        String message = (isTrail ? "The trail '" : "The effect '") + name + "' (" + assets.path(name) + ") has "
+                + problems.size()
                 + (problems.size() == 1 ? " problem" : " problems");
         if (first && strict) {
             files.remove(name);
             throw new IllegalStateException(message + ":\n  " + String.join("\n  ", problems));
         }
-        LOG.error(message + (known.effect == null && known.data == null ? ":\n  " : "; what was read before stays:\n  ")
+        LOG.error(message + (known.effect == null && known.data == null && known.trail == null ? ":\n  "
+                : "; what was read before stays:\n  ")
                 + String.join("\n  ", problems));
         return known;
     }

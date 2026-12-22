@@ -43,6 +43,61 @@ final class EffectReader {
         return problems.size() > before ? null : out;
     }
 
+    /** A trail file (F3-121); null when it has problems. */
+    static TrailData readTrail(JsonValue root, List<String> problems) {
+        int before = problems.size();
+        EffectReader reader = new EffectReader(problems);
+        TrailData out = root == null || !root.isObject() ? null : reader.trail(root);
+        if (out == null || root.getInt("version", 1) != 1) {
+            reader.problem("a trail file must be an object with \"version\": 1");
+        }
+        return problems.size() > before ? null : out;
+    }
+
+    private TrailData trail(JsonValue root) {
+        TrailData out = new TrailData();
+        for (JsonValue v = parts(root); v != null; v = v.next) {
+            switch (v.name) {
+                case "version", "editor" -> { }
+                case "seconds" -> out.seconds = number(v, 0.01f, 1000f, 0.4f);
+                case "pointEvery" -> out.pointEvery = number(v, 0.001f, 1000f, 0.1f);
+                case "width" -> {
+                    if (v.isNumber()) {
+                        out.width = Curve.of(number(v, 0f, ANY, 0.1f));
+                    } else if (numbers(v, 2)) {
+                        out.width = TrailData.line(Math.max(0f, v.getFloat(0)), Math.max(0f, v.getFloat(1)));
+                    } else if (v.isObject()) {
+                        Curve width = curve(v, 0f);
+                        out.width = width == null ? out.width : width;
+                    } else {
+                        problem("\"width\" must be a number, [front, end] or a curve");
+                    }
+                }
+                case "color" -> {
+                    if (v.isObject()) {
+                        out.color = gradient(v.get("gradient"), out.color);
+                    } else {
+                        Color c = colorOf(v);
+                        out.color = Curve.of(c, new Color(c.r, c.g, c.b, 0f));
+                    }
+                }
+                case "blend" -> out.additive = oneOf(v, "additive", "alpha") == 0;
+                case "texture" -> out.texture = v.isNull() ? null : string(v, null);
+                case "repeat" -> out.repeat = number(v, 0f, 1000f, 0f);
+                case "flow" -> out.flow = number(v, -1000f, 1000f, 0f);
+                case "flat" -> out.flat = bool(v);
+                case "soft" -> out.soft = number(v, 0f, 100f, 0f);
+                case "jagged" -> out.jagged = number(v, 0f, 2f, 0f);
+                case "branches" -> out.branches = (int) number(v, 0f, RibbonPool.MOST_BRANCHES, 0f);
+                case "shapes" -> out.shapes = number(v, 0f, 120f, 15f);
+                default -> problem("a trail has no key \"" + v.name + "\" (known: seconds, pointEvery, width, color, "
+                        + "blend, "
+                        + "texture, repeat, flow, flat, soft, jagged, branches, shapes)");
+            }
+        }
+        return out;
+    }
+
     private void problem(String text) {
         problems.add(where + text);
     }
@@ -148,7 +203,8 @@ final class EffectReader {
                 case "onBirth" -> e.birth = event(v);
                 case "onHit" -> e.hit = event(v);
                 case "onDeath" -> e.death = event(v);
-                case "draw" -> e.draw = Draw.values()[oneOf(v, "facing", "stretched", "flat", "upright", "model")];
+                case "draw" -> e.draw = Draw.values()[oneOf(v, "facing", "stretched", "flat", "upright", "model",
+                        "none")];
                 case "stretch" -> e.stretch = number(v, 0f, ANY, 0.05f);
                 case "texture" -> e.texture = v.isNull() ? null : string(v, null);
                 case "blend" -> e.additive = oneOf(v, "additive", "alpha") == 0;
@@ -159,6 +215,13 @@ final class EffectReader {
                 case "model" -> e.model = string(v, null);
                 case "material" -> e.material = string(v, null);
                 case "light" -> light(v, e);
+                case "trail" -> {
+                    if (v.isString()) {
+                        e.trailName = v.asString();
+                    } else {
+                        e.trail = trail(v);
+                    }
+                }
                 default -> problem("unknown key \"" + v.name + "\"");
             }
         }
@@ -294,7 +357,7 @@ final class EffectReader {
 
     private Curve gradient(JsonValue v, Curve standard) {
         List<float[]> points = new ArrayList<>();
-        for (JsonValue p = v.isArray() ? v.child : null; p != null; p = p.next) {
+        for (JsonValue p = v != null && v.isArray() ? v.child : null; p != null; p = p.next) {
             if (!p.isArray() || p.size != 2 || !p.child.isNumber()) {
                 points.clear();
                 break;

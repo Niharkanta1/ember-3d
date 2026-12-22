@@ -1,0 +1,2 @@
+{ "version": 1, "seconds": 3, "pointEvery": 0.2, "width": 0.18, "flat": true, "blend": "alpha",
+  "color": { "gradient": [[0, "#101010b0"], [0.7, "#10101090"], [1, "#10101000"]] } }

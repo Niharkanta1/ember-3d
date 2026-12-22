@@ -97,6 +97,12 @@ public final class ModelInstances<I> {
         return slot.instance;
     }
 
+    /** The instance that an entity has, or null. */
+    public I get(int entity) {
+        Slot<I> slot = byEntity.get(entity);
+        return slot == null ? null : slot.instance;
+    }
+
     /** Ends a frame: drops the instances of entities not seen since {@link #beginFrame(int)}. */
     public void endFrame() {
         for (int i = slots.size - 1; i >= 0; i--) {

@@ -41,6 +41,15 @@ public interface BillboardSource {
     /** Whether group {@code g} is added to the colour behind (true) or alpha blended (false). */
     boolean groupAdditive(int g);
 
+    /** Whether group {@code g} repeats its texture to the sides (F3-121). */
+    default boolean groupRepeats(int g) {
+        return false;
+    }
+
+    /** Where to ask for bones from now on (F3-121), as they are posed when {@link #update} is called. */
+    default void bones(BoneLookup bones) {
+    }
+
     /** Metres over which group {@code g} fades out in front of what stands behind it (F3-120); 0 for a hard edge. */
     default float groupSoft(int g) {
         return 0f;

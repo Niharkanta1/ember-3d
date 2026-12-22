@@ -10,6 +10,7 @@ import dev.ember3d.assets.Assets;
 import dev.ember3d.particles.ParticleCollider;
 import dev.ember3d.particles.ParticleEffect;
 import dev.ember3d.particles.Particles;
+import dev.ember3d.particles.TrailStyle;
 import dev.ember3d.render.internal.BillboardSource;
 import java.util.Objects;
 
@@ -57,7 +58,8 @@ public final class ParticlePool implements Particles, BillboardSource {
     private final Wind wind = new Wind();
     private final QuadWriter quads = new QuadWriter();
     private final SurroundPool surrounding = new SurroundPool(effects, wind);
-    private final EffectPool playing = new EffectPool(effects, wind);
+    private final RibbonPool ribbons = new RibbonPool(effects);
+    private final EffectPool playing = new EffectPool(effects, wind, ribbons);
     private double time;
     private final RandomXS128 random = new RandomXS128();
 
@@ -165,6 +167,26 @@ public final class ParticlePool implements Particles, BillboardSource {
     @Override
     public boolean isPlaying(int handle) {
         return playing.isPlaying(handle);
+    }
+
+    /** Trails and beams (F3-121), which are drawn after the effects. */
+    public RibbonPool ribbons() {
+        return ribbons;
+    }
+
+    @Override
+    public void defineTrail(String name, TrailStyle style) {
+        effects.defineTrail(Objects.requireNonNull(name, "name"), TrailData.of(style));
+    }
+
+    @Override
+    public int beam(String style, Vector3 from, Vector3 to, float seconds) {
+        return ribbons.beam(style, from, to, seconds);
+    }
+
+    @Override
+    public int trails() {
+        return ribbons.living();
     }
 
     @Override
@@ -433,6 +455,7 @@ public final class ParticlePool implements Particles, BillboardSource {
     public void setSeed(long seed) {
         random.setSeed(seed);
         playing.setSeed(seed);
+        ribbons.setSeed(seed);
     }
 
     // ---------------------------------------------------------------------------------------------------------------

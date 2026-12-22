@@ -249,6 +249,9 @@ public final class ManifestTool {
         } else if (lower.endsWith(".effect.json")) {
             type = "effect";   // F3-074
             id = "effect." + name(file, ".effect.json");
+        } else if (lower.endsWith(".trail.json")) {
+            type = "trail";   // F3-121
+            id = "trail." + name(file, ".trail.json");
         } else if (lower.endsWith(".material.json")) {
             type = "material";   // F3-011
             id = "material." + name(file, ".material.json");

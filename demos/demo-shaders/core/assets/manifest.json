@@ -33,6 +33,10 @@
     { "id": "effect.portal", "path": "effects/portal.effect.json", "type": "effect", "group": "global" },
     { "id": "effect.leaves", "path": "effects/leaves.effect.json", "type": "effect", "group": "global" },
     { "id": "effect.many", "path": "effects/many.effect.json", "type": "effect", "group": "global" },
+    { "id": "effect.firework", "path": "effects/firework.effect.json", "type": "effect", "group": "global" },
+    { "id": "trail.smoke", "path": "trails/smoke.trail.json", "type": "trail", "group": "global" },
+    { "id": "trail.flame", "path": "trails/flame.trail.json", "type": "trail", "group": "global" },
+    { "id": "trail.skid", "path": "trails/skid.trail.json", "type": "trail", "group": "global" },
     { "id": "sfx.impact", "path": "sounds/impact.wav", "type": "sound", "group": "global", "maxInstances": 4 },
     { "id": "sfx.fire", "path": "sounds/fire.wav", "type": "sound", "group": "global" },
     { "id": "input.demo", "path": "input.json", "type": "json", "group": "global" }

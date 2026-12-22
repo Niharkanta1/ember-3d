@@ -10,17 +10,18 @@ import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import java.util.Objects;
 
-/** Starts, moves and stops the effects of all {@link EffectSource}s (F3-120), in {@code LATE}. */
+/**
+ * Starts, moves and stops the effects of all {@link EffectSource}s (F3-120), in {@code RENDER}, where things are drawn.
+ */
 @PublicApi
 public final class EffectSourceSystem extends EntitySystem {
 
     private final Particles particles;
-    private final Matrix4 matrix = new Matrix4();
     private final Vector3 position = new Vector3();
     private final Quaternion turn = new Quaternion();
 
     public EffectSourceSystem(World world, Particles particles) {
-        super(Phase.LATE, world.family(EffectSource.class, Transform.class));
+        super(Phase.RENDER, world.family(EffectSource.class, Transform.class));
         this.particles = Objects.requireNonNull(particles, "particles");
     }
 
@@ -36,7 +37,7 @@ public final class EffectSourceSystem extends EntitySystem {
                 return;
             }
         }
-        world().transforms().getWorldMatrix(entity, matrix);
+        Matrix4 matrix = world().get(entity, Transform.class).renderMatrix();
         position.set(s.offset).mul(matrix);
         matrix.getRotation(turn, true);
         if (s.started == null) {

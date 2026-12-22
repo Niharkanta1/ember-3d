@@ -548,6 +548,52 @@ large costs more than what is many: ten clouds of smoke over the whole screen ar
 A mistake in a file is said with its emitter and key; saved changes show in a running game. `demo-shaders` has a
 campfire, a blast, a portal and falling leaves (key E).
 
+### Trails and beams
+A trail is a ribbon behind something that moves. Add `new TrailSystem(world, context.particles())` to the scene, then
+give an entity one of these components (in code, in a prefab or in a map):
+
+- **`Trail`**: behind the entity, or behind a `bone` of its model, with an `offset`. When the entity is gone, the trail
+  stays and fades. `teleport` starts a new one, so a jump leaves no line; this holds for a jump of a parent too.
+- **`BladeTrail`**: the surface between `base` and `tip` while `active` is true. Switch it on and off with the
+  attack's animation events. A fast swing is drawn as a curve.
+- **`Beam`**: from the entity to another one (`target`, which only code can set) or to `end`, a point in the entity's
+  own directions.
+
+```java
+Trail trail = world.add(rocket, new Trail());
+trail.style = "trail.smoke";
+context.particles().beam("ember.lightning", from, to, 0.15f);   // a stroke that fades
+```
+
+The engine has the styles `ember.trail`, `ember.blade`, `ember.lightning` and `ember.laser`. Your own are files,
+`trails/<name>.trail.json`, with the ID `trail.<name>`; `defineTrail(name, new TrailStyle())` makes a simple one in
+code.
+
+```json
+{ "version": 1, "seconds": 1.6, "pointEvery": 0.25, "width": { "curve": [[0, 0.16], [0.25, 0.5], [1, 0.9]] },
+  "color": { "gradient": [[0, "#c8c0b890"], [1, "#80808800"]] }, "blend": "alpha", "soft": 0.3 }
+```
+
+| Key | What it does |
+|---|---|
+| `seconds`, `pointEvery` | how long a point stays; metres between points |
+| `width` | a number, `[front, end]` or a curve, in metres; over the trail's age or the beam's length. Blades do not use it |
+| `color`, `blend` | a colour that fades out, or a gradient; `additive` (default) or `alpha` |
+| `texture`, `repeat`, `flow` | its left side is the front; its length in metres (0: once over the whole trail); how fast it moves along |
+| `flat`, `soft` | lies on the ground instead of facing the camera; a soft edge where it meets things |
+| `jagged`, `branches`, `shapes` | beams: how far they stray, as a share of their length; smaller ones that leave them (up to 8); new shapes in a second |
+
+An emitter of an effect gives every particle a trail with `"trail": "trail.flame"`, or with the same keys in place.
+`"draw": "none"` then shows only the trails.
+
+Good to know:
+- **Alpha trails that cross themselves blend wrongly**, because their parts are not sorted. Additive ones do not have
+  this problem.
+- A trail has at most 64 points. A long one with a small `pointEvery` gets points that are farther apart.
+- On the lowest graphics level, trails have half the points, blades are not smoothed and beams have one branch.
+- Trails with the same texture, blend and `soft` are one draw call together.
+- `demo-shaders` shows all of this (key E twice).
+
 ## 13. Sound in the world
 ```java
 context.audio().playAt("sfx.hit", x, y, z);

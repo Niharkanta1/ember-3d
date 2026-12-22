@@ -9,7 +9,7 @@ final class EmitterData {
 
     enum Shape { POINT, BALL, HALF_BALL, CONE, BOX, RING, LINE, MODEL }
 
-    enum Draw { FACING, STRETCHED, FLAT, UPRIGHT, MODEL }
+    enum Draw { FACING, STRETCHED, FLAT, UPRIGHT, MODEL, NONE }
 
     enum Hit { BOUNCE, STICK, DIE }
 
@@ -110,6 +110,9 @@ final class EmitterData {
     float framesPerSecond;        // 0 plays the sheet once over a life
     String model;
     String material;
+    /** What each particle leaves behind (F3-121): a trail of the file's own, or one by name. */
+    TrailData trail;
+    String trailName;
     // its light
     float lightRange;
     float lightIntensity;

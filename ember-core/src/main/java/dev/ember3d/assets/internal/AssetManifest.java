@@ -62,6 +62,8 @@ public final class AssetManifest {
         ENVIRONMENT("environment", JsonValue.class),
         /** An effect file, {@code *.effect.json}: one kind of particle (F3-074). */
         EFFECT("effect", JsonValue.class),
+        /** A trail or beam file, {@code *.trail.json} (F3-121). */
+        TRAIL("trail", JsonValue.class),
         /** A glTF 2.0 model, {@code .gltf} (with its buffers and images) or {@code .glb} (F3-010). */
         MODEL("model", SceneAsset.class);
 

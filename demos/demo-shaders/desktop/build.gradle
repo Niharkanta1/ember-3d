@@ -53,8 +53,9 @@ tasks.named('run', JavaExec) {
     // Hot reload: read and watch the source assets, so saved files show up without a restart.
     systemProperty 'ember.assetsDir', rootProject.file('demos/demo-shaders/core/assets').absolutePath
     // Timed screenshots without anyone at the screen: gradlew run -Dember.screenshotAt=3,6 [-Dember.screenshotDir=...]
-    // -Deffects=true starts with the particle effects; -Dmeasure=true tells what more and more of them cost.
-    ['ember.screenshotAt', 'ember.screenshotDir', 'effects', 'measure'].each { key ->
+    // -Deffects=true starts with the particle effects, -Dtrails=true with trails and beams;
+    // -Dmeasure=true tells what more and more of them cost.
+    ['ember.screenshotAt', 'ember.screenshotDir', 'effects', 'trails', 'measure'].each { key ->
         if (System.getProperty(key) != null) {
             systemProperty key, System.getProperty(key)
         }

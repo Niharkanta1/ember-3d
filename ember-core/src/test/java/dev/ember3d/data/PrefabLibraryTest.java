@@ -102,7 +102,8 @@ class PrefabLibraryTest {
                         "Outline", "GroundShadow", "Flicker", "LightCone", "TopDownCamera", "OrbitCamera", "CameraShake",
                         "FollowCamera", "SideCamera", "CameraZone", "EnvironmentArea", "Collider", "Mover", "Animator",
                         "AnimationLayer", "RootMotion", "AnimationStates", "ParticleEmitter",
-                        "EffectSource", "SoundEmitter", "Kitchen", "Walker", "Glider", "Health",
+                        "EffectSource", "Trail", "BladeTrail", "Beam", "SoundEmitter", "Kitchen", "Walker", "Glider",
+                                "Health",
                         "Coin");
         assertThat(registry.types()).contains(Transform.class, Kitchen.class);
         assertThat(registry.fields("Kitchen")).extracting(FieldInfo::name)
@@ -235,7 +236,7 @@ class PrefabLibraryTest {
                 "prefabs/broken.json: unknown component \"Ghost\" (registered: [Transform, Model, MaterialParams, "
                         + "DirectionalLight, PointLight, SpotLight, Outline, GroundShadow, Flicker, LightCone, TopDownCamera, OrbitCamera, CameraShake, FollowCamera, SideCamera, "
                         + "CameraZone, EnvironmentArea, Collider, Mover, Animator, AnimationLayer, RootMotion, "
-                        + "AnimationStates, ParticleEmitter, EffectSource, SoundEmitter, "
+                        + "AnimationStates, ParticleEmitter, EffectSource, Trail, BladeTrail, Beam, SoundEmitter, "
                         + "Kitchen, Walker, Glider, Health, Coin])",
                 "prefabs/broken.json: Kitchen.i: expected a whole number for int, got 1.5",
                 "prefabs/broken.json: Kitchen: unknown field \"nope\" of Kitchen (fields: [i, l, f, d, b, s, mode, "

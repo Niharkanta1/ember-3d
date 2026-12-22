@@ -198,7 +198,11 @@ final class BillboardDraw implements RenderableProvider, Disposable {
         BlendingAttribute blending = source.groupAdditive(g)
                 ? new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE, 1f)
                 : new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA, 1f);
-        m.set(a, PBRTextureAttribute.createBaseColorTexture(texture), blending,
+        PBRTextureAttribute picture = PBRTextureAttribute.createBaseColorTexture(texture);
+        if (source.groupRepeats(g)) {
+            picture.textureDescription.uWrap = Texture.TextureWrap.Repeat;
+        }
+        m.set(a, picture, blending,
                 new DepthTestAttribute(GL20.GL_LEQUAL, false), IntAttribute.createCullFace(0));
         return m;
     }

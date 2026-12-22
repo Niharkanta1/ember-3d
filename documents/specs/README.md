@@ -121,7 +121,7 @@
 | F3-118 | The editor's workspace (`F3-118-EDITOR-WORKSPACE.md`) | 7 | `ember-editor`, `ember-devtools` | Implemented 2026-12-22 |
 | F3-119 | Shader graph (`F3-119-SHADER-GRAPH.md`) | 7 | `ember-editor` | Approved 2026-12-22 |
 | F3-120 | The particle system (`F3-120-PARTICLE-SYSTEM.md`) | 7 | `ember-core` (`ember.particles`), `ember-physics` | Implemented 2026-12-23 |
-| F3-121 | Trails and beams (`F3-121-TRAILS-AND-BEAMS.md`) | 7 | `ember-core` (`ember.particles`) | Approved 2026-12-22 |
+| F3-121 | Trails and beams (`F3-121-TRAILS-AND-BEAMS.md`) | 7 | `ember-core` (`ember.particles`) | Implemented 2026-12-23 |
 | F3-122 | The particle editor (`F3-122-PARTICLE-EDITOR.md`) | 7 | `ember-editor` | Approved 2026-12-22 |
 | F3-123 | Several cameras and viewports (`F3-123-VIEWPORTS-AND-CAMERAS.md`) | 7 | `ember-core` (`ember.render`), `ember-editor` | Approved 2026-12-22, changed the same day |
 | F3-124 | Environment, lights and post effects as data (`F3-124-ENVIRONMENT-LIGHTS-POST-EFFECTS.md`) | 7 | `ember-core` (`ember.render`, `ember.scene3d`), `ember-editor` | Approved 2026-12-22 |

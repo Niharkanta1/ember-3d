@@ -58,7 +58,7 @@ import net.mgsx.gltf.scene3d.shaders.PBRShaderProvider;
  * its own point and spot lights through its {@link ModelLights}, given to its renderables by the sorter. Created on
  * the first draw; needs a GL context.
  */
-public final class WorldPass implements Disposable, ModelInstances.Resolver {
+public final class WorldPass implements Disposable, ModelInstances.Resolver, BoneLookup {
 
     private static final Log LOG = Log.get("render");
 
@@ -981,10 +981,27 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             }
         }
         billboards.add(new BillboardDraw(library, source));
+        source.bones(this);
         if (source instanceof EffectSink) {
             effects = (EffectSink) source;
             lights.setEffects(effects);
         }
+    }
+
+    @Override
+    public boolean bone(int entity, String name, Matrix4 out) {
+        Drawn drawn = instances.get(entity);
+        Node node = drawn == null ? null : drawn.scene.modelInstance.getNode(name, true);
+        if (node == null) {
+            return false;
+        }
+        out.set(drawn.scene.modelInstance.transform).mul(node.globalTransform);
+        return true;
+    }
+
+    @Override
+    public String model(int entity) {
+        return instances.get(entity) == null ? null : world.get(entity, Model.class).asset;
     }
 
     private EffectSink effects;

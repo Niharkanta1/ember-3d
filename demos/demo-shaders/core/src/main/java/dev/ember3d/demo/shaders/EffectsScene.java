@@ -17,7 +17,7 @@ import dev.ember3d.render.Model;
 import java.util.Locale;
 
 /**
- * Effects of several emitters from files (F3-120), key E from the models and back: a campfire with embers, smoke and
+ * Effects of several emitters from files (F3-120), key E from the models: a campfire with embers, smoke and
  * its light; a blast in waves whose sparks bounce and whose stones leave marks; a portal that draws particles in; and
  * falling leaves that stay on the ground. With {@link ShadersDemo#measure} it fills up with more and more particles
  * and tells what they cost.
@@ -115,14 +115,14 @@ final class EffectsScene extends Scene {
             return;
         }
         if (context().input().justPressed("effects")) {
-            context().scenes().replace(new ModelScene());
+            context().scenes().replace(new TrailsScene());
             return;
         }
         if (time >= nextBlast) {
             nextBlast = time + BLAST_EVERY;
             particles.play("effect.blast", 0f, 0.05f, 2.5f);
         }
-        text.setText(particles.effects() + " effects, " + particles.effectParticles() + " particles  |  models (E)");
+        text.setText(particles.effects() + " effects, " + particles.effectParticles() + " particles  |  trails (E)");
     }
 
     /** Every few seconds more particles, and the frames before that told. */

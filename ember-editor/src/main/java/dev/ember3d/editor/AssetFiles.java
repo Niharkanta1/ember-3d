@@ -21,7 +21,8 @@ import java.util.function.Predicate;
  */
 final class AssetFiles {
 
-    private static final List<String> ENDINGS = List.of(".map.json", ".env.json", ".effect.json", ".material.json",
+    private static final List<String> ENDINGS = List.of(".map.json", ".env.json", ".effect.json", ".trail.json",
+            ".material.json",
             ".shader.json", ".clips.json", ".asm.json", ".ink.json");
     private static final String MANIFEST = "manifest.json";
 

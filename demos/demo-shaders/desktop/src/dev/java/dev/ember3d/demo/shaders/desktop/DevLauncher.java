@@ -18,6 +18,7 @@ public final class DevLauncher {
 
     public static void main(String[] args) {
         ShadersDemo.effects = Boolean.getBoolean("effects");
+        ShadersDemo.trails = Boolean.getBoolean("trails");
         ShadersDemo.measure = Boolean.getBoolean("measure");
         ShadersDemo.cpuNanos = ManagementFactory.getThreadMXBean()::getCurrentThreadCpuTime;
         DesktopLauncher.launch(config -> {

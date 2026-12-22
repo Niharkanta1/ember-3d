@@ -61,13 +61,9 @@ public final class EffectPool implements BillboardSource, EffectSink {
     private double time;
     private int most = 1024;                        // quads that the renderer keeps room for
 
-    // looks met so far: texture, blending and soft edge; they grow, never shrink
-    private final Array<String> lookTextures = new Array<>(true, 8);
-    private boolean[] lookAdditive = new boolean[8];
-    private float[] lookSoft = new float[8];
-    private int[] lookCount = new int[8];
-    private int[] lookStart = new int[8];
-    private int[] lookCursor = new int[8];
+    private final QuadLooks looks = new QuadLooks();
+    private int[] cursor = new int[8];
+    private final RibbonPool ribbons;
 
     private final Map<String, ParticleCollider> colliders = new HashMap<>();
     private final Map<String, World> colliderWorlds = new HashMap<>();
@@ -89,7 +85,8 @@ public final class EffectPool implements BillboardSource, EffectSink {
     private final FloatArray copies = new FloatArray(256);      // xyz, size, turn, random
     private final Array<EmitterData> copyOf = new Array<>(true, 32);
 
-    EffectPool(EffectLibrary effects, Wind wind) {
+    EffectPool(EffectLibrary effects, Wind wind, RibbonPool ribbons) {
+        this.ribbons = ribbons;
         this.effects = effects;
         this.wind = wind;
     }
@@ -102,6 +99,7 @@ public final class EffectPool implements BillboardSource, EffectSink {
     /** Connects it with the game around it. */
     public void host(EffectHost host) {
         this.host = Objects.requireNonNull(host, "host");
+        ribbons.host(host);
     }
 
     /**
@@ -116,6 +114,7 @@ public final class EffectPool implements BillboardSource, EffectSink {
         this.limit = limit;
         this.share = share;
         this.rays = rays;
+        ribbons.simple(share < 0.5f);
     }
 
     void collideWith(String name, ParticleCollider collider) {
@@ -296,6 +295,9 @@ public final class EffectPool implements BillboardSource, EffectSink {
             Cloud c = p.clouds[i];
             if (c != null) {
                 alive -= c.count;
+                for (int k = 0; k < c.count; k++) {
+                    ribbons.release(c.trail[k]);
+                }
                 c.count = 0;
                 spare(c.size).add(c);
                 p.clouds[i] = null;
@@ -549,6 +551,11 @@ public final class EffectPool implements BillboardSource, EffectSink {
         c.spin[i] = between(e.minSpin, e.maxSpin);
         c.mix[i] = random.nextFloat();
         c.hits[i] = 0;
+        c.trail[i] = 0;
+        if (e.trail != null || e.trailName != null) {
+            c.trail[i] = e.trail != null ? ribbons.start(e.trail, p.world) : ribbons.start(e.trailName, p.world);
+            ribbons.place(c.trail[i], c.position[o], c.position[o + 1], c.position[o + 2]);
+        }
         if (e.birth != null) {
             happens(p, e.birth, c.position[o], c.position[o + 1], c.position[o + 2], v4.set(way));
         }
@@ -785,6 +792,7 @@ public final class EffectPool implements BillboardSource, EffectSink {
                         return;
                     }
                 }
+                ribbons.release(c.trail[i]);
                 c.end(i);
                 alive--;
                 continue;
@@ -853,6 +861,7 @@ public final class EffectPool implements BillboardSource, EffectSink {
                     if (!p.used) {
                         return;
                     }
+                    ribbons.release(c.trail[i]);
                     c.end(i);
                     alive--;
                     continue;
@@ -862,6 +871,9 @@ public final class EffectPool implements BillboardSource, EffectSink {
                 }
             }
             c.bound(pos[o], pos[o + 1], pos[o + 2]);
+            if (c.trail[i] != 0) {
+                ribbons.place(c.trail[i], pos[o], pos[o + 1], pos[o + 2]);
+            }
             i++;
         }
     }
@@ -1141,53 +1153,40 @@ public final class EffectPool implements BillboardSource, EffectSink {
 
     @Override
     public int groups() {
-        return lookTextures.size;
+        return looks.size();
     }
 
     @Override
     public String groupTexture(int g) {
-        return lookTextures.get(g);
+        return looks.texture(g);
     }
 
     @Override
     public boolean groupAdditive(int g) {
-        return lookAdditive[g];
+        return looks.additive(g);
     }
 
     @Override
     public float groupSoft(int g) {
-        return lookSoft[g];
+        return looks.soft(g);
     }
 
     @Override
     public int groupCount(int g) {
-        return lookCount[g];
+        return looks.count[g];
     }
 
     @Override
     public int groupStart(int g) {
-        return lookStart[g];
+        return looks.start[g];
     }
 
     private int look(EmitterData e) {
-        for (int g = 0; g < lookTextures.size; g++) {
-            if (lookAdditive[g] == e.additive && lookSoft[g] == e.soft
-                    && Objects.equals(lookTextures.get(g), e.texture)) {
-                return g;
-            }
-        }
-        int g = lookTextures.size;
-        lookTextures.add(e.texture);
-        if (g >= lookSoft.length) {
-            lookAdditive = Arrays.copyOf(lookAdditive, g * 2);
-            lookSoft = Arrays.copyOf(lookSoft, g * 2);
-            lookCount = Arrays.copyOf(lookCount, g * 2);
-            lookStart = Arrays.copyOf(lookStart, g * 2);
-            lookCursor = Arrays.copyOf(lookCursor, g * 2);
-        }
-        lookAdditive[g] = e.additive;
-        lookSoft[g] = e.soft;
-        return g;
+        return looks.of(e.texture, e.additive, e.soft);
+    }
+
+    private static boolean quads(EmitterData e) {
+        return e.draw != Draw.MODEL && e.draw != Draw.NONE;
     }
 
     private boolean isSeen(Camera camera, EmitterData e, Cloud c) {
@@ -1203,7 +1202,7 @@ public final class EffectPool implements BillboardSource, EffectSink {
 
     @Override
     public int write(float[] out, Camera camera) {
-        Arrays.fill(lookCount, 0);
+        looks.reset();
         far(camera);
         int all = 0;
         for (int n = 0; n < playing.size; n++) {
@@ -1211,18 +1210,22 @@ public final class EffectPool implements BillboardSource, EffectSink {
             for (int k = 0; k < p.data.emitters.length; k++) {
                 EmitterData e = p.data.emitters[k];
                 Cloud c = p.clouds[k];
-                if (c == null || c.count == 0 || e.draw == Draw.MODEL) {
+                if (c == null || c.count == 0 || !quads(e)) {
                     continue;
                 }
                 c.seen = !p.away && isSeen(camera, e, c);
                 if (c.seen) {
-                    lookCount[look(e)] += c.count;
+                    int g = look(e);
+                    looks.count[g] += c.count;
                 }
             }
         }
-        for (int g = 0; g < lookTextures.size; g++) {
-            lookStart[g] = lookCursor[g] = all;
-            all += lookCount[g];
+        if (cursor.length < looks.size()) {
+            cursor = new int[looks.start.length];
+        }
+        for (int g = 0; g < looks.size(); g++) {
+            looks.start[g] = cursor[g] = all;
+            all += looks.count[g];
         }
         quads.look(camera);
         for (int n = 0; n < playing.size; n++) {
@@ -1230,7 +1233,7 @@ public final class EffectPool implements BillboardSource, EffectSink {
             for (int k = 0; k < p.data.emitters.length; k++) {
                 EmitterData e = p.data.emitters[k];
                 Cloud c = p.clouds[k];
-                if (c != null && c.count > 0 && e.draw != Draw.MODEL && c.seen) {
+                if (c != null && c.count > 0 && quads(e) && c.seen) {
                     write(out, camera, p, e, c, look(e));
                 }
             }
@@ -1295,7 +1298,7 @@ public final class EffectPool implements BillboardSource, EffectSink {
                         ? (int) (c.age[i] * e.framesPerSecond) % e.frames : (int) (t * e.frames);
                 quads.picture(Math.min(shown, e.frames - 1), e.columns, e.rows);
             }
-            int quad = lookCursor[look]++;
+            int quad = cursor[look]++;
             if (e.draw == Draw.FLAT || e.draw == Draw.UPRIGHT) {
                 quads.standing(out, quad, c.position[o], c.position[o + 1], c.position[o + 2], half, c.turn[i],
                         e.draw == Draw.FLAT, r * litR, g * litG, b * litB, a);

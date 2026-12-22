@@ -103,7 +103,8 @@ class EngineContextTest {
                 "PointLight", "SpotLight", "Outline", "GroundShadow", "Flicker", "LightCone", "TopDownCamera", "OrbitCamera", "CameraShake",
                 "FollowCamera", "SideCamera", "CameraZone", "EnvironmentArea", "Collider", "Mover", "Animator",
                 "AnimationLayer", "RootMotion",
-                "AnimationStates", "ParticleEmitter", "EffectSource", "SoundEmitter", "LevelNode", "SpawnPoint", "Bolt");
+                "AnimationStates", "ParticleEmitter", "EffectSource", "Trail", "BladeTrail", "Beam",
+                "SoundEmitter", "LevelNode", "SpawnPoint", "Bolt");
         EngineContext context = builder.build();
         assertThatThrownBy(context::prefabs).isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("no asset service");

@@ -10,7 +10,9 @@ public final class ShadersDemo {
 
     /** Starts with the effects (F3-120) instead of the models. */
     public static boolean effects;
-    /** Starts with the effects and tells what more and more particles cost. */
+    /** Starts with the trails and beams (F3-121). */
+    public static boolean trails;
+    /** Starts with the effects, or the trails, and tells what more and more of them cost. */
     public static boolean measure;
     /** Where measured lines go. */
     public static java.util.function.Consumer<String> out = System.out::println;
@@ -29,7 +31,8 @@ public final class ShadersDemo {
         config.components = new DemoComponents();
         config.defaultShader = "ember.toon";   // the cartoon look (ADR3-010); materials pick other shaders
         config.inputBindings = "input.demo";   // keys 1-6 and space or a tap switch post effects (F3-014)
-        config.firstScene = () -> effects || measure ? new EffectsScene() : new ModelScene();
+        config.firstScene = () -> trails ? new TrailsScene() : effects || measure ? new EffectsScene()
+                : new ModelScene();
         return config;
     }
 }
