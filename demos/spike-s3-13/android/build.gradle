@@ -1,0 +1,15 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+description = 'Spike S3-13 (tiles and terrain, throwaway): Android launcher.'
+
+ext.emberApp = [
+        namespace    : 'dev.ember3d.spike.s313.android',
+        applicationId: 'dev.ember3d.spike.s313',
+        core         : ':demos:spike-s3-13:core',
+        components   : 'dev.ember3d.spike.s313.SpikeComponents',
+        assets       : 'demos/spike-s3-13/core/assets',
+        extraNatives : [],
+]
+apply from: rootProject.file('gradle/ember-android-app.gradle')

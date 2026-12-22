@@ -317,8 +317,8 @@ screen and textures cost the same in a game: on the phone, one small extra view 
 | EQ-08 | Existing maps, prefabs, rooms and games load and play unchanged | the present tests and golden files |
 | EQ-09 | Text is readable at Windows scales of 100 to 200% | by hand |
 
-**On the phone,** what the editor makes must fit the low-poly tier. The numbers below are proposals; spike S3-13
-measures them and the specs settle them.
+**On the phone,** what the editor makes must fit the low-poly tier. Spike S3-13 measured
+the first two and both hold; the specs have the exact limits.
 
 | | Proposed limit |
 |---|---|

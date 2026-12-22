@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "assets": [
+    {"id": "texture.layer0", "path": "textures/layer0.png", "type": "texture", "group": "global"},
+    {"id": "texture.layer1", "path": "textures/layer1.png", "type": "texture", "group": "global"},
+    {"id": "texture.layer2", "path": "textures/layer2.png", "type": "texture", "group": "global"},
+    {"id": "texture.layer3", "path": "textures/layer3.png", "type": "texture", "group": "global"},
+    {"id": "texture.weights", "path": "textures/weights.png", "type": "texture", "group": "global"},
+    {"id": "glsl.splat.glsl", "path": "shaders/splat.glsl", "type": "glsl", "group": "global"},
+    {"id": "glsl.splat1.frag", "path": "shaders/splat1.frag", "type": "glsl", "group": "global"},
+    {"id": "shader.splat1", "path": "shaders/splat1.shader.json", "type": "shader", "group": "global"},
+    {"id": "material.splat1", "path": "materials/splat1.material.json", "type": "material", "group": "global"},
+    {"id": "glsl.splat2.frag", "path": "shaders/splat2.frag", "type": "glsl", "group": "global"},
+    {"id": "shader.splat2", "path": "shaders/splat2.shader.json", "type": "shader", "group": "global"},
+    {"id": "material.splat2", "path": "materials/splat2.material.json", "type": "material", "group": "global"},
+    {"id": "glsl.splat4.frag", "path": "shaders/splat4.frag", "type": "glsl", "group": "global"},
+    {"id": "shader.splat4", "path": "shaders/splat4.shader.json", "type": "shader", "group": "global"},
+    {"id": "material.splat4", "path": "materials/splat4.material.json", "type": "material", "group": "global"},
+    {"id": "glsl.splat4v.frag", "path": "shaders/splat4v.frag", "type": "glsl", "group": "global"},
+    {"id": "shader.splat4v", "path": "shaders/splat4v.shader.json", "type": "shader", "group": "global"},
+    {"id": "material.splat4v", "path": "materials/splat4v.material.json", "type": "material", "group": "global"},
+    {"id": "material.ground", "path": "materials/ground.material.json", "type": "material", "group": "global"},
+    {"id": "material.floor", "path": "materials/floor.material.json", "type": "material", "group": "global"},
+    {"id": "material.wall", "path": "materials/wall.material.json", "type": "material", "group": "global"},
+    {"id": "material.tree", "path": "materials/tree.material.json", "type": "material", "group": "global"},
+    {"id": "material.grass", "path": "materials/grass.material.json", "type": "material", "group": "global"},
+    {"id": "material.water", "path": "materials/water.material.json", "type": "material", "group": "global"},
+    {"id": "material.records", "path": "materials/records.material.json", "type": "material", "group": "global"},
+    {"id": "env.tiles", "path": "environments/tiles.env.json", "type": "environment", "group": "global"},
+    {"id": "env.land", "path": "environments/land.env.json", "type": "environment", "group": "global"}
+  ]
+}

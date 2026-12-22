@@ -1,0 +1,1 @@
+{"version": 1, "shader": "shader.splat4v", "params": {"layer0": "texture.layer0", "layer1": "texture.layer1", "layer2": "texture.layer2", "layer3": "texture.layer3"}}

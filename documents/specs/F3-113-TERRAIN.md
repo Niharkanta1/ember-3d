@@ -1,6 +1,6 @@
 # F3-113 — Terrain in games
 
-- Status: Approved 2026-12-22; chunk sizes, levels of detail and layers are settled by spike S3-13
+- Status: Approved 2026-12-22; chunk sizes and layers were settled by spike S3-13 the same day
 - Phase: 7
 - Module / package: `ember-core` (new `ember.terrain`, `ember.scene3d`), bridges in `ember-physics`, `ember-nav`
 - Depends on: F3-057, F3-104, S3-13; Phase 5b's generated ground (F3-078) is unchanged
@@ -15,7 +15,8 @@ shot at and found ways over.
 - **Terrain files:** `terrain/<name>.terrain` (binary: version, hash, heights in 16 bits over a range chosen for the
   terrain, painted weights in 8 bits, holes) and `terrain/<name>.terrain.json` (size, spacing 0.5, 1 or 2 m, layers,
   water, plants). A map names one, with a position; it is not turned or scaled.
-- **Drawing:** square chunks of 32 cells, each with three levels of detail and skirts at the edges; culled one by one;
+- **Drawing:** square chunks of 64 cells, each with three levels of detail and skirts at the edges (S3-13 proposes to
+  leave levels and skirts out: 0.2 ms gained on the phone; the developer decides); culled one by one;
   sun shadows; fog; the decals of today.
 - **Shader `ember.terrain`:** up to 4 layers mixed by a weight texture, each with a colour, a texture or both, and a
   texture size in metres; steep places may take a layer by themselves; the toon and PBR looks of the engine.
@@ -24,7 +25,8 @@ shot at and found ways over.
   (as `GroundProbe` and `Ground` do); shots by `raycast`.
 - **Navmesh:** `NavLevelInput` adds heights tile by tile with holes and water left out or marked; `GridNav` from heights
   as F3-086 does.
-- **Holes:** cells that are not drawn, not solid and not walked on.
+- **Holes:** missing samples. Every triangle that touches one is not drawn, not solid and not walked on, as in Jolt's
+  height field. Cells are cut from (x, z) to (x + 1, z + 1), as Jolt cuts them.
 
 ## Non-goals
 Caves, streaming, terrain changed while playing (the data would allow it; no game asks), several terrains side by side.
@@ -69,5 +71,6 @@ package dev.ember3d.terrain;
 `NavTerrainInputTest`, an allocation test, pictures.
 
 ## Risks and open questions
-1. Does xJolt's height field take holes? S3-13 tries; without it, chunks with holes become triangle meshes.
-2. Texture memory on the phone. *Proposed:* 512 × 512 textures in the phone's tier.
+1. Does xJolt's height field take holes? Yes (S3-13).
+2. Texture memory on the phone: 512 × 512 textures in the phone's tier (S3-13: about 9 MB with the meshes).
+3. The desktop's limits at 512 m were not measured by S3-13; I3-1210 does.

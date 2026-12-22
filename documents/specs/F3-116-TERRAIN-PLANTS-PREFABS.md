@@ -56,5 +56,5 @@ settings; a chunk's grass is placed within 0.5 ms. Desktop: 60 000 blades, 1 500
 an allocation test.
 
 ## Risks and open questions
-`ModelInstances` casts no shadows and is made for grass. Trees need shadows and other shaders: S3-13 decides between
-extending it and merged meshes.
+Settled by S3-13: trees are entities with an instanced `Model`, with `instancedShadows` on for them on the phone too
+(150 trees cost no measurable CPU time). `ModelInstances` stays for grass.

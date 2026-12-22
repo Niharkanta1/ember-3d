@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "glsl.splat4v.frag",
+  "features": [
+    "lit",
+    "shadowed",
+    "fog",
+    "instanced"
+  ],
+  "params": {
+    "bands": {
+      "type": "float",
+      "default": 3
+    },
+    "bandSoftness": {
+      "type": "float",
+      "default": 0.05
+    },
+    "shadowBrightness": {
+      "type": "float",
+      "default": 0.55
+    },
+    "layer0": {
+      "type": "texture",
+      "default": null
+    },
+    "layer1": {
+      "type": "texture",
+      "default": null
+    },
+    "layer2": {
+      "type": "texture",
+      "default": null
+    },
+    "layer3": {
+      "type": "texture",
+      "default": null
+    }
+  },
+  "fallback": "ember.unlit"
+}

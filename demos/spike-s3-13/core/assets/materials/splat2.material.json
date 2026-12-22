@@ -1,0 +1,1 @@
+{"version": 1, "shader": "shader.splat2", "params": {"layer0": "texture.layer0", "layer1": "texture.layer1", "weights": "texture.weights"}}

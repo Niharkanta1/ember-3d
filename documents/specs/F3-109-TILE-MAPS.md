@@ -1,6 +1,6 @@
 # F3-109 — Tile sets and tile maps in games
 
-- Status: Approved 2026-12-22; the way tiles are drawn is settled by spike S3-13
+- Status: Approved 2026-12-22; the way tiles are drawn was settled by spike S3-13 the same day
 - Phase: 7
 - Module / package: `ember-core` (new `ember.tiles`, `ember.scene3d`), bridges in `ember-physics`, `ember-nav`
 - Depends on: F3-057, F3-104, S3-13
@@ -24,9 +24,11 @@ found ways through.
   names its tile maps, each with a pose.
 - **What is stored:** what the user painted (kind and tile group), a fixed piece and turn if set by hand. The rest is
   worked out by `TileRules`, the same everywhere; variants are chosen from the cell's position.
-- **Loading:** cells become chunks of 16 × 16 cells and one storey. Each chunk is one mesh a material (S3-13 compares
-  this with instances), culled as a whole, casting shadows.
-- **Collision:** planar boxes for `ember.collision`, joined along rows; for physics one static body a chunk, of boxes,
+- **Loading:** cells become chunks of 16 × 16 cells and one storey. Each chunk is one mesh a material (S3-13:
+  53 draw calls and 0.7 ms of CPU for 10 000 cells), culled as a whole, casting shadows. `Assets.unload` must make
+  instanced groups forget a model, which it does not today (S3-13).
+- **Collision:** planar boxes for `ember.collision`, joined along rows; for physics one static body a chunk, a compound of
+  boxes,
   or the pieces' own collision meshes where they have them. Stairs and ramps are meshes or slopes.
 - **Navmesh:** `NavLevelInput` takes tiles as ground, walls or areas by their `nav` word, tile by tile.
 - **Changing while playing:** `TileMap.set…` marks chunks; at most one is built again each frame. Navmesh tiles follow
@@ -67,7 +69,7 @@ package dev.ember3d.tiles;
 
 ## Performance
 Low-poly tier, 10 000 cells: at most 60 draw calls in view, 1.5 ms of CPU a frame, loading 2 s, 40 MB on the phone.
-S3-13 may change these numbers.
+S3-13 met them with room to spare (9 to 26 MB, 30 ms of loading without files).
 
 ## Acceptance criteria
 1. The same tile map gives the same pieces and turns on desktop and phone (golden test).
