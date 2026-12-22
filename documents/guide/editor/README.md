@@ -8,6 +8,7 @@ task (the developer's rule, 2026-12-22). The phase's chapter, `../07-editor.md`,
 | [Projects](projects.md) | Starting the editor, opening a game or demo, taking over changed code, errors, new games, making your own game a project | I3-1100, 2026-12-22 |
 | [The workspace](workspace.md) | Panels, tabs, menus, search, keys, text size, the log | I3-1105, 2026-12-22 |
 | [Playing beside the scene](play.md) | Play a map or the game in its own panel, pause and steps, several scenes, values taken into the map | I3-1160, 2026-12-22 |
+| [Playing on a phone or emulator](play-on-device.md) | Allowing the computer, one click from map to phone, the phone's log, every message | I3-1162, 2026-12-22 |
 | [Undo, saving and recovery](saving.md) | Steps, saving, files changed by something else, after a crash | I3-1110, 2026-12-22 |
 | [The hierarchy and groups](hierarchy.md) | The tree of a map, its filter, groups and parents, copy between maps | I3-1120, 2026-12-22 |
 | [Prefabs with children](prefabs.md) | Building them, making them from a map's objects, changes of one object, unpacking | I3-1130, 2026-12-22 |

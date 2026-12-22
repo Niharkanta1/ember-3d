@@ -170,3 +170,34 @@ step, a value and a pose applied and undone, the next scene and *Edit this map*,
 frames, Quit. *Play from here* starts in both platformers.
 
 **Not checked:** by hand; a game that catches the mouse (only in `GameHostTest`); that the scene is silent.
+
+## Implementation notes: I3-1162 (2026-12-22)
+- `Adb` (commands and what its answers mean), `DeviceWatch` (looks every 2.5 s, on its own thread, only once a project
+  has a device or the list was opened), `DeviceRun` (build, install, start, log, end). The device is remembered for each
+  project in `devices.json` beside the workspace.
+- The map goes to the app as the text extra `ember.map` of the start command. `EmberAndroidLauncher` reads it only in a
+  debuggable build. Android's `adb shell` puts words through the device's shell, so only map IDs of letters, digits,
+  `.`, `_` and `-` are given to it.
+- Overridden in the launchers of Physics, both platformers and Ember Shooter. New games have no `mapScene` yet; the
+  guide page shows the lines.
+- The log is `logcat` of the app's process. Lines of Android and its libraries count as debug lines unless they are
+  errors; the engine's `[WARN]` gets its level back.
+- `gradlew :ember-editor:runChecks` uses a pretended phone with a real build; `-Pphone=<serial>` a real one, and with
+  `-Ponly=ember-shooter` the whole of Ember Shooter too.
+
+**Measured** on the developer's phone (RMX3461, Android 13), from the click to the running app: Physics in `map.yard`
+13.0 s at first and 9.5 s again, Ember Shooter 21.8 s. The Android builds had been made before.
+
+**Deviations**
+- `Adb.install` and `start` are steps of `DeviceRun`, which needs their answers in between.
+- Without adb the button stays usable until a device was chosen: its list says which two places were looked at.
+- A phone that does not allow the computer cannot be chosen; the list notices by itself when it does, but nothing
+  starts without another click.
+- A map with problems is not sent, as with F5.
+
+**Checked:** `AdbTest`, `DeviceRunTest`, `LauncherMapTest`; `runChecks`; on the phone both games by one click, Physics
+with a crate that was unsaved before, its log in the editor, Stop. A file put beside the app's saves was still there
+after the second install.
+
+**Not checked:** an emulator, a phone that asks for permission, one unplugged on the way and an app signed elsewhere
+(only with recorded answers); a real save of a game; by hand.

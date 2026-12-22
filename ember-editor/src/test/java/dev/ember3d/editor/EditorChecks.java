@@ -59,6 +59,7 @@ public final class EditorChecks {
     private final List<String> problems = new ArrayList<>();
     private final ProjectList projects;
     private EditorProgram program;
+    private final String phone = System.getProperty("ember.checks.phone", "");   // a real one, or empty
     private String before;
     private final Map<Path, byte[]> assetsBefore = new HashMap<>();
     private int frames;
@@ -69,7 +70,7 @@ public final class EditorChecks {
     private EditorChecks() throws IOException {
         Files.createDirectories(out);
         for (String own : List.of("layout.ini", "workspace.json", "open-files.json", "open-list.json",
-                "keys.json")) {
+                "keys.json", "devices.json")) {
             Files.deleteIfExists(out.resolve(own));
         }
         projects = new ProjectList(repo, out.resolve("projects.json"));
@@ -86,6 +87,9 @@ public final class EditorChecks {
             }
         };
         program.recoveryDir = p -> out.resolve("recovery").resolve(p.id());
+        if (phone.isEmpty()) {
+            program.adb = new FakeAdb();
+        }
     }
 
     public static void main(String[] args) throws IOException {
@@ -157,7 +161,7 @@ public final class EditorChecks {
             Path own = out.resolve("crash");
             Files.createDirectories(own);
             for (String file : List.of("layout.ini", "workspace.json", "open-files.json", "open-list.json",
-                "keys.json")) {
+                "keys.json", "devices.json")) {
                 Files.deleteIfExists(own.resolve(file));
             }
             List<String> command = new ArrayList<>(List.of(
@@ -298,6 +302,9 @@ public final class EditorChecks {
                         + program.host().game().context().scenes().stack());
             });
             plays(p);
+            if (!phone.isEmpty() && p.id().equals("ember-shooter")) {
+                gameOnPhone();
+            }
         }
         open("demo-physics");
         assetBrowser();
@@ -323,6 +330,7 @@ public final class EditorChecks {
         hierarchy();
         prefabs();
         playing();
+        onDevice();
         materials();
         // The map again, with one change, and its game's own Quit button in another project.
         open("demo-world");
@@ -427,10 +435,10 @@ public final class EditorChecks {
             KeptFile file = program.openFile();
             expect("map.yard".equals(file.id()) && file.steps() == 1, "Ctrl + Tab must show the map with its step: "
                     + file.id() + " " + file.steps());
-            pointer(program.view().x + 165f, program.view().y - 45f, false);   // the second tab
+            pointer(program.view().x + 165f, program.view().y - 73f, false);   // the second tab
         });
-        after(5, () -> pointer(program.view().x + 165f, program.view().y - 45f, true));
-        after(3, () -> pointer(program.view().x + 165f, program.view().y - 45f, false));
+        after(5, () -> pointer(program.view().x + 165f, program.view().y - 73f, true));
+        after(3, () -> pointer(program.view().x + 165f, program.view().y - 73f, false));
         after(20, () -> {
             expect(prefab.equals(program.activeId()), "a click on its tab must show the prefab");
             key(GLFW.GLFW_KEY_W, GLFW.GLFW_MOD_CONTROL);
@@ -1140,6 +1148,84 @@ public final class EditorChecks {
             say("ten rounds of playing: heap %d MB before, %d MB after", heap >> 20, now >> 20);
             expect(now - heap < 5L << 20, "the heap grew by " + (now - heap >> 20) + " MB");
         });
+    }
+
+    /** The whole game on the real phone, from its first scene. */
+    private void gameOnPhone() {
+        then(() -> {
+            program.choose(new Device(phone, phone, "", 0, Device.State.OFFLINE));
+            program.watchDevices();
+        });
+        steps.add(new Step(() -> frames > 900 || program.deviceProblem() == null, () -> {
+            expect(program.deviceProblem() == null, "the phone must be ready: " + program.deviceProblem());
+            begin();
+            program.commands().find("device.game").run().run();
+        }));
+        after(10, () -> { });
+        steps.add(new Step(() -> !program.deviceRun().isBusy(), () -> {
+            say("the game is on the device after %d ms: %s", millis(), program.deviceRun().error());
+            expect(program.deviceRun().isRunning() && program.deviceRun().map() == null, "the game must run there");
+        }));
+        after(1500, () -> program.commands().find("device.stop").run().run());
+        steps.add(new Step(() -> !program.deviceRun().isRunning(), () -> expect(program.deviceRun().error() == null,
+                "Stop must end it: " + program.deviceRun().error())));
+    }
+
+    /** An unsaved crate goes to a phone: a pretended one, or with -Pphone=serial a real one. */
+    private void onDevice() {
+        String serial = phone.isEmpty() ? "fake1" : phone;
+        then(() -> {
+            stepsBefore = program.openFile().steps();
+            program.host().inside(() -> program.host().tools().editorForCheck().fillForCheck("prefab.crate", 1));
+        });
+        after(10, () -> pointer(program.deviceArrow[0], program.deviceArrow[1], false));
+        after(3, () -> pointer(program.deviceArrow[0], program.deviceArrow[1], true));
+        after(3, () -> pointer(program.deviceArrow[0], program.deviceArrow[1], false));
+        steps.add(new Step(() -> frames > 900 || program.devices().stream().anyMatch(d -> d.api() > 0), () -> { }));
+        picture("device-list", 10);
+        then(() -> {
+            program.beforePanels = null;
+            Device device = program.devices().stream().filter(d -> d.serial().equals(serial)).findFirst().orElseThrow();
+            say("device %s, Android %s", device.name(), device.android());
+            program.choose(device);
+            expect(program.deviceProblem() == null, "the phone must be ready: " + program.deviceProblem());
+            begin();
+            program.commands().find("device.play").run().run();
+        });
+        picture("device-build", 20);
+        steps.add(new Step(() -> !program.deviceRun().isBusy(), () -> {
+            DeviceRun run = program.deviceRun();
+            say("on the device after %d ms: %s %s", millis(), run.step(), run.error());
+            expect(run.isRunning() && "map.yard".equals(run.map()), "the map must run there: " + run.error());
+            expect(!program.openFile().unsaved() && !Arrays.equals(yard,
+                    readBytes(assets().resolve("maps/yard.map.json"))), "the map must be saved first");
+            expect(program.host() != null, "the scene must go on");
+        }));
+        after(phone.isEmpty() ? 60 : 1500, () -> ImGui.setWindowFocus("Log"));
+        picture("device-running", 20);
+        then(() -> {
+            expect(program.deviceRun().isRunning(), "it must still run: " + program.deviceRun().error());
+            program.commands().find("device.stop").run().run();
+        });
+        steps.add(new Step(() -> !program.deviceRun().isRunning(), () -> {
+            expect(program.deviceRun().step() == DeviceRun.Step.ENDED, "Stop must end it: "
+                    + program.deviceRun().error());
+            for (int i = 0; i < 9 && program.openFile().steps() > stepsBefore; i++) {
+                program.commands().find("edit.undo").run().run();
+            }
+            program.commands().find("file.save").run().run();
+        }));
+        after(20, () -> {
+            expect(Arrays.equals(yard, readBytes(assets().resolve("maps/yard.map.json"))),
+                    "undone and saved, the map must be as before");
+            try {
+                Files.write(assets().resolve("maps/yard.map.json"), yard);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            ImGui.setWindowFocus("Scene###scene");
+        });
+        after(20, () -> { });
     }
 
     private World playedWorld() {

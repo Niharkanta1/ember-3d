@@ -4,6 +4,7 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 import dev.ember3d.android.EmberAndroidLauncher;
 import dev.ember3d.app.EngineConfig;
+import dev.ember3d.app.Scene;
 import dev.ember3d.games.shooter.ShooterGame;
 
 /**
@@ -44,5 +45,10 @@ public final class AndroidLauncher extends EmberAndroidLauncher {
         } catch (PackageManager.NameNotFoundException e) {
             return false;
         }
+    }
+
+    @Override
+    protected Scene mapScene(String map) {
+        return ShooterGame.mapScene(map);
     }
 }

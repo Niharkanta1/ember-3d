@@ -79,6 +79,17 @@ record ProjectFile(Path folder, String name, String core, String project, Path a
         return read(folder);
     }
 
+    /** The folder of its Android app, or null if it has none (F3-108). */
+    Path android() {
+        Path android = folder.resolve("android");
+        return Files.isRegularFile(android.resolve("build.gradle")) ? android : null;
+    }
+
+    /** The Gradle path of the Android app, which stands beside the core. */
+    String androidPath() {
+        return core.substring(0, core.lastIndexOf(':')) + ":android";
+    }
+
     /** Whether it is one of the games, not a demo. */
     boolean isGame() {
         return folder.getParent() != null && folder.getParent().endsWith("games");

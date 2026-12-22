@@ -42,13 +42,20 @@ final class LogLines implements LogSink {
                         + trace[i].getFileName() + ":" + trace[i].getLineNumber() + ")", false));
             }
         }
-        synchronized (this) {   // the loading thread logs too
-            lines.addAll(out);
-            while (lines.size() > KEPT) {
-                lines.removeFirst();
-            }
-            revision++;
+        add(out);
+    }
+
+    /** A line that says more about the message before it. */
+    void more(LogLevel level, String text) {
+        add(List.of(new Line(level, "    " + text, false)));
+    }
+
+    private synchronized void add(List<Line> more) {   // other threads log too
+        lines.addAll(more);
+        while (lines.size() > KEPT) {
+            lines.removeFirst();
         }
+        revision++;
     }
 
     /** Changes when lines come or go. */

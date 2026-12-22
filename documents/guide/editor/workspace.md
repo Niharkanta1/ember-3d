@@ -7,7 +7,7 @@
 |---|---|
 | Menu bar | Every command, with its key. Rest the mouse on one to read what it does |
 | **Scene**, in the middle | The map or prefab you edit |
-| **Game**, beside it while you play | The running game, with its own buttons ([Playing](play.md)) |
+| **Game**, beside it while you play | The running game, with its own buttons ([Playing](play.md)); or [on a phone](play-on-device.md) |
 | Tabs in the Scene | The open maps, prefabs and models. A dot means changes that are not saved |
 | Toolbar in the Scene | The commands used most. Blue is switched on. The small bar over the picture has the snap steps |
 | Left | **[Hierarchy](hierarchy.md)** and **Map** (or **Objects**), and **Open**. While the Game panel is chosen: **Entities** and **Time** |

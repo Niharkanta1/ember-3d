@@ -83,6 +83,8 @@ class EditorProgram extends ApplicationAdapter {
     private static final List<String> TOOLBAR = Arrays.asList("file.save", "edit.undo", "edit.redo", null,
             "tool.move", "tool.rotate", "tool.scale", null, "scene.worldAxes", "scene.snap", "scene.grid",
             "scene.shapes", null, "game.play", "game.start");
+    private static final int SAVE_FRAMES = 60;
+    private static final String DEVICES = "devices";
     private static final String QUESTION = "Unsaved changes";
     private static final String NEW_GAME = "New game";
     private static final String FOUND = "Unsaved work was found";
@@ -167,6 +169,12 @@ class EditorProgram extends ApplicationAdapter {
     private final ImString newName = new ImString(41);
     private final ImString newTitle = new ImString(61);
     private final ImString newPackage = new ImString(100);
+    private DeviceWatch devices;    // null until somebody wants to know of devices
+    private String deviceSerial;    // the chosen device of the open project, or null
+    private String deviceName;      // its name when it was connected last
+    private DeviceRun deviceRun;    // the last one, or null
+    private int deviceSaves;        // frames that saving may still take before the build for it
+    private boolean deviceBuild;    // Gradle builds for it
     private final ImBoolean buildOpen;
     private final ImBoolean logOpen;
     private final ImBoolean keysOpen;
@@ -174,8 +182,12 @@ class EditorProgram extends ApplicationAdapter {
 
     /** Where a project's copies of unsaved files are; the scripted checks have their own place. */
     Function<ProjectFile, Path> recoveryDir = p -> p.folder().resolve("core/build/editor/recovery");
+    /** The SDK's adb, or null; the scripted checks put one of their own here. */
+    Adb adb;
     /** For the scripted checks: runs inside the Build panel. */
     Runnable inBuildPanel;
+    /** For the scripted checks: where the arrow that opens the list of devices is. */
+    final float[] deviceArrow = new float[2];
     /** For the scripted checks: moves ImGui's pointer. */
     Runnable beforePanels;
 
@@ -195,6 +207,7 @@ class EditorProgram extends ApplicationAdapter {
         keysPanel = new KeysPanel(commands, workspace.keys);
         this.gradle = new GradleRunner(repo);
         this.openAtStart = openAtStart;
+        adb = Adb.find(repo, System.getenv());
         view.width = 960f;   // until the panel has been laid out
         view.height = 600f;
     }
@@ -239,6 +252,11 @@ class EditorProgram extends ApplicationAdapter {
         sources = new SourceFiles(next.assets(), sourceRoots(next));
         browser.open(next);
         openList = workspace.openList(next.folder());
+        deviceSerial = workspace.device(next.folder());
+        deviceName = null;
+        if (deviceSerial != null) {
+            watchDevices();
+        }
         remembered = workspace.files(next.folder());
         remembered.ids().forEach(tabs::of);
         recovery = new Recovery(recoveryDir.apply(next));
@@ -385,6 +403,10 @@ class EditorProgram extends ApplicationAdapter {
         rememberFiles();
         endGame();
         play.clear();
+        if (deviceRun != null) {   // the app goes on; only its log ends here
+            deviceRun.cancel();
+            deviceRun = null;
+        }
         taken = null;
         if (recovery != null) {
             if (found.isEmpty()) {   // else the user has not chosen yet, and is asked again
@@ -488,6 +510,7 @@ class EditorProgram extends ApplicationAdapter {
             action.run();
         }
         followGradle();
+        buildForDevice();
         if (recovery != null && found.isEmpty()) {
             recovery.follow(unsavedDocuments());
         }
@@ -533,7 +556,12 @@ class EditorProgram extends ApplicationAdapter {
         if (result == null) {
             return;
         }
-        if (creating != null) {
+        if (deviceBuild) {
+            deviceBuild = false;
+            if (deviceRun != null) {
+                deviceRun.built(result);
+            }
+        } else if (creating != null) {
             projects.refresh();
             ProjectFile made = result ? projects.find(creating) : null;
             creating = null;
@@ -1054,6 +1082,232 @@ class EditorProgram extends ApplicationAdapter {
                     gameChosen = false;
                     refocus = 3;
                 }));
+        addDeviceCommands();
+    }
+
+    // ---- On a device (F3-108) ----
+
+    private void addDeviceCommands() {
+        commands.add(new Command("device.play", "Game", "Play map on device", "Saves all open files, builds the debug"
+                + " app, installs it over the old one and starts it with the map, or the game if there is no map",
+                List.of(), Command.Context.PANELS, () -> deviceProblem() == null, null,
+                () -> playOnDevice(true)).showing(() -> deviceLabel(mapToPlay())));
+        commands.add(new Command("device.game", "Game", "Play game on device", "The same, from the game's first scene",
+                List.of(), Command.Context.PANELS, () -> deviceProblem() == null, null,
+                () -> playOnDevice(false)).showing(() -> deviceLabel(null)));
+        commands.add(new Command("device.stop", "Game", "Stop on device", "Ends the app on the device, or cancels what"
+                + " is on the way to it", List.of(), Command.Context.PANELS,
+                () -> deviceRun != null && (deviceRun.isBusy() || deviceRun.isRunning()), null, this::stopOnDevice));
+    }
+
+    private String deviceLabel(String map) {
+        String problem = deviceProblem();
+        return "Play " + (map == null ? "game" : map) + " on " + (deviceSerial == null ? "device" : deviceName())
+                + (problem == null ? "" : " (" + problem + ")");
+    }
+
+    private String deviceName() {
+        return deviceName == null ? deviceSerial : deviceName;
+    }
+
+    void watchDevices() {
+        if (devices == null) {
+            devices = new DeviceWatch(adb);
+            devices.start();
+        }
+    }
+
+    private Device device() {
+        Device found = devices == null || deviceSerial == null ? null : devices.devices().stream()
+                .filter(d -> d.serial().equals(deviceSerial)).findFirst().orElse(null);
+        deviceName = found == null ? deviceName : found.name();
+        return found;
+    }
+
+    void choose(Device device) {
+        deviceSerial = device.serial();
+        deviceName = device.name();
+        workspace.device(project.folder(), deviceSerial);
+    }
+
+    /** Why nothing can be started on the chosen device now, or null. */
+    String deviceProblem() {
+        if (project == null || host == null) {
+            return "no project runs";
+        } else if (project.android() == null) {
+            return "the project has no Android app";
+        } else if (adb == null) {
+            return "adb was not found";
+        } else if (deviceSerial == null) {
+            return "choose one in the list beside Play";
+        } else if (gradle.isRunning() || deviceRun != null && deviceRun.isBusy()) {
+            return "wait for what is running";
+        }
+        Device device = device();
+        return device == null ? "not connected" : device.problem();
+    }
+
+    /** Leaves a text field in use first, so that its text is saved too. */
+    private void playOnDevice(boolean withMap) {
+        String map = withMap ? mapToPlay() : null;
+        inGame(() -> host.tools().settle(() -> next = () -> startOnDevice(map)));
+    }
+
+    private void startOnDevice(String map) {
+        if (deviceProblem() != null) {
+            return;
+        }
+        if (deviceRun != null) {
+            deviceRun.cancel();   // its app is replaced
+        }
+        deviceRun = new DeviceRun(adb, device(), project.android(), map, log);
+        buildOpen.set(true);
+        toFront(List.of("Build"));
+        refocus = 5;
+        List<String> problems = new ArrayList<>();
+        if (map != null && map.equals(activeId())) {
+            inGame(() -> problems.addAll(host.tools().problemsToPlay()));
+        }
+        if (!problems.isEmpty()) {
+            deviceRun.fail(map + " has problems:\n" + String.join("\n", problems));
+            return;
+        }
+        saveAll();
+        deviceSaves = SAVE_FRAMES;
+    }
+
+    /** The device gets the files on disk: builds once all are saved, which takes the editor some frames. */
+    private void buildForDevice() {
+        if (deviceSaves == 0) {
+            return;
+        }
+        deviceSaves--;
+        if (deviceRun == null || !deviceRun.isBusy()) {
+            deviceSaves = 0;
+        } else if (unsaved().isEmpty() && !gradle.isRunning()) {
+            deviceSaves = 0;
+            deviceBuild = true;
+            shownLines = 0;
+            gradle.start(project.androidPath() + ":assembleDebug");
+        } else if (deviceSaves == 0) {
+            deviceRun.fail("Not saved: " + String.join(", ", unsaved()) + ". The device gets the files on disk");
+        }
+    }
+
+    private void stopOnDevice() {
+        if (deviceRun.isBusy()) {
+            deviceRun.cancel();
+            if (deviceBuild) {
+                gradle.stop();
+            }
+        } else {
+            deviceRun.stopApp();
+        }
+    }
+
+    List<Device> devices() {
+        return devices == null ? List.of() : devices.devices();
+    }
+
+    DeviceRun deviceRun() {
+        return deviceRun;
+    }
+
+    /** Beside Play: plays on the chosen device, and the arrow opens the list of devices. */
+    private void deviceButton() {
+        Command c = commands.find("device.play");
+        String words = deviceSerial == null ? "On device..." : "On " + deviceName();
+        float room = ImGui.calcTextSizeX(words) + 4f * ImGui.getStyle().getFramePaddingX() + ImGui.getFrameHeight();
+        ImGui.sameLine(0f, 0.25f * ImGui.getFontSize());
+        if (ImGui.getContentRegionAvailX() < room) {
+            ImGui.newLine();
+        }
+        boolean choose = deviceSerial == null;
+        ImGui.beginDisabled(!choose && !c.allowed().getAsBoolean());
+        if (ImGui.button(words + "###device.play")) {
+            if (choose) {
+                ImGui.openPopup(DEVICES);
+            } else {
+                chosen = c.run();
+            }
+        }
+        ImGui.endDisabled();
+        if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled | ImGuiHoveredFlags.DelayShort)) {
+            int files = unsaved().size();
+            ImGui.setTooltip(c.label() + (files == 0 ? "" : "\nSaves " + files + " open file(s) first") + "\n"
+                    + c.tooltip());
+        }
+        ImGui.sameLine(0f, 1f);
+        if (ImGui.arrowButton("##devices", ImGuiDir.Down)) {
+            ImGui.openPopup(DEVICES);
+        }
+        deviceArrow[0] = (ImGui.getItemRectMinX() + ImGui.getItemRectMaxX()) / 2f;
+        deviceArrow[1] = (ImGui.getItemRectMinY() + ImGui.getItemRectMaxY()) / 2f;
+        if (ImGui.beginPopup(DEVICES)) {
+            watchDevices();
+            deviceList();
+            ImGui.endPopup();
+        }
+    }
+
+    private void deviceList() {
+        List<Device> all = devices.devices();
+        if (devices.problem() != null) {
+            ImGui.textDisabled(devices.problem());
+        } else if (all.isEmpty()) {
+            ImGui.textDisabled(devices.looked() ? "No phone or running emulator is connected" : "Looking...");
+        }
+        for (Device d : all) {
+            String problem = d.problem();
+            ImGui.beginDisabled(problem != null);
+            if (ImGui.radioButton(d.name() + (d.android().isEmpty() ? "" : "   Android " + d.android())
+                    + (problem == null ? "" : "   " + problem) + "###" + d.serial(), d.serial().equals(deviceSerial))) {
+                choose(d);
+            }
+            ImGui.endDisabled();
+            if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled)) {
+                ImGui.setTooltip(d.serial());
+            }
+        }
+        ImGui.separator();
+        for (String id : List.of("device.play", "device.game", "device.stop")) {
+            Command c = commands.find(id);
+            if (ImGui.menuItem(c.label() + "###" + id, "", false, c.allowed().getAsBoolean())) {
+                chosen = c.run();
+            }
+            tooltip(c);
+        }
+    }
+
+    /** The steps of the run on a device, above the lines of the build. */
+    private void deviceSteps() {
+        ImGui.text(deviceRun.device().name() + ", " + (deviceRun.map() == null ? "the game" : deviceRun.map()) + ":");
+        for (DeviceRun.Step step : DeviceRun.steps()) {
+            ImGui.sameLine();
+            int order = step.compareTo(deviceRun.step());
+            if (order > 0) {
+                ImGui.textDisabled(step.words);
+            } else if (order == 0 && deviceRun.error() != null) {
+                ImGui.textColored(RED[0], RED[1], RED[2], RED[3], step.words + ": " + deviceRun.error());
+                break;
+            } else if (order == 0) {
+                ImGui.textColored(0.45f, 0.75f, 1f, 1f, step.words + (deviceRun.isBusy() ? "..." : ""));
+            } else {
+                ImGui.text(step.words);
+            }
+        }
+        if (deviceRun.step() == DeviceRun.Step.ENDED) {
+            ImGui.sameLine();
+            ImGui.text(DeviceRun.Step.ENDED.words);
+        }
+        Command stop = commands.find("device.stop");
+        if (stop.allowed().getAsBoolean()) {
+            ImGui.sameLine();
+            if (ImGui.smallButton(deviceRun.isBusy() ? "Cancel" : "Stop on device")) {
+                chosen = stop.run();
+            }
+        }
+        ImGui.separator();
     }
 
     private String playLabel() {
@@ -1416,6 +1670,9 @@ class EditorProgram extends ApplicationAdapter {
             }
             tooltip(c);
         }
+        if (project.android() != null) {
+            deviceButton();
+        }
     }
 
     private void projectList() {
@@ -1569,6 +1826,9 @@ class EditorProgram extends ApplicationAdapter {
     private void buildLines() {
         if (inBuildPanel != null) {
             inBuildPanel.run();
+        }
+        if (deviceRun != null) {
+            deviceSteps();
         }
         List<String> lines = gradle.lines();
         if (lines.isEmpty()) {
@@ -1773,6 +2033,9 @@ class EditorProgram extends ApplicationAdapter {
     @Override
     public void dispose() {
         gradle.stop();
+        if (devices != null) {
+            devices.stop();
+        }
         rememberWindow();
         close();
         workspace.saveChanges();

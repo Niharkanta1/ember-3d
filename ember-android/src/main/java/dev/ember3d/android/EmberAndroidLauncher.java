@@ -9,10 +9,13 @@ import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration;
 import com.badlogic.gdx.backends.android.AndroidAudio;
 import dev.ember3d.app.EmberGame;
 import dev.ember3d.app.EngineConfig;
+import dev.ember3d.app.Scene;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.LogConfig;
 import dev.ember3d.core.LogLevel;
 import dev.ember3d.core.PublicApi;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Base class for a game's Android launcher activity (F-022). A game implements {@link #config(boolean)} only;
@@ -25,10 +28,20 @@ import dev.ember3d.core.PublicApi;
 @PublicApi
 public abstract class EmberAndroidLauncher extends AndroidApplication {
 
+    /** The extra of the start command that names a map. */
+    static final String MAP = "ember.map";
     private static final Log LOG = Log.get("launcher");
 
     /** The game's engine configuration; usually returned by the shared setup class in the game's core module. */
     protected abstract EngineConfig config(boolean devMode);
+
+    /**
+     * The scene that plays a map by its ID, as in the game's {@code GameProject}; null (the default) if the game has
+     * none. The editor starts a debug build with a map this way (F3-108); release builds never ask.
+     */
+    protected Scene mapScene(String map) {
+        return null;
+    }
 
     /**
      * The libGDX Android settings: {@link #defaultConfiguration()}, that is immersive full screen under cut-outs,
@@ -66,8 +79,26 @@ public abstract class EmberAndroidLauncher extends AndroidApplication {
         super.onCreate(savedInstanceState);
         boolean devMode = isDebuggable();
         LogConfig.setDefaultLevel(devMode ? LogLevel.DEBUG : LogLevel.INFO);
-        initialize(new EmberGame(config(devMode)), androidConfig());
+        EngineConfig config = config(devMode);
+        String map = devMode && getIntent() != null ? getIntent().getStringExtra(MAP) : null;
+        if (map != null) {
+            startWith(map, config, this::mapScene);
+        }
+        initialize(new EmberGame(config), androidConfig());
         LOG.info(getPackageName() + " " + versionName() + (devMode ? " (dev mode)" : ""));
+    }
+
+    /** Lets the game begin with a map, or as always when it has no scene for it. */
+    static void startWith(String map, EngineConfig config, Function<String, Scene> mapScene) {
+        Supplier<Scene> usual = config.firstScene;
+        config.firstScene = () -> {
+            Scene scene = mapScene.apply(map);
+            if (scene == null) {
+                LOG.warn("The launcher has no mapScene for " + map + ": the game starts from its beginning");
+                return usual.get();
+            }
+            return scene;
+        };
     }
 
     /** Whether the app was built debuggable (debug build type). */

@@ -80,7 +80,7 @@ A crash inside a native library still ends the whole editor; the next start offe
 - The scene is drawn 15 times a second while only the game is used, and at full speed under the mouse.
 - A second copy needs memory while it runs: about 10 MB, and 30 to 35 MB on the graphics card in
   the two projects measured.
-- **On a phone:** not yet from the editor; it comes with I3-1162.
+- **On a phone or emulator:** the button **On device** beside Play ([its page](play-on-device.md)).
 
 ## If something does not work
 | You see | Reason and remedy |

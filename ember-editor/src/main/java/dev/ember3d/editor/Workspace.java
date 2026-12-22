@@ -30,6 +30,7 @@ final class Workspace {
     private final Path filesFile;
     private final Path marksFile;
     private final Path openListFile;
+    private final Path devicesFile;
     final PanelFlags panels = new PanelFlags();
     final LayoutFile layout;
     final KeysFile keys;
@@ -49,6 +50,7 @@ final class Workspace {
         filesFile = dir.resolve("open-files.json");
         marksFile = dir.resolve("marks.json");
         openListFile = dir.resolve("open-list.json");
+        devicesFile = dir.resolve("devices.json");
         layout = new LayoutFile(dir.resolve("layout.ini"));
         keys = new KeysFile(dir.resolve("keys.json"));
         JsonValue json = read(file);
@@ -132,6 +134,22 @@ final class Workspace {
             json.addChild(key, entry);
         }
         SetAside.write(marksFile, json.prettyPrint(JsonWriter.OutputType.json, 80));
+    }
+
+    /** The serial number of the device a project was played on last, or null (F3-108). */
+    String device(Path project) {
+        JsonValue json = read(devicesFile);
+        return json == null ? null : json.getString(project.toString(), null);
+    }
+
+    void device(Path project, String serial) {
+        JsonValue json = read(devicesFile);
+        if (json == null) {
+            json = new JsonValue(JsonValue.ValueType.object);
+        }
+        json.remove(project.toString());
+        json.addChild(project.toString(), new JsonValue(serial));
+        SetAside.write(devicesFile, json.prettyPrint(JsonWriter.OutputType.json, 80));
     }
 
     /** What the Open panel remembers of a project (F3-125); it is written when it changes. */
