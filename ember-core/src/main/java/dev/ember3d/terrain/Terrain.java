@@ -5,6 +5,7 @@ import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.TextureData;
 import com.badlogic.gdx.graphics.glutils.FileTextureData;
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.assets.MeshData;
@@ -15,6 +16,7 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.navgrid.NavAgent;
 import dev.ember3d.navgrid.NavGrid;
 import dev.ember3d.render.Model;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -80,6 +82,12 @@ public final class Terrain {
     private String material;
     private int names;
     private int reloads;
+    private List<TerrainLake> lakes;          // null: to be found anew
+    private boolean lakesShown;
+    private int lakeVersion;
+    private String lakeMaterial;              // of those without one of their own
+    private final IntArray lakeEntities = new IntArray();
+    private final List<String> lakeModels = new ArrayList<>();
 
     private Terrain(Assets assets, String id, TerrainData data, TerrainStyle style, Vector3 position) {
         this.assets = assets;
@@ -247,6 +255,160 @@ public final class Terrain {
             }
         }
         return layer(cellX + Math.round(inX), cellZ + Math.round(inZ));
+    }
+
+    // ---- Water ----
+
+    private List<TerrainLake> lakes() {
+        if (lakes == null) {
+            lakes = new ArrayList<>();
+            for (TerrainStyle.Water water : style.waters) {
+                lakes.add(new TerrainLake(data, water));
+            }
+            lakesShown = false;
+        }
+        return lakes;
+    }
+
+    private void lakesChanged() {
+        if (!style.waters.isEmpty() || lakes != null && !lakes.isEmpty()) {
+            lakes = null;
+            lakeVersion++;
+        }
+    }
+
+    /**
+     * The height of the water over a place, the highest where there are several (F3-115); NaN where it is dry. Ground
+     * that rises out of a lake is dry.
+     */
+    public float waterAt(float x, float z) {
+        int water = waterOf(x, z);
+        return water < 0 ? Float.NaN : origin.y + style.waters.get(water).height;
+    }
+
+    /** Which water {@link #waterAt} found, by its number from 0 in the settings; -1 where it is dry. */
+    public int waterOf(float x, float z) {
+        if (style.waters.isEmpty()) {
+            return -1;
+        }
+        float ground = heightAt(x, z);
+        int cx = Math.min(data.cellsX() - 1, (int) Math.floor((x - origin.x) / spacing));
+        int cz = Math.min(data.cellsZ() - 1, (int) Math.floor((z - origin.z) / spacing));
+        int best = -1;
+        List<TerrainLake> all = lakes();
+        for (int i = 0; i < all.size(); i++) {
+            float level = all.get(i).says.height;
+            if (all.get(i).has(cx, cz) && !(ground >= origin.y + level)
+                    && (best < 0 || level > all.get(best).says.height)) {
+                best = i;
+            }
+        }
+        return best;
+    }
+
+    /** How many waters it has, up to 16. */
+    public int waters() {
+        return style.waters.size();
+    }
+
+    /** What is wrong with where a water stands, for an editor: that it is dry or runs out at the edge; else null. */
+    public String waterProblem(int water) {
+        TerrainLake lake = lakes().get(water);
+        return lake.isEmpty() ? "the ground is higher than this water" : lake.open
+                ? "it has no shore at the edge of the terrain" : null;
+    }
+
+    /** The words of the waters for navmeshes, one for each. */
+    public List<String> waterNavs() {
+        List<String> out = new ArrayList<>();
+        style.waters.forEach(water -> out.add(water.nav));
+        return out;
+    }
+
+    /**
+     * What a cell is for navmeshes because of its water: null if it is dry or only wet, {@code block} where the water
+     * is deeper than its settings let anybody wade, and else the water's word.
+     */
+    public String cellWater(int cellX, int cellZ) {
+        if (style.waters.isEmpty()) {
+            return null;
+        }
+        TerrainLake best = null;
+        for (TerrainLake lake : lakes()) {
+            if (lake.has(cellX, cellZ) && (best == null || lake.says.height > best.says.height)) {
+                best = lake;
+            }
+        }
+        if (best == null) {
+            return null;
+        }
+        float depth = best.says.height - (data.height(cellX, cellZ) + data.height(cellX + 1, cellZ + 1)) / 2f;
+        return depth < 0.05f ? null : depth > best.says.deep ? "block" : best.says.nav;
+    }
+
+    private void showLakes() {
+        clearLakes();
+        for (TerrainLake lake : lakes()) {
+            if (lake.isEmpty()) {
+                continue;
+            }
+            float half = Math.max(0.05f, (lake.says.height - lake.lowest) / 2f + 0.5f);   // into the ground
+            String look = lake.says.material;
+            if (look == null) {
+                if (lakeMaterial == null) {
+                    do {
+                        lakeMaterial = "terrain/" + id + "/water " + names++;
+                    } while (assets.contains(lakeMaterial));
+                    assets.createMaterial(lakeMaterial, TerrainStyle.waterMaterial());
+                }
+                look = lakeMaterial;
+            }
+            boolean first = true;
+            for (MeshData surface : lake.surface(spacing, half)) {
+                String name;
+                do {
+                    name = "terrain/" + id + "/" + names++;
+                } while (assets.contains(name));
+                assets.createModel(name, surface);
+                lakeModels.add(name);
+                int entity = world.create();
+                Transform t = new Transform();
+                t.teleport(origin.x + (lake.x0 + lake.width / 2f) * spacing, origin.y + lake.says.height - half,
+                        origin.z + (lake.z0 + lake.depth / 2f) * spacing);
+                world.add(entity, t);
+                world.add(entity, new TerrainSystem.ChunkMark());
+                Model model = new Model(name);
+                model.material = look;
+                world.add(entity, model);
+                made.made(entity, "water " + lakeEntities.size);
+                lakeEntities.add(entity);
+                if (first && registry != null) {
+                    Vector3 size = new Vector3(lake.width * spacing / 2f, half, lake.depth * spacing / 2f);
+                    for (String word : registry.levelWords()) {
+                        registry.levelWord(word).applyWater(world, entity, size, lake.cells, lake.width,
+                                lake.says.deep);
+                    }
+                }
+                first = false;
+            }
+        }
+        lakesShown = true;
+    }
+
+    private void clearLakes() {
+        for (int i = 0; i < lakeEntities.size; i++) {
+            if (world.isAlive(lakeEntities.get(i))) {
+                world.destroy(lakeEntities.get(i));
+            }
+        }
+        lakeEntities.clear();
+        for (String model : lakeModels) {
+            if (assets.contains(model)) {
+                assets.unload(model);
+            }
+        }
+        lakeModels.clear();
+        lakesShown = false;
     }
 
     private int layer(int x, int z) {
@@ -486,7 +648,9 @@ public final class Terrain {
         if (next == null) {
             return false;
         }
+        lakesChanged();
         style = next;
+        lakesChanged();
         if (world != null) {
             look();
         }
@@ -507,11 +671,13 @@ public final class Terrain {
                 chunk.solid |= solid;
             }
         }
+        lakesChanged();
     }
 
     /** Moves its middle elsewhere, for an editor; what is solid follows with the next {@link #update}. */
     public void moveTo(Vector3 position) {
         origin.set(position).sub(sizeX() / 2f, 0f, sizeZ() / 2f);
+        lakesChanged();
         for (Chunk chunk : chunks) {
             chunk.solid = true;
             if (world != null && world.isAlive(chunk.entity)) {
@@ -527,7 +693,7 @@ public final class Terrain {
         for (Chunk chunk : chunks) {
             count += chunk.looks || chunk.solid ? 1 : 0;
         }
-        return count;
+        return count + (lakesShown && lakes != null || style.waters.isEmpty() && lakeEntities.isEmpty() ? 0 : 1);
     }
 
     /**
@@ -553,6 +719,9 @@ public final class Terrain {
                     return waiting() > 0;
                 }
             }
+        }
+        if (waiting() > 0) {
+            showLakes();
         }
         return false;
     }
@@ -693,7 +862,7 @@ public final class Terrain {
 
     /** A number that changes when the solid ground of this rectangle does. */
     public int version(float minX, float minZ, float maxX, float maxZ) {
-        int sum = 0;
+        int sum = lakeVersion;
         float side = CHUNK * spacing;
         for (Chunk chunk : chunks) {
             float x = origin.x + chunk.x * side;
@@ -723,6 +892,11 @@ public final class Terrain {
             chunk.looks = true;
             chunk.solid = true;
         }
+        clearLakes();
+        if (lakeMaterial != null && assets.contains(lakeMaterial)) {
+            assets.unload(lakeMaterial);
+        }
+        lakeMaterial = null;
         if (assets.contains(material)) {
             assets.unload(material);
         }

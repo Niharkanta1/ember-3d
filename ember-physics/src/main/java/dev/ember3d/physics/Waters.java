@@ -27,10 +27,23 @@ final class Waters {
         float density;
         final Vector3 flow = new Vector3();
         boolean rejected;
+        boolean[] cells;
+        int across;
         int stamp;
 
         Area(int entity) {
             this.entity = entity;
+        }
+
+        /** Whether there is water at a place that the box holds. */
+        boolean wet(float x, float z) {
+            if (cells == null) {
+                return true;
+            }
+            int down = cells.length / across;
+            int cx = Math.min(across - 1, Math.max(0, (int) ((x - least.x) / (most.x - least.x) * across)));
+            int cz = Math.min(down - 1, Math.max(0, (int) ((z - least.z) / (most.z - least.z) * down)));
+            return cells[cz * across + cx];
         }
     }
 
@@ -129,7 +142,7 @@ final class Waters {
         least.set(middle.x - x, middle.y - y, middle.z - z);
         most.set(middle.x + x, middle.y + y, middle.z + z);
         if (least.equals(area.least) && most.equals(area.most) && area.density == water.density
-                && area.flow.equals(water.flow)) {
+                && area.flow.equals(water.flow) && area.cells == water.cells) {
             return;
         }
         wake(area, scene);   // what floated where it was
@@ -137,6 +150,8 @@ final class Waters {
         area.most.set(most);
         area.density = water.density;
         area.flow.set(water.flow);
+        area.cells = water.cells;
+        area.across = water.across;
         wake(area, scene);
     }
 
@@ -177,7 +192,7 @@ final class Waters {
         float dry = 1f;   // the part of it over no water yet: where two lie in one place, one counts
         for (int i = 0; i < areas.size; i++) {
             Area area = areas.get(i);
-            if (area.rejected || !near(area, at, body.reach)) {
+            if (area.rejected || !near(area, at, body.reach) || !area.wet(at.x, at.z)) {
                 continue;
             }
             if (!measured) {
@@ -275,7 +290,8 @@ final class Waters {
         for (int i = 0; i < areas.size; i++) {
             Area a = areas.get(i);
             if (!a.rejected && x >= a.least.x && x <= a.most.x && z >= a.least.z && z <= a.most.z
-                    && a.most.y > bottom && a.least.y <= top && (best == null || a.most.y > best.most.y)) {
+                    && a.most.y > bottom && a.least.y <= top && a.wet(x, z) && (best == null
+                            || a.most.y > best.most.y)) {
                 best = a;
             }
         }

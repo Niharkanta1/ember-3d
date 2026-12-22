@@ -52,7 +52,10 @@ final class TerrainEditor {
         RAMP("Ramp", "P: drag from one place to another: an even way between them, as wide as the brush"),
         STAMP("Stamp", "M: puts a mountain, crater or another shape down with a click"),
         RAIN("Rain", "W: a click lets it rain on the brush's place: slopes get gullies, valleys fill"),
-        HOLE("Hole", "O: opens the ground, for cellars and caves; Ctrl closes it");
+        HOLE("Hole", "O: opens the ground, for cellars and caves; Ctrl closes it"),
+        PAINT("Paint", "B: paints a layer; Ctrl takes it away, Shift lets layers run into each other"),
+        PATH("Path", "T: each click goes on with a path; points can be dragged, X removes one, Escape ends it"),
+        WATER("Water", "K: a click into a hollow makes a lake; a click on water chooses it");
 
         final String title;
         final String help;
@@ -77,6 +80,7 @@ final class TerrainEditor {
     private final Path assetsDir;
     private final OpenFiles files;
     private final Changes changes;
+    private final PrefabPanel texts;
     private Host host;
 
     private World world;
@@ -119,6 +123,11 @@ final class TerrainEditor {
     private boolean held;
     private HeightField field;        // of the stroke that is being made
     private TerrainState holes;
+    private LayerPaint paint;
+    private LayerRules rules;
+    private float near;               // metres in which the mouse means a point
+    private final TerrainLayers layers;
+    private final TerrainLines paths;
     private Vector3 from;             // where it began
     private final Vector3 last = new Vector3();
     private boolean down;
@@ -138,7 +147,7 @@ final class TerrainEditor {
     private Size newSize;
 
     TerrainEditor(TerrainDocument document, Assets assets, PrefabLibrary prefabs, Host host, OpenFiles files,
-            Path assetsDir, Changes changes) {
+            Path assetsDir, PrefabPanel texts, Changes changes) {
         this.document = document;
         this.assets = assets;
         this.prefabs = prefabs;
@@ -147,6 +156,78 @@ final class TerrainEditor {
         this.changes = changes;
         this.host = host != null ? host : hostOf(assets, document.id());
         height = TerrainDocument.first(document.content());
+        this.texts = texts;
+        layers = new TerrainLayers(this, texts, files);
+        paths = new TerrainLines(this, texts);
+    }
+
+    // ---- For the panels of layers, paths and water ----
+
+    TerrainState state() {
+        return document.content();
+    }
+
+    /**
+     * Changes the ground without its paths, and lays them over it again.
+     *
+     * @param key the same for all changes of one step
+     */
+    void edit(String key, String label, UnaryOperator<TerrainState> change) {
+        changes.change(key, label, start -> TerrainPath.over(change.apply(start.under())).sharing(start));
+    }
+
+    String key() {
+        return "sculpt " + strokes;
+    }
+
+    void nextStep() {
+        strokes++;
+    }
+
+    void say(String text) {
+        message = text;
+    }
+
+    TerrainLayers layers() {
+        return layers;
+    }
+
+    TerrainLines paths() {
+        return paths;
+    }
+
+    /** Whether there is water at a sample. */
+    boolean isWet(int x, int z) {
+        return terrain != null && waterOf(x * terrain.spacing(), z * terrain.spacing()) >= 0;
+    }
+
+    /** The water at a place from the corner, or -1. */
+    int waterOf(float x, float z) {
+        return terrain == null ? -1 : terrain.waterOf(corner.x + x, corner.z + z);
+    }
+
+    String waterProblem(int water) {
+        return terrain == null || water >= terrain.waters() ? null : terrain.waterProblem(water);
+    }
+
+    /** A small cross; as {@link #overGround} from the terrain's middle. */
+    void dot(DebugOverlay debug, float x, float z, Color colour) {
+        TerrainState s = document.content();
+        float lx = x + s.sizeX() / 2f;
+        float lz = z + s.sizeZ() / 2f;
+        float y = corner.y + s.ground(lx, lz) + 0.15f;
+        float r = Math.max(0.3f, near * 0.5f);
+        debug.line(corner.x + lx - r, y, corner.z + lz - r, corner.x + lx + r, y, corner.z + lz + r, colour);
+        debug.line(corner.x + lx - r, y, corner.z + lz + r, corner.x + lx + r, y, corner.z + lz - r, colour);
+        debug.line(corner.x + lx, y - 0.15f, corner.z + lz, corner.x + lx, y + 2f * r, corner.z + lz, colour);
+    }
+
+    void overGround(DebugOverlay debug, float ax, float az, float bx, float bz, Color colour) {
+        TerrainState s = document.content();
+        float hx = s.sizeX() / 2f;
+        float hz = s.sizeZ() / 2f;
+        debug.line(corner.x + ax + hx, corner.y + s.ground(ax + hx, az + hz) + 0.15f, corner.z + az + hz,
+                corner.x + bx + hx, corner.y + s.ground(bx + hx, bz + hz) + 0.15f, corner.z + bz + hz, colour);
     }
 
     /** The first map that has it. */
@@ -304,12 +385,28 @@ final class TerrainEditor {
 
     void tool(Tool tool) {
         stop();
+        if (tool != this.tool) {
+            paths.leave();
+        }
         this.tool = tool;
         message = null;
     }
 
     boolean isHeld() {
-        return held || adjusting != 0;
+        return held || adjusting != 0 || paths.isMoving();
+    }
+
+    /** Escape: takes back what is going on, or lets go of what is chosen. */
+    void escape() {
+        if (isHeld()) {
+            stop();
+        } else {
+            paths.leave();
+        }
+    }
+
+    boolean canEscape() {
+        return isHeld() || paths.isChosen();
     }
 
     /** Ends what is going on, and takes it back. */
@@ -322,17 +419,19 @@ final class TerrainEditor {
             changes.change(key(), "Sculpt", start -> start);
             end();
         }
+        if (paths.isMoving()) {
+            changes.change(key(), "Change a path", start -> start);
+            paths.leave();
+        }
     }
 
     private void end() {
         held = false;
         field = null;
         holes = null;
+        paint = null;
+        rules = null;
         from = null;
-    }
-
-    private String key() {
-        return "sculpt " + strokes;
     }
 
     /** From now on the mouse makes the brush larger and smaller, or stronger, until a click. */
@@ -407,6 +506,28 @@ final class TerrainEditor {
                 steepFrom = v[1] > 0f ? v[1] : steepFrom;
             }
             case "rain" -> rainOn(0f, 0f, Float.POSITIVE_INFINITY);
+            case "layer" -> {
+                tool(Tool.PAINT);
+                layers.chosen = (int) v[0];
+                layers.byRules = v[0] < 0f;
+            }
+            case "fill" -> layers.fill();
+            case "fillTime" -> {
+                long start = System.nanoTime();
+                layers.rules().fill();
+                return (System.nanoTime() - start) / 1e6f;
+            }
+            case "rule" -> layers.nearWater((int) v[0], v[1]);
+            case "water" -> paths.height((int) v[0], v[1]);
+            case "wet" -> {
+                Vector3 p = at(v[0], v[1]).sub(corner);
+                return waterOf(p.x, p.z);
+            }
+            case "weight" -> {
+                TerrainState s = document.content();
+                return s.weight(Math.round(v[0] / s.spacing) + s.cellsX / 2, Math.round(v[1] / s.spacing)
+                        + s.cellsZ / 2, (int) v[2]) / 255f;
+            }
             case "raining" -> {
                 return isRaining() ? 1f : 0f;
             }
@@ -447,6 +568,7 @@ final class TerrainEditor {
             return true;
         }
         hit = ray == null || terrain == null ? null : meet(ray);
+        near = hit == null ? near : 0.015f * new Vector3(hit).add(corner).dst(ray.origin);
         boolean pressed = free && ImGui.isMouseClicked(0);
         return act(hit, pressed, ImGui.isMouseDown(0), ctrl, shift, Math.min(0.05f, Gdx.graphics.getDeltaTime()))
                 || free;
@@ -474,6 +596,14 @@ final class TerrainEditor {
         if (erosion != null) {
             return false;   // the ground is being worked on
         }
+        if (tool == Tool.PATH) {
+            paths.path(at, pressed, down, near);
+            return pressed || paths.isMoving();
+        }
+        if (tool == Tool.WATER) {
+            paths.water(at, pressed, near);
+            return pressed;
+        }
         if (pressed && at != null && !held) {
             strokes++;
             message = null;
@@ -489,8 +619,12 @@ final class TerrainEditor {
             this.down = ctrl;
             from = new Vector3(at);
             last.set(at);
-            field = new HeightField(document.content());
-            holes = document.content();
+            field = new HeightField(document.content().under());
+            holes = field.start;
+            if (tool == Tool.PAINT) {
+                paint = new LayerPaint(field.start);
+                rules = layers.byRules ? layers.rules() : null;
+            }
         }
         if (!held) {
             return false;
@@ -509,7 +643,7 @@ final class TerrainEditor {
         if (tool == Tool.RAMP) {
             Vector3 a = from;
             Vector3 b = new Vector3(at);
-            changes.change(key(), "Make a ramp", start -> {
+            edit(key(), "Make a ramp", start -> {
                 HeightField of = new HeightField(start);
                 brush.ramp(of, a.x, a.z, start.ground(a.x, a.z), b.x, b.z, start.ground(b.x, b.z));
                 return of.done();
@@ -523,13 +657,25 @@ final class TerrainEditor {
             dab(brush, last.x + (at.x - last.x) * t, last.z + (at.z - last.z) * t, smooth, seconds / dabs);
         }
         last.set(at);
-        TerrainState now = tool == Tool.HOLE ? holes : field.done();
-        changes.change(key(), smooth ? "Smooth" : tool == Tool.RAISE && down ? "Lower"
+        TerrainState now = tool == Tool.HOLE ? holes : tool == Tool.PAINT ? paint.done() : field.done();
+        edit(key(), tool == Tool.PAINT ? tool.title : smooth ? "Smooth" : tool == Tool.RAISE && down ? "Lower"
                 : tool == Tool.HOLE && down ? "Close the ground" : tool.title, start -> now);
     }
 
     private void dab(HeightBrush brush, float x, float z, boolean smooth, float seconds) {
         float part = 1f - (float) Math.exp(-strength * seconds);
+        if (tool == Tool.PAINT) {
+            if (smooth) {
+                paint.smooth(brush, x, z, part);
+            } else if (rules != null) {
+                paint.byRules(brush, x, z, rules, part, layers.noise);
+            } else if (down) {
+                paint.takeAway(brush, x, z, layers.chosen, part, layers.noise);
+            } else {
+                paint.paint(brush, x, z, layers.chosen, part, layers.noise);
+            }
+            return;
+        }
         if (smooth && tool != Tool.HOLE || tool == Tool.SMOOTH) {
             int times = 1 + Math.min(5, (int) (radius / field.start.spacing / 8f));   // wide brushes even wide bumps
             for (int i = 0; i < times; i++) {
@@ -557,7 +703,7 @@ final class TerrainEditor {
                 join == Join.HIGHER ? Join.LOWER : join == Join.LOWER ? Join.HIGHER : join, picture) : stamp;
         float x = at.x;
         float z = at.z;
-        changes.change(key(), "Stamp: " + name(kind), start -> its.apply(start, x, z));
+        edit(key(), "Stamp: " + name(kind), start -> its.apply(start, x, z));
         strokes++;
     }
 
@@ -569,7 +715,7 @@ final class TerrainEditor {
             return;
         }
         TerrainState start = document.content();
-        Erosion work = new Erosion(start, x, z, radius, rounds, rain, seed);
+        Erosion work = new Erosion(start.under(), x, z, radius, rounds, rain, seed);
         erosionStart = start;
         eroded = null;
         erosionStopped = false;
@@ -599,7 +745,7 @@ final class TerrainEditor {
             message = "The ground was changed while it rained; let it rain again";
         } else {
             strokes++;
-            changes.change(key(), "Rain", start -> after);
+            edit(key(), "Rain", start -> after);
             strokes++;
         }
         erosionStart = null;
@@ -655,12 +801,20 @@ final class TerrainEditor {
                     + "takes it back";
         }
         return erosion != null ? "It rains; the ground can be changed again afterwards"
-                : tool.help.substring(tool.help.indexOf(": ") + 2) + ". F size, Shift + F strength"
+                : tool.help.substring(tool.help.indexOf(": ") + 2) + (tool == Tool.PATH || tool == Tool.WATER ? ""
+                        : ". F size, Shift + F strength")
                 + (tool == Tool.STAMP ? ", Q and Shift + Q turn it" : "") + "; Tab goes back to the map";
     }
 
     void shapes(DebugOverlay debug) {
-        if (hit == null || terrain == null) {
+        if (terrain == null) {
+            return;
+        }
+        if (tool == Tool.PATH || tool == Tool.WATER) {
+            paths.shapes(debug, tool == Tool.PATH);
+            return;
+        }
+        if (hit == null) {
             return;
         }
         TerrainState s = document.content();
@@ -777,7 +931,12 @@ final class TerrainEditor {
                 ImGui.textDisabled("No map has this terrain yet: Shift + A in a map.");
             }
             ImGui.pushItemWidth(ImGui.getContentRegionAvailX() * 0.55f);
-            sculpt();
+            texts.beginTexts();
+            String open = sculpt();
+            next = open == null ? next : open;
+            if (ImGui.collapsingHeader("Layers")) {
+                layers.draw();
+            }
             if (ImGui.collapsingHeader("See")) {
                 see();
             }
@@ -796,7 +955,9 @@ final class TerrainEditor {
         ImGui.popStyleColor();
     }
 
-    private void sculpt() {
+    /** The asset that is to be opened, or null. */
+    private String sculpt() {
+        String open = null;
         ImGui.separator();
         for (Tool each : Tool.values()) {
             if (each.ordinal() % 3 != 0) {
@@ -811,7 +972,14 @@ final class TerrainEditor {
         ImGui.beginDisabled(erosion != null);
         if (tool == Tool.STAMP) {
             stampSettings();
+        } else if (tool == Tool.PATH) {
+            paths.drawPaths();
+        } else if (tool == Tool.WATER) {
+            open = paths.drawWaters();
         } else {
+            if (tool == Tool.PAINT) {
+                layers.paintSettings();
+            }
             brushSettings();
         }
         ImGui.endDisabled();
@@ -821,6 +989,7 @@ final class TerrainEditor {
                 erosionStopped = true;
             }
         }
+        return open;
     }
 
     private void brushSettings() {
@@ -1102,7 +1271,7 @@ final class TerrainEditor {
 
     void resize(int cells, float spacing, float low, float high) {
         strokes++;
-        changes.change(key(), "Change the size", start -> resized(start, cells, cells, spacing, low, high));
+        edit(key(), "Change the size", start -> resized(start, cells, cells, spacing, low, high));
         strokes++;
     }
 
@@ -1134,7 +1303,7 @@ final class TerrainEditor {
         try {
             HeightPicture from = HeightPicture.read(file.getFileName().toString(), Files.readAllBytes(file));
             strokes++;
-            changes.change(key(), "Read heights", start -> from.over(start, lowest, highest));
+            edit(key(), "Read heights", start -> from.over(start, lowest, highest));
             strokes++;
         } catch (IOException e) {
             message = "The heights were not read: " + e.getMessage();

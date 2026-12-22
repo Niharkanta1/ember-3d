@@ -71,6 +71,26 @@ class WaterTest {
         }
     }
 
+    /** The lakes of a terrain fill their box only where it says so (F3-115). */
+    @Test
+    void waterThatFillsAPartOfItsBoxCountsOnlyThere() {
+        try (Scene s = new Scene()) {
+            bottom(s);
+            int e = s.world.create();
+            s.world.add(e, new dev.ember3d.ecs.Transform()).teleport(0f, -1.5f, 0f);
+            new BodyWord().applyWater(s.world, e, new Vector3(8f, 1.5f, 4f), new boolean[] {true, false}, 2, 1.2f);
+            int in = s.add(wood(Scene.crate()), -4f, 0.5f, 0f);
+            int out = s.add(wood(Scene.crate()), 4f, 0.5f, 0f);
+            s.seconds(6f);
+            assertThat(s.at(in).position.y).isCloseTo(0f, within(0.05f));
+            assertThat(s.at(out).position.y).isCloseTo(-2.7f, within(0.05f));
+            WaterHit hit = new WaterHit();
+            assertThat(s.physics.waterAt(-1f, -2f, 0f, hit)).isTrue();
+            assertThat(hit.depth).isCloseTo(2f, within(0.001f));
+            assertThat(s.physics.waterAt(1f, -2f, 0f, hit)).isFalse();
+        }
+    }
+
     @Test
     void aCurrentCarriesAFloatingCrateDownstream() {
         try (Scene s = new Scene()) {

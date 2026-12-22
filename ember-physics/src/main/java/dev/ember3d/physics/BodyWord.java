@@ -72,6 +72,17 @@ final class BodyWord implements LevelWord {
         }
     }
 
+    @Override
+    public void applyWater(World world, int entity, Vector3 halfExtents, boolean[] cells, int across, float deep) {
+        Water water = new Water();
+        water.halfExtents.set(halfExtents);
+        water.deep = deep;
+        water.cells = cells;
+        water.across = across;
+        world.remove(entity, Water.class);
+        world.add(entity, water);
+    }
+
     /** The sizes before the entity's scale, so that with it the shape is as large as the scaled bounds. */
     private static void fit(RigidBody body, BoundingBox bounds, Vector3 scale) {
         float hx = 0.5f;

@@ -3,6 +3,7 @@ package dev.ember3d.nav;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.JsonReader;
 import dev.ember3d.nav.internal.MeshProbe;
 import dev.ember3d.scene3d.Level;
@@ -77,6 +78,43 @@ class NavTerrainInputTest {
         assertThat(probe.on(15f, 1f, 0f)).as("over the hole").isFalse();
         assertThat(probe.on(2.5f, 6.5f, 0f)).as("on the ridge's side").isFalse();
         assertThat(probe.reaches(-8f, 1f, 0f, 8f, 1f, 0f)).as("round the ridge").isTrue();
+    }
+
+    /** A pond of 0.6 m and a deep one across the way (F3-115, criterion 4). */
+    @Test
+    void waterIsWadedOrWalkedRoundByTheFiltersCosts() throws Exception {
+        TerrainData data = new TerrainData(64, 64, 1f, -5f, 20f);
+        for (int z = 0; z <= 64; z++) {
+            for (int x = 0; x <= 64; x++) {
+                data.setHeight(x, z, Math.abs(x - 32) < 6 && z > 10 && z < 40
+                        ? Math.max(0f, (Math.abs(x - 32) - 3) / 3f)
+                        : Math.abs(x - 32) < 6 && z >= 48 ? -3f : 1f);
+            }
+        }
+        Files.write(folder.resolve("hills.bin"), data.write());
+        game = new TestAssets(folder, TestAssets.tower(), MAP, "terrain.hills", """
+                { "version": 1, "data": "heights.hills", "layers": [ { "name": "grass" } ],
+                  "waters": [ { "height": 0.6, "from": [0, -10] }, { "height": 0.6, "from": [0, 25] } ] }
+                """, "heights.hills", null);
+        NavInput input = new NavInput();
+        new NavLevelInput(game.assets).add(game.load("map.yard"), input);
+        NavMesh mesh = NavMeshBuilderTest.build(input, 0f);
+        MeshProbe probe = new MeshProbe(mesh.detour());
+        assertThat(probe.areaAt(0f, 0f, -8f)).isEqualTo(NavAreas.WATER);
+        assertThat(probe.on(0f, -3f, 25f)).as("too deep to wade").isFalse();
+
+        NavQuery query = new NavQuery(mesh);
+        NavMeshPath path = new NavMeshPath();
+        Vector3 from = new Vector3(-10f, 1f, -8f);
+        Vector3 to = new Vector3(10f, 1f, -8f);
+        NavFilter filter = new NavFilter();
+        assertThat(query.findPath(from, to, filter, path)).isTrue();
+        float straight = path.length();
+        filter.setCost(NavAreas.WATER, 20f);
+        assertThat(query.findPath(from, to, filter, path)).isTrue();
+        assertThat(path.partial()).isFalse();
+        assertThat(straight).isLessThan(23f);
+        assertThat(path.length()).as("round the pond").isGreaterThan(straight + 5f);
     }
 
     @Test

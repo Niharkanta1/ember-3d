@@ -46,6 +46,9 @@ public final class WaterSurfaces extends EntitySystem {
     @Override
     protected void process(int entity, float delta) {
         Water water = world().get(entity, Water.class);
+        if (water.cells != null) {
+            return;   // a terrain draws its own
+        }
         int surface = surfaces.get(entity, World.NONE);
         if (surface == World.NONE || !world().isAlive(surface)) {
             surface = make(entity);

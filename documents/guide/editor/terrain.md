@@ -45,6 +45,42 @@ how high and steep the ground under the mouse is.
 **Size and height files** changes the size later: what fits stays. It also reads and writes all heights as a 16-bit PNG
 or RAW, for other landscape programs. Black is the lowest height of the terrain, white the highest.
 
+## Paint layers
+
+![A lake with a sandy shore, a path and the brush](img/terrain-layers.png)
+
+A terrain has up to four layers. *Layers* in the panel is the list of them: name, colour, texture, how many metres the
+texture is wide, the name of a step's sound, and what the layer is for navmeshes. *Steep ground, always* gives slopes
+one of the layers without any painting. *look* is `toon`, or `pbr` for realistic materials.
+
+**By rules first.** Open a layer, tick *rule* and say where it goes: from and to which height, on which slopes, how near
+to water. **Fill by the rules** then paints everything: the first layer lies everywhere, each further one covers those
+before it where its rule fits. *ragged* makes the borders uneven. A shore: `sand`, up to 3 m from water.
+
+**By brush after.** Choose **Paint** (**B**), a layer, and draw. **Ctrl** takes the layer away, **Shift** lets layers
+run into each other. *by the rules* paints what the rules say, only where you draw. What you paint stays until you fill
+by the rules again.
+
+## Draw paths
+Choose **Path** (**T**) and click from place to place. The ground becomes level across the path and eases out at its
+*sides*, and the path's layer is painted. The line bends smoothly through its points.
+
+- Drag a point to move it. Click on the line to put a point between two others. **X** removes the chosen point.
+- **Escape** or *Done* ends the path; the next click begins another one. A click on a path chooses it again.
+- A path that you move or remove leaves nothing behind: the editor keeps the ground without it. You can go on sculpting
+  under a path; it follows the ground.
+
+## Make water
+Choose **Water** (**K**) and click into a hollow. The lake finds its shore by itself: it fills all ground that is lower
+and that it can reach. *deep* says how far it stands over the clicked place. Then change its *height* in the panel, and
+watch it rise. When it runs over, it fills the next hollow; when it reaches the edge of the terrain, the panel says so.
+
+- *draw an outline* is for canals and moats: click the corners, and the first one again to close it.
+- *material* takes a material of the shader `ember.water`, with your colours, waves and foam. Make one with **New
+  material**. Without one, the water is blue.
+- *wade up to* is how deep characters go in. Deeper water stops them, and navmeshes have no ground there.
+- *navmesh* `water` makes guards avoid or wade it by the costs of their filter; `block` keeps them out.
+
 ## Put a terrain into another map
 1. Open the map, press **Shift + A** and choose the terrain, such as `terrain.hills`. It comes to the map's middle.
    A map has one terrain at most.
@@ -79,6 +115,8 @@ together. A program writes it with `TerrainData.write()`; `demos/demo-tiles/make
 | `layers` | one to four; each has a `texture`, a `color` or both, and `metres`, the size of the texture on the ground |
 | `step` | a word for footsteps, read with `terrain.layerStep` |
 | `nav` | the kind of navmesh area for this layer, as in [navigation](../06-navigation.md) |
+| `waters` | up to 16; each has a `height` and `from` (a place in the lake) or `shape` (corners), in metres from the middle; also `material`, `nav`, `deep` |
+| `paths` | for the editor; games find the paths in the heights and layers |
 | `steep` | slopes take this layer by themselves: none of it at `from` degrees, all of it at `to` |
 
 In a map (version 5):
@@ -101,6 +139,9 @@ All are exact to the drawn triangles, and none makes garbage.
 **Characters without physics:** give them a `TerrainWalker` (`maxSlope` in degrees, `offset` above the ground) and add
 `new TerrainWalkSystem(world, terrain)` to the scene. **Enemies on a grid:** `terrain.fillGrid(grid, agent)` closes what
 is too steep or a hole.
+
+`land.waterAt(x, z)` is the height of the water over a place, or NaN where it is dry. With physics, bodies float in a
+terrain's lakes, and `physics.waterAt` knows them too. Navmeshes know which ground can be waded.
 
 ## 3. What it costs
 | | Draw calls | CPU a frame | Loading |

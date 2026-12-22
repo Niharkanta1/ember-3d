@@ -1,5 +1,6 @@
 package dev.ember3d.data;
 
+import com.badlogic.gdx.math.Vector3;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.World;
 import java.util.List;
@@ -44,5 +45,16 @@ public interface LevelWord {
      * @param spacing metres between them
      */
     default void applyHeights(World world, int entity, float[] heights, int side, float spacing) {
+    }
+
+    /**
+     * Makes a water of a terrain known to this word's module (F3-115): a box round the entity's position, whose top is
+     * the surface. By default nothing happens.
+     *
+     * @param cells where in the box there is water, row by row along X; not copied
+     * @param across cells in a row
+     * @param deep metres from which on characters do not step in
+     */
+    default void applyWater(World world, int entity, Vector3 halfExtents, boolean[] cells, int across, float deep) {
     }
 }

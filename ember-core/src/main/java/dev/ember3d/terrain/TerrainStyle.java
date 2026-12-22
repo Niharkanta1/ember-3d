@@ -21,7 +21,22 @@ final class TerrainStyle {
         String step;
     }
 
-    private static final Set<String> KEYS = Set.of("version", "data", "look", "bands", "layers", "steep", "editor");
+    /** Up to {@link #WATERS}. Places are metres from the terrain's middle, heights those of the terrain. */
+    static final class Water {
+        float height;
+        String material;
+        float fromX;
+        float fromZ;
+        /** x and z of each corner of its outline; null for a lake, which finds its shore from {@link #fromX}. */
+        float[] shape;
+        String nav = "water";
+        float deep = 0.9f;
+    }
+
+    static final int WATERS = 16;
+    private static final Set<String> KEYS = Set.of("version", "data", "look", "bands", "layers", "steep", "paths",
+            "waters", "editor");
+    private static final Set<String> WATER_KEYS = Set.of("height", "material", "from", "shape", "nav", "deep");
     private static final Set<String> LAYER_KEYS = Set.of("name", "color", "texture", "metres", "nav", "step");
     private static final Set<String> STEEP_KEYS = Set.of("layer", "from", "to");
 
@@ -30,6 +45,7 @@ final class TerrainStyle {
     boolean pbr;
     float bands = 3f;
     final List<Layer> layers = new ArrayList<>();
+    final List<Water> waters = new ArrayList<>();
     /** The layer steep places take, or -1. */
     int steep = -1;
     float steepFrom = 35f;
@@ -93,6 +109,25 @@ final class TerrainStyle {
             ground.color = "#7a9a58";
             layers.add(ground);
         }
+        JsonValue paths = get(json, "paths");   // for the editor: the samples have them already
+        if (paths != null && !paths.isArray()) {
+            problem("", "\"paths\" must be a list");
+        }
+        list = get(json, "waters");
+        if (list != null && !list.isArray()) {
+            problem("", "\"waters\" must be a list");
+            list = null;
+        }
+        for (JsonValue v = list == null ? null : list.child; v != null; v = v.next) {
+            if (waters.size() == WATERS) {
+                problem("", "a terrain has up to " + WATERS + " waters; the others are left out");
+                break;
+            }
+            Water water = water(assets, v, ", water " + (waters.size() + 1));
+            if (water != null) {
+                waters.add(water);
+            }
+        }
         JsonValue s = get(json, "steep");
         if (s != null) {
             known(s, STEEP_KEYS, ", steep");
@@ -126,6 +161,56 @@ final class TerrainStyle {
         out.metres = number(v, "metres", out.metres, 0.1f, 1000f, at);
         out.nav = text(v, "nav", out.nav, at);
         out.step = text(v, "step", null, at);
+        return out;
+    }
+
+    /** Null, with the reason added, if it has no place. */
+    private Water water(Assets assets, JsonValue v, String at) {
+        Water out = new Water();
+        known(v, WATER_KEYS, at);
+        out.height = number(v, "height", 0f, -10_000f, 10_000f, at);
+        out.material = text(v, "material", null, at);
+        if (out.material != null && !"material".equals(assets.type(out.material))) {
+            problem(at, "'" + out.material + "' is no material");
+            out.material = null;
+        }
+        out.nav = text(v, "nav", out.nav, at);
+        out.deep = number(v, "deep", out.deep, 0f, 10_000f, at);
+        JsonValue shape = get(v, "shape");
+        JsonValue from = get(v, "from");
+        if (shape != null && shape.isArray() && shape.size >= 3) {
+            out.shape = new float[shape.size * 2];
+            int i = 0;
+            for (JsonValue p = shape.child; p != null; p = p.next) {
+                if (!isPlace(p)) {
+                    problem(at, "\"shape\" must be a list of places [x, z]");
+                    return null;
+                }
+                out.shape[i++] = p.getFloat(0);
+                out.shape[i++] = p.getFloat(1);
+            }
+        } else if (isPlace(from)) {
+            out.fromX = from.getFloat(0);
+            out.fromZ = from.getFloat(1);
+        } else {
+            problem(at, "it needs \"from\": [x, z], or a \"shape\" of three places or more");
+            return null;
+        }
+        return out;
+    }
+
+    private static boolean isPlace(JsonValue v) {
+        return v != null && v.isArray() && v.size == 2 && v.get(0).isNumber() && v.get(1).isNumber();
+    }
+
+    /** What a water without a material of its own is drawn with. */
+    static JsonValue waterMaterial() {
+        JsonValue out = new JsonValue(JsonValue.ValueType.object);
+        out.addChild("version", new JsonValue(1));
+        out.addChild("shader", new JsonValue("ember.water"));
+        out.addChild("blend", new JsonValue("alpha"));
+        out.addChild("depthWrite", new JsonValue(false));
+        out.addChild("queue", new JsonValue(1));
         return out;
     }
 

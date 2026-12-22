@@ -21,6 +21,8 @@ final class TerrainDocument extends Document<TerrainState> {
     private static final String HEIGHTS = "heights";
     /** What only the editor needs; games do not look at it. */
     static final String EDITOR = "editor";
+    /** In that: the ground without the paths, where they changed it (F3-115). */
+    private static final String GROUND = "ground";
 
     private TerrainState state;
     /** The path of the binary file, relative to the assets folder. */
@@ -34,7 +36,7 @@ final class TerrainDocument extends Document<TerrainState> {
         if (its == null) {
             throw new IllegalArgumentException("its heights are missing");
         }
-        state = new TerrainState(its, settings(json));
+        state = state(new TerrainState(its, settings(json)), json);
         this.numbersPath = numbersPath;
     }
 
@@ -95,6 +97,33 @@ final class TerrainDocument extends Document<TerrainState> {
     static JsonValue settings(JsonValue json) {
         JsonValue out = PrefabDocument.copy(json);
         out.remove(HEIGHTS);
+        JsonValue editor = out.get(EDITOR);
+        if (editor != null) {
+            editor.remove(GROUND);
+        }
+        return out;
+    }
+
+    /** With the ground under its paths, if the text has it. */
+    private static TerrainState state(TerrainState read, JsonValue json) {
+        JsonValue editor = json.get(EDITOR);
+        String ground = editor == null ? null : editor.getString(GROUND, null);
+        return ground == null ? read : read.withUnder(Base64.getDecoder().decode(ground));
+    }
+
+    /** The settings with that ground, as they are saved. */
+    private static JsonValue saved(TerrainState state) {
+        byte[] ground = state.underPaths();
+        if (ground == null) {
+            return state.settings;
+        }
+        JsonValue out = PrefabDocument.copy(state.settings);
+        JsonValue editor = out.get(EDITOR);
+        if (editor == null) {
+            editor = new JsonValue(JsonValue.ValueType.object);
+            out.addChild(EDITOR, editor);
+        }
+        editor.addChild(GROUND, new JsonValue(Base64.getEncoder().encodeToString(ground)));
         return out;
     }
 
@@ -118,20 +147,23 @@ final class TerrainDocument extends Document<TerrainState> {
     TerrainState read(JsonValue json) {
         check(json);
         TerrainData its = heights(json);
-        return its == null ? state.withSettings(settings(json)) : new TerrainState(its, settings(json));
+        if (its == null) {
+            return TerrainPath.over(state.under().withSettings(settings(json)));
+        }
+        return state(new TerrainState(its, settings(json)), json);
     }
 
     @Override
     Supplier<String> text() {
         TerrainState now = state;
-        return () -> text(now.settings);
+        return () -> text(saved(now));
     }
 
     @Override
     Supplier<String> whole() {
         TerrainState now = state;
         return () -> {
-            JsonValue out = PrefabDocument.copy(now.settings);
+            JsonValue out = PrefabDocument.copy(saved(now));
             out.addChild(HEIGHTS, new JsonValue(Base64.getEncoder().encodeToString(now.data().write())));
             return text(out);
         };

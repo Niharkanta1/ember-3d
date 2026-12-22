@@ -881,7 +881,7 @@ public final class Editor {
 
     private static void terrainCommands(List<Command> out, Supplier<Editor> editor) {
         int[] keys = {Input.Keys.R, Input.Keys.S, Input.Keys.L, Input.Keys.U, Input.Keys.E, Input.Keys.P, Input.Keys.M,
-            Input.Keys.W, Input.Keys.O};
+            Input.Keys.W, Input.Keys.O, Input.Keys.B, Input.Keys.T, Input.Keys.K};
         for (TerrainEditor.Tool tool : TerrainEditor.Tool.values()) {
             add(out, editor, "terrain." + tool.name().toLowerCase(Locale.ROOT), "Terrain", tool.title,
                     tool.help.substring(tool.help.indexOf(": ") + 2), List.of(Key.of(keys[tool.ordinal()])),
@@ -897,9 +897,15 @@ public final class Editor {
                 e -> e.terrain.turnStamp(15f));
         ground(out, editor, "turnRight", "Turn the stamp right", "By 15 degrees", Key.shift(Input.Keys.Q), stamp,
                 e -> e.terrain.turnStamp(-15f));
-        ground(out, editor, "stop", "Take the stroke back", "While the mouse is still down, or a size is chosen",
-                Key.of(Input.Keys.ESCAPE), e -> e.hasTerrain() && e.terrain.isHeld(), e -> {
-                    e.terrain.stop();
+        add(out, editor, "terrain.delete", "Terrain", "Remove the point or water",
+                "Of the chosen path, or the chosen water",
+                List.of(Key.of(Input.Keys.X), Key.of(Input.Keys.FORWARD_DEL), Key.of(Input.Keys.DEL)),
+                Command.Context.TERRAIN, e -> e.hasTerrain() && e.terrain.paths().isChosen(), null,
+                e -> e.once(e.terrain.paths()::delete));
+        ground(out, editor, "stop", "Take the stroke back",
+                "While the mouse is still down, or a size is chosen; else lets go of a path or water",
+                Key.of(Input.Keys.ESCAPE), e -> e.hasTerrain() && e.terrain.canEscape(), e -> {
+                    e.terrain.escape();
                     e.finishChange();
                 });
     }
@@ -1820,7 +1826,7 @@ public final class Editor {
         }
         startOther(next.id());
         terrain = new TerrainEditor(next, context.assets(), previews(), host, files, assetsDir(),
-                this::changeTerrain);
+                prefabPanel, this::changeTerrain);
         document.add(terrain.show(world));
         if (terrain.host() != null) {
             terrainHosts.put(next.id(), terrain.host().map());

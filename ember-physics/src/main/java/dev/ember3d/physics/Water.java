@@ -9,7 +9,8 @@ import dev.ember3d.core.PublicApi;
  * and grows with the {@code Transform}'s scale. Make it reach below the ground it covers: the ground hides the rest.
  *
  * <p>From data: {@code "Water": { "halfExtents": [6, 1.5, 4] }}. The values may change while playing. It is no body: an
- * entity with a {@link RigidBody} too gets no water, with an error in the log. {@link WaterSurfaces} draws it.
+ * entity with a {@link RigidBody} too gets no water, with an error in the log. {@link WaterSurfaces} draws it. A
+ * terrain brings and draws its own.
  */
 @PublicApi
 public final class Water {
@@ -26,4 +27,7 @@ public final class Water {
     public final Vector3 flow = new Vector3();
     /** Metres; from this depth on characters do not step in. */
     public float deep = 0.9f;
+    /** Where in the box there is water, row by row along X; null for all of it. A terrain's lakes have it (F3-115). */
+    transient boolean[] cells;
+    transient int across;
 }

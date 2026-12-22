@@ -55,7 +55,8 @@ import java.util.Objects;
  * with them, so a {@link NavStreamer} follows a wall that is taken away.
  *
  * <p>So does a terrain (F3-113): walkable ground, by the {@code nav} of the layer that is seen most in a cell where its
- * settings give one ({@code block} is cut out there), without its holes.
+ * settings give one ({@code block} is cut out there), without its holes. Its
+ * waters (F3-115) give the ground under them their word where one can wade, and cut it out where not.
  *
  * <p>With {@link #setTiling} it is also the source of a tiled mesh. For loading, not each frame.
  */
@@ -206,6 +207,16 @@ public final class NavLevelInput implements NavTileSource {
             }
             areas[i] = nav.equals(NavWord.IGNORE) ? -1 : nav.equals(NavWord.BLOCK) ? NavAreas.NONE : area(nav);
         }
+        Map<String, Integer> waters = new HashMap<>();
+        waters.put(NavWord.BLOCK, NavAreas.NONE);
+        for (String nav : terrain.waterNavs()) {
+            if (!NavWord.words().contains(nav)) {
+                problems.add(terrain.asset() + ": nav of a water must be one of " + String.join(", ", NavWord.words())
+                        + " (was \"" + nav + "\")");
+            } else if (!nav.equals(NavWord.BLOCK)) {
+                waters.put(nav, nav.equals(NavWord.IGNORE) ? -1 : area(nav));
+            }
+        }
         Vector3 origin = terrain.origin(new Vector3());
         float spacing = terrain.spacing();
         int x0 = Math.max(0, (int) Math.floor((minX - origin.x) / spacing));
@@ -219,7 +230,11 @@ public final class NavLevelInput implements NavTileSource {
         float[] heights = new float[width * (z1 - z0 + 1)];
         terrain.copyHeights(x0, z0, width, z1 - z0 + 1, heights);
         out.addHeights(origin.x + x0 * spacing, origin.z + z0 * spacing, spacing, width, z1 - z0 + 1, heights,
-                (x, z) -> areas[terrain.cellLayer(x0 + x, z0 + z)]);
+                (x, z) -> {
+                    String water = terrain.cellWater(x0 + x, z0 + z);
+                    return water != null ? waters.getOrDefault(water, NavAreas.NONE)
+                            : areas[terrain.cellLayer(x0 + x, z0 + z)];
+                });
     }
 
     private void addTiles(TileMap map, float minX, float minZ, float maxX, float maxZ, NavInput out,

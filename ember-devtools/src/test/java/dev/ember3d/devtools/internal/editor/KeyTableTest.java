@@ -51,7 +51,9 @@ class KeyTableTest {
     @ParameterizedTest
     @CsvSource({"R, terrain.raise", "S, terrain.smooth", "L, terrain.level", "U, terrain.rough", "E, terrain.erase",
         "P, terrain.ramp", "M, terrain.stamp", "W, terrain.rain", "O, terrain.hole", "F, terrain.size",
-        "Shift+F, terrain.strength", "Q, terrain.turnLeft", "Shift+Q, terrain.turnRight", "Escape, terrain.stop"})
+        "Shift+F, terrain.strength", "Q, terrain.turnLeft", "Shift+Q, terrain.turnRight", "Escape, terrain.stop",
+                "B, terrain.paint",
+        "T, terrain.path", "K, terrain.water", "X, terrain.delete"})
     void aKeyOfSculptingHasItsCommand(String key, String id) {
         aKeyOfTheTableHasItsCommand(key, id);
     }

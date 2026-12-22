@@ -1686,6 +1686,7 @@ public final class EditorChecks {
             ground("brush", 40, 8, 0.4f);
         });
         picture("terrain-sculpt", 10);
+        layersPathsAndWater();
         after(3, () -> command("file.saveAll"));
         after(60, () -> {
             expect(program.openFile() == null || !program.openFile().unsaved(), "both files are saved");
@@ -1695,6 +1696,57 @@ public final class EditorChecks {
         after(20, () -> expect(mapProblems().isEmpty(), "the map must be right: " + mapProblems()));
         dungeonPlays("map.check-yard", "terrain-plays");
         cleanTiles();
+    }
+
+    /** F3-115: a lake in the crater's plain, a way that is moved, layers by rule and by brush. */
+    private void layersPathsAndWater() {
+        float[] was = new float[3];
+        after(3, () -> {
+            was[0] = ground("height", -20, 90);
+            was[1] = ground("height", 90, 90);
+            ground("tool", 11);
+        });
+        sculpt(-20, 90, -20, 90);
+        after(3, () -> {
+            expect(ground("wet", -20, 90) == 0f, "a click into the valley makes a lake");
+            ground("water", 0, was[0] + 4f);
+        });
+        after(5, () -> {
+            expect(ground("wet", -20, 90) == 0f, "it stays when it is raised");
+            ground("tool", 10);
+        });
+        for (float[] p : new float[][] {{60, 110}, {90, 90}, {130, 100}, {170, 60}}) {
+            sculpt(p[0], p[1], p[0], p[1]);
+        }
+        after(3, () -> expect(ground("weight", 90, 90, 3) > 0.6f, "the path is painted: "
+                + ground("weight", 90, 90, 3)));
+        sculpt(90, 90, 90, 140);
+        after(3, () -> {
+            expect(ground("weight", 90, 90, 3) < 0.05f && ground("weight", 90, 140, 3) > 0.6f,
+                    "the point has moved, and the path with it");
+            expect(Math.abs(ground("height", 90, 90) - was[1]) < 0.02f, "nothing is left where it was: " + was[1]
+                    + " and " + ground("height", 90, 90));
+        });
+        after(3, () -> ground("rule", 2, 6));
+        after(3, () -> {
+            ground("fill");
+            say("the rules paint 512 x 512 m in %.0f ms", ground("fillTime"));
+        });
+        after(5, () -> {
+            ground("layer", 3);
+            ground("brush", 40, 100, 0.4f);
+        });
+        sculpt(-120, -130, -60, -130);
+        after(3, () -> expect(ground("weight", -90, -130, 3) > 0.5f, "the brush paints earth"));
+        picture("terrain-layers", 10);
+        after(3, () -> {
+            ground("tool", 10);
+            float[][] at = new float[1][];
+            inEditor(e -> at[0] = e.groundForCheck(90, 140));
+            pointer(at[0][0], at[0][1], false);
+        });
+        sculpt(130, 100, 130, 100);
+        picture("terrain-path", 10);
     }
 
     private float heightBefore;

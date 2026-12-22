@@ -2,6 +2,15 @@ package dev.ember3d.devtools.internal.editor;
 
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.terrain.TerrainData;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.DataInputStream;
+import java.io.DataOutputStream;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.util.Arrays;
+import java.util.zip.DeflaterOutputStream;
+import java.util.zip.InflaterInputStream;
 
 /**
  * An open terrain at one moment (F3-114): its settings and its samples, in blocks that states share where nothing is
@@ -30,8 +39,11 @@ final class TerrainState {
     final JsonValue settings;
     private final int across;
     private final Block[] blocks;
+    /** The same without its paths; null if it has none (F3-115). */
+    private final TerrainState under;
 
-    private TerrainState(TerrainState like, JsonValue settings, Block[] blocks) {
+    private TerrainState(TerrainState like, JsonValue settings, Block[] blocks, TerrainState under) {
+        this.under = under;
         cellsX = like.cellsX;
         cellsZ = like.cellsZ;
         spacing = like.spacing;
@@ -49,6 +61,7 @@ final class TerrainState {
         low = data.low();
         high = data.high();
         this.settings = settings;
+        under = null;
         across = cellsX / SIZE + 1;
         blocks = new Block[across * (cellsZ / SIZE + 1)];
         for (int i = 0; i < blocks.length; i++) {
@@ -134,7 +147,111 @@ final class TerrainState {
     }
 
     TerrainState withSettings(JsonValue settings) {
-        return new TerrainState(this, settings, blocks);
+        return new TerrainState(this, settings, blocks, under == null ? null : under.withSettings(settings));
+    }
+
+    /** The ground without its paths, which is what brushes work on. */
+    TerrainState under() {
+        return under == null ? this : under;
+    }
+
+    /** This, with paths, over the ground without them. */
+    TerrainState over(TerrainState ground) {
+        return new TerrainState(this, ground.settings, blocks, ground);
+    }
+
+    /** The same with the blocks of another state wherever they say the same, so that nothing seems to be different. */
+    TerrainState sharing(TerrainState other) {
+        if (!isLike(other)) {
+            return this;
+        }
+        Block[] out = blocks.clone();
+        for (int i = 0; i < out.length; i++) {
+            if (out[i] != other.blocks[i] && same(out[i], other.blocks[i])) {
+                out[i] = other.blocks[i];
+            }
+        }
+        return new TerrainState(this, settings, out, under == null ? null : under.sharing(other.under()));
+    }
+
+    private static boolean same(Block a, Block b) {
+        return Arrays.equals(a.heights, b.heights) && Arrays.equals(a.weights, b.weights)
+                && Arrays.equals(a.holes, b.holes);
+    }
+
+    /**
+     * Layers in another order.
+     *
+     * @param from for each number the one it had, or -1 for a new one; the first takes the place of those that go
+     */
+    TerrainState layers(int[] from) {
+        Painter out = paint();
+        float[] w = new float[TerrainData.LAYERS];
+        for (int z = 0; z <= cellsZ; z++) {
+            for (int x = 0; x <= cellsX; x++) {
+                float sum = 0f;
+                for (int l = 0; l < w.length; l++) {
+                    w[l] = l < from.length && from[l] >= 0 ? weight(x, z, from[l]) : 0f;
+                    sum += w[l];
+                }
+                w[0] += 255f - sum;
+                out.weights(x, z, w);
+            }
+        }
+        return out.done();
+    }
+
+    /** What the ground under the paths has where it is different, in few bytes; null without paths. */
+    byte[] underPaths() {
+        if (under == null) {
+            return null;
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        try (DataOutputStream data = new DataOutputStream(new DeflaterOutputStream(out))) {
+            int last = 0;
+            for (int i = 0; i < blocks.length; i++) {
+                if (blocks[i] == under.blocks[i]) {
+                    continue;
+                }
+                for (int k = 0; k < SIZE * SIZE; k++) {
+                    Block a = blocks[i];
+                    Block b = under.blocks[i];
+                    int w = k * TerrainData.LAYERS;
+                    if (a.heights[k] != b.heights[k] || !Arrays.equals(a.weights, w, w + TerrainData.LAYERS,
+                            b.weights, w, w + TerrainData.LAYERS)) {
+                        data.writeInt(i * SIZE * SIZE + k - last);
+                        last = i * SIZE * SIZE + k;
+                        data.writeShort(b.heights[k]);
+                        data.write(b.weights, w, TerrainData.LAYERS);
+                    }
+                }
+            }
+            data.writeInt(-1);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        return out.toByteArray();
+    }
+
+    /** This, which has paths, with the ground under them that {@link #underPaths} wrote. */
+    TerrainState withUnder(byte[] written) {
+        Block[] ground = blocks.clone();
+        try (DataInputStream data = new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(written)))) {
+            int at = 0;
+            for (int by = data.readInt(); by >= 0; by = data.readInt()) {
+                at += by;
+                int i = at / (SIZE * SIZE);
+                int k = at % (SIZE * SIZE);
+                if (ground[i] == blocks[i]) {
+                    ground[i] = new Block(blocks[i].heights.clone(), blocks[i].weights.clone(), blocks[i].holes);
+                }
+                ground[i].heights[k] = data.readShort();
+                data.readFully(ground[i].weights, k * TerrainData.LAYERS, TerrainData.LAYERS);
+            }
+        } catch (IOException | ArrayIndexOutOfBoundsException e) {
+            throw new IllegalArgumentException("the ground under its paths cannot be read: " + e.getMessage(), e);
+        }
+        return over(new TerrainState(this, settings, ground, null));
     }
 
     /** Whether both have the same size, spacing and range, so that blocks can be compared. */
@@ -159,12 +276,12 @@ final class TerrainState {
             return false;
         }
         for (int i = 0; i < blocks.length; i++) {
-            Block a = blocks[i];
-            Block b = other.blocks[i];
-            if (a != b && !(java.util.Arrays.equals(a.heights, b.heights)
-                    && java.util.Arrays.equals(a.weights, b.weights) && java.util.Arrays.equals(a.holes, b.holes))) {
+            if (blocks[i] != other.blocks[i] && !same(blocks[i], other.blocks[i])) {
                 return false;
             }
+        }
+        if ((under != null || other.under != null) && !under().sameAs(other.under())) {
+            return false;
         }
         return settings == other.settings || PrefabDocument.same(settings, other.settings);
     }
@@ -178,6 +295,8 @@ final class TerrainState {
             out += b != null && a.heights == b.heights ? 0 : 2L * SIZE * SIZE;
             out += b != null && a.weights == b.weights ? 0 : 4L * SIZE * SIZE;
             out += b != null && a.holes == b.holes ? 0 : SIZE * SIZE;
+            out += under == null || under.blocks[i] == a || b != null && under.blocks[i] == other.under().blocks[i] ? 0
+                    : 7L * SIZE * SIZE;
         }
         return out;
     }
@@ -272,7 +391,7 @@ final class TerrainState {
         }
 
         TerrainState done() {
-            return new TerrainState(TerrainState.this, settings, now);
+            return new TerrainState(TerrainState.this, settings, now, null);
         }
     }
 }
