@@ -30,6 +30,10 @@
     { "name": "ball-1", "prefab": "prefab.ball", "position": [12, 1.191, -3] },
     { "name": "ball-2", "prefab": "prefab.ball", "position": [-13, 0.866, 2] },
     { "name": "ball-3", "prefab": "prefab.ball", "position": [3, 1.693, 13] },
-    { "name": "ball-4", "prefab": "prefab.ball", "position": [-3, 0.77, -12] }
+    { "name": "ball-4", "prefab": "prefab.ball", "position": [-3, 0.77, -12] },
+    { "name": "walker", "prefab": "prefab.walker", "position": [-2, 0.1, 0.7], "rotation": [-90, 0, 0] },
+    { "name": "exit-works", "position": [-5.2, 0.9, 1.2],
+      "set": { "RigidBody.trigger": true, "RigidBody.halfExtents": [0.2, 1, 1], "TriggerZone.tag": "player", "MapExit.map": "map.works", "MapExit.arrival": "gate" } },
+    { "name": "from-works", "spawn": "gate", "position": [-4, 0.1, 1.2], "rotation": [90, 0, 0] }
   ]
 }

@@ -330,6 +330,7 @@ public final class EditorChecks {
         hierarchy();
         prefabs();
         playing();
+        exits();
         onDevice();
         materials();
         // The map again, with one change, and its game's own Quit button in another project.
@@ -895,6 +896,7 @@ public final class EditorChecks {
     // ---- Playing beside the scene (F3-108) ----
 
     private byte[] yard;
+    private float[] exitAt;
     private long tick;
     private double timeWas;
 
@@ -1101,7 +1103,7 @@ public final class EditorChecks {
         after(3, () -> pointer(1300f, 143f, true));
         after(3, () -> pointer(1300f, 143f, false));
         picture("inspector-game", 20);
-        then(() -> clickIn(program.play().view, 131, 235));   // the demo's own button to the next scene
+        then(() -> clickIn(program.play().view, 191, 217));   // the demo's own button to the next scene
         after(60, () -> {
             String line = GamePanel.line(program.play().scenes());
             expect(line.equals("WorksScene (map.works)"), "the line must follow the game: " + line);
@@ -1148,6 +1150,97 @@ public final class EditorChecks {
             say("ten rounds of playing: heap %d MB before, %d MB after", heap >> 20, now >> 20);
             expect(now - heap < 5L << 20, "the heap grew by " + (now - heap >> 20) + " MB");
         });
+    }
+
+    /** An exit made in the yard leads to the works and back again (F3-126). */
+    private void exits() {
+        then(() -> {
+            stepsBefore = program.openFile().steps();
+            expect(program.host().tools().editorForCheck().warningsForCheck().isEmpty(),
+                    "the yard's own gate is right: "
+                    + program.host().tools().editorForCheck().warningsForCheck());
+            program.host().inside(() -> program.host().tools().selectObject("exit-works"));
+            ImGui.setWindowFocus("Object###editorObject");
+        });
+        picture("exit-selected", 20);
+        then(() -> pointer(program.view().x + 100f, program.view().y + 60f, false));
+        after(3, () -> key(GLFW.GLFW_KEY_A, GLFW.GLFW_MOD_SHIFT));
+        after(8, () -> ImGui.getIO().addInputCharactersUTF8("exit"));
+        picture("exit-add", 10);
+        clickAt(220f, 128f);                 // "(exit to another map)"
+        after(8, () -> ImGui.getIO().addInputCharactersUTF8("works"));
+        picture("exit-target", 10);
+        clickAt(260f, 196f);                 // map.works, in the list that opened there
+        clickAt(620f, 420f);                 // the ground
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        picture("exit-made", 20);
+        then(() -> {
+            Editor editor = program.host().tools().editorForCheck();
+            List<String> selected = editor.stateForCheck().selected();
+            say("a new exit: %s", openText().lines().dropWhile(l -> !l.contains("exit-works-1")).toList());
+            expect(selected.equals(List.of("exit-works-1")) && program.openFile().steps() == stepsBefore + 1
+                    && editor.warningsForCheck().isEmpty(), "one step makes an exit that works: " + selected + " "
+                    + editor.warningsForCheck());
+            exitAt = editor.stateForCheck().position();
+            expect(Math.abs(exitAt[0] + 5f) < 6f && Math.abs(exitAt[2] - 1f) < 6f, "it must stand where the click was: "
+                    + exitAt[0] + ", " + exitAt[2]);
+            key(GLFW.GLFW_KEY_F5, 0);
+        });
+        after(60, () -> walkerTo(exitAt[0], exitAt[1] + 0.2f, exitAt[2]));
+        after(5, () -> expect(program.play().game().game().context().scenes().inTransition(), "the picture must fade"));
+        after(120, () -> arrived("WorksScene (map.works)"));
+        picture("exit-taken", 5);
+        int rounds = 2 * Integer.getInteger("ember.checks.rounds", 1);
+        then(() -> heap = usedHeap());
+        for (int i = 0; i < rounds; i++) {
+            String there = i % 2 == 0 ? "YardScene (map.yard)" : "WorksScene (map.works)";
+            then(() -> walkerTo(-5.2f, 0.3f, 1.2f));
+            after(120, () -> arrived(there));
+        }
+        after(5, () -> {
+            say("%d ways through the gates: heap %+d KB", rounds, usedHeap() - heap >> 10);
+            expect("map.yard".equals(program.activeId()), "the scene must stay on its file");
+            program.play().stop();
+        });
+        after(20, () -> program.host().inside(() -> {
+            program.host().tools().selectObject("exit-works-1");
+            program.host().tools().editorForCheck().goToTargetForCheck();
+        }));
+        after(40, () -> {
+            List<String> selected = program.host().tools().editorForCheck().stateForCheck().selected();
+            expect("map.works".equals(program.activeId()) && selected.equals(List.of("from-yard")),
+                    "Go to the target must show the arrival: " + program.activeId() + " " + selected);
+            program.commands().find("file.close").run().run();
+        });
+        after(30, () -> {
+            for (int i = 0; i < 9 && program.openFile().steps() > stepsBefore; i++) {
+                program.commands().find("edit.undo").run().run();
+            }
+        });
+        after(10, () -> expect(!program.host().tools().objects().contains("exit-works-1"), "undo must take it away"));
+    }
+
+    private void walkerTo(float x, float y, float z) {
+        program.play().inside(() -> {
+            World world = playedWorld();
+            world.get(world.findByName("walker"), dev.ember3d.ecs.Transform.class).teleport(x, y, z);
+        });
+    }
+
+    /** The mouse goes to a place in the scene view and clicks. */
+    private void clickAt(float x, float y) {
+        after(3, () -> pointer(program.view().x + x, program.view().y + y, false));
+        after(3, () -> pointer(program.view().x + x, program.view().y + y, true));
+        after(3, () -> pointer(program.view().x + x, program.view().y + y, false));
+    }
+
+    /** At the spawn point beside the gate, where it stays. */
+    private void arrived(String scene) {
+        String line = GamePanel.line(program.play().scenes());
+        World world = playedWorld();
+        var at = world.get(world.findByName("walker"), dev.ember3d.ecs.Transform.class).position;
+        expect(line.equals(scene) && Math.abs(at.x + 4f) < 0.3f && Math.abs(at.z - 1.2f) < 0.3f,
+                "the player must arrive in " + scene + " at its gate, not " + line + " " + at);
     }
 
     /** The whole game on the real phone, from its first scene. */

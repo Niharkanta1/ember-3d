@@ -81,3 +81,30 @@ scripted editor run.
 ## Risks and open questions
 1. Games differ in what a player carries over. *Proposed:* the kit only publishes `ExitTaken`; Physics shows how.
 2. Is this wanted now, or first when a game needs it? *Proposed:* after play mode, since it is small and is tried there.
+
+## Implementation notes: I3-1165 (2026-12-22)
+- `kit.travel`: `MapExit`, `MapExitSystem`, `ExitTaken`, `MapScenes`, `TravelKit`. A zone entered in the first ten fixed
+  steps of a scene counts as arriving inside; it is armed again for the next time.
+- **Physics:** the walking character moved from `WorksScene` to `YardScene`, which `WorksScene` extends, so that both
+  maps can be walked. The world has no tags in data: the scene tags its character `player`. View and caught mouse are
+  carried over with `ExitTaken`.
+- **Editor:** `Exits` knows maps and arrivals and does the check, in the world that the map's check loads anyway.
+  Physics' bodies are recognised by the component's name, since `ember-devtools` does not depend on `ember-physics`.
+
+**Deviations**
+- Exits give *warnings*, a list of its own in the Map panel: the map's problems keep it from being played, and an exit
+  that leads nowhere shall not.
+- *Add > Exit* asks for the target first and is then put down with a click, as everything else is.
+- Arrivals of other maps are read from the saved files, not from unsaved tabs.
+
+**Measured:** 20 ways through the gates in the editor: heap +0.6 MB. On the phone (RMX3461, Android 13), 20 ways: total
+memory 177 MB before, 168 MB after ten, 169 MB at the end; 60 fps after each arrival.
+
+**Checked:** `MapExitSystemTest`, `ExitCheckTest`, `WorksWalkTest` (the real map: the arrival is beside the exit, a
+barrel through the gate does nothing, the player takes it); `runChecks`: Shift + A, the target and the place by
+clicks, F5, through it, the scene stays, Go to the target, undone in one step.
+
+**Mended on the way:** the lists to choose from kept the filter of the list before, so the list of maps could look
+empty; placing follows the same mouse as the rest of the scene view, so the scripted run can click things down.
+
+**Not checked:** the lists for `map` and `arrival` and the look of the warnings, by hand.

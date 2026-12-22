@@ -845,6 +845,16 @@ public final class Editor {
                 state -> state.with(item.with("set", new JsonReader().parse(set)))));
     }
 
+    /** The warnings of the open map. */
+    public List<String> warningsForCheck() {
+        return map.warnings();
+    }
+
+    /** The "Go to the target" button. */
+    public void goToTargetForCheck() {
+        map.goToTarget();
+    }
+
     public String choosePartForCheck(String path) {
         choosePart(path);
         followSelection();
@@ -1692,6 +1702,11 @@ public final class Editor {
                     public void applyToPrefab(Predicate<String> keys) {
                         Editor.this.settle(() -> Editor.this.applyToPrefab(keys));
                     }
+
+                    @Override
+                    public void open(String map, String object) {
+                        files.open(map, object);
+                    }
                 }, project, marks -> files.keepMarks(id, marks));
         map.mark(files.marks(id));
         map.pictures(pictures());
@@ -2402,7 +2417,7 @@ public final class Editor {
         if (map != null) {
             map.shapes();
             if (map.isPlacing() && !view.pointerTaken()) {
-                context.input().pointerRay(ray);
+                ray.set(tools.ray(ImGui.getMousePosX() - view.x(), ImGui.getMousePosY() - view.y()));
                 map.movePlacing(ray, settings.step(TransformTool.Kind.MOVE, ctrl()));
             }
         }

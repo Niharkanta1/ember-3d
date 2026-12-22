@@ -84,6 +84,7 @@ Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-0
 | `kit.inventory` | Items, pickups, loot tables, containers | `kit.common` | 4 |
 | `kit.interaction` | Interactables, prompts, doors, switches | `kit.common` | 4 |
 | `kit.equipment` | Equipping items that change stats | `kit.common`, `kit.inventory`, `kit.stats` | 7 |
+| `kit.travel` | Exits from map to map: zones that change the scene (F3-126) | `kit.common` | 7 |
 | `kit.quests`, `kit.dialogue` (Ink) | Quests, dialogue with camera framing | `kit.common` | 7 |
 | `kit.vehicle` | Vehicle tuning and AI drivers (physics in `kit-physics`) | `kit.common` | 8 |
 | `kit.selection` | Selection, orders, formations, fog of war, resources, placement | `kit.common` | 9 |

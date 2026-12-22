@@ -64,6 +64,11 @@ final class PrefabPanel {
         void delete();
     }
 
+    /** Knows what a text field can say where that is not the name of an asset (F3-126); null where it does not. */
+    interface Names {
+        List<String> of(PrefabDocument document, String component, String field);
+    }
+
     /** For the menu of a changed field of a map's object: writes one value into the prefab. */
     interface Applying {
         void apply(String component, String field);
@@ -92,6 +97,7 @@ final class PrefabPanel {
     List<PrefabDocument> others = List.of();
     /** Null where there are none, as in a game's dev build. */
     Pictures pictures;
+    Names names = (document, component, field) -> null;
     private int changedPart;    // of the vector that was changed last, or -1
 
     Applying applying;          // null: there is no prefab to write to
@@ -345,6 +351,7 @@ final class PrefabPanel {
 
     private String choose(List<String> names, boolean withPictures) {
         if (ImGui.isWindowAppearing()) {
+            filter.set("");   // that of the list before
             ImGui.setKeyboardFocusHere();
         }
         ImGui.setNextItemWidth(280f);
@@ -722,7 +729,8 @@ final class PrefabPanel {
         String shown = value.isString() ? value.asString() : "";
         boolean clip = component.equals("Animator") && field.name().equals("clip");
         String kind = clip ? null : kind(component, field.name());
-        String text = pick(component + "." + field.name(), field.name(), shown, kind, clip ? clips(document) : null,
+        String text = pick(component + "." + field.name(), field.name(), shown, kind,
+                clip ? clips(document) : names.of(document, component, field.name()),
                 () -> {
                     help(field);
                     resetMenu(document, component, field.name());

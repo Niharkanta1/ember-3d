@@ -59,7 +59,7 @@ final class HeapScene extends ThrowScene {
 
     @Override
     Scene other() {
-        return new YardScene(PhysicsDemo.YARD);
+        return PhysicsDemo.mapScene(PhysicsDemo.YARD);
     }
 
     @Override

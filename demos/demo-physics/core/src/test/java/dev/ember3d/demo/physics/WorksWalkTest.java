@@ -10,6 +10,7 @@ import com.badlogic.gdx.backends.headless.mock.graphics.MockGraphics;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.GdxNativesLoader;
+import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.animation.AnimationStateChanged;
 import dev.ember3d.animation.AnimationStates;
 import dev.ember3d.animation.AnimationStatesSystem;
@@ -29,7 +30,10 @@ import dev.ember3d.kit.character.Crushed;
 import dev.ember3d.kit.character.Landed;
 import dev.ember3d.kit.character.LedgeGrab;
 import dev.ember3d.kit.common.Intent;
+import dev.ember3d.kit.common.TriggerZoneSystem;
+import dev.ember3d.kit.common.ZoneEntered;
 import dev.ember3d.kit.physics.PhysicsCharacters;
+import dev.ember3d.kit.travel.MapExit;
 import dev.ember3d.physics.PathMover;
 import dev.ember3d.physics.Physics;
 import dev.ember3d.physics.PhysicsSystem;
@@ -54,6 +58,7 @@ class WorksWalkTest {
     private final List<Object> sent = new ArrayList<>();
     private final List<String> states = new ArrayList<>();
     private final Level level;
+    private Physics physics;
     private final int hero;
     private final CharacterController walker;
 
@@ -70,7 +75,7 @@ class WorksWalkTest {
         assets.loadGroup("global").finish();
         ComponentRegistry registry = new ComponentRegistry();
         new PhysicsDemoComponents().register(registry);
-        Physics physics = new Physics(world, assets, events);
+        physics = new Physics(world, assets, events);
         world.addSystem(new CharacterControllerSystem(world, events, new PhysicsCharacters(physics)));
         world.addSystem(new PhysicsSystem(world, physics));
         world.addSystem(new CharacterAnimationSystem(world, events));
@@ -138,6 +143,31 @@ class WorksWalkTest {
         }
         throw new AssertionError("on the way to " + x + ", " + z + " it is stuck at " + at(hero) + ", wall "
                 + (walker.wall == World.NONE ? "none" : world.name(walker.wall)));
+    }
+
+    /** The way out to the yard (F3-126); from its arrival it is a few steps. */
+    @Test
+    void throughTheGateIsAnExit() {
+        List<String> zones = new ArrayList<>();
+        world.addSystem(new TriggerZoneSystem(world, events));
+        events.onGlobal(ZoneEntered.class, z -> zones.add(z.name()));
+        world.tag(hero, "player");
+        IntArray arrival = level.spawnPoints("gate", new IntArray());
+        assertThat(arrival.size).isEqualTo(1);
+        world.get(hero, Transform.class).teleport(at(arrival.first()));
+        rest(0.5f);
+        assertThat(zones).as("the arrival is beside the exit").isEmpty();
+        int barrel = level.find("barrel-lift");
+        world.get(barrel, Transform.class).teleport(-4.9f, 1f, 1.2f);
+        step();
+        physics.setVelocity(barrel, -3f, 0f, 0f);
+        rest(1f);
+        assertThat(at(barrel).x).as("the barrel went through the gate").isLessThan(-5.5f);
+        assertThat(zones).as("only the player sets it off").isEmpty();
+        walk(-5.2f, 1.2f);
+        assertThat(zones).containsExactly("exit-yard");
+        MapExit exit = world.get(level.find("exit-yard"), MapExit.class);
+        assertThat(exit.map + " " + exit.arrival).isEqualTo("map.yard gate");
     }
 
     @Test

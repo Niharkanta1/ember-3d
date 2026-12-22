@@ -2,30 +2,18 @@ package dev.ember3d.demo.physics;
 
 import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.math.MathUtils;
-import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import dev.ember3d.animation.AnimationStatesSystem;
-import dev.ember3d.animation.RootMotionSystem;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
 import dev.ember3d.camera.FollowCamera;
 import dev.ember3d.camera.FollowCameraSystem;
-import dev.ember3d.camera.SideCamera;
-import dev.ember3d.camera.SideCameraSystem;
 import dev.ember3d.core.Phase;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.character.CharacterAnimationSystem;
 import dev.ember3d.kit.character.CharacterController;
 import dev.ember3d.kit.character.CharacterControllerSystem;
-import dev.ember3d.kit.character.CharacterControls;
-import dev.ember3d.kit.character.CharacterControlsSystem;
-import dev.ember3d.kit.character.Crushed;
-import dev.ember3d.kit.character.GroundShadowSystem;
-import dev.ember3d.kit.character.Jumped;
-import dev.ember3d.kit.character.Landed;
-import dev.ember3d.kit.character.LedgeGrab;
-import dev.ember3d.kit.character.WallMoves;
 import dev.ember3d.kit.common.Intent;
 import dev.ember3d.kit.physics.PhysicsCameraProbe;
 import dev.ember3d.kit.physics.PhysicsCharacters;
@@ -38,13 +26,11 @@ import dev.ember3d.scene3d.LevelLoader;
 import java.util.Locale;
 
 /**
- * A character to walk with (WASD or the stick, F3-064), that jumps, climbs a shaft between two walls, hangs on its edge
- * and goes through boards (F3-065), among doors that close, a hanging bridge, a lamp on a rope, a plate on a spring, a
- * lift on call, a ferry and a wheel (F3-063). All of it is in the map {@code map.works}; the code has the character's
- * systems, the button that calls the lift (E), the cameras and the caption. The camera follows from behind, is turned
- * with the arrows, the right stick, a drag on the right half of the screen or the mouse (M catches it), and changes to
- * a side view with V (F3-066). It is the dummy of KayKit, which throws with F and dodges with Q (F3-068, see
- * {@link WalkerMotions}). Open the map in the editor to change it, and play it there (F5).
+ * The character of the yard, who jumps, climbs a shaft between two walls, hangs on its edge and goes through boards
+ * (F3-065), among doors that close, a hanging bridge, a lamp on a rope, a plate on a spring, a lift on call, a ferry
+ * and a wheel (F3-063). All of it is in the map {@code map.works}; the code has the button that calls the lift (E) and
+ * the caption. The gate leads back to the yard (F3-126). Open the map in the editor to change it, and play it there
+ * (F5).
  */
 final class WorksScene extends YardScene {
 
@@ -52,64 +38,30 @@ final class WorksScene extends YardScene {
     private static final float STEP = 1f / 60f;
     private static final String LIFT = "lift";
     private static final String DOOR = "door-l";
-    private static final String WALKER = "walker";
     private static final int WALKERS = 20;
     private static final int MACHINES = 50;
     private static final int PROPS = 200;
-    /** Below this the character is put back, in metres. */
-    private static final float LOST = -15f;
 
     private int arrived = -1;
-    private int walker = World.NONE;
-    private FollowCamera follow;
-    private SideCamera side;
-    private boolean caught;
-    private final Vector3 start = new Vector3();
-    private float landed;
-    private String jumped = "";
-    private int crushed;
-    private WalkerMotions motions;
 
-    WorksScene(String map) {
-        super(map);
+    WorksScene(String map, String arrival) {
+        super(map, arrival);
     }
 
     @Override
     void build(EngineContext context) {
+        super.build(context);
         context.events().on(PathMoverArrived.class, a -> {
             if (a.entity() == level.find(LIFT)) {
                 arrived = a.point();
             }
         });
-        context.events().on(Landed.class, l -> landed = l.speed());
-        context.events().on(Crushed.class, c -> crushed++);
-        context.events().on(Jumped.class, j -> jumped = ", last jump " + j.kind());
-        motions = new WalkerMotions(context, world());
-        orbit.enabled = false;
-        follow = world().add(world().create(), new FollowCamera());
-        side = world().add(world().create(), new SideCamera());
-        side.enabled = false;
-        side.distance = 14f;
-        world().addSystem(new FollowCameraSystem(world(), context.renderer().camera(), context.time(), context.input(),
-                new PhysicsCameraProbe(physics)));
-        world().addSystem(new SideCameraSystem(world(), context.renderer().camera(), context.time()));
-        world().addSystem(new CharacterAnimationSystem(world(), context.events()));
-        world().addSystem(new AnimationStatesSystem(world(), context.assets(), context.events()));
-    }
-
-    @Override
-    void addSystems(EngineContext context) {
-        world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
-        world().addSystem(new RootMotionSystem(world(), context.assets(), context.events()));   // before the next
-        PhysicsCharacters characters = new PhysicsCharacters(physics);
-        world().addSystem(new CharacterControllerSystem(world(), context.events(), characters));
-        world().addSystem(new GroundShadowSystem(world(), characters));
     }
 
     @Override
     void addButtons(Table row) {
         row.add(button("Lift", this::callLift)).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
-        row.add(button("View", () -> setSideView(!side.enabled))).padBottom(ui().dp(12f)).padLeft(ui().dp(12f));
+        super.addButtons(row);
     }
 
     @Override
@@ -117,38 +69,7 @@ final class WorksScene extends YardScene {
         if (context().input().justPressed("lift")) {
             callLift();
         }
-        if (context().input().justPressed("view")) {
-            setSideView(!side.enabled);
-        }
-        if (context().input().justPressed("mouse")) {
-            caught = !caught;
-            context().input().setMouseCaught(caught);
-        }
-        int now = level.find(WALKER);
-        if (now != walker) {   // also after "Again"
-            motions.clear();
-            walker = now;
-            follow.target = now == World.NONE ? null : world().ref(now);
-            side.target = follow.target;
-            if (now != World.NONE) {
-                setSideView(side.enabled);
-                follow.yaw = 100f;   // behind the character is the bridge
-                start.set(world().get(now, Transform.class).position);
-            }
-        }
-        motions.update(walker);
-        if (walker != World.NONE && world().get(walker, Transform.class).position.y < LOST) {
-            world().get(walker, Transform.class).teleport(start.x, start.y, start.z);
-        }
-    }
-
-    private void setSideView(boolean on) {
-        side.enabled = on;
-        follow.enabled = !on;
-        CharacterControls controls = walker == World.NONE ? null : world().get(walker, CharacterControls.class);
-        if (controls != null) {
-            controls.sideAxis.set(on ? side.axis : Vector3.Zero);
-        }
+        super.control();
     }
 
     private void callLift() {
@@ -167,25 +88,6 @@ final class WorksScene extends YardScene {
                         Math.abs(physics.getJointPosition(door)));
         return open + "   |   the lift " + (arrived < 0 ? "waits" : arrived == 0 ? "is down" : "is up")
                 + walking();
-    }
-
-    private String walking() {
-        CharacterController c = walker == World.NONE ? null : world().get(walker, CharacterController.class);
-        if (c == null) {
-            return "";
-        }
-        String on = c.ground == World.NONE ? null : world().name(c.ground);
-        return String.format(Locale.ROOT,
-                "\nSPACE: jump, C: drop, F: throw, Q: dodge, V: view   |   %s, %.1f m/s\nlast landing %.1f m/s%s%s",
-                c.grounded ? "on " + (on == null ? "the ground" : on) : inTheAir(),
-                Math.hypot(c.velocity.x, c.velocity.z), landed, jumped, crushed == 0 ? "" : "   |   crushed " + crushed);
-    }
-
-    private String inTheAir() {
-        LedgeGrab ledge = world().get(walker, LedgeGrab.class);
-        WallMoves walls = world().get(walker, WallMoves.class);
-        return ledge != null && ledge.hanging ? "hanging" : ledge != null && ledge.climbing ? "climbing"
-                : walls != null && walls.sliding ? "sliding down a wall" : "in the air";
     }
 
     @Override

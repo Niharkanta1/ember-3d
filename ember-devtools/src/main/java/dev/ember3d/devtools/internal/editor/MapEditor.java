@@ -20,6 +20,8 @@ import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.devtools.internal.PrefabJson;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.kit.travel.MapExit;
+import dev.ember3d.kit.travel.MapExitSystem;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.scene3d.LevelLoader;
 import dev.ember3d.scene3d.LevelNode;
@@ -69,6 +71,9 @@ final class MapEditor {
 
         /** Writes changes of the main object into its prefab: the keys of its {@code set} that fit. */
         void applyToPrefab(Predicate<String> keys);
+
+        /** Opens another map with one of its objects selected; null for none. */
+        void open(String map, String object);
     }
 
     private static final String MAP = "Map###editorMap";
@@ -79,6 +84,7 @@ final class MapEditor {
     private static final Color SOCKET = new Color(1f, 0.5f, 0.9f, 1f);
     private static final float LIFT = 0.05f;   // above the floor, metres
     private static final String NONE = "none";
+    private static final String EXIT = "(exit to another map)";
     private static final Set<String> NOT_MADE_BY_WORDS = Set.of("Transform", "Model", "LevelNode", "SpawnPoint");
     private static final int MAX_BOXES = 500;   // around selected objects
     private static final List<String> COLLIDERS = List.of("box", "circle");
@@ -106,6 +112,9 @@ final class MapEditor {
     private int shownRevision;
     private int checkedRevision;
     private List<String> problems = List.of();
+    private List<String> warnings = List.of();   // of exits; the map can be played all the same (F3-126)
+    private final Exits exits;
+    private boolean askForTarget;
     /** Why the environment cannot be shown, or null. */
     private String environmentProblem;
 
@@ -168,6 +177,8 @@ final class MapEditor {
         this.scene = scene;
         this.hierarchy = new HierarchyPanel(this, previews, changes);
         this.components = new PrefabPanel(context.assets(), schema, null, this::changeComponents);
+        this.exits = new Exits(context.assets(), previews);
+        components.names = this::names;
     }
 
     /** The place's checks over its sample ground, as the Check button runs them (F3-090). */
@@ -275,7 +286,9 @@ final class MapEditor {
     void check() {
         if (checkedRevision != document.revision()) {
             checkedRevision = document.revision();
-            Set<String> all = new LinkedHashSet<>(view.problems());
+            warnings = List.of();
+            Set<String> all = new LinkedHashSet<>(view.problems(
+                    whole -> warnings = List.copyOf(exits.check(whole, document.id()))));
             all.addAll(roomProblems());
             all.addAll(place.problems());
             if (environmentProblem != null && document.state().environment() != null
@@ -288,6 +301,86 @@ final class MapEditor {
 
     List<String> problems() {
         return problems;
+    }
+
+    /** What may be wrong with exits; it does not keep the map from being played (F3-126). */
+    List<String> warnings() {
+        return warnings;
+    }
+
+    // ---- Exits (F3-126) ----
+
+    /** What an exit's fields can say. */
+    private List<String> names(PrefabDocument of, String component, String field) {
+        if (!component.equals(Exits.COMPONENT)) {
+            return null;
+        }
+        if (field.equals("map")) {
+            return exits.maps();
+        }
+        JsonValue map = of.shown(component, "map");
+        return map == null || !map.isString() ? List.of() : arrivals(map.asString()).stream().map(Exits.Arrival::tag)
+                .distinct().toList();
+    }
+
+    /** Of the open map as it is now, of others as they are saved. */
+    private List<Exits.Arrival> arrivals(String map) {
+        if (!map.equals(document.id())) {
+            return exits.arrivals(map);
+        }
+        return document.state().items().stream().filter(item -> item.kind().equals("spawn"))
+                .map(item -> new Exits.Arrival(item.text("spawn"), item.name())).toList();
+    }
+
+    private MapExit mainExit() {
+        int entity = mainEntity();
+        return entity == World.NONE ? null : world.get(entity, MapExit.class);
+    }
+
+    /** Opens the map that the selected exit leads to, with the arrival selected. */
+    void goToTarget() {
+        MapExit exit = mainExit();
+        if (exit == null) {
+            return;
+        }
+        String tag = exit.arrival.isEmpty() ? MapExitSystem.PLAYER : exit.arrival;
+        String object = arrivals(exit.map).stream().filter(a -> a.tag().equals(tag)).map(Exits.Arrival::object)
+                .filter(Objects::nonNull).findFirst().orElse(null);
+        scene.settle(() -> scene.open(exit.map, object));
+    }
+
+    private void exitSection() {
+        MapExit exit = selected.size() == 1 ? mainExit() : null;
+        if (exit == null) {
+            return;
+        }
+        ImGui.beginDisabled(exit.map.isEmpty() || !Editor.isMap(context.assets(), exit.map));
+        if (ImGui.button("Go to the target")) {
+            goToTarget();
+        }
+        ImGui.endDisabled();
+        ImGui.setItemTooltip("opens the map this exit leads to, with the arrival selected");
+        ImGui.separator();
+    }
+
+    /** Asks where a new exit leads; then it can be put down. */
+    private void exitPopup() {
+        if (askForTarget) {
+            askForTarget = false;
+            ImGui.openPopup("exitTarget");
+        }
+        if (ImGui.beginPopup("exitTarget")) {
+            ImGui.textDisabled("An exit to which map? Then click where");
+            String chosen = components.choose(exits.maps());
+            if (chosen != null) {
+                placeExit(chosen);
+            }
+            ImGui.endPopup();
+        }
+    }
+
+    void placeExit(String map) {
+        startPlacing(exits.make(map, schema), "exit-" + MapDocument.stem(map));
     }
 
     // ---- Rooms (F3-059) ----
@@ -722,15 +815,21 @@ final class MapEditor {
             ids.addAll(components.ids("model"));
             ids.removeIf(id -> !context.assets().isLoaded(id));
             ids.add("(marker)");
+            if (Exits.canBeMade(schema)) {
+                ids.add(EXIT);
+            }
             String chosen = components.chooseAsset(ids);
             if (chosen != null && chosen.equals("(marker)")) {
                 startPlacing(null, null, "marker");
+            } else if (EXIT.equals(chosen)) {
+                askForTarget = true;
             } else if (chosen != null) {
                 startPlacing("model".equals(context.assets().type(chosen)) ? "model" : "prefab", chosen,
                         MapDocument.stem(chosen));
             }
             ImGui.endPopup();
         }
+        exitPopup();
     }
 
     // ---- Prefabs (F3-105) ----
@@ -1053,6 +1152,14 @@ final class MapEditor {
                     ImGui.popStyleColor();
                 }
             }
+            if (!warnings.isEmpty() && ImGui.collapsingHeader(warnings.size() + " warning(s)###mapWarnings",
+                    ImGuiTreeNodeFlags.DefaultOpen)) {
+                for (String warning : warnings) {
+                    ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.8f, 0.3f, 1f);
+                    ImGui.textWrapped(warning);
+                    ImGui.popStyleColor();
+                }
+            }
             roomSection();
             place.section();
             mapDock = ImGui.getWindowDockID();
@@ -1102,6 +1209,7 @@ final class MapEditor {
                     ImGui.popStyleColor();
                 }
                 ImGui.separator();
+                exitSection();
                 prefabButtons(item);
                 overrides(item);
                 if (!several) {
@@ -1504,6 +1612,12 @@ final class MapEditor {
             ImGui.sameLine();
             if (ImGui.button("Marker")) {
                 startPlacing(null, null, "marker");
+            }
+            if (Exits.canBeMade(schema)) {
+                if (ImGui.button("Exit...")) {
+                    askForTarget = true;
+                }
+                ImGui.setItemTooltip("a zone that leads the player to another map");
             }
             ImGui.inputTextWithHint("##placeFilter", "filter", placeFilter);
             String wanted = placeFilter.get().trim().toLowerCase(Locale.ROOT);

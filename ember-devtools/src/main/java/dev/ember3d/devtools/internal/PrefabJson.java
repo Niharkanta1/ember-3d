@@ -71,7 +71,7 @@ public final class PrefabJson {
     }
 
     /** Every field of a component that JSON can hold, also those with their default (F3-108). */
-    static Map<String, JsonValue> fields(Object component, String name, ComponentRegistry registry) {
+    public static Map<String, JsonValue> fields(Object component, String name, ComponentRegistry registry) {
         Map<String, JsonValue> out = new LinkedHashMap<>();
         for (FieldInfo info : registry.fields(name)) {
             JsonValue json = json(read(component, info.name()));

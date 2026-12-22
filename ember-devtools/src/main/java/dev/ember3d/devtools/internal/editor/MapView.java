@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Keeps the editor's world equal to the open map (F3-058). Entities come from the game's own {@link LevelLoader}. Only
@@ -267,9 +268,15 @@ final class MapView {
 
     /** What the game's loader says about the whole map; loads it into a world of its own. */
     List<String> problems() {
+        return problems(all -> { });
+    }
+
+    /** The same, and gives that world to {@code whole} when nothing is wrong with the map. */
+    List<String> problems(Consumer<World> whole) {
         World checked = new World(false);
         try {
             loader.setStrict(true).loadData(checked, document.id(), document.json());
+            whole.accept(checked);
             return List.of();
         } catch (LevelException e) {
             return new ArrayList<>(e.problems());

@@ -789,6 +789,11 @@ class EditorProgram extends ApplicationAdapter {
         }
 
         @Override
+        public void open(String id, String object) {
+            want(id, object);
+        }
+
+        @Override
         public void leaving(KeptFile file) {
             tabs.of(file.id()).kept = file;
         }

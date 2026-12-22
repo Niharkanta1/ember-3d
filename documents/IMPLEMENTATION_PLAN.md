@@ -563,7 +563,7 @@ A program of the engine that opens games and demos, with tile, dungeon and terra
 | I3-1151 Grouped Open list, the scene first, all menus | F3-125 | ED-012, 013 | Implemented 2026-12-22 | I3-1150 |
 | I3-1160 Play mode: the game beside the scene | F3-108 | ED-100 to 104, 106 to 109, 272 | Implemented 2026-12-22 | I3-1151 |
 | I3-1162 Play on a phone or emulator | F3-108 | ED-105 | Implemented 2026-12-22 | I3-1160 |
-| I3-1165 Exits from map to map | F3-126 | ED-110, 111 | Spec approved 2026-12-22 | I3-1160 |
+| I3-1165 Exits from map to map | F3-126 | ED-110, 111 | Implemented 2026-12-22 | I3-1160 |
 | I3-1152 Several cameras in the renderer; viewports | F3-123 | ED-270, 271, 273 to 275 | Spec approved 2026-12-22 (changed) | I3-1160 |
 | I3-1155 Environment, lights and post effects | F3-124 | ED-250 to 258 | Spec approved 2026-12-22 | I3-1150 |
 | I3-1170 Tile sets and tile maps in games | F3-109 | ED-120, 125, 126 | Spec approved 2026-12-22 | S3-13, I3-1120 |

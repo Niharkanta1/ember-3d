@@ -20,7 +20,12 @@ public final class PhysicsDemo {
 
     /** The scene that plays a map, for the editor's Play button. */
     public static Scene mapScene(String map) {
-        return WORKS.equals(map) ? new WorksScene(map) : new YardScene(map);
+        return walkScene(map, null);
+    }
+
+    /** The same with the character at a spawn point of the map (F3-126). */
+    static YardScene walkScene(String map, String arrival) {
+        return WORKS.equals(map) ? new WorksScene(map, arrival) : new YardScene(map, arrival);
     }
 
     /** The configuration both launchers use; {@code devMode} shows the debug overlay at start. */

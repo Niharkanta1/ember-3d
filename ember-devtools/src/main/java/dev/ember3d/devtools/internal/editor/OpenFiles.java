@@ -9,6 +9,9 @@ public interface OpenFiles {
     /** The user chose an asset to open. */
     void open(String id);
 
+    /** The same, and selects one of its objects; null for none (F3-126). */
+    void open(String id, String object);
+
     /** The editor is about to show something else than this file, which may have changes. */
     void leaving(KeptFile file);
 
