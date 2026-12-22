@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.Color;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.LogLevel;
 import dev.ember3d.desktop.DesktopLogging;
+import dev.ember3d.devtools.internal.editor.Editor;
 import dev.ember3d.devtools.internal.editor.KeptFile;
 import imgui.ImGui;
 import imgui.flag.ImGuiPopupFlags;
@@ -28,6 +29,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 import org.lwjgl.glfw.GLFW;
 import org.lwjgl.glfw.GLFWCharCallback;
@@ -265,6 +267,8 @@ public final class EditorChecks {
             int dragged = program.openFile().steps();
             expect(dragged == 2, "a drag of a handle must be one step, there are " + dragged);
         });
+        sceneKeys();
+        manyObjects();
         hierarchy();
         prefabs();
         then(() -> program.host().inside(() -> program.host().tools().playForCheck()));
@@ -274,6 +278,7 @@ public final class EditorChecks {
             say("playing the map runs %s", scene);
             expect(scene.equals("YardScene") && !program.host().tools().editing(), "the map must be played: " + scene);
         });
+        materials();
         // The map again, with one change, and its game's own Quit button in another project.
         open("demo-world");
         after(60, () -> click(0, 43));
@@ -403,23 +408,23 @@ public final class EditorChecks {
             key(GLFW.GLFW_KEY_ESCAPE, 0);
         });
         after(5, () -> expect(!ImGui.isPopupOpen("", ImGuiPopupFlags.AnyPopupId), "Escape must close the search"));
-        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_N, 0));
         after(5, () -> {
-            expect(!isOn("scene.grid"), "G over the scene must hide the grid");
+            expect(!isOn("view.panel"), "N over the scene must hide the object's panel");
             key(GLFW.GLFW_KEY_F3, 0);
         });
         after(10, () -> {
-            key(GLFW.GLFW_KEY_G, 0);
+            key(GLFW.GLFW_KEY_N, 0);
             type("gri");
         });
         picture("search", 10);
         then(() -> {
-            expect(program.search().text().equals("gri"), "G in a text field is a letter: " + program.search().text());
-            expect(!isOn("scene.grid"), "and nothing else");
+            expect(program.search().text().equals("gri"), "N in a text field is a letter: " + program.search().text());
+            expect(!isOn("view.panel"), "and nothing else");
             key(GLFW.GLFW_KEY_ENTER, 0);
         });
         after(10, () -> {
-            expect(isOn("scene.grid"), "Enter in the search must run Grid");
+            expect(!isOn("scene.grid"), "Enter in the search must run Grid");
             Log.get("editor").warn("map.yard, object \"" + object + "\": a line to click");
             program.follow(new LogLinks.Link(0, 0, "map.yard", object, null));
         });
@@ -427,9 +432,12 @@ public final class EditorChecks {
                 "the link must find " + object));
         picture("log-link", 5);
         then(() -> pointer(handleX(-5000), handleY(), false));   // over a panel, not the scene
-        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_N, 0));
         after(5, () -> {
-            expect(isOn("scene.grid"), "G beside the scene must do nothing");
+            expect(!isOn("view.panel"), "N beside the scene must do nothing");
+            for (String id : List.of("view.panel", "scene.grid")) {
+                program.commands().find(id).run().run();
+            }
             program.beforePanels = null;
             program.inBuildPanel = () -> {
                 ImGui.beginChild("left open");
@@ -496,19 +504,284 @@ public final class EditorChecks {
         long window = ((Lwjgl3Graphics) Gdx.graphics).getWindow().getWindowHandle();
         GLFWKeyCallback callback = GLFW.glfwSetKeyCallback(window, null);
         GLFW.glfwSetKeyCallback(window, callback);
-        if (modifiers == GLFW.GLFW_MOD_CONTROL) {
-            callback.invoke(window, GLFW.GLFW_KEY_LEFT_CONTROL, 0, GLFW.GLFW_PRESS, modifiers);
-        }
+        hold(callback, modifiers, GLFW.GLFW_PRESS);
         callback.invoke(window, key, 0, GLFW.GLFW_PRESS, modifiers);
         List<Step> rest = new ArrayList<>(steps);
         steps.clear();
         after(2, () -> {
             callback.invoke(window, key, 0, GLFW.GLFW_RELEASE, modifiers);
-            if (modifiers == GLFW.GLFW_MOD_CONTROL) {
-                callback.invoke(window, GLFW.GLFW_KEY_LEFT_CONTROL, 0, GLFW.GLFW_RELEASE, 0);
-            }
+            hold(callback, modifiers, GLFW.GLFW_RELEASE);
         });
         steps.addAll(rest);
+    }
+
+    private static void hold(GLFWKeyCallback callback, int modifiers, int action) {
+        long window = ((Lwjgl3Graphics) Gdx.graphics).getWindow().getWindowHandle();
+        int[][] keys = {{GLFW.GLFW_MOD_CONTROL, GLFW.GLFW_KEY_LEFT_CONTROL}, {GLFW.GLFW_MOD_SHIFT,
+            GLFW.GLFW_KEY_LEFT_SHIFT}, {GLFW.GLFW_MOD_ALT, GLFW.GLFW_KEY_LEFT_ALT}};
+        for (int[] each : keys) {
+            if ((modifiers & each[0]) != 0) {
+                callback.invoke(window, each[1], 0, action, action == GLFW.GLFW_PRESS ? modifiers : 0);
+            }
+        }
+    }
+
+    // ---- Blender's keys in the scene (F3-107) ----
+
+    private Editor.SceneState was;
+
+    private Editor.SceneState scene() {
+        return program.host().tools().sceneForCheck();
+    }
+
+    /** Presses keys one after the other, and looks at what has come of them. */
+    private void keys(String what, Predicate<Editor.SceneState> right, int... keys) {
+        after(3, () -> was = scene());
+        for (int key : keys) {
+            after(4, () -> key(key & 0xFFFF, key >> 16));
+        }
+        after(5, () -> expect(right.test(scene()), what + ": " + shown(was) + " became " + shown(scene())));
+    }
+
+    private static String shown(Editor.SceneState s) {
+        return s.selected() + " at " + Arrays.toString(s.position()) + " turned " + Arrays.toString(s.rotation())
+                + " size " + Arrays.toString(s.scale()) + " below " + s.parent() + " " + s.mode() + " hidden "
+                + s.hidden() + (s.flat() ? " flat " : " ") + s.yaw() + " " + s.pitch() + " " + s.distance();
+    }
+
+    private int stepsBefore;
+    private List<String> allNames;
+
+    private void sceneKeys() {
+        int ctrl = GLFW.GLFW_MOD_CONTROL << 16;
+        int shift = GLFW.GLFW_MOD_SHIFT << 16;
+        int alt = GLFW.GLFW_MOD_ALT << 16;
+        int undo = ctrl | GLFW.GLFW_KEY_Z;
+        then(() -> {
+            allNames = program.host().tools().objects();
+            stepsBefore = program.openFile().steps();
+            pointer(handleX(150), handleY() + 60f, false);
+        });
+        keys("Numpad 1 looks from the front", s -> s.flat() && s.yaw() == 0f && s.pitch() == 0f, GLFW.GLFW_KEY_KP_1);
+        picture("view-front", 5);
+        keys("Ctrl + Numpad 1 from behind", s -> s.flat() && s.yaw() == 180f, ctrl | GLFW.GLFW_KEY_KP_1);
+        keys("Numpad 3 from the right", s -> s.flat() && s.yaw() == -90f, GLFW.GLFW_KEY_KP_3);
+        keys("Ctrl + Numpad 3 from the left", s -> s.yaw() == 90f, ctrl | GLFW.GLFW_KEY_KP_3);
+        keys("Ctrl + Numpad 7 from below", s -> s.pitch() == 90f, ctrl | GLFW.GLFW_KEY_KP_7);
+        keys("Numpad 7 from above", s -> s.flat() && s.pitch() == -90f, GLFW.GLFW_KEY_KP_7);
+        picture("view-top", 5);
+        keys("Numpad 5 brings the perspective", s -> !s.flat(), GLFW.GLFW_KEY_KP_5);
+        keys("Numpad 0 is the game's camera", s -> s.pitch() != was.pitch(), GLFW.GLFW_KEY_KP_0);
+        keys("Home shows everything", s -> s.focus().dst(was.focus()) > 0.1f, GLFW.GLFW_KEY_HOME);
+        keys("Numpad . shows the selection", s -> s.distance() < was.distance(), GLFW.GLFW_KEY_KP_DECIMAL);
+        keys("G Y 1.5 Enter raises by exactly 1.5", s -> s.mode().equals("NONE")
+                && Math.abs(s.position()[1] - was.position()[1] - 1.5f) < 1e-6f && s.position()[0] == was.position()[0]
+                && s.position()[2] == was.position()[2], GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_1,
+                GLFW.GLFW_KEY_PERIOD, GLFW.GLFW_KEY_5, GLFW.GLFW_KEY_ENTER);
+        after(2, () -> expect(program.openFile().steps() == stepsBefore + 1, "a move with keys must be one step"));
+        keys("Ctrl + Z takes it back", s -> s.position()[1] == was.position()[1] - 1.5f, undo);
+        keys("G waits for the mouse", s -> s.mode().equals("TRANSFORM"), GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_X);
+        after(3, () -> pointer(handleX(260), handleY() + 60f, false));
+        after(5, () -> expect(scene().position()[0] != was.position()[0], "the mouse must move the object"));
+        picture("moving", 5);
+        keys("Esc drops it", s -> s.mode().equals("NONE"), GLFW.GLFW_KEY_ESCAPE);
+        after(3, () -> expect(program.openFile().steps() == stepsBefore, "a dropped move must leave no step"));
+        after(3, () -> pointer(handleX(150), handleY() + 60f, false));
+        keys("G twice X, Shift + Z and a click takes", s -> s.mode().equals("TRANSFORM"), GLFW.GLFW_KEY_G,
+                GLFW.GLFW_KEY_X, GLFW.GLFW_KEY_X, shift | GLFW.GLFW_KEY_Z, GLFW.GLFW_KEY_2);
+        after(3, () -> pointer(handleX(150), handleY() + 60f, true));
+        after(3, () -> pointer(handleX(150), handleY() + 60f, false));
+        after(5, () -> {
+            expect(scene().mode().equals("NONE") && scene().selected().equals(was.selected()),
+                    "a click takes the move and selects nothing else: " + shown(scene()));
+            expect(program.openFile().steps() == stepsBefore + 1, "and it is one step");
+        });
+        keys("Alt + G takes the position back", s -> s.position()[0] == 0f && s.position()[1] == 0f,
+                alt | GLFW.GLFW_KEY_G);
+        keys("undone twice", s -> true, undo, undo);
+        keys("R Y 90 turns", s -> Math.abs(Math.abs(s.rotation()[0] - was.rotation()[0]) % 180f - 90f) < 0.01f,
+                GLFW.GLFW_KEY_R, GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_9, GLFW.GLFW_KEY_0, GLFW.GLFW_KEY_KP_ENTER);
+        keys("Alt + R takes the rotation back", s -> s.rotation()[0] == 0f, alt | GLFW.GLFW_KEY_R);
+        keys("S 2 scales", s -> Math.abs(s.scale()[1] - 2f * was.scale()[1]) < 1e-4f, GLFW.GLFW_KEY_S,
+                GLFW.GLFW_KEY_2, GLFW.GLFW_KEY_ENTER);
+        keys("Alt + S takes the scale back", s -> s.scale()[0] == 1f && s.scale()[1] == 1f, alt | GLFW.GLFW_KEY_S);
+        keys("undone", s -> true, undo, undo, undo, undo);
+        // A corner of the table is over the foot of the ramp, which it comes to stand on.
+        keys("G Y 3 Enter, then End lets it fall", s -> s.position()[1] > 0.1f && s.position()[1] < 0.8f,
+                GLFW.GLFW_KEY_G, GLFW.GLFW_KEY_Y, GLFW.GLFW_KEY_3, GLFW.GLFW_KEY_ENTER, GLFW.GLFW_KEY_END);
+        keys("undone", s -> true, undo, undo);
+        keys("Shift + D copies and moves", s -> s.mode().equals("TRANSFORM")
+                && !s.selected().equals(was.selected()), shift | GLFW.GLFW_KEY_D);
+        keys("Esc leaves the copy", s -> s.mode().equals("NONE"), GLFW.GLFW_KEY_ESCAPE);
+        after(2, () -> {
+            expect(program.host().tools().objects().size() == allNames.size() + 1, "one copy");
+            expect(program.openFile().steps() == stepsBefore + 1, "in one step");
+        });
+        keys("X deletes", s -> s.selected().isEmpty(), GLFW.GLFW_KEY_X);
+        keys("undone", s -> true, undo, undo);
+        after(3, () -> expect(program.host().tools().objects().equals(allNames), "everything must be as it was"));
+        keys("A selects all", s -> s.selected().size() == allNames.size(), GLFW.GLFW_KEY_A);
+        keys("Alt + A selects nothing", s -> s.selected().isEmpty(), alt | GLFW.GLFW_KEY_A);
+        keys("B starts a box", s -> s.mode().equals("BOX"), GLFW.GLFW_KEY_B);
+        after(3, () -> pointer(program.view().x + 5f, program.view().y + 60f, false));
+        after(3, () -> pointer(program.view().x + 5f, program.view().y + 60f, true));
+        after(3, () -> pointer(program.view().x + program.view().width - 5f,
+                program.view().y + program.view().height - 5f, true));
+        picture("box-select", 5);
+        after(3, () -> pointer(program.view().x + program.view().width - 5f,
+                program.view().y + program.view().height - 5f, false));
+        after(5, () -> {
+            expect(scene().mode().equals("NONE") && !scene().selected().isEmpty(), "the box takes what it touches: "
+                    + shown(scene()));
+            pointer(handleX(150), handleY() + 60f, false);
+            program.host().inside(() -> program.host().tools().selectObject(object()));
+        });
+        keys("H hides", s -> s.hidden() == 1 && s.selected().isEmpty(), GLFW.GLFW_KEY_H);
+        keys("Alt + H shows", s -> s.hidden() == 0, alt | GLFW.GLFW_KEY_H);
+        after(3, () -> program.host().inside(() -> program.host().tools().selectObject(object())));
+        keys("Shift + H hides the others", s -> s.hidden() == allNames.size() - 1, shift | GLFW.GLFW_KEY_H);
+        picture("others-hidden", 5);
+        keys("Alt + H shows them", s -> s.hidden() == 0, alt | GLFW.GLFW_KEY_H);
+        keys("A and Ctrl + P make a parent", s -> s.selected().size() == allNames.size(), GLFW.GLFW_KEY_A,
+                ctrl | GLFW.GLFW_KEY_P);
+        after(3, () -> expect(program.openFile().steps() == stepsBefore + 1, "Ctrl + P must be a step"));
+        keys("Alt + P clears it", s -> s.parent().isEmpty(), alt | GLFW.GLFW_KEY_P);
+        after(3, () -> expect(program.openFile().steps() == stepsBefore + 2, "Alt + P must be a step"));
+        keys("undone", s -> true, undo, undo);
+        after(3, () -> program.host().inside(() -> program.host().tools().selectObject(object())));
+        for (int[] each : new int[][] {{GLFW.GLFW_KEY_N, 0}, {GLFW.GLFW_KEY_T, 1}, {GLFW.GLFW_KEY_PERIOD, 2}}) {
+            String id = List.of("view.panel", "view.toolbar", "transform.each").get(each[1]);
+            boolean[] on = new boolean[1];
+            after(3, () -> on[0] = isOn(id));
+            keys(id, s -> isOn(id) != on[0], each[0]);
+            keys(id + " again", s -> isOn(id) == on[0], each[0]);
+        }
+        keys("Shift + ` flies", s -> s.mode().equals("FLY"), shift | GLFW.GLFW_KEY_GRAVE_ACCENT);
+        keys("Esc goes back", s -> s.mode().equals("NONE"), GLFW.GLFW_KEY_ESCAPE);
+        after(3, () -> key(GLFW.GLFW_KEY_A, GLFW.GLFW_MOD_SHIFT));
+        after(8, () -> expect(ImGui.isPopupOpen("", ImGuiPopupFlags.AnyPopupId), "Shift + A must open a list"));
+        picture("add", 5);
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        after(5, () -> {
+            expect(!ImGui.isPopupOpen("", ImGuiPopupFlags.AnyPopupId), "Esc must close the list");
+            expect(program.openFile().steps() == stepsBefore, "the keys must leave the map as it was: "
+                    + program.openFile().steps() + " steps, " + stepsBefore + " before");
+            program.commands().find("scene.figure").run().run();
+            program.commands().find("scene.lights").run().run();
+            program.commands().find("scene.ruler").run().run();
+        });
+        after(3, () -> pointer(handleX(100), handleY() + 50f, true));
+        after(3, () -> pointer(handleX(100), handleY() + 50f, false));
+        after(3, () -> pointer(handleX(-150), handleY() + 80f, false));
+        picture("ruler", 5);
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        after(5, () -> {
+            program.commands().find("scene.figure").run().run();
+            program.commands().find("scene.lights").run().run();
+        });
+    }
+
+    // ---- Several objects, and many (F3-107) ----
+
+    private long framesFrom;
+
+    private void manyObjects() {
+        after(3, () -> {
+            expect(program.openFile().steps() == stepsBefore, "nothing may be left of the keys");
+            key(GLFW.GLFW_KEY_A, 0);
+        });
+        picture("several-objects", 5);
+        after(3, () -> program.host().inside(
+                () -> program.host().tools().editorForCheck().fillForCheck("prefab.crate", 5000)));
+        after(5, () -> key(GLFW.GLFW_KEY_HOME, 0));
+        after(30, () -> framesFrom = System.nanoTime());
+        after(100, () -> {
+            double ms = (System.nanoTime() - framesFrom) / 1e8;
+            say("5000 objects: %.1f ms a frame", ms);
+            expect(ms < 16.7, "5000 objects must run at 60 fps");
+        });
+        picture("many-objects", 5);
+        after(3, () -> program.host().inside(() -> {
+            Editor editor = program.host().tools().editorForCheck();
+            editor.timesForCheck();   // the first makes what is kept
+            double[] times = editor.timesForCheck();
+            say("5000 objects: a click takes %.1f ms, a box %.1f ms and %d objects", times[0], times[1],
+                    editor.stateForCheck().selected().size());
+            expect(times[0] < 50 && times[1] < 100, "choosing among 5000 objects must be quick");
+        }));
+        after(5, () -> framesFrom = System.nanoTime());
+        after(20, () -> say("all of them selected: %.1f ms a frame", (System.nanoTime() - framesFrom) / 2e7));
+        after(3, () -> program.host().inside(() -> {
+            int before = program.openFile().steps();
+            long start = System.nanoTime();
+            program.host().tools().editorForCheck().setForCheck("RigidBody", "mass", 30f);
+            say("a value set on %d objects in %.0f ms", scene().selected().size(), (System.nanoTime() - start) / 1e6);
+            expect(program.openFile().steps() == before + 1, "that must be one step");
+        }));
+        picture("many-changed", 5);
+        after(3, () -> key(GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL));
+        after(10, () -> key(GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL));
+        after(10, () -> {
+            expect(program.host().tools().objects().equals(allNames) && program.openFile().steps() == stepsBefore,
+                    "both must be undone");
+            program.host().inside(() -> program.host().tools().selectObject(object()));
+        });
+        after(5, () -> key(GLFW.GLFW_KEY_KP_DECIMAL, 0));
+        after(5, () -> { });
+    }
+
+    private float materialWas;
+
+    /** A material is changed, shows at once in the game's materials, and is given back when its tab closes. */
+    private void materials() {
+        String id = "material.glow";
+        open("demo-shaders");
+        after(20, () -> {
+            program.host().inside(program.host().tools()::toggleEditor);
+            materialWas = game(id);
+        });
+        after(10, () -> program.activate(id));
+        picture("material", 40);
+        after(3, () -> program.host().inside(
+                () -> program.host().tools().editorForCheck().setForCheck(null, "emissionStrength", 0.25f)));
+        picture("material-changed", 10);
+        after(3, () -> {
+            expect(id.equals(program.activeId()) && program.openFile().steps() == 1,
+                    "the material is open and changed");
+            expect(game(id) == 0.25f, "the game must show it at once: " + game(id));
+            key(GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL);
+        });
+        after(10, () -> {
+            expect(game(id) == materialWas, "undone: " + game(id));
+            expect(!program.openFile().unsaved(), "nothing is left to save");
+        });
+        Path assets = repo.resolve("demos/demo-shaders/core/assets");
+        Path made = assets.resolve("materials/check-made.material.json");
+        after(3, () -> {
+            before105 = read(assets.resolve("manifest.json"));
+            program.host().inside(() -> program.host().tools().editorForCheck().createMaterial("check-made"));
+        });
+        after(200, () -> {
+            boolean opened = "material.check-made".equals(program.activeId()) && Files.exists(made);
+            try {
+                Files.writeString(assets.resolve("manifest.json"), before105);
+                Files.deleteIfExists(made);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            expect(opened, "a new material must open once the game has loaded it, not " + program.activeId());
+        });
+    }
+
+    private float game(String material) {
+        float[] out = new float[1];
+        program.host().inside(() -> out[0] = program.host().tools().editorForCheck()
+                .materialForCheck(material, "emissionStrength"));
+        return out[0];
+    }
+
+    private String object() {
+        return allNames.get(0);
     }
 
     private static void type(String text) {

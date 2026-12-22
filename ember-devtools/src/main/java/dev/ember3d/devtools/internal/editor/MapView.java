@@ -6,8 +6,14 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.IntIntMap;
 import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.collision.Collider;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.particles.ParticleEmitter;
+import dev.ember3d.render.DirectionalLight;
+import dev.ember3d.render.Model;
+import dev.ember3d.render.PointLight;
+import dev.ember3d.render.SpotLight;
 import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelException;
 import dev.ember3d.scene3d.LevelLoader;
@@ -29,11 +35,14 @@ final class MapView {
 
     private static final Set<String> POSE = Set.of("position", "rotation", "scale", "parent", "attached");
     private static final float SAME_SCALE = 1e-4f;
+    private static final List<Class<?>> SHOWING = List.of(PointLight.class, SpotLight.class, DirectionalLight.class,
+            ParticleEmitter.class, Collider.class);
 
     private static final class Shown {
         JsonValue json;
         int entity;
         boolean broken;
+        boolean concealed;
         /** Its place in the map; the entity has no parent (F3-104). */
         final Matrix4 matrix = new Matrix4();
         final Vector3 scale = new Vector3();   // when it was made
@@ -52,12 +61,39 @@ final class MapView {
     private Level baseLevel;
     private final Set<String> baseNames = new HashSet<>();
     private JsonValue baseRoom;
+    private Set<Integer> hidden = Set.of();
+    private Set<Class<?>> drawn = Set.of();
 
     /** @param loader its strictness is changed as needed */
     MapView(World world, LevelLoader loader, MapDocument document) {
         this.world = world;
         this.loader = loader;
         this.document = document;
+    }
+
+    /**
+     * Objects that nothing shows of (F3-107), from the next {@link #follow} on.
+     *
+     * @param drawn components that the dev tools draw, which hidden objects have none of
+     */
+    void hide(Set<Integer> numbers, Set<Class<?>> drawn) {
+        hidden = Set.copyOf(numbers);
+        this.drawn = Set.copyOf(drawn);
+    }
+
+    /** What makes an entity show goes; the object is made again when it is not hidden any more. */
+    private void conceal(int entity) {
+        Model model = world.get(entity, Model.class);
+        if (model != null) {
+            model.visible = false;
+        }
+        SHOWING.forEach(type -> world.remove(entity, type));
+        drawn.forEach(type -> world.remove(entity, type));
+        IntArray children = new IntArray();
+        world.transforms().getChildren(entity, children);
+        for (int i = 0; i < children.size; i++) {
+            conceal(children.get(i));
+        }
     }
 
     /** Makes, changes and removes entities until the world shows the state. */
@@ -75,11 +111,14 @@ final class MapView {
             gone.remove(item.number());
             Shown s = shown.computeIfAbsent(item.number(), n -> new Shown());
             Matrix4 matrix = tree.matrix(item);
-            if (s.json == item.json() && Arrays.equals(s.matrix.val, matrix.val)) {
+            boolean hide = hidden.contains(item.number());
+            boolean showAgain = s.concealed && !hide;
+            if (s.json == item.json() && s.concealed == hide && Arrays.equals(s.matrix.val, matrix.val)) {
                 continue;
             }
             tree.pose(item, pose);
-            if (s.json != null && pose.scale.epsilonEquals(s.scale, SAME_SCALE) && onlyMoved(s.json, item.json())) {
+            if (!showAgain && s.json != null && pose.scale.epsilonEquals(s.scale, SAME_SCALE)
+                    && onlyMoved(s.json, item.json())) {
                 place(s.entity, s.own);
             } else {
                 if (s.json != null) {
@@ -88,6 +127,11 @@ final class MapView {
                 make(s, tree.alone(item));
                 s.scale.set(pose.scale);
                 numbers.put(s.entity, item.number());
+                s.concealed = false;
+            }
+            if (hide && !s.concealed) {
+                conceal(s.entity);
+                s.concealed = true;
             }
             s.json = item.json();
             s.matrix.set(matrix);

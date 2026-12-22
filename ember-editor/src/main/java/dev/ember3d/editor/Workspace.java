@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter;
 import dev.ember3d.devtools.internal.PanelFlags;
+import dev.ember3d.devtools.internal.editor.ObjectMarks;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,6 +27,7 @@ final class Workspace {
 
     private final Path file;
     private final Path filesFile;
+    private final Path marksFile;
     final PanelFlags panels = new PanelFlags();
     final LayoutFile layout;
     final KeysFile keys;
@@ -43,6 +45,7 @@ final class Workspace {
     Workspace(Path dir) {
         file = dir.resolve("workspace.json");
         filesFile = dir.resolve("open-files.json");
+        marksFile = dir.resolve("marks.json");
         layout = new LayoutFile(dir.resolve("layout.ini"));
         keys = new KeysFile(dir.resolve("keys.json"));
         JsonValue json = read(file);
@@ -102,6 +105,40 @@ final class Workspace {
         }
         String active = entry.getString("active", null);
         return new OpenIds(ids, ids.contains(active) ? active : null, entry.getBoolean("editing", false));
+    }
+
+    /** What was hidden and locked in a map (F3-107). */
+    ObjectMarks marks(Path project, String map) {
+        JsonValue json = read(marksFile);
+        JsonValue entry = json == null ? null : json.get(project + "|" + map);
+        return entry == null || !entry.isObject() ? ObjectMarks.NONE
+                : new ObjectMarks(names(entry.get("hidden")), names(entry.get("locked")));
+    }
+
+    void marks(Path project, String map, ObjectMarks marks) {
+        JsonValue json = read(marksFile);
+        if (json == null) {
+            json = new JsonValue(JsonValue.ValueType.object);
+        }
+        String key = project + "|" + map;
+        json.remove(key);
+        if (!marks.equals(ObjectMarks.NONE)) {
+            JsonValue entry = new JsonValue(JsonValue.ValueType.object);
+            entry.addChild("hidden", array(marks.hidden()));
+            entry.addChild("locked", array(marks.locked()));
+            json.addChild(key, entry);
+        }
+        SetAside.write(marksFile, json.prettyPrint(JsonWriter.OutputType.json, 80));
+    }
+
+    private static List<String> names(JsonValue array) {
+        return array == null || !array.isArray() ? List.of() : List.of(array.asStringArray());
+    }
+
+    private static JsonValue array(List<String> names) {
+        JsonValue out = new JsonValue(JsonValue.ValueType.array);
+        names.forEach(name -> out.addChild(new JsonValue(name)));
+        return out;
     }
 
     void files(Path project, OpenIds files) {

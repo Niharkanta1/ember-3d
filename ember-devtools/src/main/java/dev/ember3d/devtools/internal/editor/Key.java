@@ -20,6 +20,10 @@ public record Key(boolean ctrl, boolean shift, boolean alt, int code) {
         return new Key(true, false, false, code);
     }
 
+    public static Key shift(int code) {
+        return new Key(false, true, false, code);
+    }
+
     public static Key alt(int code) {
         return new Key(false, false, true, code);
     }
@@ -96,6 +100,7 @@ public record Key(boolean ctrl, boolean shift, boolean alt, int code) {
             case Input.Keys.UNKNOWN -> null;
             case Input.Keys.FORWARD_DEL -> "Delete";
             case Input.Keys.DEL -> "Backspace";
+            case Input.Keys.NUMPAD_DOT -> "Numpad .";
             default -> Input.Keys.toString(code);
         };
     }

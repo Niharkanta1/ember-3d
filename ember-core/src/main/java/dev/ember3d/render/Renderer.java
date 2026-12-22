@@ -21,6 +21,15 @@ public interface Renderer {
      */
     PerspectiveCamera camera();
 
+    /**
+     * Draws the world without perspective, as the editor's views from the front, the side and the top do (F3-107).
+     * Pointer rays and culling follow. What is behind the camera shows too. Effects that read the scene's depth, such
+     * as the shore of water, look wrong in such a view.
+     *
+     * @param height metres from the lower to the upper edge of the window; 0 or less for perspective, the default
+     */
+    void setFlatView(float height);
+
     /** The colour the screen is cleared to before the world is drawn, copied into {@code out}. Returns {@code out}. */
     Color getClearColor(Color out);
 

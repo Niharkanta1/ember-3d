@@ -316,42 +316,42 @@ final class MapTree {
     }
 
     /**
-     * Objects moved, turned and scaled as the last selected one was (F3-058). They turn around {@code from}'s position,
-     * and each is scaled in place; what is below one of them goes with it. Values that do not change keep their text.
+     * Objects moved, turned and scaled as the last selected one was (F3-058), round its place.
      *
      * @param from where that one was in the map
      * @param now where it is
      */
     MapDocument.State transformed(Collection<Integer> numbers, Pose from, Transform now) {
-        Vector3 pivot = new Vector3(from.x(), from.y(), from.z());
-        Vector3 move = new Vector3(now.position).sub(pivot);
-        Quaternion turn = new Quaternion(now.rotation).mul(from.rotation().conjugate()).nor();
-        boolean turned = !now.rotation.equals(from.rotation());
-        Vector3 factor = new Vector3(now.scale.x / from.sx(), now.scale.y / from.sy(), now.scale.z / from.sz());
+        return transformed(numbers, PoseChange.between(from, now, false));
+    }
+
+    /**
+     * Objects moved, turned and scaled together (F3-107); what is below one of them goes with it. Values that do not
+     * change keep their text.
+     */
+    MapDocument.State transformed(Collection<Integer> numbers, PoseChange change) {
         List<MapDocument.Item> changed = new ArrayList<>();
         Transform pose = new Transform();
         for (MapDocument.Item item : topmost(numbers)) {
             MapDocument.Item parent = parents.get(item.number());
             pose(item, pose);
-            Quaternion rotation = new Quaternion(pose.rotation);
+            boolean placed = change.places(pose.position);
+            Vector3 factor = change.own(pose.rotation);
+            change.applyTo(pose);
             Vector3 position = pose.position;
-            if (turned) {
-                turn.transform(position.sub(pivot)).add(pivot);
-                rotation.mulLeft(turn).nor();
-            }
-            position.add(move);
+            Quaternion rotation = pose.rotation;
             if (parent != null) {   // back to what the file says, relative to the parent
                 Matrix4 local = new Matrix4(matrix(parent)).inv().mul(new Matrix4(position, rotation, pose.scale));
                 HandleMath.decompose(local, position, rotation, new Vector3());
             }
             MapDocument.Item out = item;
-            if (turned) {
+            if (change.turns()) {
                 out = out.withNumbers("rotation", rotation.getYaw(), rotation.getPitch(), rotation.getRoll());
             }
-            if (turned || !move.isZero()) {
+            if (placed) {
                 out = out.withNumbers("position", position.x, position.y, position.z);
             }
-            if (factor.x != 1f || factor.y != 1f || factor.z != 1f) {
+            if (change.scales()) {
                 float[] s = item.numbers("scale");
                 out = out.withNumbers("scale", s[0] * factor.x, s[1] * factor.y, s[2] * factor.z);
             }

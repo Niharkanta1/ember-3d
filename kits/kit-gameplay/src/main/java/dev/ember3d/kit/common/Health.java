@@ -1,15 +1,19 @@
 package dev.ember3d.kit.common;
 
+import dev.ember3d.core.FieldHelp;
 import dev.ember3d.core.PublicApi;
 
 /** Hit points (F-021). Changed through {@link HealthSystem}, which also counts down the invulnerability window. */
 @PublicApi
 public final class Health {
     /** Full health. */
+    @FieldHelp(min = 1f)
     public int max = 3;
     /** Current health; -1 starts full. */
+    @FieldHelp(value = "-1 starts with max", min = -1f)
     public int current = -1;
     /** After a hit, further damage is ignored for this long (seconds). */
+    @FieldHelp(value = "after a hit", unit = "s", min = 0f)
     public float invulnerableSeconds = 0.5f;
     /**
      * Every hit costs {@code amount x damageMultiplier} (difficulty, armour). With health counted in small units, whole

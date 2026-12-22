@@ -1,6 +1,7 @@
 package dev.ember3d.render;
 
 import com.badlogic.gdx.graphics.Color;
+import dev.ember3d.core.FieldHelp;
 import dev.ember3d.core.PublicApi;
 
 /**
@@ -18,6 +19,7 @@ public final class DirectionalLight {
     /** Light colour, linear 0-1. */
     public final Color color = new Color(Color.WHITE);
     /** Brightness, 0 or more. */
+    @FieldHelp(min = 0f)
     public float intensity = 3f;
     /** Whether it casts the shadow map; only the first such light does. */
     public boolean castsShadows = true;

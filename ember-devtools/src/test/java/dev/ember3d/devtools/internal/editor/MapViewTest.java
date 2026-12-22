@@ -174,4 +174,23 @@ class MapViewTest {
         change(item("crate-2").with("prefab", new JsonValue("prefab.crate")).with("set", null));
         assertThat(world.isAlive(below.get(0))).as("the children go with the object").isFalse();
     }
+
+    /** Hidden in the editor only (F3-107): the map does not change. */
+    @Test
+    void aHiddenObjectShowsNothingAndComesBackWhole() {
+        view.follow(map.state());
+        int number = item("crate-1").number();
+        int before = entity("crate-1");
+        assertThat(world.has(before, Outline.class)).isTrue();
+        view.hide(Set.of(number), Set.of(Outline.class));
+        view.follow(map.state());
+        assertThat(entity("crate-1")).isEqualTo(before);
+        assertThat(world.has(before, Outline.class)).isFalse();
+        change(item("crate-1").withNumbers("position", 1f, 2f, 3f));
+        assertThat(world.has(entity("crate-1"), Outline.class)).as("moved and still hidden").isFalse();
+        view.hide(Set.of(), Set.of());
+        view.follow(map.state());
+        assertThat(world.has(entity("crate-1"), Outline.class)).isTrue();
+        assertThat(world.get(entity("crate-1"), Transform.class).position.y).isEqualTo(2f);
+    }
 }

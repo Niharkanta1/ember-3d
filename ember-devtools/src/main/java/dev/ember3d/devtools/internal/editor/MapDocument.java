@@ -399,6 +399,10 @@ final class MapDocument extends Document<MapDocument.State> {
     }
 
     /** {@link MapTree#transformed} of the state. */
+    static State transformed(State state, Collection<Integer> numbers, PoseChange change) {
+        return new MapTree(state).transformed(numbers, change);
+    }
+
     static State transformed(State state, Collection<Integer> numbers, Pose from, Transform now) {
         return new MapTree(state).transformed(numbers, from, now);
     }

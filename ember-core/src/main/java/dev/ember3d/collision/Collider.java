@@ -1,5 +1,6 @@
 package dev.ember3d.collision;
 
+import dev.ember3d.core.FieldHelp;
 import dev.ember3d.core.PublicApi;
 
 /**
@@ -27,24 +28,32 @@ public final class Collider {
 
     public Shape shape = Shape.CIRCLE;
     /** Circle radius in metres; scaled by the larger of the entity's X and Z scale. */
+    @FieldHelp(value = "of a CIRCLE", unit = "m", min = 0f)
     public float radius = 0.5f;
     /** Box half size along the entity's local X, in metres. */
+    @FieldHelp(value = "half the width of a BOX", unit = "m", min = 0f)
     public float halfX = 0.5f;
     /** Box half size along the entity's local Z, in metres. */
+    @FieldHelp(value = "half the depth of a BOX", unit = "m", min = 0f)
     public float halfZ = 0.5f;
     /** Polygon corners in the entity's local frame: x0, z0, x1, z1, ...; convex, at least 3, either winding. */
     public float[] points;
     /** Shape offset in the entity's local frame, metres. */
+    @FieldHelp(unit = "m")
     public float offsetX;
+    @FieldHelp(unit = "m")
     public float offsetZ;
     /** Bottom of the shape above the entity's world Y, metres. */
+    @FieldHelp(value = "lower edge, from the object", unit = "m")
     public float minY = 0f;
     /** Top of the shape above the entity's world Y, metres. */
+    @FieldHelp(value = "upper edge, from the object", unit = "m")
     public float maxY = 2f;
     /** This collider's layer, 0-31. */
     public int layer;
     /** The layers this collider meets (bit {@code 1 << layer}); all by default. */
     public int mask = ~0;
     /** Triggers never block; they report what enters and leaves them. */
+    @FieldHelp("notices what enters it and stops nothing")
     public boolean trigger;
 }

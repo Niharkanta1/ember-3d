@@ -20,6 +20,10 @@ final class FlyCamera {
     float pitch = -45f;
     /** Distance to the point in view: what zooming moves towards, and how fast panning is. */
     float distance = 17f;
+    /** Without perspective (F3-107). */
+    boolean flat;
+    /** The view was turned to an axis, which made it flat: orbiting gives the perspective back. */
+    private boolean byAxis;
 
     private final Vector3 forward = new Vector3();
     private final Vector3 right = new Vector3();
@@ -31,12 +35,58 @@ final class FlyCamera {
         yaw = other.yaw;
         pitch = other.pitch;
         distance = other.distance;
+        flat = other.flat;
+        byAxis = other.byAxis;
     }
 
     /** Turns the view. */
     void look(float yawDegrees, float pitchDegrees) {
         yaw = (yaw + yawDegrees) % 360f;
         pitch = MathUtils.clamp(pitch + pitchDegrees, -MAX_PITCH, MAX_PITCH);
+    }
+
+    /** Turns round the point in view. */
+    void orbit(float yawDegrees, float pitchDegrees) {
+        Vector3 middle = focus(new Vector3());
+        look(yawDegrees, pitchDegrees);
+        axes();
+        position.set(middle).mulAdd(forward, -distance);
+        if (byAxis) {
+            byAxis = false;
+            flat = false;
+        }
+    }
+
+    /** Looks along an axis at the point in view, without perspective: pitch -90 is from above. */
+    void along(float yawDegrees, float pitchDegrees) {
+        Vector3 middle = focus(new Vector3());
+        yaw = yawDegrees;
+        pitch = pitchDegrees;
+        axes();
+        position.set(middle).mulAdd(forward, -distance);
+        byAxis |= !flat;
+        flat = true;
+    }
+
+    /** Switches the perspective off or on. */
+    void setFlat(boolean on) {
+        flat = on;
+        byAxis = false;
+    }
+
+    /** Metres from the lower to the upper edge of a flat view, as large as the perspective shows the point in view. */
+    float flatHeight(float fieldOfView) {
+        return flat ? 2f * distance * (float) Math.tan(fieldOfView * MathUtils.degreesToRadians / 2f) : 0f;
+    }
+
+    /** Stands where another camera is and looks where it does; its roll is lost. */
+    void standAt(Vector3 place, Vector3 direction) {
+        position.set(place);
+        pitch = MathUtils.clamp((float) Math.toDegrees(Math.asin(
+                MathUtils.clamp(direction.y / direction.len(), -1f, 1f))),
+                -90f, 90f);
+        yaw = (float) Math.toDegrees(Math.atan2(direction.x, -direction.z));
+        setFlat(false);
     }
 
     /** Moves by metres: to the right, straight up, and along the view. */

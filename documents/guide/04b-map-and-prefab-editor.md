@@ -32,23 +32,22 @@ in the **Open** panel on the right: a prefab, a map, or a model or room to look 
 |---|---|
 | Right mouse + move | Look around |
 | Right mouse + W A S D, Q E | Fly; Q is down, E is up |
-| Middle mouse, wheel | Pan, zoom |
+| Middle mouse, with Shift, wheel | Turn round what you look at, pan, zoom |
 | F, Home | Show the selection, show everything |
 | Click, Shift + click | Select one object, add or remove one |
-| W, E, R | Move, rotate, scale handles |
-| X | World axes or the object's own |
-| Ctrl, held while dragging | Switches snapping off (or on) |
-| G, C | Grid, outlines of colliders and physics bodies |
+| G, R, S | Move, rotate, scale with the mouse; X, Y, Z and numbers make it exact |
+| Ctrl, held meanwhile | Switches snapping on (or off) |
 | Ctrl + Z, Ctrl + Y | Undo, redo (Ctrl + Shift + Z too) |
 | Ctrl + S | Save the prefab or map |
-| Ctrl + D, Ctrl + A, Delete | Maps: duplicate, select all, delete |
+| Shift + D, A, X | Maps: duplicate, select all, delete |
 | Ctrl + G, Ctrl + P, Alt + P | Maps: group, set and clear the parent ([Hierarchy](editor/hierarchy.md)) |
 | Ctrl + C, X, V | Maps: copy, cut, paste, also to another map |
 | Esc | Maps: stop placing |
 | F5 | Maps: save and play |
 | F2 | Back to the game |
 
-The toolbar has the same tools as buttons, and the snap steps: 0.5 m, 15° and 0.1 at first. If unsaved changes would be
+These are Blender's keys; [The scene view](editor/scene-view.md) has all of them. The toolbar has the handles, axes,
+grid and shapes as buttons, and the snap steps: 0.5 m, 15° and 0.1 at first. If unsaved changes would be
 lost, the editor asks first. In the editor program several files stay open as tabs, keys can be changed, and the letters
 work only with the mouse over the scene ([The workspace](editor/workspace.md)).
 
@@ -58,7 +57,7 @@ The panels can be moved by their titles. On a small window, Open and Place overl
 1. Open `prefab.crate` in the Open panel. Press **New prefab**, type `crate-heavy` and tick *Copy of prefab.crate*. The
    ID will be `prefab.crate-heavy`. Without the tick the new prefab starts empty.
 2. The Components panel lists every component with its fields. Set `Health.max` to 8.
-3. Press R and scale the crate up with the handle, or change `Transform.scale`.
+3. Press S and move the mouse to scale the crate up, or change `Transform.scale`.
 4. Ctrl + S. This writes `prefabs/crate-heavy.json` and adds one line to `manifest.json`. Hot reload takes the new
    prefab over, so the running game can spawn it at once.
 

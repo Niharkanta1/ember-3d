@@ -1,6 +1,6 @@
 # F3-107 — Scene view with Blender's keys, inspector, materials
 
-- Status: Approved 2026-12-22
+- Status: Implemented 2026-12-22
 - Phase: 7
 - Module / package: `ember-editor`, `ember-core` (`ember.data`)
 - Depends on: F3-105, F3-106
@@ -78,3 +78,39 @@ while playing and no change to R8 rules (a missing annotation is no error).
 ## Risks and open questions
 The axis for "up" is Ember's Y (`G`, `Y`), not Blender's Z. *Proposed:* as written in the requirements; one setting
 could swap Y and Z in the keys later.
+
+## Implementation notes (2026-12-22)
+**Delivered:** in `ember-devtools` `TransformTool` (pure maths), `SceneTools` (the keys, the box, flying, the ruler),
+`PoseChange`, `BoxSelect`, `SurfacePick` (all hits, corners), `MaterialDocument`, `MaterialEditor`, `ObjectMarks`, and
+the inspector for several objects in `MapEditor` and `PrefabPanel`. In `ember-core` `@FieldHelp`,
+`Renderer.setFlatView`, `Materials.preview` and `Materials.shaders`. The Blender add-on shows the help. Guide: `guide/editor/scene-view.md`,
+`inspector.md`, `materials.md`; the other pages have the new keys.
+
+**How it works**
+- A tool gives one `PoseChange` a frame, computed from where the things were at first, so nothing adds up and Esc is
+  exact. While it runs, no other command has the keys.
+- A change to several objects is one function, applied to each with its own prefab's values as defaults.
+- An unsaved material replaces the file's in the running game's library. It stays while its tab has changes.
+- What is hidden and locked is in `marks.json` of the editor's own files, by project, map and name.
+
+**Checked**
+- Criterion 1: `KeyTableTest` for the keys; `runChecks` presses them in the running editor. The rows with the middle
+  mouse and the wheel are tested as maths (`FlyCameraTest`), Ctrl and Shift while moving in `TransformToolTest`.
+  2: `runChecks`. 3: `TrianglePickTest`. 4: `MultiEditTest`, and `runChecks` on 5 026 objects. 5: done in I3-1140.
+  6: `runChecks` reads the changed value from the game's materials.
+- 5 026 objects, all in view with their shapes, at 1600 x 900: 13.6 ms a frame, 14.9 ms with all of them selected. A
+  click took 2.9 ms, a box 3.1 ms, a value set on all 59 ms.
+
+**Deviations**
+- `@FieldHelp` is in `dev.ember3d.core`, not `ember.data`, since components of every package carry it.
+- The top-row 1, 3, 7, 5, 0 work beside the number pad at once; *Window > Keys* takes the place of a setting.
+- Objects that differ show `--`: the editor's font has no long dash.
+- No navmesh overlay: `ember-devtools` may not use `ember-nav`, and maps have no navmesh yet.
+- Grid, shapes and axes have no key any more; they are in the toolbar and the *Scene* menu.
+- Snapping is off at first and Ctrl turns it on, as in Blender. Duplicate is Shift + D only.
+- Properties, name and parent are changed for one object at a time.
+- New: *New material*, which the spec did not ask for, since materials could not be made in the editor otherwise.
+- Angles are number fields in degrees; a round control was not made. Curves come with F3-122.
+
+**Not checked:** by hand: the middle mouse, V for corners and snapping onto surfaces while moving; the keys in a game's
+own dev build with F2.

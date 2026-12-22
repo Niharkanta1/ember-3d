@@ -73,6 +73,8 @@ public final class MaterialLibrary implements Materials {
     private final ObjectMap<String, ShaderEntry> entries = new ObjectMap<>();
     private final ObjectMap<String, ShaderEntry> postEntries = new ObjectMap<>();
     private final ObjectMap<String, Material> assetMaterials = new ObjectMap<>();
+    /** Unsaved content from the editor (F3-107); it stays over a hot reload. */
+    private final ObjectMap<String, JsonValue> previews = new ObjectMap<>();
     private final ObjectMap<String, Texture> textures = new ObjectMap<>();
     private final ObjectMap<String, Texture> builtInTextures = new ObjectMap<>();
     private GlslAssembler.Result windowDepth;
@@ -232,7 +234,47 @@ public final class MaterialLibrary implements Materials {
         if (m != null) {
             return m;
         }
-        JsonValue json = require(materialId, "material");
+        JsonValue preview = previews.get(materialId);
+        m = read(materialId, preview != null ? preview : require(materialId, "material"));
+        assetMaterials.put(materialId, m);
+        return m;
+    }
+
+    @Override
+    public void preview(String materialId, JsonValue content) {
+        sync();
+        require(materialId, "material");
+        if (content == null) {
+            if (previews.remove(materialId) == null) {
+                return;
+            }
+            assetMaterials.remove(materialId);
+        } else {
+            assetMaterials.put(materialId, read(materialId, content));
+            previews.put(materialId, content);
+        }
+        stamp++;
+    }
+
+    @Override
+    public List<String> shaders() {
+        List<String> out = new ArrayList<>(BUILT_IN);
+        if (assets != null) {
+            for (String id : assets.ids()) {
+                if ("shader".equals(assets.type(id)) && assets.isLoaded(id)) {
+                    try {
+                        materialShader(id);
+                        out.add(id);
+                    } catch (IllegalArgumentException e) {
+                        // a post effect, or a file with mistakes, which its own load reports
+                    }
+                }
+            }
+        }
+        return out;
+    }
+
+    private Material read(String materialId, JsonValue json) {
         List<String> problems = new ArrayList<>();
         String where = assets.path(materialId);
         MaterialFile file = ShaderFiles.material(materialId, json, where, problems);
@@ -240,7 +282,7 @@ public final class MaterialLibrary implements Materials {
             throw new IllegalArgumentException("Invalid material '" + materialId + "':\n  " + String.join("\n  ", problems));
         }
         ShaderFile shader = materialShader(file.shader());
-        m = RenderAccess.hooks().newMaterial(materialId, shader);
+        Material m = RenderAccess.hooks().newMaterial(materialId, shader);
         ParamTable table = RenderAccess.hooks().table(m);
         float[] v = new float[4];
         for (Map.Entry<String, JsonValue> e : file.params().entrySet()) {
@@ -265,7 +307,6 @@ public final class MaterialLibrary implements Materials {
         m.setBlend(Material.Blend.valueOf(file.blend().toUpperCase(java.util.Locale.ROOT)))
                 .setCull(Material.Cull.valueOf(file.cull().toUpperCase(java.util.Locale.ROOT)))
                 .setDepthTest(file.depthTest()).setDepthWrite(file.depthWrite()).setQueue(file.queue());
-        assetMaterials.put(materialId, m);
         return m;
     }
 

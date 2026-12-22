@@ -19,8 +19,25 @@ final class Schema {
      * @param kind a kind of {@link ComponentSchema}: {@code float}, {@code enum}, {@code rotation}, ...
      * @param values the names of an enum, otherwise empty
      * @param standard the value on a new component, as JSON
+     * @param help what is said about it (F3-107)
      */
-    record Field(String name, String kind, String[] values, JsonValue standard) {
+    record Field(String name, String kind, String[] values, JsonValue standard, Help help) {
+    }
+
+    /** From {@code FieldHelp}: the range limits dragging only. */
+    record Help(String text, String unit, float min, float max) {
+
+        static final Help NONE = new Help("", "", -Float.MAX_VALUE, Float.MAX_VALUE);
+
+        private static Help of(JsonValue f) {
+            return new Help(f.getString("help", ""), f.getString("unit", ""), f.getFloat("min", NONE.min),
+                    f.getFloat("max", NONE.max));
+        }
+
+        /** How numbers are written, with their unit. */
+        String format() {
+            return unit.isEmpty() ? "%.3f" : "%.3f " + unit.replace("%", "%%");
+        }
     }
 
     /** A component; {@code params} means that any key is allowed ({@code MaterialParams}). */
@@ -51,7 +68,7 @@ final class Schema {
                 }
                 JsonValue values = f.get("values");
                 fields.add(new Field(f.name, f.getString("kind"), values == null ? new String[0] : values.asStringArray(),
-                        f.get("default")));
+                        f.get("default"), Help.of(f)));
             }
             components.put(c.name, new Component(c.name, params, List.copyOf(fields)));
         }
@@ -70,7 +87,7 @@ final class Schema {
                 List<Field> fields = new ArrayList<>();
                 for (Field f : c.fields()) {
                     JsonValue v = MapDocument.value(values, f.name());
-                    fields.add(v == null ? f : new Field(f.name(), f.kind(), f.values(), v));
+                    fields.add(v == null ? f : new Field(f.name(), f.kind(), f.values(), v, f.help()));
                 }
                 out.components.put(c.name(), new Component(c.name(), c.params(), List.copyOf(fields)));
             } else {

@@ -52,6 +52,9 @@ class EditRoundTripTest {
             PrefabDocument prefab = new PrefabDocument("prefab.x", prefab("{ \"A\": { \"x\": 1 }, \"B\": {} }"), null);
             out.add(new Example(prefab.edit(prefab(after), "Change"), () -> prefab.text().get()));
         }
+        MaterialDocument material = new MaterialDocument("material.x", MaterialDocument.empty());
+        out.add(new Example(material.edit(material.content(), MaterialDocument.withParam(material.content(), "glow",
+                new JsonValue(2.5)), "Change"), () -> material.text().get()));
         World world = new World(true);
         EditDocument level = new EditDocument(world, "level.x");
         int entity = world.create();

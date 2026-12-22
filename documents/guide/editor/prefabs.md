@@ -11,14 +11,14 @@ object, and in the game it moves and disappears as one.
 2. Click the line the new part belongs to and press **Add child** for an empty entity, or **Add prefab** to put another
    prefab there.
 3. Type its **name**, then press **Add component** for what it needs, such as `Model` or `PointLight`.
-4. Put it in place with **Move** (W), **Rotate** (E) and **Scale** (R), or type the numbers. They are relative to its
+4. Put it in place with **G** (move), **R** (turn) and **S** (scale), or type the numbers. They are relative to its
    parent.
 5. Save with **Ctrl + S**. Every map and running game with this prefab takes it over.
 
 | Do | What happens |
 |---|---|
 | Click a part, in the tree or in the scene | Selects it; its components show below the tree |
-| **Ctrl + D**, or **Copy** | A copy beside it |
+| **Shift + D**, or **Copy** | A copy beside it |
 | **Delete** | Deletes it with all below it |
 | Drag its line onto another line | That one becomes its parent; it stays where it is |
 

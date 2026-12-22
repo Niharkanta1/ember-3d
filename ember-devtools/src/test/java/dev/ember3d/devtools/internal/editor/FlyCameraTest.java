@@ -81,4 +81,31 @@ class FlyCameraTest {
         Vector3 centre = box.getCenter(new Vector3());
         close(fly.focus(new Vector3()), centre.x, centre.y, centre.z);
     }
+
+    @Test
+    void orbitingKeepsThePointInView() {
+        FlyCamera camera = new FlyCamera();
+        Vector3 before = camera.focus(new Vector3());
+        camera.orbit(70f, 20f);
+        assertThat(camera.focus(new Vector3()).epsilonEquals(before, 1e-3f)).isTrue();
+        assertThat(camera.yaw).isEqualTo(70f);
+    }
+
+    @Test
+    void aViewAlongAnAxisIsFlatUntilItIsTurned() {
+        FlyCamera camera = new FlyCamera();
+        Vector3 middle = camera.focus(new Vector3());
+        camera.along(0f, -90f);
+        assertThat(camera.flat).isTrue();
+        assertThat(camera.position.epsilonEquals(middle.x, middle.y + camera.distance, middle.z, 1e-3f)).isTrue();
+        assertThat(camera.flatHeight(90f)).isCloseTo(2f * camera.distance, within(1e-3f));
+        camera.orbit(5f, 5f);
+        assertThat(camera.flat).isFalse();
+        assertThat(camera.flatHeight(90f)).isZero();
+
+        camera.setFlat(true);
+        camera.along(-90f, 0f);
+        camera.orbit(5f, 5f);
+        assertThat(camera.flat).as("switched on by the user").isTrue();
+    }
 }

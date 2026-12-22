@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.BoundingBox;
 import com.badlogic.gdx.math.collision.Ray;
@@ -32,11 +33,15 @@ import imgui.type.ImInt;
 import imgui.type.ImString;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
@@ -101,6 +106,13 @@ final class MapEditor {
     /** Numbers of the selected objects; the last one is the main one, which has the handles and the panel. */
     private final List<Integer> selected = new ArrayList<>();
 
+    /** What nothing shows of, and what cannot be clicked, in the editor only (F3-107). */
+    private final Set<Integer> hidden = new LinkedHashSet<>();
+    private final Set<Integer> locked = new LinkedHashSet<>();
+    private final Consumer<ObjectMarks> keepMarks;
+    private boolean marksChanged;
+    private boolean askToAdd;
+
     /** What is being placed: its keys without name and position; null while nothing is. */
     private JsonValue placing;
     private String placingName;
@@ -125,17 +137,19 @@ final class MapEditor {
     private final BoundingBox box = new BoundingBox();
     private final Matrix4 matrix = new Matrix4();
 
-    private String overOf;       // the prefab the schema below is for
-    private PrefabTree overTree;
+    /** What the panel shows of the selected objects (F3-107), the main one first; made again when they change. */
+    private List<Shown> shown = List.of();
+    private Object shownOf;
+    private final Map<String, PrefabTree> trees = new HashMap<>();   // of the prefabs that objects are of
+    private final Map<String, Schema> overs = new HashMap<>();       // with their values as defaults, by part
+    private int treesOf;
     private String part = "";    // the entity of the main object's prefab whose components show (F3-105)
     private int partOf = -1;
-    private int overGeneration;
-    private JsonValue overData;
-    private String overPart;
-    private Schema over;
 
     MapEditor(EngineContext context, Renderer renderer, PrefabLibrary previews, Schema schema, MapDocument document,
-            float cell, IntMap<String> shapeProblems, Changes changes, Scene scene, GameProject project) {
+            float cell, IntMap<String> shapeProblems, Changes changes, Scene scene, GameProject project,
+            Consumer<ObjectMarks> keepMarks) {
+        this.keepMarks = keepMarks;
         this.shapeProblems = shapeProblems;
         this.place = new PlacePanel(context, project, document, changes);
         this.cell = cell;
@@ -153,6 +167,10 @@ final class MapEditor {
     /** The place's checks over its sample ground, as the Check button runs them (F3-090). */
     List<String> checkPlace() {
         return place.check();
+    }
+
+    void pictures(PrefabPanel.Pictures pictures) {
+        components.pictures = pictures;
     }
 
     MapDocument document() {
@@ -215,7 +233,9 @@ final class MapEditor {
         view.clear();
         place.leave();
         place.enter(world);
-        overOf = null;
+        trees.clear();
+        overs.clear();
+        shownOf = null;
         hierarchy.assetsChanged();
         shownRevision = document.revision() - 1;
         checkedRevision = document.revision() - 1;
@@ -225,6 +245,7 @@ final class MapEditor {
     void follow() {
         if (shownRevision != document.revision()) {
             shownRevision = document.revision();
+            view.hide(isShownAll() ? Set.of() : tree().withBelow(hidden), previews.registry().drawnComponents());
             view.follow(tree());
             showEnvironment();
             selected.removeIf(number -> tree().item(number) == null);
@@ -468,7 +489,7 @@ final class MapEditor {
 
     void selectAll() {
         selected.clear();
-        document.state().items().forEach(item -> selected.add(item.number()));
+        document.state().items().stream().map(MapDocument.Item::number).filter(this::canPick).forEach(selected::add);
     }
 
     /** Deletes the selection and what is below it. */
@@ -536,13 +557,174 @@ final class MapEditor {
     }
 
     /** Copies the selection and what is below it in place, and selects the copies. */
-    void duplicateSelection() {
+    List<MapDocument.Item> duplicateSelection() {
         if (selected.isEmpty()) {
-            return;
+            return List.of();
         }
         List<MapDocument.Item> copies = document.copies(tree().withBelow(selected), view.baseNames());
         changes.change("duplicate", "Duplicate " + what(), state -> state.withAll(copies));
         selectAdded(copies);
+        return copies;
+    }
+
+    // ---- Moving together (F3-107) ----
+
+    /** The selected objects that are not locked, without those below another of them. */
+    List<Integer> movable() {
+        return tree().topmost(selected.stream().filter(number -> !isLocked(number)).toList()).stream()
+                .map(MapDocument.Item::number).toList();
+    }
+
+    /** Where the selection is before it is moved, or null when nothing can be. */
+    SceneTools.Start start() {
+        List<Integer> numbers = movable();
+        if (numbers.isEmpty()) {
+            return null;
+        }
+        Vector3 middle = new Vector3();
+        Transform pose = new Transform();
+        for (int number : numbers) {
+            middle.add(tree().pose(tree().item(number), pose).position);
+        }
+        if (numbers.size() > 1) {
+            middle.scl(1f / numbers.size());
+        }
+        MapDocument.Item main = isLocked(main().number()) ? tree().item(numbers.get(numbers.size() - 1)) : main();
+        tree().pose(main, pose);
+        return new SceneTools.Start(middle, new Quaternion(pose.rotation), new Vector3(pose.position));
+    }
+
+    int entity(int number) {
+        return view.entity(number);
+    }
+
+    // ---- Hidden and locked objects (F3-107) ----
+
+    /** Whether the object or something above it is hidden here. */
+    boolean isHidden(int number) {
+        return marked(hidden, number);
+    }
+
+    boolean isLocked(int number) {
+        return marked(locked, number);
+    }
+
+    private boolean marked(Set<Integer> marks, int number) {
+        if (marks.isEmpty()) {
+            return false;
+        }
+        for (MapDocument.Item item = tree().item(number); item != null; item = tree().parent(item.number())) {
+            if (marks.contains(item.number())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean isShownAll() {
+        return hidden.isEmpty();
+    }
+
+    /** Whether a click in the scene may take the object. */
+    boolean canPick(int number) {
+        return number >= 0 && !isHidden(number) && !isLocked(number);
+    }
+
+    void setHidden(Collection<Integer> numbers, boolean hide) {
+        mark(hidden, numbers, hide);
+    }
+
+    void setLocked(Collection<Integer> numbers, boolean lock) {
+        mark(locked, numbers, lock);
+    }
+
+    private void mark(Set<Integer> marks, Collection<Integer> numbers, boolean on) {
+        if (on ? marks.addAll(numbers) : marks.removeAll(List.copyOf(numbers))) {
+            marksChanged = true;
+            shownRevision = document.revision() - 1;
+        }
+    }
+
+    void hideSelection() {
+        setHidden(selected, true);
+        selected.clear();
+    }
+
+    void hideOthers() {
+        MapTree tree = tree();
+        Set<Integer> shown = tree.withBelow(selected);
+        for (int number : selected) {
+            for (MapDocument.Item p = tree.parent(number); p != null; p = tree.parent(p.number())) {
+                shown.add(p.number());   // else the selection would be hidden with it
+            }
+        }
+        setHidden(document.state().items().stream().map(MapDocument.Item::number).filter(n -> !shown.contains(n))
+                .toList(), true);
+    }
+
+    void showAll() {
+        setHidden(List.copyOf(hidden), false);
+    }
+
+    void lockSelection() {
+        setLocked(selected, true);
+    }
+
+    void unlockAll() {
+        setLocked(List.copyOf(locked), false);
+    }
+
+    /** Takes over what was hidden and locked when the map was last open. */
+    void mark(ObjectMarks marks) {
+        for (MapDocument.Item item : document.state().items()) {
+            if (marks.hidden().contains(item.name())) {
+                hidden.add(item.number());
+            }
+            if (marks.locked().contains(item.name())) {
+                locked.add(item.number());
+            }
+        }
+    }
+
+    /** Hands the marks on when they are others, by the names that the objects have now. */
+    private void keepMarks() {
+        if (marksChanged) {
+            marksChanged = false;
+            keepMarks.accept(new ObjectMarks(names(hidden), names(locked)));
+        }
+    }
+
+    private List<String> names(Set<Integer> numbers) {
+        return numbers.stream().map(tree()::item).filter(Objects::nonNull).map(MapDocument.Item::name).toList();
+    }
+
+    // ---- Adding (F3-107) ----
+
+    /** Opens the list of what can be added, at the pointer. */
+    void askToAdd() {
+        askToAdd = true;
+    }
+
+    private void addPopup() {
+        if (askToAdd) {
+            askToAdd = false;
+            ImGui.openPopup("addObject");
+        }
+        if (ImGui.beginPopup("addObject")) {
+            ImGui.textDisabled("Add, then click where");
+            List<String> ids = new ArrayList<>(components.ids("prefab"));
+            ids.addAll(components.ids("model"));
+            ids.removeIf(id -> !context.assets().isLoaded(id));
+            ids.add("(marker)");
+            String chosen = components.chooseAsset(ids);
+            if (chosen != null && chosen.equals("(marker)")) {
+                startPlacing(null, null, "marker");
+            } else if (chosen != null) {
+                startPlacing("model".equals(context.assets().type(chosen)) ? "model" : "prefab", chosen,
+                        MapDocument.stem(chosen));
+            }
+            ImGui.endPopup();
+        }
     }
 
     // ---- Prefabs (F3-105) ----
@@ -797,8 +979,10 @@ final class MapEditor {
 
     // ---- Panels ----
 
-    void draw() {
+    /** @param object whether the panel of the selected object shows */
+    void draw(boolean object) {
         components.beginTexts();
+        keepMarks();
         if (hierarchy.hasPlace()) {
             hierarchy.draw(0);
             mapPanel();
@@ -806,7 +990,10 @@ final class MapEditor {
             mapPanel();
             hierarchy.draw(mapDock);
         }
-        objectPanel();
+        addPopup();
+        if (object) {
+            objectPanel();
+        }
         components.endTexts();
         placePanel();
     }
@@ -880,21 +1067,24 @@ final class MapEditor {
             if (item == null) {
                 ImGui.textDisabled("Click an object, or several with Shift");
             } else {
-                if (selected.size() > 1) {
-                    ImGui.textDisabled(selected.size() + " selected; this is the last one:");
-                }
-                ImGui.pushID(item.number());
+                boolean several = selected.size() > 1;
+                ImGui.pushID(several ? -1 : item.number());
                 ImGui.pushItemWidth(Math.max(80f, ImGui.getContentRegionAvailX() - 80f));
-                name(item);
-                kind(item);
-                parent(item);
-                numbers(item, "position", 0.05f);
-                numbers(item, "rotation", 0.5f);
-                numbers(item, "scale", 0.02f);
-                if (!item.kind().equals("prefab")) {
-                    word(item, "collider", COLLIDERS);
+                if (several) {
+                    ImGui.textDisabled(selected.size() + " objects; a change is made to all,");
+                    ImGui.textDisabled(PrefabPanel.DIFFERS + " is where they differ");
+                } else {
+                    name(item);
+                    kind(item);
+                    parent(item);
+                }
+                numbers("position", 0.05f);
+                numbers("rotation", 0.5f);
+                numbers("scale", 0.02f);
+                if (selection().stream().noneMatch(n -> tree().item(n).kind().equals("prefab"))) {
+                    word("collider", COLLIDERS);
                     for (String key : previews.registry().levelWords()) {   // "body" in a game with physics (F3-062)
-                        word(item, key, previews.registry().levelWord(key).values());
+                        word(key, previews.registry().levelWord(key).values());
                     }
                 }
                 ImGui.popItemWidth();
@@ -907,8 +1097,10 @@ final class MapEditor {
                 ImGui.separator();
                 prefabButtons(item);
                 overrides(item);
-                ImGui.separator();
-                properties(item);
+                if (!several) {
+                    ImGui.separator();
+                    properties(item);
+                }
                 ImGui.popID();
             }
         }
@@ -922,6 +1114,7 @@ final class MapEditor {
             boolean taken = view.baseNames().contains(name)
                     || document.state().items().stream().anyMatch(other -> other.name().equals(name));
             String free = taken ? MapDocument.freeName(document.state(), view.baseNames(), name) : name;
+            marksChanged = !hidden.isEmpty() || !locked.isEmpty();   // they are kept by name
             changes.change("name" + item.number(), "Rename " + item.name(),
                     state -> new MapTree(state).renamed(item.number(), free));
         }
@@ -977,7 +1170,7 @@ final class MapEditor {
                 ImGui.openPopup("asset");
             }
             if (ImGui.beginPopup("asset")) {
-                String chosen = components.choose(components.ids(kind));
+                String chosen = components.chooseAsset(components.ids(kind));
                 text = chosen == null ? text : chosen;
                 ImGui.endPopup();
             }
@@ -987,34 +1180,60 @@ final class MapEditor {
         }
     }
 
-    private void numbers(MapDocument.Item item, String key, float speed) {
-        System.arraycopy(item.numbers(key), 0, f3, 0, 3);
-        if (ImGui.dragFloat3(key, f3, speed)) {
-            float x = f3[0];
-            float y = f3[1];
-            float z = f3[2];
-            changes.change(key + item.number(), "Change " + item.name(),
-                    state -> state.with(state.item(item.number()).withNumbers(key, x, y, z)));
+    /** The pose of all selected objects; an axis is changed on its own where there are several. */
+    private void numbers(String key, float speed) {
+        System.arraycopy(main().numbers(key), 0, f3, 0, 3);
+        List<Integer> numbers = List.copyOf(selected);
+        boolean[] differ = new boolean[3];
+        for (int number : numbers) {
+            float[] own = tree().item(number).numbers(key);
+            for (int i = 0; i < 3; i++) {
+                differ[i] |= own[i] != f3[i];
+            }
         }
+        int part = numbers.size() == 1 ? ImGui.dragFloat3(key, f3, speed) ? 3 : -1
+                : PrefabPanel.parts(key, f3, differ, speed, Schema.Help.NONE);
         if (key.equals("rotation")) {
             ImGui.setItemTooltip("yaw, pitch, roll in degrees");
         }
+        if (part < 0) {
+            return;
+        }
+        float[] to = f3.clone();
+        changes.change(key + numbers, "Change " + what(), state -> {
+            List<MapDocument.Item> out = new ArrayList<>();
+            for (int number : numbers) {
+                float[] own = part == 3 ? to : state.item(number).numbers(key).clone();
+                if (part < 3) {
+                    own[part] = to[part];
+                }
+                out.add(state.item(number).withNumbers(key, own[0], own[1], own[2]));
+            }
+            return state.withAll(out);
+        });
     }
 
     /** A property with fixed values, or none. */
-    private void word(MapDocument.Item item, String key, List<String> values) {
-        String now = item.text(key);
-        if (ImGui.beginCombo(key, now.isEmpty() ? NONE : now)) {
-            if (ImGui.selectable(NONE, now.isEmpty())) {
-                set(item, key, "Change " + item.name(), null);
+    private void word(String key, List<String> values) {
+        String now = main().text(key);
+        boolean differs = selected.stream().anyMatch(number -> !tree().item(number).text(key).equals(now));
+        if (ImGui.beginCombo(key, differs ? PrefabPanel.DIFFERS : now.isEmpty() ? NONE : now)) {
+            if (ImGui.selectable(NONE, !differs && now.isEmpty())) {
+                setAll(key, null);
             }
             for (String each : values) {
-                if (ImGui.selectable(each, each.equals(now))) {
-                    set(item, key, "Change " + item.name(), new JsonValue(each));
+                if (ImGui.selectable(each, !differs && each.equals(now))) {
+                    setAll(key, new JsonValue(each));
                 }
             }
             ImGui.endCombo();
         }
+    }
+
+    private void setAll(String key, JsonValue value) {
+        List<Integer> numbers = List.copyOf(selected);
+        changes.change(key + numbers, "Change " + what(), state -> state.withAll(
+                numbers.stream().map(number -> state.item(number).with(key, value)).toList()));
     }
 
     private void set(MapDocument.Item item, String key, String label, JsonValue value) {
@@ -1051,26 +1270,26 @@ final class MapEditor {
     }
 
     private void overrides(MapDocument.Item item) {
-        boolean prefab = item.kind().equals("prefab");
-        if (prefab && !loadOver(item.text("prefab"))) {
+        if (!loadShown()) {
             ImGui.textColored(1f, 0.8f, 0.3f, 1f, "The prefab cannot be read");
             return;
         }
-        if (prefab && overTree.nodes().size() > 1) {
-            String chosen = PrefabPanel.lines(overTree.nodes(), item.name(), part, null);
+        boolean prefab = item.kind().equals("prefab");
+        if (prefab && samePrefab() && trees.get(item.text("prefab")).nodes().size() > 1) {
+            String chosen = PrefabPanel.lines(trees.get(item.text("prefab")).nodes(),
+                    selected.size() > 1 ? item.text("prefab") : item.name(), part, null);
             if (chosen != null) {
                 scene.settle(() -> part = chosen);
             }
             ImGui.separator();
         }
-        String path = prefab ? part : "";
-        components.applying = !prefab ? null : (component, field) -> {
+        String path = shown.get(0).path();
+        components.applying = !prefab || selected.size() > 1 ? null : (component, field) -> {
             String key = (path.isEmpty() ? "" : path + ".") + component + "." + field;
             scene.applyToPrefab(key::equals);
         };
-        Schema shown = prefab ? over : schema;
         List<String> free = new ArrayList<>();
-        if (!prefab) {
+        if (shown.stream().allMatch(each -> each.own() == null)) {
             for (String name : schema.names()) {
                 if (MapDocument.firstField(schema.component(name)) != null && !name.equals("Transform")
                         && !name.equals("LevelNode") && !name.equals("SpawnPoint")) {
@@ -1079,49 +1298,108 @@ final class MapEditor {
             }
         }
         ImGui.pushID(path);
-        components.components(new PrefabDocument(item.name(), MapDocument.components(
-                MapDocument.value(item.json(), "set"), path, prefab ? overData : null), shown), shown, free);
+        components.others = shown.stream().skip(1).map(Shown::document).toList();
+        components.components(shown.get(0).document(), shown.get(0).schema(), free);
         ImGui.popID();
     }
 
-    private void changeComponents(String key, String label, UnaryOperator<JsonValue> change) {
-        MapDocument.Item item = main();
-        boolean prefab = item.kind().equals("prefab");
-        JsonValue own = prefab ? overData : null;
-        String path = prefab ? part : "";
-        String of = " of " + PrefabTree.join(item.name(), path);
-        changes.change("set " + item.number() + path + key, label + of, state -> {
-            MapDocument.Item before = state.item(item.number());
-            JsonValue set = MapDocument.value(before.json(), "set");
-            return state.with(before.with("set", MapDocument.withComponents(set, path,
-                    change.apply(MapDocument.components(set, path, own)), prefab, schema)));
-        });
+    /**
+     * One selected object as the panel shows it.
+     *
+     * @param path the entity of its prefab, empty for the object itself
+     * @param own that entity's components in the prefab, or null for an object that is no prefab
+     * @param schema with the prefab's values as defaults
+     */
+    record Shown(int number, String path, JsonValue own, Schema schema, PrefabDocument document) {
+
+        static Shown of(MapDocument.Item item, String path, JsonValue own, Schema schema) {
+            return new Shown(item.number(), path, own, schema, new PrefabDocument(item.name(), MapDocument.components(
+                    MapDocument.value(item.json(), "set"), path, own), schema));
+        }
     }
 
-    /** Reads the prefab whose values are the defaults now; false when there is none. */
-    private boolean loadOver(String prefab) {
-        if (!prefab.equals(overOf) || overGeneration != context.assets().generation()) {
-            overOf = prefab;
-            overGeneration = context.assets().generation();
-            overPart = null;
-            try {
-                overTree = new PrefabTree(previews.data(prefab), previews::data);
-            } catch (RuntimeException e) {
-                overTree = null;
-                over = null;
-            }
+    /** The state with one change made to each of the objects, by its own defaults. */
+    static MapDocument.State changed(MapDocument.State state, List<Shown> objects, PrefabPanel.Change change,
+            Schema schema) {
+        List<MapDocument.Item> out = new ArrayList<>();
+        for (Shown each : objects) {
+            MapDocument.Item before = state.item(each.number());
+            JsonValue set = MapDocument.value(before.json(), "set");
+            out.add(before.with("set", MapDocument.withComponents(set, each.path(), change.apply(each.document(),
+                    MapDocument.components(set, each.path(), each.own())), each.own() != null, schema)));
         }
-        int main = selected.get(selected.size() - 1);
-        if (partOf != main || overTree != null && overTree.node(part) == null) {
+        return state.withAll(out);
+    }
+
+    void setForCheck(String component, String field, JsonValue value) {
+        loadShown();
+        changeComponents(component + "." + field, "Change " + component + "." + field, shown.get(0).document(),
+                (document, root) -> document.withValue(root, component, field, value));
+    }
+
+    private void changeComponents(String key, String label, PrefabDocument of, PrefabPanel.Change change) {
+        List<Shown> objects = shown;
+        String what = selected.size() > 1 ? what() : PrefabTree.join(main().name(), objects.get(0).path());
+        changes.change("set " + selection() + objects.get(0).path() + key, label + " of " + what,
+                state -> changed(state, objects, change, schema));
+    }
+
+    private boolean samePrefab() {
+        String prefab = main().text("prefab");
+        return selected.stream().allMatch(number -> tree().item(number).text("prefab").equals(prefab));
+    }
+
+    /** Reads the prefabs whose values are the defaults now; false when one cannot be read. */
+    private boolean loadShown() {
+        int generation = context.assets().generation();
+        if (treesOf != generation) {
+            treesOf = generation;
+            trees.clear();
+            overs.clear();
+            shownOf = null;
+        }
+        int main = main().number();
+        if (partOf != main) {
             part = "";
             partOf = main;
         }
-        if (overTree != null && !part.equals(overPart)) {
-            overPart = part;
-            overData = overTree.node(part).components;
-            over = schema.over(PrefabTree.form(overData));
+        Object now = List.of(document.revision(), List.copyOf(selected), part);
+        if (now.equals(shownOf)) {
+            return !shown.isEmpty();
         }
-        return over != null;
+        shownOf = now;
+        shown = List.of();
+        String path = samePrefab() ? part : "";
+        List<Shown> out = new ArrayList<>();
+        for (int i = selected.size() - 1; i >= 0; i--) {
+            MapDocument.Item item = tree().item(selected.get(i));
+            if (!item.kind().equals("prefab")) {
+                out.add(Shown.of(item, "", null, schema));
+                continue;
+            }
+            String prefab = item.text("prefab");
+            PrefabTree tree = trees.computeIfAbsent(prefab, this::treeOf);
+            if (tree == null) {
+                return false;
+            }
+            if (tree.node(path) == null) {
+                path = "";
+                part = "";
+            }
+            JsonValue own = tree.node(path).components;
+            out.add(Shown.of(item, path, own,
+                    overs.computeIfAbsent(prefab + "|" + path, key -> schema.over(PrefabTree.form(own)))));
+        }
+        shown = out;
+        return true;
+    }
+
+    private PrefabTree treeOf(String prefab) {
+        try {
+            return new PrefabTree(previews.data(prefab), previews::data);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     // ---- The game's own properties ----

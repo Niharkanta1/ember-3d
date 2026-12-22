@@ -1,5 +1,6 @@
 package dev.ember3d.render;
 
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.World;
 
@@ -17,6 +18,19 @@ public interface Materials {
      * @throws IllegalArgumentException for an unknown ID or an invalid file (with every problem)
      */
     Material get(String materialId);
+
+    /**
+     * Uses other content than the file's for a {@code material} asset, on every model that has it, for the editor's
+     * unsaved changes (F3-107). It is read as the file would be and lasts until {@code null}, which brings the file's
+     * back. Materials from {@link #get} are to be asked for again.
+     *
+     * @throws IllegalArgumentException for an unknown ID or content that is no valid material (with every problem);
+     *     nothing changes then
+     */
+    void preview(String materialId, JsonValue content);
+
+    /** The IDs of the shaders a material can use: the engine's own and the loaded {@code shader} assets. */
+    java.util.List<String> shaders();
 
     /**
      * A new material of a shader with the shader's defaults. The caller owns it and calls {@link #destroy}. It holds

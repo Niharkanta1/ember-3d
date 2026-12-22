@@ -46,6 +46,7 @@ final class HierarchyPanel {
     /** An object of a selection that was pressed: a click keeps only it, a drag takes them all. */
     private int pressed = -1;
 
+    private boolean overMark;
     private boolean placed;
     private int dropOn;
     private MapTree.Drop drop;
@@ -77,6 +78,39 @@ final class HierarchyPanel {
             placed = ImGui.saveIniSettingsToMemory().contains("[Window][editorHierarchy]");
         }
         return placed;
+    }
+
+    /** An eye and a lock at the right end of a line: small letters, bright when they are set. */
+    private void marks(int number) {
+        float size = ImGui.getFontSize();
+        float right = ImGui.getWindowPosX() + ImGui.getWindowWidth() - ImGui.getStyle().getScrollbarSize();
+        float top = ImGui.getItemRectMinY();
+        float bottom = ImGui.getItemRectMaxY();
+        boolean line = ImGui.isMouseHoveringRect(ImGui.getWindowPosX(), top, right, bottom);
+        overMark = false;
+        for (int i = 0; i < 2; i++) {
+            boolean set = i == 0 ? map.isHidden(number) : map.isLocked(number);
+            float left = right - (2 - i) * size * 1.3f;
+            boolean over = line && ImGui.isMouseHoveringRect(left, top, left + size * 1.3f, bottom);
+            if (set || line) {
+                ImGui.getWindowDrawList().addRectFilled(left, top, left + size * 1.3f, bottom,   // over long names
+                        ImGui.getColorU32(ImGuiCol.WindowBg));
+                ImGui.getWindowDrawList().addText(left + size * 0.3f, top,
+                        ImGui.getColorU32(set ? ImGuiCol.CheckMark : ImGuiCol.TextDisabled), i == 0 ? "H" : "L");
+            }
+            if (over) {
+                overMark = true;
+                ImGui.setTooltip(i == 0 ? set ? "hidden here; click shows it" : "hide it here"
+                        : set ? "locked: clicks in the scene go past it" : "lock it");
+                if (ImGui.isMouseClicked(0)) {
+                    if (i == 0) {
+                        map.setHidden(List.of(number), !set);
+                    } else {
+                        map.setLocked(List.of(number), !set);
+                    }
+                }
+            }
+        }
     }
 
     /** @param dock where it goes when it has no place yet, or 0 */
@@ -186,10 +220,11 @@ final class HierarchyPanel {
             ImGui.popStyleColor();
         }
         boolean toggled = ImGui.isItemToggledOpen();
+        marks(number);
         if (toggled && row.parent()) {
             openedChanged |= row.open() ? opened.remove(number) : opened.add(number);
         }
-        if (ImGui.isItemHovered() && !toggled) {
+        if (ImGui.isItemHovered() && !toggled && !overMark) {
             mouse(number, index);
         }
         if (ImGui.beginDragDropSource()) {

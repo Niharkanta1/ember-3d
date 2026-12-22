@@ -53,10 +53,10 @@ Up and Down choose, Enter does it, Escape closes. Grey entries cannot be done no
 | **F2** | Edit, or back to the game | everywhere |
 | **F5** | Play the map | also while typing |
 | **Ctrl + =**, **Ctrl + -**, **Ctrl + 0** | Larger, smaller, standard text | also while typing |
-| W, E, R, X, G, C | Handles, axes, grid, shapes | only with the mouse over the scene |
+| G, R, S, B, the number pad ... | [Move, turn, scale, choose, look round](scene-view.md) | only with the mouse over the scene |
 | **Ctrl + G**, **Ctrl + P**, **Alt + P** | [Group, set and clear the parent](hierarchy.md) | unless you type |
 | **Ctrl + C**, **Ctrl + X**, **Ctrl + V** | Copy, cut and paste objects | unless you type |
-| The others of [chapter 04b](../04b-map-and-prefab-editor.md) | Undo, duplicate, delete, look at ... | unless you type |
+| The others of [the scene view](scene-view.md) | Undo, duplicate, delete, hide ... | unless you type |
 
 While the game runs and has the keyboard, only the keys that work everywhere are the editor's; the rest are the game's.
 
@@ -81,7 +81,8 @@ Underlined words can be clicked:
 
 ## Where it is kept
 In `.ember3d/editor` in your user folder: `layout.ini` (panels), `workspace.json` (open panels, text size, window),
-`open-files.json` (files of each project), `keys.json` (only the keys you changed), `projects.json` (last projects).
+`open-files.json` (files of each project), `keys.json` (only the keys you changed), `marks.json`
+(what is hidden and locked in each map), `projects.json` (last projects).
 ```json
 { "version": 1, "keys": { "scene.grid": ["Shift+G"], "file.close": [] } }
 ```
@@ -91,7 +92,7 @@ Deleting a file brings the standard back. One that cannot be read is renamed to 
 | You see | Reason and remedy |
 |---|---|
 | A panel is gone | *Window* menu; or *Window > Reset layout* |
-| W, E or G does nothing | The mouse is not over the scene, or a text field has the keyboard: click into the scene |
+| G, R or S does nothing | The mouse is not over the scene, or a text field has the keyboard: click into the scene |
 | Keys act in the game, not in the editor | The game has the keyboard. Press F2, or click another panel |
 | "This panel failed: ..." | An error in that panel only. **Try again**, and report the lines in the log |
 | Buttons are cut off in a side panel | Make the panel wider or the text smaller |

@@ -47,6 +47,13 @@ class PropertiesTest(unittest.TestCase):
         self.assertIn('"SQUARE" is not a enum (one of CIRCLE, BOX)',
                       P.value_problem("enum", "SQUARE", ["CIRCLE", "BOX"]))
 
+    def test_help_of_a_field(self):
+        self.assertEqual(P.help_text(None), "")
+        self.assertEqual(P.help_text({"kind": "float", "default": 1}), "")
+        self.assertEqual(P.help_text({"help": "how far it reaches", "unit": "m", "min": 0}),
+                         "how far it reaches; in m; at least 0")
+        self.assertEqual(P.help_text({"min": 0, "max": 1.5}), "0 to 1.5")
+
     def test_words_are_set_and_removed(self):
         props = {"hidden": True}
         P.set_word(props, "body", "mesh")

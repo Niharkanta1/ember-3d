@@ -8,6 +8,7 @@ import dev.ember3d.assets.Assets;
 import imgui.ImGui;
 import imgui.flag.ImGuiCol;
 import imgui.flag.ImGuiCond;
+import imgui.flag.ImGuiKey;
 import imgui.type.ImBoolean;
 import imgui.type.ImDouble;
 import imgui.type.ImInt;
@@ -35,9 +36,20 @@ final class PrefabPanel {
          * Called each time the value changes, so many times in one drag; calls with the same key in a row are one
          * change.
          *
+         * @param shown the document the panel was drawn for
          * @param change makes the new data from the data before the first of these calls
          */
-        void change(String key, String label, UnaryOperator<JsonValue> change);
+        void change(String key, String label, PrefabDocument shown, Change change);
+    }
+
+    /** One change, which can be made to several documents: each has its own defaults (F3-107). */
+    interface Change {
+        JsonValue apply(PrefabDocument document, JsonValue root);
+    }
+
+    /** Draws an asset's picture, as wide and high as told; false when there is none (yet). */
+    interface Pictures {
+        boolean draw(String id, float size);
     }
 
     /** Takes what the tree of a prefab's entities asks for (F3-105). */
@@ -59,7 +71,12 @@ final class PrefabPanel {
 
     private static final String DRAGGED = "prefabPart";
     private static final float LABEL_WIDTH = 130f;
+    private static final float PICTURE = 40f;
+    /** In place of a value that differs between the selected objects. */
+    static final String DIFFERS = "--";
     private static final String[] RECTANGLE = {"x", "y", "width", "height"};
+    private static final String[] AXES = {"x", "y", "z"};
+    private static final String[] ANGLES = {"yaw", "pitch", "roll"};
 
     /** What ImGui calls an asset that is dragged; its ID is the content (F3-106). */
     static final String DRAGGED_ASSET = "ember.asset";
@@ -70,6 +87,12 @@ final class PrefabPanel {
     /** For "Fit to model" (F3-062), or null where it is not offered. */
     private final FitWords fit;
     private String fitError;
+
+    /** What is changed together with the document that shows; fields that differ show no value (F3-107). */
+    List<PrefabDocument> others = List.of();
+    /** Null where there are none, as in a game's dev build. */
+    Pictures pictures;
+    private int changedPart;    // of the vector that was changed last, or -1
 
     Applying applying;          // null: there is no prefab to write to
     private PrefabTree overTree;
@@ -204,7 +227,7 @@ final class PrefabPanel {
         if (ImGui.beginPopup("addPrefab")) {
             List<String> ids = ids("prefab");
             ids.remove(id);
-            String prefab = choose(ids);
+            String prefab = chooseAsset(ids);
             if (prefab != null) {
                 add(tree, part, MapDocument.stem(prefab), prefab, parts);
             }
@@ -286,7 +309,10 @@ final class PrefabPanel {
             addComponent(document, free);
         }
         for (JsonValue c = document.components().child; c != null; c = c.next) {
-            component(document, schema, c);
+            String name = c.name;
+            if (others.stream().allMatch(other -> other.has(name))) {
+                component(document, schema, c);
+            }
         }
     }
 
@@ -300,7 +326,8 @@ final class PrefabPanel {
             names.removeIf(name -> document.components().get(name) != null);
             String name = choose(names);
             if (name != null) {
-                changes.change("+" + name, "Add " + name, root -> document.withComponent(root, name));
+                changes.change("+" + name, "Add " + name, document,
+                        (d, root) -> d.withComponent(root, name));
             }
             ImGui.endPopup();
         }
@@ -308,6 +335,15 @@ final class PrefabPanel {
 
     /** A filter and a list, inside a popup; the chosen name, or null. */
     String choose(List<String> names) {
+        return choose(names, false);
+    }
+
+    /** The same for assets, with their pictures (F3-107). */
+    String chooseAsset(List<String> ids) {
+        return choose(ids, pictures != null);
+    }
+
+    private String choose(List<String> names, boolean withPictures) {
         if (ImGui.isWindowAppearing()) {
             ImGui.setKeyboardFocusHere();
         }
@@ -315,15 +351,24 @@ final class PrefabPanel {
         ImGui.inputTextWithHint("##filter", "filter", filter);
         String wanted = filter.get().trim().toLowerCase(Locale.ROOT);
         String chosen = null;
-        if (ImGui.beginChild("names", 280f, 260f)) {
+        if (ImGui.beginChild("names", withPictures ? 340f : 280f, withPictures ? 340f : 260f)) {
             for (String name : names) {
-                if (name.toLowerCase(Locale.ROOT).contains(wanted) && ImGui.selectable(name)) {
+                if (!name.toLowerCase(Locale.ROOT).contains(wanted)) {
+                    continue;
+                }
+                if (withPictures) {   // only those in view, since the others need no picture made
+                    if (!ImGui.isRectVisible(PICTURE, PICTURE) || !pictures.draw(name, PICTURE)) {
+                        ImGui.dummy(PICTURE, PICTURE);
+                    }
+                    ImGui.sameLine();
+                }
+                if (ImGui.selectable(name, false, 0, 0f, withPictures ? PICTURE : 0f)) {
                     chosen = name;
                 }
             }
         }
         ImGui.endChild();
-        if (chosen != null) {
+        if (chosen != null || ImGui.isKeyPressed(ImGuiKey.Escape, false)) {   // else Escape only leaves the filter
             ImGui.closeCurrentPopup();
         }
         return chosen;
@@ -336,7 +381,8 @@ final class PrefabPanel {
         ImBoolean keep = new ImBoolean(true);
         boolean open = ImGui.collapsingHeader(type == null ? name + " (unknown)" : name, keep);
         if (!keep.get()) {
-            changes.change("-" + name, "Remove " + name, root -> document.withoutComponent(root, name));
+            changes.change("-" + name, "Remove " + name, document,
+                    (d, root) -> d.withoutComponent(root, name));
         } else if (open && type != null && data.isObject()) {
             if (fit != null && !fit.values(name).isEmpty()) {
                 fit(document, name);
@@ -346,8 +392,8 @@ final class PrefabPanel {
                     parameter(document, name, v);
                 }
                 newEntry(name, "parameter", key -> document.value(name, key) == null, key -> changes.change(
-                        name + "." + key, "Add " + name + "." + key,
-                        root -> document.withValue(root, name, key, new JsonValue(0L))));
+                        name + "." + key, "Add " + name + "." + key, document,
+                        (d, root) -> d.withValue(root, name, key, new JsonValue(0L))));
             }
             for (Schema.Field field : type.fields()) {
                 if (name.equals("Transform") && field.name().equals("position")) {
@@ -412,40 +458,67 @@ final class PrefabPanel {
             fitError = "The model has no mesh for " + value;
             return;
         }
-        changes.change("fit " + component + value, "Fit " + component + " to the model as " + value,
-                root -> document.withValues(root, component, fields));
+        changes.change("fit " + component + value, "Fit " + component + " to the model as " + value, document,
+                (d, root) -> d.withValues(root, component, fields));
     }
 
     private void field(PrefabDocument document, String component, Schema.Field field) {
         JsonValue written = document.value(component, field.name());
+        JsonValue shown = written == null ? field.standard() : written;
+        boolean differs = differs(shown, component, field.name());
+        changedPart = -1;
         ImGui.pushID(field.name());
         if (written == null) {
             ImGui.pushStyleColor(ImGuiCol.Text, ImGui.getColorU32(ImGuiCol.TextDisabled));
         }
         ImGui.pushItemWidth(Math.max(80f, ImGui.getContentRegionAvailX() - LABEL_WIDTH));
-        JsonValue changed = edit(document, component, field, written == null ? field.standard() : written);
+        JsonValue changed = edit(document, component, field, shown, differs);
         ImGui.popItemWidth();
         if (written == null) {
             ImGui.popStyleColor();
         }
-        if (changed != null) {
+        if (changed != null && changedPart >= 0) {
+            int i = changedPart;
+            JsonValue value = changed.get(i);
+            changes.change(component + "." + field.name(), "Change " + component + "." + field.name(), document,
+                    (d, root) -> d.withValue(root, component, field.name(),
+                            withPart(field.kind(), d.shown(root, component, field.name()), i, value)));
+        } else if (changed != null) {
             change(document, component, field.name(), changed);
         }
         ImGui.popID();
     }
 
+    private boolean differs(JsonValue shown, String component, String field) {
+        for (PrefabDocument other : others) {
+            if (!PrefabDocument.same(shown, other.shown(component, field))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A vector with one of its numbers replaced; the others stay as each object has them. */
+    static JsonValue withPart(String kind, JsonValue vector, int part, JsonValue value) {
+        float[] v = new float[kind.equals("vector2") ? 2 : 3];
+        numbers(vector, v, kind.equals("rotation") ? ANGLES : AXES);
+        v[part] = value.asFloat();
+        return array(v);
+    }
+
     private void change(PrefabDocument document, String component, String field, JsonValue value) {
-        changes.change(component + "." + field, "Change " + component + "." + field,
-                root -> document.withValue(root, component, field, value));
+        changes.change(component + "." + field, "Change " + component + "." + field, document,
+                (d, root) -> d.withValue(root, component, field, value));
     }
 
     private void resetMenu(PrefabDocument document, String component, String field) {
         if (ImGui.beginPopupContextItem("reset")) {
             ImGui.pushStyleColor(ImGuiCol.Text, textColour);
-            ImGui.beginDisabled(document.value(component, field) == null);
+            ImGui.beginDisabled(document.value(component, field) == null
+                    && others.stream().allMatch(other -> other.value(component, field) == null));
             if (ImGui.menuItem(applying == null ? "Reset to default" : "Back to the prefab's value")) {
-                changes.change("0" + component + "." + field, "Reset " + component + "." + field,
-                        root -> document.withValue(root, component, field, null));
+                changes.change("0" + component + "." + field, "Reset " + component + "." + field, document,
+                        (d, root) -> d.withValue(root, component, field, null));
             }
             if (applying != null && ImGui.menuItem("Apply to prefab")) {
                 applying.apply(component, field);
@@ -457,61 +530,76 @@ final class PrefabPanel {
     }
 
     /** Draws the field; the new value when it was changed, otherwise null. */
-    private JsonValue edit(PrefabDocument document, String component, Schema.Field field, JsonValue value) {
+    private JsonValue edit(PrefabDocument document, String component, Schema.Field field, JsonValue value,
+            boolean differs) {
         String label = field.name();
+        Schema.Help help = field.help();
+        String format = differs ? DIFFERS : help.format();
+        boolean turn = help.unit().equals("deg");
         JsonValue out = null;
         switch (field.kind()) {
             case "int" -> {
                 intValue.set(value.isNumber() ? value.asInt() : 0);
-                out = ImGui.inputInt(label, intValue) ? new JsonValue((long) intValue.get()) : null;
+                int[] whole = {intValue.get()};
+                out = differs ? ImGui.dragInt(label, whole, 0.1f, 0, 0, DIFFERS) ? new JsonValue((long) whole[0])
+                        : null : ImGui.inputInt(label, intValue) ? new JsonValue((long) intValue.get()) : null;
             }
             case "float" -> {
                 f1[0] = value.isNumber() ? value.asFloat() : 0f;
-                out = ImGui.dragFloat(label, f1, 0.02f) ? new JsonValue((double) f1[0]) : null;
+                out = ImGui.dragFloat(label, f1, turn ? 0.5f : 0.02f, help.min(), help.max(), format)
+                        ? new JsonValue((double) f1[0]) : null;
             }
             case "double" -> {
                 doubleValue.set(value.isNumber() ? value.asDouble() : 0d);
-                out = ImGui.inputDouble(label, doubleValue) ? new JsonValue(doubleValue.get()) : null;
+                out = ImGui.inputDouble(label, doubleValue, 0d, 0d, differs ? DIFFERS : "%.6f")
+                        ? new JsonValue(doubleValue.get()) : null;
             }
             case "boolean" -> {
                 boolean b = value.isBoolean() && value.asBoolean();
-                out = ImGui.checkbox(label, b) ? new JsonValue(!b) : null;
+                out = ImGui.checkbox(differs ? label + "  " + DIFFERS : label, !differs && b)
+                        ? new JsonValue(differs || !b) : null;
             }
             case "enum" -> {
-                intValue.set(List.of(field.values()).indexOf(value.isString() ? value.asString() : ""));
-                out = ImGui.combo(label, intValue, field.values()) && intValue.get() >= 0
-                        ? new JsonValue(field.values()[intValue.get()]) : null;
+                String now = differs ? DIFFERS : value.isString() ? value.asString() : "";
+                if (ImGui.beginCombo(label, now)) {
+                    for (String each : field.values()) {
+                        out = ImGui.selectable(each, each.equals(now)) ? new JsonValue(each) : out;
+                    }
+                    ImGui.endCombo();
+                }
             }
             case "color" -> {
                 color(value);
-                out = ImGui.colorEdit4(label, f4) ? new JsonValue("#" + new Color(f4[0], f4[1], f4[2], f4[3])) : null;
+                out = ImGui.colorEdit4(differs ? label + "  " + DIFFERS : label, f4)
+                        ? new JsonValue("#" + new Color(f4[0], f4[1], f4[2], f4[3])) : null;
             }
             case "vector2" -> {
-                numbers(value, f2, "x", "y");
-                out = ImGui.dragFloat2(label, f2, 0.02f) ? array(f2) : null;
+                numbers(value, f2, AXES);
+                out = vector(document, component, field, f2, AXES, differs, 0.02f);
             }
             case "vector3" -> {
-                numbers(value, f3, "x", "y", "z");
-                out = ImGui.dragFloat3(label, f3, 0.02f) ? array(f3) : null;
+                numbers(value, f3, AXES);
+                out = vector(document, component, field, f3, AXES, differs, 0.02f);
             }
             case "rotation" -> {
-                numbers(value, f3, "yaw", "pitch", "roll");
-                out = ImGui.dragFloat3(label, f3, 0.5f) ? array(f3) : null;
+                numbers(value, f3, ANGLES);
+                out = vector(document, component, field, f3, ANGLES, differs, 0.5f);
                 ImGui.setItemTooltip("yaw, pitch, roll in degrees");
             }
             case "rectangle" -> {
                 numbers(value, f4, RECTANGLE);
-                if (ImGui.dragFloat4(label, f4, 0.02f)) {
+                if (ImGui.dragFloat4(label, f4, 0.02f, 0f, 0f, differs ? DIFFERS : "%.3f")) {
                     out = new JsonValue(JsonValue.ValueType.object);
                     for (int i = 0; i < 4; i++) {
                         out.addChild(RECTANGLE[i], new JsonValue((double) f4[i]));
                     }
                 }
             }
-            case "long" -> out = parsed(text(component + "." + label, label, value.isNumber() ? value.asString() : "0"),
-                    JsonValue::isLong);
+            case "long" -> out = parsed(text(component + "." + label, label,
+                    differs ? DIFFERS : value.isNumber() ? value.asString() : "0"), JsonValue::isLong);
             case "floats" -> {
-                String text = text(component + "." + label, label, value.isArray() ? PrefabFiles.inline(value) : "");
+                String text = text(component + "." + label, label,
+                        differs ? DIFFERS : value.isArray() ? PrefabFiles.inline(value) : "");
                 ImGui.setItemTooltip("numbers: 0, 1, 2");
                 if (text != null) {
                     String list = text.trim();
@@ -519,13 +607,73 @@ final class PrefabPanel {
                             : parsed(list.startsWith("[") ? list : "[" + list + "]", PrefabPanel::onlyNumbers);
                 }
             }
-            case "stringMap" -> map(document, component, field, value);
-            case "string" -> out = string(document, component, field, value);
+            case "stringMap" -> {
+                if (differs) {
+                    ImGui.textDisabled(label + ": " + DIFFERS);
+                } else {
+                    map(document, component, field, value);
+                }
+            }
+            case "string" -> out = string(document, component, field, differs ? new JsonValue(DIFFERS) : value);
             default -> ImGui.textDisabled(label + ": " + PrefabFiles.inline(value));
         }
         if (!field.kind().equals("string") && !field.kind().equals("stringMap")) {
+            help(field);
             resetMenu(document, component, label);   // the others have their own label to click
         }
+        return out;
+    }
+
+    /** What is known about the last item's field, when the pointer rests on it. */
+    private static void help(Schema.Field field) {
+        Schema.Help help = field.help();
+        if (!help.text().isEmpty() && !field.kind().equals("rotation")) {
+            ImGui.setItemTooltip((help.text() + (help.unit().isEmpty() ? "" : ", in " + help.unit()))
+                    .replace("%", "%%"));
+        }
+    }
+
+    /** Two or three numbers; where objects differ, each on its own, and {@link #changedPart} is the changed one. */
+    private JsonValue vector(PrefabDocument document, String component, Schema.Field field, float[] v, String[] names,
+            boolean differs, float speed) {
+        Schema.Help help = field.help();
+        if (!differs) {
+            boolean changed = v.length == 2
+                    ? ImGui.dragFloat2(field.name(), v, speed, help.min(), help.max(), help.format())
+                    : ImGui.dragFloat3(field.name(), v, speed, help.min(), help.max(), help.format());
+            return changed ? array(v) : null;
+        }
+        float[] each = new float[v.length];
+        boolean[] differ = new boolean[v.length];
+        for (PrefabDocument other : others) {
+            numbers(other.shown(component, field.name()), each, names);
+            for (int i = 0; i < v.length; i++) {
+                differ[i] |= each[i] != v[i];
+            }
+        }
+        changedPart = parts(field.name(), v, differ, speed, help);
+        return changedPart < 0 ? null : array(v);
+    }
+
+    /** Numbers beside each other that are changed one by one; the index of the changed one, or -1. */
+    static int parts(String label, float[] v, boolean[] differ, float speed, Schema.Help help) {
+        int out = -1;
+        float gap = ImGui.getStyle().getItemInnerSpacingX();
+        float width = (ImGui.calcItemWidth() - gap * (v.length - 1)) / v.length;
+        ImGui.beginGroup();
+        ImGui.pushID(label);
+        for (int i = 0; i < v.length; i++) {
+            float[] one = {v[i]};
+            ImGui.setNextItemWidth(width);
+            if (ImGui.dragFloat("##" + i, one, speed, help.min(), help.max(), differ[i] ? DIFFERS : "%.3f")) {
+                v[i] = one[0];
+                out = i;
+            }
+            ImGui.sameLine(0f, gap);
+        }
+        ImGui.text(label);
+        ImGui.popID();
+        ImGui.endGroup();
         return out;
     }
 
@@ -572,38 +720,55 @@ final class PrefabPanel {
 
     private JsonValue string(PrefabDocument document, String component, Schema.Field field, JsonValue value) {
         String shown = value.isString() ? value.asString() : "";
-        ImGui.setNextItemWidth(ImGui.calcItemWidth() - 30f);
-        String text = text(component + "." + field.name(), "##text", shown);
         boolean clip = component.equals("Animator") && field.name().equals("clip");
         String kind = clip ? null : kind(component, field.name());
-        String dropped = clip ? null : dropped(kind);
+        String text = pick(component + "." + field.name(), field.name(), shown, kind, clip ? clips(document) : null,
+                () -> {
+                    help(field);
+                    resetMenu(document, component, field.name());
+                });
+        if (text == null) {
+            return null;
+        }
+        return text.isEmpty() && field.standard().isNull() ? PrefabDocument.copy(field.standard()) : new JsonValue(text);
+    }
+
+    /**
+     * A text with a list to choose from: assets with their pictures, or other names; a dragged asset can be dropped.
+     *
+     * @param kind of assets, or null for all
+     * @param names what to offer in place of assets, or null
+     * @param label runs after the label was drawn
+     * @return the new text, or null when it was not changed
+     */
+    String pick(String key, String name, String shown, String kind, List<String> names, Runnable label) {
+        ImGui.setNextItemWidth(ImGui.calcItemWidth() - 30f);
+        String text = text(key, "##text", shown);
+        String dropped = names != null ? null : dropped(kind);
         text = dropped == null ? text : dropped;
         ImGui.sameLine(0f, 4f);
         if (ImGui.smallButton("...")) {
             filter.set("");
-            allIds.set(!clip && kind == null);
+            allIds.set(names == null && kind == null);
             ImGui.openPopup("pick");
         }
         ImGui.sameLine(0f, 4f);
-        ImGui.text(field.name());
-        resetMenu(document, component, field.name());
+        ImGui.text(name);
+        label.run();
         if (ImGui.beginPopup("pick")) {
             ImGui.pushStyleColor(ImGuiCol.Text, textColour);
             if (kind != null) {
                 ImGui.checkbox("all kinds", allIds);
             }
-            String chosen = choose(clip ? clips(document) : ids(allIds.get() ? null : kind));
+            String chosen = names != null ? choose(names) : chooseAsset(ids(allIds.get() ? null : kind));
             text = chosen == null ? text : chosen;
             ImGui.popStyleColor();
             ImGui.endPopup();
         }
-        if (kind != null && !shown.isEmpty() && !assets.isLoaded(shown)) {
+        if (kind != null && !shown.isEmpty() && !shown.equals(DIFFERS) && !assets.isLoaded(shown)) {
             ImGui.textColored(1f, 0.8f, 0.3f, 1f, assets.contains(shown) ? "  not loaded now" : "  not in the manifest");
         }
-        if (text == null) {
-            return null;
-        }
-        return text.isEmpty() && field.standard().isNull() ? PrefabDocument.copy(field.standard()) : new JsonValue(text);
+        return text;
     }
 
     /** An asset of the program's browser that was let go over the last item, if it is of this kind (F3-106). */
@@ -711,8 +876,8 @@ final class PrefabPanel {
         ImGui.setItemTooltip("a number, [1, 2, 3], #RRGGBB or a texture ID");
         ImGui.sameLine(0f, 4f);
         if (ImGui.smallButton("x")) {
-            changes.change("0" + component + "." + key, "Remove " + component + "." + key,
-                    root -> document.withValue(root, component, key, null));
+            changes.change("0" + component + "." + key, "Remove " + component + "." + key, document,
+                    (d, root) -> d.withValue(root, component, key, null));
         }
         ImGui.sameLine(0f, 4f);
         ImGui.text(key);

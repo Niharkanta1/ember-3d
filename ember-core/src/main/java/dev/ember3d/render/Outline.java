@@ -1,6 +1,7 @@
 package dev.ember3d.render;
 
 import com.badlogic.gdx.graphics.Color;
+import dev.ember3d.core.FieldHelp;
 import dev.ember3d.core.PublicApi;
 
 /**
@@ -20,5 +21,6 @@ public final class Outline {
      * Line width in pixels of a 1080-pixel-high screen, scaled with the window height so it looks the same on every
      * screen; 0 hides the outline.
      */
+    @FieldHelp(min = 0f, max = 20f)
     public float width = 2f;
 }

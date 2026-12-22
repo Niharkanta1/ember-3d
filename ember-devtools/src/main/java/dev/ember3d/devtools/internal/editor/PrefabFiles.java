@@ -60,7 +60,7 @@ final class PrefabFiles {
     }
 
     /** A value on one line where it fits, otherwise its parts on lines of their own (a prefab's children, F3-105). */
-    private static String wrapped(JsonValue v, int indent, int column) {
+    static String wrapped(JsonValue v, int indent, int column) {
         String line = inline(v);
         if (v.child == null || column + line.length() + 1 <= WIDTH && !(v.isArray() && v.child.isObject())) {
             return line;

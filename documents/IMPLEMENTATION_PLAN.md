@@ -559,7 +559,7 @@ A program of the engine that opens games and demos, with tile, dungeon and terra
 | I3-1120 Hierarchy and groups in maps | F3-104 | ED-040, 041, 047 | Implemented 2026-12-22 | I3-1110 |
 | I3-1130 Prefabs with children | F3-105 | ED-044 to 046 | Implemented 2026-12-22 | I3-1120 |
 | I3-1140 Asset browser and import | F3-106 | ED-060 to 063, 066, 067 | Implemented 2026-12-22 | I3-1105 |
-| I3-1150 Scene view, inspector and materials | F3-107 | ED-020 to 029, 042, 043, 064 | Spec approved 2026-12-22 | I3-1130, I3-1140 |
+| I3-1150 Scene view, inspector and materials | F3-107 | ED-020 to 029, 042, 043, 064 | Implemented 2026-12-22 | I3-1130, I3-1140 |
 | I3-1152 Several cameras in the renderer; viewports | F3-123 | ED-270 to 275 | Spec approved 2026-12-22 | I3-1150 |
 | I3-1155 Environment, lights and post effects | F3-124 | ED-250 to 258 | Spec approved 2026-12-22 | I3-1150 |
 | I3-1160 Play mode | F3-108 | ED-100 to 105 | Spec approved 2026-12-22 | I3-1110 |

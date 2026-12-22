@@ -64,8 +64,9 @@ final class SkyDraw implements RenderableProvider, Disposable {
         public void begin(Camera camera, RenderContext context) {
             program.bind();
             float[] view = camera.view.val;
-            float x = 1f / camera.projection.val[Matrix4.M00];
-            float y = 1f / camera.projection.val[Matrix4.M11];
+            boolean flat = camera.projection.val[Matrix4.M33] != 0f;   // all rays are parallel: one spot of the sky
+            float x = flat ? 0f : 1f / camera.projection.val[Matrix4.M00];
+            float y = flat ? 0f : 1f / camera.projection.val[Matrix4.M11];
             program.setUniformf(right, view[Matrix4.M00] * x, view[Matrix4.M01] * x, view[Matrix4.M02] * x);
             program.setUniformf(up, view[Matrix4.M10] * y, view[Matrix4.M11] * y, view[Matrix4.M12] * y);
             program.setUniformf(forward, -view[Matrix4.M20], -view[Matrix4.M21], -view[Matrix4.M22]);

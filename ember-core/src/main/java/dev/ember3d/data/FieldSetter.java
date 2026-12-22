@@ -7,8 +7,10 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.ObjectMap;
+import com.badlogic.gdx.utils.reflect.Annotation;
 import com.badlogic.gdx.utils.reflect.Field;
 import com.badlogic.gdx.utils.reflect.ReflectionException;
+import dev.ember3d.core.FieldHelp;
 import dev.ember3d.ecs.EntityRef;
 import java.util.Set;
 
@@ -34,6 +36,8 @@ final class FieldSetter {
     final String name;
     final Class<?> type;
     final Kind kind;
+    /** What tools show beside the field (F3-107), or null. */
+    final FieldHelp help;
     private final Field field;
     private final boolean inPlace;
 
@@ -43,6 +47,8 @@ final class FieldSetter {
         this.type = field.getType();
         this.kind = kind;
         this.inPlace = field.isFinal();
+        Annotation found = field.getDeclaredAnnotation(FieldHelp.class);
+        this.help = found == null ? null : found.getAnnotation(FieldHelp.class);
     }
 
     /** A setter for the field, or null if data cannot set it (unsupported type, or final and not set in place). */

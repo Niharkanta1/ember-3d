@@ -86,6 +86,27 @@ final class PrefabDocument extends Document<JsonValue> {
         return c == null || !c.isObject() ? null : find(c, field);
     }
 
+    /** The field's value in the file, else its default; null for a component or field there is none of. */
+    JsonValue shown(String component, String field) {
+        return shown(json, component, field);
+    }
+
+    /** The same in other data of the same kind. */
+    JsonValue shown(JsonValue root, String component, String field) {
+        JsonValue c = find(root.get("components"), component);
+        JsonValue v = c == null || !c.isObject() ? null : find(c, field);
+        if (v != null || c == null) {
+            return v;
+        }
+        Schema.Component type = schema.component(component);
+        Schema.Field f = type == null ? null : type.field(field);
+        return f == null ? null : f.standard();
+    }
+
+    boolean has(String component) {
+        return find(components(), component) != null;
+    }
+
     // ---- Changes to some data; each returns a new tree ----
 
     /** Sets a field, adding its component if needed. The default value, or null, removes the key. */

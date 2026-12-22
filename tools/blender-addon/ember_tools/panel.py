@@ -96,8 +96,11 @@ class EMBER_OT_toggle(bpy.types.Operator):
 def _field_items(self, context):
     obj = _obj(context)
     have = set(obj.keys()) if obj else set()
-    keys = [k for k in preferences.current_project(context).field_keys() if k not in have]
-    return [(k, k, "") for k in keys] or [("", "(no schema)", "")]
+    project = preferences.current_project(context)
+    keys = [k for k in project.field_keys() if k not in have]
+    # Blender needs the texts to live on
+    _field_items.kept = [(k, k, P.help_text(project.field(*P.split_field(k)))) for k in keys]
+    return _field_items.kept or [("", "(no schema)", "")]
 
 
 class EMBER_OT_add_field(bpy.types.Operator):

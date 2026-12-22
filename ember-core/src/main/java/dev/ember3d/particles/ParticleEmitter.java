@@ -1,5 +1,6 @@
 package dev.ember3d.particles;
 
+import dev.ember3d.core.FieldHelp;
 import dev.ember3d.core.PublicApi;
 
 /**
@@ -13,6 +14,7 @@ public final class ParticleEmitter {
     /** The name of an effect defined with {@link Particles#define}, or the ID of an effect file (F3-074). */
     public String effect;
     /** Particles per second. */
+    @FieldHelp(value = "particles in a second", min = 0f)
     public float rate = 10f;
     /** Emits while true. */
     public boolean active = true;

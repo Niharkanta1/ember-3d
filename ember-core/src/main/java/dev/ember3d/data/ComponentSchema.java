@@ -5,6 +5,7 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.ObjectMap;
+import dev.ember3d.core.FieldHelp;
 import dev.ember3d.core.PublicApi;
 import java.io.File;
 import java.io.IOException;
@@ -28,7 +29,8 @@ import java.util.List;
  * {@code color} ({@code "#RRGGBBAA"}), {@code vector2}, {@code vector3}, {@code rotation} (Euler degrees
  * {@code [yaw, pitch, roll]}), {@code rectangle}, {@code floats}, {@code stringMap}, and {@code params} for a component
  * that is a table of shader parameters ({@code MaterialParams}, F3-011), listed as one {@code "*"} entry. Components and fields keep
- * registration and declaration order. {@code EntityRef} fields are left out: only code sets them. Level words
+ * registration and declaration order. {@code EntityRef} fields are left out: only code sets them. A field
+ * may have {@code min}, {@code max}, {@code unit} and {@code help} (F3-107, {@code FieldHelp}). Level words
  * (F3-062), when there are any, follow the components: {@code "levelWords": { "body": ["box", "mesh"] }}.
  */
 @PublicApi
@@ -85,6 +87,7 @@ public final class ComponentSchema {
                 }
                 b.append(", \"default\": ");
                 value(b, field.kind, field.get(instance));
+                help(b, field.help);
                 b.append(" }");
                 firstField = false;
             }
@@ -110,6 +113,29 @@ public final class ComponentSchema {
         }
         b.append("\n}\n");
         return b.toString();
+    }
+
+    /** Only what is given. */
+    private static void help(StringBuilder b, FieldHelp help) {
+        if (help == null) {
+            return;
+        }
+        if (help.min() != -Float.MAX_VALUE) {
+            b.append(", \"min\": ");
+            number(b, help.min());
+        }
+        if (help.max() != Float.MAX_VALUE) {
+            b.append(", \"max\": ");
+            number(b, help.max());
+        }
+        if (!help.unit().isEmpty()) {
+            b.append(", \"unit\": ");
+            string(b, help.unit());
+        }
+        if (!help.value().isEmpty()) {
+            b.append(", \"help\": ");
+            string(b, help.value());
+        }
     }
 
     private static String kind(FieldSetter.Kind kind) {

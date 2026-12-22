@@ -54,7 +54,7 @@ changes.
 
 - With a parent, the numbers in the Object panel are relative to it.
 - **Deleting** a parent deletes what is below it. To keep the children, first select them and press Alt + P.
-- **Duplicate** (Ctrl + D) copies what is below, too.
+- **Duplicate** (Shift + D) copies what is below, too.
 - **Scale parents evenly** (the same on X, Y and Z). An object turned below an uneven scale would be skewed; the Map
   panel names it, and the map cannot be played until it is repaired.
 

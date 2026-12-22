@@ -1,6 +1,7 @@
 package dev.ember3d.physics;
 
 import com.badlogic.gdx.math.Vector3;
+import dev.ember3d.core.FieldHelp;
 import dev.ember3d.core.PublicApi;
 
 /**
@@ -57,13 +58,16 @@ public final class RigidBody {
     public Shape shape = Shape.BOX;
 
     /** {@code BOX}: half the size along each axis, in metres. */
+    @FieldHelp(value = "half the size of a BOX", unit = "m", min = 0f)
     public final Vector3 halfExtents = new Vector3(0.5f, 0.5f, 0.5f);
     /** {@code SPHERE}, {@code CAPSULE} and {@code CYLINDER}, in metres. */
+    @FieldHelp(unit = "m", min = 0f)
     public float radius = 0.5f;
     /**
      * {@code CAPSULE}: the whole height with both round ends, in metres; at most twice the radius makes a ball.
      * {@code CYLINDER}: the whole height.
      */
+    @FieldHelp(unit = "m", min = 0f)
     public float height = 2f;
     /**
      * {@code HEIGHT_FIELD}: heights in metres above the entity's position, row by row from the corner, x fastest
@@ -93,16 +97,22 @@ public final class RigidBody {
     public final Vector3 offset = new Vector3();
 
     /** Kilograms per cubic metre; the mass follows the shape's volume. 500 is wood, 1000 water, 2500 stone. */
+    @FieldHelp(unit = "kg/m3", min = 0f)
     public float density = 500f;
     /** Kilograms; above 0 it replaces {@link #density}. */
+    @FieldHelp(value = "0 takes it from the density", unit = "kg", min = 0f)
     public float mass;
     /** 0 is ice, 1 is rubber; two bodies use the root of their product. */
+    @FieldHelp(min = 0f, max = 2f)
     public float friction = 0.6f;
     /** 0 does not bounce, 1 comes back with the same speed; the larger one of two bodies counts. */
+    @FieldHelp(min = 0f, max = 1f)
     public float bounce;
     /** The share of the speed lost per second, roughly. */
+    @FieldHelp(min = 0f, max = 1f)
     public float linearDamping = 0.05f;
     /** The share of the spin lost per second, roughly. Lower values keep balls rolling and heaps awake longer. */
+    @FieldHelp(min = 0f, max = 1f)
     public float angularDamping = 0.5f;
     /** How much of the gravity acts on the body; 0 floats. */
     public float gravityScale = 1f;
@@ -117,6 +127,7 @@ public final class RigidBody {
      * zone stays where it was made, a {@code KINEMATIC} one follows its {@code Transform}; not for {@code DYNAMIC} and
      * {@code MESH}. Rays and overlaps do not find zones.
      */
+    @FieldHelp("notices what enters it and stops nothing")
     public boolean trigger;
     /**
      * A {@link CapsuleBody} passes it from below and stands on it from above, and can drop through it
@@ -132,6 +143,7 @@ public final class RigidBody {
     public float hitSpeed;
 
     /** Velocity when the body is made, in metres per second; dynamic bodies only. */
+    @FieldHelp(unit = "m/s")
     public final Vector3 startVelocity = new Vector3();
     /** Spin when the body is made, in degrees per second around X, Y and Z; dynamic bodies only. */
     public final Vector3 startSpin = new Vector3();

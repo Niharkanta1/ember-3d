@@ -18,6 +18,7 @@ import dev.ember3d.devtools.internal.editor.Commands;
 import dev.ember3d.devtools.internal.editor.Key;
 import dev.ember3d.devtools.internal.editor.Document;
 import dev.ember3d.devtools.internal.editor.KeptFile;
+import dev.ember3d.devtools.internal.editor.ObjectMarks;
 import dev.ember3d.devtools.internal.editor.OpenFiles;
 import dev.ember3d.devtools.internal.editor.Recovery;
 import dev.ember3d.devtools.internal.editor.UndoMemory;
@@ -647,7 +648,8 @@ class EditorProgram extends ApplicationAdapter {
     private void runCommand() {
         Runnable now = chosen;
         chosen = null;
-        boolean busy = question != null || !found.isEmpty() || keysPanel.isChoosing()
+        boolean busy = host != null && host.tools().takesKeys() || question != null || !found.isEmpty()
+                || keysPanel.isChoosing()
                 || ImGui.isPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
         if (now == null && !busy) {
             Command pressed = commands.pressed(Key::justPressed, this::isActive);
@@ -691,6 +693,21 @@ class EditorProgram extends ApplicationAdapter {
         @Override
         public void beforePlaying() {
             writeRecovery();
+        }
+
+        @Override
+        public ObjectMarks marks(String id) {
+            return workspace.marks(project.folder(), id);
+        }
+
+        @Override
+        public void keepMarks(String id, ObjectMarks marks) {
+            workspace.marks(project.folder(), id, marks);
+        }
+
+        @Override
+        public boolean picture(String id, float size) {
+            return browser.picture(id, size);
         }
 
         @Override

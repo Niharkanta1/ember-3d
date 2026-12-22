@@ -260,6 +260,11 @@ public final class EmbeddedTools {
         state.editor.endDragOver(down);
     }
 
+    /** Whether the pointer and all keys belong to something in the scene now, such as a move with G (F3-107). */
+    public boolean takesKeys() {
+        return state.editor.takesKeys();
+    }
+
     /** What the mouse does now, for the status line. */
     public String hint() {
         return editing() ? state.editor.hint() : "Ctrl + click selects a model; a click into the scene gives the game"
@@ -269,6 +274,16 @@ public final class EmbeddedTools {
     /** For the scripted checks: opens a map in the open editor and changes one thing in it. */
     public void openForCheck(String map) {
         state.editor.openForCheck(map);
+    }
+
+    /** For the scripted checks: the editor itself. */
+    public Editor editorForCheck() {
+        return state.editor;
+    }
+
+    /** For the scripted checks: the open map's selection, tool and view. */
+    public Editor.SceneState sceneForCheck() {
+        return state.editor.stateForCheck();
     }
 
     /** For the scripted checks: takes the last change back and plays the map. */

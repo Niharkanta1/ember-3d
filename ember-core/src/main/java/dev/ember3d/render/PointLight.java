@@ -1,6 +1,7 @@
 package dev.ember3d.render;
 
 import com.badlogic.gdx.graphics.Color;
+import dev.ember3d.core.FieldHelp;
 import dev.ember3d.core.PublicApi;
 
 /**
@@ -18,7 +19,9 @@ public final class PointLight {
     /** Light colour, linear 0-1. */
     public final Color color = new Color(Color.WHITE);
     /** Brightness, 0 or more; at 1 m the light is {@code intensity / 2}. */
+    @FieldHelp(min = 0f)
     public float intensity = 10f;
     /** Metres, above 0: models farther away than this are not lit by it. Not a fade. */
+    @FieldHelp(value = "how far the light reaches", unit = "m", min = 0f)
     public float range = 10f;
 }

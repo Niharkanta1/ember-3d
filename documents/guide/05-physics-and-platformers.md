@@ -149,7 +149,7 @@ world().addSystem(new WaterSurfaces(world(), context.assets(), "material.water")
 ```
 Generated ground (`PhysicsGround`) makes its own water; see `demo-ground`, key F.
 
-Press G in the editor to see the outlines of all bodies (chapter 04b).
+Press **Shapes** in the editor to see the outlines of all bodies (chapter 04b).
 
 ## 6. Joints, lifts and moving platforms
 **A door** is a dynamic body held to a static post by a hinge. The axis is up unless set; `min` and `max` are degrees,

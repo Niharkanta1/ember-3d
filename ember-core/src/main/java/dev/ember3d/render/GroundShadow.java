@@ -1,6 +1,7 @@
 package dev.ember3d.render;
 
 import com.badlogic.gdx.math.Vector3;
+import dev.ember3d.core.FieldHelp;
 import dev.ember3d.core.PublicApi;
 
 /**
@@ -15,10 +16,13 @@ import dev.ember3d.core.PublicApi;
 public final class GroundShadow {
 
     /** Metres. */
+    @FieldHelp(unit = "m", min = 0f)
     public float radius = 0.45f;
     /** Darkness on the ground, 0 to 1. */
+    @FieldHelp(min = 0f, max = 1f)
     public float strength = 0.55f;
     /** Metres above the ground at which it has vanished; it grows fainter and wider on the way. */
+    @FieldHelp(value = "above the ground, where the shadow is gone", unit = "m", min = 0f)
     public float maxHeight = 6f;
     /** Part of the radius for which there is ground, 0 to 1: near an edge it is drawn smaller than it sticks out. */
     public float fit = 1f;

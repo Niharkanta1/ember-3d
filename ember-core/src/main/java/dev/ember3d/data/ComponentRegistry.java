@@ -259,7 +259,7 @@ public final class ComponentRegistry {
         Object instance = t.create();
         List<FieldInfo> out = new ArrayList<>();
         for (FieldSetter setter : t.fields.values()) {
-            out.add(new FieldInfo(setter.name, setter.type, setter.get(instance)));
+            out.add(new FieldInfo(setter.name, setter.type, setter.get(instance), setter.help));
         }
         return out;
     }

@@ -11,8 +11,10 @@ task (the developer's rule, 2026-12-22). The phase's chapter, `../07-editor.md`,
 | [The hierarchy and groups](hierarchy.md) | The tree of a map, its filter, groups and parents, copy between maps | I3-1120, 2026-12-22 |
 | [Prefabs with children](prefabs.md) | Building them, making them from a map's objects, changes of one object, unpacking | I3-1130, 2026-12-22 |
 | [Assets](assets.md) | Finding by picture, dragging into maps and fields, import with FBX, renaming, deleting, private packs | I3-1140, 2026-12-22 |
-| [Maps and prefabs](../04b-map-and-prefab-editor.md) | The map and prefab editor, in the program and in a game with F2 | Phase 4b; keys change with I3-1150 |
+| [The scene view](scene-view.md) | Blender's keys: looking round, choosing, moving, snapping, hiding, measuring | I3-1150, 2026-12-22 |
+| [The Object panel](inspector.md) | Values of one object or many, help for your own components | I3-1150, 2026-12-22 |
+| [Materials](materials.md) | Changing and making materials on a ball, a cube or a model | I3-1150, 2026-12-22 |
+| [Maps and prefabs](../04b-map-and-prefab-editor.md) | The map and prefab editor, in the program and in a game with F2 | Phase 4b, keys of I3-1150 |
 
-**Not there yet:** Blender's keys, tiles,
-dungeons, terrain, particles and the shader graph. Their pages come with them; the order is in
+**Not there yet:** tiles, dungeons, terrain, particles and the shader graph. Their pages come with them; the order is in
 `../../IMPLEMENTATION_PLAN.md`, Phase 7.

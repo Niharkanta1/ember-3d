@@ -7,6 +7,7 @@ import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.math.Intersector;
 import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Quaternion;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.BoundingBox;
 import com.badlogic.gdx.math.collision.Ray;
@@ -50,8 +51,13 @@ import imgui.type.ImString;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
@@ -73,19 +79,15 @@ public final class Editor {
 
     /** What the handles do. */
     private enum Tool {
-        MOVE("Move (W)", "Move", Input.Keys.W, Operation.TRANSLATE),
-        ROTATE("Rotate (E)", "Rotate", Input.Keys.E, Operation.ROTATE_X | Operation.ROTATE_Y | Operation.ROTATE_Z),
-        SCALE("Scale (R)", "Scale", Input.Keys.R, Operation.SCALE);
+        MOVE("Move", Operation.TRANSLATE),
+        ROTATE("Rotate", Operation.ROTATE_X | Operation.ROTATE_Y | Operation.ROTATE_Z),
+        SCALE("Scale", Operation.SCALE);
 
-        final String label;
         final String word;
-        final int key;
         final int operation;
 
-        Tool(String label, String word, int key, int operation) {
-            this.label = label;
+        Tool(String word, int operation) {
             this.word = word;
-            this.key = key;
             this.operation = operation;
         }
     }
@@ -94,7 +96,12 @@ public final class Editor {
     /** How long Play waits for the game to take over the saved map. */
     private static final float PLAY_SECONDS = 5f;
     private static final float LOOK_DEGREES_PER_PIXEL = 0.2f;
+    private static final float ORBIT_DEGREES_PER_PIXEL = 0.4f;
+    /** Clicks this near to each other go to what is behind (F3-107), in pixels. */
+    private static final float SAME_PLACE = 4f;
+    private static final float FIGURE = 1.8f;   // metres tall
     private static final float FAST = 4f;
+    private static final float FIELD_OF_VIEW = 50f;
     /** Radius of the marker of things without a model, for drawing and clicking, in metres. */
     private static final float MARKER = 0.35f;
     /** Grid lines on each side of the camera's focus. */
@@ -122,6 +129,9 @@ public final class Editor {
 
     // The open prefab (F3-056); null while a level or model is open.
     private PrefabDocument prefab;
+    private MaterialEditor material;
+    private final Set<String> shownMaterials = new HashSet<>();   // with changes that no file has
+    private String createdMaterial;   // opens when the game has loaded it
     // The open map (F3-058); null while something else is open. It stays while the game runs, with its undo steps.
     private MapEditor map;
     private boolean mapAssetsChanged;        // its base or a prefab was changed on disk
@@ -170,13 +180,25 @@ public final class Editor {
     private Tool tool = Tool.MOVE;
     private boolean moveAgain;   // a prefab took the place of Move, which the next map gets back
     private boolean worldAxes = true;
-    private boolean snapping = true;
+    private final SceneTools.Settings settings = new SceneTools.Settings();
+    private boolean handlesShown = true;
+    private boolean toolbarShown = true;
+    private boolean panelShown = true;     // of the selected object
     private boolean grid = true;
+    private boolean triggers = true;       // as part of the shapes
+    private boolean lightShapes;
+    private Vector3 figure;                // where a person stands to compare sizes with; null for nobody
     private boolean postEffects = true;
-    private final float[] moveStep = {0.5f};
-    private final float[] turnStep = {15f};
-    private final float[] scaleStep = {0.1f};
     private final ImString filter = new ImString(64);
+
+    // Moving, turning and scaling with keys, the selection box, flying and the ruler (F3-107); made with the world.
+    private SceneTools tools;
+    private Moving moving;
+    private SurfacePick surfaces;
+    private int surfacesOf;
+    private float pickedX = -1f;
+    private float pickedY = -1f;
+    private float gameView;       // the game's field of view while its camera is looked through, or 0
 
     // A change being made by a handle or the inspector; recorded as one edit when it ends.
     private int changing = -1;
@@ -288,6 +310,20 @@ public final class Editor {
         return isOpen() && map != null;
     }
 
+    /** Whether triggers show among the shapes, and whether lights show how far they reach (F3-107). */
+    public boolean showsTriggers() {
+        return triggers;
+    }
+
+    public boolean showsLights() {
+        return isOpen() && lightShapes;
+    }
+
+    /** Whether the pointer and the keys belong to something that is going on in the scene, such as a move with G. */
+    public boolean takesKeys() {
+        return isOpen() && (tools.isActive() || flying);
+    }
+
     /** Whether the dev tools should draw colliders and other shapes for the open prefab or map. */
     public boolean showsShapes() {
         return (editsPrefab() || editsMap()) && shapes;
@@ -361,6 +397,8 @@ public final class Editor {
                 for (int number : kept.selected) {
                     map.select(number, true);
                 }
+            } else if (kept.document instanceof MaterialDocument itsMaterial) {
+                openMaterial(itsMaterial, kept.frame);
             } else {
                 openPrefab((PrefabDocument) kept.document, kept.frame);
             }
@@ -393,7 +431,8 @@ public final class Editor {
     public boolean canOpen(String id) {
         Assets assets = context.assets();
         return assets.contains(id) && assets.isLoaded(id)
-                && ("model".equals(assets.type(id)) || isPrefab(assets, id) || isMap(assets, id));
+                && ("model".equals(assets.type(id)) || "material".equals(assets.type(id)) || isPrefab(assets, id)
+                || isMap(assets, id));
     }
 
     /** Opens an asset in the open editor; {@link OpenFiles#leaving} gets the file that was open. */
@@ -453,8 +492,12 @@ public final class Editor {
         if (map != null && map.isPlacing()) {
             return "Click puts one down; Escape ends placing";
         }
+        if (tools != null && tools.isActive()) {
+            return tools.hint();
+        }
         return flying ? "W A S D and Q E fly, Shift faster" : dragging ? "Ctrl turns snapping round"
-                : "Right mouse + W A S D flies, middle mouse pans, the wheel zooms; click selects, Shift + click adds";
+                : "G moves, R turns, S scales; middle mouse turns the view, with Shift it pans, the wheel zooms; "
+                + "click selects, B draws a box";
     }
 
     /**
@@ -482,11 +525,11 @@ public final class Editor {
         });
         add(out, editor, "edit.duplicate", "Edit", "Duplicate",
                 "Copies the selected objects of the map, or child of the prefab",
-                List.of(Key.ctrl(Input.Keys.D)), panels, e -> e.hasMap() || e.hasChild(), null,
-                e -> e.once(e::duplicate));
+                List.of(Key.shift(Input.Keys.D)), panels, e -> e.hasMap() || e.hasChild(), null,
+                Editor::duplicateAndMove);
         add(out, editor, "edit.delete", "Edit", "Delete",
                 "Deletes the selected objects of the map, or child of the prefab",
-                List.of(Key.of(Input.Keys.FORWARD_DEL), Key.of(Input.Keys.DEL)), panels,
+                List.of(Key.of(Input.Keys.X), Key.of(Input.Keys.FORWARD_DEL), Key.of(Input.Keys.DEL)), panels,
                 e -> e.hasMap() || e.hasChild(), null, e -> e.once(e::delete));
         add(out, editor, "edit.cut", "Edit", "Cut", "Copies the selected objects of the map and deletes them",
                 List.of(Key.ctrl(Input.Keys.X)), panels, Editor::hasSelection, null, e -> {
@@ -521,40 +564,125 @@ public final class Editor {
         add(out, editor, "prefab.takeBack", "Edit", "Take back changes of prefab",
                 "Makes the selected objects as their prefabs again", List.of(), panels,
                 e -> e.hasMap() && e.map.hasPrefabSelected(), null, e -> e.once(e.map::takeBackOverrides));
-        add(out, editor, "edit.selectAll", "Edit", "Select all", "Selects every object of the map",
-                List.of(Key.ctrl(Input.Keys.A)), panels, Editor::hasMap, null, e -> e.map.selectAll());
+        add(out, editor, "edit.selectAll", "Edit", "Select all",
+                "Selects every object of the map that is not hidden or locked",
+                List.of(Key.of(Input.Keys.A), Key.ctrl(Input.Keys.A)), panels, Editor::hasMap, null,
+                e -> e.map.selectAll());
+        add(out, editor, "edit.selectNone", "Edit", "Select nothing", "Nothing is selected any more",
+                List.of(Key.alt(Input.Keys.A)), panels, Editor::toolKeys, null, Editor::selectNothing);
+        add(out, editor, "edit.selectBox", "Edit", "Select with a box", "Drag a box round objects; Shift adds them",
+                List.of(Key.of(Input.Keys.B)), scene, Editor::toolKeys, null, e -> e.tools.box());
+        add(out, editor, "edit.add", "Edit", "Add...", "Chooses a prefab or model to put where you click",
+                List.of(Key.shift(Input.Keys.A)), panels, Editor::hasMap, null, e -> e.map.askToAdd());
+        add(out, editor, "edit.hide", "Edit", "Hide", "Hides the selected objects here; the game still shows them",
+                List.of(Key.of(Input.Keys.H)), panels, Editor::hasSelection, null, e -> e.map.hideSelection());
+        add(out, editor, "edit.showAll", "Edit", "Show all", "Shows the hidden objects again",
+                List.of(Key.alt(Input.Keys.H)), panels, Editor::hasMap, null, e -> e.map.showAll());
+        add(out, editor, "edit.hideOthers", "Edit", "Hide others", "Hides everything that is not selected",
+                List.of(Key.shift(Input.Keys.H)), panels, Editor::hasSelection, null, e -> e.map.hideOthers());
+        add(out, editor, "edit.lock", "Edit", "Lock", "The selected objects cannot be clicked or moved in the scene",
+                List.of(), panels, Editor::hasSelection, null, e -> e.map.lockSelection());
+        add(out, editor, "edit.unlockAll", "Edit", "Unlock all", "Every object can be clicked again", List.of(),
+                panels, Editor::hasMap, null, e -> e.map.unlockAll());
         add(out, editor, "edit.stopPlacing", "Edit", "Stop placing", "Ends putting down objects with each click",
                 List.of(Key.of(Input.Keys.ESCAPE)), panels, e -> e.hasMap() && e.map.isPlacing(), null,
                 e -> e.map.stopPlacing());
         for (Tool tool : Tool.values()) {
+            TransformTool.Kind kind = TransformTool.Kind.valueOf(tool.name());
+            int key = tool == Tool.MOVE ? Input.Keys.G : tool == Tool.ROTATE ? Input.Keys.R : Input.Keys.S;
+            add(out, editor, "transform." + tool.word.toLowerCase(Locale.ROOT), "Transform",
+                    tool.word + " with the mouse",
+                    "The selected objects follow the mouse; X, Y, Z and numbers are exact", List.of(Key.of(key)), scene,
+                    e -> e.canTransform(kind), null, e -> e.transform(kind));
+            add(out, editor, "transform.reset" + tool.word, "Transform",
+                    tool == Tool.MOVE ? "Take back the position" : tool == Tool.ROTATE ? "Take back the rotation"
+                    : "Take back the scale", "As it is on a new object, seen from its parent", List.of(Key.alt(key)),
+                    scene, e -> e.canTransform(kind), null, e -> e.once(() -> e.reset(kind)));
             add(out, editor, "tool." + tool.word.toLowerCase(Locale.ROOT), "Scene", tool.word,
-                    tool.word + " the selected objects with handles", List.of(Key.of(tool.key)), scene,
+                    tool.word + " the selected objects by handles in the scene", List.of(), scene,
                     e -> e.toolKeys() && (e.prefab == null || tool != Tool.MOVE || e.hasChild()), e -> e.tool == tool,
-                    e -> e.tool = tool);
+                    e -> {
+                        e.tool = tool;
+                        e.handlesShown = true;
+                    });
         }
+        add(out, editor, "transform.fall", "Transform", "Fall to the ground",
+                "Lets the selected objects down onto what is below them", List.of(Key.of(Input.Keys.END)), panels,
+                Editor::hasSelection, null, e -> e.once(e::fall));
+        add(out, editor, "transform.each", "Transform", "Each round itself",
+                "Several objects turn and scale each round its own place, not round their middle",
+                List.of(Key.of(Input.Keys.PERIOD)), scene, Editor::toolKeys, e -> e.settings.each,
+                e -> e.settings.each = !e.settings.each);
+        add(out, editor, "scene.handles", "Scene", "Handles", "Shows arrows and rings on the selected object",
+                List.of(), scene, Editor::toolKeys, e -> e.handlesShown, e -> e.handlesShown = !e.handlesShown);
         add(out, editor, "scene.worldAxes", "Scene", "World axes",
-                "Handles along the world's axes, or along the object's own", List.of(Key.of(Input.Keys.X)), scene,
+                "Handles along the world's axes, or along the object's own", List.of(), scene,
                 Editor::toolKeys, e -> e.worldAxes, e -> e.worldAxes = !e.worldAxes);
         add(out, editor, "scene.snap", "Scene", "Snap",
                 "Moves, turns and scales in steps; Ctrl turns it round in a drag",
-                List.of(), scene, Editor::toolKeys, e -> e.snapping, e -> e.snapping = !e.snapping);
-        add(out, editor, "scene.grid", "Scene", "Grid", "Shows the ground grid", List.of(Key.of(Input.Keys.G)), scene,
+                List.of(), scene, Editor::toolKeys, e -> e.settings.snapping,
+                e -> e.settings.snapping = !e.settings.snapping);
+        add(out, editor, "scene.snapSurfaces", "Scene", "Snap to surfaces",
+                "Snapping puts a moved object onto what is under the mouse, not on steps", List.of(), scene,
+                Editor::toolKeys, e -> e.settings.surfaces, e -> e.settings.surfaces = !e.settings.surfaces);
+        add(out, editor, "scene.lean", "Scene", "Lean on slopes", "Objects on surfaces lean as those do", List.of(),
+                scene, Editor::toolKeys, e -> e.settings.slopes, e -> e.settings.slopes = !e.settings.slopes);
+        add(out, editor, "scene.grid", "Scene", "Grid", "Shows the ground grid", List.of(), scene,
                 Editor::toolKeys, e -> e.grid, e -> e.grid = !e.grid);
         add(out, editor, "scene.shapes", "Scene", "Shapes", "Shows colliders and other shapes of the open file",
-                List.of(Key.of(Input.Keys.C)), scene, Editor::toolKeys, e -> e.shapes, e -> e.shapes = !e.shapes);
+                List.of(), scene, Editor::toolKeys, e -> e.shapes, e -> e.shapes = !e.shapes);
+        add(out, editor, "scene.triggers", "Scene", "Triggers", "Shows triggers among the shapes", List.of(), scene,
+                Editor::toolKeys, e -> e.triggers, e -> e.triggers = !e.triggers);
+        add(out, editor, "scene.lights", "Scene", "Lights", "Shows how far lights reach", List.of(), scene,
+                Editor::toolKeys, e -> e.lightShapes, e -> e.lightShapes = !e.lightShapes);
+        add(out, editor, "scene.figure", "Scene", "Figure", "A person of 1.8 m under the mouse, to compare sizes with",
+                List.of(), scene, Editor::toolKeys, e -> e.figure != null, Editor::toggleFigure);
+        add(out, editor, "scene.ruler", "Scene", "Ruler", "Measures between two points", List.of(), scene,
+                Editor::toolKeys, e -> e.tools.mode() == SceneTools.Mode.MEASURE, e -> e.tools.measure());
         add(out, editor, "scene.postEffects", "Scene", "Post effects", "Shows the game's post effects while editing",
                 List.of(), scene, Editor::toolKeys, e -> e.postEffects, e -> {
                     e.postEffects = !e.postEffects;
                     e.usePostEffects(e.postEffects);
                 });
         add(out, editor, "scene.frame", "Scene", "Look at selection", "Moves the camera to the selected objects",
-                List.of(Key.of(Input.Keys.F)), panels, Editor::toolKeys, null, Editor::frameSelection);
+                List.of(Key.of(Input.Keys.NUMPAD_DOT), Key.of(Input.Keys.F)), panels, Editor::toolKeys, null,
+                Editor::frameSelection);
         add(out, editor, "scene.frameAll", "Scene", "Look at everything", "Moves the camera so that everything shows",
                 List.of(Key.of(Input.Keys.HOME)), panels, Editor::toolKeys, null, Editor::frameAll);
+        view(out, editor, "front", "from the front", 0f, 0f, Input.Keys.NUMPAD_1, Input.Keys.NUM_1, false);
+        view(out, editor, "back", "from behind", 180f, 0f, Input.Keys.NUMPAD_1, Input.Keys.NUM_1, true);
+        view(out, editor, "right", "from the right", -90f, 0f, Input.Keys.NUMPAD_3, Input.Keys.NUM_3, false);
+        view(out, editor, "left", "from the left", 90f, 0f, Input.Keys.NUMPAD_3, Input.Keys.NUM_3, true);
+        view(out, editor, "top", "from above", 0f, -90f, Input.Keys.NUMPAD_7, Input.Keys.NUM_7, false);
+        view(out, editor, "bottom", "from below", 0f, 90f, Input.Keys.NUMPAD_7, Input.Keys.NUM_7, true);
+        add(out, editor, "view.perspective", "View", "Perspective", "Far things are smaller, or as large as near ones",
+                List.of(Key.of(Input.Keys.NUMPAD_5), Key.of(Input.Keys.NUM_5)), scene, Editor::toolKeys,
+                e -> !e.fly.flat, e -> e.fly.setFlat(!e.fly.flat));
+        add(out, editor, "view.game", "View", "The game's camera", "Looks from where the game's camera was",
+                List.of(Key.of(Input.Keys.NUMPAD_0), Key.of(Input.Keys.NUM_0)), scene, Editor::toolKeys, null,
+                Editor::lookAsTheGame);
+        add(out, editor, "view.fly", "View", "Fly", "The mouse looks, W A S D and Q E fly; click stays, Esc goes back",
+                List.of(Key.shift(Input.Keys.GRAVE)), scene, Editor::toolKeys, null, e -> e.tools.fly());
+        add(out, editor, "view.panel", "View", "Object's panel", "Shows or hides the panel of the selected object",
+                List.of(Key.of(Input.Keys.N)), scene, Editor::toolKeys, e -> e.panelShown,
+                e -> e.panelShown = !e.panelShown);
+        add(out, editor, "view.toolbar", "View", "Steps and state", "Shows or hides the bar at the top of the scene",
+                List.of(Key.of(Input.Keys.T)), scene, Editor::toolKeys, e -> e.toolbarShown,
+                e -> e.toolbarShown = !e.toolbarShown);
         add(out, editor, "game.play", "Game", "Play map", "Saves the open map and plays it in the game",
                 List.of(Key.of(Input.Keys.F5)), typing, e -> e.map != null && e.playIn < 0f, null,
                 e -> e.settle(e::play));
         return out;
+    }
+
+    private static void view(List<Command> out, Supplier<Editor> editor, String id, String from, float yaw, float pitch,
+            int key, int second, boolean ctrl) {
+        add(out, editor, "view." + id, "View", "Look " + from, "Without perspective, at what is in the middle now",
+                List.of(new Key(ctrl, false, false, key), new Key(ctrl, false, false, second)), Command.Context.SCENE,
+                Editor::toolKeys, null, e -> {
+                    e.gameView = 0f;
+                    e.fly.along(yaw, pitch);
+                });
     }
 
     private static void add(List<Command> out, Supplier<Editor> editor, String id, String menu, String name,
@@ -563,7 +691,7 @@ public final class Editor {
         BooleanSupplier on = checked == null ? null : () -> editor.get() != null && checked.test(editor.get());
         out.add(new Command(id, menu, name, tooltip, keys, context, () -> {
             Editor e = editor.get();
-            return e != null && e.isOpen() && e.question == null && allowed.test(e);
+            return e != null && e.isOpen() && e.question == null && !e.tools.isActive() && allowed.test(e);
         }, on, () -> run.accept(editor.get())));
     }
 
@@ -573,7 +701,7 @@ public final class Editor {
     }
 
     private boolean hasMap() {
-        return map != null && !dragging;   // undoing or deleting in a drag would mix two changes
+        return map != null && !dragging && !flying;   // undoing or deleting in a drag would mix two changes
     }
 
     private boolean hasSelection() {
@@ -591,7 +719,7 @@ public final class Editor {
     }
 
     private boolean toolKeys() {
-        return !dragging && !flying;   // W and E fly then
+        return !dragging && !flying;   // the keys fly then
     }
 
     /** For the scripted checks: opens a map and duplicates its first object, one undo step. */
@@ -599,6 +727,62 @@ public final class Editor {
         open(id, true);
         map.select(map.document().state().items().get(0).number(), false);
         once(map::duplicateSelection);
+    }
+
+    /**
+     * For the scripted checks: what the scene's keys change. The numbers are of the object selected last, as the map
+     * has them.
+     */
+    public record SceneState(List<String> selected, float[] position, float[] rotation, float[] scale, String parent,
+            String mode, int hidden, boolean flat, float yaw, float pitch, float distance, Vector3 focus) {
+    }
+
+    /** For the scripted checks: many crates in one step, as a large map. */
+    public void fillForCheck(String prefab, int count) {
+        List<MapDocument.Item> made = new ArrayList<>();
+        for (int i = 0; i < count; i++) {
+            made.add(map.document().make("many-" + i, new JsonReader().parse("{ \"prefab\": \"" + prefab
+                    + "\", \"position\": [" + (i % 100 - 50) * 1.5f + ", 0.3, " + (i / 100 - 25) * 1.5f + "] }")));
+        }
+        once(() -> changeMap("fill", "Fill", state -> state.withAll(made)));
+    }
+
+    /** For the scripted checks: how long a click and a box over the whole view take, in milliseconds. */
+    public double[] timesForCheck() {
+        long start = System.nanoTime();
+        pick();
+        long picked = System.nanoTime();
+        new Things().take(new BoxSelect(renderer.camera().combined, 0f, 0f, view.width(), view.height(), view.width(),
+                view.height()), false, false);
+        return new double[] {(picked - start) / 1e6, (System.nanoTime() - picked) / 1e6};
+    }
+
+    /** For the scripted checks: sets a field of all selected objects, or a value of the open material. */
+    public void setForCheck(String component, String field, float value) {
+        JsonValue json = new JsonValue((double) value);
+        once(() -> {
+            if (material != null) {
+                changeMaterial("param " + field, "Change " + field,
+                        root -> MaterialDocument.withParam(root, field, json));
+            } else {
+                map.setForCheck(component, field, json);
+            }
+        });
+    }
+
+    /** For the scripted checks: a value of a material as the game has it. */
+    public float materialForCheck(String id, String param) {
+        return renderer.materials().get(id).getFloat(param);
+    }
+
+    public SceneState stateForCheck() {
+        MapDocument.Item main = map.main();
+        return new SceneState(map.selection().stream().map(n -> map.tree().item(n).name()).toList(),
+                main == null ? null : main.numbers("position"), main == null ? null : main.numbers("rotation"),
+                main == null ? null : main.numbers("scale"), main == null ? null : main.parent(),
+                tools.mode().name(), (int) map.document().state().items().stream()
+                .filter(item -> map.isHidden(item.number())).count(), fly.flat, fly.yaw, fly.pitch, fly.distance,
+                fly.focus(new Vector3()));
     }
 
     /** For the scripted checks: takes every change back, so that nothing is saved, and plays the map. */
@@ -645,7 +829,7 @@ public final class Editor {
         gameFieldOfView = camera.fieldOfView;
         gameNear = camera.near;
         gameFar = camera.far;
-        camera.fieldOfView = 50f;
+        camera.fieldOfView = FIELD_OF_VIEW;
         camera.near = 0.1f;
         camera.far = 1000f;
         gameEnvironment = renderer.environment().current();
@@ -653,6 +837,7 @@ public final class Editor {
         context.debug().setVisible(true);   // the grid, the markers and the selection are debug shapes
         usePostEffects(postEffects);
         fly.applyTo(camera);
+        tools = new SceneTools(camera, view, fly, settings, new Things());
         if (map != null) {   // it was open when the editor closed
             document = new EditDocument(world, map.document().id());
             map.enter(world);
@@ -662,6 +847,11 @@ public final class Editor {
     }
 
     void exited() {
+        tools.end(false);
+        renderer.setFlatView(0f);
+        surfaces = null;
+        figure = null;
+        gameView = 0f;
         if (files != null) {   // F2 and Play leave the file open, with its undo steps
             restoring = keep();
             restoring.editing = false;
@@ -725,9 +915,13 @@ public final class Editor {
                 pressed.run().run();
             }
         }
+        followMaterials();
         followPrefab();
         followMap();
-        fly.applyTo(renderer.camera());
+        PerspectiveCamera camera = renderer.camera();
+        camera.fieldOfView = gameView > 0f ? gameView : FIELD_OF_VIEW;
+        fly.applyTo(camera);
+        renderer.setFlatView(fly.flatHeight(camera.fieldOfView));
         shapes();
         waitToPlay();
         waitForPrefab();
@@ -737,7 +931,11 @@ public final class Editor {
         if (document == null) {
             return;
         }
-        if (prefab != null) {
+        if (material != null) {
+            if (event.id().equals(material.document().id())) {
+                fileChanged();
+            }
+        } else if (prefab != null) {
             if (event.id().equals(prefab.id())) {
                 fileChanged();
             } else if (isPrefab(context.assets(), event.id())) {
@@ -802,6 +1000,11 @@ public final class Editor {
             try {
                 if (isMap(context.assets(), asset)) {
                     openMap(at(new MapDocument(asset, context.assets().get(asset, JsonValue.class)),
+                            context.assets().path(asset), false), frame);
+                    return;
+                }
+                if ("material".equals(context.assets().type(asset))) {
+                    openMaterial(at(new MaterialDocument(asset, context.assets().get(asset, JsonValue.class)),
                             context.assets().path(asset), false), frame);
                     return;
                 }
@@ -938,17 +1141,127 @@ public final class Editor {
         LOG.info("Opened " + id + (next.isNew ? " (new)" : ""));
     }
 
+    // ---- Materials (F3-107) ----
+
+    private void openMaterial(MaterialDocument next, boolean frame) {
+        select.accept(World.NONE);
+        if (document != null) {
+            document.close();
+        }
+        closeFile();
+        document = new EditDocument(world, next.id());
+        schema();   // makes the panel whose text fields and lists it uses
+        material = new MaterialEditor(next, context.assets(), renderer.materials(), prefabPanel, this::changeMaterial);
+        changing = -1;
+        changingFrom = null;
+        error = null;
+        problems.clear();
+        changedOnDisk = false;
+        material.follow();
+        document.add(material.show(world));
+        if (frame) {
+            frameAll();
+        }
+        LOG.info("Opened " + next.id());
+    }
+
+    private void changeMaterial(String key, String label, UnaryOperator<JsonValue> change) {
+        MaterialDocument open = material.document();
+        if (!key.equals(changingKey)) {
+            finishChange();
+            changingKey = key;
+            open.beginStep(label);
+        }
+        open.change(change.apply(open.stepStart()));
+    }
+
+    /** Shows the open material as it is now, and lets go of changes to others that were given up. */
+    private void followMaterials() {
+        if (material != null) {
+            material.follow();
+        }
+        shownMaterials.removeIf(id -> {
+            if (material != null && material.document().id().equals(id)) {
+                return true;
+            }
+            if (files != null && files.hasUnsaved(id)) {
+                return false;
+            }
+            if (context.assets().contains(id)) {
+                renderer.materials().preview(id, null);
+            }
+            return true;
+        });
+        if (createdMaterial != null && canOpen(createdMaterial)) {
+            String id = createdMaterial;
+            createdMaterial = null;
+            if (files != null) {
+                files.open(id);
+            } else {
+                unlessChanged(() -> open(id, true));
+            }
+        }
+    }
+
+    /** Writes a new material, like the open one if there is one; it opens once the game has taken it over. */
+    private void newMaterial() {
+        if (ImGui.button("New material")) {
+            newName.set("");
+            ImGui.openPopup("newMaterial");
+        }
+        if (!ImGui.beginPopup("newMaterial")) {
+            return;
+        }
+        ImGui.text(material == null ? "materials/" : "A copy of " + material.document().id() + ": materials/");
+        ImGui.setNextItemWidth(200f);
+        ImGui.inputTextWithHint("##name", "name", newName);
+        String name = newName.get().trim();
+        String id = "material." + name;
+        boolean right = name.matches("[a-z][a-z0-9-]*");
+        ImGui.textDisabled(!right ? "small letters, digits and -" : context.assets().contains(id)
+                ? id + " exists" : id);
+        ImGui.beginDisabled(!right || context.assets().contains(id));
+        if (ImGui.button("Create")) {
+            createMaterial(name);
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endDisabled();
+        ImGui.endPopup();
+    }
+
+    /** What the button does; public for the scripted checks. */
+    public void createMaterial(String name) {
+        String id = "material." + name;
+        MaterialDocument made = at(new MaterialDocument(id, material == null ? MaterialDocument.empty()
+                : PrefabDocument.copy(material.document().content())), "materials/" + name + ".material.json", true);
+        try {
+            made.save(assetsDir());
+            createdMaterial = id;
+        } catch (IOException e) {
+            error = "Cannot write " + made.path + ": " + e.getMessage();
+        }
+    }
+
     private Schema schema() {
         if (schema == null) {
             schema = new Schema(context.prefabs().registry());
             prefabPanel = new PrefabPanel(context.assets(), schema, new FitWords(context.prefabs().registry()),
                     this::changeComponents);
+            prefabPanel.pictures = pictures();
         }
         return schema;
     }
 
     /** Closes the open prefab or map. */
     private void closeFile() {
+        if (material != null) {
+            boolean keep = files != null && material.document().unsaved();   // maps show it while its tab is open
+            material.leave(keep);
+            if (keep) {
+                shownMaterials.add(material.document().id());
+            }
+            material = null;
+        }
         if (map != null) {
             map.leave();
             map = null;
@@ -1056,17 +1369,44 @@ public final class Editor {
         return node != null && node.isOwnChild();
     }
 
-    private void duplicate() {
+    /** Copies the selection, which follows the mouse then if that is in the scene; both are one step. */
+    private void duplicateAndMove() {
+        finishChange();
+        UnaryOperator<MapDocument.State> copies = null;
+        UnaryOperator<JsonValue> copy = null;
         if (map != null) {
-            map.duplicateSelection();
+            List<MapDocument.Item> made = map.duplicateSelection();
+            copies = state -> state.withAll(made);
+        } else {
+            copy = duplicate();
+        }
+        if (view.pointerTaken()) {
+            finishChange();
             return;
         }
+        tools.transform(TransformTool.Kind.MOVE, start(TransformTool.Kind.MOVE, copies, copy));
+        if (!tools.isActive()) {
+            finishChange();
+        }
+    }
+
+    private void duplicateChild() {
+        if (map != null) {
+            map.duplicateSelection();
+        } else {
+            duplicate();
+        }
+    }
+
+    private UnaryOperator<JsonValue> duplicate() {
         PrefabTree tree = prefabTree();
         PrefabTree.Node node = tree.node(part);
         String name = tree.freeName(node.parent, node.name().replaceAll("-\\d+$", ""));
         JsonValue copy = new MapDocument.Item(0, node.json).with("name", new JsonValue(name)).json();
-        changePrefab("duplicate", "Duplicate " + part, root -> tree.changed(root).withChild(node.parent, copy));
+        UnaryOperator<JsonValue> with = root -> tree.changed(root).withChild(node.parent, copy);
+        changePrefab("duplicate", "Duplicate " + part, with);
         part = PrefabTree.join(node.parent, name);
+        return with;
     }
 
     private void delete() {
@@ -1080,12 +1420,16 @@ public final class Editor {
         part = tree.node(path).parent;
     }
 
-    private void changeComponents(String key, String label, UnaryOperator<JsonValue> change) {
+    private PrefabPanel.Pictures pictures() {
+        return files == null ? null : files::picture;
+    }
+
+    private void changeComponents(String key, String label, PrefabDocument shown, PrefabPanel.Change change) {
         PrefabTree tree = prefabTree();
         String path = part;
         changePrefab(path + " " + key, path.isEmpty() ? label : label + " of " + path, root -> {
             PrefabTree now = tree.changed(root);
-            return now.withView(path, change.apply(now.view(path)));
+            return now.withView(path, change.apply(shown, now.view(path)));
         });
     }
 
@@ -1117,7 +1461,7 @@ public final class Editor {
 
         @Override
         public void duplicate() {
-            settle(() -> once(Editor.this::duplicate));
+            settle(() -> once(Editor.this::duplicateChild));
         }
 
         @Override
@@ -1330,7 +1674,15 @@ public final class Editor {
                     public void applyToPrefab(Predicate<String> keys) {
                         Editor.this.settle(() -> Editor.this.applyToPrefab(keys));
                     }
-                }, project);
+                }, project, marks -> {
+                    if (files != null) {
+                        files.keepMarks(id, marks);
+                    }
+                });
+        if (files != null) {
+            map.mark(files.marks(id));
+        }
+        map.pictures(pictures());
         map.enter(world);
         changing = -1;
         changingFrom = null;
@@ -1466,12 +1818,12 @@ public final class Editor {
 
     /** Whether what is open can be saved: a prefab or a map. */
     private boolean isFile() {
-        return prefab != null || map != null;
+        return prefab != null || map != null || material != null;
     }
 
     /** The open prefab or map; null for none. */
     private Document<?> file() {
-        return map != null ? map.document() : prefab;
+        return map != null ? map.document() : material != null ? material.document() : prefab;
     }
 
     private EditHistory history() {
@@ -1694,9 +2046,16 @@ public final class Editor {
 
     private void moveCamera() {
         boolean free = !view.pointerTaken() && question == null;
-        flying = Gdx.input.isButtonPressed(Input.Buttons.RIGHT) && (flying || free);
-        panning = Gdx.input.isButtonPressed(Input.Buttons.MIDDLE) && (panning || free);
+        boolean mayFly = tools.freeToFly();
+        flying = mayFly && Gdx.input.isButtonPressed(Input.Buttons.RIGHT) && (flying || free);
+        panning = tools.mode() != SceneTools.Mode.TRANSFORM && tools.mode() != SceneTools.Mode.FLY
+                && Gdx.input.isButtonPressed(Input.Buttons.MIDDLE) && (panning || free);
+        if (flying || panning || tools.mode() == SceneTools.Mode.FLY) {
+            gameView = 0f;
+        }
+        tools.updateFlying(context.time().unscaledDelta(), Math.max(4f, fly.distance * 0.75f) * (shift() ? FAST : 1f));
         if (flying) {
+            fly.setFlat(false);
             fly.look(Gdx.input.getDeltaX() * LOOK_DEGREES_PER_PIXEL, -Gdx.input.getDeltaY() * LOOK_DEGREES_PER_PIXEL);
             float metres = Math.max(4f, fly.distance * 0.75f) * context.time().unscaledDelta();
             if (shift()) {
@@ -1706,7 +2065,15 @@ public final class Editor {
                     held(Input.Keys.W, Input.Keys.S) * metres);
         } else if (panning) {
             float height = Math.max(1, Gdx.graphics.getHeight());
-            fly.pan(-Gdx.input.getDeltaX() / height, Gdx.input.getDeltaY() / height, renderer.camera().fieldOfView);
+            float dx = Gdx.input.getDeltaX();
+            float dy = Gdx.input.getDeltaY();
+            if (shift()) {
+                fly.pan(-dx / height, dy / height, renderer.camera().fieldOfView);
+            } else if (ctrl()) {
+                fly.zoom(-dy * 0.03f);
+            } else if (dx != 0f || dy != 0f) {
+                fly.orbit(dx * ORBIT_DEGREES_PER_PIXEL, -dy * ORBIT_DEGREES_PER_PIXEL);
+            }
         }
     }
 
@@ -1792,6 +2159,7 @@ public final class Editor {
     }
 
     private void frame(BoundingBox around) {
+        gameView = 0f;
         PerspectiveCamera camera = renderer.camera();
         fly.frame(around, camera.fieldOfView, camera.viewportWidth / Math.max(1f, camera.viewportHeight));
     }
@@ -1815,6 +2183,262 @@ public final class Editor {
         return out;
     }
 
+    // ---- With the keys (F3-107) ----
+
+    /**
+     * What G, R and S change.
+     *
+     * @param from the pose of a child or a level's object at first; null for a map's objects
+     * @param copies what the open step has done already, or null
+     * @param copy the same for a prefab
+     */
+    private record Moving(TransformTool.Kind kind, List<Integer> numbers, Set<Integer> all, Pose from, int entity,
+            UnaryOperator<MapDocument.State> copies, UnaryOperator<JsonValue> copy) {
+    }
+
+    private boolean canTransform(TransformTool.Kind kind) {
+        if (!toolKeys() || document == null || material != null || map != null && map.isPlacing()) {
+            return false;
+        }
+        return map != null ? map.main() != null : prefab != null ? hasChild() || part.isEmpty()
+                && kind != TransformTool.Kind.MOVE : document.object(selected()) >= 0;
+    }
+
+    private void transform(TransformTool.Kind kind) {
+        finishChange();
+        tools.transform(kind, start(kind, null, null));
+    }
+
+    private SceneTools.Start start(TransformTool.Kind kind, UnaryOperator<MapDocument.State> copies,
+            UnaryOperator<JsonValue> copy) {
+        if (map != null) {
+            SceneTools.Start all = map.start();
+            if (all != null) {
+                List<Integer> numbers = map.movable();
+                moving = new Moving(kind, numbers, map.tree().withBelow(numbers), null, World.NONE, copies, null);
+            }
+            return all;
+        }
+        Transform t = new Transform();
+        if (hasChild()) {
+            HandleMath.decompose(prefabTree().matrix(part), t.position, t.rotation, t.scale);
+        } else {
+            changing = document.object(selected());
+            if (changing < 0) {
+                return null;
+            }
+            t = document.transform(changing);
+            changingFrom = Pose.of(t);
+        }
+        moving = new Moving(kind, null, null, Pose.of(t), selected(), null, copy);
+        return new SceneTools.Start(new Vector3(t.position), new Quaternion(t.rotation), new Vector3(t.position));
+    }
+
+    /** What the tools in the scene ask of the editor. */
+    private final class Things implements SceneTools.Things {
+        @Override
+        public void change(TransformTool.Kind kind, PoseChange change) {
+            if (map != null) {
+                UnaryOperator<MapDocument.State> copies = moving.copies();
+                List<Integer> numbers = moving.numbers();
+                changeMap(copies == null ? "transform" : "duplicate", kind.word + " " + map.what(), state ->
+                        MapDocument.transformed(copies == null ? state : copies.apply(state), numbers, change));
+                return;
+            }
+            Transform t = changing >= 0 ? document.transform(changing) : new Transform();
+            if (t == null) {
+                return;
+            }
+            moving.from().applyTo(t);
+            change.applyTo(t);
+            t.skipInterpolation();
+            if (changing >= 0) {
+                return;
+            }
+            Set<String> keys = new HashSet<>();
+            if (change.places(new Vector3(moving.from().x(), moving.from().y(), moving.from().z()))) {
+                keys.add("position");
+            }
+            if (change.turns()) {
+                keys.add("rotation");
+            }
+            if (change.scales()) {
+                keys.add("scale");
+            }
+            Matrix4 to = new Matrix4(t.position, t.rotation, t.scale);
+            String path = part;
+            UnaryOperator<JsonValue> copy = moving.copy();
+            changePrefab(copy == null ? "transform" : "duplicate", kind.word + " " + path, root -> {
+                JsonValue with = copy == null ? root : copy.apply(root);
+                return keys.isEmpty() ? with : new PrefabTree(with, previews()::data).placed(path, to, keys);
+            });
+        }
+
+        @Override
+        public void end(boolean keep) {
+            if (!keep) {
+                if (changing >= 0 && document.transform(changing) != null) {
+                    changingFrom.applyTo(document.transform(changing));
+                } else if (changingKey != null && map != null) {
+                    MapDocument.State first = map.document().stepStart();
+                    map.document().change(moving.copies() == null ? first : moving.copies().apply(first));
+                } else if (changingKey != null) {
+                    JsonValue first = prefab.stepStart();
+                    prefab.change(moving.copy() == null ? first : moving.copy().apply(first));
+                }
+            }
+            moving = null;
+            finishChange();
+        }
+
+        @Override
+        public void take(BoxSelect area, boolean add, boolean remove) {
+            Set<Integer> found = new LinkedHashSet<>();
+            IntArray shown = shown();
+            for (int i = 0; i < shown.size; i++) {
+                int e = shown.get(i);
+                boolean model = world.has(e, Model.class) && world.get(e, Model.class).visible;
+                if (canPick(e) && (model ? renderer.picking().localBounds(world, e, box, matrix)
+                        && area.touches(box, matrix)
+                        : hasMarker(e) && area.contains(world.transforms().getWorldPosition(e, position)))) {
+                    found.add(map == null ? e : map.number(e));
+                }
+            }
+            if (map == null) {
+                select.accept(found.isEmpty() ? World.NONE : found.iterator().next());
+                return;
+            }
+            Set<Integer> now = new LinkedHashSet<>(add || remove ? map.selection() : List.of());
+            if (remove) {
+                now.removeAll(found);
+            } else {
+                now.addAll(found);
+            }
+            map.choose(List.copyOf(now));
+        }
+
+        @Override
+        public SurfacePick surfaces() {
+            return Editor.this.surfaces();
+        }
+
+        @Override
+        public boolean isMoved(int entity) {
+            if (map != null) {
+                return moving != null && moving.all().contains(map.number(entity));
+            }
+            int moved = changing >= 0 ? document.entity(changing) : selected();
+            for (int e = entity; e != World.NONE; e = world.transforms().getParent(e)) {
+                if (e == moved) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        @Override
+        public boolean isShown(int entity) {
+            return world.has(entity, Model.class) && world.get(entity, Model.class).visible;
+        }
+    }
+
+    /** Alt + G, R or S: as on a new object. */
+    private void reset(TransformTool.Kind kind) {
+        String key = kind == TransformTool.Kind.MOVE ? "position" : kind == TransformTool.Kind.ROTATE ? "rotation"
+                : "scale";
+        float to = kind == TransformTool.Kind.SCALE ? 1f : 0f;
+        if (map != null) {
+            List<Integer> numbers = map.movable();
+            changeMap("reset " + key, "Take back the " + key + " of " + map.what(), state -> state.withAll(
+                    numbers.stream().map(n -> state.item(n).withNumbers(key, to, to, to)).toList()));
+        } else if (hasChild()) {
+            PrefabTree tree = prefabTree();
+            String path = part;
+            changePrefab("reset " + key, "Take back the " + key + " of " + path,
+                    root -> tree.changed(root).with(path, item -> item.withNumbers(key, to, to, to)));
+        } else {
+            changing = document.object(selected());
+            Transform t = document.transform(changing);
+            changingFrom = Pose.of(t);
+            switch (kind) {
+                case MOVE -> t.position.setZero();
+                case ROTATE -> t.rotation.idt();
+                case SCALE -> t.scale.set(1f, 1f, 1f);
+            }
+            t.skipInterpolation();
+        }
+    }
+
+    /** Lets each selected object down onto the highest surface below its middle or its corners. */
+    private void fall() {
+        Map<Integer, Vector3> moves = new LinkedHashMap<>();
+        Set<Integer> all = map.tree().withBelow(map.movable());
+        for (int number : map.movable()) {
+            BoundingBox around = new BoundingBox().inf();
+            for (int each : map.tree().withBelow(List.of(number))) {
+                around.ext(extent(map.entity(each), box));
+            }
+            float highest = -Float.MAX_VALUE;
+            float x = around.getWidth() * 0.45f;
+            float z = around.getDepth() * 0.45f;
+            for (int i = 0; i < 5; i++) {
+                Ray down = new Ray(new Vector3(around.getCenterX() + (i == 4 ? 0f : (i & 1) == 0 ? -x : x),
+                        around.getCenterY(), around.getCenterZ() + (i == 4 ? 0f : (i & 2) == 0 ? -z : z)),
+                        new Vector3(0f, -1f, 0f));
+                SurfacePick.Hit hit = surfaces().nearest(down, e -> !all.contains(map.number(e)));
+                highest = hit == null ? highest : Math.max(highest, hit.point().y);
+            }
+            if (highest > -Float.MAX_VALUE) {
+                moves.put(number, new Vector3(0f, highest - around.min.y, 0f));
+            }
+        }
+        if (moves.isEmpty()) {
+            LOG.info("Nothing is below " + map.what());
+            return;
+        }
+        changeMap("fall", "Let " + map.what() + " fall", state -> {
+            MapDocument.State out = state;
+            for (Map.Entry<Integer, Vector3> each : moves.entrySet()) {
+                out = MapDocument.transformed(out, List.of(each.getKey()), new PoseChange(each.getValue(),
+                        new Quaternion(), new Vector3(1f, 1f, 1f), new Quaternion(), new Vector3(), true));
+            }
+            return out;
+        });
+    }
+
+    private void lookAsTheGame() {
+        fly.standAt(gamePosition, gameDirection);
+        gameView = gameFieldOfView;
+    }
+
+    private void toggleFigure() {
+        if (figure != null) {
+            figure = null;
+            return;
+        }
+        SurfacePick.Hit hit = view.pointerTaken() ? null : surfaces().nearest(tools.ray(
+                ImGui.getMousePosX() - view.x(), ImGui.getMousePosY() - view.y()), e -> true);
+        figure = hit != null ? hit.point() : fly.focus(new Vector3());
+        if (hit == null) {
+            figure.y = 0f;
+        }
+    }
+
+    private void figureShape(DebugOverlay debug) {
+        float x = figure.x;
+        float y = figure.y;
+        float z = figure.z;
+        float hip = y + 0.52f * FIGURE;
+        float neck = y + 0.83f * FIGURE;
+        debug.sphere(x, y + 0.92f * FIGURE, z, 0.08f * FIGURE, Color.WHITE);
+        debug.line(x, neck, z, x, hip, z, Color.WHITE);
+        for (int side = -1; side <= 1; side += 2) {
+            debug.line(x, hip, z, x + side * 0.15f, y, z, Color.WHITE);
+            debug.line(x, neck, z, x + side * 0.22f, neck - 0.05f, z, Color.WHITE);
+            debug.line(x + side * 0.22f, neck - 0.05f, z, x + side * 0.3f, hip - 0.05f, z, Color.WHITE);
+        }
+    }
+
     // ---- Shapes in the world ----
 
     private void shapes() {
@@ -1832,8 +2456,12 @@ public final class Editor {
             map.shapes();
             if (map.isPlacing() && !view.pointerTaken()) {
                 context.input().pointerRay(ray);
-                map.movePlacing(ray, snapping != ctrl() ? moveStep[0] : 0f);
+                map.movePlacing(ray, settings.step(TransformTool.Kind.MOVE, ctrl()));
             }
+        }
+        tools.shapes(debug);
+        if (figure != null) {
+            figureShape(debug);
         }
         IntArray shown = shown();
         for (int i = 0; i < shown.size; i++) {
@@ -1853,7 +2481,8 @@ public final class Editor {
     /** Whether a thing is shown as a marker, because it has no model to see or click. */
     private boolean hasMarker(int e) {
         return e != World.NONE && world.has(e, Transform.class) && !world.has(e, Model.class)
-                && (map == null || isLight(e) || world.transforms().getParent(e) == World.NONE);
+                && (map == null || !map.isHidden(map.number(e))
+                && (isLight(e) || world.transforms().getParent(e) == World.NONE));
     }
 
     // ---- Panels and handles ----
@@ -1866,15 +2495,16 @@ public final class Editor {
         settled();
         ImGuizmo.beginFrame();
         boolean onHandle = handles();
-        if (!dragging && (changing >= 0 || changingKey != null) && !ImGui.isAnyItemActive()) {
+        boolean taken = tools.frame();
+        if (!dragging && !taken && (changing >= 0 || changingKey != null) && !ImGui.isAnyItemActive()) {
             finishChange();   // an inspector or component field was let go
         }
         ImGuiIO io = ImGui.getIO();
-        if (!view.pointerTaken() && question == null) {
+        if (!view.pointerTaken() && question == null && tools.mode() != SceneTools.Mode.TRANSFORM) {
             if (io.getMouseWheel() != 0f) {
                 fly.zoom(io.getMouseWheel());
             }
-            if (!onHandle && !flying && Gdx.input.isButtonJustPressed(Input.Buttons.LEFT)) {
+            if (!onHandle && !flying && !taken && ImGui.isMouseClicked(0)) {
                 if (map != null && map.isPlacing()) {
                     once(map::place);
                 } else {
@@ -1882,7 +2512,9 @@ public final class Editor {
                 }
             }
         }
-        toolbar();
+        if (toolbarShown) {
+            toolbar();
+        }
         openPanel();
         if (prefab != null) {
             List<String> shown = new ArrayList<>(invalid);
@@ -1890,10 +2522,20 @@ public final class Editor {
             if (shape != null) {
                 shown.add(shape);   // does not keep the prefab from being saved
             }
-            prefabPanel.draw(prefab, prefabTree(), prefabTree().node(part) == null ? "" : part, shown,
-                    new PartChanges());
+            if (panelShown) {
+                prefabPanel.draw(prefab, prefabTree(), prefabTree().node(part) == null ? "" : part, shown,
+                        new PartChanges());
+            }
+        } else if (material != null) {
+            String on = panelShown ? material.draw() : null;
+            if (on != null) {
+                int old = document.entity(0);
+                document.replace(0, material.show(world));
+                world.destroy(old);
+                select.accept(World.NONE);
+            }
         } else if (map != null) {
-            map.draw();
+            map.draw(panelShown);
         }
         question();
         prefabName();
@@ -1914,7 +2556,7 @@ public final class Editor {
             return "Only prefabs and models that are loaded can be put into a map";
         }
         ray.set(renderer.camera().getPickRay(x, y, 0f, 0f, view.width(), view.height()));
-        map.drag(id, ray, snapping != ctrl() ? moveStep[0] : 0f);
+        map.drag(id, ray, settings.step(TransformTool.Kind.MOVE, ctrl()));
         return null;
     }
 
@@ -1929,11 +2571,24 @@ public final class Editor {
 
     /** Draws the selected object's handles and applies a drag. Returns whether the mouse is on them. */
     private boolean handles() {
+        if (tools.mode() == SceneTools.Mode.TRANSFORM) {
+            return false;   // it changes the same things
+        }
+        if (!handlesShown || material != null) {
+            endDrag();
+            return false;
+        }
         int object = document == null ? -1 : document.object(selected());
         Transform t = document == null ? null : document.transform(object);
         MapDocument.Item item = map == null || map.isPlacing() ? null : map.main();
-        if (item != null) {
-            t = dragging ? handle : map.tree().pose(item, handle);   // a drag keeps its own exact pose
+        if (item != null && !dragging) {   // a drag keeps its own exact pose
+            SceneTools.Start all = map.start();
+            t = all == null ? null : map.tree().pose(item, handle);
+            if (t != null && !settings.each && map.selection().size() > 1) {
+                t.position.set(all.pivot());
+            }
+        } else if (item != null) {
+            t = handle;
         }
         boolean child = hasChild() || prefab != null && dragging && changing < 0;
         if (child && selected() != World.NONE) {
@@ -1950,15 +2605,15 @@ public final class Editor {
             return false;
         }
         PerspectiveCamera camera = renderer.camera();
-        ImGuizmo.setOrthographic(false);
+        ImGuizmo.setOrthographic(fly.flat);
         view.beginHandles();
         ImGuizmo.setRect(view.x(), view.y(), view.width(), view.height());
         ImGuizmo.enable(!flying && question == null);
         // Only what the tool changes is read back from the matrix, so the other parts keep their exact values.
         matrix.set(t.position, t.rotation, tool == Tool.SCALE ? t.scale : scale.set(1f, 1f, 1f));
         int mode = worldAxes && tool != Tool.SCALE ? Mode.WORLD : Mode.LOCAL;
-        if (snapping != ctrl()) {
-            float step = tool == Tool.MOVE ? moveStep[0] : tool == Tool.ROTATE ? turnStep[0] : scaleStep[0];
+        float step = settings.step(TransformTool.Kind.valueOf(tool.name()), ctrl());
+        if (step > 0f) {
             snap[0] = step;
             snap[1] = step;
             snap[2] = step;
@@ -1979,8 +2634,8 @@ public final class Editor {
             switch (tool) {
                 case MOVE -> t.position.set(position);
                 case ROTATE -> {
-                    if (snapping != ctrl()) {
-                        HandleMath.snapTurn(changingFrom.rotation(), rotation, turnStep[0]);
+                    if (step > 0f) {
+                        HandleMath.snapTurn(changingFrom.rotation(), rotation, step);
                     }
                     t.rotation.set(rotation);
                 }
@@ -1989,11 +2644,11 @@ public final class Editor {
             }
             t.skipInterpolation();
             if (item != null) {
-                List<Integer> numbers = map.selection();
-                Pose from = changingFrom;
+                List<Integer> numbers = map.movable();
+                PoseChange change = PoseChange.between(changingFrom, handle, settings.each);
                 changeMap("drag",
                         (tool == Tool.MOVE ? "Move " : tool == Tool.ROTATE ? "Rotate " : "Scale ") + map.what(),
-                        state -> MapDocument.transformed(state, numbers, from, handle));
+                        state -> MapDocument.transformed(state, numbers, change));
             } else if (child) {
                 PrefabTree tree = prefabTree();
                 String path = part;
@@ -2056,40 +2711,67 @@ public final class Editor {
         }
     }
 
+    /** Selects what is under the pointer; a click at the same place again takes what is behind it (F3-107). */
     private void pick() {
-        context.input().pointerRay(ray);
-        boolean any = map == null ? renderer.picking().pick(world, ray, hit)
-                : renderer.picking().pick(world, ray, e -> map.number(e) >= 0, hit);   // not the base
-        int found = any ? hit.entity : World.NONE;
-        float nearest = found == World.NONE ? Float.MAX_VALUE : hit.distance;
+        float x = ImGui.getMousePosX() - view.x();
+        float y = ImGui.getMousePosY() - view.y();
+        ray.set(tools.ray(x, y));
+        List<SurfacePick.Hit> hits = surfaces().all(ray, this::canPick);
         IntArray shown = shown();
         for (int i = 0; i < shown.size; i++) {
             int e = shown.get(i);
-            if (!hasMarker(e) || map != null && map.number(e) < 0) {
-                continue;
-            }
-            world.transforms().getWorldPosition(e, position);
-            if (Intersector.intersectRaySphere(ray, position, MARKER, point)) {
-                float distance = point.dst(ray.origin);
-                if (distance < nearest) {
-                    nearest = distance;
-                    found = e;
-                }
+            if (hasMarker(e) && canPick(e) && Intersector.intersectRaySphere(ray,
+                    world.transforms().getWorldPosition(e, position), MARKER, point)) {
+                hits.add(new SurfacePick.Hit(e, point.dst(ray.origin), new Vector3(point), null));
             }
         }
+        hits.sort(Comparator.comparingDouble(SurfacePick.Hit::distance));
+        List<Integer> found = hits.stream().map(hit -> map == null ? hit.entity() : map.number(hit.entity()))
+                .distinct().toList();
+        boolean again = Vector2.dst(x, y, pickedX, pickedY) < SAME_PLACE;
+        pickedX = x;
+        pickedY = y;
+        int now = map == null ? selected() : map.main() == null ? -1 : map.main().number();
+        int next = behind(found, now, again);
         if (map == null) {
-            select.accept(found);
+            select.accept(next < 0 ? World.NONE : next);
             return;
         }
-        int number = map.number(found);
         boolean also = shift();
-        if (also && number < 0) {
+        if (also && next < 0) {
             return;
         }
         if (ImGui.getIO().getWantTextInput()) {
-            settle(() -> map.select(number, also));   // the text being typed still belongs to the old selection
+            settle(() -> map.select(next, also));   // the text being typed still belongs to the old selection
         } else {
-            map.select(number, also);
+            map.select(next, also);
+        }
+    }
+
+    /** The first of what was hit, or with {@code again} the one behind the selected one; -1 for nothing. */
+    static int behind(List<Integer> hits, int now, boolean again) {
+        int at = again ? hits.indexOf(now) : -1;
+        return hits.isEmpty() ? -1 : hits.get((at + 1) % hits.size());
+    }
+
+    private boolean canPick(int entity) {
+        return map == null || map.canPick(map.number(entity));   // not the base
+    }
+
+    private SurfacePick surfaces() {
+        int generation = context.assets().generation();
+        if (surfaces == null || surfacesOf != generation) {
+            surfaces = new SurfacePick(world, context.assets(), renderer.picking());
+            surfacesOf = generation;
+        }
+        return surfaces;
+    }
+
+    private void selectNothing() {
+        if (map != null) {
+            map.choose(List.of());
+        } else {
+            select.accept(World.NONE);
         }
     }
 
@@ -2106,11 +2788,11 @@ public final class Editor {
             if (files == null) {
                 toolButtons();
             }
-            step("m", moveStep, 0.05f, 10f, "%.2f");
-            step("deg", turnStep, 1f, 90f, "%.0f");
-            step("scale", scaleStep, 0.01f, 1f, "%.2f");
+            step("m", settings.moveStep, 0.05f, 10f, "%.2f");
+            step("deg", settings.turnStep, 1f, 90f, "%.0f");
+            step("scale", settings.scaleStep, 0.01f, 1f, "%.2f");
             if (files == null) {
-                if (ImGui.checkbox("Grid (G)", grid)) {
+                if (ImGui.checkbox("Grid", grid)) {
                     grid = !grid;
                 }
                 ImGui.sameLine();
@@ -2154,17 +2836,17 @@ public final class Editor {
         for (Tool each : Tool.values()) {
             ImGui.sameLine();
             ImGui.beginDisabled(prefab != null && each == Tool.MOVE && !hasChild());   // a prefab has no position
-            if (ImGui.radioButton(each.label, tool == each)) {
+            if (ImGui.radioButton(each.word, tool == each)) {
                 tool = each;
             }
             ImGui.endDisabled();
         }
         ImGui.sameLine();
-        if (ImGui.button(worldAxes ? "World axes (X)" : "Local axes (X)")) {
+        if (ImGui.button(worldAxes ? "World axes" : "Local axes")) {
             worldAxes = !worldAxes;
         }
-        if (ImGui.checkbox("Snap (Ctrl)", snapping)) {
-            snapping = !snapping;
+        if (ImGui.checkbox("Snap (Ctrl)", settings.snapping)) {
+            settings.snapping = !settings.snapping;
         }
         ImGui.sameLine();
     }
@@ -2177,7 +2859,7 @@ public final class Editor {
         }
         ImGui.endDisabled();
         ImGui.sameLine();
-        if (ImGui.checkbox("Shapes (C)", shapes)) {
+        if (ImGui.checkbox("Shapes", shapes)) {
             shapes = !shapes;
         }
         if (map != null) {
@@ -2242,12 +2924,14 @@ public final class Editor {
             newPrefab();
             ImGui.sameLine();
             newMap();
+            newMaterial();
             ImGui.inputTextWithHint("##openFilter", "filter", filter);
             String wanted = filter.get().trim().toLowerCase(Locale.ROOT);
             if (ImGui.beginChild("openList")) {
                 Assets assets = context.assets();
                 for (String id : assets.ids()) {
-                    if (!"model".equals(assets.type(id)) && !isPrefab(assets, id) && !isMap(assets, id)
+                    if (!"model".equals(assets.type(id)) && !"material".equals(assets.type(id))
+                            && !isPrefab(assets, id) && !isMap(assets, id)
                             || !id.toLowerCase(Locale.ROOT).contains(wanted)) {
                         continue;
                     }

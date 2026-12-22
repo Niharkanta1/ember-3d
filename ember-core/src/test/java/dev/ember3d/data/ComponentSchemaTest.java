@@ -88,45 +88,53 @@ class ComponentSchemaTest {
                     },
                     "DirectionalLight": {
                       "color": { "kind": "color", "default": "#ffffffff" },
-                      "intensity": { "kind": "float", "default": 3 },
+                      "intensity": { "kind": "float", "default": 3, "min": 0 },
                       "castsShadows": { "kind": "boolean", "default": true }
                     },
                     "PointLight": {
                       "color": { "kind": "color", "default": "#ffffffff" },
-                      "intensity": { "kind": "float", "default": 10 },
-                      "range": { "kind": "float", "default": 10 }
+                      "intensity": { "kind": "float", "default": 10, "min": 0 },
+                      "range": { "kind": "float", "default": 10, "min": 0,\
+                 "unit": "m", "help": "how far the light reaches" }
                     },
                     "SpotLight": {
                       "color": { "kind": "color", "default": "#ffffffff" },
-                      "intensity": { "kind": "float", "default": 20 },
-                      "range": { "kind": "float", "default": 15 },
-                      "outerAngle": { "kind": "float", "default": 30 },
-                      "innerAngle": { "kind": "float", "default": 20 }
+                      "intensity": { "kind": "float", "default": 20, "min": 0 },
+                      "range": { "kind": "float", "default": 15, "min": 0,\
+                 "unit": "m", "help": "how far the light reaches" },
+                      "outerAngle": { "kind": "float", "default": 30, "min": 0, "max": 89,\
+                 "unit": "deg", "help": "from the middle to where the light ends" },
+                      "innerAngle": { "kind": "float", "default": 20, "min": 0, "max": 89,\
+                 "unit": "deg", "help": "from the middle to where it starts to fade" }
                     },
                     "Outline": {
                       "color": { "kind": "color", "default": "#1a1420ff" },
-                      "width": { "kind": "float", "default": 2 }
+                      "width": { "kind": "float", "default": 2, "min": 0, "max": 20 }
                     },
                     "GroundShadow": {
-                      "radius": { "kind": "float", "default": 0.45 },
-                      "strength": { "kind": "float", "default": 0.55 },
-                      "maxHeight": { "kind": "float", "default": 6 },
+                      "radius": { "kind": "float", "default": 0.45, "min": 0, "unit": "m" },
+                      "strength": { "kind": "float", "default": 0.55, "min": 0, "max": 1 },
+                      "maxHeight": { "kind": "float", "default": 6, "min": 0,\
+                 "unit": "m", "help": "above the ground, where the shadow is gone" },
                       "fit": { "kind": "float", "default": 1 },
                       "point": { "kind": "vector3", "default": [0, 0, 0] },
                       "normal": { "kind": "vector3", "default": [0, 1, 0] },
                       "onGround": { "kind": "boolean", "default": false }
                     },
                     "Flicker": {
-                      "amount": { "kind": "float", "default": 0.3 },
-                      "speed": { "kind": "float", "default": 6 },
-                      "move": { "kind": "float", "default": 0 }
+                      "amount": { "kind": "float", "default": 0.3, "min": 0, "max": 1,\
+                 "help": "how much of the light comes and goes" },
+                      "speed": { "kind": "float", "default": 6, "min": 0 },
+                      "move": { "kind": "float", "default": 0, "min": 0,\
+                 "unit": "m", "help": "how far the light wanders" }
                     },
                     "LightCone": {
-                      "length": { "kind": "float", "default": 4 },
-                      "angle": { "kind": "float", "default": 0 },
+                      "length": { "kind": "float", "default": 4, "min": 0, "unit": "m" },
+                      "angle": { "kind": "float", "default": 0, "min": 0, "max": 89,\
+                 "unit": "deg", "help": "0 takes the spot light's" },
                       "color": { "kind": "color", "default": "#00000000" },
-                      "strength": { "kind": "float", "default": 0.25 },
-                      "softness": { "kind": "float", "default": 0.6 }
+                      "strength": { "kind": "float", "default": 0.25, "min": 0 },
+                      "softness": { "kind": "float", "default": 0.6, "min": 0, "max": 1 }
                     },
                     "TopDownCamera": {
                       "focusOffset": { "kind": "vector3", "default": [0, 0, 0] },
@@ -227,17 +235,22 @@ class ComponentSchemaTest {
                     },
                     "Collider": {
                       "shape": { "kind": "enum", "values": ["CIRCLE", "BOX", "POLYGON"], "default": "CIRCLE" },
-                      "radius": { "kind": "float", "default": 0.5 },
-                      "halfX": { "kind": "float", "default": 0.5 },
-                      "halfZ": { "kind": "float", "default": 0.5 },
+                      "radius": { "kind": "float", "default": 0.5, "min": 0, "unit": "m", "help": "of a CIRCLE" },
+                      "halfX": { "kind": "float", "default": 0.5, "min": 0,\
+                 "unit": "m", "help": "half the width of a BOX" },
+                      "halfZ": { "kind": "float", "default": 0.5, "min": 0,\
+                 "unit": "m", "help": "half the depth of a BOX" },
                       "points": { "kind": "floats", "default": null },
-                      "offsetX": { "kind": "float", "default": 0 },
-                      "offsetZ": { "kind": "float", "default": 0 },
-                      "minY": { "kind": "float", "default": 0 },
-                      "maxY": { "kind": "float", "default": 2 },
+                      "offsetX": { "kind": "float", "default": 0, "unit": "m" },
+                      "offsetZ": { "kind": "float", "default": 0, "unit": "m" },
+                      "minY": { "kind": "float", "default": 0, "unit": "m",\
+                 "help": "lower edge, from the object" },
+                      "maxY": { "kind": "float", "default": 2, "unit": "m",\
+                 "help": "upper edge, from the object" },
                       "layer": { "kind": "int", "default": 0 },
                       "mask": { "kind": "int", "default": -1 },
-                      "trigger": { "kind": "boolean", "default": false }
+                      "trigger": { "kind": "boolean", "default": false,\
+                 "help": "notices what enters it and stops nothing" }
                     },
                     "Mover": {
                       "hit": { "kind": "boolean", "default": false },
@@ -281,7 +294,7 @@ class ComponentSchemaTest {
                     },
                     "ParticleEmitter": {
                       "effect": { "kind": "string", "default": null },
-                      "rate": { "kind": "float", "default": 10 },
+                      "rate": { "kind": "float", "default": 10, "min": 0, "help": "particles in a second" },
                       "active": { "kind": "boolean", "default": true },
                       "offsetX": { "kind": "float", "default": 0 },
                       "offsetY": { "kind": "float", "default": 0 },
@@ -292,8 +305,8 @@ class ComponentSchemaTest {
                     },
                     "SoundEmitter": {
                       "sound": { "kind": "string", "default": null },
-                      "volume": { "kind": "float", "default": 1 },
-                      "pitch": { "kind": "float", "default": 1 },
+                      "volume": { "kind": "float", "default": 1, "min": 0, "max": 1 },
+                      "pitch": { "kind": "float", "default": 1, "min": 0.5, "max": 2 },
                       "playing": { "kind": "boolean", "default": true }
                     },
                     "Sample": {

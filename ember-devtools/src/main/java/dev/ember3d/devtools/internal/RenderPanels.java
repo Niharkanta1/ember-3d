@@ -111,7 +111,7 @@ final class RenderPanels {
                 }
             }
         }
-        if (state.lightRanges.get()) {
+        if (state.lightRanges.get() || state.editor.showsLights()) {
             lights(world, debug);
         }
         if (state.colliders.get() || state.editor.showsShapes()) {
@@ -138,6 +138,9 @@ final class RenderPanels {
             int e = ids.get(i);
             Collider c = world.get(e, Collider.class);
             if (c == null || Collision.outline(world, e, outline).size < 6) {
+                continue;
+            }
+            if (c.trigger && !state.colliders.get() && !state.editor.showsTriggers()) {
                 continue;
             }
             Collision.heights(world, e, heights);

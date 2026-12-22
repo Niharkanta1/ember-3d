@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.assets.loaders.FileHandleResolver;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.utils.JsonReader;
 import dev.ember3d.HeadlessGdx;
 import dev.ember3d.assets.internal.AssetManifest;
 import dev.ember3d.assets.internal.GdxAssets;
@@ -84,6 +85,34 @@ class MaterialLibraryTest {
         assertThat(library.get("material.water")).isSameAs(water);
         assertThatThrownBy(() -> library.destroy(water))
                 .hasMessage("material.water is an asset material; only materials from create() are destroyed");
+    }
+
+    /** The editor's unsaved changes (F3-107). */
+    @Test
+    void aPreviewReplacesTheFilesContentUntilItIsTakenBack() {
+        int stamp = library.stamp();
+        library.preview("material.water", new JsonReader().parse(
+                "{ \"version\": 1, \"shader\": \"ember.toon\", \"params\": { \"bands\": 5 }, \"cull\": \"front\" }"));
+        assertThat(library.stamp()).as("models ask again").isGreaterThan(stamp);
+        assertThat(library.get("material.water").shader()).isEqualTo("ember.toon");
+        assertThat(library.get("material.water").getFloat("bands")).isEqualTo(5f);
+        assertThat(library.get("material.water").cull()).isEqualTo(Material.Cull.FRONT);
+
+        assertThatThrownBy(() -> library.preview("material.water", new JsonReader().parse(
+                "{ \"version\": 1, \"shader\": \"ember.toon\", \"params\": { \"bnads\": 5 } }")))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("bnads");
+        assertThat(library.get("material.water").getFloat("bands")).as("a mistake changes nothing").isEqualTo(5f);
+
+        assets.reload(List.of(assets.manifest().find("material.water")));
+        assertThat(library.get("material.water").getFloat("bands")).as("over a hot reload").isEqualTo(5f);
+
+        library.preview("material.water", null);
+        assertThat(library.get("material.water").shader()).isEqualTo("shader.water");
+    }
+
+    @Test
+    void theShadersOfMaterialsAreTheEnginesAndTheGames() {
+        assertThat(library.shaders()).contains("ember.pbr", "ember.toon", "shader.water").doesNotContain("ember.glow");
     }
 
     @Test

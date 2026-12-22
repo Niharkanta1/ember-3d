@@ -132,8 +132,11 @@ public final class Recovery implements AutoCloseable {
             boolean isNew = json.getBoolean("new");
             String onDisk = json.getString("onDisk", null);
             JsonValue start = new JsonReader().parse(isNew || onDisk == null ? text : onDisk);
-            Document<?> document = json.getString("kind").equals("map") ? new MapDocument(found.id(), start)
-                    : new PrefabDocument(found.id(), start, null);
+            Document<?> document = switch (json.getString("kind")) {
+                case "map" -> new MapDocument(found.id(), start);
+                case "material" -> new MaterialDocument(found.id(), start);
+                default -> new PrefabDocument(found.id(), start, null);
+            };
             document.path = json.getString("path");
             document.manifest = json.getString("manifest");
             document.isNew = isNew;
@@ -190,7 +193,7 @@ public final class Recovery implements AutoCloseable {
             JsonValue json = new JsonValue(JsonValue.ValueType.object);
             json.addChild("version", new JsonValue(1));
             json.addChild("id", new JsonValue(d.id()));
-            json.addChild("kind", new JsonValue(d instanceof MapDocument ? "map" : "prefab"));
+            json.addChild("kind", new JsonValue(d instanceof MapDocument ? "map" : d.type()));
             json.addChild("path", new JsonValue(d.path));
             json.addChild("manifest", new JsonValue(d.manifest));
             json.addChild("new", new JsonValue(d.isNew));

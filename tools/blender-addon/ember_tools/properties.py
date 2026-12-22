@@ -158,3 +158,20 @@ def default_value(field):
     if isinstance(value, list):
         return [float(x) for x in value]
     return value
+
+
+def help_text(field):
+    """What the game says about a field (F3-107): its line of help, unit and range; empty for nothing."""
+    if not field:
+        return ""
+    parts = [field["help"]] if field.get("help") else []
+    if field.get("unit"):
+        parts.append("in " + field["unit"])
+    low, high = field.get("min"), field.get("max")
+    if low is not None and high is not None:
+        parts.append("%g to %g" % (low, high))
+    elif low is not None:
+        parts.append("at least %g" % low)
+    elif high is not None:
+        parts.append("at most %g" % high)
+    return "; ".join(parts)

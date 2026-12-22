@@ -46,7 +46,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private final QualityTier tier;
     private final Color clearColor;
     private final Lighting lighting = new Lighting();
-    private final PerspectiveCamera camera;
+    private final WorldCamera camera;
     private final Batch batch;
     private final MaterialLibrary materials;
     private final PostChain post;
@@ -87,7 +87,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         this.post = new PostChain(materials);
         post.setEnvironment(environment);
         this.rebindScene = post::rebind;
-        this.camera = new PerspectiveCamera(FIELD_OF_VIEW, 1f, 1f);
+        this.camera = new WorldCamera(FIELD_OF_VIEW);
         camera.near = NEAR;
         camera.far = FAR;
         camera.position.set(0f, 5f, -10f);
@@ -341,6 +341,12 @@ public final class GdxRenderer implements Renderer, Disposable {
     @Override
     public PerspectiveCamera camera() {
         return camera;
+    }
+
+    @Override
+    public void setFlatView(float height) {
+        camera.flatHeight = height;
+        camera.update();
     }
 
     @Override
