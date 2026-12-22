@@ -372,7 +372,7 @@ final class RenderPanels {
                     l.shadowMapSize = Math.max(0, intValue.get());
                 }
                 f1[0] = l.shadowBias;
-                if (ImGui.dragFloat("Shadow bias", f1, 0.0001f, 0f, 0.1f, "%.4f")) {
+                if (ImGui.dragFloat("Shadow bias (m)", f1, 0.001f, 0f, 0.5f, "%.3f")) {
                     l.shadowBias = f1[0];
                 }
                 intValue.set(l.shadowSoftness);

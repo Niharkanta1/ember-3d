@@ -221,7 +221,7 @@ Scene-wide settings are in `context.renderer().lighting()`:
 | `defaultSun` | on | the sun used when there is no `DirectionalLight` |
 | `shadows`, `shadowDistance` | on, 0 (the graphics level's: 25, 40 or 60 m) | the sun's shadow, out to this distance from the camera |
 | `shadowMapSize` | 0 (the graphics level's size: 1024 at Low, 2048 at Medium and High) | otherwise a power of two from 256 to 4096 |
-| `shadowBias` | 0.0005 | raise it if surfaces show shadow stripes ("acne"); too high, and shadows start away from what casts them |
+| `shadowBias` | 0.01 (metres) | raise it if surfaces show shadow stripes ("acne"); too high, and shadows start away from what casts them |
 | `fog`, `fogColor`, `fogStart`, `fogEnd`, `fogExponent` | off | distance fog |
 
 **Graphics levels.** `GraphicsLevel` `LOW`, `MEDIUM` and `HIGH` set render scale, shadows, grass and more together. Phones

@@ -66,6 +66,7 @@ public final class SceneLights implements Disposable {
     static final Color SUN_COLOR = new Color(1f, 0.97f, 0.92f, 1f);
     /** Depth beyond the shadow square that still casts into it (tall things, the light's slant), metres. */
     static final float SHADOW_DEPTH_MARGIN = 60f;
+    private static final float SHADOW_NEAR = 0.1f;
 
     private static final Log LOG = Log.get("render");
     private static final Vector3 FORWARD = new Vector3(0f, 0f, 1f);
@@ -211,7 +212,7 @@ public final class SceneLights implements Disposable {
             env.remove(ColorAttribute.Fog | FogAttribute.FogEquation);
         }
         if (shadowing) {
-            shadowBias.value = lighting.shadowBias;
+            shadowBias.value = depthBias(lighting.shadowBias, v[EnvironmentStage.SHADOW_DISTANCE]);
             env.set(shadowBias);
         } else {
             env.remove(PBRFloatAttribute.ShadowBias);
@@ -410,6 +411,11 @@ public final class SceneLights implements Disposable {
         return shadowing ? shadowLight : null;
     }
 
+    /** A bias in metres as a part of the shadow map's depth, which grows with the shadow distance. */
+    static float depthBias(float metres, float distance) {
+        return metres / (distance + SHADOW_DEPTH_MARGIN - SHADOW_NEAR);
+    }
+
     /** Puts the shadow light in place of the caster, or turns shadows off for this frame. */
     private void placeShadow(Lighting lighting, float distance, Camera camera) {
         shadowing = false;
@@ -436,7 +442,7 @@ public final class SceneLights implements Disposable {
         shadowLight.color.set(caster.color);
         shadowLight.intensity = caster instanceof DirectionalLightEx ex ? ex.intensity : 1f;
         float d = distance;
-        shadowLight.setViewport(d, d, 0.1f, d + SHADOW_DEPTH_MARGIN);
+        shadowLight.setViewport(d, d, SHADOW_NEAR, d + SHADOW_DEPTH_MARGIN);
         center.set(camera.direction).scl(d * 0.5f).add(camera.position);
         snap(center, shadowLight.direction, d / size, right, up);
         shadowLight.getCamera().up.set(above(shadowLight.direction));

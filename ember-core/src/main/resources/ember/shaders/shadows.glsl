@@ -27,6 +27,7 @@ void ember_shadowVertex(vec4 pos) {
 }
 #else
 #ifdef shadowMapFlag
+uniform mat4 u_shadowMapProjViewTrans;
 uniform float u_shadowBias;
 uniform sampler2D u_shadowTexture;
 uniform float u_shadowPCFOffset;
@@ -104,12 +105,12 @@ float getShadow()
 // Whether the light reaches the surface at the middle of a texel of the map. The surface goes on flat to there (slope:
 // its depth's change along u and v), so that lit ground gets no
 // stripes with a small bias: a large one lets light in under things, and their shadows start away from them.
-float ember_shadowSample(vec2 texel, float size, vec2 slope)
+float ember_shadowSample(vec2 texel, float size, vec2 slope, float bias)
 {
     const vec4 bitShifts = vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0);
     vec2 uv = (texel + 0.5) / size;
     float z = v_shadowMapUv.z + clamp(dot(slope, uv - v_shadowMapUv.xy), -0.01, 0.01);
-    return step(z, dot(texture2D(u_shadowTexture, uv), bitShifts) + u_shadowBias);
+    return step(z, dot(texture2D(u_shadowTexture, uv), bitShifts) + bias);
 }
 
 vec2 ember_shadowSlope()
@@ -120,12 +121,23 @@ vec2 ember_shadowSlope()
     return abs(det) < 1e-14 ? vec2(0.0) : vec2(dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z) / det;
 }
 
+// The bias where the light only grazes the surface: there a curved one strays from "flat to the texel" by more, and
+// would get stripes. Up to a tangent of 2 (light from 27 degrees above it) it is the plain bias, then up to 6 times it.
+float ember_shadowBias(vec2 slope)
+{
+    mat4 m = u_shadowMapProjViewTrans;
+    float across = length(vec3(m[0][0], m[1][0], m[2][0]));
+    float along = length(vec3(m[0][2], m[1][2], m[2][2]));
+    return u_shadowBias * clamp(length(slope) * across / along - 1.0, 1.0, 6.0);
+}
+
 #ifdef EMBER_SHADOW_SOFTNESS
 
 float getShadow()
 {
     float size = 0.5 / u_shadowPCFOffset;
     vec2 slope = ember_shadowSlope();
+    float bias = ember_shadowBias(slope);
     float lit = 0.0;
 #if EMBER_SHADOW_SOFTNESS == 1 || defined(EMBER_SHADOW_STEPPED)
     // nine samples: the part of a square of 2 x 2 texels that is lit
@@ -136,7 +148,7 @@ float getShadow()
         float wy = y == 0 ? 1.0 - part.y : y == 1 ? 1.0 : part.y;
         for (int x = 0; x < 3; x++) {
             float wx = x == 0 ? 1.0 - part.x : x == 1 ? 1.0 : part.x;
-            lit += wx * wy * ember_shadowSample(base + vec2(float(x), float(y)), size, slope);
+            lit += wx * wy * ember_shadowSample(base + vec2(float(x), float(y)), size, slope, bias);
         }
     }
     return lit * 0.25;
@@ -147,7 +159,7 @@ float getShadow()
     for (int i = 0; i < 16; i++) {
         float angle = float(i) * 2.39996323 + turn;
         float r = sqrt((float(i) + 0.5) / 16.0) * 2.0;
-        lit += ember_shadowSample(floor(v_shadowMapUv.xy * size + vec2(cos(angle), sin(angle)) * r), size, slope);
+        lit += ember_shadowSample(floor(v_shadowMapUv.xy * size + vec2(cos(angle), sin(angle)) * r), size, slope, bias);
     }
     return lit / 16.0;
 #endif
@@ -160,11 +172,12 @@ float getShadow()
 {
 	float size = 0.5 / u_shadowPCFOffset;
 	vec2 slope = ember_shadowSlope();
+	float bias = ember_shadowBias(slope);
 	vec2 low = floor(v_shadowMapUv.xy * size - 0.5);
-	return (ember_shadowSample(low, size, slope) +
-			ember_shadowSample(low + vec2(1.0, 0.0), size, slope) +
-			ember_shadowSample(low + vec2(0.0, 1.0), size, slope) +
-			ember_shadowSample(low + vec2(1.0, 1.0), size, slope)) * 0.25;
+	return (ember_shadowSample(low, size, slope, bias) +
+			ember_shadowSample(low + vec2(1.0, 0.0), size, slope, bias) +
+			ember_shadowSample(low + vec2(0.0, 1.0), size, slope, bias) +
+			ember_shadowSample(low + vec2(1.0, 1.0), size, slope, bias)) * 0.25;
 }
 
 #endif // EMBER_SHADOW_SOFTNESS

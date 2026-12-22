@@ -9,7 +9,8 @@
 float ember_groundShadow()
 {
 	float size = 0.5 / u_shadowPCFOffset;
-	float lit = ember_shadowSample(floor(v_shadowMapUv.xy * size), size, ember_shadowSlope());
+	vec2 slope = ember_shadowSlope();
+	float lit = ember_shadowSample(floor(v_shadowMapUv.xy * size), size, slope, ember_shadowBias(slope));
 	return EMBER_SHADOW_FADE(mix(u_shadowBrightness, 1.0, lit));
 }
 #endif

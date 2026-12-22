@@ -157,6 +157,14 @@ class SceneLightsTest {
     }
 
     @Test
+    void theShadowBiasIsTheSameLengthAtEveryShadowDistance() {
+        for (float distance : new float[] {25f, 40f, 60f}) {
+            float depth = distance + SceneLights.SHADOW_DEPTH_MARGIN - 0.1f;
+            assertThat(SceneLights.depthBias(0.01f, distance) * depth).isCloseTo(0.01f, within(1e-6f));
+        }
+    }
+
+    @Test
     void theShadowCentreMovesInWholeTexels() {
         Vector3 dir = new Vector3(-0.5f, -1f, -0.35f).nor();
         Vector3 r = new Vector3();

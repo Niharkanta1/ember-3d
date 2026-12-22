@@ -110,8 +110,8 @@ public final class Lighting {
     public float shadowDistance;   // 0: the graphics level's (F3-083); 30f until 2026-12-19
     /** Pixels, a power of two from 256 to 4096, or 0 (the default) for the tier's size. */
     public int shadowMapSize;
-    /** Depth bias against shadow acne (stripes on lit faces), in depth-map units. */
-    public float shadowBias = 0.0005f;   // 0.002 until 2026-12-19
+    /** Depth bias against shadow acne (stripes on lit faces), in metres. */
+    public float shadowBias = 0.01f;   // a part of the map's depth until 2026-12-22
 
     public boolean fog = false;
     /** Alpha 0 (the default) uses the renderer's clear colour. */
@@ -251,6 +251,18 @@ world().add(torch, new PointLight());
   shadows began beside crates and characters. The default is now 0.0005 (4.5 cm).
 - Every plain shadow sample now follows the surface's slope to its texel, as the soft edges of F3-073 did already
   (`ember/shadows.glsl`); without that the small bias would give stripes.
+
+**The bias is metres (2026-12-22, a gap reported by the developer from `demo-physics` in the editor)**
+- 0.0005 was a part of the map's depth, which is the shadow distance and 60 m more: 4.5 cm at 30 m, but 6 cm at the
+  60 m of the High level (F3-083). Only faces turned away from the sun are drawn into the map, so the ground right
+  behind a crate's bottom edge was within the bias, and lit. The bodies do not float: 37 crates at rest had their lowest
+  corner 0.5 cm in the ground (median).
+- `Lighting.shadowBias` is now in metres, 0.01 by default, the same at every shadow distance. No scene set its own.
+- 1 cm alone gave faint stripes on demo-ground's steep curved wall. Where the sun stands less than 27 degrees above a
+  surface, the bias now grows with the slope, up to 6 times (`ember_shadowBias` in `ember/shadows.glsl`).
+- Compared with the old bias on desktop at High and Low, by script: every game and demo except the platformers, which
+  stayed on their titles. The steeper bias was then checked in five of them. **Not checked on a phone**: neither the
+  look nor the cost of the few more operations per pixel, which `ember.ground` has too.
 
 ## Risks/open questions
 - **Q1 — where the settings live.** Proposed: `renderer.lighting()`, set by scenes. Alternative: a settings component

@@ -14,6 +14,8 @@ import dev.ember3d.core.PublicApi;
 @PublicApi
 public final class Lighting {
 
+    private static final float DEFAULT_SHADOW_BIAS = 0.01f;
+
     /** Ambient light colour, linear 0-1. */
     public final Color ambientColor = new Color(Color.WHITE);
     /** Ambient brightness, 0 or more. */
@@ -34,10 +36,10 @@ public final class Lighting {
      */
     public int shadowMapSize;
     /**
-     * Depth bias against shadow acne (stripes on lit faces), in depth-map units (0.0005 is 4.5 cm for a
-     * shadow distance of 30 m), 0 or more. Larger values move shadows away from the things that cast them.
+     * Metres behind a surface that its own shadow leaves out, 0 or more, against shadow acne (stripes on lit faces).
+     * Larger values move shadows away from the things that cast them. The same at every shadow distance.
      */
-    public float shadowBias = 0.0005f;
+    public float shadowBias = DEFAULT_SHADOW_BIAS;
 
     /** Whether distant models fade into {@link #fogColor}. */
     public boolean fog;
@@ -81,7 +83,7 @@ public final class Lighting {
         shadows = true;
         shadowDistance = 0f;
         shadowMapSize = 0;
-        shadowBias = 0.0005f;
+        shadowBias = DEFAULT_SHADOW_BIAS;
         fog = false;
         fogColor.set(0f, 0f, 0f, 0f);
         fogStart = 20f;
