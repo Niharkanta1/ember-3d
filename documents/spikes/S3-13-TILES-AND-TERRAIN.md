@@ -120,7 +120,7 @@ On the desktop every case but one entity a tile (6.3 ms) took at most 1.1 ms a f
 ## Consequences
 1. **F3-109:** merged meshes, 16 x 16 cells, one a material; a compound shape a chunk. Limits stay.
 2. **F3-113:** 64 cells a chunk; up to 4 layers; 512 textures on the phone; holes are missing samples; the drawn
-   diagonal is Jolt's. **Proposed to the developer:** no levels of detail and no skirts in the first version.
+   diagonal is Jolt's. No levels of detail and no skirts in the first version (the developer, 2026-12-22).
 3. **F3-116:** trees are instanced `Model`s with shadows; neither `ModelInstances` nor merged meshes are needed.
    `ModelInstances` stays for grass.
 4. The spike can be deleted once I3-1210 has its own scene for the budgets.
