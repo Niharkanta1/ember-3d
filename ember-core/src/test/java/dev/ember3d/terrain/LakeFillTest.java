@@ -84,7 +84,7 @@ class LakeFillTest {
     private Terrain land(TerrainData data, String waters) {
         List<String> problems = new ArrayList<>();
         Terrain out = Terrain.read(assets, "terrain.x", new JsonReader().parse("{ \"version\": 1, \"data\": \"x\", "
-                + "\"waters\": [ " + waters + " ] }"), data, new Vector3(0f, 10f, 0f), problems);
+                + "\"waters\": [ " + waters + " ] }"), data, null, new Vector3(0f, 10f, 0f), problems);
         assertThat(problems).isEmpty();
         return out;
     }

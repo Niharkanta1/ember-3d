@@ -1,7 +1,19 @@
-{ "version": 1, "data": "heights.hills", "look": "toon",
+{
+  "version": 1,
+  "data": "heights.hills",
+  "look": "toon",
   "layers": [
     { "name": "grass", "texture": "texture.ground-grass", "metres": 6, "step": "grass" },
     { "name": "rock", "texture": "texture.ground-rock", "metres": 8, "step": "stone" },
     { "name": "sand", "texture": "texture.ground-sand", "metres": 5, "step": "sand" },
     { "name": "snow", "texture": "texture.ground-snow", "metres": 9, "step": "snow" } ],
-  "steep": { "layer": "rock", "from": 38, "to": 46 } }
+  "steep": { "layer": "rock", "from": 38, "to": 46 },
+  "plants": "plants.hills",
+  "grass": [
+    { "name": "meadow", "color": "#6f9a44", "height": 0.35, "density": 4 },
+    { "name": "tall", "color": "#93a84a", "height": 0.7, "density": 2 } ],
+  "trees": [
+    { "name": "oak", "model": "model.tree-broadleaf", "trunk": 0.3, "height": 3, "spacing": 6 },
+    { "name": "bush", "model": "model.tree-bush", "trunk": 0, "spacing": 4 } ],
+  "editor": { "plants": { "grass meadow": { "layers": ["grass"], "slope": [0, 38], "patches": 0.2 }, "grass tall": { "layers": ["grass"], "slope": [0, 38], "patches": 0.55 }, "trees oak": { "layers": ["grass"], "slope": [0, 30], "patches": 0.5 }, "trees bush": { "layers": ["grass"], "slope": [0, 38], "patches": 0.5 } } }
+}

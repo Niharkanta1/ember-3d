@@ -224,6 +224,7 @@ final class TerrainLayers {
                 out = TerrainPath.with(out, paths.stream().map(p -> !p.layer().equals(from) ? p
                         : new TerrainPath(to, p.width(), p.ease(), p.points())).toList());
             }
+            out = PlantRule.renamedLayer(out, from, to);
             JsonValue rule = LayerRules.rule(json, from);
             return rule == null ? out : LayerRules.with(LayerRules.with(out, from, null), to, Rule.of(rule));
         });
@@ -259,7 +260,7 @@ final class TerrainLayers {
                 return list;
             });
             json = name.equals(steepLayer(json)) ? PrefabPanel.with(json, "steep", null) : json;
-            return g.layers(from).withSettings(LayerRules.with(json, name, null));
+            return g.layers(from).withSettings(PlantRule.renamedLayer(LayerRules.with(json, name, null), name, null));
         });
         chosen = 0;
     }

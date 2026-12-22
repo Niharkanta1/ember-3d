@@ -1687,10 +1687,15 @@ public final class EditorChecks {
         });
         picture("terrain-sculpt", 10);
         layersPathsAndWater();
+        plants();
         after(3, () -> command("file.saveAll"));
         after(60, () -> {
             expect(program.openFile() == null || !program.openFile().unsaved(), "both files are saved");
             expect(Files.exists(tiled("terrain/check-hills.terrain")), "the heights are saved");
+            expect(Files.exists(tiled("terrain/check-hills.plants")), "the plants are saved");
+            expect(read(tiled("manifest.json")).contains("plants.check-hills"), "and named in the manifest");
+            expect(yardText().contains("\"painted") && yardText().contains("prefab.barrel"),
+                    "the barrels are in the map");
             program.activate("map.check-yard");
         });
         after(20, () -> expect(mapProblems().isEmpty(), "the map must be right: " + mapProblems()));
@@ -1749,6 +1754,61 @@ public final class EditorChecks {
         picture("terrain-path", 10);
     }
 
+    /** F3-116: grass and trees by rule, a clearing by brush, barrels as objects of the map. */
+    private void plants() {
+        after(3, () -> inEditor(e -> {
+            e.plantForCheck("GRASS", "meadow");
+            e.plantForCheck("TREES", "model.tree-broadleaf");
+            e.plantForCheck("OBJECTS", "prefab.barrel");
+            e.terrainForCheck("plants", 1f, 0.5f, 0f, 2f);
+        }));
+        after(3, () -> {
+            long from = System.nanoTime();
+            ground("plant", 0);
+            ground("plant", 1);
+            say("grass and %.0f trees on 512 x 512 m in %.0f ms", ground("trees"), (System.nanoTime() - from) / 1e6);
+            expect(ground("trees") > 500, "the rules plant a forest: " + ground("trees"));
+        });
+        after(3, () -> {
+            ground("tool", 13);
+            ground("brush", 60, 8, 0.4f);
+            inEditor(e -> e.lookForCheck(-30f, -35f));
+        });
+        after(1, () -> hold(true, GLFW.GLFW_KEY_LEFT_CONTROL));
+        sculpt(-90, -20, -40, -20);
+        after(1, () -> hold(false, GLFW.GLFW_KEY_LEFT_CONTROL));
+        float[] trees = new float[1];
+        after(3, () -> {
+            trees[0] = ground("trees");
+            command("edit.undo");
+        });
+        after(3, () -> {
+            expect(ground("trees") > trees[0] + 5, "the brush takes trees and undo brings them back: " + trees[0]
+                    + " and " + ground("trees"));
+            command("edit.redo");
+        });
+        after(3, () -> {
+            expect(ground("trees") == trees[0], "redo takes them again");
+            ground("tool", 14);
+        });
+        sculpt(-90, -20, -50, -20);
+        after(3, () -> inEditor(e -> e.lookForCheck(-30f, -14f, -70f, 5f, 0f, 34f)));
+        after(60, () -> {
+            say("%.0f tufts are shown", ground("tufts"));
+            expect(ground("tufts") > 5000, "grass is shown round the camera");
+            float[][] at = new float[1][];
+            inEditor(e -> at[0] = e.groundForCheck(-70, -20));
+            pointer(at[0][0], at[0][1], false);
+        });
+        picture("terrain-plants", 20);
+        after(3, () -> command("edit.undo"));
+        after(3, () -> {
+            expect(ground("objects") < 5, "undo takes the barrels out of the map: " + ground("objects"));
+            command("edit.redo");
+        });
+        after(3, () -> expect(ground("objects") > 50, "redo puts them back: " + ground("objects")));
+    }
+
     private float heightBefore;
 
     /** The line of a room in a dungeon's file, without what depends on the others. */
@@ -1803,7 +1863,7 @@ public final class EditorChecks {
                     "tilemaps/stamps/check-room.stamp.json", "tilemaps/stamps", "tilesets/check-set.tileset.json",
                     "dungeons/check-crypt.dungeon.json", "maps/check-crypt.map.json",
                     "tilemaps/check-crypt.tilemap.json", "terrain/check-hills.terrain",
-                    "terrain/check-hills.terrain.json")) {
+                    "terrain/check-hills.terrain.json", "terrain/check-hills.plants")) {
                 try {
                     Files.deleteIfExists(tiled(made));
                 } catch (IOException e) {

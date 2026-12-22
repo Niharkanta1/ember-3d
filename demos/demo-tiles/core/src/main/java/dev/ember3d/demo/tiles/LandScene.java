@@ -15,6 +15,7 @@ import dev.ember3d.physics.Physics;
 import dev.ember3d.scene3d.LevelLoader;
 import dev.ember3d.terrain.Terrain;
 import dev.ember3d.terrain.TerrainData;
+import dev.ember3d.terrain.TerrainPlantSystem;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -39,6 +40,7 @@ final class LandScene extends Scene {
     private String text = "";
     private float time;
     private int calls;
+    private int tufts;
     private long begun;
     private boolean told;
 
@@ -85,7 +87,7 @@ final class LandScene extends Scene {
         } else {
             List<String> problems = new ArrayList<>();
             land = Terrain.read(context.assets(), "terrain.hills", context.assets().get("terrain.hills",
-                    JsonValue.class), data, null, problems);
+                    JsonValue.class), data, null, null, problems);
             land.place(world(), context.prefabs().registry(), null);
             land.update(Long.MAX_VALUE);
         }
@@ -97,6 +99,9 @@ final class LandScene extends Scene {
                 land.sizeX(), land.sizeZ(), (loaded - start) / 1e6, (solid - loaded) / 1e6,
                 (TilesDemo.memory.getAsLong() - before) / 1e6);
         tell(text);
+        context.renderer().graphics().instancedShadows = true;   // of the trees
+        context.renderer().setGraphicsLevel(context.renderer().graphicsLevel());
+        world().addSystem(new TerrainPlantSystem(world(), context.renderer()));
         context.renderer().environment().show("env.hills");
         context.renderer().camera().far = 400f;
         context.renderer().camera().fieldOfView = 60f;
@@ -124,12 +129,15 @@ final class LandScene extends Scene {
         camera.up.set(Vector3.Y);
         camera.lookAt(target.set(-camera.position.x, 0f, -camera.position.z));
         if (time > WARM && time < WARM + ROUND) {
+            tufts = Math.max(tufts, land.plants().tufts());
             calls = Math.max(calls, context().renderer().renderCallsLastFrame());
             frames.add(delta * 1000f);
         } else if (time > WARM + ROUND && !told) {
             told = true;
-            String line = String.format(Locale.ROOT, "%d draw calls at most, CPU %.2f ms a frame, frames %.1f ms (95%%:"
-                    + " %.1f)", calls, part(cpu, 0.5f), part(frames, 0.5f), part(frames, 0.95f));
+            String line = String.format(Locale.ROOT,
+                    "%d trees, %d tufts, %d draw calls at most, CPU %.2f ms a frame, frames %.1f ms (95%%:"
+                    + " %.1f)", land.plants().trees(), tufts, calls, part(cpu, 0.5f), part(frames, 0.5f), part(frames,
+                            0.95f));
             tell(line);
             text += "\n" + line;
         }

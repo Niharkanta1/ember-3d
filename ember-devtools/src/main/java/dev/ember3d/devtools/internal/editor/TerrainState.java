@@ -41,9 +41,17 @@ final class TerrainState {
     private final Block[] blocks;
     /** The same without its paths; null if it has none (F3-115). */
     private final TerrainState under;
+    /** Its grass and trees (F3-116). */
+    final PlantState plants;
 
     private TerrainState(TerrainState like, JsonValue settings, Block[] blocks, TerrainState under) {
+        this(like, settings, blocks, under, like.plants);
+    }
+
+    private TerrainState(TerrainState like, JsonValue settings, Block[] blocks, TerrainState under,
+            PlantState plants) {
         this.under = under;
+        this.plants = plants;
         cellsX = like.cellsX;
         cellsZ = like.cellsZ;
         spacing = like.spacing;
@@ -61,6 +69,7 @@ final class TerrainState {
         low = data.low();
         high = data.high();
         this.settings = settings;
+        plants = PlantState.empty(cellsX * spacing, cellsZ * spacing);
         under = null;
         across = cellsX / SIZE + 1;
         blocks = new Block[across * (cellsZ / SIZE + 1)];
@@ -133,8 +142,12 @@ final class TerrainState {
 
     /** Degrees, from the samples round a place in metres from the corner. */
     float slope(float x, float z) {
-        float dx = (ground(x + spacing, z) - ground(x - spacing, z)) / (2f * spacing);
-        float dz = (ground(x, z + spacing) - ground(x, z - spacing)) / (2f * spacing);
+        float x0 = Math.max(0f, x - spacing);   // at the edge from one side only
+        float z0 = Math.max(0f, z - spacing);
+        float x1 = Math.min(sizeX(), x + spacing);
+        float z1 = Math.min(sizeZ(), z + spacing);
+        float dx = (ground(x1, z) - ground(x0, z)) / Math.max(0.01f, x1 - x0);
+        float dz = (ground(x, z1) - ground(x, z0)) / Math.max(0.01f, z1 - z0);
         return (float) Math.toDegrees(Math.atan(Math.sqrt(dx * dx + dz * dz)));
     }
 
@@ -150,6 +163,11 @@ final class TerrainState {
         return new TerrainState(this, settings, blocks, under == null ? null : under.withSettings(settings));
     }
 
+    TerrainState withPlants(PlantState plants) {
+        return plants == this.plants ? this : new TerrainState(this, settings, blocks,
+                under == null ? null : under.withPlants(plants), plants);
+    }
+
     /** The ground without its paths, which is what brushes work on. */
     TerrainState under() {
         return under == null ? this : under;
@@ -157,7 +175,7 @@ final class TerrainState {
 
     /** This, with paths, over the ground without them. */
     TerrainState over(TerrainState ground) {
-        return new TerrainState(this, ground.settings, blocks, ground);
+        return new TerrainState(this, ground.settings, blocks, ground, ground.plants);
     }
 
     /** The same with the blocks of another state wherever they say the same, so that nothing seems to be different. */
@@ -272,7 +290,7 @@ final class TerrainState {
     }
 
     boolean sameAs(TerrainState other) {
-        if (!isLike(other)) {
+        if (!isLike(other) || !plants.sameAs(other.plants)) {
             return false;
         }
         for (int i = 0; i < blocks.length; i++) {
@@ -288,7 +306,7 @@ final class TerrainState {
 
     /** The memory of what this has and the other does not. */
     long bytesBeside(TerrainState other) {
-        long out = 0;
+        long out = plants.bytesBeside(other.plants);
         for (int i = 0; i < blocks.length; i++) {
             Block a = blocks[i];
             Block b = isLike(other) ? other.blocks[i] : null;

@@ -62,6 +62,16 @@ final class BodyWord implements LevelWord {
     }
 
     @Override
+    public void applyTrunk(World world, int entity, float radius, float height) {
+        RigidBody body = new RigidBody();
+        body.shape = RigidBody.Shape.CYLINDER;
+        body.radius = radius;
+        body.height = height;
+        body.offset.set(0f, height / 2f, 0f);
+        world.add(entity, body);
+    }
+
+    @Override
     public void applyHeights(World world, int entity, float[] heights, int side, float spacing) {
         world.remove(entity, RigidBody.class);
         for (float height : heights) {

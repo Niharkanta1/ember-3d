@@ -1,5 +1,6 @@
 package dev.ember3d.terrain;
 
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import java.util.ArrayList;
@@ -19,6 +20,17 @@ final class TerrainStyle {
         float metres = 4f;
         String nav = "walk";
         String step;
+        private Color ground;
+
+        /** Its colour in linear light. */
+        Color ground() {
+            if (ground == null) {
+                Color c = Color.valueOf(color);
+                ground = new Color((float) Math.pow(c.r, 2.2), (float) Math.pow(c.g, 2.2), (float) Math.pow(c.b, 2.2),
+                        1f);
+            }
+            return ground;
+        }
     }
 
     /** Up to {@link #WATERS}. Places are metres from the terrain's middle, heights those of the terrain. */
@@ -33,11 +45,47 @@ final class TerrainStyle {
         float deep = 0.9f;
     }
 
+    /** One of up to {@link #GRASSES} (F3-116). */
+    static final class Grass {
+        String name;
+        String model;
+        String material;
+        String color = "#6f9a44";
+        float height = 0.4f;
+        float density = 4f;
+        float small = 0.8f;
+        float large = 1.2f;
+        float sway = 1f;
+        float slope = 45f;
+        boolean wet;
+        int[] tints = {0, 1, 2, 3, 4, 5, 6, 7};
+    }
+
+    /** One of up to {@link #TREES} (F3-116). */
+    static final class Tree {
+        String name;
+        String model;
+        String far;
+        float farFrom = 50f;
+        String material;
+        float trunk = 0.25f;
+        float height = 3f;
+        float sink = 0.05f;
+    }
+
     static final int WATERS = 16;
+    static final int GRASSES = 8;
+    static final int TREES = 16;
     private static final Set<String> KEYS = Set.of("version", "data", "look", "bands", "layers", "steep", "paths",
-            "waters", "editor");
+            "waters", "plants", "grass", "trees", "editor");
     private static final Set<String> WATER_KEYS = Set.of("height", "material", "from", "shape", "nav", "deep");
     private static final Set<String> LAYER_KEYS = Set.of("name", "color", "texture", "metres", "nav", "step");
+    private static final Set<String> GRASS_KEYS = Set.of("name", "model", "material", "color", "height", "density",
+            "size", "sway", "slope", "wet", "tints");
+    /** {@code size} and {@code spacing} are for the editor, which puts the trees. */
+    private static final Set<String> TREE_KEYS = Set.of("name", "model", "far", "farFrom", "material", "trunk",
+            "height",
+            "sink", "size", "spacing");
     private static final Set<String> STEEP_KEYS = Set.of("layer", "from", "to");
 
     /** The asset with the numbers, of type {@code binary}. */
@@ -46,6 +94,12 @@ final class TerrainStyle {
     float bands = 3f;
     final List<Layer> layers = new ArrayList<>();
     final List<Water> waters = new ArrayList<>();
+    /** The asset with the plants, of type {@code binary}; null for none. */
+    String plants;
+    final List<Grass> grass = new ArrayList<>();
+    /** The settings of grass and trees as text, to see whether others are different. */
+    String growing;
+    final List<Tree> trees = new ArrayList<>();
     /** The layer steep places take, or -1. */
     int steep = -1;
     float steepFrom = 35f;
@@ -128,6 +182,27 @@ final class TerrainStyle {
                 waters.add(water);
             }
         }
+        plants = text(json, "plants", null, "");
+        growing = get(json, "grass") + "/" + get(json, "trees");
+        list = kinds(json, "grass");
+        for (JsonValue v = list == null ? null : list.child; v != null; v = v.next) {
+            if (grass.size() == GRASSES) {
+                problem("", "a terrain has up to " + GRASSES + " kinds of grass; the others are left out");
+                break;
+            }
+            grass.add(grass(assets, v, ", grass " + (grass.size() + 1)));
+        }
+        list = kinds(json, "trees");
+        for (JsonValue v = list == null ? null : list.child; v != null; v = v.next) {
+            if (trees.size() == TREES) {
+                problem("", "a terrain has up to " + TREES + " kinds of trees; the others are left out");
+                break;
+            }
+            Tree tree = tree(assets, v, ", trees " + (trees.size() + 1));
+            if (tree != null) {
+                trees.add(tree);
+            }
+        }
         JsonValue s = get(json, "steep");
         if (s != null) {
             known(s, STEEP_KEYS, ", steep");
@@ -197,6 +272,91 @@ final class TerrainStyle {
             return null;
         }
         return out;
+    }
+
+    private JsonValue kinds(JsonValue json, String key) {
+        JsonValue list = get(json, key);
+        if (list != null && !list.isArray()) {
+            problem("", "\"" + key + "\" must be a list");
+            return null;
+        }
+        return list;
+    }
+
+    private Grass grass(Assets assets, JsonValue v, String at) {
+        Grass out = new Grass();
+        known(v, GRASS_KEYS, at);
+        out.name = text(v, "name", "grass " + (grass.size() + 1), at);
+        if (grass.stream().anyMatch(g -> g.name.equals(out.name))) {
+            problem(at, "another kind is called \"" + out.name + "\"");
+        }
+        out.model = asset(assets, v, "model", at);
+        out.material = asset(assets, v, "material", at);
+        out.color = text(v, "color", out.color, at);
+        if (!out.color.matches("#[0-9a-fA-F]{6}")) {
+            problem(at, "\"color\" must be \"#rrggbb\" (was \"" + out.color + "\")");
+            out.color = "#6f9a44";
+        }
+        out.height = number(v, "height", out.height, 0.02f, 5f, at);
+        out.density = number(v, "density", out.density, 0.05f, 32f, at);
+        out.sway = number(v, "sway", out.sway, 0f, 1f, at);
+        out.slope = number(v, "slope", out.slope, 0f, 90f, at);
+        JsonValue wet = get(v, "wet");
+        out.wet = wet != null && wet.isBoolean() && wet.asBoolean();
+        JsonValue size = get(v, "size");
+        if (isPlace(size) && size.getFloat(0) >= 0.5f && size.getFloat(1) >= size.getFloat(0)
+                && size.getFloat(1) <= 1.5f) {
+            out.small = size.getFloat(0);
+            out.large = size.getFloat(1);
+        } else if (size != null) {
+            problem(at, "\"size\" must be [smallest, largest], from 0.5 to 1.5");
+        }
+        JsonValue tints = get(v, "tints");
+        if (tints != null) {
+            boolean good = tints.isArray() && tints.size > 0;
+            for (JsonValue t = tints.child; good && t != null; t = t.next) {
+                good = t.isNumber() && t.asInt() >= 0 && t.asInt() < 8;
+            }
+            if (good) {
+                out.tints = tints.asIntArray();
+            } else {
+                problem(at, "\"tints\" must be a list of numbers from 0 to 7");
+            }
+        }
+        return out;
+    }
+
+    /** Null, with the reason added, if it has no model. */
+    private Tree tree(Assets assets, JsonValue v, String at) {
+        Tree out = new Tree();
+        known(v, TREE_KEYS, at);
+        out.name = text(v, "name", "tree " + (trees.size() + 1), at);
+        if (trees.stream().anyMatch(t -> t.name.equals(out.name))) {
+            problem(at, "another kind is called \"" + out.name + "\"");
+        }
+        out.model = asset(assets, v, "model", at);
+        if (out.model == null) {
+            problem(at, "\"" + out.name + "\" needs a \"model\"");
+            return null;
+        }
+        out.far = asset(assets, v, "far", at);
+        out.farFrom = number(v, "farFrom", out.farFrom, 1f, 10_000f, at);
+        out.material = asset(assets, v, "material", at);
+        out.trunk = number(v, "trunk", out.trunk, 0f, 20f, at);
+        out.height = number(v, "height", out.height, 0.1f, 100f, at);
+        out.sink = number(v, "sink", out.sink, 0f, 10f, at);
+        return out;
+    }
+
+    /** The ID of a model or material, or null. */
+    private String asset(Assets assets, JsonValue v, String key, String at) {
+        String id = text(v, key, null, at);
+        String type = key.equals("material") ? key : "model";
+        if (id != null && !type.equals(assets.type(id))) {
+            problem(at, "'" + id + "' is no " + type);
+            return null;
+        }
+        return id;
     }
 
     private static boolean isPlace(JsonValue v) {

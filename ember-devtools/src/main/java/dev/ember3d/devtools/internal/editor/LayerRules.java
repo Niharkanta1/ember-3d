@@ -65,7 +65,7 @@ final class LayerRules {
             near |= rules[i] != null && rules[i].water > 0f;
         }
         if (near) {
-            toWater = distances(wet);
+            toWater = distances(ground, wet);
         }
     }
 
@@ -100,7 +100,7 @@ final class LayerRules {
     }
 
     /** Metres to the next water of every sample, near enough: along rows, columns and diagonals. */
-    private float[] distances(Wet wet) {
+    static float[] distances(TerrainState ground, Wet wet) {
         int side = ground.cellsX + 1;
         int deep = ground.cellsZ + 1;
         float[] out = new float[side * deep];

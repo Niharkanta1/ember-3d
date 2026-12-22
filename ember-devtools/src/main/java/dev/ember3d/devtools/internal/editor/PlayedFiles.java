@@ -31,7 +31,7 @@ public final class PlayedFiles {
             out.put(each.path, each.text().get().getBytes(StandardCharsets.UTF_8));
             for (Document.Part part : each.parts()) {
                 out.put(part.path(), part.bytes());
-                if (each.isNew) {
+                if (each.isAdded(part)) {
                     entries = PrefabFiles.withEntry(entries == null ? Files.readString(assetsDir.resolve(manifest))
                             : entries, manifest, part.id(), part.path(), part.type());
                 }

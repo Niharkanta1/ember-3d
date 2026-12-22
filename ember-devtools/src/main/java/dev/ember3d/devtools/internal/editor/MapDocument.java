@@ -503,7 +503,7 @@ final class MapDocument extends Document<MapDocument.State> {
         return used;
     }
 
-    private static String freeName(Set<String> used, String wanted) {
+    static String freeName(Set<String> used, String wanted) {
         int dash = wanted.lastIndexOf('-');
         String stem = wanted;
         int number = 1;

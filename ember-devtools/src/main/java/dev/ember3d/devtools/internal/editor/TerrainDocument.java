@@ -4,6 +4,8 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.terrain.TerrainData;
+import dev.ember3d.terrain.TerrainPlantData;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.function.Supplier;
@@ -19,6 +21,11 @@ final class TerrainDocument extends Document<TerrainState> {
     static final String NUMBERS = ".terrain";
     /** Only in the text of {@link #whole}: the binary file. */
     private static final String HEIGHTS = "heights";
+    /** Only in that text: the file of the grass and trees (F3-116). */
+    private static final String PLANTED = "planted";
+    /** The key with the ID of that file. */
+    private static final String PLANTS = "plants";
+    private static final String PLANTS_ENDING = ".plants";
     /** What only the editor needs; games do not look at it. */
     static final String EDITOR = "editor";
     /** In that: the ground without the paths, where they changed it (F3-115). */
@@ -27,6 +34,8 @@ final class TerrainDocument extends Document<TerrainState> {
     private TerrainState state;
     /** The path of the binary file, relative to the assets folder. */
     private final String numbersPath;
+    /** The same of the plants; null for beside it. */
+    private String plantsPath;
 
     /** @param data the samples, or null when the settings have them in them */
     TerrainDocument(String id, JsonValue json, TerrainData data, String numbersPath) {
@@ -36,7 +45,7 @@ final class TerrainDocument extends Document<TerrainState> {
         if (its == null) {
             throw new IllegalArgumentException("its heights are missing");
         }
-        state = state(new TerrainState(its, settings(json)), json);
+        state = planted(state(new TerrainState(its, settings(json)), json), plants(json));
         this.numbersPath = numbersPath;
     }
 
@@ -50,7 +59,15 @@ final class TerrainDocument extends Document<TerrainState> {
         }
         byte[] bytes = assets.get(data, byte[].class);
         TerrainDocument out = new TerrainDocument(id, json, TerrainData.read(bytes), assets.path(data));
-        out.opened(List.of(new Part(data, out.numbersPath, "binary", bytes)));
+        List<Part> parts = new ArrayList<>(List.of(new Part(data, out.numbersPath, "binary", bytes)));
+        String plants = json.getString(PLANTS, null);
+        if (plants != null && "binary".equals(assets.type(plants)) && assets.isLoaded(plants)) {
+            byte[] its = assets.get(plants, byte[].class);
+            out.put(planted(out.state, TerrainPlantData.read(its)));
+            out.plantsPath = assets.path(plants);
+            parts.add(new Part(plants, out.plantsPath, "binary", its));
+        }
+        out.opened(parts);
         return out;
     }
 
@@ -93,10 +110,22 @@ final class TerrainDocument extends Document<TerrainState> {
         return text == null ? null : TerrainData.read(Base64.getDecoder().decode(text));
     }
 
+    /** The plants that a whole text has in it, or null. */
+    static TerrainPlantData plants(JsonValue json) {
+        String text = json == null ? null : json.getString(PLANTED, null);
+        return text == null ? null : TerrainPlantData.read(Base64.getDecoder().decode(text));
+    }
+
+    private static TerrainState planted(TerrainState state, TerrainPlantData plants) {
+        return plants == null ? state
+                : state.withPlants(PlantState.of(plants).resized(state.sizeX(), state.sizeZ()));
+    }
+
     /** The settings without the samples. */
     static JsonValue settings(JsonValue json) {
         JsonValue out = PrefabDocument.copy(json);
         out.remove(HEIGHTS);
+        out.remove(PLANTED);
         JsonValue editor = out.get(EDITOR);
         if (editor != null) {
             editor.remove(GROUND);
@@ -114,10 +143,14 @@ final class TerrainDocument extends Document<TerrainState> {
     /** The settings with that ground, as they are saved. */
     private static JsonValue saved(TerrainState state) {
         byte[] ground = state.underPaths();
-        if (ground == null) {
-            return state.settings;
+        JsonValue settings = state.settings;
+        if (hasPlants(state) && !settings.has(PLANTS)) {
+            settings = PrefabPanel.with(settings, PLANTS, new JsonValue(plantsId(state)));
         }
-        JsonValue out = PrefabDocument.copy(state.settings);
+        if (ground == null) {
+            return settings;
+        }
+        JsonValue out = PrefabDocument.copy(settings);
         JsonValue editor = out.get(EDITOR);
         if (editor == null) {
             editor = new JsonValue(JsonValue.ValueType.object);
@@ -125,6 +158,15 @@ final class TerrainDocument extends Document<TerrainState> {
         }
         editor.addChild(GROUND, new JsonValue(Base64.getEncoder().encodeToString(ground)));
         return out;
+    }
+
+    private static boolean hasPlants(TerrainState state) {
+        return state.settings.has(PLANTS) || !state.plants.isEmpty();
+    }
+
+    private static String plantsId(TerrainState state) {
+        String data = state.settings.getString("data");
+        return state.settings.getString(PLANTS, PLANTS + "." + data.substring(data.indexOf('.') + 1));
     }
 
     /** The height an untouched place has. */
@@ -148,9 +190,9 @@ final class TerrainDocument extends Document<TerrainState> {
         check(json);
         TerrainData its = heights(json);
         if (its == null) {
-            return TerrainPath.over(state.under().withSettings(settings(json)));
+            return TerrainPath.over(state.under().withSettings(settings(json)));   // with the plants as they are
         }
-        return state(new TerrainState(its, settings(json)), json);
+        return planted(state(new TerrainState(its, settings(json)), json), plants(json));
     }
 
     @Override
@@ -165,13 +207,22 @@ final class TerrainDocument extends Document<TerrainState> {
         return () -> {
             JsonValue out = PrefabDocument.copy(saved(now));
             out.addChild(HEIGHTS, new JsonValue(Base64.getEncoder().encodeToString(now.data().write())));
+            if (hasPlants(now)) {
+                out.addChild(PLANTED, new JsonValue(Base64.getEncoder().encodeToString(now.plants.data().write())));
+            }
             return text(out);
         };
     }
 
     @Override
     List<Part> parts() {
-        return List.of(new Part(state.settings.getString("data"), numbersPath, "binary", state.data().write()));
+        Part heights = new Part(state.settings.getString("data"), numbersPath, "binary", state.data().write());
+        if (!hasPlants(state)) {
+            return List.of(heights);
+        }
+        String path = plantsPath != null ? plantsPath
+                : numbersPath.replaceFirst("\\.[^./]*$", "") + PLANTS_ENDING;
+        return List.of(heights, new Part(plantsId(state), path, "binary", state.plants.data().write()));
     }
 
     @Override

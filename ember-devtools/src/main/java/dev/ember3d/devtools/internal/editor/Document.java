@@ -88,6 +88,11 @@ public abstract class Document<S> {
         parts.forEach(part -> partsOnDisk.put(part.path(), part.bytes()));
     }
 
+    /** Whether the manifest does not know a part yet: that of a new file, or one that came with a change. */
+    final boolean isAdded(Part part) {
+        return isNew || !partsOnDisk.containsKey(part.path());
+    }
+
     /** The type of its manifest entry. */
     abstract String type();
 
@@ -180,14 +185,15 @@ public abstract class Document<S> {
             throw new IOException(path + " was changed on disk since you opened it");
         }
         List<Part> parts = parts();
+        List<Part> added = parts.stream().filter(this::isAdded).toList();
         for (Part part : parts) {
             save(assetsDir, part);
         }
         onDisk = PrefabFiles.save(assetsDir, path, text().get());
+        for (Part part : added) {
+            PrefabFiles.addToManifest(assetsDir, manifest, part.id(), part.path(), part.type());
+        }
         if (isNew) {
-            for (Part part : parts) {
-                PrefabFiles.addToManifest(assetsDir, manifest, part.id(), part.path(), part.type());
-            }
             PrefabFiles.addToManifest(assetsDir, manifest, id, path, type());
             isNew = false;
         }

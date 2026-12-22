@@ -81,6 +81,42 @@ watch it rise. When it runs over, it fills the next hollow; when it reaches the 
 - *wade up to* is how deep characters go in. Deeper water stops them, and navmeshes have no ground there.
 - *navmesh* `water` makes guards avoid or wade it by the costs of their filter; `block` keeps them out.
 
+## Plant grass, trees and rocks
+
+![A clearing in a forest, being filled with barrels](img/terrain-plants.png)
+
+There are three tools for what stands on the ground, and they work alike.
+
+| Tool | Key | What it plants |
+|---|---|---|
+| Grass | G | tufts, as thick as *density* says |
+| Trees | Y | trees that are part of the terrain; hundreds cost little |
+| Objects | J | prefabs, such as rocks and crates. Each is an ordinary object of the map |
+
+1. Choose the tool and add a kind under *Kinds*: grass needs only a name and a colour, a tree a model, an object a
+   prefab.
+2. Tick the kinds you want, and draw. With several ticked, they come mixed. **Ctrl** takes the ticked kinds away and
+   leaves the others.
+3. Or press **Fill by the rules** for the whole terrain. For grass and trees it replaces what was there of the ticked
+   kinds. For objects the button is **Put them by the rules**, and it adds.
+
+**Where a kind may be** is in its settings: on which layers, from which to which height and slope, how far from water
+and paths, and *in patches*. Nothing is planted in water, on paths or inside buildings, unless you tick *also in water,
+on paths, in buildings*. When a path or a lake comes later, **Clear paths and water** takes the plants off it.
+
+- **Trees and objects keep their distance** (*metres apart*), so drawing twice over a place does not make it fuller.
+  Another *seed* takes other places.
+- *one by one* puts a single tree where you click, whatever its rule says.
+- *trunk radius* makes a tree solid for characters, physics and guards. For a bush to walk through, make it 0.
+- *far model* is a simpler model for trees that are far away.
+- *how often* is a prefab's share of the mix. *tilt to the slope* leans it with the ground, *into the ground* sinks it.
+- Objects need the map's tab to be open. Each stroke makes one group in the map, *painted 1*, *painted 2* and so on.
+  Select, move or delete a rock there like anything else.
+
+**On a phone** counts what is round the mouse against what a phone of today can draw at 60 frames a second. A number
+over the limit turns red. Slow devices draw only the first two kinds of grass, half as thick: put the most important
+kind first with **Up**. *grass up to* under **See** is for this window only.
+
 ## Put a terrain into another map
 1. Open the map, press **Shift + A** and choose the terrain, such as `terrain.hills`. It comes to the map's middle.
    A map has one terrain at most.
@@ -101,7 +137,8 @@ A terrain is two files. The manifest names both:
 ```
 `hills.terrain` holds the heights, what is painted where, the holes, the size and the spacing. The editor saves both
 together. A program writes it with `TerrainData.write()`; `demos/demo-tiles/make_hills.py` shows the format in Python.
-`hills.terrain.json` says how it looks:
+Grass and trees are a third file, `hills.plants`. The editor makes it and its line in the manifest with the first plant.
+`hills.terrain.json` says how it all looks:
 ```json
 { "version": 1, "data": "heights.hills", "look": "toon",
   "layers": [
@@ -116,6 +153,9 @@ together. A program writes it with `TerrainData.write()`; `demos/demo-tiles/make
 | `step` | a word for footsteps, read with `terrain.layerStep` |
 | `nav` | the kind of navmesh area for this layer, as in [navigation](../06-navigation.md) |
 | `waters` | up to 16; each has a `height` and `from` (a place in the lake) or `shape` (corners), in metres from the middle; also `material`, `nav`, `deep` |
+| `plants` | the asset with what grows where |
+| `grass` | up to 8 kinds: `name`, `density` (tufts a square metre), `height`, `size` (smallest and largest), `sway`, `slope` (the steepest), `wet`, and `color` or `model` and `material` (of the shader `ember.grass`) |
+| `trees` | up to 16 kinds: `name`, `model`, `material`, `far` and `farFrom`, `trunk`, `height` (of the solid part), `sink` |
 | `paths` | for the editor; games find the paths in the heights and layers |
 | `steep` | slopes take this layer by themselves: none of it at `from` degrees, all of it at `to` |
 
@@ -143,17 +183,36 @@ is too steep or a hole.
 `land.waterAt(x, z)` is the height of the water over a place, or NaN where it is dry. With physics, bodies float in a
 terrain's lakes, and `physics.waterAt` knows them too. Navmeshes know which ground can be waded.
 
+**Plants:** trees come with the terrain. Grass is made near the camera, by a system that the scene adds:
+```java
+renderer.graphics().instancedShadows = true;                // shadows of many trees, also on phones
+renderer.setGraphicsLevel(renderer.graphicsLevel());        // takes it over
+world.addSystem(new TerrainPlantSystem(world, renderer));
+```
+Without the system the ground is bare. Trees can be cut down:
+```java
+TerrainPlants plants = terrain.plants();
+plants.treesNear(axe.x, axe.z, 1.5f, near);                 // an IntArray
+int tree = plants.treeOf(hit.entity);                       // or the one that a ray hit; -1 when it is none
+plants.removeTree(tree);                                    // guards find the new way
+```
+The terrain's files do not change by this. Save the numbers of the trees that are gone, and remove them again after
+loading. The numbers stay right until the terrain is edited.
+
 ## 3. What it costs
 | | Draw calls | CPU a frame | Loading |
 |---|---|---|---|
 | Phone (realme RMX3461), 256 x 256 m | 20 | 4.4 ms, the whole demo | 0.33 s |
+| the same phone, with 350 trees and 7 000 tufts | 42 | 7.1 ms, the whole demo | 0.8 s |
 | Desktop (RTX 4070), 512 x 512 m | 45 | 0.13 ms | 0.06 s |
+| Desktop, the valley with 350 trees and 27 000 tufts | 53 | 0.20 ms | 0.08 s |
 
 ## When something is wrong
 | What you see | Why |
 |---|---|
 | Things fall through | the game has no `ember-physics`, or the place is a hole |
 | A wall of rock at the end of a hole | a hole opens every triangle that touches it; leave one cell of room round a house |
+| No grass in the game | the scene has no `TerrainPlantSystem`, or the graphics level is without grass |
 | The ground shimmers far away | OpenGL ES 2 has no smaller pictures for its textures; use a larger `metres` |
 | "... was changed on disk since you opened it" when saving | another program wrote the heights; saving once more writes yours |
 | "this is no .terrain file", or a version or "damaged" message | `data` names another file, the engine is older than the file, or a copy went wrong |

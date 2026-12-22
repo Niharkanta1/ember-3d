@@ -248,7 +248,7 @@ public final class TerrainData {
         return out.array();
     }
 
-    private static int hash(byte[] plain) {
+    static int hash(byte[] plain) {
         int h = 0x811c9dc5;
         for (byte b : plain) {
             h = (h ^ b) * 0x01000193;

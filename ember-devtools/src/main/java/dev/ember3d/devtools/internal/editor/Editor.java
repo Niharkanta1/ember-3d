@@ -42,6 +42,7 @@ import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelLoader;
 import dev.ember3d.scene3d.LevelNode;
 import dev.ember3d.scene3d.SpawnPoint;
+import dev.ember3d.terrain.TerrainPlantSystem;
 import imgui.ImGui;
 import imgui.ImGuiIO;
 import imgui.extension.imguizmo.ImGuizmo;
@@ -98,6 +99,8 @@ public final class Editor {
         }
     }
 
+    /** Metres round the camera in which a map shows grass. */
+    private static final float GRASS = 60f;
     private static final Log LOG = Log.get("editor");
     /** How long a new prefab may take until the game has loaded it. */
     private static final float LOAD_SECONDS = 5f;
@@ -143,6 +146,7 @@ public final class Editor {
     private JsonValue litMapJson;
     private TileMapEditor tiles;       // F3-110
     private TerrainEditor terrain;     // F3-114
+    private TerrainPlantSystem grass;  // of the scene
     private TileSetEditor tileSet;
     private DungeonEditor dungeon;     // F3-112
     private String dungeonMap = "";   // the map it is turned into
@@ -881,7 +885,8 @@ public final class Editor {
 
     private static void terrainCommands(List<Command> out, Supplier<Editor> editor) {
         int[] keys = {Input.Keys.R, Input.Keys.S, Input.Keys.L, Input.Keys.U, Input.Keys.E, Input.Keys.P, Input.Keys.M,
-            Input.Keys.W, Input.Keys.O, Input.Keys.B, Input.Keys.T, Input.Keys.K};
+            Input.Keys.W, Input.Keys.O, Input.Keys.B, Input.Keys.T, Input.Keys.K, Input.Keys.G, Input.Keys.Y,
+            Input.Keys.J};
         for (TerrainEditor.Tool tool : TerrainEditor.Tool.values()) {
             add(out, editor, "terrain." + tool.name().toLowerCase(Locale.ROOT), "Terrain", tool.title,
                     tool.help.substring(tool.help.indexOf(": ") + 2), List.of(Key.of(keys[tool.ordinal()])),
@@ -1164,6 +1169,12 @@ public final class Editor {
         return terrain.check(what, values);
     }
 
+    /** For the scripted checks: a kind of grass, a tree of a model or a prefab for the brushes of the open terrain. */
+    public void plantForCheck(String what, String asset) {
+        terrain.planting().add(TerrainPlanting.What.valueOf(what), asset, what.equals("GRASS") ? null : asset);
+        finishChange();
+    }
+
     /** For the scripted checks: where a place of the open terrain is in the window, in metres from its middle. */
     public float[] groundForCheck(float x, float z) {
         Vector2 at = tools.onScreen(terrain.at(x, z));
@@ -1203,6 +1214,16 @@ public final class Editor {
         fly.yaw = yaw;
         fly.pitch = pitch;
         frameAll();
+    }
+
+    /** The same, at a place of the scene and from this far away. */
+    public void lookForCheck(float yaw, float pitch, float x, float y, float z, float away) {
+        fly.setFlat(false);
+        fly.yaw = yaw;
+        fly.pitch = pitch;
+        all.set(new Vector3(x - away / 4f, y - away / 4f, z - away / 4f), new Vector3(x + away / 4f, y + away / 4f,
+                z + away / 4f));
+        frame(all);
     }
 
     public void createTileSetForCheck(String name) {
@@ -1279,6 +1300,7 @@ public final class Editor {
 
     void entered(World world) {
         this.world = world;
+        grass = new TerrainPlantSystem(world, renderer);
         select.accept(World.NONE);
         PerspectiveCamera camera = renderer.camera();
         gamePosition.set(camera.position);
@@ -1371,6 +1393,7 @@ public final class Editor {
         followTiles();
         followPrefab();
         followMap();
+        growGrass();
         PerspectiveCamera camera = renderer.camera();
         camera.fieldOfView = gameView > 0f ? gameView : FIELD_OF_VIEW;
         fly.applyTo(camera);
@@ -1826,7 +1849,7 @@ public final class Editor {
         }
         startOther(next.id());
         terrain = new TerrainEditor(next, context.assets(), previews(), host, files, assetsDir(),
-                prefabPanel, this::changeTerrain);
+                prefabPanel, (entity, box) -> renderer.picking().bounds(world, entity, box), this::changeTerrain);
         document.add(terrain.show(world));
         if (terrain.host() != null) {
             terrainHosts.put(next.id(), terrain.host().map());
@@ -2243,6 +2266,11 @@ public final class Editor {
         } else {
             tiles.select(null);
         }
+    }
+
+    /** Round the camera, on the terrain that is open or in the open map (F3-116). */
+    private void growGrass() {
+        grass.reach(terrain != null ? terrain.grassMetres() : GRASS).grow(System.nanoTime() + 3_000_000L);
     }
 
     private void followTiles() {

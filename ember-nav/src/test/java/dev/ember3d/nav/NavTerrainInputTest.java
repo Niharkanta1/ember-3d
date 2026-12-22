@@ -4,12 +4,14 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.JsonReader;
 import dev.ember3d.nav.internal.MeshProbe;
 import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelException;
 import dev.ember3d.scene3d.MapFile;
 import dev.ember3d.terrain.TerrainData;
+import dev.ember3d.terrain.TerrainPlantData;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -115,6 +117,55 @@ class NavTerrainInputTest {
         assertThat(path.partial()).isFalse();
         assertThat(straight).isLessThan(23f);
         assertThat(path.length()).as("round the pond").isGreaterThan(straight + 5f);
+    }
+
+    /** A row of trees with a gap at z = 20 (F3-116, criterion 4). */
+    @Test
+    void guardsWalkRoundTrunksUntilTheyAreCutDown() throws Exception {
+        TerrainData data = new TerrainData(64, 64, 1f, 0f, 20f);
+        TerrainPlantData plants = new TerrainPlantData(64, 64);
+        for (int i = -32; i <= 32; i++) {
+            if (i < 18 || i > 22) {
+                plants.addTree("oak", 0f, i, 0f, 1f);
+            }
+        }
+        plants.addTree("bush", 0f, 20f, 0f, 1f);
+        Files.write(folder.resolve("hills.bin"), data.write());
+        Files.write(folder.resolve("trees.bin"), plants.write());
+        game = new TestAssets(folder, TestAssets.tower(), MAP, "terrain.hills", """
+                { "version": 1, "data": "heights.hills", "plants": "heights.plants",
+                  "layers": [ { "name": "grass" } ],
+                  "trees": [ { "name": "oak", "model": "level.tower", "trunk": 0.4 },
+                             { "name": "bush", "model": "level.tower", "trunk": 0 } ] }
+                """, "heights.hills", null, "heights.plants", "trees.bin");
+        Level level = game.load("map.yard");
+        NavLevelInput read = new NavLevelInput(game.assets);
+        NavInput input = new NavInput();
+        read.add(level, input);
+        NavMesh mesh = NavMeshBuilderTest.build(input, 0f);
+        MeshProbe probe = new MeshProbe(mesh.detour());
+        assertThat(probe.on(0f, 0f, 0f)).as("in a trunk").isFalse();
+        assertThat(probe.on(0f, 0f, 20f)).as("in a bush").isTrue();
+        NavMeshPath path = new NavMeshPath();
+        Vector3 from = new Vector3(-5f, 0f, 0f);
+        Vector3 to = new Vector3(5f, 0f, 0f);
+        assertThat(new NavQuery(mesh).findPath(from, to, new NavFilter(), path)).isTrue();
+        assertThat(path.partial()).isFalse();
+        assertThat(path.length()).as("through the gap").isGreaterThan(35f);
+
+        int before = level.terrain().version(-3f, -3f, 3f, 3f);
+        IntArray near = new IntArray();
+        level.terrain().plants().treesNear(0f, 0f, 1.5f, near);
+        assertThat(near.size).isEqualTo(3);
+        for (int i = 0; i < near.size; i++) {
+            level.terrain().plants().removeTree(near.get(i));
+        }
+        assertThat(level.terrain().version(-3f, -3f, 3f, 3f)).as("the navmesh hears of it").isNotEqualTo(before);
+        NavInput after = new NavInput();
+        new NavLevelInput(game.assets).add(level, after);
+        mesh = NavMeshBuilderTest.build(after, 0f);
+        assertThat(new NavQuery(mesh).findPath(from, to, new NavFilter(), path)).isTrue();
+        assertThat(path.length()).isLessThan(11f);
     }
 
     @Test

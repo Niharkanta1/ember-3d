@@ -18,6 +18,7 @@ import dev.ember3d.scene3d.LevelNode;
 import dev.ember3d.scene3d.MapFile;
 import dev.ember3d.terrain.Terrain;
 import dev.ember3d.terrain.TerrainData;
+import dev.ember3d.terrain.TerrainPlants;
 import dev.ember3d.tiles.TileMap;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -77,6 +78,8 @@ public final class NavLevelInput implements NavTileSource {
     /** Of the levels and maps added; not in {@link #collected}, as they change. */
     private final List<TileMap> tileMaps = new ArrayList<>();
     private final List<Terrain> terrains = new ArrayList<>();
+    /** Six corners below, the same above; counter-clockwise from outside. */
+    private static final int[] TRUNK = trunk();
     private final NavInput live = new NavInput();
     /** Models read so far, by ID and node. */
     private final Map<String, ModelGeometry> models = new HashMap<>();
@@ -194,6 +197,23 @@ public final class NavLevelInput implements NavTileSource {
     }
 
     /** The cells that touch a rectangle, each by its layer's word. */
+    private static int[] trunk() {
+        int[] out = new int[60];
+        int n = 0;
+        for (int i = 0; i < 6; i++) {
+            int j = (i + 1) % 6;
+            for (int corner : new int[] {i, j, j + 6, i, j + 6, i + 6}) {
+                out[n++] = corner;
+            }
+        }
+        for (int i = 1; i < 5; i++) {
+            for (int corner : new int[] {6, 6 + i, 7 + i, 0, i + 1, i}) {
+                out[n++] = corner;
+            }
+        }
+        return out;
+    }
+
     private void addTerrain(Terrain terrain, float minX, float minZ, float maxX, float maxZ, NavInput out,
             List<String> problems) {
         TerrainData data = terrain.data();
@@ -235,6 +255,30 @@ public final class NavLevelInput implements NavTileSource {
                     return water != null ? waters.getOrDefault(water, NavAreas.NONE)
                             : areas[terrain.cellLayer(x0 + x, z0 + z)];
                 });
+        addTrunks(terrain.plants(), minX, minZ, maxX, maxZ, out);
+    }
+
+    /** The trunks that touch a rectangle, as solid blocks of six sides (F3-116). */
+    private static void addTrunks(TerrainPlants plants, float minX, float minZ, float maxX, float maxZ, NavInput out) {
+        Vector3 at = new Vector3();
+        float[] corners = new float[36];
+        for (int tree = 0; tree < plants.trees(); tree++) {
+            float radius = plants.hasTree(tree) ? plants.trunkRadius(tree) : 0f;
+            if (radius <= 0f) {
+                continue;
+            }
+            plants.treePosition(tree, at);
+            if (at.x + radius < minX || at.x - radius > maxX || at.z + radius < minZ || at.z - radius > maxZ) {
+                continue;
+            }
+            for (int i = 0; i < 12; i++) {
+                double a = Math.PI / 3 * (i % 6);
+                corners[i * 3] = at.x + (float) Math.sin(a) * radius;
+                corners[i * 3 + 1] = i < 6 ? at.y - 0.5f - radius : at.y + plants.trunkHeight(tree);
+                corners[i * 3 + 2] = at.z + (float) Math.cos(a) * radius;
+            }
+            out.addSolid(corners, 12, TRUNK, TRUNK.length, null, NavAreas.NONE);
+        }
     }
 
     private void addTiles(TileMap map, float minX, float minZ, float maxX, float maxZ, NavInput out,

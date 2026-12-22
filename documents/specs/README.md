@@ -116,7 +116,7 @@
 | F3-113 | Terrain in games (`F3-113-TERRAIN.md`) | 7 | `ember-core` (new `ember.terrain`, `ember.scene3d`), bridges in `ember-physics`, `ember-nav` | Implemented 2026-12-23 |
 | F3-114 | Sculpting terrain (`F3-114-TERRAIN-SCULPTING.md`) | 7 | `ember-editor` | Implemented 2026-12-23 |
 | F3-115 | Terrain layers, paths and water (`F3-115-TERRAIN-LAYERS-WATER.md`) | 7 | `ember-editor`, `ember-core` (`ember.terrain`) | Implemented 2026-12-23 |
-| F3-116 | Grass, trees and painted prefabs (`F3-116-TERRAIN-PLANTS-PREFABS.md`) | 7 | `ember-editor`, `ember-core` (`ember.terrain`) | Approved 2026-12-22 |
+| F3-116 | Grass, trees and painted prefabs (`F3-116-TERRAIN-PLANTS-PREFABS.md`) | 7 | `ember-editor`, `ember-core` (`ember.terrain`) | Implemented 2026-12-23 |
 | F3-117 | `demo-editor`, navmeshes in the editor, and the budgets (`F3-117-DEMO-EDITOR.md`) | 7 | `demos/demo-editor`, `ember-editor` | Approved 2026-12-22 |
 | F3-118 | The editor's workspace (`F3-118-EDITOR-WORKSPACE.md`) | 7 | `ember-editor`, `ember-devtools` | Implemented 2026-12-22 |
 | F3-119 | Shader graph (`F3-119-SHADER-GRAPH.md`) | 7 | `ember-editor` | Approved 2026-12-22 |

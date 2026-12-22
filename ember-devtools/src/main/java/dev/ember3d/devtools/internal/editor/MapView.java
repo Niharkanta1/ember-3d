@@ -274,7 +274,7 @@ final class MapView {
         try {
             JsonValue changed = open.apply(id);
             s.terrain = Terrain.read(assets, id, changed == null ? null : TerrainDocument.settings(changed),
-                    TerrainDocument.heights(changed), pose.position, found);
+                    TerrainDocument.heights(changed), TerrainDocument.plants(changed), pose.position, found);
         } catch (RuntimeException e) {   // such as a file that is no terrain
             found.add(e.getMessage());
         }

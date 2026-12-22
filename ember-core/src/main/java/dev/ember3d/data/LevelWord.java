@@ -57,4 +57,11 @@ public interface LevelWord {
      */
     default void applyWater(World world, int entity, Vector3 halfExtents, boolean[] cells, int across, float deep) {
     }
+
+    /**
+     * Makes the trunk of a terrain's tree solid for this word's module (F3-116): an upright cylinder on the entity's
+     * position. The entity's scale counts for both numbers. By default nothing happens.
+     */
+    default void applyTrunk(World world, int entity, float radius, float height) {
+    }
 }

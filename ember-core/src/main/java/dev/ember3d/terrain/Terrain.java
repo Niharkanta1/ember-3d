@@ -1,6 +1,7 @@
 package dev.ember3d.terrain;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.TextureData;
 import com.badlogic.gdx.graphics.glutils.FileTextureData;
@@ -71,7 +72,7 @@ public final class Terrain {
     private TerrainStyle style;
     private float guideLines;
     private float guideSteep;
-    private final Vector3 origin = new Vector3();
+    final Vector3 origin = new Vector3();
     private final float spacing;
     private final Chunk[] chunks;
     private World world;
@@ -88,8 +89,10 @@ public final class Terrain {
     private String lakeMaterial;              // of those without one of their own
     private final IntArray lakeEntities = new IntArray();
     private final List<String> lakeModels = new ArrayList<>();
+    private final TerrainPlants plants;
 
-    private Terrain(Assets assets, String id, TerrainData data, TerrainStyle style, Vector3 position) {
+    private Terrain(Assets assets, String id, TerrainData data, TerrainStyle style, Vector3 position,
+            TerrainPlantData plantData) {
         this.assets = assets;
         this.id = id;
         this.data = data;
@@ -103,6 +106,7 @@ public final class Terrain {
             chunks[i] = new Chunk(i % across, i / across);
         }
         reloads = assets.generation();
+        plants = new TerrainPlants(this, assets, style, plantData);
     }
 
     /**
@@ -112,7 +116,7 @@ public final class Terrain {
      * @return the terrain, or null with the reasons added to {@code problems}
      */
     public static Terrain read(Assets assets, String id, Vector3 position, List<String> problems) {
-        return read(assets, id, null, null, position, problems);
+        return read(assets, id, null, null, null, position, problems);
     }
 
     /**
@@ -120,9 +124,10 @@ public final class Terrain {
      *
      * @param settings what the {@code .terrain.json} would say, or null for the asset {@code id}
      * @param data the numbers, which are used and not copied, or null for the asset the settings name
+     * @param plants the same for its plants
      */
-    public static Terrain read(Assets assets, String id, JsonValue settings, TerrainData data, Vector3 position,
-            List<String> problems) {
+    public static Terrain read(Assets assets, String id, JsonValue settings, TerrainData data, TerrainPlantData plants,
+            Vector3 position, List<String> problems) {
         Objects.requireNonNull(assets, "assets");
         Objects.requireNonNull(id, "id");
         TerrainStyle style = TerrainStyle.read(assets, id, settings, problems);
@@ -142,7 +147,30 @@ public final class Terrain {
                 return null;
             }
         }
-        return new Terrain(assets, id, data, style, position);
+        if (plants == null && style.plants != null) {
+            if (!"binary".equals(assets.type(style.plants)) || !assets.isLoaded(style.plants)) {
+                problems.add(id + ": \"plants\": '" + style.plants + "' is no loaded .plants file (type \"binary\" in "
+                        + "the manifest)");
+            } else {
+                try {
+                    plants = TerrainPlantData.read(assets.get(style.plants, byte[].class));
+                } catch (IllegalArgumentException e) {
+                    problems.add(assets.path(style.plants) + ": " + e.getMessage());
+                }
+            }
+        }
+        if (plants != null && (plants.width() != (int) Math.ceil(data.cellsX() * data.spacing())
+                || plants.depth() != (int) Math.ceil(data.cellsZ() * data.spacing()))) {
+            problems.add(id + ": its plants are for " + plants.width() + " x " + plants.depth() + " m; open it in the "
+                    + "editor and save it");
+            plants = null;
+        }
+        return new Terrain(assets, id, data, style, position, plants);
+    }
+
+    /** Its grass and trees (F3-116); there may be none. */
+    public TerrainPlants plants() {
+        return plants;
     }
 
     /** The asset ID of the settings. */
@@ -411,6 +439,16 @@ public final class Terrain {
         lakesShown = false;
     }
 
+    /** The colour of the ground in linear light where it has one and no texture. */
+    boolean groundColour(float x, float z, Color out) {
+        int layer = layerAt(x, z);
+        if (layer < 0 || style.layers.get(layer).texture != null) {
+            return false;
+        }
+        out.set(style.layers.get(layer).ground());
+        return true;
+    }
+
     private int layer(int x, int z) {
         int best = 0;
         for (int i = 1; i < style.layers.size(); i++) {
@@ -586,6 +624,7 @@ public final class Terrain {
         this.made = made == null ? this.made : made;
         system = TerrainSystem.of(world);
         system.terrains.add(this);
+        plants.place(world, registry, this.made);
         look();
     }
 
@@ -651,10 +690,20 @@ public final class Terrain {
         lakesChanged();
         style = next;
         lakesChanged();
+        plants.style(next);
         if (world != null) {
             look();
         }
         return true;
+    }
+
+    /**
+     * Shows other plants, for an editor. Outside the rectangle, in the world, they are as before.
+     *
+     * @param next of the terrain's size
+     */
+    public void changePlants(TerrainPlantData next, float minX, float minZ, float maxX, float maxZ) {
+        plants.data(style, next, minX - origin.x, minZ - origin.z, maxX - origin.x, maxZ - origin.z);
     }
 
     /**
@@ -672,12 +721,14 @@ public final class Terrain {
             }
         }
         lakesChanged();
+        plants.groundChanged((minX - 1) * spacing, (minZ - 1) * spacing, (maxX + 1) * spacing, (maxZ + 1) * spacing);
     }
 
     /** Moves its middle elsewhere, for an editor; what is solid follows with the next {@link #update}. */
     public void moveTo(Vector3 position) {
         origin.set(position).sub(sizeX() / 2f, 0f, sizeZ() / 2f);
         lakesChanged();
+        plants.groundChanged(0f, 0f, sizeX(), sizeZ());
         for (Chunk chunk : chunks) {
             chunk.solid = true;
             if (world != null && world.isAlive(chunk.entity)) {
@@ -693,7 +744,11 @@ public final class Terrain {
         for (Chunk chunk : chunks) {
             count += chunk.looks || chunk.solid ? 1 : 0;
         }
-        return count + (lakesShown && lakes != null || style.waters.isEmpty() && lakeEntities.isEmpty() ? 0 : 1);
+        return count + plants.waiting() + (lakesWait() ? 1 : 0);
+    }
+
+    private boolean lakesWait() {
+        return !(lakesShown && lakes != null) && !(style.waters.isEmpty() && lakeEntities.isEmpty());
     }
 
     /**
@@ -720,7 +775,12 @@ public final class Terrain {
                 }
             }
         }
-        if (waiting() > 0) {
+        while (plants.makeOne()) {
+            if (untilNanos != Long.MAX_VALUE && System.nanoTime() - untilNanos >= 0L) {
+                return waiting() > 0;
+            }
+        }
+        if (lakesWait()) {
             showLakes();
         }
         return false;
@@ -862,7 +922,7 @@ public final class Terrain {
 
     /** A number that changes when the solid ground of this rectangle does. */
     public int version(float minX, float minZ, float maxX, float maxZ) {
-        int sum = lakeVersion;
+        int sum = lakeVersion + plants.version(minX, minZ, maxX, maxZ);
         float side = CHUNK * spacing;
         for (Chunk chunk : chunks) {
             float x = origin.x + chunk.x * side;
@@ -892,6 +952,7 @@ public final class Terrain {
             chunk.looks = true;
             chunk.solid = true;
         }
+        plants.release();
         clearLakes();
         if (lakeMaterial != null && assets.contains(lakeMaterial)) {
             assets.unload(lakeMaterial);

@@ -24,8 +24,13 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
@@ -55,7 +60,10 @@ final class TerrainEditor {
         HOLE("Hole", "O: opens the ground, for cellars and caves; Ctrl closes it"),
         PAINT("Paint", "B: paints a layer; Ctrl takes it away, Shift lets layers run into each other"),
         PATH("Path", "T: each click goes on with a path; points can be dragged, X removes one, Escape ends it"),
-        WATER("Water", "K: a click into a hollow makes a lake; a click on water chooses it");
+        WATER("Water", "K: a click into a hollow makes a lake; a click on water chooses it"),
+        GRASS("Grass", "G: plants the ticked kinds of grass; Ctrl takes them away"),
+        TREES("Trees", "Y: plants the ticked kinds of trees; Ctrl takes them away"),
+        OBJECTS("Objects", "J: puts the ticked prefabs into the map, a group for each stroke; Ctrl takes them away");
 
         final String title;
         final String help;
@@ -64,6 +72,16 @@ final class TerrainEditor {
             this.title = title;
             this.help = help;
         }
+
+        /** What it plants, or null. */
+        TerrainPlanting.What plants() {
+            return ordinal() < GRASS.ordinal() ? null : TerrainPlanting.What.values()[ordinal() - GRASS.ordinal()];
+        }
+    }
+
+    /** Where an entity of the map is; false when it shows nothing. */
+    interface Bounds {
+        boolean of(int entity, BoundingBox out);
     }
 
     interface Changes {
@@ -81,6 +99,7 @@ final class TerrainEditor {
     private final OpenFiles files;
     private final Changes changes;
     private final PrefabPanel texts;
+    private final Bounds bounds;
     private Host host;
 
     private World world;
@@ -128,6 +147,8 @@ final class TerrainEditor {
     private float near;               // metres in which the mouse means a point
     private final TerrainLayers layers;
     private final TerrainLines paths;
+    private final TerrainPlanting planting;
+    private float grassMetres = 90f;
     private Vector3 from;             // where it began
     private final Vector3 last = new Vector3();
     private boolean down;
@@ -147,7 +168,7 @@ final class TerrainEditor {
     private Size newSize;
 
     TerrainEditor(TerrainDocument document, Assets assets, PrefabLibrary prefabs, Host host, OpenFiles files,
-            Path assetsDir, PrefabPanel texts, Changes changes) {
+            Path assetsDir, PrefabPanel texts, Bounds bounds, Changes changes) {
         this.document = document;
         this.assets = assets;
         this.prefabs = prefabs;
@@ -157,6 +178,8 @@ final class TerrainEditor {
         this.host = host != null ? host : hostOf(assets, document.id());
         height = TerrainDocument.first(document.content());
         this.texts = texts;
+        this.bounds = bounds;
+        planting = new TerrainPlanting(this, texts);
         layers = new TerrainLayers(this, texts, files);
         paths = new TerrainLines(this, texts);
     }
@@ -174,6 +197,25 @@ final class TerrainEditor {
      */
     void edit(String key, String label, UnaryOperator<TerrainState> change) {
         changes.change(key, label, start -> TerrainPath.over(change.apply(start.under())).sharing(start));
+    }
+
+    /** Changes settings that have nothing to do with the ground. */
+    void editSettings(String key, String label, UnaryOperator<JsonValue> change) {
+        changes.change(key, label, start -> start.withSettings(change.apply(start.settings)));
+    }
+
+    void editPlants(String key, String label, UnaryOperator<PlantState> change) {
+        changes.change(key, label, start -> start.withPlants(change.apply(start.plants)));
+    }
+
+    /** Metres round the camera in which grass is shown. */
+    float grassMetres() {
+        return grassMetres;
+    }
+
+    /** Under the mouse, from the corner; or null. */
+    Vector3 under() {
+        return hit;
     }
 
     String key() {
@@ -259,6 +301,161 @@ final class TerrainEditor {
         return host.json != null ? host.json : assets.get(host.map, JsonValue.class);
     }
 
+    // ---- The map's objects as plants (F3-116) ----
+
+    PlantGround plantGround() {
+        List<float[]> buildings = new ArrayList<>();
+        BoundingBox box = new BoundingBox();
+        TerrainState s = document.content();
+        for (int i = 0; i < around.size; i++) {
+            int entity = around.get(i);
+            if (!world.isAlive(entity) || !bounds.of(entity, box)) {
+                continue;
+            }
+            float x = box.getCenterX() - corner.x;
+            float z = box.getCenterZ() - corner.z;
+            float y = corner.y + s.ground(x, z);
+            if (box.min.y < y + 2.5f && box.max.y > y + 0.15f) {   // no roofs and no floors as flat as the ground
+                buildings.add(new float[] {box.min.x - corner.x, box.min.z - corner.z, box.max.x - corner.x,
+                    box.max.z - corner.z});
+            }
+        }
+        return new PlantGround(s, this::isWet, buildings);
+    }
+
+    private MapDocument mapDocument() {
+        return host != null && files.document(host.map()) instanceof MapDocument its ? its : null;
+    }
+
+    /** All prefabs of the map with their place. */
+    List<TerrainPlanting.Placed> objects() {
+        MapDocument map = mapDocument();
+        List<TerrainPlanting.Placed> out = new ArrayList<>();
+        if (map == null) {
+            message = host == null ? "The terrain needs a map for objects: open it from there with Tab"
+                    : "Open " + host.map() + " first: objects are put into it";
+            return out;
+        }
+        List<JsonValue> says = TerrainPlanting.list(document.content().settings, TerrainPlanting.What.OBJECTS);
+        for (MapDocument.Item item : map.state().items()) {
+            if (item.kind().equals("prefab")) {
+                String prefab = item.text("prefab");
+                float spacing = says.stream().filter(v -> prefab.equals(v.getString("prefab", "")))
+                        .map(v -> v.getFloat("spacing", 3f)).findFirst().orElse(1f);
+                float[] p = place(map.state(), item);
+                out.add(new TerrainPlanting.Placed(prefab, p[0] - corner.x, p[2] - corner.z, spacing, item.number(),
+                        null));
+            }
+        }
+        return out;
+    }
+
+    int objectCount() {
+        return around.size == 0 || mapDocument() == null ? 0 : mapDocument().state().items().size();
+    }
+
+    /** Where an object is; groups count, as far as they are only moved. */
+    private static float[] place(MapDocument.State map, MapDocument.Item item) {
+        float[] out = item.numbers("position");
+        String parent = item.parent();
+        for (int i = 0; i < 16 && !parent.isEmpty(); i++) {
+            String name = parent;
+            MapDocument.Item its = map.items().stream().filter(o -> o.name().equals(name)).findFirst().orElse(null);
+            if (its == null) {
+                break;
+            }
+            float[] p = its.numbers("position");
+            for (int k = 0; k < 3; k++) {
+                out[k] += p[k];
+            }
+            parent = its.parent();
+        }
+        return out;
+    }
+
+    /** Shows objects that are not in the map yet. */
+    void preview(List<TerrainPlanting.Placed> placed) {
+        JsonValue json = MapDocument.empty(null);
+        for (TerrainPlanting.Placed p : placed) {
+            JsonValue its = PrefabDocument.copy(p.json());
+            its.addChild("name", new JsonValue("new-" + around.size + "-" + json.get("objects").size));
+            float[] at = its.get("position").asFloatArray();
+            its.remove("position");
+            its.addChild("position", PrefabPanel.array(at[0] + corner.x, at[1] + corner.y, at[2] + corner.z));
+            json.get("objects").addChild(its);
+        }
+        try {
+            around.addAll(new LevelLoader(assets, prefabs).setStrict(false).loadData(world, "new objects", json)
+                    .entities());
+        } catch (RuntimeException e) {
+            message = "The objects cannot be shown: " + e.getMessage();
+        }
+    }
+
+    /** Puts a stroke's objects into the map, as a group, or takes some out; one step here and in the map. */
+    void finishObjects(List<TerrainPlanting.Placed> placed, Set<Integer> removed) {
+        MapDocument map = mapDocument();
+        if (map == null || placed.isEmpty() && removed.isEmpty()) {
+            return;
+        }
+        MapDocument.State before = map.state();
+        MapDocument.State after = removed.isEmpty() ? before : withoutObjects(before, removed);
+        if (!placed.isEmpty()) {
+            Set<String> used = new HashSet<>();
+            before.items().forEach(item -> used.add(item.name()));
+            String group = MapDocument.freeName(used, "painted");
+            used.add(group);
+            float[] at = placed.get(0).json().get("position").asFloatArray();
+            JsonValue its = new JsonValue(JsonValue.ValueType.object);
+            its.addChild("position", PrefabPanel.array(at[0] + corner.x, at[1] + corner.y, at[2] + corner.z));
+            List<MapDocument.Item> made = new ArrayList<>();
+            made.add(rounded(map.make(group, its)));
+            float[] from = made.get(0).numbers("position");
+            for (TerrainPlanting.Placed p : placed) {
+                String name = MapDocument.freeName(used, MapDocument.stem(p.prefab()));
+                used.add(name);
+                float[] to = p.json().get("position").asFloatArray();
+                JsonValue json = PrefabDocument.copy(p.json());
+                json.remove("position");
+                json.addChild("position", PrefabPanel.array(to[0] + corner.x - from[0], to[1] + corner.y - from[1],
+                        to[2] + corner.z - from[2]));
+                json.addChild("parent", new JsonValue(group));
+                made.add(rounded(map.make(name, json)));
+            }
+            after = after.withAll(made);
+        }
+        String label = placed.isEmpty() ? "Take objects away" : "Put " + placed.size() + " objects";
+        Map<EditHistory, Edit> parts = new LinkedHashMap<>();
+        parts.put(document.history, document.edit(document.content(), document.content(), label));
+        parts.put(map.history, map.edit(before, after, label));
+        EditHistory.runTogether(parts);
+        changedAround();
+    }
+
+    /** With its numbers as every other change writes them. */
+    private static MapDocument.Item rounded(MapDocument.Item item) {
+        MapDocument.Item out = item;
+        for (String key : List.of("position", "rotation", "scale")) {
+            float[] v = item.numbers(key);
+            out = out.withNumbers(key, v[0], v[1], v[2]);
+        }
+        return out;
+    }
+
+    /** Groups that were made by painting and are empty now go too. */
+    private static MapDocument.State withoutObjects(MapDocument.State map, Set<Integer> removed) {
+        Set<String> groups = new HashSet<>();
+        for (MapDocument.Item item : map.items()) {
+            if (removed.contains(item.number()) && item.parent().startsWith("painted")) {
+                groups.add(item.parent());
+            }
+        }
+        MapDocument.State out = map.without(removed);
+        out.items().forEach(item -> groups.remove(item.parent()));
+        return out.without(out.items().stream().filter(item -> groups.contains(item.name()))
+                .map(MapDocument.Item::number).toList());
+    }
+
     // ---- Showing ----
 
     /** Makes the map around it and the terrain. */
@@ -319,7 +516,8 @@ final class TerrainEditor {
             shownGeneration = assets.generation();
             release();
             problems = new ArrayList<>();
-            terrain = Terrain.read(assets, document.id(), state.settings, state.data(), position, problems);
+            terrain = Terrain.read(assets, document.id(), state.settings, state.data(),
+                    state.plants.data(), position, problems);
             shown = state;
             if (terrain == null) {
                 return;
@@ -334,6 +532,17 @@ final class TerrainEditor {
             if (state.settings != shown.settings) {
                 problems = new ArrayList<>();
                 terrain.settings(state.settings, problems);
+            }
+            if (state.plants != shown.plants && state.plants.isLike(shown.plants)) {
+                float[] box = {Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
+                state.plants.different(shown.plants, (x0, z0, x1, z1) -> {
+                    box[0] = Math.min(box[0], x0);
+                    box[1] = Math.min(box[1], z0);
+                    box[2] = Math.max(box[2], x1);
+                    box[3] = Math.max(box[3], z1);
+                });
+                terrain.changePlants(state.plants.data(), box[0] + corner.x + 0.01f, box[1] + corner.z + 0.01f,
+                        box[2] + corner.x - 0.01f, box[3] + corner.z - 0.01f);
             }
             shown = state;
         }
@@ -393,7 +602,7 @@ final class TerrainEditor {
     }
 
     boolean isHeld() {
-        return held || adjusting != 0 || paths.isMoving();
+        return held || adjusting != 0 || paths.isMoving() || planting.isWorking();
     }
 
     /** Escape: takes back what is going on, or lets go of what is chosen. */
@@ -418,6 +627,15 @@ final class TerrainEditor {
         if (held) {
             changes.change(key(), "Sculpt", start -> start);
             end();
+        }
+        if (planting.isWorking()) {
+            boolean objects = tool == Tool.OBJECTS;
+            planting.stop();
+            if (objects) {
+                surround();   // without what was shown
+            } else {
+                changes.change(key(), "Plant", start -> start);
+            }
         }
         if (paths.isMoving()) {
             changes.change(key(), "Change a path", start -> start);
@@ -528,6 +746,18 @@ final class TerrainEditor {
                 return s.weight(Math.round(v[0] / s.spacing) + s.cellsX / 2, Math.round(v[1] / s.spacing)
                         + s.cellsZ / 2, (int) v[2]) / 255f;
             }
+            case "plants" -> planting.set(v[0], v[1], v[2] > 0f, (int) v[3]);
+            case "plant" -> planting.fill(TerrainPlanting.What.values()[(int) v[0]]);
+            case "clear" -> planting.clear();
+            case "trees" -> {
+                return document.content().plants.trees();
+            }
+            case "objects" -> {
+                return objectCount();
+            }
+            case "tufts" -> {
+                return terrain.plants().tufts();
+            }
             case "raining" -> {
                 return isRaining() ? 1f : 0f;
             }
@@ -604,6 +834,9 @@ final class TerrainEditor {
             paths.water(at, pressed, near);
             return pressed;
         }
+        if (tool.plants() != null) {
+            return plant(at, pressed, down, ctrl, seconds);
+        }
         if (pressed && at != null && !held) {
             strokes++;
             message = null;
@@ -636,6 +869,39 @@ final class TerrainEditor {
             end();
         }
         return true;
+    }
+
+    private boolean plant(Vector3 at, boolean pressed, boolean down, boolean ctrl, float seconds) {
+        if (pressed && at != null && !planting.isWorking()) {
+            strokes++;
+            message = null;
+            this.down = ctrl;
+            last.set(at);
+            planting.begin(tool.plants(), ctrl);
+            planting.one(at.x, at.z);
+        }
+        if (!planting.isWorking()) {
+            return false;
+        }
+        if (at != null && !(planting.isSingle() && tool == Tool.TREES && !this.down)) {
+            float way = (float) Math.hypot(at.x - last.x, at.z - last.z);
+            int dabs = Math.min(32, 1 + (int) (way / (radius * 0.4f)));
+            float part = 1f - (float) Math.exp(-strength * seconds / dabs);
+            for (int i = 1; i <= dabs; i++) {
+                float t = (float) i / dabs;
+                planting.dab(brush(), last.x + (at.x - last.x) * t, last.z + (at.z - last.z) * t, part);
+            }
+            planting.show();
+            last.set(at);
+        }
+        if (!down) {
+            planting.end(true);
+        }
+        return true;
+    }
+
+    TerrainPlanting planting() {
+        return planting;
     }
 
     private void work(Vector3 at, boolean smooth, float seconds) {
@@ -772,12 +1038,13 @@ final class TerrainEditor {
             return null;
         }
         List<MapDocument.Item> moved = new ArrayList<>();
+        Map<String, Float> rises = new HashMap<>();
         for (MapDocument.Item item : map.items()) {
-            if (!item.parent().isEmpty() || item.kind().equals(MapDocument.TERRAIN)
-                    || item.kind().equals(MapDocument.TILES)) {
+            if (item.kind().equals(MapDocument.TERRAIN) || item.kind().equals(MapDocument.TILES)
+                    || !item.parent().isEmpty() && !item.parent().startsWith("painted")) {
                 continue;
             }
-            float[] p = item.numbers("position");
+            float[] p = place(map, item);   // each of a painted group for itself
             float x = p[0] - corner.x;
             float z = p[2] - corner.z;
             if (x < 0f || z < 0f || x > after.sizeX() || z > after.sizeZ()) {
@@ -787,6 +1054,13 @@ final class TerrainEditor {
             float above = p[1] - corner.y - was;
             float by = after.ground(x, z) - was;
             if (above > -1f && above < 3f && Math.abs(by) > 0.001f) {
+                rises.put(item.name(), by);
+            }
+        }
+        for (MapDocument.Item item : map.items()) {
+            float by = rises.getOrDefault(item.name(), 0f) - rises.getOrDefault(item.parent(), 0f);
+            if (Math.abs(by) > 0.001f) {
+                float[] p = item.numbers("position");
                 moved.add(item.withNumbers("position", p[0], p[1] + by, p[2]));
             }
         }
@@ -822,7 +1096,8 @@ final class TerrainEditor {
             net(debug, s);
             return;
         }
-        ring(debug, s, radius, down && held ? DOWN : PAINT);
+        planting.shapes(debug);
+        ring(debug, s, radius, down && isHeld() ? DOWN : PAINT);
         if (hard > 0.02f && tool != Tool.HOLE && tool != Tool.RAIN) {
             ring(debug, s, radius * hard, INSIDE);
         }
@@ -934,7 +1209,7 @@ final class TerrainEditor {
             texts.beginTexts();
             String open = sculpt();
             next = open == null ? next : open;
-            if (ImGui.collapsingHeader("Layers")) {
+            if (tool.plants() == null && ImGui.collapsingHeader("Layers")) {
                 layers.draw();
             }
             if (ImGui.collapsingHeader("See")) {
@@ -976,6 +1251,9 @@ final class TerrainEditor {
             paths.drawPaths();
         } else if (tool == Tool.WATER) {
             open = paths.drawWaters();
+        } else if (tool.plants() != null) {
+            brushSettings();
+            planting.draw(tool.plants());
         } else {
             if (tool == Tool.PAINT) {
                 layers.paintSettings();
@@ -1174,6 +1452,11 @@ final class TerrainEditor {
             lineMetres = Math.max(0.25f, f1[0]);
         }
         ImGui.endDisabled();
+        f1[0] = grassMetres;
+        if (ImGui.sliderFloat("grass up to, m", f1, 10f, 200f, "%.0f")) {
+            grassMetres = f1[0];
+        }
+        ImGui.setItemTooltip("In this window only; games go by their graphics level");
         if (ImGui.checkbox("too steep places red", steep)) {
             steep = !steep;
         }
@@ -1296,7 +1579,8 @@ final class TerrainEditor {
                         old.weight(nx, nz, 3));
             }
         }
-        return new TerrainState(out, old.settings);
+        TerrainState made = new TerrainState(out, old.settings);
+        return made.withPlants(old.plants.resized(made.sizeX(), made.sizeZ()));
     }
 
     void readHeights(Path file, float lowest, float highest) {

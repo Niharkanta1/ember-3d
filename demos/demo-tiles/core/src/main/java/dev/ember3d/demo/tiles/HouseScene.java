@@ -19,6 +19,7 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.kit.ai.Brain;
 import dev.ember3d.kit.character.CharacterControlsSystem;
 import dev.ember3d.render.Model;
+import dev.ember3d.terrain.TerrainPlantSystem;
 
 /**
  * A house of tiles in two storeys (F3-109). Walk with WASD or the stick, tap to shoot, E breaks the wall in front of
@@ -49,6 +50,11 @@ final class HouseScene extends Scene {
     protected void enter(EngineContext context) {
         world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
         play = new HousePlay(world(), context.assets(), context.prefabs(), context.events(), map);
+        if (play.level.terrain() != null) {
+            context.renderer().graphics().instancedShadows = true;   // of the trees
+            context.renderer().setGraphicsLevel(context.renderer().graphicsLevel());
+            world().addSystem(new TerrainPlantSystem(world(), context.renderer()));
+        }
         context.renderer().environment().show(play.level.environment());
         TopDownCamera camera = world().add(world().create(), new TopDownCamera());
         camera.distance = 17f;

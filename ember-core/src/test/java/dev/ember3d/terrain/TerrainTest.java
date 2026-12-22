@@ -350,7 +350,7 @@ class TerrainTest {
         assertThat(Terrain.read(assets, "t", new JsonReader().parse("""
                 { "version": 1, "look": "oil", "layers": [ { "name": "a", "color": "red" }, { "name": "a" },
                   { "texture": "texture.none" }, {}, {} ], "steep": { "layer": "ice" }, "fish": 1 }
-                """), hills(), null, problems)).isNotNull();
+                """), hills(), null, null, problems)).isNotNull();
         assertThat(problems).anyMatch(p -> p.contains("toon or pbr")).anyMatch(p -> p.contains("#rrggbb"))
                 .anyMatch(p -> p.contains("another layer is called \"a\"")).anyMatch(p -> p.contains("texture.none"))
                 .anyMatch(p -> p.contains("up to 4 layers")).anyMatch(p -> p.contains("\"ice\""))

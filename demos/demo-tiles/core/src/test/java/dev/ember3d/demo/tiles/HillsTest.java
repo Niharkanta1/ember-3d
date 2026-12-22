@@ -3,11 +3,13 @@ package dev.ember3d.demo.tiles;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.core.Phase;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.kit.character.CharacterController;
 import dev.ember3d.physics.RigidBody;
 import dev.ember3d.terrain.Terrain;
+import dev.ember3d.terrain.TerrainPlants;
 import java.util.Random;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -137,5 +139,42 @@ class HillsTest extends HeadlessTiles {
         }
         assertThat(there).as("behind the rock, at " + at(play.guard)).isTrue();
         assertThat(east).isGreaterThan(8f);
+    }
+
+    /** F3-116, criterion 4, for the player; the guards' way round is NavTerrainInputTest's. */
+    @Test
+    void aTrunkStopsThePlayerAndAShotUntilItIsCutDown() {
+        TerrainPlants plants = land.plants();
+        Vector3 at = new Vector3();
+        int tree = -1;
+        for (int i = 0; i < plants.trees() && tree < 0; i++) {
+            plants.treePosition(i, at);
+            boolean even = plants.trunkRadius(i) > 0f && plants.treesNear(at.x, at.z, 4f, new IntArray()) == 1;
+            for (float x = -3f; even && x <= 3f; x += 0.5f) {
+                even = Math.abs(land.heightAt(at.x + x, at.z) - at.y) < 1f;
+            }
+            tree = even ? i : -1;
+        }
+        assertThat(tree).as("a tree on even ground").isNotNegative();
+        plants.treePosition(tree, at);
+        world.get(play.player, Transform.class).teleport(at.x - 2.5f, land.heightAt(at.x - 2.5f, at.z) + 0.1f, at.z);
+        for (int i = 0; i < 20; i++) {
+            step();
+        }
+        assertThat(play.shoot(1f, 0f)).isTrue();
+        assertThat(plants.treeOf(play.hit.entity)).isEqualTo(tree);
+        walker.moveX = 1f;
+        float nearest = Float.MAX_VALUE;
+        for (int i = 0; i < 120; i++) {
+            step();
+            nearest = Math.min(nearest, (float) Math.hypot(at(play.player).x - at.x, at(play.player).z - at.z));
+        }
+        assertThat(nearest).as("up to it, not into it").isBetween(plants.trunkRadius(tree) + 0.2f, 1f);
+        world.get(play.player, Transform.class).teleport(at.x - 2.5f, land.heightAt(at.x - 2.5f, at.z) + 0.1f, at.z);
+        plants.removeTree(tree);
+        for (int i = 0; i < 120; i++) {
+            step();
+        }
+        assertThat(at(play.player).x).as("through where it was").isGreaterThan(at.x + 0.5f);
     }
 }
