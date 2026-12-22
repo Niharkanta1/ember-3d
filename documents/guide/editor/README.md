@@ -20,6 +20,7 @@ task (the developer's rule, 2026-12-22). The phase's chapter, `../07-editor.md`,
 | [Materials](materials.md) | Changing and making materials on a ball, a cube or a model | I3-1150, 2026-12-22 |
 | [Environment, lights and post effects](environment.md) | Sky, sun, fog, bloom and other effects, lights, areas with their own mood, day and night | I3-1155, 2026-12-22 |
 | [Tile maps](tiles.md) | Painting houses and dungeons: rooms, doors, stairs, storeys, copying and stamps; making a tile set; the files | I3-1180, 2026-12-23 |
+| [Dungeons](dungeons.md) | The rules a dungeon is thrown by; dungeons in a game | I3-1190, 2026-12-23 |
 | [Maps and prefabs](../04b-map-and-prefab-editor.md) | The map and prefab editor, with rooms for generated worlds | Phase 4b, keys of I3-1150 |
 
 **Not there yet:** dungeons, terrain, particles and the shader graph. Their pages come with them; the order is in

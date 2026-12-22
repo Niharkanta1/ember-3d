@@ -18,7 +18,9 @@ public final class TilesDemo {
     public static LongSupplier cpuNanos = System::nanoTime;
     /** Where the city's figures also go. */
     public static Consumer<String> out = line -> { };
-    /** Begins with the city and writes its figures. */
+    /** Begins with a dungeon of this seed instead of the house, unless negative. */
+    public static long dungeon = -1L;
+    /** Begins with the city, or the dungeon, and writes its figures. */
     public static boolean measure;
 
     private TilesDemo() {
@@ -38,7 +40,8 @@ public final class TilesDemo {
         config.components = new TilesComponents();
         config.defaultShader = "ember.toon";
         config.inputBindings = "input.tiles";
-        config.firstScene = () -> measure ? new CityScene() : mapScene(HOUSE);
+        config.firstScene = () -> dungeon >= 0L ? new DungeonScene(dungeon) : measure ? new CityScene()
+                : mapScene(HOUSE);
         return config;
     }
 }

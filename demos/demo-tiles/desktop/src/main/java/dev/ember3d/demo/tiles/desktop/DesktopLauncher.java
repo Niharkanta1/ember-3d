@@ -40,6 +40,7 @@ public final class DesktopLauncher {
             CrashLog.install(TilesDemo.NAME, version);
         }
         Log.get("launcher").info("Ember3D Tiles " + version + (devMode ? " (dev mode)" : ""));
+        TilesDemo.dungeon = Long.getLong("dungeon", -1L);
         try {
             EngineConfig config = TilesDemo.config(devMode);
             if (devMode) {

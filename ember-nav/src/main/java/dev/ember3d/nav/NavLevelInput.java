@@ -98,6 +98,17 @@ public final class NavLevelInput implements NavTileSource {
     }
 
     /**
+     * Adds a tile map that no level holds, such as a generated dungeon's (F3-111), and keeps it for {@link #tileInput}.
+     *
+     * @return as {@link #add(Level, NavInput)}
+     */
+    public int add(TileMap map, NavInput out) {
+        Reading reading = new Reading();
+        reading.tiles.add(Objects.requireNonNull(map, "map"));
+        return finish(map.asset(), reading, out);
+    }
+
+    /**
      * Adds a map's objects where the map puts them, without loading it.
      *
      * @param base also added: the level the map lies over, or null

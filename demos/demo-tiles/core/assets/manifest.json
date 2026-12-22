@@ -22,6 +22,18 @@
     { "id": "input.tiles", "path": "input.json", "type": "json", "group": "global" },
     { "id": "map.house", "path": "maps/house.map.json", "type": "json", "group": "global" },
     { "id": "prefab.player", "path": "prefabs/player.json", "type": "prefab", "group": "global" },
-    { "id": "prefab.guard", "path": "prefabs/guard.json", "type": "prefab", "group": "global" }
+    { "id": "prefab.guard", "path": "prefabs/guard.json", "type": "prefab", "group": "global" },
+    { "id": "model.gate", "path": "models/gate.gltf", "type": "model", "group": "global" },
+    { "id": "model.key", "path": "models/key.gltf", "type": "model", "group": "global" },
+    { "id": "model.chest", "path": "models/chest.gltf", "type": "model", "group": "global" },
+    { "id": "model.barrel", "path": "models/barrel.gltf", "type": "model", "group": "global" },
+    { "id": "model.pillar", "path": "models/pillar.gltf", "type": "model", "group": "global" },
+    { "id": "tilemap.vault", "path": "tilemaps/vault.tilemap.json", "type": "json", "group": "global" },
+    { "id": "map.vault", "path": "maps/vault.map.json", "type": "json", "group": "global" },
+    { "id": "dungeon.crypt", "path": "dungeons/crypt.dungeon.json", "type": "json", "group": "global" },
+    { "id": "prefab.gate", "path": "prefabs/gate.json", "type": "prefab", "group": "global" },
+    { "id": "prefab.key", "path": "prefabs/key.json", "type": "prefab", "group": "global" },
+    { "id": "prefab.chest", "path": "prefabs/chest.json", "type": "prefab", "group": "global" },
+    { "id": "prefab.barrel", "path": "prefabs/barrel.json", "type": "prefab", "group": "global" }
   ]
 }

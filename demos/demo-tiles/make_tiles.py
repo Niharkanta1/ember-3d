@@ -15,6 +15,7 @@ PLASTER = (0.80, 0.70, 0.55)
 WOOD = (0.48, 0.32, 0.19)
 GRASS = (0.38, 0.54, 0.27)
 LEAF = (0.46, 0.63, 0.31)
+GOLD = (0.90, 0.70, 0.22)
 CELL = 2.0
 STOREY = 3.0
 
@@ -93,6 +94,15 @@ def pieces():
                           (.90, .75, .62)), ((-.12, 1.35, .2), (.12, 1.45, .28), (.15, .15, .2))])
     model("pawn-guard", [((-.3, .1, -.2), (.3, 1.2, .2), (.75, .22, .18)), ((-.2, 1.2, -.2), (.2, 1.6, .2),
                          (.90, .75, .62)), ((-.12, 1.35, .2), (.12, 1.45, .28), (.15, .15, .2))])
+    model("gate", [((x, 0, -.05), (x + .12, 2.3, .05), DARK) for x in (-.74, -.38, -.02, .34, .66)]
+          + [((-.8, y, -.07), (.8, y + .14, .07), WOOD) for y in (.4, 1.7)])
+    model("key", [((-.05, .5, -.05), (.05, 1.1, .05), GOLD), ((-.2, 1.1, -.05), (.2, 1.5, .05), GOLD),
+                  ((.05, .55, -.05), (.25, .65, .05), GOLD)])
+    model("chest", [((-.5, 0, -.35), (.5, .45, .35), WOOD), ((-.52, .45, -.37), (.52, .7, .37), GOLD)])
+    model("barrel", [((-.32, 0, -.32), (.32, .9, .32), WOOD), ((-.35, .2, -.35), (.35, .3, .35), DARK),
+                     ((-.35, .6, -.35), (.35, .7, .35), DARK)])
+    model("pillar", [((-.4, 0, -.4), (.4, .3, .4), DARK), ((-.28, .3, -.28), (.28, 2.7, .28), STONE),
+                     ((-.4, 2.7, -.4), (.4, 3, .4), DARK)])
     model("mark", [((-.07, -.07, -.07), (.07, .07, .07), (1.0, .85, .2))])
 
 
@@ -147,6 +157,14 @@ def house():
     tilemap("house", storeys)
 
 
+def vault():
+    """A room of 6 x 5 cells made by hand for the crypt, with a door in the middle of its +Z side (F3-111)."""
+    w, d = 6, 5
+    north = ["w" * w] + ["." * w] * (d - 1) + ["www.ww"]
+    west = ["w" + "." * (w - 1) + "w"] * d
+    tilemap("vault", [{"storey": 0, "x": 0, "z": 0, "cells": ["f" * w] * d, "walls-x": north, "walls-z": west}])
+
+
 def city():
     """S3-13's 10 000 cells: rooms of ten cells with doorways, a twentieth of the cells solid."""
     n = 100
@@ -168,4 +186,5 @@ def city():
 
 pieces()
 house()
+vault()
 city()

@@ -1,0 +1,16 @@
+{ "version": 1, "size": [36, 36], "storeys": 2, "rooms": [11, 13], "roomSize": [4, 6],
+  "corridor": 2, "border": 2, "loops": 0.2, "stairs": { "count": [1, 2], "length": 2 },
+  "roles": [
+    { "role": "start", "place": "start", "storey": 0 },
+    { "role": "boss", "place": "far", "size": [6, 8], "lock": "key.boss" },
+    { "role": "vault", "place": "aside" } ],
+  "modules": ["map.vault"],
+  "contents": {
+    "normal": [
+      { "prefab": "prefab.guard", "count": [0, 1] },
+      { "prefab": "prefab.barrel", "count": [1, 3], "at": "wall" } ],
+    "boss": [
+      { "prefab": "prefab.guard", "at": "middle" },
+      { "prefab": "prefab.chest", "at": "wall" } ] },
+  "tiles": { "set": "tileset.stone" },
+  "prefabs": { "locked": "prefab.gate", "key": "prefab.key" } }

@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.chest", "material": "material.tiles" },
+  "RigidBody": { "type": "STATIC", "shape": "BOX", "halfExtents": [0.5, 0.35, 0.35], "offset": [0, 0.35, 0] }
+ }
+}

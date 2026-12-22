@@ -166,6 +166,15 @@ public final class TileMap {
         return group == 0 ? null : set.group(group).name;
     }
 
+    /**
+     * How many cells a piece reaches from its own towards -Z at turn 0, such as the length of stairs; 0 if the group
+     * has no piece of this name.
+     */
+    public int pieceDepth(int group, String piece) {
+        TileSet.Piece found = group == 0 ? null : set.group(group).named(piece);
+        return found == null ? 0 : found.cellsZ;
+    }
+
     /** The floor or block of a cell, 0 for none. */
     public int floor(int x, int z, int storey) {
         return grid.get(TileGrid.CELLS, x, z, storey);

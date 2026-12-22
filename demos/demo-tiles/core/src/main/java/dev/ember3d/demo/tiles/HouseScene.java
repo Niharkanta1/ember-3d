@@ -70,6 +70,14 @@ final class HouseScene extends Scene {
                 context().scenes().replace(new CityScene());
             }
         });
+        TextButton dungeon = new TextButton("Dungeon", ui().skin());
+        dungeon.addListener(new ActorGestureListener() {
+            @Override
+            public void tap(InputEvent event, float x, float y, int count, int button) {
+                context().scenes().replace(new DungeonScene(1L));
+            }
+        });
+        row.add(dungeon).padRight(ui().dp(8f));
         row.add(city).padRight(ui().dp(8f));
         ui().stage().addActor(row);
         context.renderer().materials().warmUp(world());

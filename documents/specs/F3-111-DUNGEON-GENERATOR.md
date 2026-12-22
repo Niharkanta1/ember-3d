@@ -1,6 +1,6 @@
 # F3-111 — The dungeon generator
 
-- Status: Approved 2026-12-22
+- Status: Implemented 2026-12-23 (I3-1190)
 - Phase: 7
 - Module / package: `kit-gameplay` (`kit.procgen`)
 - Depends on: F3-109; stands beside the sector generator (F3-038), which is unchanged
@@ -69,3 +69,35 @@ raises the version; golden tests say when.
 1. A navmesh for a dungeon made while playing is built then, not baked: about the tiles' time of F3-101. *Proposed:*
    behind the loading screen.
 2. The minimap widget reads sectors today. *Proposed:* it reads dungeons too only when a game needs it.
+
+## Implementation notes (I3-1190, 2026-12-23)
+- **Kit:** `DungeonRules`, `DungeonGenerator` (with `DungeonDigger` for corridors and `DungeonWays` for distances),
+  `DungeonLayout`, `DungeonCheck`, `DungeonBuilder`, `DungeonBuild`. A layout keeps every cell, so rooms may have any
+  shape later (F3-112).
+- **Core:** `TileMap.pieceDepth`. **Nav:** `NavLevelInput.add(TileMap, NavInput)`.
+- **Demo:** `demo-tiles` has a crypt with guards, a key, a gate and a vault made by hand.
+- **Guide:** `guide/editor/dungeons.md`.
+
+**Deviations**
+- Stairs are placed before rooms, not after corridors: they need the same free cells on two storeys.
+- A room made by hand brings its own walls. The dungeon closes sockets that no corridor meets.
+- Opening doors and taking keys is left to the game; the demo shows it. `Rooms` does it for sectors only.
+- `border` must be at least `corridor`; with it a corridor always finds a way.
+
+**Measured**
+
+| | Desktop | Phone (RMX3461) | Limit |
+|---|---|---|---|
+| A dungeon of 40 rooms, 2 storeys | 2.2 ms | 42.5 ms | 20, 100 ms |
+| The demo's crypt, 11 to 13 rooms | | 5.6 ms (17.2 ms when the code is cold) | |
+| The crypt built, at 8 ms a frame | | 1.28 s | 2 s |
+| Its navmesh | | 2.67 s | |
+
+**Checked**
+1. `DungeonGeneratorTest`: 1 000 seeds for each of three rule files.
+2. `DungeonGoldenTest`; the first 20 crypts give `c03ca61c9615e0ec` on desktop (`DungeonTest`) and on the phone.
+3. `DungeonTest`: four dungeons walked from start to key to boss; the gate holds without the key; guards walk from room
+   to room and never through the gate.
+4. `DungeonTest`: the vault's socket is at its doorway, in a dungeon that is moved and turned.
+
+`DungeonBuilderTest` is part of `DungeonTest` in the demo, where a tile set and prefabs are.
