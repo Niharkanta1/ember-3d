@@ -26,6 +26,7 @@ import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.kit.procgen.DungeonLayout;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.EnvironmentAreaSystem;
 import dev.ember3d.render.GraphicsSettings;
@@ -142,6 +143,8 @@ public final class Editor {
     private JsonValue litMapJson;
     private TileMapEditor tiles;       // F3-110
     private TileSetEditor tileSet;
+    private DungeonEditor dungeon;     // F3-112
+    private String dungeonMap = "";   // the map it is turned into
     /** By tile map, the map it was opened from and its name there. */
     private final Map<String, TileMapEditor.Host> tileHosts = new HashMap<>();
     private String createdTiles;       // opens when the game has loaded it
@@ -426,6 +429,8 @@ public final class Editor {
                 openTiles(itsTiles, kept.frame);
             } else if (kept.document instanceof TileSetDocument itsSet) {
                 openTileSet(itsSet, kept.frame);
+            } else if (kept.document instanceof DungeonDocument itsDungeon) {
+                openDungeon(itsDungeon, kept.frame);
             } else {
                 openPrefab((PrefabDocument) kept.document, kept.frame);
             }
@@ -444,8 +449,16 @@ public final class Editor {
         return restoring != null ? restoring.isMap() : map != null;
     }
 
-    /** What keeps the open map from being played; empty also when it is no map. */
+    /** Whether the open file is a dungeon (F3-112), which can be played too. */
+    public boolean showsDungeon() {
+        return restoring != null ? restoring.document instanceof DungeonDocument : dungeon != null;
+    }
+
+    /** What keeps the open map or dungeon from being played; empty also when it is neither. */
     public List<String> problemsToPlay() {
+        if (isOpen() && dungeon != null) {
+            return dungeon.stops();
+        }
         if (!isOpen() || map == null) {
             return List.of();
         }
@@ -517,7 +530,8 @@ public final class Editor {
         return assets.contains(id) && assets.isLoaded(id)
                 && ("model".equals(assets.type(id)) || "material".equals(assets.type(id))
                 || "environment".equals(assets.type(id)) || isPrefab(assets, id)
-                || isMap(assets, id) || TileView.isTileMap(assets, id) || TileView.isTileSet(assets, id));
+                || isMap(assets, id) || TileView.isTileMap(assets, id) || TileView.isTileSet(assets, id)
+                || isDungeon(assets, id));
     }
 
     /** Opens an asset in the open editor; {@link OpenFiles#leaving} gets the file that was open. */
@@ -585,6 +599,9 @@ public final class Editor {
         }
         if (tileSet != null && !flying) {
             return "The test area shows every role of the set; Home shows all of it";
+        }
+        if (dungeon != null && !flying) {
+            return dungeon.tool.help;
         }
         return flying ? "W A S D and Q E fly, Shift faster" : dragging ? "Ctrl turns snapping round"
                 : "G moves, R turns, S scales; middle mouse turns the view, with Shift it pans, the wheel zooms; "
@@ -1359,6 +1376,11 @@ public final class Editor {
                             context.assets().path(asset), false), frame);
                     return;
                 }
+                if (isDungeon(context.assets(), asset)) {
+                    openDungeon(at(new DungeonDocument(asset, context.assets().get(asset, JsonValue.class)),
+                            context.assets().path(asset), false), frame);
+                    return;
+                }
                 openPrefab(at(new PrefabDocument(asset, previews().data(asset), schema()),
                         context.assets().path(asset), false), frame);
             } catch (RuntimeException e) {
@@ -1696,6 +1718,236 @@ public final class Editor {
         LOG.info("Opened " + next.id());
     }
 
+    // ---- Dungeons (F3-112) ----
+
+    static boolean isDungeon(Assets assets, String id) {
+        return "json".equals(assets.type(id)) && assets.isLoaded(id)
+                && DungeonDocument.isDungeon(assets.get(id, JsonValue.class));
+    }
+
+    private void openDungeon(DungeonDocument next, boolean frame) {
+        startOther(next.id());
+        dungeon = new DungeonEditor(next, context.assets(), previews(), prefabPanel, this::changeDungeon);
+        document.add(dungeon.show(world));
+        dungeon.build(true);
+        clearFog();
+        if (frame) {
+            frameAll();
+        }
+        LOG.info("Opened " + next.id());
+    }
+
+    private void changeDungeon(String key, String label, UnaryOperator<JsonValue> change) {
+        DungeonDocument open = dungeon.document();
+        if (!key.equals(changingKey)) {
+            finishChange();
+            changingKey = key;
+            open.beginStep(label);
+        }
+        open.change(change.apply(open.stepStart()));
+    }
+
+    private void newDungeon() {
+        if (ImGui.button("New dungeon")) {
+            newName.set("");
+            ImGui.openPopup("newDungeon");
+        }
+        if (!ImGui.beginPopup("newDungeon")) {
+            return;
+        }
+        List<String> sets = context.assets().ids().stream().filter(id -> TileView.isTileSet(context.assets(), id))
+                .sorted().toList();
+        ImGui.text(dungeon != null ? "A copy of the rules of " + dungeon.document().id() : sets.isEmpty()
+                ? "Make a tile set first" : DungeonDocument.FOLDER);
+        ImGui.setNextItemWidth(200f);
+        ImGui.inputTextWithHint("##name", "name", newName);
+        String name = newName.get().trim();
+        String wrong = newFileProblem(name, "dungeon." + name, DungeonDocument.FOLDER, DungeonDocument.ENDING);
+        ImGui.textDisabled(wrong != null ? wrong : "dungeon." + name);
+        ImGui.beginDisabled(wrong != null || sets.isEmpty());
+        if (ImGui.button("Create")) {
+            createDungeon(name, sets.get(0));
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endDisabled();
+        ImGui.endPopup();
+    }
+
+    private void createDungeon(String name, String set) {
+        createdTilesIn = null;
+        JsonValue rules = DungeonDocument.empty(set);
+        if (dungeon != null) {
+            rules = DungeonDocument.with(DungeonDocument.with(dungeon.document().content(), null,
+                    DungeonDocument.LAYOUT), null, DungeonDocument.EDITOR);
+        }
+        create(at(new DungeonDocument("dungeon." + name, rules), DungeonDocument.FOLDER + name
+                + DungeonDocument.ENDING, true));
+    }
+
+    /** Asks for the name of the map a dungeon is turned into, and before it writes over one. */
+    private void dungeonToMap(boolean ask) {
+        if (ask) {
+            JsonValue its = dungeon.document().content().get(DungeonDocument.EDITOR);
+            dungeonMap = its == null ? MapDocument.stem(dungeon.document().id())
+                    : its.getString("map", MapDocument.stem(dungeon.document().id()));
+            newName.set(dungeonMap);
+            ImGui.openPopup("Turn into a map###dungeonMap");
+        }
+        if (dungeon == null || !ImGui.beginPopupModal("Turn into a map###dungeonMap",
+                ImGuiWindowFlags.AlwaysAutoResize)) {
+            return;
+        }
+        ImGui.text("Writes " + MapFiles.FOLDER + " and " + TileMapDocument.FOLDER + ", and opens the map.");
+        ImGui.setNextItemWidth(240f);
+        ImGui.inputTextWithHint("##name", "name", newName);
+        dungeonMap = newName.get().trim();
+        String wrong = !dungeonMap.matches("[a-z][a-z0-9-]*") ? "small letters, digits and -"
+                : dungeonMapProblem(dungeonMap);
+        String over = wrong == null ? overwrites(dungeonMap) : null;
+        ImGui.textDisabled(wrong != null ? wrong : "map." + dungeonMap);
+        if (over != null) {
+            ImGui.textColored(1f, 0.6f, 0.3f, 1f, over);
+        }
+        ImGui.beginDisabled(wrong != null);
+        if (ImGui.button(over != null ? "Write over it" : "Create")) {
+            writeDungeonMap(dungeonMap);
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endDisabled();
+        ImGui.sameLine();
+        if (ImGui.button("Cancel")) {
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endPopup();
+    }
+
+    /** Why the dungeon cannot be written as this map at all, or null. */
+    private String dungeonMapProblem(String name) {
+        for (String id : List.of("map." + name, "tilemap." + name)) {
+            if (files.hasUnsaved(id)) {
+                return id + " has changes that are not saved; save or close it first";
+            }
+        }
+        return dungeon.layout() == null ? "The rules must be right first" : null;
+    }
+
+    /** What is lost when the dungeon is written as this map, or null when neither file is there. */
+    private String overwrites(String name) {
+        String map = textOf(MapFiles.FOLDER + name + MapFiles.ENDING);
+        String tileMap = textOf(TileMapDocument.FOLDER + name + TileMapDocument.ENDING);
+        if (map == null && tileMap == null) {
+            return null;
+        }
+        JsonValue its = dungeon.document().content().get(DungeonDocument.EDITOR);
+        boolean same = its != null && name.equals(its.getString("map", null))
+                && mark(map, tileMap).equals(its.getString("mapText", null));
+        return same ? "The map was made from this dungeon and not changed since."
+                : "map." + name + " is there and has work that is not from this dungeon.\nIt is lost when you go on.";
+    }
+
+    private String textOf(String path) {
+        try {
+            return PrefabFiles.read(assetsDir(), path);
+        } catch (IOException e) {
+            return "";   // it is there, whatever it is
+        }
+    }
+
+    private static String mark(String map, String tileMap) {
+        return Integer.toHexString(31 * String.valueOf(map).hashCode() + String.valueOf(tileMap).hashCode());
+    }
+
+    private void writeDungeonMap(String name) {
+        DungeonLayout layout = dungeon.layout();
+        String tileMap = "tilemap." + name;
+        try {
+            Document<?> its = at(new TileMapDocument(tileMap, new JsonReader().parse(TileMapDocument.text(tileMap,
+                    DungeonToMap.tiles(layout)))), TileMapDocument.FOLDER + name + TileMapDocument.ENDING, true);
+            String environment = withoutFog != null ? withoutFog : renderer.environment().current();
+            Document<?> map = at(new MapDocument("map." + name, new DungeonToMap(layout, context.assets(),
+                    dungeon.cell(), dungeon.storeyHeight()).map(tileMap, environment)),
+                    MapFiles.FOLDER + name + MapFiles.ENDING, true);
+            for (Document<?> each : List.of(its, map)) {
+                each.isNew = !context.assets().contains(each.id());
+                each.keepMine(PrefabFiles.read(assetsDir(), each.path));
+                each.save(assetsDir());
+            }
+            JsonValue mark = new JsonValue(mark(map.onDisk, its.onDisk));
+            once(() -> changeDungeon("map", "Turn into " + map.id(), root -> DungeonDocument.with(
+                    DungeonDocument.with(root, new JsonValue(name), DungeonDocument.EDITOR, "map"), mark,
+                    DungeonDocument.EDITOR, "mapText")));
+            createdTilesIn = null;
+            createdTiles = map.id();
+        } catch (IOException | RuntimeException e) {
+            LOG.error("Cannot turn " + dungeon.document().id() + " into a map", e);
+            dungeon.said = "The map cannot be written: " + e.getMessage();
+        }
+    }
+
+    /** For the scripted checks: a new dungeon with the rules of the open one, or what a button of its panel does. */
+    public void dungeonForCheck(String what, String name, long number) {
+        switch (what) {
+            case "create" -> createDungeon(name, "tileset.stone");
+            case "clear" -> dungeon.clear();
+            case "generate" -> dungeon.generate(number);
+            case "tried" -> dungeon.tried((int) number);
+            case "pin" -> dungeon.pin((int) number);
+            case "look" -> dungeon.look((int) number);
+            case "role" -> dungeon.edit("Role", e -> e.setRole((int) number, name));
+            case "keys" -> dungeon.edit("Keys", e -> e.throwKeys(number));
+            case "contents" -> dungeon.edit("Contents", e -> e.throwContents(-1, number));
+            case "map" -> writeDungeonMap(name);
+            default -> throw new IllegalArgumentException(what);
+        }
+        finishChange();
+    }
+
+    /** For the scripted checks: what is wrong with the open dungeon, and what could not be done. */
+    public List<String> dungeonProblemsForCheck() {
+        List<String> out = new ArrayList<>(dungeon.problems());
+        if (dungeon.said != null) {
+            out.add(dungeon.said);
+        }
+        return out;
+    }
+
+    /** For the scripted checks: the dungeon as it would be saved. */
+    public String dungeonTextForCheck() {
+        return dungeon.document().text().get();
+    }
+
+    /** For the scripted checks: the storeys, one after another, as characters. */
+    public String dungeonPlanForCheck(int storey) {
+        return dungeon.layout().plan(storey);
+    }
+
+    public void toolForCheck(String tool) {
+        dungeon.tool = DungeonPlanView.Tool.valueOf(tool);
+    }
+
+    /** For the scripted checks: where a place of the plan is in the window, counted in cells. */
+    public float[] planForCheck(float x, float z) {
+        return dungeon.plan.at(x, z);
+    }
+
+    /** For the scripted checks: milliseconds until the next seed is in the plan, and until it is built. */
+    public double[] dungeonTimesForCheck(long seed) {
+        long start = System.nanoTime();
+        dungeon.generate(seed);
+        finishChange();
+        long thrown = System.nanoTime();
+        dungeon.build(true);
+        return new double[] {(thrown - start) / 1e6, (System.nanoTime() - thrown) / 1e6,
+            dungeon.layout().rooms().size()};
+    }
+
+    /** For the scripted checks: what the mouse does with a tool in the plan, counted in cells. */
+    public void drawForCheck(String tool, int storey, float x0, float z0, float x1, float z1, boolean ctrl) {
+        dungeon.storey = storey;
+        dungeon.act(DungeonPlanView.Tool.valueOf(tool), x0, z0, x1, z1, ctrl);
+        finishChange();
+    }
+
     /** The test area of a tile set is seen without the fog of the game's environment. */
     private void clearFog() {
         String id = renderer.environment().current();
@@ -1768,6 +2020,12 @@ public final class Editor {
         } else if (tileSet != null) {
             tileSet.follow();
             if (tileSet.hasBegun()) {
+                frameAll();
+            }
+        } else if (dungeon != null) {
+            dungeon.follow();
+            dungeon.build(false);
+            if (dungeon.hasBegun()) {
                 frameAll();
             }
         }
@@ -1969,6 +2227,14 @@ public final class Editor {
         if (tileSet != null) {
             tileSet.leave();
             tileSet = null;
+            if (withoutFog != null) {
+                renderer.environment().preview(withoutFog, null);
+                withoutFog = null;
+            }
+        }
+        if (dungeon != null) {
+            dungeon.leave();
+            dungeon = null;
             if (withoutFog != null) {
                 renderer.environment().preview(withoutFog, null);
                 withoutFog = null;
@@ -2509,7 +2775,7 @@ public final class Editor {
     private Document<?> file() {
         return map != null ? map.document() : material != null ? material.document()
                 : environment != null ? environment.document() : tiles != null ? tiles.document()
-                : tileSet != null ? tileSet.document() : prefab;
+                : tileSet != null ? tileSet.document() : dungeon != null ? dungeon.document() : prefab;
     }
 
     private EditHistory history() {
@@ -2823,6 +3089,11 @@ public final class Editor {
             frame(all);
             return;
         }
+        if (dungeon != null) {
+            dungeon.extent(all);
+            frame(all);
+            return;
+        }
         if (tileSet != null) {
             tileSet.extent(all);
             frame(all);
@@ -2901,9 +3172,11 @@ public final class Editor {
             UnaryOperator<MapDocument.State> copies, UnaryOperator<JsonValue> copy) {
     }
 
-    /** Whether what is seen only shows the open file: a material, an environment, a tile map or a tile set. */
+    /**
+     * Whether what is seen only shows the open file: a material, an environment, a tile map, a tile set or a dungeon.
+     */
     public boolean looksOnly() {
-        return material != null || environment != null || tiles != null || tileSet != null;
+        return material != null || environment != null || tiles != null || tileSet != null || dungeon != null;
     }
 
     private boolean canTransform(TransformTool.Kind kind) {
@@ -3183,7 +3456,7 @@ public final class Editor {
         IntArray shown = shown();
         for (int i = 0; i < shown.size; i++) {
             int e = shown.get(i);
-            if (tiles == null && tileSet == null && hasMarker(e)) {
+            if (tiles == null && tileSet == null && dungeon == null && hasMarker(e)) {
                 world.transforms().getWorldPosition(e, position);
                 debug.sphere(position.x, position.y, position.z, MARKER,
                         world.has(e, SpawnPoint.class) ? SPAWN : isLight(e) ? LIGHT : OTHER);
@@ -3289,6 +3562,8 @@ public final class Editor {
             if (panels && panelShown) {
                 tileSet.draw();
             }
+        } else if (dungeon != null) {
+            dungeonToMap(panels && dungeon.draw(panelShown));
         } else if (map != null && panels) {
             map.draw(panelShown);
         }
@@ -3602,7 +3877,7 @@ public final class Editor {
             openList.used(document.asset());
         }
         if (ImGui.begin("Open")) {
-            ImGui.text(document == null ? "Choose a map, prefab, model, material, environment or tile set"
+            ImGui.text(document == null ? "Choose a map, prefab, model, material, environment, tile set or dungeon"
                     : "Open: " + document.asset());
             if (error != null) {
                 ImGui.textColored(1f, 0.4f, 0.4f, 1f, "Error:");
@@ -3624,6 +3899,7 @@ public final class Editor {
             }
             ImGui.sameLine();
             newTileSet();
+            newDungeon();
             ImGui.setNextItemWidth(-ImGui.getFrameHeight() - 6f);
             ImGui.inputTextWithHint("##openFilter", "filter", filter);
             ImGui.sameLine();
@@ -3728,7 +4004,8 @@ public final class Editor {
                 : "environment".equals(assets.type(id)) ? OpenTree.Kind.ENVIRONMENT
                 : isPrefab(assets, id) ? OpenTree.Kind.PREFAB : isMap(assets, id) ? OpenTree.Kind.MAP
                 : TileView.isTileMap(assets, id) ? OpenTree.Kind.TILE_MAP
-                : TileView.isTileSet(assets, id) ? OpenTree.Kind.TILE_SET : null;
+                : TileView.isTileSet(assets, id) ? OpenTree.Kind.TILE_SET
+                : isDungeon(assets, id) ? OpenTree.Kind.DUNGEON : null;
     }
 
     /** The first loaded map by ID; null for none. */

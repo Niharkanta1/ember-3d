@@ -249,7 +249,12 @@ public final class EmbeddedTools {
         return state.editor.showsMap();
     }
 
-    /** What keeps the open map from being played. */
+    /** Whether the open file is a dungeon, saved or not. */
+    public boolean showsDungeon() {
+        return state.editor.showsDungeon();
+    }
+
+    /** What keeps the open map or dungeon from being played. */
     public List<String> problemsToPlay() {
         return state.editor.problemsToPlay();
     }

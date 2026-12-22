@@ -29,6 +29,17 @@ import java.util.TreeSet;
 @PublicApi
 public final class DungeonBuilder {
 
+    /** Takes what {@link #paint} says; groups and pieces are names of the tile set. */
+    public interface Painter {
+
+        void floor(int x, int z, int storey, String group);
+
+        void wall(int x, int z, TileSide side, int storey, String group);
+
+        /** @param side of the cell, or null for its floor */
+        void piece(int x, int z, TileSide side, int storey, String piece, int turns);
+    }
+
     private final Assets assets;
     private final PrefabLibrary prefabs;
     private final LootRoller loot;
@@ -103,8 +114,8 @@ public final class DungeonBuilder {
         if (map == null) {
             return null;
         }
-        int floor = group(map, names.floor(), problems);
-        int corridor = group(map, names.corridor(), problems);
+        group(map, names.floor(), problems);
+        group(map, names.corridor(), problems);
         int wall = group(map, names.wall(), problems);
         int stairs = layout.stairs().isEmpty() ? 0 : group(map, names.stairs(), problems);
         if (!problems.isEmpty()) {
@@ -125,12 +136,22 @@ public final class DungeonBuilder {
         }
         if (problems.isEmpty()) {
             try {
-                floors(layout, map, floor, corridor);
-                walls(layout, map, wall);
-                for (DungeonLayout.Stairs s : layout.stairs()) {
-                    map.setFloor(s.x(), s.z(), s.storey(), stairs);
-                    map.setPiece(s.x(), s.z(), null, s.storey(), names.stairsPiece(), s.turns());
-                }
+                paint(layout, new Painter() {
+                    @Override
+                    public void floor(int x, int z, int storey, String group) {
+                        map.setFloor(x, z, storey, map.group(group));
+                    }
+
+                    @Override
+                    public void wall(int x, int z, TileSide side, int storey, String group) {
+                        map.setWall(x, z, side, storey, map.group(group));
+                    }
+
+                    @Override
+                    public void piece(int x, int z, TileSide side, int storey, String piece, int turns) {
+                        map.setPiece(x, z, side, storey, piece, turns);
+                    }
+                });
             } catch (IllegalArgumentException e) {   // a wall group for the floor, or the other way round
                 problems.add(e.getMessage());
             }
@@ -150,21 +171,37 @@ public final class DungeonBuilder {
         return cell >= DungeonLayout.cellOf(0) && layout.room(cell - DungeonLayout.cellOf(0)).module() != null;
     }
 
-    private static void floors(DungeonLayout layout, TileMap map, int floor, int corridor) {
+    /**
+     * Says what a layout is painted with, for {@link TileMap}s and tools: first floors, then walls, then the pieces
+     * that stand in place of those the tile set chooses.
+     */
+    public static void paint(DungeonLayout layout, Painter out) {
+        floors(layout, out);
+        walls(layout, out);
+        DungeonRules.Tiles names = layout.rules().tiles();
+        for (DungeonLayout.Stairs s : layout.stairs()) {
+            out.floor(s.x(), s.z(), s.storey(), names.stairs());
+            out.piece(s.x(), s.z(), null, s.storey(), names.stairsPiece(), s.turns());
+        }
+    }
+
+    private static void floors(DungeonLayout layout, Painter out) {
+        DungeonRules.Tiles names = layout.rules().tiles();
         for (int storey = 0; storey < layout.storeys(); storey++) {
             for (int z = 0; z < layout.depth(); z++) {
                 for (int x = 0; x < layout.width(); x++) {
                     int cell = layout.at(x, z, storey);
                     boolean open = cell < 0 && layout.stairs().get(-1 - cell).storey() != storey;
                     if (cell != DungeonLayout.NOTHING && !open && !byHand(layout, cell)) {
-                        map.setFloor(x, z, storey, cell == DungeonLayout.CORRIDOR || cell < 0 ? corridor : floor);
+                        out.floor(x, z, storey, cell == DungeonLayout.CORRIDOR || cell < 0 ? names.corridor()
+                                : names.floor());
                     }
                 }
             }
         }
     }
 
-    private static void walls(DungeonLayout layout, TileMap map, int wall) {
+    private static void walls(DungeonLayout layout, Painter out) {
         DungeonRules.Tiles names = layout.rules().tiles();
         for (int storey = 0; storey < layout.storeys(); storey++) {
             for (int z = -1; z < layout.depth(); z++) {
@@ -177,11 +214,11 @@ public final class DungeonBuilder {
                         TileSide at = side == RoomGrid.PLUS_Z ? TileSide.PLUS_Z : TileSide.PLUS_X;
                         if (edge == DungeonLayout.Edge.DOOR) {
                             String lock = layout.doors().get(layout.doorAt(x, z, side, storey)).lock();
-                            map.setWall(x, z, at, storey, wall);
-                            map.setPiece(x, z, at, storey, lock == null ? names.door() : names.locked(), 0);
+                            out.wall(x, z, at, storey, names.wall());
+                            out.piece(x, z, at, storey, lock == null ? names.door() : names.locked(), 0);
                         } else if (!byHand(layout, layout.at(x, z, storey)) && !byHand(layout,
                                 layout.at(x + RoomGrid.stepX(side), z + RoomGrid.stepZ(side), storey))) {
-                            map.setWall(x, z, at, storey, wall);
+                            out.wall(x, z, at, storey, names.wall());
                         }
                     }
                 }
@@ -196,7 +233,7 @@ public final class DungeonBuilder {
                         room.turns());
                 int side = RoomGrid.turnSide(module.socket(i).side(), room.turns());
                 if (layout.doorAt(x, z, side, room.storey()) < 0) {
-                    map.setWall(x, z, TileSide.values()[side], room.storey(), wall);
+                    out.wall(x, z, TileSide.values()[side], room.storey(), names.wall());
                 }
             }
         }

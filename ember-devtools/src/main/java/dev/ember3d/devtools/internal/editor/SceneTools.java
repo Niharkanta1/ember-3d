@@ -460,7 +460,7 @@ final class SceneTools implements TransformTool.View {
         }
     }
 
-    private static boolean pressed(int key) {
+    static boolean pressed(int key) {
         return Gdx.input.isKeyJustPressed(key);
     }
 

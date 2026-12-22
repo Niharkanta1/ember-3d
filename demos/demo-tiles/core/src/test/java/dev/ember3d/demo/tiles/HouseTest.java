@@ -37,7 +37,7 @@ class HouseTest extends HeadlessTiles {
     private int settle() throws InterruptedException {
         int frames = 0;
         do {
-            play.update(0L);
+            play.update(0L, 1f / 60f);
             Thread.sleep(5);
             frames++;
         } while (!play.settled() && frames < 4000);
@@ -50,7 +50,7 @@ class HouseTest extends HeadlessTiles {
         events.beginFrame();
         events.flush();
         world.runPhase(Phase.UPDATE, time);
-        play.update(0L);
+        play.update(0L, 1f / 60f);
     }
 
     /** Walks straight; false when it does not get there. */
@@ -132,7 +132,7 @@ class HouseTest extends HeadlessTiles {
         assertThat(play.breakHit()).isTrue();
         assertThat(play.tiles.wall(10, 9, TileSide.MINUS_X, 0)).isZero();
         long start = System.nanoTime();
-        play.update(0L);
+        play.update(0L, 1f / 60f);
         step();
         assertThat(play.shoot(-1f, 0f)).isTrue();
         assertThat(play.hit.entity).as("the shot meets the guard").isEqualTo(play.guard);

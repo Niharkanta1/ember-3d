@@ -25,8 +25,9 @@ import java.util.Set;
  *   "tiles": { "set": "tileset.stone", "floor": "floor", "wall": "wall" },
  *   "prefabs": { "locked": "prefab.gate", "key": "prefab.key" } }}</pre>
  *
- * All sizes are in cells of the tile set. Only {@code size}, {@code rooms}, {@code roles} with a start, and
- * {@code tiles} are required. Immutable. {@link #parse} reports every problem at once.
+ * A dungeon drawn in the editor has a {@code "layout"} too, which {@link DungeonFile} reads. All sizes are in cells of
+ * the tile set. Only {@code size}, {@code rooms}, {@code roles} with a start, and {@code tiles} are required.
+ * Immutable. {@link #parse} reports every problem at once.
  */
 @PublicApi
 public final class DungeonRules {
@@ -97,7 +98,8 @@ public final class DungeonRules {
     }
 
     private static final Set<String> KEYS = Set.of("version", "size", "storeys", "rooms", "roomSize", "corridor",
-            "border", "loops", "stairs", "fill", "roles", "modules", "moduleShare", "contents", "tiles", "prefabs");
+            "border", "loops", "stairs", "fill", "roles", "modules", "moduleShare", "contents", "tiles", "prefabs",
+                    "layout", "editor");
 
     private final String source;
     private final List<String> problems;

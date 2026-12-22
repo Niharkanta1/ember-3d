@@ -48,6 +48,64 @@ public final class DungeonCheck {
     private DungeonCheck() {
     }
 
+    /**
+     * The way through a dungeon (F3-112).
+     *
+     * @param cells x, z and storey of each step, from the start on
+     * @param complete whether it gets to the end
+     */
+    public record Way(List<int[]> cells, boolean complete) {
+    }
+
+    /**
+     * The way from the start past the keys that are needed to the first {@link DungeonRules.Place#FAR} room, or the
+     * farthest one if the rules have none. Empty without a start.
+     */
+    public static Way way(DungeonLayout layout) {
+        List<int[]> out = new ArrayList<>();
+        if (layout.start() < 0) {
+            return new Way(out, false);
+        }
+        int end = layout.start();
+        for (DungeonLayout.Room room : layout.rooms()) {
+            end = room.distance() > layout.room(end).distance() ? room.index() : end;
+        }
+        for (DungeonRules.Role role : layout.rules().roles()) {
+            if (role.place() == DungeonRules.Place.FAR && layout.room(role.role()) >= 0) {
+                end = layout.room(role.role());
+                break;
+            }
+        }
+        DungeonLayout.Room last = layout.room(end);
+        DungeonLayout.Room first = layout.room(layout.start());
+        int[] here = {first.middleX(), first.middleZ(), first.storey()};
+        out.add(here);
+        Set<String> held = new HashSet<>();
+        DungeonWays ways = new DungeonWays(layout);
+        while (true) {
+            ways.walk(here[0], here[1], here[2], held::contains);
+            if (ways.steps(last) >= 0) {
+                ways.path(last.middleX(), last.middleZ(), last.storey(), out);
+                return new Way(out, true);
+            }
+            DungeonLayout.Key next = null;   // the nearest key that is not held
+            int least = Integer.MAX_VALUE;
+            for (DungeonLayout.Key key : layout.keys()) {
+                int steps = ways.steps(key.x(), key.z(), layout.room(key.room()).storey());
+                if (!held.contains(key.tag()) && steps >= 0 && steps < least) {
+                    next = key;
+                    least = steps;
+                }
+            }
+            if (next == null) {
+                return new Way(out, false);
+            }
+            held.add(next.tag());
+            here = new int[] {next.x(), next.z(), layout.room(next.room()).storey()};
+            ways.path(here[0], here[1], here[2], out);
+        }
+    }
+
     /** Every problem of the layout; empty when there is none. */
     public static List<Problem> check(DungeonLayout layout) {
         List<Problem> out = new ArrayList<>();

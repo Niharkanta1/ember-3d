@@ -26,9 +26,9 @@ public final class TilesDemo {
     private TilesDemo() {
     }
 
-    /** The scene that plays a map, for the editor's Play button. */
+    /** The scene that plays a map or a dungeon, for the editor's Play button. */
     public static Scene mapScene(String map) {
-        return new HouseScene(map);
+        return map.startsWith("dungeon.") ? new DungeonScene(map, null) : new HouseScene(map);
     }
 
     /** The configuration both launchers use; {@code devMode} shows the debug overlay at start. */

@@ -20,7 +20,10 @@ public interface GameProject {
     /** The configuration the game starts with; the editor then sets the assets folder and where saves go. */
     EngineConfig config(boolean devMode);
 
-    /** A new scene that plays the map with this asset ID; null (the default) if the game has none. */
+    /**
+     * A new scene that plays the map, or the dungeon (F3-112), with this asset ID; null (the default) if the game has
+     * none.
+     */
     default Scene mapScene(String map) {
         return null;
     }

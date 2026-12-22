@@ -5,9 +5,11 @@ import dev.ember3d.core.PublicApi;
 import dev.ember3d.scene3d.RoomGrid;
 import dev.ember3d.scene3d.RoomModule;
 import dev.ember3d.scene3d.RoomModules;
-import dev.ember3d.scene3d.RoomSocket;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * Makes a dungeon from a seed and rules (F3-111): the same on every device, for the editor and for games.
@@ -34,7 +36,6 @@ public final class DungeonGenerator {
     public static final int MAX_ATTEMPTS = 16;
 
     private static final int TRIES = 60;
-    private static final int NEW_DOOR = 12;
     private static final int NEAREST = 4;
 
     /** The steps with random numbers of their own. */
@@ -49,34 +50,6 @@ public final class DungeonGenerator {
     private record Wish(DungeonRules.Role role, RoomModule module, int width, int depth) {
         boolean must() {
             return role != null;
-        }
-    }
-
-    /** A room that is placed. */
-    private static final class Placed {
-        final int storey;
-        final int x;
-        final int z;
-        final int width;
-        final int depth;
-        final RoomModule module;
-        final int turns;
-        String role;
-        int distance;
-
-        Placed(int storey, int x, int z, int width, int depth, RoomModule module, int turns, String role) {
-            this.storey = storey;
-            this.x = x;
-            this.z = z;
-            this.width = width;
-            this.depth = depth;
-            this.module = module;
-            this.turns = turns;
-            this.role = role;
-        }
-
-        DungeonLayout.Room room(int index) {
-            return new DungeonLayout.Room(index, storey, x, z, width, depth, role, module, turns, distance);
         }
     }
 
@@ -139,6 +112,16 @@ public final class DungeonGenerator {
         return out;
     }
 
+    /** The rules' room made by hand of that asset, or null. */
+    public RoomModule module(String asset) {
+        for (RoomModule each : modules) {
+            if (each.asset().equals(asset)) {
+                return each;
+            }
+        }
+        return null;
+    }
+
     /** The rules this generator uses. */
     public DungeonRules rules() {
         return rules;
@@ -150,9 +133,21 @@ public final class DungeonGenerator {
      * @throws ProcgenException if none of {@link #MAX_ATTEMPTS} attempts met the rules; it says what was in the way
      */
     public DungeonLayout generate(long seed) {
+        return generate(seed, null, Set.of());
+    }
+
+    /**
+     * The same round rooms that stay: each keeps its place, shape, role, name and contents, and is among the first in
+     * the new layout. Its doors and corridors are made anew.
+     *
+     * @param from the layout with the rooms to keep; null for none
+     * @param keep their indices
+     * @throws ProcgenException as {@link #generate(long)}
+     */
+    public DungeonLayout generate(long seed, DungeonLayout from, Collection<Integer> keep) {
         List<String> failures = new ArrayList<>();
         for (int attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
-            Attempt a = new Attempt(seed, attempt);
+            Attempt a = new Attempt(seed, attempt, from, keep);
             DungeonLayout layout = a.run();
             if (layout != null) {
                 return layout;
@@ -166,26 +161,23 @@ public final class DungeonGenerator {
     }
 
     /** One attempt. */
-    private final class Attempt {
+    private final class Attempt extends DungeonPlan {
 
         private final long seed;
         private final int attempt;
         private final long mixed;
-        private final int width = rules.width();
-        private final int depth = rules.depth();
-        private final int[] cells = new int[width * depth * rules.storeys()];
-        private final List<DungeonLayout.Stairs> stairs = new ArrayList<>();
-        private final List<Placed> rooms = new ArrayList<>();
-        private final List<DungeonLayout.Corridor> corridors = new ArrayList<>();
-        private final List<DungeonLayout.Door> doors = new ArrayList<>();
-        private final List<DungeonLayout.Key> keys = new ArrayList<>();
-        private final List<DungeonLayout.Content> contents = new ArrayList<>();
-        private int start = -1;
+        /** How many of the first rooms are kept from another layout. */
+        private int kept;
+        private final DungeonLayout from;
+        private final Collection<Integer> keep;
         private String failure;
 
-        Attempt(long seed, int attempt) {
+        Attempt(long seed, int attempt, DungeonLayout from, Collection<Integer> keep) {
+            super(DungeonGenerator.this.rules);
             this.seed = seed;
             this.attempt = attempt;
+            this.from = from;
+            this.keep = keep;
             mixed = SectorGenerator.mix(SectorGenerator.mix(SectorGenerator.mix(seed) ^ VERSION) + attempt);
         }
 
@@ -194,11 +186,18 @@ public final class DungeonGenerator {
         }
 
         DungeonLayout run() {
-            if (!placeStairs() || !placeRooms() || !join() || !giveRoles() || !lock()) {
+            keep();
+            if (!placeStairs() || !placeRooms() || !join() || !giveRoles()) {
                 return null;
             }
-            fill();
-            DungeonLayout layout = layout();
+            failure = lock(random(Step.LOCKS, 0));
+            if (failure != null) {
+                return null;
+            }
+            for (int i = kept; i < rooms.size(); i++) {
+                fill(i, random(Step.CONTENTS, i));
+            }
+            DungeonLayout layout = layout(seed, attempt);
             List<DungeonCheck.Problem> problems = DungeonCheck.check(layout);
             if (!problems.isEmpty()) {
                 failure = problems.get(0).text();
@@ -210,19 +209,6 @@ public final class DungeonGenerator {
         private boolean fail(String text) {
             failure = text;
             return false;
-        }
-
-        private DungeonLayout layout() {
-            List<DungeonLayout.Room> list = new ArrayList<>();
-            for (int i = 0; i < rooms.size(); i++) {
-                list.add(rooms.get(i).room(i));
-            }
-            return new DungeonLayout(rules, seed, attempt, cells, start, list, corridors, doors, stairs, keys,
-                    contents);
-        }
-
-        private int index(int x, int z, int storey) {
-            return (storey * depth + z) * width + x;
         }
 
         /** Whether the box and the border round it are free. */
@@ -241,15 +227,15 @@ public final class DungeonGenerator {
             return true;
         }
 
-        private void take(int x, int z, int across, int along, int storey, int cell) {
-            for (int j = z; j < z + along; j++) {
-                for (int i = x; i < x + across; i++) {
-                    cells[index(i, j, storey)] = cell;
-                }
+        // ---- Stairs and rooms ----
+
+        private void keep() {
+            for (int index : new TreeSet<>(keep)) {
+                copy(from, index);
+                rooms.get(kept).lock = null;   // as its role says
+                kept++;
             }
         }
-
-        // ---- Stairs and rooms ----
 
         private boolean placeStairs() {
             RandomXS128 random = random(Step.STAIRS, 0);
@@ -321,10 +307,13 @@ public final class DungeonGenerator {
         private List<Wish> wishes(RandomXS128 random) {
             List<Wish> out = new ArrayList<>();
             int total = pick(random, rules.rooms());
-            int others = total;
+            int others = total - kept;
             for (DungeonRules.Role role : rules.roles()) {
                 List<RoomModule> own = modules(role.role());
                 int count = pick(random, role.count());
+                for (Placed room : rooms) {
+                    count -= role.role().equals(room.role) ? 1 : 0;
+                }
                 if (role.size() == null && own.isEmpty() && role.storey() < 0) {
                     continue;   // finds one among the others
                 }
@@ -500,80 +489,11 @@ public final class DungeonGenerator {
             return s.cellZ(s.storey() == storey ? 0 : s.length() - 1) * 2 + 1;
         }
 
-        private boolean dig(DungeonDigger digger, int storey, int a, int b) {
-            List<DungeonDigger.Port> from = ports(a, storey);
-            List<DungeonDigger.Port> to = ports(b, storey);
-            if (!digger.dig(storey, from, to)) {
-                return false;
-            }
-            corridors.add(new DungeonLayout.Corridor(storey, a, b, digger.length));
-            door(a, from.get(digger.begin), storey);
-            door(b, to.get(digger.end), storey);
-            return true;
-        }
-
-        private void door(int node, DungeonDigger.Port port, int storey) {
-            if (node < 0 || port.cost() == 0) {
-                return;   // stairs have none, and one that is there stays
-            }
-            doors.add(new DungeonLayout.Door(doors.size(), node, storey, port.x(), port.z(), port.side(), null));
-        }
-
-        private List<DungeonDigger.Port> ports(int node, int storey) {
-            List<DungeonDigger.Port> out = new ArrayList<>();
-            if (node < 0) {
-                DungeonLayout.Stairs s = stairs.get(-1 - node);
-                int step = s.storey() == storey ? 0 : s.length() - 1;
-                out.add(new DungeonDigger.Port(s.cellX(step), s.cellZ(step),
-                        s.storey() == storey ? RoomGrid.opposite(s.side()) : s.side(), 0));
-                return out;
-            }
-            Placed room = rooms.get(node);
-            if (room.module != null) {
-                DungeonLayout.Room placed = room.room(node);
-                for (int i = 0; i < room.module.socketCount(); i++) {
-                    RoomSocket socket = room.module.socket(i);
-                    out.add(port(node, placed.moduleX() + RoomGrid.turnX(socket.cellX(), socket.cellZ(), room.turns),
-                            placed.moduleZ() + RoomGrid.turnZ(socket.cellX(), socket.cellZ(), room.turns),
-                            RoomGrid.turnSide(socket.side(), room.turns)));
-                }
-                return out;
-            }
-            for (int side = 0; side < 4; side++) {   // no corner, and no two doors side by side
-                boolean alongX = (side & 1) == 0;
-                for (int i = 1; i < (alongX ? room.width : room.depth) - 1; i++) {
-                    int x = alongX ? room.x + i : side == RoomGrid.PLUS_X ? room.x + room.width - 1 : room.x;
-                    int z = !alongX ? room.z + i : side == RoomGrid.PLUS_Z ? room.z + room.depth - 1 : room.z;
-                    DungeonDigger.Port port = port(node, x, z, side);
-                    if (port != null) {
-                        out.add(port);
-                    }
-                }
-            }
-            return out;
-        }
-
-        /** Null beside a door that is there. */
-        private DungeonDigger.Port port(int node, int x, int z, int side) {
-            for (DungeonLayout.Door d : doors) {
-                if (d.room() == node && d.side() == side) {
-                    int away = Math.abs(d.x() - x) + Math.abs(d.z() - z);
-                    if (away == 0) {
-                        return new DungeonDigger.Port(x, z, side, 0);
-                    }
-                    if (away == 1 && rooms.get(node).module == null) {
-                        return null;
-                    }
-                }
-            }
-            return new DungeonDigger.Port(x, z, side, NEW_DOOR);
-        }
-
         // ---- Roles, locks and contents ----
 
         private boolean giveRoles() {
             RandomXS128 random = random(Step.ROLES, 0);
-            DungeonLayout layout = layout();
+            DungeonLayout layout = layout(seed, attempt);
             DungeonWays ways = new DungeonWays(layout);
             DungeonRules.Role first = null;
             DungeonRules.Role far = null;
@@ -651,27 +571,6 @@ public final class DungeonGenerator {
             return true;
         }
 
-        private void walk(DungeonWays ways, DungeonLayout.Room from) {
-            ways.walk(from.middleX(), from.middleZ(), from.storey(), lock -> true);
-        }
-
-        private int having(String role) {
-            for (int i = 0; i < rooms.size(); i++) {
-                if (role.equals(rooms.get(i).role)) {
-                    return i;
-                }
-            }
-            return -1;
-        }
-
-        private List<Integer> all() {
-            List<Integer> out = new ArrayList<>();
-            for (int i = 0; i < rooms.size(); i++) {
-                out.add(i);
-            }
-            return out;
-        }
-
         /** The rooms without a role that may have this one. */
         private List<Integer> fitting(DungeonRules.Role role) {
             List<Integer> out = all();
@@ -699,142 +598,5 @@ public final class DungeonGenerator {
             return best;
         }
 
-        private boolean lock() {
-            List<String> tags = new ArrayList<>();
-            for (int i = 0; i < doors.size(); i++) {
-                DungeonLayout.Door d = doors.get(i);
-                DungeonRules.Role role = rules.role(rooms.get(d.room()).role);
-                if (role != null && role.lock() != null) {
-                    doors.set(i, new DungeonLayout.Door(i, d.room(), d.storey(), d.x(), d.z(), d.side(), role.lock()));
-                }
-            }
-            for (DungeonRules.Role role : rules.roles()) {
-                if (role.lock() != null && having(role.role()) >= 0 && !tags.contains(role.lock())) {
-                    tags.add(role.lock());
-                }
-            }
-            if (tags.isEmpty()) {
-                return true;
-            }
-            RandomXS128 random = random(Step.LOCKS, 0);
-            DungeonLayout layout = layout();
-            DungeonWays ways = new DungeonWays(layout);
-            for (int n = 0; n < tags.size(); n++) {
-                List<String> open = tags.subList(0, n);   // each key is reached with those before it
-                DungeonLayout.Room first = layout.room(start);
-                ways.walk(first.middleX(), first.middleZ(), first.storey(), open::contains);
-                List<Integer> fit = all();
-                fit.removeIf(i -> i == start || rooms.get(i).module != null || ways.steps(layout.room(i)) < 0
-                        || holdsKey(i));
-                List<Integer> plain = new ArrayList<>(fit);
-                plain.removeIf(i -> !rooms.get(i).role.equals(rules.fill()));
-                fit = plain.isEmpty() ? fit : plain;
-                if (fit.isEmpty()) {
-                    return fail("no room is reached without " + tags.get(n) + " that could hold it");
-                }
-                fit.sort((a, b) -> rooms.get(b).distance != rooms.get(a).distance
-                        ? rooms.get(b).distance - rooms.get(a).distance : a - b);
-                int room = fit.get(random.nextInt((fit.size() + 1) / 2));   // of the farther half
-                DungeonLayout.Room at = layout.room(room);
-                keys.add(new DungeonLayout.Key(room, at.middleX(), at.middleZ(), tags.get(n)));
-            }
-            return true;
-        }
-
-        private boolean holdsKey(int room) {
-            for (DungeonLayout.Key key : keys) {
-                if (key.room() == room) {
-                    return true;
-                }
-            }
-            return false;
-        }
-
-        private void fill() {
-            for (int i = 0; i < rooms.size(); i++) {
-                Placed room = rooms.get(i);
-                List<DungeonRules.Content> table = rules.contents(room.role);
-                if (!table.isEmpty() && room.module == null) {   // one made by hand has its own
-                    fill(i, room.room(i), table, random(Step.CONTENTS, i));
-                }
-            }
-        }
-
-        private void fill(int index, DungeonLayout.Room room, List<DungeonRules.Content> table, RandomXS128 random) {
-            boolean[] taken = new boolean[room.width() * room.depth()];
-            for (DungeonLayout.Door d : doors) {
-                if (d.room() == index) {   // the doorway and one step in
-                    for (int step = 0; step < 2; step++) {
-                        take(taken, room, d.x() - RoomGrid.stepX(d.side()) * step,
-                                d.z() - RoomGrid.stepZ(d.side()) * step);
-                    }
-                }
-            }
-            if (index == start || holdsKey(index)) {
-                take(taken, room, room.middleX(), room.middleZ());
-            }
-            for (DungeonRules.Content each : table) {
-                int count = pick(random, each.count())
-                        + (each.every() > 0 ? room.width() * room.depth() / each.every() : 0);
-                for (int n = 0; n < count; n++) {
-                    boolean there = random.nextInt(1000) < each.chance();
-                    long own = random.nextLong();
-                    String prefab = each.prefabs().isEmpty() ? null
-                            : each.prefabs().get(random.nextInt(each.prefabs().size()));
-                    int cell = there ? spot(taken, room, each.at(), random) : -1;
-                    if (cell < 0) {
-                        continue;
-                    }
-                    taken[cell] = true;
-                    int x = cell % room.width();
-                    int z = cell / room.width();
-                    int turns = each.at() == DungeonRules.Spot.WALL ? facing(room, x, z) : random.nextInt(4);
-                    contents.add(new DungeonLayout.Content(index, room.x() + x, room.z() + z, turns, prefab,
-                            each.loot(), own));
-                }
-            }
-        }
-
-        private void take(boolean[] taken, DungeonLayout.Room room, int x, int z) {
-            if (x >= room.x() && z >= room.z() && x < room.x() + room.width() && z < room.z() + room.depth()) {
-                taken[(z - room.z()) * room.width() + x - room.x()] = true;
-            }
-        }
-
-        /** Away from the wall it stands at. */
-        private int facing(DungeonLayout.Room room, int x, int z) {
-            return z == 0 ? RoomGrid.PLUS_Z : x == 0 ? RoomGrid.PLUS_X : z == room.depth() - 1 ? RoomGrid.MINUS_Z
-                    : RoomGrid.MINUS_X;
-        }
-
-        /** A free cell, or -1. */
-        private int spot(boolean[] taken, DungeonLayout.Room room, DungeonRules.Spot at, RandomXS128 random) {
-            List<Integer> free = new ArrayList<>();
-            int nearest = Integer.MAX_VALUE;
-            for (int i = 0; i < taken.length; i++) {
-                int x = i % room.width();
-                int z = i / room.width();
-                boolean wall = x == 0 || z == 0 || x == room.width() - 1 || z == room.depth() - 1;
-                if (taken[i] || at == DungeonRules.Spot.WALL && !wall) {
-                    continue;
-                }
-                if (at == DungeonRules.Spot.MIDDLE) {
-                    int away = Math.abs(x - room.width() / 2) + Math.abs(z - room.depth() / 2);
-                    if (away > nearest) {
-                        continue;
-                    }
-                    if (away < nearest) {
-                        free.clear();
-                        nearest = away;
-                    }
-                }
-                free.add(i);
-            }
-            return free.isEmpty() ? -1 : free.get(random.nextInt(free.size()));
-        }
-
-        private int pick(RandomXS128 random, DungeonRules.Range range) {
-            return range.min() + random.nextInt(range.max() - range.min() + 1);
-        }
     }
 }

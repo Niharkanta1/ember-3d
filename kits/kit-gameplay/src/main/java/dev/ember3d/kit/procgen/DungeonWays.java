@@ -88,6 +88,14 @@ final class DungeonWays {
         return steps(room.middleX(), room.middleZ(), room.storey());
     }
 
+    /** Adds the cells of the way there, without the one it begins in. */
+    void path(int x, int z, int storey, List<int[]> out) {
+        int begin = out.size();
+        for (int at = index(x, z, storey); steps[at] > 0; at = from[at]) {
+            out.add(begin, new int[] {at % width, at / width % depth, at / (width * depth)});
+        }
+    }
+
     /** Which rooms the way to a room's middle leads through, itself and the first included. */
     boolean[] through(DungeonLayout.Room room, List<DungeonLayout.Room> rooms) {
         boolean[] out = new boolean[rooms.size()];

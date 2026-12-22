@@ -35,7 +35,8 @@ final class DungeonScene extends Scene {
     /** Layouts whose number the phone writes, to compare with the desktop's. */
     static final int GOLDEN = 20;
 
-    private final long seed;
+    private final String dungeon;
+    private final Long seed;   // null: as the editor shows it
     private DungeonPlay play;
     private Label caption;
     private TopDownCamera camera;
@@ -46,6 +47,11 @@ final class DungeonScene extends Scene {
     private final IntArray some = new IntArray();
 
     DungeonScene(long seed) {
+        this(DungeonPlay.RULES, seed);
+    }
+
+    DungeonScene(String dungeon, Long seed) {
+        this.dungeon = dungeon;
         this.seed = seed;
     }
 
@@ -56,7 +62,8 @@ final class DungeonScene extends Scene {
         }
         begun = System.nanoTime();
         world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
-        play = new DungeonPlay(world(), context.assets(), context.prefabs(), context.events(), seed);
+        play = new DungeonPlay(world(), context.assets(), context.prefabs(), context.events(),
+                DungeonPlay.layout(context.assets(), dungeon, seed));
         context.renderer().environment().show("env.day");
         camera = world().add(world().create(), new TopDownCamera());
         camera.distance = 17f;
@@ -67,7 +74,7 @@ final class DungeonScene extends Scene {
         row.top().left().pad(ui().dp(12f));
         caption = new Label("Building ...", ui().skin());
         row.add(caption).expandX().left();
-        row.add(button("Next dungeon", () -> next(seed + 1))).padRight(ui().dp(8f));
+        row.add(button("Next dungeon", () -> next(play.layout.seed() + 1))).padRight(ui().dp(8f));
         row.add(button("House", () -> context().scenes().replace(TilesDemo.mapScene(TilesDemo.HOUSE))))
                 .padRight(ui().dp(8f));
         ui().stage().addActor(row);
@@ -85,7 +92,7 @@ final class DungeonScene extends Scene {
     }
 
     private void next(long which) {
-        context().scenes().replace(new DungeonScene(which));
+        context().scenes().replace(new DungeonScene(dungeon, which));
     }
 
     private static void measure(EngineContext context) {
@@ -138,7 +145,7 @@ final class DungeonScene extends Scene {
             context().renderer().materials().warmUp(world());
         }
         if (context().input().justPressed("change")) {
-            next(seed + 1);
+            next(play.layout.seed() + 1);
             return;
         }
         play.update(delta);
@@ -158,7 +165,7 @@ final class DungeonScene extends Scene {
             int guard = play.guards.get(i);
             show(guard, world().get(guard, Transform.class).position.y < now * 3f + 2f);
         }
-        caption.setText("WASD: walk   L: the next dungeon   |   dungeon " + seed + ", storey " + now
+        caption.setText("WASD: walk   L: the next dungeon   |   dungeon " + play.layout.seed() + ", storey " + now
                 + (play.held.isEmpty() ? "" : ", you have " + String.join(", ", play.held)) + "\n" + play.told);
     }
 

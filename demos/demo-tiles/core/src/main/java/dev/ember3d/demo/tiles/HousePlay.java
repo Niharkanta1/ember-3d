@@ -51,6 +51,7 @@ final class HousePlay implements Disposable {
     final TileMap tiles;
     final Physics physics;
     final NavMesh mesh;
+    final Gates gates;
     final int player;
     final int guard;
     final ShotHit hit = new ShotHit();
@@ -67,7 +68,14 @@ final class HousePlay implements Disposable {
         physics = new Physics(world, assets, events);
         level = new LevelLoader(assets, prefabs).load(world, map);
         tiles = level.tileMaps().isEmpty() ? null : level.tileMaps().iterator().next();
-        player = level.find("player");
+        gates = new Gates(world, level);
+        IntArray starts = level.spawnPoints("player", new IntArray());
+        if (level.find("player") == World.NONE && starts.size > 0) {   // a map made from a dungeon (F3-112)
+            Vector3 at = world.get(starts.first(), Transform.class).position;
+            player = prefabs.spawn(world, "prefab.player", at.x, at.y, at.z);
+        } else {
+            player = level.find("player");
+        }
         guard = level.find("guard");
 
         NavMeshSettings settings = new NavMeshSettings();
@@ -77,7 +85,14 @@ final class HousePlay implements Disposable {
         NavLevelInput source = new NavLevelInput(assets);
         source.add(level, new NavInput());
         source.setTiling(settings, null);
-        mesh = new NavMesh(settings, new BoundingBox(new Vector3(-64f, -2f, -64f), new Vector3(64f, 12f, 64f)));
+        BoundingBox all = new BoundingBox(new Vector3(-64f, -2f, -64f), new Vector3(64f, 12f, 64f));
+        for (int i = 0; i < level.entities().size; i++) {   // a large map
+            Transform t = world.get(level.entities().get(i), Transform.class);
+            if (t != null) {
+                all.ext(new Vector3(t.position).add(16f, 4f, 16f));
+            }
+        }
+        mesh = new NavMesh(settings, all);
         builds = new NavBuilds(settings);
         streamer = new NavStreamer(mesh, source, builds, events);
         NavMeshBackend backend = new NavMeshBackend(mesh, NavQuery.DEFAULT_NODES);
@@ -99,12 +114,13 @@ final class HousePlay implements Disposable {
     }
 
     /** Each frame: the tiles that changed, and the navmesh around the player. */
-    void update(long untilNanos) {
+    void update(long untilNanos, float delta) {
         if (tiles != null) {
             tiles.update(untilNanos);
         }
         Vector3 at = player == World.NONE ? Vector3.Zero : world.get(player, Transform.class).position;
         streamer.update(at.x, at.z);
+        gates.update(at, delta);
     }
 
     /** Whether the navmesh is as the tiles are. */

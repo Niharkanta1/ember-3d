@@ -298,6 +298,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("dungeon".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-112
+            dungeons();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("guess".equals(System.getProperty("ember.checks.part"))) {   // a tile set from models of one's own
             guessed(System.getProperty("ember.checks.guess", ""));
             then(() -> Gdx.app.exit());
@@ -1407,6 +1412,179 @@ public final class EditorChecks {
         cleanTiles();
     }
 
+    private float[] plan(float x, float z) {
+        float[][] at = new float[1][];
+        inEditor(e -> at[0] = e.planForCheck(x, z));
+        return at[0];
+    }
+
+    private List<String> dungeonProblems() {
+        List<String> out = new ArrayList<>();
+        inEditor(e -> out.addAll(e.dungeonProblemsForCheck()));
+        return out;
+    }
+
+    private String dungeonText() {
+        String[] text = new String[1];
+        inEditor(e -> text[0] = e.dungeonTextForCheck());
+        return text[0];
+    }
+
+    /** What the panel of the open dungeon does. */
+    private void dungeon(String what, String name, long number) {
+        after(2, () -> inEditor(e -> e.dungeonForCheck(what, name, number)));
+    }
+
+    /** What the mouse does in the plan. */
+    private void draw(String tool, int storey, float x0, float z0, float x1, float z1) {
+        after(1, () -> {
+            inEditor(e -> e.drawForCheck(tool, storey, x0, z0, x1, z1, false));
+            List<String> cannot = dungeonProblems().stream().filter(p -> p.startsWith("There is no way for")
+                    || p.contains(" is at ") || p.startsWith("They are")).toList();
+            expect(cannot.isEmpty(), tool + " " + x0 + ", " + z0 + ": " + cannot);
+        });
+    }
+
+    /** A dungeon by seed with rooms that stay, then one of ten rooms by hand, turned into a map and played. */
+    private void dungeons() {
+        yard();
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("dungeon.crypt")));
+        after(20, () -> expect("dungeon.crypt".equals(program.activeId()) && dungeonProblems().isEmpty(),
+                "the crypt must open: " + program.activeId() + " " + dungeonProblems()));
+        after(3, () -> inEditor(e -> e.lookForCheck(-35f, -50f)));
+        picture("dungeon-crypt", 30);
+        dungeon("create", "check-crypt", 0);
+        steps.add(new Step(() -> frames >= 200 || "dungeon.check-crypt".equals(program.activeId()), () ->
+                expect("dungeon.check-crypt".equals(program.activeId()), "a new dungeon must open: "
+                        + program.activeId())));
+        after(10, () -> {
+            double[] worst = new double[3];
+            for (int seed = 20; seed < 26; seed++) {
+                int each = seed;
+                inEditor(e -> {
+                    double[] took = e.dungeonTimesForCheck(each);
+                    for (int i = 0; i < 3; i++) {
+                        worst[i] = Math.max(worst[i], took[i]);
+                    }
+                });
+            }
+            say("a seed is in the plan after %.1f ms, built after %.0f ms (%.0f rooms)", worst[0], worst[1], worst[2]);
+            expect(worst[0] < 50 && worst[1] < 1000, "the next seed must be there at once");
+        });
+        dungeon("pin", "", 0);
+        dungeon("pin", "", 3);
+        dungeon("look", "", 3);
+        picture("dungeon-pinned", 10);
+        after(3, () -> {
+            textBefore = room(dungeonText(), 3);
+            inEditor(e -> e.dungeonForCheck("generate", "", 31));
+        });
+        after(3, () -> expect(room(dungeonText(), 1).equals(textBefore), "the pinned room must stay: " + textBefore
+                + " became " + room(dungeonText(), 1)));
+        picture("dungeon-pinned-next", 10);
+        after(3, () -> command("edit.undo"));
+        after(5, () -> expect(room(dungeonText(), 3).equals(textBefore), "undo brings the seed before back"));
+        // By hand: the first room with the mouse.
+        dungeon("clear", "", 0);
+        after(5, () -> key(GLFW.GLFW_KEY_HOME, 0));
+        after(5, () -> inEditor(e -> e.toolForCheck("ROOM")));
+        after(3, () -> pointer(plan(2.5f, 2.5f)[0], plan(2.5f, 2.5f)[1], false));
+        after(4, () -> pointer(plan(2.5f, 2.5f)[0], plan(2.5f, 2.5f)[1], true));
+        for (int i = 1; i <= 5; i++) {
+            float to = 2.5f + i;
+            after(2, () -> pointer(plan(to, to)[0], plan(to, to)[1], true));
+        }
+        after(3, () -> pointer(plan(7.5f, 7.5f)[0], plan(7.5f, 7.5f)[1], false));
+        after(5, () -> expect(room(dungeonText(), 0).startsWith("{ \"storey\": 0, \"x\": 2, \"z\": 2, \"width\": 6, "
+                + "\"depth\": 6, \"role\": \"start\""), "the mouse must draw the start: " + dungeonText()));
+        int[][] rooms = {{12, 2, 6, 5}, {22, 2, 6, 6}, {2, 12, 6, 6}, {12, 12, 6, 6}, {22, 12, 6, 6}, {2, 24, 6, 6},
+            {14, 26, 7, 6}};
+        for (int[] r : rooms) {
+            draw("ROOM", 0, r[0] + 0.5f, r[1] + 0.5f, r[0] + r[2] - 0.5f, r[1] + r[3] - 0.5f);
+        }
+        draw("ROOM", 1, 4.5f, 4.5f, 9.5f, 9.5f);
+        draw("ROOM", 1, 22.5f, 20.5f, 29.5f, 27.5f);
+        draw("STAIRS", 0, 32.5f, 20.5f, 32.5f, 20.5f);
+        draw("CELLS", 0, 14.5f, 16.5f, 15.5f, 19.5f);
+        dungeon("role", "boss", 9);
+        dungeon("role", "vault", 6);
+        int[][] ways = {{5, 5, 15, 4}, {15, 4, 25, 5}, {5, 5, 5, 15}, {5, 15, 13, 15}, {13, 15, 25, 15}, {5, 15, 5, 27},
+            {5, 27, 17, 29}, {25, 15, 32, 20}};
+        for (int[] w : ways) {
+            draw("CORRIDOR", 0, w[0] + 0.5f, w[1] + 0.5f, w[2] + 0.5f, w[3] + 0.5f);
+        }
+        draw("CORRIDOR", 1, 32.5f, 20.5f, 25.5f, 25.5f);
+        dungeon("keys", "", 5);
+        dungeon("contents", "", 5);
+        after(3, () -> {
+            List<String> wrong = dungeonProblems();
+            expect(wrong.stream().anyMatch(p -> p.startsWith("Room 8") || p.contains("room 8")), "the room without a "
+                    + "door must be reported: " + wrong);
+            inEditor(e -> e.dungeonForCheck("look", "", 8));
+        });
+        picture("dungeon-no-door", 10);
+        draw("CORRIDOR", 1, 25.5f, 25.5f, 6.5f, 6.5f);
+        after(3, () -> expect(dungeonProblems().isEmpty(), "nothing may be wrong: " + dungeonProblems()));
+        dungeon("look", "", 9);
+        picture("dungeon-by-hand-up", 20);
+        dungeon("look", "", 4);
+        after(3, () -> inEditor(e -> e.lookForCheck(-35f, -50f)));
+        picture("dungeon-by-hand", 20);
+        // As it is, without a map; then as a map.
+        dungeonPlays("dungeon.check-crypt", "dungeon-plays");
+        after(3, () -> command("file.save"));
+        dungeon("map", "check-crypt", 0);
+        steps.add(new Step(() -> frames >= 200 || "map.check-crypt".equals(program.activeId()), () ->
+                expect("map.check-crypt".equals(program.activeId()) && mapProblems().isEmpty(), "the map must open: "
+                        + program.activeId() + " " + mapProblems())));
+        after(5, () -> program.host().inside(() -> program.host().tools().selectObject("room-9-boss")));
+        after(3, () -> inEditor(e -> e.lookForCheck(-35f, -50f)));
+        picture("dungeon-map", 30);
+        dungeonPlays("map.check-crypt", "dungeon-map-plays");
+        after(3, () -> {
+            textBefore = read(tiled("maps/check-crypt.map.json"));
+            command("edit.delete");
+        });
+        after(5, () -> {
+            expect(program.openFile().steps() == 1, "a room goes in one step: " + program.openFile().steps());
+            command("file.save");
+        });
+        after(10, () -> {
+            expect(!read(tiled("maps/check-crypt.map.json")).equals(textBefore), "the map is saved");
+            command("edit.undo");
+        });
+        after(5, () -> command("file.save"));
+        after(10, () -> expect(read(tiled("maps/check-crypt.map.json")).equals(textBefore), "undone and saved"));
+        after(3, () -> program.activate("dungeon.check-crypt"));
+        after(20, () -> expect(dungeonProblems().isEmpty() && dungeonText().contains("\"map\": \"check-crypt\""),
+                "the dungeon knows its map: " + dungeonProblems()));
+        cleanTiles();
+    }
+
+    private void dungeonPlays(String id, String picture) {
+        after(5, () -> key(GLFW.GLFW_KEY_F5, 0));
+        steps.add(new Step(() -> frames > 600 || frames > 3 && program.play().isShown(), () -> { }));
+        picture(picture, 200);
+        after(3, () -> {
+            expect(program.play().isRunning() && id.equals(program.play().request().map()), id + " must be played: "
+                    + program.play().error() + " " + program.play().request().map());
+            key(GLFW.GLFW_KEY_F5, 0);
+        });
+        after(10, () -> { });
+    }
+
+    /** The line of a room in a dungeon's file, without what depends on the others. */
+    private static String room(String text, int index) {
+        List<String> lines = text.lines().toList();
+        int from = 0;
+        while (from < lines.size() && !lines.get(from).startsWith("    \"rooms\": [")) {
+            from++;
+        }
+        return from + 1 + index < lines.size() ? lines.get(from + 1 + index).trim()
+                .replaceAll(", \"distance\": -?[0-9]+", "").replaceAll(",$| ],$", "") : "";
+    }
+
     /** An empty map in the Tiles demo, for its time here. */
     private void yard() {
         then(() -> {
@@ -1441,7 +1619,9 @@ public final class EditorChecks {
         after(10, () -> {
             write(tiled("manifest.json"), before105.getBytes(StandardCharsets.UTF_8));
             for (String made : List.of("maps/check-yard.map.json", "tilemaps/check-house.tilemap.json",
-                    "tilemaps/stamps/check-room.stamp.json", "tilemaps/stamps", "tilesets/check-set.tileset.json")) {
+                    "tilemaps/stamps/check-room.stamp.json", "tilemaps/stamps", "tilesets/check-set.tileset.json",
+                    "dungeons/check-crypt.dungeon.json", "maps/check-crypt.map.json",
+                    "tilemaps/check-crypt.tilemap.json")) {
                 try {
                     Files.deleteIfExists(tiled(made));
                 } catch (IOException e) {

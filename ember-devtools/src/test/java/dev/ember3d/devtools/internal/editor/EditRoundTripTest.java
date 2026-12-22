@@ -64,6 +64,9 @@ class EditRoundTripTest {
         TileSetDocument set = new TileSetDocument("tileset.x", TileSetDocument.empty());
         out.add(new Example(set.edit(set.content(), TileSetDocument.withNewGroup(set.content(), "wall", "wall"),
                 "Change"), () -> set.text().get()));
+        DungeonDocument dungeon = new DungeonDocument("dungeon.x", DungeonDocument.empty("tileset.x"));
+        out.add(new Example(dungeon.edit(dungeon.content(), DungeonDocument.with(dungeon.content(),
+                new JsonValue("key.x"), "roles", 1, "lock"), "Change"), () -> dungeon.text().get()));
         World world = new World(true);
         EditDocument level = new EditDocument(world, "level.x");
         int entity = world.create();

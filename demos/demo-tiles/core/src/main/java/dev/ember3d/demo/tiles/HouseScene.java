@@ -35,7 +35,7 @@ final class HouseScene extends Scene {
     private Label caption;
     private int mark = World.NONE;
     private String did = "";
-    private boolean upstairs = true;
+    private int storey = -1;
     private int entities;
     private final Ray ray = new Ray();
     private final Plane floor = new Plane(Vector3.Y, 0f);
@@ -88,19 +88,20 @@ final class HouseScene extends Scene {
         if (play.player != World.NONE) {
             control();
         }
-        play.update(System.nanoTime() + TILE_NANOS);
+        play.update(System.nanoTime() + TILE_NANOS, delta);
         String guard = play.guard == World.NONE ? "" : "   |   the guard: "
                 + world().get(play.guard, Brain.class).state;
-        caption.setText("WASD: walk   tap: shoot   E: break a wall   L: the city" + guard + did);
+        caption.setText("WASD: walk   tap: shoot   E: break a wall   L: the city" + guard + did
+                + (play.gates.told.isEmpty() ? "" : "\n" + play.gates.told));
     }
 
     private void control() {
         Vector3 at = world().get(play.player, Transform.class).position;
-        boolean above = at.y > 2f;
-        if (above != upstairs || entities != play.level.entities().size) {
-            upstairs = above;
+        int now = play.tiles == null ? 0 : play.tiles.storey(at.y + 1f);
+        if (now != storey || entities != play.level.entities().size) {
+            storey = now;
             entities = play.level.entities().size;
-            showUpper(above);
+            hideAbove();
         }
         if (context().input().justPressed("change")) {
             context().scenes().replace(new CityScene());
@@ -134,14 +135,20 @@ final class HouseScene extends Scene {
         }
     }
 
-    private void showUpper(boolean show) {
+    /** Hides the storeys above the player, and what stands there. */
+    private void hideAbove() {
         IntArray all = play.level.entities();
         for (int i = 0; i < all.size; i++) {
             Model model = world().isAlive(all.get(i)) ? world().get(all.get(i), Model.class) : null;
             String name = model == null ? null : world().name(all.get(i));
-            if (name != null && name.startsWith("house 1 ")) {
-                model.visible = show;
+            if (name == null || all.get(i) == play.player || all.get(i) == play.guard) {
+                continue;
             }
+            String[] parts = name.split(" ");   // tiles: the map's name, the storey, where
+            int its = parts.length > 2 && parts[1].matches("[0-9]+") ? Integer.parseInt(parts[1])
+                    : play.tiles == null ? 0 : play.tiles.storey(world().get(all.get(i), Transform.class).position.y
+                    + 0.1f);
+            model.visible = its <= storey;
         }
     }
 

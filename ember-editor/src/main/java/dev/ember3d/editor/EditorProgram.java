@@ -106,6 +106,7 @@ class EditorProgram extends ApplicationAdapter {
     private final GamePanel playPanel;
     private final SecondMap second = new SecondMap(r -> chosen = r, this::activate);   // beside the edited one
     private boolean secondWasShown;
+    private boolean planWasShown;
     private boolean gameChosen;     // the Game panel was chosen after the Scene panel, and has the panels round it
     private boolean gameWasShown;
     private boolean gameWasChosen;  // in the last frame
@@ -628,12 +629,18 @@ class EditorProgram extends ApplicationAdapter {
         browser.follow();
         menuBar();
         if (play.isShown() && !gameWasShown) {
-            placeBeside(play.view);   // before the panels: one that is moved between them is no longer where it began
+            // before the panels: one that is moved between them is no longer where it began
+            placeBeside(play.view.window);
         }
         if (second.isShown() && !secondWasShown) {
-            placeBeside(second.view);
+            placeBeside(second.view.window);
         }
         secondWasShown = second.isShown();
+        boolean plan = host != null && host.tools().editing() && host.tools().showsDungeon();
+        if (plan && !planWasShown) {
+            placeBeside("Plan###editorPlan");
+        }
+        planWasShown = plan;
         dockSpace();
         followWanted();
         runCommand();
@@ -1020,7 +1027,8 @@ class EditorProgram extends ApplicationAdapter {
             return null;
         }
         EmbeddedTools tools = host.tools();
-        return PlayRequest.map(openList.playsStart(), project.startMap(), tools.showsMap() ? activeId() : null,
+        return PlayRequest.map(openList.playsStart(), project.startMap(), tools.showsMap() || tools.showsDungeon()
+                ? activeId() : null,
                 openList.recent().stream().filter(tools::isMap).toList());
     }
 
@@ -1444,8 +1452,8 @@ class EditorProgram extends ApplicationAdapter {
     }
 
     /** Gives a panel the right half of the Scene's place, unless it has one of its own. */
-    private void placeBeside(EmbeddedTools.PanelView its) {
-        String own = "[Window][" + its.window.substring(its.window.indexOf("###") + 3) + "]";
+    private void placeBeside(String window) {
+        String own = "[Window][" + window.substring(window.indexOf("###") + 3) + "]";
         String layout = ImGui.saveIniSettingsToMemory();
         int at = layout.indexOf(own);
         String entry = at < 0 ? "" : layout.substring(at, Math.max(at, layout.indexOf("\n\n", at) < 0
@@ -1460,7 +1468,7 @@ class EditorProgram extends ApplicationAdapter {
         ImInt left = new ImInt(sceneDock);
         int right = imgui.internal.ImGui.dockBuilderSplitNode(sceneDock, ImGuiDir.Right, 0.5f, null, left);
         imgui.internal.ImGui.dockBuilderDockWindow(SCENE_PANEL, left.get());
-        imgui.internal.ImGui.dockBuilderDockWindow(its.window, right);
+        imgui.internal.ImGui.dockBuilderDockWindow(window, right);
         imgui.internal.ImGui.dockBuilderFinish(imgui.internal.ImGui.getID("panels"));
     }
 

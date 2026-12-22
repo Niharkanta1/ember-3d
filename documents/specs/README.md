@@ -112,7 +112,7 @@
 | F3-109 | Tile sets and tile maps in games (`F3-109-TILE-MAPS.md`) | 7 | `ember-core` (new `ember.tiles`, `ember.scene3d`), bridges in `ember-physics`, `ember-nav` | Implemented 2026-12-22 |
 | F3-110 | The tile builder (`F3-110-TILE-BUILDER.md`) | 7 | `ember-devtools`, `ember-editor`, `ember-core` | Implemented 2026-12-23 |
 | F3-111 | The dungeon generator (`F3-111-DUNGEON-GENERATOR.md`) | 7 | `kit-gameplay` (`kit.procgen`), `ember-nav`, `ember-core` | Implemented 2026-12-23 |
-| F3-112 | The dungeon builder (`F3-112-DUNGEON-BUILDER.md`) | 7 | `ember-editor` | Approved 2026-12-22 |
+| F3-112 | The dungeon builder (`F3-112-DUNGEON-BUILDER.md`) | 7 | `ember-editor` | Implemented 2026-12-23 |
 | F3-113 | Terrain in games (`F3-113-TERRAIN.md`) | 7 | `ember-core` (new `ember.terrain`, `ember.scene3d`), bridges in `ember-physics`, `ember-nav` | Approved 2026-12-22 |
 | F3-114 | Sculpting terrain (`F3-114-TERRAIN-SCULPTING.md`) | 7 | `ember-editor` | Approved 2026-12-22 |
 | F3-115 | Terrain layers, paths and water (`F3-115-TERRAIN-LAYERS-WATER.md`) | 7 | `ember-editor`, `ember-core` (`ember.terrain`) | Approved 2026-12-22 |

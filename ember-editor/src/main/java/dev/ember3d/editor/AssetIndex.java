@@ -142,6 +142,9 @@ final class AssetIndex {
                 if (json.has("version") && json.has("cell") && json.has("groups")) {
                     return "tile set";
                 }
+                if (json.has("roles") && json.has("rooms") && json.has("tiles")) {
+                    return "dungeon";
+                }
             }
         } catch (RuntimeException e) {
             return "json";   // broken; the game says so

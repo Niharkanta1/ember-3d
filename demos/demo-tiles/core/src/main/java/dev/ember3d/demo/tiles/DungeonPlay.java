@@ -19,9 +19,9 @@ import dev.ember3d.kit.nav.NavKitBridge;
 import dev.ember3d.kit.nav.NavMeshBackend;
 import dev.ember3d.kit.physics.PhysicsCharacters;
 import dev.ember3d.kit.physics.PhysicsSenses;
-import dev.ember3d.kit.procgen.Door;
 import dev.ember3d.kit.procgen.DungeonBuild;
 import dev.ember3d.kit.procgen.DungeonBuilder;
+import dev.ember3d.kit.procgen.DungeonFile;
 import dev.ember3d.kit.procgen.DungeonGenerator;
 import dev.ember3d.kit.procgen.DungeonLayout;
 import dev.ember3d.kit.procgen.DungeonRules;
@@ -49,7 +49,6 @@ final class DungeonPlay implements Disposable {
 
     static final String RULES = "dungeon.crypt";
     private static final float REST = 1.5f;
-    private static final float REACH = 1.6f;
 
     final DungeonLayout layout;
     final DungeonBuild build;
@@ -73,21 +72,33 @@ final class DungeonPlay implements Disposable {
     private NavStreamer streamer;
     private boolean ready;
 
-    static DungeonRules rules(Assets assets) {
-        return DungeonRules.parse(assets.get(RULES, JsonValue.class), RULES);
+    static DungeonGenerator generator(Assets assets) {
+        return generator(assets, RULES);
     }
 
-    static DungeonGenerator generator(Assets assets) {
-        return new DungeonGenerator(rules(assets), new RoomModules(assets, 2f));
+    private static DungeonGenerator generator(Assets assets, String id) {
+        return new DungeonGenerator(DungeonRules.parse(assets.get(id, JsonValue.class), id),
+                new RoomModules(assets, 2f));
+    }
+
+    /** The dungeon of a seed; without one what the editor shows: the drawn layout, or that of its seed. */
+    static DungeonLayout layout(Assets assets, String id, Long seed) {
+        DungeonGenerator generator = generator(assets, id);
+        JsonValue file = assets.get(id, JsonValue.class);
+        if (seed != null) {
+            return generator.generate(seed);
+        }
+        return file.has("layout") ? DungeonFile.read(generator, file.get("layout"))
+                : generator.generate(file.has("editor") ? file.get("editor").getLong("seed", 1L) : 1L);
     }
 
     /** The systems that read the player's input go into the world before this. */
-    DungeonPlay(World world, Assets assets, PrefabLibrary prefabs, EventBus events, long seed) {
+    DungeonPlay(World world, Assets assets, PrefabLibrary prefabs, EventBus events, DungeonLayout layout) {
         this.world = world;
         this.assets = assets;
         this.prefabs = prefabs;
         this.events = events;
-        layout = generator(assets).generate(seed);
+        this.layout = layout;
         physics = new Physics(world, assets, events);
         build = new DungeonBuilder(assets, prefabs).begin(world, layout, null);
         settings.cellSize = 0.2f;
@@ -176,7 +187,7 @@ final class DungeonPlay implements Disposable {
         Vector3 here = world.get(player, Transform.class).position;
         for (int i = 0; i < layout.keys().size(); i++) {
             int key = build.keyEntity(i);
-            if (world.isAlive(key) && near(here, world.get(key, Transform.class).position, REACH)) {
+            if (world.isAlive(key) && Gates.near(here, world.get(key, Transform.class).position)) {
                 held.add(layout.keys().get(i).tag());
                 told = "You have " + held.get(held.size() - 1);
                 world.destroy(key);
@@ -185,7 +196,8 @@ final class DungeonPlay implements Disposable {
         for (DungeonLayout.Door each : layout.doors()) {
             int leaf = build.door(each);
             if (world.isAlive(leaf)) {
-                gate(leaf, world.get(leaf, Door.class), here, delta);
+                String said = Gates.move(world, leaf, held, here, delta);
+                told = said == null ? told : said;
             }
         }
         int storey = build.tiles().storey(here.y + 0.5f);
@@ -194,27 +206,6 @@ final class DungeonPlay implements Disposable {
             won = true;
             told = "You have found the boss's room";
         }
-    }
-
-    private void gate(int leaf, Door door, Vector3 here, float delta) {
-        Transform t = world.get(leaf, Transform.class);
-        if (!door.open && near(here, at.set(t.position.x, door.baseY, t.position.z), REACH)) {
-            if (door.lock != null && !held.contains(door.lock)) {
-                told = "Locked: it needs " + door.lock;
-                return;
-            }
-            door.open = true;
-            told = "The gate opens";
-            world.remove(leaf, MeshObstacle.class);   // guards may come through
-        }
-        if (door.open && door.slide < door.travel) {
-            door.slide = Math.min(door.travel, door.slide + door.speed * delta);
-            t.position.y = door.baseY - door.slide;
-        }
-    }
-
-    private static boolean near(Vector3 a, Vector3 b, float reach) {
-        return Math.abs(a.y - b.y) < 1.5f && Vector3.dst2(a.x, 0f, a.z, b.x, 0f, b.z) < reach * reach;
     }
 
     @Override

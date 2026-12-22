@@ -41,19 +41,20 @@ public final class DungeonLayout {
      * @param depth    cells of its box along Z
      * @param module   the room made by hand that stands here, or null
      * @param turns    quarter turns of the module about +Y
-     * @param distance steps from the middle of the start to its own
+     * @param distance steps from the middle of the start to its own; -1 if it is not reached
+     * @param name     given by hand, or null
+     * @param lock     the tag of the key that opens its doors, or null
+     * @param middleX  the cell of the room that is nearest to the middle of its box
+     * @param middleZ  see {@code middleX}
      */
     public record Room(int index, int storey, int x, int z, int width, int depth, String role, RoomModule module,
-            int turns, int distance) {
+            int turns, int distance, String name, String lock, int middleX, int middleZ) {
 
-        /** The cell in the middle. */
-        public int middleX() {
-            return x + width / 2;
-        }
-
-        /** The cell in the middle. */
-        public int middleZ() {
-            return z + depth / 2;
+        /** A room that fills its box, without a name or lock. */
+        Room(int index, int storey, int x, int z, int width, int depth, String role, RoomModule module, int turns,
+                int distance) {
+            this(index, storey, x, z, width, depth, role, module, turns, distance, null, null, x + width / 2,
+                    z + depth / 2);
         }
 
         /** The cell where the module's own cell (0, 0) is, for {@link RoomGrid}. */
@@ -356,7 +357,10 @@ public final class DungeonLayout {
         return "d" + seed + "r" + rooms.get(room).index;
     }
 
-    /** A number of everything in the layout except its rules, the same on every device for the same dungeon. */
+    /**
+     * A number of everything in the layout except its rules and the names of rooms, the same on every device for the
+     * same dungeon.
+     */
     public long hash() {
         return hash;
     }

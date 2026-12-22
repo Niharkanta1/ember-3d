@@ -48,7 +48,7 @@ class DungeonTest extends HeadlessTiles {
     }
 
     private void begin(long seed) throws InterruptedException {
-        play = new DungeonPlay(world, assets, prefabs, events, seed);
+        play = new DungeonPlay(world, assets, prefabs, events, DungeonPlay.layout(assets, DungeonPlay.RULES, seed));
         for (int i = 0; !play.load(System.nanoTime() + 2_000_000L); i++) {
             assertThat(i).isLessThan(8000);
             Thread.sleep(2);

@@ -1,6 +1,6 @@
 # F3-112 — The dungeon builder
 
-- Status: Approved 2026-12-22
+- Status: Implemented 2026-12-23 (I3-1200)
 - Phase: 7
 - Module / package: `ember-editor`
 - Depends on: F3-110, F3-111
@@ -52,3 +52,30 @@ run with pictures.
 
 ## Risks and open questions
 Generating round pinned rooms can fail more often. *Proposed:* after 16 tries the panel names the rule in the way.
+
+## Implementation notes (I3-1200, 2026-12-23)
+- **Kit:** `DungeonEdit` (rooms, cells, corridors, doors, stairs, locks, keys, contents by hand), `DungeonFile` (a
+  layout in a file), `DungeonGenerator.generate(seed, from, keep)`, `DungeonCheck.way`, `DungeonBuilder.paint`. The
+  generator and `DungeonEdit` share `DungeonPlan`; dungeons without kept rooms are the same as before (the golden
+  numbers hold).
+- **Editor:** `DungeonDocument`, `DungeonEditor` (panel and scene), `DungeonPlanView`, `DungeonToMap`.
+- **Demo:** `demo-tiles` plays a dungeon's ID, and takes keys and opens gates in maps made from dungeons (`Gates`).
+- **Guide:** `guide/editor/dungeons.md`.
+
+**Deviations**
+- The layout is in the rules' own file under `"layout"`, not in `<name>.layout.json`: one file to open, undo and save,
+  and a game can use a drawn dungeon directly. It is only there once something was drawn or pinned.
+- Choosing a role, lock or name is in the Dungeon panel, not in the Inspector, as for tile sets.
+- A dungeon with rooms that cannot be reached can still be played and turned into a map; its problems are shown.
+
+**Measured** (desktop, the crypt's rules): a new seed is in the plan after 5.7 ms and built after 8 ms (limits 50 ms and
+1 s, for 40 rooms).
+
+**Checked**
+1. `runChecks -Ppart=dungeon`: ten rooms on two storeys drawn, checked, played, turned into a map and played.
+2. `PinnedRoomsTest`: 100 seeds keep three rooms, one of them with a shape of its own.
+3. The same run: the room without a door is a line in the panel, and has a red frame in the plan.
+4. The same run: a room deleted from the map, saved, undone and saved again. `LayoutToMapTest`: 12 crypts have the
+   cells, walls, chunks and objects of the played build.
+
+Not checked on the phone.
