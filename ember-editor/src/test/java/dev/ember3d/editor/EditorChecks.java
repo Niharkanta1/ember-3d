@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.Color;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.LogLevel;
 import dev.ember3d.desktop.DesktopLogging;
+import dev.ember3d.devtools.internal.editor.Command;
 import dev.ember3d.devtools.internal.editor.Editor;
 import dev.ember3d.devtools.internal.editor.KeptFile;
 import imgui.ImGui;
@@ -235,6 +236,21 @@ public final class EditorChecks {
         thread.start();
     }
 
+    /** What every menu asks of its commands as it opens: must work with no map or prefab open too. */
+    private void menus(String project) {
+        for (Command c : program.commands().all()) {
+            try {
+                c.label();
+                c.allowed().getAsBoolean();
+                if (c.checked() != null) {
+                    c.checked().getAsBoolean();
+                }
+            } catch (RuntimeException e) {
+                expect(false, project + ": the menu entry " + c.id() + " fails with no file open: " + e);
+            }
+        }
+    }
+
     // ---- The script ----
 
     private void script() {
@@ -244,6 +260,7 @@ public final class EditorChecks {
             then(() -> {
                 say("%s: first frame after %d ms", p.name(), millis());
                 expect(program.error() == null && program.host() != null, p.name() + ": " + program.error());
+                menus(p.name());
             });
             picture(p.id(), 90);
         }

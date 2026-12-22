@@ -114,3 +114,7 @@ the inspector for several objects in `MapEditor` and `PrefabPanel`. In `ember-co
 
 **Not checked:** by hand: the middle mouse, V for corners and snapping onto surfaces while moving; the keys in a game's
 own dev build with F2.
+
+**Fixed after delivery (2026-12-22):** opening the *Scene* menu before a map or prefab was open ended the editor: the
+tick of *Ruler* asked for tools that are made with the first open file. No tick is worked out now while no file is
+open, and `runChecks` asks every menu entry in every project before a file is opened.

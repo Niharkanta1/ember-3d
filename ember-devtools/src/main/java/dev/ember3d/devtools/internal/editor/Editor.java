@@ -688,7 +688,10 @@ public final class Editor {
     private static void add(List<Command> out, Supplier<Editor> editor, String id, String menu, String name,
             String tooltip, List<Key> keys, Command.Context context, Predicate<Editor> allowed,
             Predicate<Editor> checked, Consumer<Editor> run) {
-        BooleanSupplier on = checked == null ? null : () -> editor.get() != null && checked.test(editor.get());
+        BooleanSupplier on = checked == null ? null : () -> {   // asked by menus also while no file is open
+            Editor e = editor.get();
+            return e != null && e.isOpen() && checked.test(e);
+        };
         out.add(new Command(id, menu, name, tooltip, keys, context, () -> {
             Editor e = editor.get();
             return e != null && e.isOpen() && e.question == null && !e.tools.isActive() && allowed.test(e);
