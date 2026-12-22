@@ -128,7 +128,9 @@ public final class EmbeddedTools {
     /** After each frame of the game, for the Frame panel: milliseconds. */
     public void frame(float whole, float engine) {
         state.frames.add(whole, engine);
-        if (reopenFrames > 0 && state.editor.canOpen()) {
+        if (editing()) {
+            reopenFrames = 0;   // it was asked for twice; else it would open again when the user closes it
+        } else if (reopenFrames > 0 && state.editor.canOpen()) {
             reopenFrames = 0;
             state.editor.tryOpen();
         } else if (reopenFrames > 0 && --reopenFrames == 0) {
@@ -243,6 +245,19 @@ public final class EmbeddedTools {
     /** Selects an object of the open map and looks at it; false when there is none with this name. */
     public boolean selectObject(String name) {
         return state.editor.selectObject(name);
+    }
+
+    /**
+     * An asset is held over the picture, {@code x} and {@code y} from its upper left corner: shows it in the open map.
+     * Returns why it cannot be put there, or null.
+     */
+    public String dragOver(String id, float x, float y) {
+        return state.editor.dragOver(id, x, y);
+    }
+
+    /** The asset held over the picture was let go there ({@code down}), or has left it. */
+    public void endDragOver(boolean down) {
+        state.editor.endDragOver(down);
     }
 
     /** What the mouse does now, for the status line. */

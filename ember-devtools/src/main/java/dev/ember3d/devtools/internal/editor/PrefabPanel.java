@@ -61,6 +61,9 @@ final class PrefabPanel {
     private static final float LABEL_WIDTH = 130f;
     private static final String[] RECTANGLE = {"x", "y", "width", "height"};
 
+    /** What ImGui calls an asset that is dragged; its ID is the content (F3-106). */
+    static final String DRAGGED_ASSET = "ember.asset";
+
     private final Assets assets;
     private final Schema schema;
     private final Changes changes;
@@ -573,6 +576,8 @@ final class PrefabPanel {
         String text = text(component + "." + field.name(), "##text", shown);
         boolean clip = component.equals("Animator") && field.name().equals("clip");
         String kind = clip ? null : kind(component, field.name());
+        String dropped = clip ? null : dropped(kind);
+        text = dropped == null ? text : dropped;
         ImGui.sameLine(0f, 4f);
         if (ImGui.smallButton("...")) {
             filter.set("");
@@ -601,6 +606,22 @@ final class PrefabPanel {
         return text.isEmpty() && field.standard().isNull() ? PrefabDocument.copy(field.standard()) : new JsonValue(text);
     }
 
+    /** An asset of the program's browser that was let go over the last item, if it is of this kind (F3-106). */
+    private String dropped(String kind) {
+        String held = ImGui.getDragDropPayload(DRAGGED_ASSET);
+        if (held == null || !isOfKind(held, kind) || !ImGui.beginDragDropTarget()) {
+            return null;
+        }
+        String out = ImGui.acceptDragDropPayload(DRAGGED_ASSET);
+        ImGui.endDragDropTarget();
+        return out;
+    }
+
+    private boolean isOfKind(String id, String kind) {
+        return assets.contains(id) && (kind == null
+                || (kind.equals("prefab") ? Editor.isPrefab(assets, id) : kind.equals(assets.type(id))));
+    }
+
     /** The kind of asset a text field names, judged by its name; null when it is not known to name one. */
     static String kind(String component, String field) {
         String name = field.toLowerCase(Locale.ROOT);
@@ -618,7 +639,7 @@ final class PrefabPanel {
     List<String> ids(String kind) {
         List<String> out = new ArrayList<>();
         for (String id : assets.ids()) {
-            if (kind == null || (kind.equals("prefab") ? Editor.isPrefab(assets, id) : kind.equals(assets.type(id)))) {
+            if (isOfKind(id, kind)) {
                 out.add(id);
             }
         }

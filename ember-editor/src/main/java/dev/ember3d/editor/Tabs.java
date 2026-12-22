@@ -47,6 +47,18 @@ final class Tabs {
         tabs.removeIf(t -> t.id.equals(id));
     }
 
+    /** Another name for a tab, which must be read from its file again; null closes it. */
+    void rename(String id, String now) {
+        int at = ids().indexOf(id);
+        if (at >= 0 && !id.equals(now)) {
+            if (now == null || find(now) != null) {
+                tabs.remove(at);
+            } else {
+                tabs.set(at, new Tab(now));
+            }
+        }
+    }
+
     void clear() {
         tabs.clear();
     }

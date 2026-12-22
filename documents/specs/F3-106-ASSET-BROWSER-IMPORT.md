@@ -1,8 +1,8 @@
 # F3-106 — Asset browser and import
 
-- Status: Approved 2026-12-22
+- Status: Implemented 2026-12-22
 - Phase: 7
-- Module / package: `ember-editor`, `tools/asset-tools`
+- Module / package: `ember-editor`, `ember-devtools`, `tools/asset-tools`
 - Depends on: F3-118
 - Tasks: I3-1140
 - Requirements: ED-060 to 063, 066, 067
@@ -63,3 +63,43 @@ made by Blender itself, skipped without Blender as the add-on's tests are.
 ## Risks and open questions
 1. Is one Synty unit one metre? The files come in several scales; the first import measures it.
 2. Which Blender is installed, and where? The developer is asked at the task's start.
+
+## Implementation notes (2026-12-22)
+**Delivered:** in `tools/asset-tools` `Importer`, `import_models.py` (runs in Blender), `GltfFile`, `ModelReport`,
+`MaterialLists`, `BlenderFinder`, `PrivateFiles` and the Gradle task `importModels`. In `ember-editor` `AssetBrowser`,
+`AssetIndex`, `AssetFiles` (rename, delete), `ImportPanel`, `Thumbnails` with `ThumbnailMaker` and `ThumbnailPainter`.
+In `ember-devtools` `SurfacePick`, and dragging in `MapEditor` and the fields. Guide: `guide/editor/assets.md`.
+
+**How it works**
+- Thumbnails are drawn in plain Java on a thread of low priority, so the game's renderer is not used; one is uploaded a
+  frame. The hash covers every file in the picture.
+- A dragged asset stands on the nearest triangle under the pointer, not on a model's box.
+- New assets reach the running game by hot reload. After a rename or delete the game is loaded again.
+- Models are written as `.gltf` with one `textures/` folder for all, so a pack's models share its texture.
+- Private files get `"optional": true` in the manifest: a checkout without them still starts.
+
+**The questions:** 1. One unit of the pack's FBX files is one metre; its OBJ files are in centimetres. 2. Blender 5.3.1
+from Steam, found through the registry.
+
+**Checked**
+- Criterion 1: `runChecks` imports a barrel and drags it into a map with the mouse, one step; `SurfacePickTest`. It also
+  drags a model onto a field. 2: `SM_Buildings_Wall_1x3_01` is 1.00 x 3.00 x 0.10 m with its texture, also from
+  Gradle. 3: `RenameUsesTest`, and `runChecks` renames a model and takes it back, file for file.
+  4: `ImporterTest.theAssetToolFindsNothingMoreToDo`.
+- The pack's whole FBX folder, outside the repository: 539 files, none failed, 34 s in one Blender run.
+- 1 000 assets searched in 0.24 ms; 96 thumbnails in 2.6 s.
+
+**Deviations**
+- A rename is one step of its own, *Undo rename* in the browser, not Ctrl + Z. The game is loaded again, so open tabs
+  are read anew and lose their steps. It lasts until the editor closes.
+- Names in Java code and Blender files are listed, not changed. A game whose code uses the old name may not run.
+- Delete has no undo but the recycle bin.
+- Dragging into the scene works in maps only. Models made in code have no picture.
+- `ManifestAgreementTest` is a test in `ImporterTest`.
+- The pack is not in `demos/demo-editor` yet; that demo comes with F3-117. Its folders are in `.gitignore`.
+- The first import into a game may rewrite its whole manifest in the asset tool's spacing, as `assetManifest` always
+  did.
+- Also fixed: a project opened with the editor on could open the editor again after it was closed.
+
+**Not checked:** by hand: the file window, dropping files from Explorer, the recycle bin. The frame rate while
+thumbnails are made was not measured apart; the longest frame, 80 ms, includes opening the map.

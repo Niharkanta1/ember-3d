@@ -10,6 +10,7 @@ import dev.ember3d.desktop.DesktopLogging;
 import dev.ember3d.desktop.DesktopWindow;
 import dev.ember3d.desktop.StartupHelper;
 import java.nio.file.Path;
+import java.util.Arrays;
 
 /**
  * Starts the editor (F3-102): {@code gradlew editor}, or {@code gradlew editor -Pgame=demo-physics} to open a game or
@@ -58,6 +59,11 @@ public final class EditorMain {
             @Override
             public boolean closeRequested() {
                 return program.closeRequested();
+            }
+
+            @Override
+            public void filesDropped(String[] files) {
+                program.filesDropped(Arrays.stream(files).map(Path::of).toList());
             }
         });
         new Lwjgl3Application(program, window);

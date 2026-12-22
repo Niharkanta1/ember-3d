@@ -63,7 +63,8 @@ def allowedModuleDependencies = [
         (':kits:kit-gameplay')      : [':ember-core'],   // rule 7 (ADR3-007)
         (':kits:kit-physics')       : [':ember-core', ':ember-physics', ':kits:kit-gameplay'],   // rule 8, a bridge
         (':kits:kit-nav')           : [':ember-core', ':ember-nav', ':kits:kit-gameplay'],   // rule 8, a bridge
-        (':ember-editor')           : [':ember-[^:]+', ':kits:[^:]+'],   // rule 14: nothing depends on it (F3-102)
+        (':ember-editor')           : [':ember-[^:]+', ':kits:[^:]+',
+                                       ':tools:asset-tools'],   // rule 14: nothing depends on it (F3-102, F3-106)
         (':demos:spike-s3-12')      : [':ember-[^:]+', ':kits:[^:]+'],   // throwaway: the editor program (S3-12, ADR3-014)
         (':tools:asset-tools')      : [':ember-core', ':ember-nav'],   // bakes navmeshes as games build them (F3-099)
         (':tools:[^:]+')            : [],   // build tools depend on no engine module (F3-007)

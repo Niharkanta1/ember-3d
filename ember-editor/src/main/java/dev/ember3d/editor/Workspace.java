@@ -33,6 +33,10 @@ final class Workspace {
     int width = 1600;
     int height = 900;
     boolean maximised;
+    /** The Blender that the user chose for importing; empty looks for it (F3-106). */
+    String blender = "";
+    /** How large the asset browser shows thumbnails, in percent. */
+    int thumbnails = 70;
     private String written;
 
     /** @param dir the user's folder for the editor's own files */
@@ -47,6 +51,8 @@ final class Workspace {
             width = Math.max(640, json.getInt("width", width));
             height = Math.max(400, json.getInt("height", height));
             maximised = json.getBoolean("maximised", false);
+            blender = json.getString("blender", blender);
+            thumbnails = Math.max(30, Math.min(100, json.getInt("thumbnails", thumbnails)));
             JsonValue open = json.get("panels");
             for (JsonValue v = open == null ? null : open.child; v != null; v = v.next) {
                 panels.of(v.name, v.asBoolean()).set(v.asBoolean());
@@ -75,6 +81,8 @@ final class Workspace {
         json.addChild("width", new JsonValue(width));
         json.addChild("height", new JsonValue(height));
         json.addChild("maximised", new JsonValue(maximised));
+        json.addChild("blender", new JsonValue(blender));
+        json.addChild("thumbnails", new JsonValue(thumbnails));
         JsonValue open = new JsonValue(JsonValue.ValueType.object);
         panels.all().forEach((name, flag) -> open.addChild(name, new JsonValue(flag.get())));
         json.addChild("panels", open);

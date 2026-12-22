@@ -105,6 +105,8 @@ final class MapEditor {
     private JsonValue placing;
     private String placingName;
     private int ghost = World.NONE;
+    private String dragged;         // the asset that is dragged into the view (F3-106)
+    private SurfacePick surface;
     private final Vector3 at = new Vector3();
     private final float[] height = new float[1];
 
@@ -689,6 +691,62 @@ final class MapEditor {
         } else {
             t.teleport(at);
         }
+    }
+
+    // ---- Dragging an asset into the view (F3-106) ----
+
+    /** Whether an asset can be put into a map. */
+    boolean canPlace(String id) {
+        Assets assets = context.assets();
+        return assets.contains(id) && assets.isLoaded(id)
+                && ("model".equals(assets.type(id)) || Editor.isPrefab(assets, id));
+    }
+
+    /**
+     * Shows a prefab or model where it would be put down: on the surface under the mouse, or on the plane of the Place
+     * panel where there is none.
+     */
+    void drag(String id, Ray ray, float step) {
+        if (!id.equals(dragged) || placing == null) {
+            startPlacing("model".equals(context.assets().type(id)) ? "model" : "prefab", id, MapDocument.stem(id));
+            dragged = id;
+            surface = new SurfacePick(world, context.assets(), renderer.picking());
+        }
+        if (!surface.find(ray, this::isNotGhost, at)) {
+            movePlacing(ray, step);
+            return;
+        }
+        if (step > 0f) {
+            float x = Math.round(at.x / step) * step;
+            float z = Math.round(at.z / step) * step;
+            Vector3 beside = new Vector3();
+            Ray down = new Ray(new Vector3(x, at.y + 1f, z), new Vector3(0f, -1f, 0f));
+            at.set(x, surface.find(down, this::isNotGhost, beside) ? beside.y : at.y, z);
+        }
+        world.get(ghost, Transform.class).teleport(at);
+    }
+
+    private boolean isNotGhost(int entity) {
+        for (int e = entity; e != World.NONE; e = world.has(e, Transform.class) ? world.transforms().getParent(e)
+                : World.NONE) {
+            if (e == ghost) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The mouse was let go: the asset stays there, if {@code down}. */
+    void endDrag(boolean down) {
+        if (dragged == null) {
+            return;
+        }
+        dragged = null;
+        surface = null;
+        if (down && placing != null) {
+            place();
+        }
+        stopPlacing();
     }
 
     /** Puts one down; placing goes on. */

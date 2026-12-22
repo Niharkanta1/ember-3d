@@ -15,13 +15,17 @@ import imgui.flag.ImGuiPopupFlags;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.ref.WeakReference;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
@@ -49,7 +53,7 @@ public final class EditorChecks {
     private final ProjectList projects;
     private EditorProgram program;
     private String before;
-    private String manifest;
+    private final Map<Path, byte[]> assetsBefore = new HashMap<>();
     private int frames;
     private long started;
     private volatile long lastFrame = System.nanoTime();
@@ -83,7 +87,9 @@ public final class EditorChecks {
         DesktopLogging.configure(true, "ember-editor-checks");
         EditorChecks checks = new EditorChecks();
         checks.before = Files.readString(checks.source);
-        checks.manifest = Files.readString(checks.assets().resolve("manifest.json"));
+        for (Path file : files(checks.assets())) {
+            checks.assetsBefore.put(file, Files.readAllBytes(file));
+        }
         try {
             checks.script();
             checks.watch();
@@ -96,7 +102,7 @@ public final class EditorChecks {
                 checks.afterCrash();
                 EditorMain.open(checks.program, true);
             }
-        } finally {
+        } finally {   // not reached when ImGui itself fails: it ends the process
             Files.writeString(checks.source, checks.before);
             checks.putAssetsBack();
             Log.get("editor").info("Checks ended");
@@ -239,6 +245,8 @@ public final class EditorChecks {
             });
             picture(p.id(), 90);
         }
+        open("demo-physics");
+        assetBrowser();
         open("demo-physics");
         then(() -> program.host().inside(program.host().tools()::toggleEditor));
         after(10, () -> openMapAndChange());
@@ -670,6 +678,132 @@ public final class EditorChecks {
         after(40, () -> expect("map.yard".equals(program.activeId()), "the map must show again"));
     }
 
+    // ---- The asset browser (F3-106) ----
+
+    private float worstFrame;
+
+    /** A model is imported and put into a map by one drag; another gets a new name everywhere, and then its old one. */
+    private void assetBrowser() {
+        after(10, () -> {
+            ImGui.setWindowFocus(AssetBrowser.NAME);
+            program.activate("map.yard");
+        });
+        for (int i = 0; i < 90; i++) {   // the thumbnails are being made
+            after(1, () -> worstFrame = Math.max(worstFrame, Gdx.graphics.getDeltaTime()));
+        }
+        then(() -> {
+            AssetBrowser browser = program.browser();
+            say("%d thumbnails after 90 frames, the longest of which took %.0f ms (opening the map included)",
+                    browser.thumbnails().count(), worstFrame * 1000f);
+            expect(browser.thumbnails().count() >= 5, "thumbnails: " + browser.thumbnails().count());
+        });
+        then(() -> {
+            program.browser().show("model.table");
+            program.host().inside(() -> program.host().tools().selectObject("table-2"));
+        });
+        picture("asset-browser", 60);
+        then(() -> {
+            program.filesDropped(List.of(repo.resolve("demos/demo-world/core/assets/models/Barrel_A.gltf")));
+            program.browser().importing().set("checks", false);
+        });
+        picture("import", 5);
+        then(() -> program.browser().importing().start(assets(), true));
+        steps.add(new Step(() -> frames > 5 && !program.browser().importing().isRunning(), () -> {
+            var result = program.browser().importing().result();
+            expect(result != null && result.failed() == 0, "the import: " + result);
+        }));
+        picture("import-report", 60);
+        after(120, () -> {   // the folder is looked at every two seconds
+            String id = program.browser().importing().result().items().get(0).id();
+            expect(program.browser().index().get(id) != null && program.host().tools().hasAsset(id),
+                    id + " must be known to the browser and the running game");
+            program.browser().show(id);
+            program.browser().importing().close();
+            objectsBefore = program.host().tools().objects().size();
+        });
+        after(10, () -> pointer(program.browser().chosenAt[0], program.browser().chosenAt[1], false));
+        after(3, () -> pointer(program.browser().chosenAt[0], program.browser().chosenAt[1], true));
+        for (int i = 1; i <= 4; i++) {
+            int step = i;
+            after(3, () -> pointer(program.browser().chosenAt[0] + 20f * step, program.browser().chosenAt[1] - 20f,
+                    true));
+        }
+        after(3, () -> pointer(handleX(-90), handleY() + 60f, true));
+        after(3, () -> pointer(handleX(-80), handleY() + 70f, true));
+        picture("asset-dragged", 5);
+        then(() -> pointer(handleX(-80), handleY() + 70f, false));
+        after(5, () -> {
+            program.beforePanels = null;
+            int now = program.host().tools().objects().size();
+            expect(now == objectsBefore + 1 && program.openFile().steps() == 1,
+                    "one drag must put one object down: " + objectsBefore + " -> " + now);
+            program.commands().find("edit.undo").run().run();
+        });
+        then(() -> {
+            program.activate("prefab.crate");
+            program.browser().show("model.table");
+        });
+        // The table goes onto the field of the crate's model, which is the first line under "Model".
+        after(60, () -> pointer(1340f, 207f, false));
+        after(3, () -> pointer(1340f, 207f, true));
+        after(3, () -> pointer(1340f, 207f, false));
+        after(5, () -> pointer(program.browser().chosenAt[0], program.browser().chosenAt[1], false));
+        after(3, () -> pointer(program.browser().chosenAt[0], program.browser().chosenAt[1], true));
+        after(3, () -> pointer(program.browser().chosenAt[0] + 40f, program.browser().chosenAt[1], true));
+        after(3, () -> pointer(1340f, 235f, true));
+        after(3, () -> pointer(1345f, 235f, true));
+        picture("field-dragged", 3);
+        then(() -> pointer(1345f, 235f, false));
+        picture("field-dropped", 20);
+        then(() -> {
+            program.beforePanels = null;
+            String undo = program.commands().find("edit.undo").label();
+            expect(program.openFile().steps() == 1 && program.unsaved().equals(List.of("prefab.crate")),
+                    "a model on its field must be one step: " + program.openFile().steps() + " " + undo);
+            program.commands().find("edit.undo").run().run();
+        });
+        after(5, () -> program.commands().find("file.close").run().run());
+        after(40, () -> expect("map.yard".equals(program.activeId()), "the map must be in front again"));
+        after(5, () -> {
+            objectsBefore = 0;
+            expect(program.unsaved().isEmpty(), "undo must leave the map as its file is");
+            begin();
+            program.browser().askForName("model.table");
+        });
+        picture("rename", 5);
+        then(() -> program.browser().rename("model.table", "check-desk"));
+        after(60, () -> {
+            say("renamed and loaded again after %d ms", millis());
+            expect(program.error() == null && program.host().tools().hasAsset("model.check-desk")
+                    && !program.host().tools().hasAsset("model.table"), "the game must know the new name");
+            expect(read(assets().resolve("maps/yard.map.json")).contains("\"model.check-desk\"")
+                    && !read(assets().resolve("maps/yard.map.json")).contains("\"model.table\""),
+                    "the map must name it so");
+            expect("map.yard".equals(program.activeId()) && program.host().tools().editing(),
+                    "the map must be open again: " + program.activeId());
+        });
+        picture("renamed", 30);
+        then(() -> program.browser().undoRename());
+        after(60, () -> {
+            for (Path file : List.of(assets().resolve("maps/yard.map.json"), assets().resolve("maps/works.map.json"))) {
+                expect(Files.exists(file) && read(file).equals(new String(assetsBefore.get(file),
+                        StandardCharsets.UTF_8)), "undo must bring back " + file);
+            }
+        });
+        then(() -> program.commands().find("file.close").run().run());   // the next opening starts as the first did
+        after(30, () -> {
+            if (program.host().tools().editing()) {
+                program.host().inside(program.host().tools()::toggleEditor);
+            }
+        });
+        after(30, () -> {
+            expect(!program.host().tools().editing() && program.tabs().ids().isEmpty(), "nothing may stay open: "
+                    + program.tabs().ids());
+            putAssetsBack();
+            program.close();
+        });
+    }
+
     private String before105;   // the made prefab's file
 
     /** The pointer on a line of the hierarchy, which are counted from the first object. */
@@ -776,10 +910,27 @@ public final class EditorChecks {
 
     private void putAssetsBack() {
         try {
-            Files.deleteIfExists(made());
-            Files.writeString(assets().resolve("manifest.json"), manifest);
+            for (Path file : files(assets())) {
+                byte[] was = assetsBefore.get(file);
+                if (was == null) {
+                    Files.delete(file);   // made by these checks
+                } else if (!Arrays.equals(was, Files.readAllBytes(file))) {
+                    Files.write(file, was);
+                }
+            }
+            for (var each : assetsBefore.entrySet()) {
+                if (!Files.exists(each.getKey())) {
+                    Files.write(each.getKey(), each.getValue());
+                }
+            }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    private static List<Path> files(Path folder) throws IOException {
+        try (Stream<Path> all = Files.walk(folder)) {
+            return all.filter(Files::isRegularFile).toList();
         }
     }
 

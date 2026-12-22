@@ -106,7 +106,7 @@
 | F3-103 | Undo, saving and recovery (`F3-103-EDITS-SAVING-RECOVERY.md`) | 7 | `ember-devtools`, `ember-editor` | Implemented 2026-12-22 |
 | F3-104 | Groups in maps, and the hierarchy panel (`F3-104-HIERARCHY-AND-GROUPS.md`) | 7 | `ember-core` (`ember.scene3d`), `ember-devtools`, `ember-editor` | Implemented 2026-12-22 |
 | F3-105 | Prefabs with children (`F3-105-PREFAB-CHILDREN.md`) | 7 | `ember-core` (`ember.data`), kits, `ember-devtools`, `ember-editor` | Implemented 2026-12-22 |
-| F3-106 | Asset browser and import (`F3-106-ASSET-BROWSER-IMPORT.md`) | 7 | `ember-editor`, `tools/asset-tools` | Approved 2026-12-22 |
+| F3-106 | Asset browser and import (`F3-106-ASSET-BROWSER-IMPORT.md`) | 7 | `ember-editor`, `ember-devtools`, `tools/asset-tools` | Implemented 2026-12-22 |
 | F3-107 | Scene view with Blender's keys, inspector, materials (`F3-107-SCENE-VIEW-INSPECTOR-MATERIALS.md`) | 7 | `ember-editor`, `ember-core` (`ember.data`) | Approved 2026-12-22 |
 | F3-108 | Play mode (`F3-108-PLAY-MODE.md`) | 7 | `ember-editor` | Approved 2026-12-22 |
 | F3-109 | Tile sets and tile maps in games (`F3-109-TILE-MAPS.md`) | 7 | `ember-core` (new `ember.tiles`, `ember.scene3d`), bridges in `ember-physics`, `ember-nav` | Approved 2026-12-22 |

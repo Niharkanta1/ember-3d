@@ -1899,6 +1899,34 @@ public final class Editor {
         prefabName();
     }
 
+    /**
+     * An asset is held over the view (F3-106): shows it in the open map, on the surface under the mouse.
+     *
+     * @param x from the view's left edge, in pixels
+     * @param y from its upper edge
+     * @return why it cannot be put there, or null
+     */
+    public String dragOver(String id, float x, float y) {
+        if (!isOpen() || map == null || question != null) {
+            return "Open a map to put it there";
+        }
+        if (!map.canPlace(id)) {
+            return "Only prefabs and models that are loaded can be put into a map";
+        }
+        ray.set(renderer.camera().getPickRay(x, y, 0f, 0f, view.width(), view.height()));
+        map.drag(id, ray, snapping != ctrl() ? moveStep[0] : 0f);
+        return null;
+    }
+
+    /** The asset held over the view was let go there ({@code down}), or has left it. */
+    public void endDragOver(boolean down) {
+        if (map != null) {
+            finishChange();
+            map.endDrag(down);
+            finishChange();
+        }
+    }
+
     /** Draws the selected object's handles and applies a drag. Returns whether the mouse is on them. */
     private boolean handles() {
         int object = document == null ? -1 : document.object(selected());

@@ -42,6 +42,7 @@ import imgui.type.ImInt;
 import imgui.type.ImString;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -51,6 +52,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -70,7 +72,7 @@ class EditorProgram extends ApplicationAdapter {
     private static final String SCENE_PANEL = "Scene###scene";   // the same panel, while a map or prefab is edited
     private static final List<String> MENUS = List.of("Project", "File", "Edit", "Scene", "Game", "Window");
     private static final List<String> OPEN_AT_FIRST = List.of("Entities", "Inspector", "Time", "Assets", "Log",
-            "Build");
+            "Build", AssetBrowser.NAME);
     /** The toolbar's commands; null leaves a gap. */
     private static final List<String> TOOLBAR = Arrays.asList("file.save", "edit.undo", "edit.redo", null,
             "tool.move", "tool.rotate", "tool.scale", null, "scene.worldAxes", "scene.snap", "scene.grid",
@@ -104,6 +106,10 @@ class EditorProgram extends ApplicationAdapter {
     private final LogPanel logPanel = new LogPanel(log);
     private final KeysPanel keysPanel;
     private final SearchBox search = new SearchBox();
+    private final AssetBrowser browser;
+    private final ImBoolean browserOpen;
+    private int logDock;            // where the log is docked: a new panel goes beside it
+    private boolean assetOver;      // an asset is held over the picture
     private final Look look = new Look(gl3);
     private final Map<String, String> failures = new HashMap<>();   // why a panel failed, by its name
     private SourceFiles sources;
@@ -160,6 +166,8 @@ class EditorProgram extends ApplicationAdapter {
         workspace.panels.of("Assets", true);
         buildOpen = workspace.panels.of("Build", true);
         keysOpen = workspace.panels.of("Keys", false);
+        browserOpen = workspace.panels.of(AssetBrowser.NAME, true);
+        browser = new AssetBrowser(new ForBrowser(), workspace);
         addCommands();
         keysPanel = new KeysPanel(commands, workspace.keys);
         this.gradle = new GradleRunner(repo);
@@ -206,6 +214,7 @@ class EditorProgram extends ApplicationAdapter {
         error = null;
         LOG.info("Opening " + next.name());
         sources = new SourceFiles(next.assets(), sourceRoots(next));
+        browser.open(next);
         remembered = workspace.files(next.folder());
         remembered.ids().forEach(tabs::of);
         recovery = new Recovery(recoveryDir.apply(next));
@@ -339,6 +348,7 @@ class EditorProgram extends ApplicationAdapter {
             recovery = null;
         }
         found = List.of();
+        browser.close();
         tabs.clear();
         wanted = null;
         sources = null;
@@ -510,6 +520,7 @@ class EditorProgram extends ApplicationAdapter {
     }
 
     private void panels() {
+        browser.follow();
         menuBar();
         dockSpace();
         followWanted();
@@ -518,8 +529,14 @@ class EditorProgram extends ApplicationAdapter {
         logVisible = false;
         panel("Log", logOpen, () -> {
             logVisible = true;
+            logDock = ImGui.getWindowDockID();
             logPanel.draw(names, this::follow);
         });
+        if (logDock != 0) {
+            ImGui.setNextWindowDockID(logDock, ImGuiCond.FirstUseEver);
+        }
+        panel(AssetBrowser.NAME, browserOpen, browser::draw);
+        browser.drawImport();
         panel("Build", buildOpen, this::buildLines);
         keysPanel.follow(keysOpen.get());
         panel("Keys", keysOpen, keysPanel::draw);
@@ -586,6 +603,8 @@ class EditorProgram extends ApplicationAdapter {
                 hasProject, () -> whenSaved(this::close));
         command("project.exit", "Project", "Exit", "Closes the editor", null, panels, always,
                 () -> whenSaved(() -> Gdx.app.exit()));
+        command("file.import", "File", "Import...", "Brings models, pictures and sounds into the project's assets",
+                null, panels, () -> project != null && !browser.importing().isRunning(), browser::chooseFiles);
         command("file.saveAll", "File", "Save all", "Writes every open file with changes",
                 Key.ctrlShift(Input.Keys.S), typing, () -> !unsaved().isEmpty(), this::saveAll);
         command("file.close", "File", "Close file", "Closes the tab in front", Key.ctrl(Input.Keys.W), typing,
@@ -599,9 +618,9 @@ class EditorProgram extends ApplicationAdapter {
         for (Command c : EmbeddedTools.commands(() -> host == null ? null : host.tools(), workspace.panels)) {
             commands.add(c.id().startsWith("panel.") ? c : c.through(this::inGame));
         }
-        for (String name : List.of("Log", "Build", "Keys")) {
+        for (String name : List.of("Log", "Build", "Keys", AssetBrowser.NAME)) {
             ImBoolean open = workspace.panels.of(name, true);
-            commands.add(new Command("panel." + name.toLowerCase(Locale.ROOT), "Window", name,
+            commands.add(new Command("panel." + name.toLowerCase(Locale.ROOT).replace(' ', '-'), "Window", name,
                     "Opens or closes the panel " + name, List.of(), panels, always, open::get,
                     () -> open.set(!open.get())));
         }
@@ -678,6 +697,75 @@ class EditorProgram extends ApplicationAdapter {
         public UndoMemory undoMemory() {
             return undoMemory;
         }
+    }
+
+    /** Files were dropped on the window. */
+    void filesDropped(List<Path> files) {
+        browser.bring(files);
+    }
+
+    AssetBrowser browser() {
+        return browser;
+    }
+
+    private final class ForBrowser implements AssetBrowser.Program {
+        @Override
+        public void open(String id) {
+            activate(id);
+        }
+
+        @Override
+        public void whenSaved(List<String> ids, Runnable action) {
+            EditorProgram.this.whenSaved(unsaved().stream().filter(ids::contains).toList(), action);
+        }
+
+        @Override
+        public void changed(Set<String> ids, Map<String, String> renamed) {
+            assetsChanged(ids, renamed);
+        }
+
+        @Override
+        public boolean hasComponent(String name) {
+            return host != null && host.game().context().prefabs().registry().contains(name);
+        }
+    }
+
+    /**
+     * Assets have other names or are gone: their tabs are read from the files again, and so is the whole game, which
+     * takes over only new entries of its manifest while it runs.
+     */
+    private void assetsChanged(Set<String> ids, Map<String, String> renamed) {
+        String active = activeId();
+        boolean editing = host != null && host.tools().editing();
+        if (active != null && ids.contains(active)) {
+            if (host != null) {
+                inGame(() -> host.tools().closeFile());
+            } else {
+                kept = null;
+            }
+        }
+        for (Tabs.Tab tab : tabs.all()) {
+            if (ids.contains(tab.id)) {
+                tab.kept = null;
+                tabs.rename(tab.id, renamed.getOrDefault(tab.id, Files.exists(fileOf(tab.id)) ? tab.id : null));
+            }
+        }
+        if (gradle.isRunning()) {
+            LOG.warn("Reload the project when its build is done, so that the game knows the changed assets");
+            return;
+        }
+        load();
+        String now = active == null ? null : renamed.getOrDefault(active, active);
+        if (editing && now != null && ids.contains(active) && tabs.find(now) != null) {
+            want(now, null);
+        } else if (editing && host != null) {
+            inGame(() -> host.tools().startEditing());
+        }
+    }
+
+    private Path fileOf(String id) {
+        AssetInfo info = browser.index() == null ? null : browser.index().get(id);
+        return project.assets().resolve(info == null ? id : info.path());
     }
 
     /** Shows a map, prefab or model, in its tab if it has one; opens the editor over the game when needed. */
@@ -902,7 +990,8 @@ class EditorProgram extends ApplicationAdapter {
                 "Animation")) {
             imgui.internal.ImGui.dockBuilderDockWindow(name, right);
         }
-        for (String name : List.of("Log", "Assets", "Build", "Keys", "Frame", "Events", "Debug draw")) {
+        for (String name : List.of("Log", AssetBrowser.NAME, "Assets", "Build", "Keys", "Frame", "Events",
+                "Debug draw")) {
             imgui.internal.ImGui.dockBuilderDockWindow(name, down);
         }
         imgui.internal.ImGui.dockBuilderDockWindow(GAME_PANEL, rest.get());
@@ -1037,6 +1126,7 @@ class EditorProgram extends ApplicationAdapter {
             if (picture != null) {
                 ImGui.image(picture.getTextureObjectHandle(), picture.getWidth(), picture.getHeight(), 0, 1, 1, 0);
                 view.hovered = ImGui.isItemHovered();
+                assetOverPicture();
             }
             host.left = (int) at.x;
             host.top = (int) at.y;
@@ -1064,6 +1154,35 @@ class EditorProgram extends ApplicationAdapter {
             startPage();
         }
         ImGui.end();
+    }
+
+    /** An asset of the browser is dragged over the picture, or let go there (F3-106). */
+    private void assetOverPicture() {
+        String id = ImGui.getDragDropPayload(AssetBrowser.DRAGGED);
+        boolean over = id != null && ImGui.isMouseHoveringRect(view.x, view.y, view.x + view.width,
+                view.y + view.height) && ImGui.beginDragDropTarget();
+        if (over) {
+            ImGui.acceptDragDropPayload(AssetBrowser.DRAGGED);
+            ImGui.endDragDropTarget();
+        }
+        if (!over && !assetOver) {
+            return;
+        }
+        boolean letGo = over && !ImGui.isMouseDown(0);
+        assetOver = over && !letGo;
+        browser.overScene = assetOver;
+        inGame(() -> {
+            String problem = over ? host.tools().dragOver(id, ImGui.getMousePosX() - view.x,
+                    ImGui.getMousePosY() - view.y) : null;
+            if (problem != null && letGo) {
+                LOG.warn(id + ": " + problem);
+            } else if (problem != null) {
+                ImGui.setTooltip(problem);
+            }
+            if (!assetOver) {
+                host.tools().endDragOver(letGo && problem == null);
+            }
+        });
     }
 
     private boolean resizeGame(int width, int height) {

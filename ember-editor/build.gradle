@@ -13,6 +13,7 @@ dependencies {
     implementation project(':kits:kit-gameplay')
     implementation project(':kits:kit-physics')
     implementation project(':kits:kit-nav')
+    implementation project(':tools:asset-tools')   // the manifest and importing (F3-106)
     implementation libs.imgui.lwjgl3
     runtimeOnly libs.xjolt.desktop
 }

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -61,6 +62,14 @@ public final class ManifestTool {
 
     /** Adds new files to {@code assetsDir/manifest.json}; with {@code prune} removes entries whose file is gone. */
     public static Result update(Path assetsDir, boolean prune) throws IOException {
+        return update(assetsDir, prune, Set.of());
+    }
+
+    /**
+     * As {@link #update(Path, boolean)}; new entries of the files in {@code optional} get {@code "optional": true}, so
+     * that a game also starts where they are missing: files that stay out of git (F3-106).
+     */
+    public static Result update(Path assetsDir, boolean prune, Set<String> optional) throws IOException {
         if (!Files.isDirectory(assetsDir)) {
             throw new IOException("Assets folder not found: " + assetsDir);
         }
@@ -91,6 +100,8 @@ public final class ManifestTool {
             known.add(e.getString("path", ""));
             ids.add(e.getString("id", ""));
         }
+
+        boolean prefixed = ids.stream().anyMatch(id -> id.startsWith("prefab."));
 
         List<String> missing = new ArrayList<>();
         List<String> removed = new ArrayList<>();
@@ -125,6 +136,10 @@ public final class ManifestTool {
                 continue;
             }
             String id = (String) entry.get("id");
+            if (entry.get("type").equals("prefab") && prefixed && !id.startsWith("prefab.")) {
+                id = "prefab." + id;   // as the game's other prefabs, and as the editor names new ones (F3-106)
+            }
+            entry.put("id", id);
             String unique = id;
             for (int n = 2; ids.contains(unique); n++) {
                 unique = id + "_" + n;
@@ -134,6 +149,9 @@ public final class ManifestTool {
                 entry.put("id", unique);
             }
             ids.add(unique);
+            if (optional.contains(path)) {
+                entry.put("optional", true);
+            }
             newEntries.add(entry);
             added.add(unique + " (" + path + ", " + entry.get("type") + ")");
         }
@@ -151,9 +169,37 @@ public final class ManifestTool {
             }
             out.append(String.join(",\n", lines));
             out.append("\n] }\n");
-            Files.writeString(manifestFile, out.toString(), StandardCharsets.UTF_8);
+            write(manifestFile, out.toString());
         }
         return new Result(added, missing, removed, waiting, changed);
+    }
+
+    /** Whole at once: a game that runs reads the file as soon as it changes. */
+    private static void write(Path file, String text) throws IOException {
+        Path part = file.resolveSibling(file.getFileName() + ".part");
+        Files.writeString(part, text, StandardCharsets.UTF_8);
+        try {
+            Files.move(part, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } catch (IOException e) {   // Windows refuses while another program reads the old one
+            Files.writeString(file, text, StandardCharsets.UTF_8);
+            Files.deleteIfExists(part);
+        }
+    }
+
+    /** The ID a new file gets, or null when it is no asset of its own (F3-106). */
+    public static String idFor(Path assetsDir, String path) {
+        Map<String, Object> entry = entryFor(assetsDir, path);
+        return entry == null ? null : (String) entry.get("id");
+    }
+
+    /** What a file's name becomes in an ID: lower case, without signs that IDs do not have. */
+    public static String nameInId(String name) {
+        return clean(name);
+    }
+
+    /** The files that other files load themselves, such as the pictures of a model. */
+    public static Set<String> partsOfOthers(Path assetsDir) throws IOException {
+        return loadedByOthers(assetsDir, files(assetsDir));
     }
 
     /**
