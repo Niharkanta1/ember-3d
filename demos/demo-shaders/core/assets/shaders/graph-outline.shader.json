@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "vertex": "ember/post.vert",
+  "fragment": "glsl.graph-outline.frag",
+  "features": ["post"],
+  "params": {
+    "ink": { "type": "color", "default": "#140f1aff" },
+    "least": { "type": "float", "default": 0.08 },
+    "width": { "type": "float", "default": 2.0 }
+  },
+  "tiers": ["LOW_POLY", "SEMIREALISTIC"]
+}

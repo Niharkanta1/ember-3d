@@ -79,6 +79,7 @@ class ShadersDemoTest {
                 assertThat(ids).contains(material);
             }
         }
+        assertThat(ids).contains(GraphsScene.MATERIALS).contains(GraphsScene.EFFECTS);
         assertThat(ids).contains(ModelScene.COLUMN_MATERIAL, ModelScene.WATER_MATERIAL, "shader.water",
                 "glsl.water.frag", "glsl.waves.glsl");
         assertThat(ShadersDemo.config(false).defaultShader).isEqualTo("ember.toon");

@@ -43,7 +43,7 @@ final class AssetBrowser {
     static final String DRAGGED = "ember.asset";
     private static final Log LOG = Log.get("editor");
     private static final Set<String> OPENED = Set.of("model", "prefab", "map", "material", "environment", "tile map",
-            "tile set", "dungeon", "terrain", "effect", "trail");
+            "tile set", "dungeon", "terrain", "effect", "trail", "shader");
     private static final Set<String> VIEWED = Set.of("png", "jpg", "jpeg", "json", "txt", "glsl", "vert", "frag");
     private static final String RENAME = "Rename asset";
     private static final String DELETE = "Delete asset";
@@ -571,7 +571,9 @@ final class AssetBrowser {
 
     private void open(AssetInfo asset) {
         String ending = asset.path().substring(asset.path().lastIndexOf('.') + 1);
-        if (OPENED.contains(asset.type()) && !asset.isMissing()) {
+        boolean byHand = asset.type().equals("shader") && !Files.exists(project.assets().resolve(
+                asset.path().replaceAll("\\.shader\\.json$", ".graph.json")));
+        if (OPENED.contains(asset.type()) && !asset.isMissing() && !byHand) {
             program.open(asset.id());
         } else if (VIEWED.contains(ending) && !asset.isMissing()) {
             Gdx.net.openURI(project.assets().resolve(asset.path()).toUri().toString());

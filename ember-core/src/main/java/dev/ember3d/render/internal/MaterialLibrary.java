@@ -59,6 +59,12 @@ public final class MaterialLibrary implements Materials {
         void warmUp(World world);
     }
 
+    /** IDs that begin with this are the editor's own and are in no manifest. */
+    private static final String EDITOR = "editor.";
+
+    private record ShaderPreview(ShaderFile file, Map<String, String> glsl) {
+    }
+
     private final QualityTier tier;
     private boolean devMode;
     /** The GPU reads the depth buffer in the shader (F3-016): {@code GL_ARM_shader_framebuffer_fetch_depth_stencil}. */
@@ -77,6 +83,8 @@ public final class MaterialLibrary implements Materials {
     private final ObjectMap<String, Material> assetMaterials = new ObjectMap<>();
     /** Unsaved content from the editor (F3-107); it stays over a hot reload. */
     private final ObjectMap<String, JsonValue> previews = new ObjectMap<>();
+    /** Unsaved shaders (F3-119) and their GLSL by ID. */
+    private final ObjectMap<String, ShaderPreview> shaderPreviews = new ObjectMap<>();
     private final ObjectMap<String, Texture> textures = new ObjectMap<>();
     private final ObjectMap<String, Texture> builtInTextures = new ObjectMap<>();
     private GlslAssembler.Result windowDepth;
@@ -218,6 +226,10 @@ public final class MaterialLibrary implements Materials {
         textures.clear();
         extras.clear();
         reported.clear();
+        repointCreated();
+    }
+
+    private void repointCreated() {
         for (Material m : created) {
             try {
                 RenderAccess.hooks().setShader(m, shaderFile(m.shader()));
@@ -245,7 +257,9 @@ public final class MaterialLibrary implements Materials {
     @Override
     public void preview(String materialId, JsonValue content) {
         sync();
-        require(materialId, "material");
+        if (!materialId.startsWith(EDITOR)) {
+            require(materialId, "material");
+        }
         if (content == null) {
             if (previews.remove(materialId) == null) {
                 return;
@@ -256,6 +270,72 @@ public final class MaterialLibrary implements Materials {
             previews.put(materialId, content);
         }
         stamp++;
+    }
+
+    @Override
+    public List<String> previewShader(String shaderId, JsonValue content, Map<String, String> glsl) {
+        sync();
+        if (!shaderId.startsWith(EDITOR)) {
+            require(shaderId, "shader");
+        }
+        if (content == null) {
+            if (shaderPreviews.remove(shaderId) != null) {
+                shaderChanged(shaderId);
+            }
+            return List.of();
+        }
+        List<String> problems = new ArrayList<>();
+        ShaderFile file = ShaderFiles.shader(shaderId, content, shaderId, problems);
+        if (file == null) {
+            return problems;
+        }
+        ShaderPreview next = new ShaderPreview(file, Map.copyOf(glsl));
+        String wrong = compileProblem(file, id -> next.glsl.containsKey(id) ? next.glsl.get(id) : glsl(id));
+        if (wrong != null) {
+            return List.of(wrong.split("\n"));
+        }
+        shaderPreviews.put(shaderId, next);
+        shaderChanged(shaderId);
+        return List.of();
+    }
+
+    /** What is resolved from shaders is resolved again; the files of the others stay read. */
+    private void shaderChanged(String shaderId) {
+        shaderFiles.remove(shaderId);
+        entries.clear();
+        postEntries.clear();
+        assetMaterials.clear();
+        repointCreated();
+        stamp++;
+    }
+
+    /**
+     * Compiles a shader once, a material's without light: all that a file adds to the engine's chunks is in that
+     * variant. Returns the messages with their places, or null. Without OpenGL it is only put together.
+     */
+    private String compileProblem(ShaderFile file, GlslAssembler.Sources sources) {
+        boolean post = file.isPost();
+        GlslAssembler.Result vs;
+        GlslAssembler.Result fs;
+        try {
+            vs = GlslAssembler.assemble(GlslAssembler.header(true, file.params(), post), file.vertex(), sources);
+            fs = GlslAssembler.assemble(GlslAssembler.header(false, file.params(), post, file.readsSceneDepth(),
+                    depthFetch), file.fragment(), sources);
+        } catch (GlslAssembler.AssemblyException e) {
+            return e.getMessage();
+        }
+        if (Gdx.gl == null) {
+            return null;
+        }
+        String prefix = Glsl.versionPrefix() + (post ? "" : "#define normalFlag\n#define textureFlag\n");
+        com.badlogic.gdx.graphics.glutils.ShaderProgram program =
+                new com.badlogic.gdx.graphics.glutils.ShaderProgram(prefix + vs.text, prefix + fs.text);
+        try {
+            return program.isCompiled() || program.getLog().isBlank() ? null   // no message: there is no real OpenGL
+                    : GlslAssembler.mapLog(program.getLog(), GlslAssembler.lineCount(prefix), vs, fs);
+        } finally {
+            program.dispose();
+        }
     }
 
     @Override
@@ -296,7 +376,7 @@ public final class MaterialLibrary implements Materials {
 
     private Material read(String materialId, JsonValue json) {
         List<String> problems = new ArrayList<>();
-        String where = assets.path(materialId);
+        String where = materialId.startsWith(EDITOR) ? materialId : assets.path(materialId);
         MaterialFile file = ShaderFiles.material(materialId, json, where, problems);
         if (file == null) {
             throw new IllegalArgumentException("Invalid material '" + materialId + "':\n  " + String.join("\n  ", problems));
@@ -383,6 +463,10 @@ public final class MaterialLibrary implements Materials {
         ShaderFile file = shaderFiles.get(shaderId);
         if (file != null) {
             return file;
+        }
+        ShaderPreview preview = shaderPreviews.get(shaderId);
+        if (preview != null) {
+            return preview.file;
         }
         JsonValue json = require(shaderId, "shader");
         List<String> problems = new ArrayList<>();
@@ -519,6 +603,11 @@ public final class MaterialLibrary implements Materials {
     String glsl(String id) {
         if (id.startsWith(GlslAssembler.CHUNK_PREFIX)) {
             return GlslAssembler.chunk(id);
+        }
+        for (ShaderPreview p : shaderPreviews.values()) {
+            if (p.glsl.containsKey(id)) {
+                return p.glsl.get(id);
+            }
         }
         if (assets == null || !assets.contains(id)) {
             return null;

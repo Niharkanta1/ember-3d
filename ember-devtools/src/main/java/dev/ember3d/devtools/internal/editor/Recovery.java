@@ -142,6 +142,7 @@ public final class Recovery implements AutoCloseable {
                 case "dungeon" -> new DungeonDocument(found.id(), start);
                 case "effect" -> new EffectDocument(found.id(), false, start);
                 case "trail" -> new EffectDocument(found.id(), true, start);
+                case "shader" -> new ShaderGraphDocument(found.id(), GraphTypes.read(), ShaderGraph.of(start));
                 case "material" -> new MaterialDocument(found.id(), start);
                 default -> new PrefabDocument(found.id(), start, null);
             };

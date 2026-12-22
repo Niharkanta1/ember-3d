@@ -22,12 +22,25 @@ public interface Materials {
     /**
      * Uses other content than the file's for a {@code material} asset, on every model that has it, for the editor's
      * unsaved changes (F3-107). It is read as the file would be and lasts until {@code null}, which brings the file's
-     * back. Materials from {@link #get} are to be asked for again.
+     * back. Materials from {@link #get} are to be asked for again. An ID that begins with {@code editor.} needs no
+     * asset: that material exists as long as its content is shown.
      *
      * @throws IllegalArgumentException for an unknown ID or content that is no valid material (with every problem);
      *     nothing changes then
      */
     void preview(String materialId, JsonValue content);
+
+    /**
+     * Uses another file and other GLSL for a {@code shader} asset, on everything that is drawn with it, for the
+     * editor's unsaved shaders (F3-119). It is compiled first; with a mistake in it what is drawn stays as it was. It
+     * lasts until {@code content} is {@code null}, which brings the asset's own back.
+     *
+     * @param content of the shader file, or null
+     * @param glsl the texts of the GLSL files it names, by ID; those that are not here are the project's
+     * @return what is wrong, each compiler message beginning with {@code <GLSL ID>:<line>:}; empty when it is shown
+     * @throws IllegalArgumentException for an unknown ID, unless it begins with {@code editor.}
+     */
+    java.util.List<String> previewShader(String shaderId, JsonValue content, java.util.Map<String, String> glsl);
 
     /** The IDs of the shaders a material can use: the engine's own and the loaded {@code shader} assets. */
     java.util.List<String> shaders();

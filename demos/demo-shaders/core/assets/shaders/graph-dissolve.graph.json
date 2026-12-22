@@ -1,0 +1,24 @@
+{ "version": 1, "kind": "surface", "light": "toon",
+  "nodes": [
+    { "id": 1, "type": "output.surface", "at": [0, 0], "values": { "cutoff": 0.5 } },
+    { "id": 2, "type": "dissolve", "at": [-400, 0], "values": { "width": 0.08 } },
+    { "id": 3, "type": "multiply", "at": [-200, 0] },
+    { "id": 4, "type": "multiply", "at": [-400, 168], "values": { "b": 3 } },
+    { "id": 5, "type": "param.color", "at": [-600, 218], "values": { "value": [1, 0.54, 0.16] }, "words": { "name": "edgeColor" } },
+    { "id": 6, "type": "param.number", "at": [-600, 0], "values": { "value": 0.4 }, "words": { "name": "amount" } },
+    { "id": 7, "type": "noise.value", "at": [-600, 68] },
+    { "id": 8, "type": "param.number", "at": [-800, 0], "values": { "value": 4 }, "words": { "name": "patternScale" } }
+  ],
+  "links": [
+    [2, "alpha", 1, "alpha"],
+    [3, "out", 1, "glow"],
+    [2, "edge", 3, "a"],
+    [4, "out", 3, "b"],
+    [5, "color", 4, "a"],
+    [6, "out", 2, "amount"],
+    [7, "out", 2, "pattern"],
+    [8, "out", 7, "scale"]
+  ],
+  "notes": [
+    { "text": "Dissolve: the pattern is eaten away from 0 to 1 by the setting amount; the edge glows", "at": [-820, -50, 1000, 418] }
+  ] }

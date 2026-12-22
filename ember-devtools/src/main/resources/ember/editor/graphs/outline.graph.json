@@ -1,0 +1,21 @@
+{ "version": 1, "kind": "post",
+  "nodes": [
+    { "id": 1, "type": "output.post", "at": [0, 0] },
+    { "id": 2, "type": "mix", "at": [-200, 0] },
+    { "id": 3, "type": "scene.picture", "at": [-400, 0] },
+    { "id": 4, "type": "param.color", "at": [-400, 132], "values": { "value": [0.08, 0.06, 0.1] }, "words": { "name": "ink" } },
+    { "id": 5, "type": "code", "at": [-400, 282], "words": { "code": "vec2 px = u_texelSize * max(width * u_screenSize.y / 1080.0, 1.0);\nfloat here = ember_sceneDistance(v_uv);\nfloat far = here;\nfar = max(far, ember_sceneDistance(v_uv + vec2(px.x, 0.0)));\nfar = max(far, ember_sceneDistance(v_uv - vec2(px.x, 0.0)));\nfar = max(far, ember_sceneDistance(v_uv + vec2(0.0, px.y)));\nfar = max(far, ember_sceneDistance(v_uv - vec2(0.0, px.y)));\nreturn step(least, (far - here) / here);", "inputs": "width float, least float", "output": "float" } },
+    { "id": 6, "type": "param.number", "at": [-600, 0], "values": { "value": 2 }, "words": { "name": "width" } },
+    { "id": 7, "type": "param.number", "at": [-600, 68], "values": { "value": 0.08 }, "words": { "name": "least" } }
+  ],
+  "links": [
+    [2, "out", 1, "color"],
+    [3, "color", 2, "a"],
+    [4, "color", 2, "b"],
+    [5, "out", 2, "t"],
+    [6, "out", 5, "width"],
+    [7, "out", 5, "least"]
+  ],
+  "notes": [
+    { "text": "Outline: ink where a neighbour lies further back by more than the setting least", "at": [-620, -50, 800, 464] }
+  ] }

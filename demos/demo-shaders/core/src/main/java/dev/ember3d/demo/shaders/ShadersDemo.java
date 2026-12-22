@@ -12,6 +12,8 @@ public final class ShadersDemo {
     public static boolean effects;
     /** Starts with the trails and beams (F3-121). */
     public static boolean trails;
+    /** Starts with the shaders that were made as graphs (F3-119). */
+    public static boolean graphs;
     /** Starts with the effects, or the trails, and tells what more and more of them cost. */
     public static boolean measure;
     /** Where measured lines go. */
@@ -31,7 +33,8 @@ public final class ShadersDemo {
         config.components = new DemoComponents();
         config.defaultShader = "ember.toon";   // the cartoon look (ADR3-010); materials pick other shaders
         config.inputBindings = "input.demo";   // keys 1-6 and space or a tap switch post effects (F3-014)
-        config.firstScene = () -> trails ? new TrailsScene() : effects || measure ? new EffectsScene()
+        config.firstScene = () -> graphs ? new GraphsScene() : trails ? new TrailsScene() : effects || measure
+                ? new EffectsScene()
                 : new ModelScene();
         return config;
     }

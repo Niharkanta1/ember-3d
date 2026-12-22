@@ -108,6 +108,7 @@ class EditorProgram extends ApplicationAdapter {
     private final SecondMap second = new SecondMap(r -> chosen = r, this::activate);   // beside the edited one
     private boolean secondWasShown;
     private boolean planWasShown;
+    private boolean graphWasShown;
     private boolean timeWasShown;
     private boolean gameChosen;     // the Game panel was chosen after the Scene panel, and has the panels round it
     private boolean gameWasShown;
@@ -643,6 +644,11 @@ class EditorProgram extends ApplicationAdapter {
             placeBeside("Plan###editorPlan");
         }
         planWasShown = plan;
+        boolean graph = host != null && host.tools().editing() && host.tools().showsGraph();
+        if (graph && !graphWasShown) {
+            placeBeside("Graph###editorGraph");
+        }
+        graphWasShown = graph;
         boolean time = host != null && host.tools().editing() && host.tools().showsEffect();
         if (time && !timeWasShown) {
             placeWithLog("Time line###editorTimeline");

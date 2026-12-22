@@ -313,6 +313,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("graphs".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-119
+            graphs();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("guess".equals(System.getProperty("ember.checks.part"))) {   // a tile set from models of one's own
             guessed(System.getProperty("ember.checks.guess", ""));
             then(() -> Gdx.app.exit());
@@ -1681,6 +1686,134 @@ public final class EditorChecks {
         cleanTiles();
     }
 
+    // ---- Shader graphs (F3-119) ----
+
+    private void graph(String what, String name, String value) {
+        after(2, () -> inEditor(e -> e.graphForCheck(what, name, value)));
+    }
+
+    private void graphOpens(String id) {
+        steps.add(new Step(() -> frames >= 300 || id.equals(program.activeId()), () ->
+                expect(id.equals(program.activeId()), id + " must open, not " + program.activeId())));
+        graphIsRight(id);
+    }
+
+    private void graphIsRight(String what) {
+        after(25, () -> inEditor(e -> expect(e.graphProblemsForCheck().isEmpty(), what + ": "
+                + e.graphProblemsForCheck())));
+    }
+
+    private String graphText() {
+        String[] out = new String[1];
+        inEditor(e -> out[0] = e.graphTextForCheck());
+        return out[0];
+    }
+
+    private float[] graphAt(int node, String dot, boolean output) {
+        float[][] out = new float[1][];
+        inEditor(e -> out[0] = e.graphPlaceForCheck(node, dot, output));
+        return out[0];
+    }
+
+    /** Drags with the mouse from one place of the ground to another. */
+    private void lead(Supplier<float[]> from, Supplier<float[]> to) {
+        after(3, () -> pointer(from.get()[0], from.get()[1], false));
+        after(3, () -> pointer(from.get()[0], from.get()[1], true));
+        for (int i = 1; i <= 5; i++) {
+            float part = i / 5f;
+            after(2, () -> {
+                float[] a = from.get();
+                float[] b = to.get();
+                pointer(a[0] + (b[0] - a[0]) * part, a[1] + (b[1] - a[1]) * part, true);
+            });
+        }
+        after(3, () -> pointer(to.get()[0], to.get()[1], false));
+        after(4, () -> { });
+    }
+
+    /** Every node compiles; a shader joined with the mouse, saved and used by a material; then the ready ones. */
+    private void graphs() {
+        yard("{ \"name\": \"player\", \"prefab\": \"prefab.player\", \"position\": [19, 0.05, 28.4] } ], "
+                + "\"tiles\": [ { \"name\": \"house\", \"map\": \"tilemap.house\" }");
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.check-yard")));
+        after(20, () -> inEditor(e -> {
+            List<String> wrong = e.everyNodeForCheck();
+            say("nodes compiled: %s", wrong.get(wrong.size() - 1));
+            expect(wrong.size() == 1, "every node must compile: " + String.join("\n", wrong));
+        }));
+        graph("new", "check-glow", "0");
+        graphOpens("shader.check-glow");
+        picture("graph-empty", 40);
+        graph("add", "fresnel", "");
+        graph("add", "param.color", "");
+        graph("add", "multiply", "");
+        graph("all", "", "");
+        after(5, () -> {   // 2 fresnel, 3 colour, 4 multiply lie on each other: apart by the mouse
+            textBefore = graphText();
+            stepsBefore = program.openFile().steps();
+        });
+        lead(() -> graphAt(4, null, true), () -> graphAt(0, null, true));
+        after(3, () -> expect(program.openFile().steps() == stepsBefore + 1 && !graphText().equals(textBefore),
+                "a drag must move a node, one step: " + program.openFile().steps()));
+        after(3, () -> command("edit.undo"));
+        after(3, () -> expect(graphText().equals(textBefore), "undo moves it back"));
+        after(3, () -> inEditor(e -> e.graphMoveForCheck(2, -420f, 0f)));
+        after(3, () -> inEditor(e -> e.graphMoveForCheck(3, -420f, 160f)));
+        after(3, () -> inEditor(e -> e.graphMoveForCheck(4, -210f, 60f)));
+        graph("choose", "", "0");
+        graph("all", "", "");
+        lead(() -> graphAt(2, "out", true), () -> graphAt(4, "a", false));
+        lead(() -> graphAt(3, "color", true), () -> graphAt(4, "b", false));
+        lead(() -> graphAt(4, "out", true), () -> graphAt(1, "glow", false));
+        after(3, () -> expect(graphText().contains("[4, \"out\", 1, \"glow\"]") && graphText().contains(
+                "[2, \"out\", 4, \"a\"]") && graphText().contains("[3, \"color\", 4, \"b\"]"),
+                "the mouse must join the dots: " + graphText()));
+        after(1, () -> stepsBefore = program.openFile().steps());
+        lead(() -> graphAt(3, "color", true), () -> graphAt(1, "roughness", false));
+        after(3, () -> expect(program.openFile().steps() == stepsBefore && !graphText().contains("roughness"),
+                "a colour must not go into a number"));
+        graph("choose", "", "3");
+        graph("word", "name", "edge");
+        graph("value", "value", "0.2 0.9 1");
+        graphIsRight("the glow");
+        picture("graph-glow", 30);
+        graph("add", "code", "");
+        graph("word", "inputs", "a color");
+        graph("word", "output", "color");
+        graph("word", "code", "vec3 bright = a * 2.0;\nreturn brihgt;");
+        after(1, () -> inEditor(e -> e.graphMoveForCheck(5, -210f, 220f)));
+        lead(() -> graphAt(3, "color", true), () -> graphAt(5, "a", false));
+        lead(() -> graphAt(5, "out", true), () -> graphAt(1, "color", false));
+        after(30, () -> inEditor(e -> expect(e.graphProblemsForCheck().stream().anyMatch(p -> p.startsWith("5: ")
+                && p.contains("brihgt")), "the mistake must be told at the Code node: " + e.graphProblemsForCheck())));
+        picture("graph-mistake", 10);
+        graph("choose", "", "5");
+        graph("word", "code", "vec3 bright = a * 0.4;\nreturn bright;");
+        graphIsRight("after the mistake");
+        after(1, () -> inEditor(e -> {
+            say("compiled in %.0f ms", e.graphMillisForCheck());
+            expect(e.graphMillisForCheck() < 200f, "seen within 200 ms: " + e.graphMillisForCheck());
+        }));
+        after(3, () -> command("file.save"));
+        after(20, () -> {
+            expect(read(tiled("shaders/check-glow.frag")).contains("return bright;"), "the GLSL is saved");
+            expect(read(tiled("manifest.json")).contains("shader.check-glow"), "the game knows it");
+            expect(!read(tiled("manifest.json")).contains("graph.json"), "but not the graph");
+        });
+        graph("material", "check-glow", "");
+        steps.add(new Step(() -> frames >= 300 || "material.check-glow".equals(program.activeId()), () ->
+                expect("material.check-glow".equals(program.activeId()), "the material opens")));
+        picture("graph-material", 40);
+        String[] ready = {"dissolve", "hologram", "water", "flag", "rock", "haze", "ink"};
+        for (int i = 0; i < ready.length; i++) {
+            graph("new", "check-" + ready[i], Integer.toString(i + 2));
+            graphOpens("shader.check-" + ready[i]);
+            picture("graph-" + ready[i], 60);
+        }
+        cleanTiles();
+    }
+
     private void dungeonPlays(String id, String picture) {
         after(5, () -> key(GLFW.GLFW_KEY_F5, 0));
         steps.add(new Step(() -> frames > 600 || frames > 3 && program.play().isShown(), () -> { }));
@@ -1978,6 +2111,18 @@ public final class EditorChecks {
                     "dungeons/check-crypt.dungeon.json", "maps/check-crypt.map.json",
                     "tilemaps/check-crypt.tilemap.json", "terrain/check-hills.terrain",
                     "terrain/check-hills.terrain.json", "terrain/check-hills.plants",
+                    "shaders/check-glow.graph.json", "shaders/check-glow.shader.json", "shaders/check-glow.frag",
+                    "shaders/check-glow.vert", "materials/check-glow.material.json",
+                    "shaders/check-dissolve.graph.json", "shaders/check-dissolve.shader.json",
+                    "shaders/check-dissolve.frag", "shaders/check-dissolve.vert", "shaders/check-hologram.graph.json",
+                    "shaders/check-hologram.shader.json", "shaders/check-hologram.frag",
+                    "shaders/check-hologram.vert", "shaders/check-water.graph.json",
+                    "shaders/check-water.shader.json", "shaders/check-water.frag", "shaders/check-water.vert",
+                    "shaders/check-flag.graph.json", "shaders/check-flag.shader.json", "shaders/check-flag.frag",
+                    "shaders/check-flag.vert", "shaders/check-rock.graph.json", "shaders/check-rock.shader.json",
+                    "shaders/check-rock.frag", "shaders/check-rock.vert", "shaders/check-haze.graph.json",
+                    "shaders/check-haze.shader.json", "shaders/check-haze.frag", "shaders/check-ink.graph.json",
+                    "shaders/check-ink.shader.json", "shaders/check-ink.frag", "textures/fx-rock.png",
                     "effects/check-camp.effect.json", "effects/check-blast.effect.json",
                     "trails/check-sword.trail.json", "trails/check-bolt.trail.json", "effects", "trails",
                     "textures/fx-smoke.png", "textures/fx-flash.png")) {

@@ -1,7 +1,10 @@
 // Ember3D standard vertex shader "ember/standard.vert" (F3-011): morph targets, skinning, normals and tangents,
 // texture coordinates, vertex colours and the shadow map. Custom shaders can use it as their vertex file; it writes
 // v_position (world), v_normal or v_TBN, v_texCoord0, v_texCoord1 and v_color for the fragment stage, and
-// v_localPosition (model space) when EMBER_LOCAL_POSITION is defined before it.
+// v_localPosition (model space) when EMBER_LOCAL_POSITION is defined before it, and v_localNormal with
+// EMBER_LOCAL_NORMAL. With EMBER_VERTEX_OFFSET (F3-119) the file that includes it has a function
+//     vec3 ember_vertexOffset(vec3 position, vec3 normal, vec3 local, vec3 localNormal, vec2 uv, vec4 color)
+// declared before the include, whose result, in metres of the world, moves each vertex.
 // Vendored from gdx-gltf 2.3.0 (pbr.vs.glsl), Copyright mgsx-dev, Apache License 2.0; see NOTICE in this folder.
 #include "ember/transform.glsl"
 #include "ember/shadows.glsl"
@@ -17,6 +20,10 @@ invariant gl_Position;
 #ifdef EMBER_LOCAL_POSITION
 // the position in the model's own space, before skinning (ember.dissolve, F3-016)
 varying vec3 v_localPosition;
+#endif
+
+#ifdef EMBER_LOCAL_NORMAL
+varying vec3 v_localNormal;
 #endif
 
 #if defined(colorFlag)
@@ -59,9 +66,34 @@ void main()
 #ifdef EMBER_LOCAL_POSITION
 	v_localPosition = a_position;
 #endif
+#ifdef EMBER_LOCAL_NORMAL
+#ifdef normalFlag
+	v_localNormal = a_normal;
+#else
+	v_localNormal = vec3(0.0, 1.0, 0.0);
+#endif
+#endif
 
 	mat4 skin = ember_skinning();
 	vec4 pos = ember_worldPosition(skin);
+#ifdef EMBER_VERTEX_OFFSET
+	pos.xyz += ember_vertexOffset(pos.xyz / pos.w,
+#ifdef normalFlag
+			ember_worldNormal(skin), a_position, a_normal,
+#else
+			vec3(0.0, 1.0, 0.0), a_position, vec3(0.0, 1.0, 0.0),
+#endif
+#ifdef textureFlag
+			v_texCoord0,
+#else
+			vec2(0.0),
+#endif
+#if defined(colorFlag)
+			a_color) * pos.w;
+#else
+			vec4(1.0)) * pos.w;
+#endif
+#endif
 	v_position = vec3(pos.xyz) / pos.w;
 	gl_Position = u_projViewTrans * pos;
 	ember_shadowVertex(pos);

@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "vertex": "glsl.graph-flag.vert",
+  "fragment": "glsl.graph-flag.frag",
+  "features": ["lit", "instanced", "skinned", "shadowed", "fog", "seeThrough"],
+  "params": {
+    "bands": { "type": "float", "default": 3 },
+    "bandSoftness": { "type": "float", "default": 0.05 },
+    "highlightThreshold": { "type": "float", "default": 0.6 },
+    "highlightStrength": { "type": "float", "default": 1 },
+    "shadowBrightness": { "type": "float", "default": 0.35 },
+    "rimColor": { "type": "color", "default": "#ffffff" },
+    "rimWidth": { "type": "float", "default": 0.3 },
+    "rimStrength": { "type": "float", "default": 0.25 },
+    "color": { "type": "color", "default": "#d9332eff" },
+    "strength": { "type": "float", "default": 0.35 },
+    "stripe": { "type": "color", "default": "#f2ebd9ff" }
+  },
+  "tiers": ["LOW_POLY", "SEMIREALISTIC"],
+  "fallback": "ember.unlit"
+}

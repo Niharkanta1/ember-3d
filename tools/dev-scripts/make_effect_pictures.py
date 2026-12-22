@@ -1,6 +1,7 @@
 # Writes the pictures of the editor's ready effects (F3-122) with only the standard library:
 #   python make_effect_pictures.py ../../ember-devtools/src/main/resources/ember/editor/effects
 # fx-smoke.png: four puffs, 2 x 2, of 64 x 64. fx-flame.png: four flames, 2 x 2. fx-flash.png: one star, 64 x 64.
+# fx-rock.png: rock that repeats, 128 x 128, for the ready shader graph "Rock" (F3-119).
 import math, os, random, struct, sys, zlib
 
 CELL = 64
@@ -56,7 +57,28 @@ def flash(n, x, y):
     return 1.0, 1.0, 1.0, alpha
 
 
-def write(path, picture, cells, seed):
+def rock(size):
+    """Cracked stone that goes on at the opposite edge."""
+    r = random.Random(119)
+    points = [(r.random(), r.random(), r.random()) for _ in range(26)]
+    grids = [(n, [[r.random() for _ in range(n)] for _ in range(n)]) for n in (8, 16, 32, 64)]
+
+    def at(x, y):
+        found = sorted((math.hypot((x - px + 0.5) % 1 - 0.5, (y - py + 0.5) % 1 - 0.5), c) for px, py, c in points)
+        rough = 0.0
+        for k, (n, g) in enumerate(grids):
+            i, j = int(x * n), int(y * n)
+            u, v = x * n - i, y * n - j
+            a = g[j][i] * (1 - u) + g[j][(i + 1) % n] * u
+            b = g[(j + 1) % n][i] * (1 - u) + g[(j + 1) % n][(i + 1) % n] * u
+            rough += (a * (1 - v) + b * v) / 2 ** (k + 1)
+        light = 0.34 + 0.16 * found[0][1] + 0.34 * (rough - 0.25)
+        light *= 0.55 + 0.45 * smooth(0.0, 0.03, found[1][0] - found[0][0] + (rough - 0.5) * 0.03)
+        return light, light * 0.97, light * 0.92, 1.0
+    return lambda n, x, y: at(x, y)
+
+
+def write(path, picture, cells, seed, CELL=CELL):
     size = CELL * cells
     noises = [noise(seed + i) for i in range(cells * cells)]
     raw = bytearray()
@@ -78,3 +100,4 @@ out = sys.argv[1]
 write(os.path.join(out, 'fx-smoke.png'), smoke, 2, 122)
 write(os.path.join(out, 'fx-flame.png'), flame, 2, 322)
 write(os.path.join(out, 'fx-flash.png'), flash, 1, 522)
+write(os.path.join(out, 'fx-rock.png'), rock(128), 1, 0, 128)

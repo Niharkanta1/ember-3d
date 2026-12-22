@@ -577,7 +577,7 @@ A program of the engine that opens games and demos, with tile, dungeon and terra
 | I3-1241 Particle system: emitters, curves, forces, collision | F3-120 | ED-220 to 225, 229 to 235 | Implemented 2026-12-23 | — |
 | I3-1242 Trails and beams | F3-121 | ED-226 to 228 | Implemented 2026-12-23 | — |
 | I3-1243 Particle editor | F3-122 | ED-240 to 244 | Implemented 2026-12-23 | — |
-| I3-1245 Shader graph | F3-119 | ED-200 to 206 | Spec approved 2026-12-22 | I3-1155 |
+| I3-1245 Shader graph | F3-119 | ED-200 to 206 | Implemented 2026-12-23 | — |
 | I3-1250 `demo-editor`, navmeshes in the editor, budgets | F3-117 | ED-180 to 182, EQ-01 to 08 | Spec approved 2026-12-22 | I3-1200, I3-1240, I3-1243, I3-1245 |
 | G3-7 Guide chapter `07-editor.md` | — | the exit gate | Planned | I3-1250 |
 

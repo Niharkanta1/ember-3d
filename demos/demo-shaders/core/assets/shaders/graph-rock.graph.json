@@ -1,0 +1,38 @@
+{ "version": 1, "kind": "surface", "light": "pbr",
+  "nodes": [
+    { "id": 1, "type": "output.surface", "at": [0, 0], "values": { "metal": 0, "roughness": 0.9 } },
+    { "id": 2, "type": "mix", "at": [-200, 0] },
+    { "id": 3, "type": "multiply", "at": [-400, 0] },
+    { "id": 4, "type": "param.color", "at": [-600, 204], "values": { "value": [0.95, 0.93, 0.9] }, "words": { "name": "rockColor" } },
+    { "id": 5, "type": "triplanar", "at": [-600, 0], "values": { "size": 1.2 } },
+    { "id": 6, "type": "param.texture", "at": [-800, 0], "words": { "name": "rockPicture", "texture": "texture.fx-rock" } },
+    { "id": 7, "type": "param.color", "at": [-400, 86], "values": { "value": [0.3, 0.45, 0.14] }, "words": { "name": "mossColor" } },
+    { "id": 8, "type": "smoothstep", "at": [-400, 236], "values": { "from": 0.45, "to": 0.75 } },
+    { "id": 9, "type": "add", "at": [-600, 354] },
+    { "id": 10, "type": "split", "at": [-800, 68] },
+    { "id": 11, "type": "normal", "at": [-1000, 0] },
+    { "id": 12, "type": "multiply", "at": [-800, 172], "values": { "b": 0.35 } },
+    { "id": 13, "type": "noise.value", "at": [-1000, 150], "values": { "scale": 3 } },
+    { "id": 14, "type": "height.normal", "at": [-200, 104], "values": { "strength": 0.03 } },
+    { "id": 15, "type": "desaturate", "at": [-400, 340] }
+  ],
+  "links": [
+    [2, "out", 1, "color"],
+    [14, "out", 1, "normal"],
+    [3, "out", 2, "a"],
+    [7, "color", 2, "b"],
+    [8, "out", 2, "t"],
+    [5, "color", 3, "a"],
+    [4, "color", 3, "b"],
+    [6, "out", 5, "texture"],
+    [9, "out", 8, "x"],
+    [10, "y", 9, "a"],
+    [12, "out", 9, "b"],
+    [11, "world", 10, "x"],
+    [13, "out", 12, "a"],
+    [5, "color", 15, "color"],
+    [15, "grey", 14, "height"]
+  ],
+  "notes": [
+    { "text": "Rock whose picture is laid on from three sides, so it needs no picture places; moss on what looks up", "at": [-1020, -50, 1200, 540] }
+  ] }

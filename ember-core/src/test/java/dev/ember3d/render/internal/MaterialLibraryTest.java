@@ -110,6 +110,38 @@ class MaterialLibraryTest {
         assertThat(library.get("material.water").shader()).isEqualTo("shader.water");
     }
 
+    /** Unsaved shaders of the editor's graphs (F3-119). */
+    @Test
+    void aShaderIsShownWithOtherGlslUntilItIsTakenBack() {
+        com.badlogic.gdx.utils.JsonValue file = new JsonReader().parse("{ \"version\": 1, \"vertex\": "
+                + "\"ember/standard.vert\", \"fragment\": \"glsl.water.frag\", \"features\": [\"lit\"], "
+                + "\"params\": { \"mine\": { \"type\": \"float\", \"default\": 4 } } }");
+        ShaderEntry before = library.entry("shader.water");
+        Material made = library.create("shader.water");
+        int stamp = library.stamp();
+        assertThat(library.previewShader("shader.water", file, java.util.Map.of("glsl.water.frag",
+                "void main() { /* mine */ }"))).isEmpty();
+        assertThat(library.stamp()).isGreaterThan(stamp);
+        assertThat(library.entry("shader.water").fragment.text).contains("/* mine */").contains("u_mine");
+        assertThat(made.getFloat("mine")).as("materials get its parameters").isEqualTo(4f);
+
+        assertThat(library.previewShader("shader.water", file, java.util.Map.of("glsl.water.frag",
+                "\n#include \"glsl.none\""))).singleElement().asString().startsWith("glsl.water.frag:2:");
+        assertThat(library.entry("shader.water").fragment.text).as("a mistake changes nothing").contains("mine");
+
+        library.previewShader("shader.water", null, java.util.Map.of());
+        assertThat(library.entry("shader.water").fragment.text).isEqualTo(before.fragment.text);
+        library.destroy(made);
+    }
+
+    @Test
+    void theEditorsOwnMaterialsNeedNoAsset() {
+        library.preview("editor.graph", new JsonReader().parse("{ \"version\": 1, \"shader\": \"ember.toon\" }"));
+        assertThat(library.get("editor.graph").shader()).isEqualTo("ember.toon");
+        library.preview("editor.graph", null);
+        assertThatThrownBy(() -> library.get("editor.graph")).isInstanceOf(IllegalArgumentException.class);
+    }
+
     @Test
     void theShadersOfMaterialsAreTheEnginesAndTheGames() {
         assertThat(library.shaders()).contains("ember.pbr", "ember.toon", "shader.water").doesNotContain("ember.glow");

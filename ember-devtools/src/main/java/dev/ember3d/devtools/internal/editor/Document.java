@@ -88,6 +88,11 @@ public abstract class Document<S> {
         parts.forEach(part -> partsOnDisk.put(part.path(), part.bytes()));
     }
 
+    /** Whether the game knows its file; if not, only its {@link #parts} are in the manifest. */
+    boolean isListed() {
+        return true;
+    }
+
     /** Whether the manifest does not know a part yet: that of a new file, or one that came with a change. */
     final boolean isAdded(Part part) {
         return isNew || !partsOnDisk.containsKey(part.path());
@@ -193,10 +198,10 @@ public abstract class Document<S> {
         for (Part part : added) {
             PrefabFiles.addToManifest(assetsDir, manifest, part.id(), part.path(), part.type());
         }
-        if (isNew) {
+        if (isNew && isListed()) {
             PrefabFiles.addToManifest(assetsDir, manifest, id, path, type());
-            isNew = false;
         }
+        isNew = false;
         history.markSaved();
     }
 

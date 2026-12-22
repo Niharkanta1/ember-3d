@@ -119,7 +119,7 @@
 | F3-116 | Grass, trees and painted prefabs (`F3-116-TERRAIN-PLANTS-PREFABS.md`) | 7 | `ember-editor`, `ember-core` (`ember.terrain`) | Implemented 2026-12-23 |
 | F3-117 | `demo-editor`, navmeshes in the editor, and the budgets (`F3-117-DEMO-EDITOR.md`) | 7 | `demos/demo-editor`, `ember-editor` | Approved 2026-12-22 |
 | F3-118 | The editor's workspace (`F3-118-EDITOR-WORKSPACE.md`) | 7 | `ember-editor`, `ember-devtools` | Implemented 2026-12-22 |
-| F3-119 | Shader graph (`F3-119-SHADER-GRAPH.md`) | 7 | `ember-editor` | Approved 2026-12-22 |
+| F3-119 | Shader graph (`F3-119-SHADER-GRAPH.md`) | 7 | `ember-editor` | Implemented 2026-12-23 |
 | F3-120 | The particle system (`F3-120-PARTICLE-SYSTEM.md`) | 7 | `ember-core` (`ember.particles`), `ember-physics` | Implemented 2026-12-23 |
 | F3-121 | Trails and beams (`F3-121-TRAILS-AND-BEAMS.md`) | 7 | `ember-core` (`ember.particles`) | Implemented 2026-12-23 |
 | F3-122 | The particle editor (`F3-122-PARTICLE-EDITOR.md`) | 7 | `ember-editor` | Implemented 2026-12-23 |

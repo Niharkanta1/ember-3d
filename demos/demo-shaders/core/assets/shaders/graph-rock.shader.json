@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "vertex": "glsl.graph-rock.vert",
+  "fragment": "glsl.graph-rock.frag",
+  "features": ["lit", "instanced", "skinned", "shadowed", "fog", "seeThrough"],
+  "params": {
+    "mossColor": { "type": "color", "default": "#4d7324ff" },
+    "rockColor": { "type": "color", "default": "#f2ede6ff" },
+    "rockPicture": { "type": "texture", "default": "texture.fx-rock" }
+  },
+  "tiers": ["LOW_POLY", "SEMIREALISTIC"],
+  "fallback": "ember.unlit"
+}

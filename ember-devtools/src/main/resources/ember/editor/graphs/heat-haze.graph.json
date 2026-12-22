@@ -1,0 +1,39 @@
+{ "version": 1, "kind": "post",
+  "nodes": [
+    { "id": 1, "type": "output.post", "at": [0, 0] },
+    { "id": 2, "type": "scene.picture", "at": [-200, 0] },
+    { "id": 3, "type": "add", "at": [-400, 0] },
+    { "id": 4, "type": "uv", "at": [-600, 0] },
+    { "id": 5, "type": "multiply", "at": [-800, 0] },
+    { "id": 6, "type": "join2", "at": [-1000, 0] },
+    { "id": 7, "type": "param.number", "at": [-1000, 86], "values": { "value": 0.012 }, "words": { "name": "strength" } },
+    { "id": 8, "type": "subtract", "at": [-1200, 0], "values": { "b": 0.5 } },
+    { "id": 9, "type": "subtract", "at": [-1200, 86], "values": { "b": 0.5 } },
+    { "id": 10, "type": "noise.simplex", "at": [-1400, 0], "values": { "scale": 1 } },
+    { "id": 11, "type": "noise.simplex", "at": [-1400, 150], "values": { "scale": 1 } },
+    { "id": 12, "type": "uv.move", "at": [-1600, 0], "values": { "speed": [0.1, -1.1], "tile": [14, 9] } },
+    { "id": 13, "type": "uv.move", "at": [-1600, 186], "values": { "offset": [7, 3], "speed": [-0.2, -1.4], "tile": [11, 12] } },
+    { "id": 14, "type": "multiply", "at": [-600, 132] },
+    { "id": 15, "type": "smoothstep", "at": [-800, 86], "values": { "from": 4, "to": 16 } },
+    { "id": 16, "type": "scene.distance", "at": [-1000, 154] }
+  ],
+  "links": [
+    [2, "color", 1, "color"],
+    [3, "out", 2, "uv"],
+    [4, "out", 3, "a"],
+    [14, "out", 3, "b"],
+    [5, "out", 14, "a"],
+    [15, "out", 14, "b"],
+    [16, "out", 15, "x"],
+    [6, "out", 5, "a"],
+    [7, "out", 5, "b"],
+    [8, "out", 6, "x"],
+    [9, "out", 6, "y"],
+    [10, "out", 8, "a"],
+    [11, "out", 9, "a"],
+    [12, "out", 10, "uv"],
+    [13, "out", 11, "uv"]
+  ],
+  "notes": [
+    { "text": "Heat haze: rising noise moves the places where the picture is read, more the further the scene is", "at": [-1620, -50, 1800, 422] }
+  ] }

@@ -70,6 +70,9 @@ class EditRoundTripTest {
         EffectDocument effect = new EffectDocument("effect.x", false, EffectDocument.empty(false));
         out.add(new Example(effect.edit(effect.content(), EffectDocument.add(effect.content()), "Add an emitter"),
                 () -> effect.text().get()));
+        ShaderGraphDocument graph = new ShaderGraphDocument("shader.x", GraphRig.TYPES, ShaderGraph.empty(false));
+        out.add(new Example(graph.edit(graph.content(), graph.content().lit("toon"), "Change the light"),
+                () -> graph.text().get()));
         TerrainDocument ground = new TerrainDocument("terrain.x", TerrainDocument.empty("x", 0f),
                 TerrainDocument.ground(64, 1f, -10f, 10f, 0f, 0f), "terrain/x.terrain");
         HeightField field = new HeightField(ground.content());

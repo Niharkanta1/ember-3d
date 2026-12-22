@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "vertex": "glsl.graph-water.vert",
+  "fragment": "glsl.graph-water.frag",
+  "features": ["lit", "instanced", "skinned", "shadowed", "fog", "seeThrough", "sceneDepth"],
+  "params": {
+    "clearDepth": { "type": "float", "default": 2.0 },
+    "deep": { "type": "color", "default": "#082952ff" },
+    "shallow": { "type": "color", "default": "#339eadff" }
+  },
+  "tiers": ["LOW_POLY", "SEMIREALISTIC"],
+  "fallback": "ember.unlit"
+}

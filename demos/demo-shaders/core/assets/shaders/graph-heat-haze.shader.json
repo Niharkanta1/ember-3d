@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "vertex": "ember/post.vert",
+  "fragment": "glsl.graph-heat-haze.frag",
+  "features": ["post"],
+  "params": {
+    "strength": { "type": "float", "default": 0.012 }
+  },
+  "tiers": ["LOW_POLY", "SEMIREALISTIC"]
+}

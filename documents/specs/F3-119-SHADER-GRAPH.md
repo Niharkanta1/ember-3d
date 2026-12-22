@@ -1,6 +1,6 @@
 # F3-119 — Shader graph
 
-- Status: Approved 2026-12-22
+- Status: Implemented 2026-12-23 (approved 2026-12-22)
 - Phase: 7
 - Module / package: `ember-editor`
 - Depends on: ADR3-011, F3-107, F3-124
@@ -64,3 +64,34 @@ textures or is estimated heavier than `ember.pbr` on the phone.
 1. The node canvas of imgui-java was not tried in S3-12. The task's first step does; `imnodes` is the other choice, also
    in the library.
 2. Skinned models with a vertex offset need care with outlines and shadows, which must bend the same way.
+
+## Implementation notes (I3-1245, 2026-12-23)
+- **Core:** chunks `ember/pbr` and `ember/standard.vert` have hooks (`EMBER_ROUGHNESS`, `EMBER_METAL`, `EMBER_NORMAL`,
+  `EMBER_LOCAL_NORMAL`, `EMBER_VERTEX_OFFSET`), nothing without them. `Materials.previewShader(id, content, glsl)` shows
+  GLSL that no file has, after compiling it once, and gives the compiler's messages with GLSL ID and line.
+- **Node types** are 67 rows of `ember-devtools/src/main/resources/ember/editor/graph/nodes.json`. What differs between
+  surface, vertex, post and picture (where the UV comes from, say) is in `GraphStage`.
+- `GraphCompiler` is pure. It also makes one shader with all nodes for the small pictures (`NodePictures`), so a graph
+  costs one compilation more.
+- `ShaderGraphDocument` saves the graph with its generated files as parts; the graph itself is not in the manifest.
+- **UV:** the engine gives a model's texture coordinates to a shader only when a glTF material has a texture. Generated
+  shaders define `textureFlag` themselves when the mesh has coordinates.
+- `ReadyGraphs`: seven graphs, used by `demo-shaders` (`GraphsScene`). `ReadyGraphsTest` fails when the demo's files are
+  not what the graphs give today; with `EMBER_WRITE_GRAPHS=1` in the environment it writes them.
+
+**Deviations**
+- The canvas is the editor's own (`GraphCanvas`, on ImGui's draw list). `nodeditor` and `imnodes` were **not tried**:
+  undo steps, refusals while dragging, zoom and scripted checks need the positions and lines in our own hands.
+- **Shadows and `ember.outline` do not bend** with a vertex offset (risk 2). The engine's depth shader is one for all
+  materials. The guide says so.
+- 67 nodes instead of about 45. `GraphFileTest`, `GraphTypesTest` and `ErrorLineTest` are parts of `ShaderGraphTest` and
+  `GraphCompilerTest`. `EveryNodeCompilesTest` is part of the scripted checks, as it needs a real window.
+
+**Measured:** 60 nodes to text with pictures 1.7 ms (goal 10). Seen after a change: at most 0.08 s of rest and about
+20 ms of compiling on the desktop. The estimate of cost is a count of steps, not a measurement.
+
+**Checked:** `runChecks -Ppart=graphs`: 270 shaders, each node with each light and as a post effect, on OpenGL 3.3, and
+each node's code as GLSL ES 3.00 in the desktop's driver; a graph joined with the mouse, a colour refused by a number, a
+mistake in *Code* told at its node, saved, a material of it, the seven ready ones. The pictures of `demo-shaders` are
+the same as before the hooks. **On the phone (RMX3461):** `GraphsScene` with all seven at 60 fps.
+**Not checked:** each single node on the phone; the panels, search and comment boxes by hand; graphs on skinned models.

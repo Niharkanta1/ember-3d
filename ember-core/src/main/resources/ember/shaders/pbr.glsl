@@ -22,6 +22,16 @@
 #endif
 
 // Shading hook: the shadow factor of the first directional light (see ember/toon.glsl).
+// What a shader may put in place of the model's own values (F3-119): each gets the value it replaces.
+#ifndef EMBER_ROUGHNESS
+#define EMBER_ROUGHNESS(r) (r)
+#endif
+#ifndef EMBER_METAL
+#define EMBER_METAL(m) (m)
+#endif
+#ifndef EMBER_NORMAL
+#define EMBER_NORMAL(n) (n)
+#endif
 #ifndef EMBER_SHADOW_TERM
 #define EMBER_SHADOW_TERM(s) (s)
 #endif
@@ -42,8 +52,8 @@ vec3 ember_pbrColor(vec4 baseColor)
     perceptualRoughness = mrSample.g * perceptualRoughness;
     metallic = mrSample.b * metallic;
 #endif
-    perceptualRoughness = clamp(perceptualRoughness, c_MinRoughness, 1.0);
-    metallic = clamp(metallic, 0.0, 1.0);
+    perceptualRoughness = clamp(EMBER_ROUGHNESS(perceptualRoughness), c_MinRoughness, 1.0);
+    metallic = clamp(EMBER_METAL(metallic), 0.0, 1.0);
     // Roughness is authored as perceptual roughness; as is convention,
     // convert to material roughness by squaring the perceptual roughness [2].
     float alphaRoughness = perceptualRoughness * perceptualRoughness;
@@ -95,7 +105,7 @@ vec3 ember_pbrColor(vec4 baseColor)
     vec3 surfaceToCamera = u_cameraPosition.xyz - v_position;
     float eyeDistance = length(surfaceToCamera);
 
-    vec3 n = getNormal();                             // normal at surface point
+    vec3 n = EMBER_NORMAL(getNormal());                             // normal at surface point
     vec3 v = surfaceToCamera / eyeDistance;        // Vector from surface point to camera
     vec3 reflection = -normalize(reflect(v, n));
 

@@ -178,14 +178,14 @@ final class TrailsScene extends Scene {
             return;
         }
         if (context().input().justPressed("effects")) {
-            context().scenes().replace(new ModelScene());
+            context().scenes().replace(new GraphsScene());
             return;
         }
         if (time > nextStroke) {   // from the sky
             nextStroke = time + 3f;
             context().particles().beam("ember.lightning", sky, hit, 0.35f);
         }
-        text.setText(context().particles().trails() + " trails and beams  |  models (E)");
+        text.setText(context().particles().trails() + " trails and beams  |  shader graphs (E)");
     }
 
     /** Moves things in fixed steps, so that they are drawn between two of them. */

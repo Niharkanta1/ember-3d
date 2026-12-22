@@ -152,6 +152,10 @@ public final class Editor {
     private TileSetEditor tileSet;
     private DungeonEditor dungeon;     // F3-112
     private EffectEditor effect;       // F3-122
+    private GraphEditor graph;         // F3-119
+    private GraphTypes graphTypes;
+    /** Shaders with changes that no file has; materials show them while their tab is open. */
+    private final Set<String> shownGraphs = new HashSet<>();
     private EffectSourceSystem effectSources;
     private boolean showEffects = true;
     /** Effects with changes that no file has, and whether they are trails; maps show them while their tab is open. */
@@ -455,6 +459,8 @@ public final class Editor {
                 openDungeon(itsDungeon, kept.frame);
             } else if (kept.document instanceof EffectDocument itsEffect) {
                 openEffect(itsEffect, kept.frame);
+            } else if (kept.document instanceof ShaderGraphDocument itsGraph) {
+                openGraph(itsGraph, kept.frame);
             } else {
                 openPrefab((PrefabDocument) kept.document, kept.frame);
             }
@@ -481,6 +487,11 @@ public final class Editor {
     /** Whether the open file is an effect or a trail (F3-122), which has a time line. */
     public boolean showsEffect() {
         return effect != null;
+    }
+
+    /** Whether the open file is a shader graph (F3-119), which has a ground beside the scene. */
+    public boolean showsGraph() {
+        return graph != null;
     }
 
     /** What keeps the open map or dungeon from being played; empty also when it is neither. */
@@ -559,6 +570,7 @@ public final class Editor {
         return assets.contains(id) && assets.isLoaded(id)
                 && ("model".equals(assets.type(id)) || "material".equals(assets.type(id))
                 || "environment".equals(assets.type(id)) || isEffect(assets, id) || isPrefab(assets, id)
+                || ShaderGraphDocument.isGraph(assets, id, assetsDir())
                 || isMap(assets, id) || TileView.isTileMap(assets, id) || TileView.isTileSet(assets, id)
                 || isDungeon(assets, id) || MapEditor.isTerrain(assets, id));
     }
@@ -634,6 +646,9 @@ public final class Editor {
         }
         if (dungeon != null && !flying) {
             return dungeon.tool.help;
+        }
+        if (graph != null && !flying) {
+            return "Space on the Graph adds a node; drag from dot to dot joins them";
         }
         if (effect != null && !flying) {
             return "Drag the dots of the shape; click the time line to see the effect at that time";
@@ -1419,6 +1434,7 @@ public final class Editor {
         followMaterials();
         followEnvironments();
         followEffects();
+        followGraphs();
         followTiles();
         followPrefab();
         followMap();
@@ -1523,6 +1539,12 @@ public final class Editor {
                     openEffect(at(new EffectDocument(asset, "trail".equals(context.assets().type(asset)),
                             context.assets().get(asset, JsonValue.class)), context.assets().path(asset), false),
                             frame);
+                    return;
+                }
+                if (ShaderGraphDocument.isGraph(context.assets(), asset, assetsDir())) {
+                    ShaderGraphDocument its = ShaderGraphDocument.open(context.assets(), asset, assetsDir(),
+                            graphTypes());
+                    openGraph(at(its, its.path, false), frame);
                     return;
                 }
                 if (TileView.isTileMap(context.assets(), asset)) {
@@ -1708,6 +1730,243 @@ public final class Editor {
             open.beginStep(label);
         }
         open.change(change.apply(open.stepStart()));
+    }
+
+    // ---- Shader graphs (F3-119) ----
+
+    private GraphTypes graphTypes() {
+        if (graphTypes == null) {
+            graphTypes = GraphTypes.read();
+        }
+        return graphTypes;
+    }
+
+    private void openGraph(ShaderGraphDocument next, boolean frame) {
+        startOther(next.id());
+        graph = new GraphEditor(next, graphTypes(), context.assets(), renderer, prefabPanel,
+                new GraphCanvas.Changes() {
+                    @Override
+                    public void change(String key, String label, UnaryOperator<ShaderGraph> change) {
+                        changeGraph(key, label, change);
+                    }
+
+                    @Override
+                    public void done() {
+                        finishChange();
+                    }
+                });
+        showGraph();
+        if (frame) {
+            frameAll();
+        }
+        LOG.info("Opened " + next.id());
+    }
+
+    private void showGraph() {
+        select.accept(World.NONE);
+        document.close();
+        graph.follow(0f);   // the shader first: its things name it
+        IntArray made = graph.show(world);
+        for (int i = 0; i < made.size; i++) {
+            document.add(made.get(i));
+        }
+    }
+
+    private void changeGraph(String key, String label, UnaryOperator<ShaderGraph> change) {
+        ShaderGraphDocument open = graph.document();
+        if (!key.equals(changingKey)) {
+            finishChange();
+            changingKey = key;
+            open.beginStep(label);
+        }
+        open.change(change.apply(open.stepStart()));
+    }
+
+    private void followGraphs() {
+        if (graph != null) {
+            graph.follow(context.time().delta());
+            if (graph.isAgain()) {
+                showGraph();
+            }
+        }
+        shownGraphs.removeIf(id -> {
+            if (graph != null && graph.document().id().equals(id)) {
+                return true;
+            }
+            if (files.hasUnsaved(id)) {
+                return false;
+            }
+            if (context.assets().contains(id)) {
+                renderer.materials().previewShader(id, null, Map.of());
+            }
+            return true;
+        });
+    }
+
+    private void newGraph() {
+        if (ImGui.button("New shader")) {
+            newName.set("");
+            beginsAs = 0;
+            ImGui.openPopup("newGraph");
+        }
+        ImGui.setItemTooltip("a shader or a post effect made of nodes");
+        if (!ImGui.beginPopup("newGraph")) {
+            return;
+        }
+        List<String> begins = new ArrayList<>(List.of("an empty surface", "an empty post effect"));
+        ReadyGraphs.ALL.forEach(r -> begins.add(r.title()));
+        if (graph != null) {
+            begins.add("a copy of " + graph.document().id());
+        }
+        ImGui.setNextItemWidth(200f);
+        if (ImGui.beginCombo("begins as", begins.get(Math.min(beginsAs, begins.size() - 1)))) {
+            for (int i = 0; i < begins.size(); i++) {
+                if (ImGui.selectable(begins.get(i), i == beginsAs)) {
+                    beginsAs = i;
+                }
+            }
+            ImGui.endCombo();
+        }
+        ImGui.setNextItemWidth(200f);
+        ImGui.inputTextWithHint("##name", "name", newName);
+        String name = newName.get().trim();
+        String wrong = newFileProblem(name, "shader." + name, ShaderGraphDocument.FOLDER,
+                ShaderGraphDocument.ENDING);
+        ImGui.textDisabled(wrong != null ? wrong : "shader." + name);
+        ImGui.beginDisabled(wrong != null);
+        if (ImGui.button("Create")) {
+            createGraph(name, beginsAs);
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endDisabled();
+        ImGui.endPopup();
+    }
+
+    /** @param as 0 and 1 are empty, then the ready ones, then the open one */
+    private void createGraph(String name, int as) {
+        boolean ready = as >= 2 && as < 2 + ReadyGraphs.ALL.size();
+        ShaderGraph its = ready ? ReadyGraphs.ALL.get(as - 2).graph() : as < 2 ? ShaderGraph.empty(as == 1)
+                : graph.document().content();
+        ShaderGraphDocument made = at(new ShaderGraphDocument("shader." + name, graphTypes(), its),
+                ShaderGraphDocument.FOLDER + name + ShaderGraphDocument.ENDING, true);
+        try {
+            if (ready) {
+                ReadyEffects.bring(ReadyGraphs.ALL.get(as - 2).json(), context.assets(), assetsDir(), made.manifest);
+            }
+        } catch (IOException e) {
+            error = "Cannot write the pictures of " + made.id() + ": " + e.getMessage();
+            return;
+        }
+        createdTilesIn = null;
+        create(made);
+    }
+
+    /** A material with the open graph's shader; opens when the game has loaded it. */
+    private void createMaterialOfGraph(String name) {
+        MaterialDocument made = at(new MaterialDocument("material." + name,
+                graph.materialJson(graph.document().id())), "materials/" + name + ".material.json", true);
+        try {
+            made.save(assetsDir());
+            createdMaterial = made.id();
+        } catch (IOException e) {
+            error = "Cannot write " + made.path + ": " + e.getMessage();
+        }
+    }
+
+    /** For the scripted checks: what the mouse and the buttons do. */
+    public void graphForCheck(String what, String name, String value) {
+        ShaderGraph now = graph == null ? null : graph.document().content();
+        switch (what) {
+            case "new" -> createGraph(name, Integer.parseInt(value));
+            case "add" -> graph.canvas.add(now, name, 0, null, false);
+            case "choose" -> graph.canvas.choose(Integer.parseInt(value));
+            case "word" -> {
+                graph.change(graph.canvas.node(), name, "Change " + name, n -> n.with(name, value));
+                finishChange();
+            }
+            case "value" -> {
+                List<Float> numbers = new ArrayList<>();
+                for (String each : value.split(" ")) {
+                    numbers.add(Float.parseFloat(each));
+                }
+                graph.change(graph.canvas.node(), name, "Change " + name, n -> n.with(name, numbers));
+                finishChange();
+            }
+            case "light" -> {
+                changeGraph("light", "Change the light", g -> g.lit(value));
+                finishChange();
+            }
+            case "on" -> graph.on(value);
+            case "copy" -> graph.canvas.copy(now);
+            case "remove" -> graph.canvas.remove(now);
+            case "all" -> graph.canvas.showAll();
+            case "material" -> createMaterialOfGraph(name);
+            default -> throw new IllegalArgumentException(what);
+        }
+    }
+
+    /** For the scripted checks: puts a node at a place, one step. */
+    public void graphMoveForCheck(int node, float x, float y) {
+        changeGraph("move", "Move nodes", g -> g.with(g.node(node).at(x, y)));
+        finishChange();
+    }
+
+    /** For the scripted checks: where a dot of a node, or its title without a name, is in the window. */
+    public float[] graphPlaceForCheck(int node, String dot, boolean output) {
+        return node == 0 ? graph.canvas.empty() : graph.canvas.screen(graph.document().content(), node, dot, output);
+    }
+
+    /** For the scripted checks: the mistakes, each as {@code <node>: <text>}. */
+    public List<String> graphProblemsForCheck() {
+        return graph.problems().stream().map(p -> p.node() + ": " + p.text()).toList();
+    }
+
+    /** For the scripted checks: the graph's file as it would be saved. */
+    public String graphTextForCheck() {
+        return graph.document().text().get();
+    }
+
+    /** For the scripted checks: how long the last change took to be compiled, in milliseconds. */
+    public float graphMillisForCheck() {
+        return graph.compileMillis();
+    }
+
+    /**
+     * For the scripted checks: compiles a graph of each kind of node, and each choice, as the game would. Returns
+     * what went wrong; one more line says how many there were.
+     */
+    public List<String> everyNodeForCheck() {
+        List<String> out = new ArrayList<>();
+        int count = 0;
+        for (GraphTypes.Type type : graphTypes().all()) {
+            List<String> choices = type.choices().isEmpty() ? List.of("") : List.copyOf(type.choices().keySet());
+            for (String choice : choices) {
+                for (boolean post : new boolean[] {false, true}) {
+                    ShaderGraph one = GraphSample.of(graphTypes(), type, post, choice);
+                    String phone = one == null ? "" : NodePictures.onPhones(new GraphCompiler(graphTypes())
+                            .pictures(one));
+                    if (!phone.isBlank()) {
+                        out.add(type.id() + " " + choice + " on a phone: " + phone);
+                    }
+                    for (String light : one == null ? List.<String>of() : post ? List.of("pbr") : ShaderGraph.LIGHTS) {
+                        GraphCompiler.Generated made = new GraphCompiler(graphTypes()).compile(one.lit(light),
+                                "check");
+                        Map<String, String> glsl = new HashMap<>();
+                        glsl.put(GraphCompiler.fragmentId("check"), made.fragment().text());
+                        if (made.vertex() != null) {
+                            glsl.put(GraphCompiler.vertexId("check"), made.vertex().text());
+                        }
+                        made.problems().forEach(p -> out.add(type.id() + ": " + p.text()));
+                        renderer.materials().previewShader("editor.check", new JsonReader().parse(made.file()), glsl)
+                                .forEach(p -> out.add(type.id() + " " + choice + ": " + p));
+                        count++;
+                    }
+                }
+            }
+        }
+        renderer.materials().previewShader("editor.check", null, Map.of());
+        out.add(count + " shaders");
+        return out;
     }
 
     // ---- Effects and trails (F3-122) ----
@@ -2713,6 +2972,14 @@ public final class Editor {
             }
             effect = null;
         }
+        if (graph != null) {
+            boolean keep = graph.document().unsaved();   // materials show it while its tab is open
+            graph.leave(keep);
+            if (keep) {
+                shownGraphs.add(graph.document().id());
+            }
+            graph = null;
+        }
         if (environment != null) {
             boolean keep = environment.document().unsaved();   // maps show it while its tab is open
             environment.leave(keep);
@@ -3247,7 +3514,7 @@ public final class Editor {
     /** The open prefab or map; null for none. */
     private Document<?> file() {
         return map != null ? map.document() : material != null ? material.document()
-                : effect != null ? effect.document()
+                : effect != null ? effect.document() : graph != null ? graph.document()
                 : environment != null ? environment.document() : tiles != null ? tiles.document()
                 : terrain != null ? terrain.document()
                 : tileSet != null ? tileSet.document() : dungeon != null ? dungeon.document() : prefab;
@@ -3676,11 +3943,11 @@ public final class Editor {
 
     /**
      * Whether what is seen only shows the open file: a material, an environment, a tile map, a tile set, a dungeon,
-     * a terrain or an effect.
+     * a terrain, an effect or a shader graph.
      */
     public boolean looksOnly() {
         return material != null || environment != null || tiles != null || tileSet != null || dungeon != null
-                || terrain != null || effect != null;
+                || terrain != null || effect != null || graph != null;
     }
 
     private boolean canTransform(TransformTool.Kind kind) {
@@ -4025,7 +4292,8 @@ public final class Editor {
             onHandle |= shapeHandles.pointer(map, tools, view, free, settings.step(TransformTool.Kind.MOVE, ctrl()));
         }
         boolean held = environment != null && environment.isHeld() || tiles != null && tiles.isHeld()
-                || terrain != null && terrain.isHeld() || effect != null && effect.isHeld() || shapeHandles.isHeld();
+                || terrain != null && terrain.isHeld() || effect != null && effect.isHeld() || shapeHandles.isHeld()
+                || graph != null && graph.canvas.isHeld();
         if (!dragging && !taken && !held && (changing >= 0 || changingKey != null) && !ImGui.isAnyItemActive()) {
             finishChange();   // an inspector or component field was let go
         }
@@ -4071,6 +4339,11 @@ public final class Editor {
         } else if (effect != null) {
             if (panels && panelShown) {
                 effect.draw();
+            }
+        } else if (graph != null) {
+            String material = panels ? graph.draw(panelShown) : null;
+            if (material != null) {
+                createMaterialOfGraph(material);
             }
         } else if (tiles != null) {
             String on = panels && panelShown ? tiles.draw() : null;
@@ -4406,8 +4679,8 @@ public final class Editor {
             openList.used(document.asset());
         }
         if (ImGui.begin("Open")) {
-            ImGui.text(document == null ? "Choose a map, prefab, model, material, environment, effect, tile set or"
-                    + " dungeon"
+            ImGui.text(document == null ? "Choose a map, prefab, model, material, environment, effect, shader,"
+                    + " tile set or dungeon"
                     : "Open: " + document.asset());
             if (error != null) {
                 ImGui.textColored(1f, 0.4f, 0.4f, 1f, "Error:");
@@ -4435,6 +4708,8 @@ public final class Editor {
                 nameTerrain = true;
             }
             newEffect();
+            ImGui.sameLine();
+            newGraph();
             ImGui.setNextItemWidth(-ImGui.getFrameHeight() - 6f);
             ImGui.inputTextWithHint("##openFilter", "filter", filter);
             ImGui.sameLine();
@@ -4533,12 +4808,13 @@ public final class Editor {
         }
     }
 
-    private static OpenTree.Kind kind(Assets assets, String id) {
+    private OpenTree.Kind kind(Assets assets, String id) {
         return "model".equals(assets.type(id)) ? OpenTree.Kind.MODEL
                 : "material".equals(assets.type(id)) ? OpenTree.Kind.MATERIAL
                 : "environment".equals(assets.type(id)) ? OpenTree.Kind.ENVIRONMENT
                 : "effect".equals(assets.type(id)) ? OpenTree.Kind.EFFECT
                 : "trail".equals(assets.type(id)) ? OpenTree.Kind.TRAIL
+                : ShaderGraphDocument.isGraph(assets, id, assetsDir()) ? OpenTree.Kind.SHADER
                 : isPrefab(assets, id) ? OpenTree.Kind.PREFAB : isMap(assets, id) ? OpenTree.Kind.MAP
                 : TileView.isTileMap(assets, id) ? OpenTree.Kind.TILE_MAP
                 : TileView.isTileSet(assets, id) ? OpenTree.Kind.TILE_SET

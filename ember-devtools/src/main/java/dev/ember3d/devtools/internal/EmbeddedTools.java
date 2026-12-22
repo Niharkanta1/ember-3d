@@ -254,6 +254,11 @@ public final class EmbeddedTools {
         return state.editor.showsEffect();
     }
 
+    /** Whether a shader graph is open (F3-119), which has a ground of its own beside the scene. */
+    public boolean showsGraph() {
+        return state.editor.showsGraph();
+    }
+
     /** Whether the open file is a dungeon, saved or not. */
     public boolean showsDungeon() {
         return state.editor.showsDungeon();
