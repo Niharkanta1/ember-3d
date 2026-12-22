@@ -2,15 +2,27 @@ package dev.ember3d.editor;
 
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
+import imgui.ImFontAtlas;
+import imgui.ImFontConfig;
 import imgui.ImGui;
 import imgui.ImGuiStyle;
 import imgui.flag.ImGuiCol;
+import imgui.gl3.ImGuiImplGl3;
 import org.lwjgl.glfw.GLFW;
 
 /** The editor's colours and sizes (F3-118). */
 final class Look {
 
+    /** The height of the letters at 100%, in pixels. */
+    private static final float LETTERS = 13f;
+
+    private final ImGuiImplGl3 gl3;
     private float applied;
+    private int firstPixels;   // ImGui counts sizes from the first font
+
+    Look(ImGuiImplGl3 gl3) {
+        this.gl3 = gl3;
+    }
 
     /** Sizes everything for the display and the user's setting; to be called between ImGui's frames. */
     void follow(int percent) {
@@ -23,13 +35,35 @@ final class Look {
         if (Gdx.graphics.getWidth() > 0 && scale != applied) {
             applied = scale;
             apply(scale);
+            letters(Math.round(LETTERS * scale));
+        }
+    }
+
+    /**
+     * Draws the letters anew at exactly this height. The renderer does not do so itself: it would stretch those of the
+     * first size, which blurs them.
+     */
+    private void letters(int pixels) {
+        boolean first = firstPixels == 0;
+        if (first) {
+            firstPixels = pixels;
+        }
+        ImFontAtlas atlas = ImGui.getIO().getFonts();
+        atlas.clear();
+        ImFontConfig config = new ImFontConfig();
+        config.setSizePixels(pixels);
+        atlas.addFontDefaultVector(config);
+        config.destroy();
+        ImGui.getStyle().setFontScaleMain(pixels / (float) firstPixels);
+        if (!first) {   // the first is made with the renderer's other things
+            gl3.destroyFontsTexture();
+            gl3.createFontsTexture();
         }
     }
 
     private static void apply(float s) {
         ImGui.styleColorsDark();
         ImGuiStyle style = ImGui.getStyle();
-        style.setFontScaleMain(s);
         style.setWindowPadding(8f * s, 8f * s);
         style.setFramePadding(6f * s, 3f * s);
         style.setCellPadding(4f * s, 2f * s);

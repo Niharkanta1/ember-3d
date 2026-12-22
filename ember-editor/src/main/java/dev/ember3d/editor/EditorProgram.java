@@ -96,7 +96,7 @@ class EditorProgram extends ApplicationAdapter {
     private final LogPanel logPanel = new LogPanel(log);
     private final KeysPanel keysPanel;
     private final SearchBox search = new SearchBox();
-    private final Look look = new Look();
+    private final Look look = new Look(gl3);
     private final Map<String, String> failures = new HashMap<>();   // why a panel failed, by its name
     private SourceFiles sources;
     private Runnable chosen;        // a command from the search, for the next frame
@@ -169,7 +169,6 @@ class EditorProgram extends ApplicationAdapter {
         io.setConfigErrorRecoveryEnableTooltip(false);
         io.addConfigFlags(ImGuiConfigFlags.DockingEnable);
         io.setConfigWindowsMoveFromTitleBarOnly(true);   // a drag in the picture must not move the panel
-        io.getFonts().addFontDefaultVector();
         glfw.init(((Lwjgl3Graphics) Gdx.graphics).getWindow().getWindowHandle(), true);
         gl3.init("#version 150");
         Gdx.input.setInputProcessor(new ToGame());

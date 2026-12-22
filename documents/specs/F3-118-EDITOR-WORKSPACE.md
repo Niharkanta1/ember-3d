@@ -84,6 +84,12 @@ F2 twice.
 - The window's size is kept as well.
 - *Reopen*, after a file changed on disk, asks before it gives up changes.
 
-**Not checked:** use by hand, docking by drag, a display scale other than 100% (only the text setting), opening a file
+**Not checked:** use by hand, docking by drag, other display scales than the 125% of the
+development PC, opening a file
 in another program, the question with several files, macOS and Linux. Side panels cut off some buttons at 150% and
 more; their fields have fixed widths until I3-1150 replaces them.
+
+**Blurry text, reported by the developer and repaired 2026-12-22:** ImGui 1.92 draws letters anew at each size only when
+the renderer says it can change textures, and imgui-java's OpenGL renderer does not. The letters were drawn once at 13
+pixels and stretched, to 16 at the developer's 125%. `Look` now makes the font at the exact height whenever the size
+changes.
