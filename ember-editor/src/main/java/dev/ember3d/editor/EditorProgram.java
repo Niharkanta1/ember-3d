@@ -102,6 +102,8 @@ class EditorProgram extends ApplicationAdapter {
     private final EmbeddedTools.PanelView view = new EmbeddedTools.PanelView(SCENE_PANEL);
     private final PlaySession play = new PlaySession();   // the copy that is played, beside the one in the scene
     private final GamePanel playPanel;
+    private final SecondMap second = new SecondMap(r -> chosen = r, this::activate);   // beside the edited one
+    private boolean secondWasShown;
     private boolean gameChosen;     // the Game panel was chosen after the Scene panel, and has the panels round it
     private boolean gameWasShown;
     private boolean gameWasChosen;  // in the last frame
@@ -357,6 +359,7 @@ class EditorProgram extends ApplicationAdapter {
                 kept = null;
             }
             host = started;
+            second.startAgain(host);
             if (belowNext != null) {
                 toFront(List.of(belowNext));
                 belowNext = null;
@@ -371,6 +374,7 @@ class EditorProgram extends ApplicationAdapter {
     /** Ends the game and keeps what was open in it. */
     private void endGame() {
         play.stop();   // its classes are the other copy's
+        second.pause();
         if (host == null) {
             return;
         }
@@ -403,6 +407,7 @@ class EditorProgram extends ApplicationAdapter {
         rememberFiles();
         endGame();
         play.clear();
+        second.close();
         if (deviceRun != null) {   // the app goes on; only its log ends here
             deviceRun.cancel();
             deviceRun = null;
@@ -523,6 +528,7 @@ class EditorProgram extends ApplicationAdapter {
                 failed(problem);
             }
         }
+        second.render();
         if (play.render()) {
             inGame(() -> host.tools().gameCamera(play.game().game().context().renderer().camera()));
         }
@@ -596,8 +602,13 @@ class EditorProgram extends ApplicationAdapter {
     private void shareInput() {
         GameHost game = play.game();
         if (host != null) {
-            host.keys(!play.view.focused);
-            host.pointer = game == null || pressedIn != game && !game.holdsCursor();
+            host.keys(!play.view.focused && !second.view.focused);
+            host.pointer = (game == null || pressedIn != game && !game.holdsCursor())
+                    && (second.host() == null || pressedIn != second.host());
+        }
+        if (second.host() != null) {
+            second.host().keys(second.view.focused);
+            second.host().pointer = pressedIn == second.host() || pressedIn == null && second.view.hovered;
         }
         if (game != null) {
             game.keys(play.view.focused && !ImGui.getIO().getWantTextInput());
@@ -614,13 +625,20 @@ class EditorProgram extends ApplicationAdapter {
         browser.follow();
         menuBar();
         if (play.isShown() && !gameWasShown) {
-            placeGame();   // before the panels: one that is moved between them is no longer where it began
+            placeBeside(play.view);   // before the panels: one that is moved between them is no longer where it began
         }
+        if (second.isShown() && !secondWasShown) {
+            placeBeside(second.view);
+        }
+        secondWasShown = second.isShown();
         dockSpace();
         followWanted();
         runCommand();
         scenePanel();
         playedPanel();
+        if (second.isShown()) {
+            second.draw(host == null ? List.of() : maps());
+        }
         below = null;
         panel("Log", logOpen, () -> {
             below = "Log";
@@ -759,6 +777,9 @@ class EditorProgram extends ApplicationAdapter {
         boolean busy = host != null && host.tools().takesKeys() || question != null || !found.isEmpty()
                 || keysPanel.isChoosing()
                 || ImGui.isPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
+        if (now == null && !busy && second.view.focused && !ImGui.getIO().getWantTextInput()) {
+            second.keys(commands);
+        }
         if (now == null && !busy) {
             Command pressed = commands.pressed(Key::justPressed, this::isActive);
             now = pressed == null ? null : pressed.run();
@@ -770,7 +791,7 @@ class EditorProgram extends ApplicationAdapter {
 
     private boolean isActive(Command.Context context) {
         boolean editing = host != null && host.tools().editing();
-        boolean gameHasKeys = play.view.focused;
+        boolean gameHasKeys = play.view.focused || second.view.focused;
         return switch (context) {
             case EVERYWHERE -> true;
             case TYPING -> !gameHasKeys;
@@ -1053,6 +1074,9 @@ class EditorProgram extends ApplicationAdapter {
 
     private void addPlayCommands() {
         Command.Context everywhere = Command.Context.EVERYWHERE;
+        commands.add(new Command("view.secondMap", "View", "Second map", "Shows another map beside the edited one, to"
+                + " compare and to copy from", List.of(), everywhere, () -> host != null && !maps().isEmpty(),
+                second::isShown, () -> next = this::toggleSecond));
         commands.add(new Command("game.play", "Game", "Play map", "Plays the map in the Game panel as it is now, saved"
                 + " or not; the same key stops", List.of(Key.of(Input.Keys.F5)), everywhere,
                 () -> play.isRunning() || mapToPlay() != null, null, () -> {
@@ -1376,9 +1400,36 @@ class EditorProgram extends ApplicationAdapter {
         toFront = 3;
     }
 
-    /** Gives the Game panel the right half of the Scene's place, unless it has one of its own. */
-    private void placeGame() {
-        String own = "[Window][" + play.view.window.substring(play.view.window.indexOf("###") + 3) + "]";
+    private List<String> maps() {
+        return host.tools().openable().stream().filter(host.tools()::isMap).toList();
+    }
+
+    /** Shows another map beside the edited one, or closes it: the one that was open before, or the first other one. */
+    private void toggleSecond() {
+        if (second.isShown()) {
+            second.close();
+            return;
+        }
+        String active = activeId();
+        List<String> all = maps();
+        String other = openList.recent().stream().filter(id -> !id.equals(active) && all.contains(id)).findFirst()
+                .orElseGet(() -> all.stream().filter(id -> !id.equals(active)).findFirst().orElse(all.get(0)));
+        showSecond(other);
+    }
+
+    void showSecond(String id) {
+        second.view.width = view.width / 2f;
+        second.view.height = view.height;
+        second.show(id, host);
+    }
+
+    SecondMap second() {
+        return second;
+    }
+
+    /** Gives a panel the right half of the Scene's place, unless it has one of its own. */
+    private void placeBeside(EmbeddedTools.PanelView its) {
+        String own = "[Window][" + its.window.substring(its.window.indexOf("###") + 3) + "]";
         String layout = ImGui.saveIniSettingsToMemory();
         int at = layout.indexOf(own);
         String entry = at < 0 ? "" : layout.substring(at, Math.max(at, layout.indexOf("\n\n", at) < 0
@@ -1393,7 +1444,7 @@ class EditorProgram extends ApplicationAdapter {
         ImInt left = new ImInt(sceneDock);
         int right = imgui.internal.ImGui.dockBuilderSplitNode(sceneDock, ImGuiDir.Right, 0.5f, null, left);
         imgui.internal.ImGui.dockBuilderDockWindow(SCENE_PANEL, left.get());
-        imgui.internal.ImGui.dockBuilderDockWindow(play.view.window, right);
+        imgui.internal.ImGui.dockBuilderDockWindow(its.window, right);
         imgui.internal.ImGui.dockBuilderFinish(imgui.internal.ImGui.getID("panels"));
     }
 
@@ -2066,7 +2117,7 @@ class EditorProgram extends ApplicationAdapter {
     private final class ToGame extends InputAdapter {
 
         private boolean hand(GameHost to, Predicate<InputProcessor> event) {
-            if (to == null || to != host && to != play.game() || question != null) {
+            if (to == null || to != host && to != play.game() && to != second.host() || question != null) {
                 return false;
             }
             try {
@@ -2083,11 +2134,11 @@ class EditorProgram extends ApplicationAdapter {
 
         /** The copy whose picture the pointer is on, or null. */
         private GameHost under() {
-            return play.view.hovered ? play.game() : view.hovered ? host : null;
+            return play.view.hovered ? play.game() : second.view.hovered ? second.host() : view.hovered ? host : null;
         }
 
         private GameHost withKeys() {
-            return play.view.focused ? play.game() : view.focused ? host : null;
+            return play.view.focused ? play.game() : second.view.focused ? second.host() : view.focused ? host : null;
         }
 
         @Override
@@ -2129,6 +2180,7 @@ class EditorProgram extends ApplicationAdapter {
         @Override
         public boolean keyUp(int key) {
             hand(host, p -> p.keyUp(key));   // always, to both: a key must not stay down
+            hand(second.host(), p -> p.keyUp(key));
             return hand(play.game(), p -> p.keyUp(key));
         }
 

@@ -236,4 +236,9 @@ public final class ModelPicker implements Picking {
         return out.set((i & 1) == 0 ? box.min.x : box.max.x, (i & 2) == 0 ? box.min.y : box.max.y,
                 (i & 4) == 0 ? box.min.z : box.max.z);
     }
+
+    @Override
+    public Ray ray(dev.ember3d.render.RenderView view, float x, float y, Ray out) {
+        return view.ray(x, y, out);
+    }
 }

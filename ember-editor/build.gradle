@@ -51,6 +51,7 @@ tasks.register('runChecks', JavaExec) {
     mainClass = 'dev.ember3d.editor.EditorChecks'
     systemProperty 'ember.devMode', 'true'
     systemProperty 'ember.checks.projects', findProperty('only') ?: ''   // -Ponly=demo-physics: only these
+    systemProperty 'ember.checks.part', findProperty('part') ?: ''   // -Ppart=views: only the several views
     systemProperty 'ember.checks.phone', findProperty('phone') ?: ''   // -Pphone=<serial>: a real device
     systemProperty 'ember.checks.rounds', findProperty('rounds') ?: '3'   // of playing the map of each project
     systemProperty 'ember.repo', rootDir.absolutePath

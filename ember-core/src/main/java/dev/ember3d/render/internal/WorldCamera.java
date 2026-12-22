@@ -20,15 +20,18 @@ final class WorldCamera extends PerspectiveCamera {
             super.update(updateFrustum);
             return;
         }
+        flatten(this, flatHeight, tmp);
+    }
+
+    /** Works out a camera's matrices without perspective, {@code flatHeight} metres high. */
+    static void flatten(PerspectiveCamera camera, float flatHeight, Vector3 tmp) {
         float halfHeight = flatHeight / 2f;
-        float halfWidth = halfHeight * viewportWidth / viewportHeight;
+        float halfWidth = halfHeight * camera.viewportWidth / camera.viewportHeight;
         // Also what is behind the camera: a view from the front shows the whole level, wherever the camera stands.
-        projection.setToOrtho(-halfWidth, halfWidth, -halfHeight, halfHeight, -far, far);
-        view.setToLookAt(position, tmp.set(position).add(direction), up);
-        combined.set(projection).mul(view);
-        if (updateFrustum) {
-            invProjectionView.set(combined).inv();
-            frustum.update(invProjectionView);
-        }
+        camera.projection.setToOrtho(-halfWidth, halfWidth, -halfHeight, halfHeight, -camera.far, camera.far);
+        camera.view.setToLookAt(camera.position, tmp.set(camera.position).add(camera.direction), camera.up);
+        camera.combined.set(camera.projection).mul(camera.view);
+        camera.invProjectionView.set(camera.combined).inv();
+        camera.frustum.update(camera.invProjectionView);
     }
 }

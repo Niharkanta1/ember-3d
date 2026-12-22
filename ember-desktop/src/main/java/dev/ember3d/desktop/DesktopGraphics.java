@@ -5,6 +5,7 @@ import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration.GLEmulati
 import dev.ember3d.app.EngineConfig;
 import dev.ember3d.core.PublicApi;
 import java.util.Objects;
+import org.lwjgl.opengl.GL11;
 
 /**
  * The desktop window settings the engine needs (F3-005): an OpenGL 3.3 core-profile context and a back buffer with a
@@ -47,6 +48,14 @@ public final class DesktopGraphics {
         Objects.requireNonNull(config, "config");
         window.setOpenGLEmulation(GLEmulation.GL30, GL_MAJOR, GL_MINOR);
         window.setBackBufferConfig(8, 8, 8, 8, DEPTH_BITS, STENCIL_BITS, 0);
+        if (config.wireframe == null) {
+            config.wireframe = DesktopGraphics::drawEdges;
+        }
         return window;
+    }
+
+    /** For {@link EngineConfig#wireframe}: the GPU draws only the edges of triangles until it is switched off. */
+    public static void drawEdges(boolean on) {
+        GL11.glPolygonMode(GL11.GL_FRONT_AND_BACK, on ? GL11.GL_LINE : GL11.GL_FILL);
     }
 }

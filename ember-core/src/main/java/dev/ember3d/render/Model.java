@@ -65,6 +65,12 @@ public final class Model {
      */
     public String node;
 
+    /**
+     * The render layer, 0 to 31 (F3-123): a {@link RenderView} draws only the layers of its mask, so that a map from
+     * above can leave out roofs, or show signs that nothing else does. Shadows do not look at it. 0 at start.
+     */
+    public int layer;
+
     /** A model with no asset yet; for the component registry and prefabs. */
     public Model() {
     }

@@ -75,3 +75,14 @@ def verifyReleaseClasspath = tasks.register('verifyReleaseClasspath') {
 tasks.named('check') {
     dependsOn verifyReleaseClasspath
 }
+
+// Pictures for comparing two versions of the renderer (F3-123): gradlew runPictures -Pout=<absolute folder>
+tasks.register('runPictures', JavaExec) {
+    group = 'verification'
+    description = 'Writes pictures of the demo that are the same in every run.'
+    classpath = sourceSets.dev.runtimeClasspath
+    mainClass = 'dev.ember3d.demo.shaders.desktop.PictureChecks'
+    // Models equally far away are drawn in an order that depends on Java's identity hashes: the same ones every time.
+    jvmArgs '-XX:+UnlockExperimentalVMOptions', '-XX:hashCode=2'
+    args project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath
+}

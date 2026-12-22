@@ -157,6 +157,19 @@ class ShadersDemoTest {
     }
 
     @Test
+    void theMonitorHasItsMaterialAndItsTextureIsLeftToTheView() throws Exception {
+        JsonValue manifest = new JsonReader().parse(Files.readString(Path.of("assets/manifest.json")));
+        List<String> ids = new ArrayList<>();
+        for (JsonValue entry : manifest.get("assets")) {
+            ids.add(entry.getString("id"));
+        }
+        assertThat(ids).contains(ViewShowcase.MATERIAL).doesNotContain(ViewShowcase.TEXTURE);
+        JsonValue actions = new JsonReader().parse(Files.readString(Path.of("assets/input.json")))
+                .get("contexts").get("gameplay").get("actions");
+        assertThat(actions.has("next_view")).isTrue();
+    }
+
+    @Test
     void thePickKeyIsBound() throws Exception {
         JsonValue actions = new JsonReader().parse(Files.readString(Path.of("assets/input.json")))
                 .get("contexts").get("gameplay").get("actions");

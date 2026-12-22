@@ -81,7 +81,8 @@ class ComponentSchemaTest {
                       "cull": { "kind": "boolean", "default": true },
                       "flash": { "kind": "color", "default": "#ffffff00" },
                       "instanced": { "kind": "boolean", "default": false },
-                      "node": { "kind": "string", "default": null }
+                      "node": { "kind": "string", "default": null },
+                      "layer": { "kind": "int", "default": 0 }
                     },
                     "MaterialParams": {
                       "*": { "kind": "params", "default": {} }

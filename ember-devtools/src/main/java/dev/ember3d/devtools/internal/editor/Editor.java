@@ -32,6 +32,7 @@ import dev.ember3d.render.PickHit;
 import dev.ember3d.render.PointLight;
 import dev.ember3d.render.PostEffect;
 import dev.ember3d.render.PostEffects;
+import dev.ember3d.render.RenderLook;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.render.SpotLight;
 import dev.ember3d.scene3d.Level;
@@ -120,7 +121,9 @@ public final class Editor {
     private final IntSupplier selection;
     private final IntConsumer select;
     private final GameProject project;   // null: the game says nothing about itself
-    private final ViewArea view;
+    private final ViewArea whole;       // of the scene, whatever its parts
+    private final SceneViews views;
+    private final ViewArea view;        // the part that is worked in
     private final OpenFiles files;       // null in a game that is only played, where this never opens
 
     private EditorScene scene;   // not null from tryOpen() until the scene has exited
@@ -162,6 +165,7 @@ public final class Editor {
 
     private final FlyCamera fly = new FlyCamera();
     private boolean flying;
+    private boolean lookOnly;
     private boolean panning;
 
     // Put back when the editor closes.
@@ -255,7 +259,9 @@ public final class Editor {
         this.files = files;
         openList = files == null ? new OpenList(() -> { }) : files.openList();
         this.project = project;
-        this.view = Objects.requireNonNull(view, "view");
+        this.whole = Objects.requireNonNull(view, "view");
+        this.views = new SceneViews(view, fly);
+        this.view = views.area;
         this.context = Objects.requireNonNull(context, "context");
         this.renderer = renderer;
         this.selection = Objects.requireNonNull(selection, "selection");
@@ -334,6 +340,7 @@ public final class Editor {
         KeptFile kept = new KeptFile();
         kept.editing = isOpen();
         kept.fly.set(fly);
+        kept.views = views.keep();
         if (!isFile()) {
             return kept;
         }
@@ -351,6 +358,7 @@ public final class Editor {
             throw new IllegalStateException("The editor is in use already");
         }
         fly.set(kept.fly);
+        views.restoreAll(kept.views);
         restoring = kept;
     }
 
@@ -372,6 +380,7 @@ public final class Editor {
     /** Goes on with a kept file in place of what is open; on failure what was open stays. */
     private void show(KeptFile kept) {
         fly.set(kept.fly);
+        views.restore(kept.views);
         if (kept.document == null) {
             return;
         }
@@ -705,6 +714,28 @@ public final class Editor {
                 Editor::lookAsTheGame);
         add(out, editor, "view.fly", "View", "Fly", "The mouse looks, W A S D and Q E fly; click stays, Esc goes back",
                 List.of(Key.shift(Input.Keys.GRAVE)), scene, Editor::toolKeys, null, e -> e.tools.fly());
+        for (int parts : new int[] {1, 2, SceneViews.MOST}) {
+            add(out, editor, "view.parts" + parts, "View", parts == 1 ? "One view" : parts == 2 ? "Two views"
+                    : "Four views", "The scene in " + parts
+                    + (parts == 1 ? " part" : " parts, each with its own camera"),
+                    parts == SceneViews.MOST ? List.of(new Key(true, false, true, Input.Keys.Q)) : List.of(), scene,
+                    Editor::toolKeys, e -> e.views.count() == parts,
+                    e -> e.views.show(parts == SceneViews.MOST && e.views.count() == parts ? 1 : parts));
+        }
+        for (RenderLook look : RenderLook.values()) {
+            String name = SceneViews.name(look);
+            add(out, editor, "view.look" + name, "View", name, switch (look) {
+                case LIT -> "With light and shadow, as in the game";
+                case UNLIT -> "The colours of the materials, without light";
+                case WIRE -> "The edges of the triangles";
+            }, List.of(), scene, Editor::toolKeys, e -> e.views.look() == look, e -> e.views.setLook(look));
+        }
+        add(out, editor, "view.nextLook", "View", "Next look", "Lit, unlit, wire, in the view under the mouse",
+                List.of(Key.of(Input.Keys.Z)), scene, Editor::toolKeys, null, e -> e.views.setLook(
+                        RenderLook.values()[(e.views.look().ordinal() + 1) % RenderLook.values().length]));
+        add(out, editor, "view.camera", "View", "Selected camera's picture",
+                "Shows what the camera of the selected object sees", List.of(), scene, Editor::toolKeys,
+                e -> e.views.cameraShown, e -> e.views.cameraShown = !e.views.cameraShown);
         add(out, editor, "view.panel", "View", "Object's panel", "Shows or hides the panel of the selected object",
                 List.of(Key.of(Input.Keys.N)), scene, Editor::toolKeys, e -> e.panelShown,
                 e -> e.panelShown = !e.panelShown);
@@ -744,6 +775,17 @@ public final class Editor {
 
     private boolean hasMap() {
         return map != null && !dragging && !flying;   // undoing or deleting in a drag would mix two changes
+    }
+
+    /** From now on for looking at maps and copying from them only (F3-123). */
+    public void lookOnly() {
+        lookOnly = true;
+    }
+
+    public void copySelected() {
+        if (isOpen() && hasSelection()) {
+            copy();
+        }
     }
 
     private boolean hasSelection() {
@@ -822,6 +864,16 @@ public final class Editor {
         return renderer.materials().get(id).getFloat(param);
     }
 
+    /** For the scripted checks: how many parts the scene has, which is worked in, and their looks and directions. */
+    public String viewsForCheck() {
+        SceneViews.Kept now = views.keep();
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < now.count(); i++) {
+            out.add(SceneViews.name(now.flies().get(i)) + " " + SceneViews.name(now.looks().get(i)));
+        }
+        return now.active() + " of " + out + (views.showsCamera() ? " with a camera" : "");
+    }
+
     public SceneState stateForCheck() {
         MapDocument.Item main = map.main();
         return new SceneState(map.selection().stream().map(n -> map.tree().item(n).name()).toList(),
@@ -886,6 +938,7 @@ public final class Editor {
         context.debug().setVisible(true);   // the grid, the markers and the selection are debug shapes
         usePostEffects(postEffects);
         fly.applyTo(camera);
+        views.open(renderer);
         tools = new SceneTools(camera, view, fly, settings, new Things());
         if (map != null) {   // it was open when the editor closed
             document = new EditDocument(world, map.document().id());
@@ -898,11 +951,12 @@ public final class Editor {
     void exited() {
         tools.end(false);
         renderer.setFlatView(0f);
+        restoring = keep();   // the file stays open, with its undo steps
+        restoring.editing = false;
+        views.close();
         surfaces = null;
         figure = null;
         gameView = 0f;
-        restoring = keep();   // the file stays open, with its undo steps
-        restoring.editing = false;
         PerspectiveCamera camera = renderer.camera();
         camera.position.set(gamePosition);
         camera.direction.set(gameDirection);
@@ -949,6 +1003,9 @@ public final class Editor {
                 open(document.asset(), false);
             }
         }
+        if (!flying && !panning && !dragging && !tools.isActive() && question == null && !ImGui.isAnyMouseDown()) {
+            gameView = views.follow(gameView);
+        }
         moveCamera();
         followMaterials();
         followPrefab();
@@ -957,6 +1014,8 @@ public final class Editor {
         camera.fieldOfView = gameView > 0f ? gameView : FIELD_OF_VIEW;
         fly.applyTo(camera);
         renderer.setFlatView(fly.flatHeight(camera.fieldOfView));
+        views.place(camera, world.entityCount());
+        views.placeCamera(world, selected(), surfaces(), gameDirection, gameFieldOfView);
         shapes();
         waitForPrefab();
     }
@@ -2026,7 +2085,7 @@ public final class Editor {
             fly.fly(held(Input.Keys.D, Input.Keys.A) * metres, held(Input.Keys.E, Input.Keys.Q) * metres,
                     held(Input.Keys.W, Input.Keys.S) * metres);
         } else if (panning) {
-            float height = Math.max(1, Gdx.graphics.getHeight());
+            float height = Math.max(1f, view.height());
             float dx = Gdx.input.getDeltaX();
             float dy = Gdx.input.getDeltaY();
             if (shift()) {
@@ -2124,6 +2183,7 @@ public final class Editor {
         gameView = 0f;
         PerspectiveCamera camera = renderer.camera();
         fly.frame(around, camera.fieldOfView, camera.viewportWidth / Math.max(1f, camera.viewportHeight));
+        views.frame(around);
     }
 
     /** The entity's model box in the world, or a small box around its position. */
@@ -2455,8 +2515,21 @@ public final class Editor {
         if (!isOpen()) {
             return;
         }
+        if (lookOnly) {
+            views.draw(false);
+            if (!view.pointerTaken()) {
+                if (ImGui.getIO().getMouseWheel() != 0f) {
+                    fly.zoom(ImGui.getIO().getMouseWheel());
+                }
+                if (!flying && ImGui.isMouseClicked(0)) {
+                    pick();
+                }
+            }
+            return;
+        }
         settled();
         ImGuizmo.beginFrame();
+        views.draw(toolbarShown);
         boolean onHandle = handles();
         boolean taken = tools.frame();
         if (!dragging && !taken && (changing >= 0 || changingKey != null) && !ImGui.isAnyItemActive()) {
@@ -2518,7 +2591,8 @@ public final class Editor {
         if (!map.canPlace(id)) {
             return "Only prefabs and models that are loaded can be put into a map";
         }
-        ray.set(renderer.camera().getPickRay(x, y, 0f, 0f, view.width(), view.height()));
+        gameView = views.followHeld(x, y, gameView);
+        ray.set(tools.ray(whole.x() + x - view.x(), whole.y() + y - view.y()));
         map.drag(id, ray, settings.step(TransformTool.Kind.MOVE, ctrl()));
         return null;
     }
@@ -2744,7 +2818,7 @@ public final class Editor {
     }
 
     private void toolbar() {
-        ImGui.setNextWindowPos(view.x() + view.width() / 2f, view.y() + view.toolbarOffset(),
+        ImGui.setNextWindowPos(whole.x() + whole.width() / 2f, whole.y() + whole.toolbarOffset(),
                 ImGuiCond.Always, 0.5f, 0f);
         if (ImGui.begin("Editor", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove
                 | ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoSavedSettings)) {

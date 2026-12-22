@@ -58,3 +58,46 @@ most 1.3 times one full view on desktop. In the editor only the view under the p
 ## Risks and open questions
 1. Shadows fitted to the main view are coarse or missing in a far view. *Proposed:* a texture view may switch them off.
 2. The post chain keeps its buffers by size; two sizes in turn must not make new ones each frame.
+
+## Implementation notes: I3-1152 (2026-12-22)
+- **Engine:** `RenderViews`, `RenderView`, `RenderLook` (`ember.render`), `Model.layer`, `picking().ray(view, …)`.
+  The main view (or the first enabled one on the screen) keeps the old path; the others are drawn at the end of the
+  frame. A view with a texture, or on a part of the screen, always has a scene target of its own, so it has no
+  multisampling.
+- A texture shows in the world one frame after it was drawn. A paused app's textures are drawn anew.
+- **Editor:** `SceneViews` (parts), `CameraPicture` (what a camera sees), `SecondMap` (a second copy of the project that
+  only looks). The part under the pointer is the main view; the others are textures, drawn in every 4th frame, and in
+  every 8th with more than 2 000 entities.
+- **Order of drawing:** `WorldPass.Sorter` works out what an object is sorted by once a frame. Before, every comparison
+  hashed all attributes, nearly half of a frame with 5 000 objects. The order is the same.
+
+**Deviations**
+- More API than sketched: `setLook`, `setShadows` (risk 1), `sharePostEffects`, `setDebugShapes`, `getScreen`;
+  `EngineConfig.wireframe`, since OpenGL ES has no wires (desktop only).
+- **ED-275 dropped** (panels in windows of their own): tried with imgui-java's viewports. Windows are made, but ImGui's
+  coordinates become those of the whole desktop, while the editor and libGDX count from the window: the main window
+  stayed empty and the pointer was in the wrong place. Every panel's use of coordinates would have to change.
+- The second map is for looking and copying only. Editing two maps at once would need two of everything at the sides.
+
+**Measured**
+
+| What | Limit | Result |
+|---|---|---|
+| Shader demo without added views, five pictures | the same | no pixel differs (identity hashes fixed for the comparison, since equal depths are ordered by them) |
+| Split screen against one full view, desktop | 1.3 times | 1.03 to 1.12 times |
+| 256 × 256 view in every 2nd frame, phone (RMX3461, release build) | 2 ms a frame | 1.8 to 2.1 ms of CPU time, 1.9 on average (3.5 to 4.2 ms when it is drawn), and about 0.7 ms on the GPU |
+| 5 000 objects in the editor, one and four views | 16.7 ms | 10.6 and 12.5 ms; in two full scripted runs 12.2 and 16.6 ms, 9.7 and 12.7 ms |
+
+- The phone's result has **no room to spare**. The demo's view draws 83 things; 60 % of the time is their draw calls, a
+  quarter outlines. Smaller scenes, `Model.layer` or every 3rd frame bring it down. Debug builds cost several times as
+  much. Measuring with `glFinish` gave up to twice the time, since the phone lowers its clock while it waits.
+- On the phone the monitor and split screen show, and the monitor also after the app was paused.
+
+**Checked:** `RenderViewsTest` (with picking and allocation), `SceneViewsTest`, `ShadersDemoTest`; `runPictures`
+(`demo-shaders`, desktop); `runChecks` (`-Ppart=views` for this part alone): four parts, looks, a click in a part, the
+camera's picture, the second map with its keys, following the file, copy and undo.
+
+**Mended on the way:** clicks in a part that is not as high as the window missed; a shader made for shadows went on
+reading the last shadow map when a view had none (`SunShadow`).
+
+**Not checked:** the menu of a part's button and *Edit this map*, by hand.

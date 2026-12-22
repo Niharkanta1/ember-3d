@@ -23,7 +23,6 @@ import dev.ember3d.debug.internal.GdxDebugCanvas;
 import dev.ember3d.event.AppResumed;
 import dev.ember3d.event.AppSuspended;
 import dev.ember3d.input.InputBindings;
-import dev.ember3d.input.internal.CameraPointerRays;
 import dev.ember3d.input.internal.DefaultInput;
 import dev.ember3d.render.GraphicsLevel;
 import dev.ember3d.render.internal.GdxRenderer;
@@ -185,7 +184,8 @@ public class EmberGame implements ApplicationListener {
         }
         DefaultInput input = builder.inputState();
         if (renderer != null) {
-            input.setPointerRays(new CameraPointerRays(renderer.camera()));   // F3-002: the pointer gets a camera
+            input.setPointerRays(renderer.views().main()::ray);   // F3-002: the pointer gets a camera
+            renderer.setWireframe(config.devMode ? config.wireframe : null);
         }
         if (Gdx.graphics != null) {
             input.setDensity(Gdx.graphics.getDensity());   // touch thresholds are in dp
@@ -408,6 +408,9 @@ public class EmberGame implements ApplicationListener {
         }
     }
 
+    private final java.util.function.Consumer<com.badlogic.gdx.math.Matrix4> debugShapes =
+            combined -> context.debug().drawShapes(debugCanvas, combined);
+
     private void beginRender() {
         if (renderer != null) {
             renderer.beginFrame();
@@ -427,10 +430,9 @@ public class EmberGame implements ApplicationListener {
             renderer.drawWorld(scene.worldInternal(), context.assets(), context.time().alpha(), context.time().delta(),
                     config.devMode);   // F3-010: after the game's RENDER systems
         }
-        renderer.endFrame(context.time().delta());   // post effects (F3-014); the UI and overlays draw after
-        if (debug.isVisible()) {
-            debug.renderWorld(debugCanvas, renderer.camera().combined);   // F3-020: over the post effects
-        }
+        // Post effects (F3-014) and other views (F3-123), each with the debug shapes over it (F3-020); then the UI.
+        renderer.endFrame(context.time().delta(), debug.isVisible() ? debugShapes : null);
+        debug.clearShapes();
         drawUi();
         drawTransition();
         if (debug.isVisible()) {

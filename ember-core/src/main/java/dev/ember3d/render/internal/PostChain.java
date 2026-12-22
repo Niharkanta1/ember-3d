@@ -87,6 +87,8 @@ public final class PostChain implements PostEffects, Disposable {
 
     private final MaterialLibrary library;
     private final Array<PostEffect> effects = new Array<>(true, 8);
+    /** The effects that are drawn: its own, or another chain's. */
+    private Array<PostEffect> used = effects;
     /** This frame's effects to draw, with their shader entries: filled by {@link #plan()}. */
     private final Array<PostEffect> planned = new Array<>(true, 8);
     private final Array<ShaderEntry> plannedEntries = new Array<>(true, 8);
@@ -112,6 +114,10 @@ public final class PostChain implements PostEffects, Disposable {
     /** This frame's scene depth copy exists (F3-016). */
     private boolean depthCopied;
     private int drawsLastFrame;
+    /** Where the last effect writes (F3-123): a view's texture, or null for the window from this corner on. */
+    private FrameBuffer out;
+    private int outX;
+    private int outY;
 
     public PostChain(MaterialLibrary library) {
         this.library = Objects.requireNonNull(library, "library");
@@ -120,6 +126,11 @@ public final class PostChain implements PostEffects, Disposable {
     /** Grades at the end of the chain while the environment asks for it (F3-072). */
     void setEnvironment(EnvironmentStage environment) {
         this.environment = environment;
+    }
+
+    /** Draws another chain's effects, with their values, in place of its own (F3-123); null for its own. */
+    void useEffectsOf(PostChain other) {
+        used = other == null ? effects : other.effects;
     }
 
     // ---- PostEffects ----
@@ -189,8 +200,8 @@ public final class PostChain implements PostEffects, Disposable {
         }
         planned.clear();
         plannedEntries.clear();
-        for (int i = 0; i < effects.size; i++) {
-            plan(effects.get(i));
+        for (int i = 0; i < used.size; i++) {
+            plan(used.get(i));
         }
         if (environment != null && environment.grades()) {
             if (grade == null) {
@@ -285,6 +296,13 @@ public final class PostChain implements PostEffects, Disposable {
         gl.glDepthMask(true);
         gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
         return true;
+    }
+
+    /** Where {@link #finish} draws to; the window's lower left corner until this is called. */
+    void setOutput(FrameBuffer out, int x, int y) {
+        this.out = out;
+        this.outX = x;
+        this.outY = y;
     }
 
     /** Binds the scene target again (after the shadow pass, whose frame buffer binds the window when it ends). */
@@ -407,7 +425,7 @@ public final class PostChain implements PostEffects, Disposable {
             }
         }
         if (last < 0) {
-            blitToWindow(scene, width, height);   // no effect on, or every one failed: show the scene as it is
+            blit(scene, width, height);   // no effect on, or every one failed: show the scene as it is
         }
         int pass = 0;
         int inputWidth = scene.width;
@@ -427,14 +445,14 @@ public final class PostChain implements PostEffects, Disposable {
             if (p != errorProgram && entry.file.id().equals(GLOW)) {
                 glow = glow(effect, entry, input, inputWidth, inputHeight);
             }
-            RenderTargets.Target out = null;
-            if (i == last) {
+            RenderTargets.Target to = null;
+            if (i == last && out == null) {
                 FrameBuffer.unbind();
-                gl.glViewport(0, 0, width, height);
+                gl.glViewport(outX, outY, width, height);
             } else {
-                out = low ? (pass % 2 == 0 ? targets.lowA : targets.lowB)
+                to = low ? (pass % 2 == 0 ? targets.lowA : targets.lowB)
                         : (pass % 2 == 0 ? targets.pingA : targets.pingB);
-                targets.use(out, outWidth, outHeight).begin();
+                targets.use(to, outWidth, outHeight).begin();
             }
             boolean upscale = i == pixelIndex && p != errorProgram;
             if (upscale) {
@@ -445,8 +463,10 @@ public final class PostChain implements PostEffects, Disposable {
             if (upscale) {
                 input.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
             }
-            if (out != null) {
-                input = out.color;
+            if (i == last && to != null) {
+                blit(to, width, height);
+            } else if (to != null) {
+                input = to.color;
                 inputWidth = outWidth;
                 inputHeight = outHeight;
             }
@@ -666,14 +686,20 @@ public final class PostChain implements PostEffects, Disposable {
         return new Program(entry, null, problem);
     }
 
-    private void blitToWindow(RenderTargets.Target scene, int width, int height) {
+    private void blit(RenderTargets.Target scene, int width, int height) {
         GL30 gl = Gdx.gl30;
-        FrameBuffer.unbind();
+        if (out == null) {
+            FrameBuffer.unbind();
+        } else {
+            out.bind();
+        }
         gl.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, scene.buffer.getFramebufferHandle());
-        gl.glBlitFramebuffer(0, 0, scene.width, scene.height, 0, 0, width, height, GL20.GL_COLOR_BUFFER_BIT,
+        // A view's texture is turned over: textures from files begin with the picture's upper edge, and so does it.
+        gl.glBlitFramebuffer(0, 0, scene.width, scene.height, outX, out == null ? outY : height, outX + width,
+                out == null ? outY + height : 0, GL20.GL_COLOR_BUFFER_BIT,
                 scene.width == width && scene.height == height ? GL20.GL_NEAREST : GL20.GL_LINEAR);
         FrameBuffer.unbind();
-        gl.glViewport(0, 0, width, height);
+        gl.glViewport(outX, outY, width, height);
     }
 
     /** After a hot reload: points effects at their new shader files and drops the compiled programs. */

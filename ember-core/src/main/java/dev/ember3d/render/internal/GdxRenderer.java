@@ -6,6 +6,8 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.graphics.glutils.FrameBuffer;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.utils.Disposable;
 import dev.ember3d.assets.Assets;
@@ -19,6 +21,7 @@ import dev.ember3d.render.Materials;
 import dev.ember3d.render.Picking;
 import dev.ember3d.render.PostEffects;
 import dev.ember3d.render.QualityTier;
+import dev.ember3d.render.RenderViews;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.render.SeeThroughWindow;
 import java.util.EnumMap;
@@ -50,6 +53,14 @@ public final class GdxRenderer implements Renderer, Disposable {
     private final Batch batch;
     private final MaterialLibrary materials;
     private final PostChain post;
+    private final EngineViews views;
+    /** The view the shared work of this frame is done for (F3-123), and the one that is drawn now. */
+    private EngineView lead;
+    private EngineView current;
+    private final com.badlogic.gdx.utils.Array<PassView> others = new com.badlogic.gdx.utils.Array<>(true, 8);
+    private boolean worldDrawn;
+    private java.util.function.Consumer<Boolean> wireframe;
+    private final Matrix4 turned = new Matrix4();
     private final EnvironmentStage environment;
     private AirSink air;
     private final Runnable rebindScene;
@@ -86,13 +97,16 @@ public final class GdxRenderer implements Renderer, Disposable {
         this.environment = new EnvironmentStage(lighting, clearColor, materials::assets, materials::devMode);
         this.post = new PostChain(materials);
         post.setEnvironment(environment);
-        this.rebindScene = post::rebind;
+        this.rebindScene = () -> current.post().rebind();
         this.camera = new WorldCamera(FIELD_OF_VIEW);
         camera.near = NEAR;
         camera.far = FAR;
         camera.position.set(0f, 5f, -10f);
         camera.lookAt(0f, 0f, 0f);
         camera.update();
+        this.views = new EngineViews(camera, post, materials, environment);
+        this.lead = views.main();
+        this.current = lead;
         setGraphicsLevel(GraphicsLevel.HIGH);   // until the engine sets the config's or the device's
     }
 
@@ -136,9 +150,21 @@ public final class GdxRenderer implements Renderer, Disposable {
     public void resize(int width, int height) {
         screenWidth = Math.max(1, width);
         screenHeight = Math.max(1, height);
-        camera.viewportWidth = screenWidth;
-        camera.viewportHeight = screenHeight;
-        camera.update();
+        views.resize(screenWidth, screenHeight);
+        views.main().updateCamera();
+    }
+
+    @Override
+    public RenderViews views() {
+        return views;
+    }
+
+    /** Lets {@code RenderLook.WIRE} work, where the platform can (F3-123). */
+    public void setWireframe(java.util.function.Consumer<Boolean> wireframe) {
+        this.wireframe = wireframe;
+        if (worldPass != null) {
+            worldPass.setWireframe(wireframe);
+        }
     }
 
     @Override
@@ -190,14 +216,39 @@ public final class GdxRenderer implements Renderer, Disposable {
      * cannot read the depth buffer in the shader (F3-016).
      */
     public void beginFrame() {
-        camera.update();
-        boolean sceneDepth = worldPass != null && worldPass.drewSceneDepth() && !materials.depthFetch();
-        if (post.begin(screenWidth, screenHeight, clearColor, sceneDepth)) {
-            return;
+        views.beginFrame();
+        lead = views.lead();
+        worldDrawn = false;
+        if (!lead.onScreen() || lead.isPart()) {   // what no view covers
+            clearWindow(clearColor);
         }
+        begin(lead);
+    }
+
+    /** Binds and clears what a view is drawn into. */
+    private void begin(EngineView view) {
+        current = view;
+        if (!view.isEnabled()) {
+            return;   // nothing is on the screen: only the shared work is done for the main view
+        }
+        boolean onScreen = view.textureId() == null;
+        Color clear = view.clearColor(clearColor);
+        PostChain chain = view.post();
+        if (chain != post) {
+            chain.setRenderScale(onScreen ? post.renderScale() : 1f);
+        }
+        chain.setOutput(view.buffer(), view.x, view.y);
+        // A part of the window or a texture gets its picture by way of the scene target: shaders count pixels from 0.
+        boolean target = !onScreen || view.isPart() || view.pass.drewSceneDepth && !materials.depthFetch();
+        if (!chain.begin(view.pass.width, view.pass.height, clear, target)) {
+            clearWindow(clear);
+        }
+    }
+
+    private void clearWindow(Color color) {
         GL20 gl = Gdx.gl;
         gl.glViewport(0, 0, screenWidth, screenHeight);
-        gl.glClearColor(clearColor.r, clearColor.g, clearColor.b, clearColor.a);
+        gl.glClearColor(color.r, color.g, color.b, color.a);
         gl.glDepthMask(true);
         gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
     }
@@ -214,8 +265,21 @@ public final class GdxRenderer implements Renderer, Disposable {
             environment.air(air);
         }
         // the scene target's size: smaller than the window while ember.pixelate is on
-        worldPass.draw(world, assets, camera, lighting, clearColor, alpha, delta, post.sceneWidth(),
-                post.sceneHeight(), rebindScene);
+        others.clear();
+        for (int i = 0; i < views.all.size; i++) {
+            EngineView v = views.all.get(i);
+            if (v != lead && v.due) {
+                others.add(v.pass);
+            }
+        }
+        PassView first = lead.pass;
+        first.colors = lead.isEnabled();
+        if (first.colors) {
+            first.width = lead.post().sceneWidth();
+            first.height = lead.post().sceneHeight();
+        }
+        worldPass.draw(world, assets, first, others, lighting, clearColor, alpha, delta, rebindScene);
+        worldDrawn = true;
         environment.endFrame();
     }
 
@@ -262,7 +326,8 @@ public final class GdxRenderer implements Renderer, Disposable {
     private WorldPass worldPass() {
         if (worldPass == null) {
             worldPass = new WorldPass(materials, environment);
-            worldPass.setSceneDepth(post::sceneDepth, post::hasSceneDepth);
+            worldPass.setSceneDepth(() -> current.post().sceneDepth(), () -> current.post().hasSceneDepth());
+            worldPass.setWireframe(wireframe);
             worldPass.setSeeThrough(window);
             worldPass.setDecals(decals);
             for (BillboardSource source : billboards) {
@@ -317,12 +382,55 @@ public final class GdxRenderer implements Renderer, Disposable {
     }
 
     /**
-     * End of the world pass: runs the post effect chain into the window (F3-014), then restores the whole-window
-     * viewport for the UI and overlays. {@code delta} feeds the effects' {@code u_time}.
+     * End of the world pass: runs the post effect chain into the window (F3-014), draws the other views (F3-123), then
+     * restores the whole-window viewport for the UI and overlays. {@code delta} feeds the effects' {@code u_time}.
+     *
+     * @param shapes draws the debug shapes with a camera's matrix into the picture that is bound; or null
      */
-    public void endFrame(float delta) {
-        post.finish(delta, camera.near, camera.far, screenWidth, screenHeight);
+    public void endFrame(float delta, java.util.function.Consumer<Matrix4> shapes) {
+        if (lead.isEnabled()) {
+            finish(lead, delta, shapes);
+        }
+        if (worldDrawn) {
+            for (int i = 0; i < views.all.size; i++) {
+                EngineView v = views.all.get(i);
+                if (v == lead || !v.due) {
+                    continue;
+                }
+                begin(v);
+                v.pass.width = v.post().sceneWidth();
+                v.pass.height = v.post().sceneHeight();
+                worldPass.drawView(v.pass);
+                finish(v, delta * v.every, shapes);
+                v.drawn = true;
+            }
+            worldPass.endViews();
+        }
+        current = lead;
         Gdx.gl.glViewport(0, 0, screenWidth, screenHeight);
+    }
+
+    /** As {@link #endFrame(float, java.util.function.Consumer)}, without debug shapes. */
+    public void endFrame(float delta) {
+        endFrame(delta, null);
+    }
+
+    private void finish(EngineView v, float delta, java.util.function.Consumer<Matrix4> shapes) {
+        v.place();   // the size on the screen again, not the scene target's
+        PerspectiveCamera c = v.camera();
+        v.post().finish(delta, c.near, c.far, v.pass.width, v.pass.height);
+        if (shapes == null || !v.debugShapes) {
+            return;
+        }
+        if (v.textureId() == null) {
+            Gdx.gl.glViewport(v.x, v.y, v.pass.width, v.pass.height);
+            shapes.accept(c.combined);
+        } else {
+            v.buffer().bind();
+            Gdx.gl.glViewport(0, 0, v.pass.width, v.pass.height);
+            shapes.accept(turned.setToScaling(1f, -1f, 1f).mul(c.combined));   // as the picture is
+            FrameBuffer.unbind();
+        }
     }
 
     /** The screen-space batch for the UI and overlays; each user begins and ends it with its own projection. */
@@ -345,7 +453,7 @@ public final class GdxRenderer implements Renderer, Disposable {
 
     @Override
     public void setFlatView(float height) {
-        camera.flatHeight = height;
+        views.main().setFlatView(height);
         camera.update();
     }
 
@@ -404,7 +512,7 @@ public final class GdxRenderer implements Renderer, Disposable {
             worldPass.dispose();
             worldPass = null;
         }
-        post.dispose();
+        views.dispose();
         materials.dispose();
         batch.dispose();
     }

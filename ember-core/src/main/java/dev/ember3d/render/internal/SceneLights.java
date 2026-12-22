@@ -219,6 +219,36 @@ public final class SceneLights implements Disposable {
         }
     }
 
+    /** The lights as they were before {@link #setUnlit}. */
+    private final Color litAmbient = new Color();
+    private final Vector3 litBelow = new Vector3();
+    private final Array<Color> litSuns = new Array<>();
+
+    /** For a view that shows the materials' own colours (F3-123): white from all sides and no sun, until undone. */
+    void setUnlit(boolean on) {
+        while (litSuns.size < directionalAttribute.lights.size) {
+            litSuns.add(new Color());
+        }
+        if (on) {
+            litAmbient.set(ambient.color);
+            litBelow.set(below);
+            ambient.color.set(Color.WHITE);
+            below.setZero();
+        } else {
+            ambient.color.set(litAmbient);
+            below.set(litBelow);
+        }
+        for (int i = 0; i < directionalAttribute.lights.size; i++) {
+            Color c = directionalAttribute.lights.get(i).color;
+            if (on) {
+                litSuns.get(i).set(c);
+                c.set(0f, 0f, 0f, c.a);
+            } else {
+                c.set(litSuns.get(i));
+            }
+        }
+    }
+
     /** Moves {@link Flicker} on. */
     public void advance(float delta) {
         time += delta;

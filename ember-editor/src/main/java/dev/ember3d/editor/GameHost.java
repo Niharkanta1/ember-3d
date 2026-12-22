@@ -21,6 +21,7 @@ import dev.ember3d.app.EngineConfig;
 import dev.ember3d.app.GameProject;
 import dev.ember3d.assets.AssetWatcher;
 import dev.ember3d.core.Log;
+import dev.ember3d.desktop.DesktopGraphics;
 import dev.ember3d.devtools.DevTools;
 import dev.ember3d.devtools.DirectoryWatcher;
 import dev.ember3d.devtools.internal.EmbeddedTools;
@@ -197,6 +198,7 @@ final class GameHost {
                 project[0] = make(type);
                 EngineConfig config = project[0].config(true);
                 config.devMode = true;
+                config.wireframe = DesktopGraphics::drawEdges;
                 config.assetsDir = file.assets().toString();
                 watcher[0] = DevTools.watch(watchFiles());
                 config.assetWatcher = watcher[0];

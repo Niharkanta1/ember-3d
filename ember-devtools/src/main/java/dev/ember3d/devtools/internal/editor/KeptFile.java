@@ -16,6 +16,7 @@ public final class KeptFile {
     boolean editing;
     boolean frame;             // the camera has no place yet: it looks at everything
     final FlyCamera fly = new FlyCamera();
+    SceneViews.Kept views;     // the parts of the scene (F3-123); null when it was never shown
 
     KeptFile() {
     }

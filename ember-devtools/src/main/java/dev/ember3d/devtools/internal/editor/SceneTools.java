@@ -349,8 +349,8 @@ final class SceneTools implements TransformTool.View {
                 area.x() + Math.max(x, pressedX), area.y() + Math.max(y, pressedY), white);
         if (!ImGui.isMouseDown(0)) {
             end(true);
-            things.take(new BoxSelect(camera.combined, pressedX, pressedY, x, y, Gdx.graphics.getWidth(),
-                    Gdx.graphics.getHeight()), shift(), ctrl());
+            things.take(new BoxSelect(camera.combined, pressedX, pressedY, x, y, area.width(), area.height()),
+                    shift(), ctrl());
         }
     }
 
@@ -434,13 +434,15 @@ final class SceneTools implements TransformTool.View {
 
     @Override
     public Ray ray(float px, float py) {
-        return new Ray().set(camera.getPickRay(px, py, 0f, 0f, Gdx.graphics.getWidth(), Gdx.graphics.getHeight()));
+        // libGDX counts from the lower edge of the whole window, of which the area may be a part.
+        return new Ray().set(camera.getPickRay(px, py, 0f, Gdx.graphics.getHeight() - area.height(), area.width(),
+                area.height()));
     }
 
     @Override
     public Vector2 onScreen(Vector3 point) {
-        Vector3 p = camera.project(new Vector3(point), 0f, 0f, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
-        return new Vector2(p.x, Gdx.graphics.getHeight() - p.y);
+        Vector3 p = camera.project(new Vector3(point), 0f, 0f, area.width(), area.height());
+        return new Vector2(p.x, area.height() - p.y);
     }
 
     @Override

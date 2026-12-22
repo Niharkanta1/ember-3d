@@ -254,9 +254,19 @@ public final class DebugOverlay {
 
     /** Engine hook: draws this frame's shapes with the world camera, then forgets them. */
     public void renderWorld(DebugCanvas canvas, Matrix4 worldProjection) {
+        drawShapes(canvas, worldProjection);
+        clearShapes();
+    }
+
+    /** Engine hook: forgets this frame's shapes, once every view has drawn them (F3-123). */
+    public void clearShapes() {
+        shapeData.clear();
+        shapeColors.clear();
+    }
+
+    /** Engine hook: draws this frame's shapes, once for each view. */
+    public void drawShapes(DebugCanvas canvas, Matrix4 worldProjection) {
         if (!visible || shapeColors.size == 0) {
-            shapeData.clear();
-            shapeColors.clear();
             return;
         }
         canvas.beginLines(worldProjection);
@@ -266,8 +276,6 @@ public final class DebugOverlay {
             canvas.line(d[o], d[o + 1], d[o + 2], d[o + 3], d[o + 4], d[o + 5], shapeColors.get(i));
         }
         canvas.endLines();
-        shapeData.clear();
-        shapeColors.clear();
     }
 
     /** Engine hook: draws the metrics panel in the top-left corner of the window. */

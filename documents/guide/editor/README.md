@@ -15,6 +15,7 @@ task (the developer's rule, 2026-12-22). The phase's chapter, `../07-editor.md`,
 | [Prefabs with children](prefabs.md) | Building them, making them from a map's objects, changes of one object, unpacking | I3-1130, 2026-12-22 |
 | [Assets](assets.md) | Finding by picture, dragging into maps and fields, import with FBX, renaming, deleting, private packs | I3-1140, 2026-12-22 |
 | [The scene view](scene-view.md) | Blender's keys: looking round, choosing, moving, snapping, hiding, measuring | I3-1150, 2026-12-22 |
+| [Several views](views.md) | Two or four views of a map, looks, what a camera sees, another map beside | I3-1152, 2026-12-22 |
 | [The Object panel](inspector.md) | Values of one object or many, help for your own components | I3-1150, 2026-12-22 |
 | [Materials](materials.md) | Changing and making materials on a ball, a cube or a model | I3-1150, 2026-12-22 |
 | [Maps and prefabs](../04b-map-and-prefab-editor.md) | The map and prefab editor, with rooms for generated worlds | Phase 4b, keys of I3-1150 |

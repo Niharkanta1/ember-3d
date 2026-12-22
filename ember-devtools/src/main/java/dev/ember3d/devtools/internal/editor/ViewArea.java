@@ -1,5 +1,6 @@
 package dev.ember3d.devtools.internal.editor;
 
+import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.extension.imguizmo.ImGuizmo;
 
@@ -38,6 +39,11 @@ public class ViewArea {
     /** Before the handles are drawn: says into what. */
     public void beginHandles() {
         ImGuizmo.setDrawList(ImGui.getBackgroundDrawList());
+    }
+
+    /** What {@link #beginHandles} draws into. */
+    public ImDrawList drawList() {
+        return ImGui.getBackgroundDrawList();
     }
 
     public void endHandles() {

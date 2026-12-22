@@ -88,6 +88,8 @@ All in the *Scene* menu:
 | **Ruler** | Click two points: the distance, and how much along each axis. V finds corners |
 | **Grid** | Lines of 1 m |
 
+Two or four views at once, looks without light or as wires (**Z**), and what a camera sees: [several views](views.md).
+
 ## If something does not work
 | You see | Reason and remedy |
 |---|---|

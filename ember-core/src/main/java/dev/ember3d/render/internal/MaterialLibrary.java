@@ -553,9 +553,29 @@ public final class MaterialLibrary implements Materials {
         builtInTextures.clear();
     }
 
+    /** The pictures of views (F3-123), under the IDs the game gave them. */
+    private final ObjectMap<String, java.util.function.Supplier<Texture>> viewTextures = new ObjectMap<>();
+
+    void addViewTexture(String id, java.util.function.Supplier<Texture> texture) {
+        viewTextures.put(id, texture);
+    }
+
+    void removeViewTexture(String id) {
+        viewTextures.remove(id);
+    }
+
+    /** Why a view cannot have this ID for its texture; null when it can. */
+    String textureTaken(String id) {
+        return viewTextures.containsKey(id) ? "is another view's texture"
+                : assets != null && assets.contains(id) ? "is in the manifest" : null;
+    }
+
     /** A texture asset for a texture parameter; null (and logged once) when it cannot be had. */
     Texture texture(String id) {
         Texture t = textures.get(id);
+        if (t == null && viewTextures.size > 0 && viewTextures.containsKey(id)) {
+            return viewTextures.get(id).get();
+        }
         if (t != null) {
             return t;
         }

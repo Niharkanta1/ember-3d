@@ -18,6 +18,7 @@ import dev.ember3d.devtools.internal.editor.ViewArea;
 import dev.ember3d.ecs.World;
 import dev.ember3d.input.InputCapture;
 import dev.ember3d.scene3d.LevelNode;
+import imgui.ImDrawList;
 import imgui.ImGui;
 import imgui.extension.imguizmo.ImGuizmo;
 import imgui.type.ImBoolean;
@@ -90,6 +91,11 @@ public final class EmbeddedTools {
         public void beginHandles() {
             ImGui.begin(window);   // again in this frame: draws into the panel, so that others cover the handles
             ImGuizmo.setDrawList(ImGui.getWindowDrawList());
+        }
+
+        @Override
+        public ImDrawList drawList() {
+            return ImGui.getWindowDrawList();
         }
 
         @Override
@@ -172,6 +178,16 @@ public final class EmbeddedTools {
                     () -> flag.set(!flag.get())));
         }
         return out;
+    }
+
+    /** Only looks at maps from now on: the editor shows no panels and handles and changes nothing (F3-123). */
+    public void lookOnly() {
+        state.editor.lookOnly();
+    }
+
+    /** Copies the selected objects of the open map to the clipboard. */
+    public void copySelected() {
+        state.editor.copySelected();
     }
 
     /** Whether the map and prefab editor is open. */

@@ -56,6 +56,16 @@ public final class ParamTable {
         return textures[slot];
     }
 
+    /** Whether one of the values is this texture. */
+    boolean hasTexture(String id) {
+        for (int i = 0; i < size; i++) {
+            if (id.equals(textures[i])) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Sets {@code count} floats (1-4) under a name. */
     public void set(String name, int count, boolean color, float x, float y, float z, float w) {
         int slot = slot(name);

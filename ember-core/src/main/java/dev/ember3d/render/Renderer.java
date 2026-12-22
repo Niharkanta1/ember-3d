@@ -131,6 +131,9 @@ public interface Renderer {
      */
     Picking picking();
 
+    /** The cameras the world is drawn through (F3-123): split screen, monitors in the world, a map in a corner. */
+    RenderViews views();
+
     /** Compiled shader variants alive now (F3-020, dev tools); 0 before the first world is drawn. */
     int shaderVariants();
 }

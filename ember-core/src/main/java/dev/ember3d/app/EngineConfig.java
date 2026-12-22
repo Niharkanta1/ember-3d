@@ -174,6 +174,13 @@ public final class EngineConfig {
     public AssetOverlay assetOverlay = null;
 
     /**
+     * Switches the GPU to drawing only the edges of triangles, and back (F3-123, dev builds only): {@code
+     * RenderLook.WIRE} needs it. OpenGL ES cannot do it, so the editor gives its own. {@code null} draws such a view
+     * filled.
+     */
+    public java.util.function.Consumer<Boolean> wireframe = null;
+
+    /**
      * Checks every field and throws one exception listing all problems.
      *
      * @throws EngineConfigException if any field is invalid

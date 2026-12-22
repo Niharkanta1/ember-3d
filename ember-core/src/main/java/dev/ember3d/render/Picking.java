@@ -45,4 +45,18 @@ public interface Picking {
      * {@code debug().box(local, transform, color)} draws it. False, and both unchanged, as for {@link #bounds}.
      */
     boolean localBounds(World world, int entity, BoundingBox outLocal, Matrix4 outTransform);
+
+    /**
+     * The ray through a point of a view (F3-123), for picking with several cameras; {@code input.pointerRay} is the
+     * main view's. Returns {@code out}.
+     *
+     * <pre>{@code
+     * RenderView view = renderer.views().at(pointer.x, pointer.y);
+     * if (view != null && picking.pick(world, picking.ray(view, pointer.x, pointer.y, ray), hit)) { ... }
+     * }</pre>
+     *
+     * @param x window pixels, y down, as {@code input.pointerScreen} gives them; pixels of its texture for a view that
+     *     has one
+     */
+    Ray ray(RenderView view, float x, float y, Ray out);
 }

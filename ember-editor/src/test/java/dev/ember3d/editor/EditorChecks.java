@@ -106,11 +106,12 @@ public final class EditorChecks {
             checks.script();
             checks.watch();
             EditorMain.open(checks.program, true);
-            if (checks.steps.isEmpty()) {
+            boolean all = !"views".equals(System.getProperty("ember.checks.part"));
+            if (all && checks.steps.isEmpty()) {
                 checks.secondStart();
                 EditorMain.open(checks.program, true);
             }
-            if (checks.steps.isEmpty()) {
+            if (all && checks.steps.isEmpty()) {
                 checks.afterCrash();
                 EditorMain.open(checks.program, true);
             }
@@ -268,6 +269,21 @@ public final class EditorChecks {
 
     private void script() {
         picture("start-page", 20);
+        if ("views".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-123
+            open("demo-physics");
+            steps.add(new Step(() -> frames >= 20 && "map.yard".equals(program.activeId())
+                    && program.host().tools().editing(), this::openMapAndChange));
+            after(20, () -> {
+                allNames = program.host().tools().objects();
+                stepsBefore = program.openFile().steps();
+            });
+            severalViews();
+            secondMap();
+            manyObjects();
+            cameraPicture();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         String only = System.getProperty("ember.checks.projects", "");
         for (ProjectFile p : List.copyOf(projects.projects())) {
             if (!only.isEmpty() && !List.of(only.split(",")).contains(p.id())) {
@@ -326,6 +342,8 @@ public final class EditorChecks {
             expect(dragged == 2, "a drag of a handle must be one step, there are " + dragged);
         });
         sceneKeys();
+        severalViews();
+        secondMap();
         manyObjects();
         hierarchy();
         prefabs();
@@ -333,6 +351,7 @@ public final class EditorChecks {
         exits();
         onDevice();
         materials();
+        cameraPicture();
         // The map again, with one change, and its game's own Quit button in another project.
         open("demo-world");
         after(30, () -> program.commands().find("game.start").run().run());
@@ -733,6 +752,147 @@ public final class EditorChecks {
         });
     }
 
+    // ---- Several views (F3-123) ----
+
+    private void command(String id) {
+        program.commands().find(id).run().run();
+    }
+
+    private void views(int wait, String wanted) {
+        after(wait, () -> {
+            String now = program.host().tools().editorForCheck().viewsForCheck();
+            expect(now.equals(wanted), "the views must be " + wanted + ", not " + now);
+        });
+    }
+
+    private void severalViews() {
+        int all = (GLFW.GLFW_MOD_CONTROL | GLFW.GLFW_MOD_ALT) << 16 | GLFW.GLFW_KEY_Q;
+        then(() -> pointer(handleX(-200), handleY() - 150f, false));
+        after(3, () -> key(all & 0xFFFF, all >> 16));
+        views(6, "0 of [Perspective Lit, Top Lit, Front Lit, Right Lit]");
+        after(3, () -> pointer(handleX(200), handleY() - 60f, false));
+        after(3, () -> key(GLFW.GLFW_KEY_Z, 0));
+        views(5, "1 of [Perspective Lit, Top Unlit, Front Lit, Right Lit]");
+        after(3, () -> pointer(handleX(-200), handleY() + 150f, false));
+        after(3, () -> key(GLFW.GLFW_KEY_Z, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_Z, 0));
+        views(5, "2 of [Perspective Lit, Top Unlit, Front Wire, Right Lit]");
+        picture("views-four", 10);
+        // A click selects in the part it is in: the selection is in the middle there after Numpad . .
+        after(3, () -> key(GLFW.GLFW_KEY_KP_DECIMAL, 0));
+        after(5, () -> {
+            was = scene();
+            key(GLFW.GLFW_KEY_A, GLFW.GLFW_MOD_ALT);
+        });
+        after(6, () -> expect(scene().selected().isEmpty(), "nothing may be selected: " + scene().selected()));
+        then(() -> pointer(handleX(0) - program.view().width / 4f, handleY() + program.view().height / 4f, false));
+        after(4, () -> pointer(handleX(0) - program.view().width / 4f, handleY() + program.view().height / 4f, true));
+        after(3, () -> pointer(handleX(0) - program.view().width / 4f, handleY() + program.view().height / 4f, false));
+        after(5, () -> expect(!scene().selected().isEmpty(), "a click in the lower left part must select "
+                + was.selected() + "; " + program.host().tools().editorForCheck().viewsForCheck()));
+        after(3, () -> program.host().inside(() -> program.host().tools().selectObject(object())));
+        picture("views-framed", 10);
+        then(() -> command("view.parts2"));
+        views(4, "0 of [Front Wire, Top Unlit]");
+        picture("views-two", 5);
+        then(() -> pointer(handleX(200), handleY(), false));
+        views(5, "1 of [Front Wire, Top Unlit]");
+        after(3, () -> command("view.lookLit"));
+        after(3, () -> command("view.parts1"));
+        views(4, "0 of [Top Lit]");
+        after(3, () -> program.host().inside(() -> program.host().tools().selectObject(object())));
+        after(3, () -> { });
+    }
+
+    private int objectsThen;
+    private int secondThen;
+
+    private static void write(Path file, byte[] bytes) {
+        try {
+            Files.write(file, bytes);
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private void secondShows(String view) {
+        String is = program.second().host().tools().editorForCheck().viewsForCheck();
+        expect(is.contains(view), "the second map must show " + view + ", not " + is);
+    }
+
+    /** Another map beside the edited one: looked at, copied from, and closed without a trace. */
+    private void secondMap() {
+        then(() -> {
+            objectsThen = program.host().tools().objects().size();
+            heap = usedHeap();
+            command("view.secondMap");
+        });
+        after(40, () -> {
+            expect("map.works".equals(program.second().map()) && program.second().host() != null
+                    && "map.works".equals(program.second().host().tools().openId()), "the other map must be open: "
+                    + program.second().map());
+            program.second().host().inside(() -> program.second().host().tools().selectObject("from-yard"));
+        });
+        after(3, () -> ImGui.setWindowFocus(program.second().view.window));
+        after(5, () -> key(GLFW.GLFW_KEY_KP_7, 0));
+        after(5, () -> secondShows("Top Lit"));
+        after(1, () -> key(GLFW.GLFW_KEY_Z, 0));
+        after(5, () -> secondShows("Top Unlit"));
+        after(1, () -> key(GLFW.GLFW_KEY_KP_5, 0));
+        after(5, () -> secondShows("Perspective Unlit"));
+        for (int i = 0; i < 2; i++) {
+            after(1, () -> key(GLFW.GLFW_KEY_Z, 0));
+            after(3, () -> { });
+        }
+        after(1, () -> key(GLFW.GLFW_KEY_HOME, 0));
+        picture("second-map", 20);
+        // It follows its file, which gets the other map's objects for a while.
+        Path file = assets().resolve("maps/works.map.json");
+        byte[] works = readBytes(file);
+        then(() -> {
+            secondThen = program.second().host().tools().objects().size();
+            write(file, readBytes(assets().resolve("maps/yard.map.json")));
+        });
+        after(90, () -> {
+            int now = program.second().host().tools().objects().size();
+            expect(now != secondThen, "it must follow the file: " + now);
+            write(file, works);
+        });
+        after(90, () -> {
+            expect(program.second().host().tools().objects().size() == secondThen, "and back again");
+            program.second().host().inside(() -> program.second().host().tools().selectObject("from-yard"));
+        });
+        after(3, () -> {
+            program.second().host().inside(() -> program.second().host().tools().copySelected());
+            ImGui.setWindowFocus(program.view().window);
+        });
+        after(5, () -> command("edit.paste"));
+        after(5, () -> {
+            expect(program.host().tools().objects().size() == objectsThen + 1 && "map.yard".equals(program.activeId()),
+                    "the copied object must be in the edited map");
+            command("edit.undo");
+        });
+        after(5, () -> {
+            expect(program.host().tools().objects().size() == objectsThen, "undo takes it away");
+            command("view.secondMap");
+        });
+        after(20, () -> {
+            expect(program.second().host() == null, "it must be closed");
+            program.host().inside(() -> program.host().tools().selectObject(object()));
+        });
+        after(20, () -> say("a second map, opened and closed: heap %+d KB", usedHeap() - heap >> 10));
+    }
+
+    /** Selecting what says where a camera stands shows its picture. */
+    private void cameraPicture() {
+        open("demo-platformer3d");
+        then(() -> program.host().inside(() -> program.host().tools().open("map.valley")));
+        after(30, () -> program.host().inside(() -> program.host().tools().selectObject("view-tower")));
+        picture("camera-picture", 20);
+        after(3, () -> expect(program.host().tools().editorForCheck().viewsForCheck().endsWith("with a camera"),
+                "a selected camera zone must show its picture"));
+    }
+
     // ---- Several objects, and many (F3-107) ----
 
     private long framesFrom;
@@ -753,6 +913,15 @@ public final class EditorChecks {
             expect(ms < 16.7, "5000 objects must run at 60 fps");
         });
         picture("many-objects", 5);
+        after(3, () -> command("view.parts4"));
+        after(40, () -> framesFrom = System.nanoTime());
+        after(100, () -> {
+            double ms = (System.nanoTime() - framesFrom) / 1e8;
+            say("5000 objects in four views: %.1f ms a frame", ms);
+            expect(ms < 16.7, "four views of 5000 objects must run at 60 fps");
+        });
+        picture("many-objects-views", 5);
+        after(3, () -> command("view.parts1"));
         after(3, () -> program.host().inside(() -> {
             Editor editor = program.host().tools().editorForCheck();
             editor.timesForCheck();   // the first makes what is kept

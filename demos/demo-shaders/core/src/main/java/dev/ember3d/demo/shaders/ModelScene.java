@@ -54,6 +54,7 @@ import dev.ember3d.render.SpotLight;
  *   <li>300 instanced bolts landing on the island and leaving scorch decals (F3-018) and sparks and smoke (F3-031, see
  *       {@link Projectiles}),
  *       hidden with key 9;</li>
+ *   <li>split screen and a monitor with key B (F3-123), see {@link ViewShowcase};</li>
  *   <li>post effects (F3-014) in presets, see {@link PostShowcase}, named by a caption at the bottom (F3-017).</li>
  * </ul>
  */
@@ -96,6 +97,7 @@ final class ModelScene extends Scene {
     private final Transform[] lamps = new Transform[LIGHT_COLORS.length];
     private final PostShowcase post = new PostShowcase();
     private final Projectiles projectiles = new Projectiles();
+    private final ViewShowcase views = new ViewShowcase();
     private final com.badlogic.gdx.utils.Array<Outline> outlines = new com.badlogic.gdx.utils.Array<>();
     /** The wall that comes with the see-through window (F3-081), and the window's look: 0 off, then each style. */
     private Transform wall;
@@ -170,6 +172,7 @@ final class ModelScene extends Scene {
         world().addSystem(new SoundEmitterSystem(world(), context.audio()));   // F3-032
         post.enter(context.renderer().postEffects());
         addCameras(context);
+        views.enter(context, world(), ui());
         addCaption();
         context.renderer().materials().warmUp(world());
     }
@@ -306,6 +309,11 @@ final class ModelScene extends Scene {
     }
 
     @Override
+    protected void exit() {
+        views.exit();
+    }
+
+    @Override
     protected void update(float delta) {
         time += delta;
         post.update(delta, context().input());
@@ -315,7 +323,11 @@ final class ModelScene extends Scene {
             orbit.enabled = !topDown.enabled;
         }
         boolean pickChanged = updatePicking();
-        if (post.captionChanged() || cameraSwitched || pickChanged) {
+        boolean viewChanged = context().input().justPressed("next_view");
+        if (viewChanged) {
+            views.next();
+        }
+        if (post.captionChanged() || cameraSwitched || pickChanged || viewChanged) {
             caption.setText(captionText());
         }
         if (context().input().justPressed("shake")) {
@@ -324,6 +336,7 @@ final class ModelScene extends Scene {
         orbit.pixelSnap = post.pixelSnap();
         topDown.pixelSnap = post.pixelSnap();
         walk();
+        views.update(walker, ui(), context().renderer().screenWidth(), context().renderer().screenHeight());
         if (context().input().justPressed("window")) {
             showWindow((window + 1) % (SeeThroughWindow.Style.values().length + 1));
         }
@@ -382,7 +395,8 @@ final class ModelScene extends Scene {
 
     /** The post preset's caption plus the camera mode, and the picked model in pick mode. */
     private String captionText() {
-        String text = post.caption() + "  |  " + cameraLabel() + " (C)";
+        String text = post.caption() + "  |  " + cameraLabel() + " (C)"
+                + (views.label().isEmpty() ? "" : "  |  " + views.label() + " (B)");
         return picking ? text + "  |  picked: " + pickedLabel() + " (P)" : text;
     }
 

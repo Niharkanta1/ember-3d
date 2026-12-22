@@ -34,6 +34,7 @@ import dev.ember3d.render.MaterialParams;
 import dev.ember3d.render.Lighting;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.Outline;
+import dev.ember3d.render.RenderLook;
 import dev.ember3d.render.SeeThroughWindow;
 import java.util.Objects;
 import net.mgsx.gltf.data.GLTF;
@@ -141,6 +142,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     /** Counts the renderables of the colour pass (one draw call each) and orders by material queue. */
     private static final class Sorter extends SceneRenderableSorter {
         int count;
+        /** The models' own lights are left out: a view shows the materials' colours (F3-123). */
+        boolean unlit;
         /** Comes after everything solid (F3-072). */
         private final SkyDraw sky;
         private final EmberShaderProvider shaders;
@@ -160,12 +163,12 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
                 Renderable r = renderables.get(i);
                 EmberMaterialAttribute a = r.material == null ? null
                         : (EmberMaterialAttribute) r.material.get(EmberMaterialAttribute.TYPE);
-                if (a != null && a.lights != null && r.environment != null) {
+                if (a != null && a.lights != null && r.environment != null && !unlit) {
                     a.lights.sync(r.environment);   // shaders were chosen with r.environment; same attribute types
                     r.environment = a.lights.environment;
                 }
             }
-            super.sort(camera, renderables);
+            order(camera, renderables);
         }
 
         /** A second draw for each part the see-through window opens: its depth, before everything else (F3-081). */
@@ -189,24 +192,107 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             }
         }
 
-        @Override
-        public int compare(Renderable a, Renderable b) {
-            boolean da = depthOnly(a);
-            if (da != depthOnly(b)) {
-                return da ? -1 : 1;
-            }
-            if (blended(a) == blended(b)) {
-                int qa = queue(a);
-                int qb = queue(b);
-                if (qa != qb) {
-                    return qa < qb ? -1 : 1;
+        /**
+         * What the order depends on, worked out once for each draw: the hashes of materials and environments go
+         * through all their attributes, which took nearly half of a frame with 5 000 models when every comparison
+         * asked for them (F3-123). The order is {@link SceneRenderableSorter}'s, with the parts for the see-through
+         * window and the queues before it.
+         */
+        private static final class Key {
+            Renderable r;
+            boolean depthOnly;
+            boolean blended;
+            boolean opens;
+            boolean opaqueLast;
+            int queue;
+            int shader;
+            int environment;
+            int material;
+            int mesh;
+            int distance;
+        }
+
+        private final Array<Key> keys = new Array<>(true, 256);
+        private final Array<Key> sorted = new Array<>(true, 256);
+        private final Vector3 place = new Vector3();
+
+        private void order(Camera camera, Array<Renderable> renderables) {
+            sorted.clear();
+            for (int i = 0; i < renderables.size; i++) {
+                if (i == keys.size) {
+                    keys.add(new Key());
                 }
-                boolean oa = opens(a);
-                if (oa != opens(b)) {
-                    return oa ? -1 : 1;
+                Key k = keys.get(i);
+                Renderable r = renderables.get(i);
+                k.r = r;
+                k.depthOnly = depthOnly(r);
+                k.blended = blended(r);
+                k.opens = opens(r);
+                k.opaqueLast = r.userData == Hints.OPAQUE_LAST;
+                k.queue = queue(r);
+                if (!k.blended) {
+                    k.shader = r.shader.hashCode();
+                    k.environment = r.environment == null ? 0 : r.environment.hashCode();
+                    k.material = r.material.hashCode();
+                    k.mesh = r.meshPart.mesh.hashCode();
+                }
+                r.worldTransform.getTranslation(place);
+                if (!r.meshPart.center.isZero()) {
+                    place.set(r.meshPart.center).mul(r.worldTransform);
+                }
+                k.distance = (int) camera.position.dst2(place);
+                sorted.add(k);
+            }
+            sorted.sort(ORDER);
+            for (int i = 0; i < sorted.size; i++) {
+                renderables.set(i, sorted.get(i).r);
+                sorted.get(i).r = null;
+            }
+            sorted.clear();
+        }
+
+        private static final java.util.Comparator<Key> ORDER = Sorter::compare;
+
+        private static int compare(Key a, Key b) {
+            if (a.depthOnly != b.depthOnly) {
+                return a.depthOnly ? -1 : 1;
+            }
+            if (a.blended == b.blended) {
+                if (a.queue != b.queue) {
+                    return a.queue < b.queue ? -1 : 1;
+                }
+                if (a.opens != b.opens) {
+                    return a.opens ? -1 : 1;
                 }
             }
-            return super.compare(a, b);
+            if (a.opaqueLast != b.opaqueLast) {
+                return a.opaqueLast ? b.blended ? -1 : 1 : a.blended ? 1 : -1;
+            }
+            if (a.blended != b.blended) {
+                return a.blended ? 1 : -1;
+            }
+            if (a.blended) {
+                return Integer.compare(b.distance, a.distance);   // from back to front
+            }
+            // Solid ones by what has to be switched for them, then from front to back.
+            if (a.r.shader != b.r.shader && a.shader != b.shader) {
+                return Integer.compare(a.shader, b.shader);
+            }
+            if (a.r.environment != b.r.environment) {
+                if (a.r.environment == null || b.r.environment == null) {
+                    return a.r.environment == null ? -1 : 1;
+                }
+                if (a.environment != b.environment) {
+                    return Integer.compare(a.environment, b.environment);
+                }
+            }
+            if (a.r.material != b.r.material && a.material != b.material) {
+                return Integer.compare(a.material, b.material);
+            }
+            if (a.r.meshPart.mesh != b.r.meshPart.mesh && a.mesh != b.mesh) {
+                return Integer.compare(a.mesh, b.mesh);
+            }
+            return Integer.compare(a.distance, b.distance);
         }
 
         /**
@@ -314,9 +400,21 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     private final Matrix4 scratch = new Matrix4();
     private final Vector3 scale = new Vector3();
     /** View culling (F3-036) and this frame's lists: drawn in the shadow pass, the colour pass, or only animated. */
-    private final ViewCulling culling = new ViewCulling();
     private final Array<RenderableProvider> shadowCasters = new Array<>(false, 256);
-    private final Array<RenderableProvider> onScreen = new Array<>(false, 256);
+    private boolean cull = true;
+    /** The view being worked on (F3-123), the one the shared work is done for, and the others of this frame. */
+    private PassView view = new PassView();
+    private PassView lead = view;
+    private final Array<PassView> others = new Array<>(true, 8);
+    /** Entities this frame draws in instanced groups, noted when other views need the groups again. */
+    private final IntArray instancedEntities = new IntArray();
+    private float alpha;
+    private int drawnCalls;
+    private boolean skyReady;
+    private boolean groundReady;
+    private boolean decalsReady;
+    /** Switches the GPU to edges only and back; null where it cannot. */
+    private java.util.function.Consumer<Boolean> wireframe;
     /** Every scene drawn in either pass, or animated off screen: all advance their animations. */
     private final Array<RenderableProvider> updated = new Array<>(false, 256);
     private final Vector3 shadowCenter = new Vector3();
@@ -325,7 +423,6 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     private final ObjectSet<String> reported = new ObjectSet<>();
     private final Array<Node> nodes = new Array<>(false, 16);
     private final OutlineMeshes outlineMeshes = new OutlineMeshes();
-    private final Array<Drawn> outlined = new Array<>(false, 16);
     private final Array<Renderable> outlineRenderables = new Array<>(false, 64);
     private final Pool<Renderable> outlinePool = new Pool<>() {
         @Override
@@ -350,8 +447,6 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
     private Assets assets;
     private int drawCalls;
     private int libraryStamp = Integer.MIN_VALUE;
-    /** The last frame drew a model whose shader reads the scene depth (F3-016). */
-    private boolean drewSceneDepth;
     /** Plays the entities' animation clips (F3-026); null without {@code ember.animation}. */
     private ModelAnimator animator;
     /** The shadow pass's shaders, kept for the warm-up (F3-026). */
@@ -367,7 +462,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         this.lightCones = new LightConeDraw(library);
         this.frame.look = stage.look;
         this.frame.blurs = blurs;
-        this.lights = new SceneLights(library.tier(), size -> new DirectionalShadowLight(size, size));
+        this.lights = new SceneLights(library.tier(), size -> new SunShadow(size, size));
         library.setWarmUp(this::warmUp);
     }
 
@@ -408,22 +503,52 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
      */
     public void draw(World world, Assets assets, PerspectiveCamera camera, Lighting lighting, Color clearColor,
             float alpha, float delta, int screenWidth, int screenHeight, Runnable beforeColors) {
-        this.camera = camera;
-        frame.advance(delta, screenWidth, screenHeight, camera.near, camera.far);
-        culling.begin(camera);
+        PassView only = lead;
+        only.camera = camera;
+        only.width = screenWidth;
+        only.height = screenHeight;
+        others.clear();
+        draw(world, assets, only, others, lighting, clearColor, alpha, delta, beforeColors);
+        endViews();
+    }
+
+    /**
+     * Begins a frame of several views (F3-123): does what they share (animation, lights, the shadow map, which is
+     * fitted to {@code lead}), works out what each of them sees, and draws the colours of {@code lead}. {@link
+     * #drawView} then draws each of the {@code others}, and {@link #endViews} ends the frame.
+     */
+    void draw(World world, Assets assets, PassView lead, Array<PassView> others, Lighting lighting, Color clearColor,
+            float alpha, float delta, Runnable beforeColors) {
+        this.lead = lead;
+        this.alpha = alpha;
+        if (others != this.others) {
+            this.others.clear();
+            this.others.addAll(others);
+            others = this.others;
+        }
+        drawnCalls = 0;
+        outlineDraws = 0;
+        use(lead, delta);
+        lead.beginFrame(cull);
+        for (int i = 0; i < others.size; i++) {
+            others.get(i).beginFrame(cull);
+        }
+        PerspectiveCamera camera = lead.camera;
+        ViewCulling culling = lead.culling;
         lights.advance(delta);
+        skyReady = false;
         if (!prepare(world, assets)) {
             drawCalls = 0;
-            drewSceneDepth = false;
             stage.resolve(null, null);
-            if (sky.prepare()) {
-                sky.drawAlone(camera);
-                drawCalls = 1;
+            skyReady = sky.prepare();
+            empty = true;
+            if (lead.colors) {
+                drawEmpty(lead);
             }
             return;
         }
+        empty = false;
         prepareWindow(camera);
-        boolean sceneDepth = false;
         lights.update(world, alpha, lighting, camera, clearColor, library.devMode(), scenes.environment, stage);
         extras();
         DirectionalShadowLight shadowLight = lights.shadowLightThisFrame();
@@ -433,9 +558,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         Array<RenderableProvider> providers = scenes.getRenderableProviders();
         providers.clear();
         shadowCasters.clear();
-        onScreen.clear();
         updated.clear();
-        outlined.clear();
+        instancedEntities.clear();
         int stamp = libraryStamp;
         beginInstancedFrame();
         instances.beginFrame(assets.generation());
@@ -448,6 +572,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             Model model = world.get(entity, Model.class);
             if (model.instanced && model.node == null
                     && addInstance(entity, model, assets.generation(), stamp, alpha)) {
+                if (others.size > 0 && model.visible) {
+                    instancedEntities.add(entity);
+                }
                 continue;
             }
             Drawn drawn = instances.update(entity, model, this);
@@ -464,7 +591,19 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             m.getScale(scale);
             ml.radius = ml.localRadius * Math.max(Math.abs(scale.x), Math.max(Math.abs(scale.y), Math.abs(scale.z)));
             float cullRadius = ViewCulling.radius(ml.radius, drawn.skinned);
-            boolean inView = !model.cull || culling.inView(ml.x, ml.y, ml.z, cullRadius);
+            boolean inLead = lead.showsLayer(model.layer)
+                    && (!model.cull || culling.inView(ml.x, ml.y, ml.z, cullRadius));
+            boolean inView = inLead;
+            for (int v = 0; v < others.size; v++) {
+                PassView other = others.get(v);
+                if (other.showsLayer(model.layer)
+                        && (!model.cull || other.culling.inView(ml.x, ml.y, ml.z, cullRadius))
+                        && !(other.target != null && showsTarget(drawn, model, other))) {
+                    other.onScreen.add(drawn.scene);
+                    other.readsSceneDepth |= drawn.readsSceneDepth;
+                    inView = true;
+                }
+            }
             boolean casts = shadowLight != null
                     && (!model.cull || culling.castsShadow(ml.x, ml.y, ml.z, cullRadius));
             if (animator != null && (drawn.posed || drawn.scene.animationController != null)) {
@@ -476,16 +615,26 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             if (inView || casts || drawn.scene.animationController != null) {
                 updated.add(drawn.scene);   // a culled model's clips still advance (F3-036)
             }
-            if (!inView) {
+            if (inLead) {
+                lead.onScreen.add(drawn.scene);
+                lead.readsSceneDepth |= drawn.readsSceneDepth;
+            } else {
                 culling.skipped();
+            }
+            if (!inView) {
                 continue;
             }
             lights.choose(ml.x, ml.y, ml.z, ml.radius, ml.points, ml.spots);
-            onScreen.add(drawn.scene);
-            sceneDepth |= drawn.readsSceneDepth;
             Outline outline = world.get(entity, Outline.class);
             if (outline != null && outlineWidth(entity, outline) > 0f && outlineMaterial(entity, drawn, outline)) {
-                outlined.add(drawn);
+                if (inLead) {
+                    lead.outlined.add(drawn);
+                }
+                for (int v = 0; v < others.size; v++) {
+                    if (others.get(v).onScreen.size > 0 && others.get(v).onScreen.peek() == drawn.scene) {
+                        others.get(v).outlined.add(drawn);
+                    }
+                }
             }
         }
         addRecordBatches(assets.generation(), stamp, alpha);
@@ -493,7 +642,6 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         if (animator != null) {
             animator.endFrame();
         }
-        sorter.count = 0;
         // Every scene drawn or animated advances its animations; then each pass draws only its own list.
         providers.addAll(updated);
         scenes.update(delta);
@@ -504,25 +652,91 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             providers.add(instancedShadowCasters);
         }
         scenes.renderShadows();
-        providers.clear();
-        providers.addAll(onScreen);
         if (beforeColors != null) {
             beforeColors.run();
         }
+        groundReady = groundShadows.prepare(world, alpha, shadowLight != null, libraryStamp);
+        if (decals == null) {
+            decals = new DecalDraw(library, decalPool);
+        }
+        decalsReady = decals.prepare(delta, libraryStamp, assets.generation());
+        skyReady = sky.prepare();
+        if (lead.colors) {
+            drawColors(lead, delta);
+        } else {
+            for (int i = 0; i < billboards.size; i++) {   // the particles move all the same
+                billboards.get(i).prepare(delta, camera, libraryStamp, assets.generation());
+            }
+        }
+        drawCalls = drawnCalls;
+    }
+
+    /** Draws the colours of one of the other views into what is bound; after {@code draw}. */
+    void drawView(PassView v) {
+        use(v, 0f);
+        if (empty) {
+            drawEmpty(v);
+            return;
+        }
+        beginInstancedFrame();
+        for (int i = 0; i < instancedEntities.size; i++) {
+            int entity = instancedEntities.get(i);
+            addInstance(entity, world.get(entity, Model.class), assets.generation(), libraryStamp, alpha);
+        }
+        addRecordBatches(assets.generation(), libraryStamp, alpha);
+        drawColors(v, 0f);
+        drawCalls = drawnCalls;
+    }
+
+    /** Ends a frame of views. */
+    void endViews() {
+        view = lead;   // what is asked between frames is about the main view
+        assets = null;
+        others.clear();
+    }
+
+    private boolean empty;   // the world has no models
+
+    private void drawEmpty(PassView v) {
+        v.drewSceneDepth = false;
+        if (skyReady && v.look != RenderLook.WIRE) {
+            sky.drawAlone(v.camera);
+            drawCalls++;
+        }
+    }
+
+    /** Makes a view the one that is worked on. */
+    private void use(PassView v, float delta) {
+        view = v;
+        camera = v.camera;
+        frame.advance(delta, v.width, v.height, camera.near, camera.far);
+        if (v != lead) {
+            frame.window.prepare(null, camera, library);   // it opens towards the main camera only
+        }
+        if (scenes != null) {
+            scenes.setCamera(camera);
+        }
+    }
+
+    /** Draws what a view sees, with everything that is not a model of its own. */
+    private void drawColors(PassView v, float delta) {
+        Array<RenderableProvider> providers = scenes.getRenderableProviders();
+        providers.clear();
+        providers.addAll(v.onScreen);
         // after the shadow pass: instanced models and decals cast no shadow (F3-018)
         if (activeGroups.size > 0 || activeBatches.size > 0) {
             providers.add(instanced);
         }
-        if (sky.prepare()) {
+        boolean wire = v.look == RenderLook.WIRE && wireframe != null;
+        if (skyReady && !wire) {
             providers.add(sky);
         }
-        if (groundShadows.prepare(world, alpha, shadowLight != null, libraryStamp)) {
+        boolean unlit = v.look == RenderLook.UNLIT;
+        boolean shadows = v.shadows && !unlit;
+        if (groundReady && shadows) {
             providers.add(groundShadows);
         }
-        if (decals == null) {
-            decals = new DecalDraw(library, decalPool);
-        }
-        if (decals.prepare(delta, libraryStamp, assets.generation())) {
+        if (decalsReady) {
             providers.add(decals);
         }
         for (int i = 0; i < billboards.size; i++) {
@@ -531,16 +745,52 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
                 providers.add(b);
             }
         }
-        if (lightCones.prepare(world, alpha, lights, culling, libraryStamp,
-                library.depthFetch() || drewSceneDepth && frame.sceneDepthReady.getAsBoolean())) {
+        boolean sceneDepth = v.readsSceneDepth;
+        if (lightCones.prepare(world, alpha, lights, v.culling, libraryStamp,
+                library.depthFetch() || v.drewSceneDepth && frame.sceneDepthReady.getAsBoolean())) {
             providers.add(lightCones);
             sceneDepth = true;   // from the next frame on there is a copy to read, where one is needed
         }
+        SunShadow map = shadows ? null : (SunShadow) lights.shadowLightThisFrame();
+        if (map != null) {
+            map.off = true;
+        }
+        if (unlit) {
+            lights.setUnlit(true);
+        }
+        sorter.unlit = unlit;
+        if (wire) {
+            wireframe.accept(true);
+        }
+        sorter.count = 0;
         scenes.renderColors();
-        drawOutlines(assets.generation());
-        drawCalls = sorter.count + outlineDraws;
-        drewSceneDepth = sceneDepth;
-        this.assets = null;
+        drawOutlines(v.outlined, assets.generation());
+        if (wire) {
+            wireframe.accept(false);
+        }
+        sorter.unlit = false;
+        if (unlit) {
+            lights.setUnlit(false);
+        }
+        if (map != null) {
+            map.off = false;
+        }
+        drawnCalls += sorter.count + outlineDraws;
+        v.drewSceneDepth = sceneDepth;
+    }
+
+    /** Whether a part of a model shows the texture that a view draws into (F3-123). */
+    private boolean showsTarget(Drawn drawn, Model model, PassView v) {
+        for (int i = 0; i < drawn.parts.size; i++) {
+            EmberMaterialAttribute a = drawn.parts.get(i);
+            if (a.overrides != null && RenderAccess.hooks().table(a.overrides).hasTexture(v.target)
+                    || a.material != null && RenderAccess.hooks().table(a.material).hasTexture(v.target)) {
+                library.report("own-texture:" + v.target, "The view that draws the texture \"" + v.target + "\" sees "
+                        + "'" + model.asset + "', which shows it; the model is left out of that view");
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -558,12 +808,12 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
 
     /** View culling on or off (F3-036, {@code EngineConfig.viewCulling}); on by default. */
     public void setViewCulling(boolean enabled) {
-        culling.setEnabled(enabled);
+        cull = enabled;
     }
 
     /** Models (and instances) the colour pass skipped in the last frame. */
     public int culledModels() {
-        return culling.culled();
+        return lead.culling.culled();
     }
 
     /**
@@ -613,7 +863,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
         if (library.devMode()) {
             checkInstanceLimits(entity, model);
         }
-        if (!model.visible) {
+        if (!model.visible || !view.showsLayer(model.layer)) {
             return true;
         }
         world.transforms().getInterpolatedWorldMatrix(entity, alpha, scratch);
@@ -626,8 +876,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             scratch.getScale(scale);
             float r = sphere.localRadius * Math.max(Math.abs(scale.x), Math.max(Math.abs(scale.y),
                     Math.abs(scale.z)));
-            if (!culling.inView(x, y, z, r)) {
-                culling.skipped();
+            if (!view.culling.inView(x, y, z, r)) {
+                view.culling.skipped();
                 return true;
             }
         }
@@ -777,8 +1027,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
             if (c.bounds.isValid()) {
                 c.bounds.getCenter(boundsCentre).add(scale);
                 float r = c.bounds.getDimensions(scale).len() * 0.5f;
-                if (!culling.inView(boundsCentre.x, boundsCentre.y, boundsCentre.z, r)) {
-                    culling.skipped();
+                if (!view.culling.inView(boundsCentre.x, boundsCentre.y, boundsCentre.z, r)) {
+                    view.culling.skipped();
                     continue;
                 }
             }
@@ -879,7 +1129,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
      * draws the next frame into the scene target.
      */
     public boolean drewSceneDepth() {
-        return drewSceneDepth;
+        return lead.drewSceneDepth;
     }
 
     /** Where {@code sceneDepth} shaders get the scene depth from (F3-016); the supplier returns null for none. */
@@ -893,7 +1143,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
      * The outline pass (F3-015): the outlined models again with the outline shader, front faces culled, on their
      * outline meshes (averaged normals).
      */
-    private void drawOutlines(int generation) {
+    private void drawOutlines(Array<Drawn> outlined, int generation) {
         outlineDraws = 0;
         if (outlined.size == 0) {
             return;
@@ -1004,6 +1254,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver {
      * Gives the world pass its camera, lighting and clear colour before the first {@link #draw}, so
      * {@link #warmUp} works in a scene's {@code enter} (F3-026; before, it waited for a first frame).
      */
+    void setWireframe(java.util.function.Consumer<Boolean> wireframe) {
+        this.wireframe = wireframe;
+    }
+
     void setView(PerspectiveCamera camera, Lighting lighting, Color clearColor) {
         this.camera = camera;
         this.viewLighting = lighting;
