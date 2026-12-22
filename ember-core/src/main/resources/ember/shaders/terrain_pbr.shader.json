@@ -46,6 +46,15 @@
         4
       ]
     },
+    "guides": {
+      "type": "vec4",
+      "default": [
+        0,
+        0,
+        0,
+        0
+      ]
+    },
     "steep": {
       "type": "vec4",
       "default": [

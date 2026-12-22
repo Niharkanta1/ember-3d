@@ -298,6 +298,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("terrain".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-114
+            terrain();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("dungeon".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-112
             dungeons();
             then(() -> Gdx.app.exit());
@@ -1574,6 +1579,126 @@ public final class EditorChecks {
         after(10, () -> { });
     }
 
+    // ---- Sculpting (F3-114) ----
+
+    private float ground(String what, float... values) {
+        float[] out = new float[1];
+        inEditor(e -> out[0] = e.terrainForCheck(what, values));
+        return out[0];
+    }
+
+    /** Drags over the ground, in metres from its middle; with the same place twice, a click. */
+    private void sculpt(float x0, float z0, float x1, float z1) {
+        for (int i = 0; i <= 8; i++) {
+            int step = i;
+            after(i == 1 ? 3 : 1, () -> {
+                float part = Math.max(0, step - 1) / 7f;
+                float[][] at = new float[1][];
+                inEditor(e -> at[0] = e.groundForCheck(x0 + (x1 - x0) * part, z0 + (z1 - z0) * part));
+                pointer(at[0][0], at[0][1], step > 0);
+            });
+        }
+        after(2, () -> {
+            float[][] at = new float[1][];
+            inEditor(e -> at[0] = e.groundForCheck(x1, z1));
+            pointer(at[0][0], at[0][1], false);
+        });
+        after(4, () -> { });
+    }
+
+    private String yardText() {
+        return read(tiled("maps/check-yard.map.json"));
+    }
+
+    private void terrain() {
+        yard("{ \"name\": \"player\", \"spawn\": \"player\", \"position\": [0, 4, 60] }, "
+                + "{ \"name\": \"post\", \"position\": [-60, 1, -60] }");
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.check-yard")));
+        after(20, () -> inEditor(e -> e.createTerrainForCheck("check-hills", 512, 1f)));
+        steps.add(new Step(() -> frames >= 300 || "terrain.check-hills".equals(program.activeId()), () ->
+                expect("terrain.check-hills".equals(program.activeId()), "a new terrain must open: "
+                        + program.activeId())));
+        after(20, () -> inEditor(e -> e.lookForCheck(-30f, -35f)));
+        after(10, () -> {
+            double[][] took = new double[1][];
+            inEditor(e -> took[0] = e.terrainTimesForCheck());
+            say("a dab of 20 m shows after %.1f ms, one of 100 m after %.1f ms, undone after %.1f ms", took[0][0],
+                    took[0][1], took[0][2]);
+            expect(took[0][0] < 33 && took[0][1] < 60 && took[0][2] < 50, "the brush must keep up with the mouse");
+            ground("tool", 0);
+            ground("brush", 50, 100, 0.2f);
+            heightBefore = ground("height", -60, -60);
+        });
+        sculpt(-90, -60, -30, -60);
+        after(3, () -> {
+            float now = ground("height", -60, -60);
+            expect(now > heightBefore + 1f, "the brush must raise the ground: " + heightBefore + " to " + now);
+            program.activate("map.check-yard");
+        });
+        after(20, () -> {
+            expect(program.openFile().unsaved(), "the post has risen with the ground");
+            command("file.save");
+        });
+        after(10, () -> {
+            expect(!yardText().contains("[-60, 1, -60]"), "the post stands on the ground: " + yardText());
+            program.activate("terrain.check-hills");
+        });
+        after(20, () -> {
+            inEditor(e -> e.lookForCheck(-30f, -35f));
+            ground("stamp", 0, 220, 80, 3, 0.7f);
+        });
+        sculpt(60, -70, 60, -70);
+        after(3, () -> {
+            expect(ground("height", 60, -70) > 50f, "a mountain of 80 m: " + ground("height", 60, -70));
+            ground("stamp", 3, 90, 14, 5, 0.4f);
+        });
+        sculpt(-90, 60, -90, 60);
+        after(3, () -> ground("stamp", 4, 150, 14, 2, 0.6f));
+        after(3, () -> {
+            float[][] at = new float[1][];
+            inEditor(e -> at[0] = e.groundForCheck(-20, 90));
+            pointer(at[0][0], at[0][1], false);
+        });
+        picture("terrain-stamp", 5);
+        sculpt(-20, 90, -20, 90);
+        after(3, () -> ground("rain"));
+        steps.add(new Step(() -> frames > 900 || frames > 3 && ground("raining") == 0f, () -> {
+            say("four rounds of rain on 512 m took %d ms", millis());
+            expect(ground("raining") == 0f, "the rain must end");
+            ground("tool", 5);
+            ground("brush", 14, 8, 0.6f);
+        }));
+        sculpt(0, 30, 60, -40);
+        after(3, () -> {
+            float half = ground("height", 30, -5);
+            float ends = (ground("height", 0, 30) + ground("height", 60, -40)) / 2f;
+            expect(Math.abs(half - ends) < 1.5f, "the ramp is even: " + half + " between " + ends);
+            ground("tool", 0);
+            ground("guides", 5, 45);
+        });
+        picture("terrain-guides", 10);
+        after(3, () -> {
+            ground("guides", 0, 0);
+            float[][] at = new float[1][];
+            inEditor(e -> at[0] = e.groundForCheck(20, 60));
+            pointer(at[0][0], at[0][1], false);
+            ground("brush", 40, 8, 0.4f);
+        });
+        picture("terrain-sculpt", 10);
+        after(3, () -> command("file.saveAll"));
+        after(60, () -> {
+            expect(program.openFile() == null || !program.openFile().unsaved(), "both files are saved");
+            expect(Files.exists(tiled("terrain/check-hills.terrain")), "the heights are saved");
+            program.activate("map.check-yard");
+        });
+        after(20, () -> expect(mapProblems().isEmpty(), "the map must be right: " + mapProblems()));
+        dungeonPlays("map.check-yard", "terrain-plays");
+        cleanTiles();
+    }
+
+    private float heightBefore;
+
     /** The line of a room in a dungeon's file, without what depends on the others. */
     private static String room(String text, int index) {
         List<String> lines = text.lines().toList();
@@ -1587,10 +1712,14 @@ public final class EditorChecks {
 
     /** An empty map in the Tiles demo, for its time here. */
     private void yard() {
+        yard("");
+    }
+
+    private void yard(String objects) {
         then(() -> {
             before105 = read(tiled("manifest.json"));
             write(tiled("maps/check-yard.map.json"), ("{ \"version\": 1, \"environment\": \"env.day\", "
-                    + "\"objects\": [] }").getBytes(StandardCharsets.UTF_8));
+                    + "\"objects\": [" + objects + "] }").getBytes(StandardCharsets.UTF_8));
             write(tiled("manifest.json"), before105.replaceFirst("\"assets\": \\[", "\"assets\": [ { \"id\": "
                     + "\"map.check-yard\", \"path\": \"maps/check-yard.map.json\", \"type\": \"json\", "
                     + "\"group\": \"global\" },").getBytes(StandardCharsets.UTF_8));
@@ -1621,7 +1750,8 @@ public final class EditorChecks {
             for (String made : List.of("maps/check-yard.map.json", "tilemaps/check-house.tilemap.json",
                     "tilemaps/stamps/check-room.stamp.json", "tilemaps/stamps", "tilesets/check-set.tileset.json",
                     "dungeons/check-crypt.dungeon.json", "maps/check-crypt.map.json",
-                    "tilemaps/check-crypt.tilemap.json")) {
+                    "tilemaps/check-crypt.tilemap.json", "terrain/check-hills.terrain",
+                    "terrain/check-hills.terrain.json")) {
                 try {
                     Files.deleteIfExists(tiled(made));
                 } catch (IOException e) {

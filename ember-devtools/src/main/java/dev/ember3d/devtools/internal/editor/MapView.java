@@ -270,7 +270,14 @@ final class MapView {
         s.entity = plain(item);
         s.own.idt();
         List<String> found = new ArrayList<>();
-        s.terrain = Terrain.read(assets, item.text(MapDocument.TERRAIN), pose.position, found);
+        String id = item.text(MapDocument.TERRAIN);
+        try {
+            JsonValue changed = open.apply(id);
+            s.terrain = Terrain.read(assets, id, changed == null ? null : TerrainDocument.settings(changed),
+                    TerrainDocument.heights(changed), pose.position, found);
+        } catch (RuntimeException e) {   // such as a file that is no terrain
+            found.add(e.getMessage());
+        }
         if (s.terrain != null) {
             s.terrain.place(world, null, null);
             s.terrain.update(Long.MAX_VALUE);

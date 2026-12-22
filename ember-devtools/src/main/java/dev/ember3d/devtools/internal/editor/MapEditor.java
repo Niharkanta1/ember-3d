@@ -1365,7 +1365,14 @@ final class MapEditor {
                     }
                     ImGui.endDisabled();
                     ImGui.setItemTooltip("Tab in the scene");
-                } else if (!land) {
+                } else if (land) {
+                    ImGui.beginDisabled(several);
+                    if (ImGui.button("Edit terrain")) {
+                        scene.openAsset(item.text(MapDocument.TERRAIN));
+                    }
+                    ImGui.endDisabled();
+                    ImGui.setItemTooltip("Tab in the scene");
+                } else {
                     prefabButtons(item);
                     overrides(item);
                 }

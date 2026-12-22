@@ -1,6 +1,6 @@
 # F3-114 — Sculpting terrain
 
-- Status: Approved 2026-12-22
+- Status: Implemented 2026-12-23 (approved 2026-12-22)
 - Phase: 7
 - Module / package: `ember-editor`
 - Depends on: F3-107, F3-113
@@ -54,3 +54,34 @@ within 256 MB.
 ## Risks and open questions
 PNG with 16 bits is not read by libGDX's `Pixmap`. *Proposed:* the Java desktop's own `ImageIO`, which the editor may
 use; no new library.
+
+## Implementation notes (2026-12-23)
+**Built**
+- `TerrainState` (samples in blocks of 32 that states share), `TerrainDocument` (two files as one document; `Document`
+  has `parts()` for further files and `whole()` for copies), `HeightField` with `HeightBrush` (raise, roughen, smooth,
+  level, ramp, hole), `TerrainStamp`, `Erosion`, `HeightPicture`, `TerrainEditor`.
+- `Terrain.guides` draws lines of equal height and steep places in the terrain's shaders, on computers only.
+- *Keep objects on the ground* is one step in the terrain and the map (`EditHistory.runTogether`).
+- A brush for holes, which the spec did not list but F3-113 needs. The map's fog is off while a terrain is open.
+- **Guide:** `guide/editor/terrain.md`.
+
+**Deviations**
+- `HeightBrush` is one record with a method for each brush, not an interface. An edit holds the two states, which share
+  all blocks but the changed ones, as tile maps do; there is no `HeightBlockEdit` to test.
+- `SculptTest` holds the brush, stamp, erosion, picture and size tests, `TerrainDocumentTest` those of the files.
+- After a crash the restored terrain cannot be undone to what was on disk: the copy has no heights but its own.
+- Tile maps do not follow the ground: a house on a slope would have to be levelled, not lifted.
+
+**Measured** (desktop, 512 x 512 m): a dab of 20 m shows after 3 ms, one of 100 m after 3 ms (limits 33 and 60 ms),
+undone after 1 ms (50 ms). 200 strokes of 20 m hold less than 16 MB. Four rounds of rain on all of it take about 3 s, on
+a thread.
+
+**Checked**
+1. `SculptTest`: the same strokes, stamps and rain give the same heights; undo gives the first state back.
+2. `SculptTest` over a corner of four chunks, and pictures.
+3. `runChecks -Ppart=terrain`: a terrain made for a map, a mountain of 80 m, crater, valley, rain on 512 m, an even
+  ramp, the map's object risen with the ground, saved and played. Walking up a slope in a game is `HillsTest` of F3-113;
+  the ramp of this run was not walked by a player.
+4. `SculptTest`: PNG and RAW within one step.
+
+The window that chooses files was not tried by hand.

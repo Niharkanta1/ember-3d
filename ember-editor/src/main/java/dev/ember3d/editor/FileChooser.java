@@ -22,6 +22,16 @@ final class FileChooser {
 
     /** Asks for files or folders; {@code then} gets them in {@link #follow}, unless the user gives up. */
     void ask(String title, boolean several, FileNameExtensionFilter filter, Consumer<List<Path>> then) {
+        ask(title, several, null, filter, then);
+    }
+
+    /** Asks for a file to write; {@code name} is proposed. */
+    void save(String title, String name, FileNameExtensionFilter filter, Consumer<Path> then) {
+        ask(title, false, name, filter, files -> then.accept(files.get(0)));
+    }
+
+    private void ask(String title, boolean several, String save, FileNameExtensionFilter filter,
+            Consumer<List<Path>> then) {
         if (open) {
             return;
         }
@@ -41,7 +51,11 @@ final class FileChooser {
                 if (filter != null) {
                     chooser.setFileFilter(filter);
                 }
-                if (chooser.showOpenDialog(above) == JFileChooser.APPROVE_OPTION) {
+                if (save != null) {
+                    chooser.setSelectedFile(new File(chooser.getCurrentDirectory(), save));
+                }
+                int answer = save != null ? chooser.showSaveDialog(above) : chooser.showOpenDialog(above);
+                if (answer == JFileChooser.APPROVE_OPTION) {
                     List<Path> files = new ArrayList<>();
                     for (File file : several ? chooser.getSelectedFiles() : new File[] {chooser.getSelectedFile()}) {
                         files.add(file.toPath());

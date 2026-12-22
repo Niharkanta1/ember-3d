@@ -137,6 +137,8 @@ public final class Recovery implements AutoCloseable {
                 case "environment" -> new EnvironmentDocument(found.id(), start);
                 case "tilemap" -> new TileMapDocument(found.id(), start);
                 case "tileset" -> new TileSetDocument(found.id(), start);
+                case "terrain" -> new TerrainDocument(found.id(), new JsonReader().parse(text), null,
+                        json.getString("path").replaceAll("\\.terrain\\.json$", TerrainDocument.NUMBERS));
                 case "dungeon" -> new DungeonDocument(found.id(), start);
                 case "material" -> new MaterialDocument(found.id(), start);
                 default -> new PrefabDocument(found.id(), start, null);
@@ -146,6 +148,9 @@ public final class Recovery implements AutoCloseable {
             document.isNew = isNew;
             document.onDisk = onDisk;
             bringBack(document, text);
+            if (document instanceof TerrainDocument) {   // it began with the copy, whose heights are not the file's
+                document.history.forgetSaved();
+            }
             KeptFile kept = new KeptFile();
             kept.document = document;
             kept.editing = true;
@@ -193,13 +198,14 @@ public final class Recovery implements AutoCloseable {
             if (revision != null && revision == d.revision()) {
                 continue;
             }
-            Supplier<String> text = d.text();
+            Supplier<String> text = d.whole();
             JsonValue json = new JsonValue(JsonValue.ValueType.object);
             json.addChild("version", new JsonValue(1));
             json.addChild("id", new JsonValue(d.id()));
             json.addChild("kind", new JsonValue(d instanceof MapDocument ? "map"
                     : d instanceof TileMapDocument ? "tilemap" : d instanceof TileSetDocument ? "tileset"
-                    : d instanceof DungeonDocument ? "dungeon" : d.type()));
+                    : d instanceof DungeonDocument ? "dungeon" : d instanceof TerrainDocument ? "terrain"
+                    : d.type()));
             json.addChild("path", new JsonValue(d.path));
             json.addChild("manifest", new JsonValue(d.manifest));
             json.addChild("new", new JsonValue(d.isNew));

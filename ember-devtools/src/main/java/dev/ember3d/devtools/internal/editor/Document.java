@@ -4,6 +4,10 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.Supplier;
 
@@ -28,6 +32,8 @@ public abstract class Document<S> {
     /** The file's text when it was opened or saved; null when there was none. */
     String onDisk;
 
+    /** The {@link #parts} as they were opened or saved, by path. */
+    private final Map<String, byte[]> partsOnDisk = new HashMap<>();
     private int revision;
     private String stepName;   // of the step that is being made; null for none
     private S stepStart;
@@ -62,6 +68,25 @@ public abstract class Document<S> {
 
     /** What makes the file's text. It may run on another thread, while this changes. */
     abstract Supplier<String> text();
+
+    /** The same with everything that {@link #parts} has: for copies, and for showing it elsewhere. */
+    Supplier<String> whole() {
+        return text();
+    }
+
+    /** Another file that belongs to it and is saved with it. @param id of its manifest entry */
+    record Part(String id, String path, String type, byte[] bytes) {
+    }
+
+    /** The other files it consists of, as they would be saved now; most have none. */
+    List<Part> parts() {
+        return List.of();
+    }
+
+    /** The parts are on disk like this. */
+    final void opened(List<Part> parts) {
+        parts.forEach(part -> partsOnDisk.put(part.path(), part.bytes()));
+    }
 
     /** The type of its manifest entry. */
     abstract String type();
@@ -120,12 +145,18 @@ public abstract class Document<S> {
 
     /** Adds the step, unless nothing is different. */
     final void endStep() {
+        Edit edit = takeStep();
+        if (edit != null) {
+            history.record(edit);
+        }
+    }
+
+    /** Ends the step without adding it to the history: the edit, or null when nothing is different. */
+    final Edit takeStep() {
         Edit edit = edit(stepStart(), content(), stepName);
         stepName = null;
         stepStart = null;
-        if (!edit.changesNothing()) {
-            history.record(edit);
-        }
+        return edit.changesNothing() ? null : edit;
     }
 
     // ---- The file ----
@@ -148,12 +179,32 @@ public abstract class Document<S> {
         if (!Objects.equals(PrefabFiles.read(assetsDir, path), onDisk)) {
             throw new IOException(path + " was changed on disk since you opened it");
         }
+        List<Part> parts = parts();
+        for (Part part : parts) {
+            save(assetsDir, part);
+        }
         onDisk = PrefabFiles.save(assetsDir, path, text().get());
         if (isNew) {
+            for (Part part : parts) {
+                PrefabFiles.addToManifest(assetsDir, manifest, part.id(), part.path(), part.type());
+            }
             PrefabFiles.addToManifest(assetsDir, manifest, id, path, type());
             isNew = false;
         }
         history.markSaved();
+    }
+
+    private void save(Path assetsDir, Part part) throws IOException {
+        byte[] now = PrefabFiles.readBytes(assetsDir, part.path());
+        byte[] known = partsOnDisk.put(part.path(), now);
+        if (now != null && known != null && !Arrays.equals(now, known) && !Arrays.equals(now, part.bytes())) {
+            throw new IOException(part.path() + " was changed on disk since you opened it; saving once more writes "
+                    + "over it");
+        }
+        if (!Arrays.equals(now, part.bytes())) {
+            PrefabFiles.saveBytes(assetsDir, part.path(), part.bytes());
+        }
+        partsOnDisk.put(part.path(), part.bytes());
     }
 
     /** Something else changed the file, and the content here goes over it with the next save. */

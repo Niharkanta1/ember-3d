@@ -138,8 +138,13 @@ final class TerrainStyle {
         return -1;
     }
 
-    /** The material that draws it, as a {@code .material.json} would say it. */
-    JsonValue material() {
+    /**
+     * The material that draws it, as a {@code .material.json} would say it.
+     *
+     * @param lines metres between lines of equal height, 0 for none
+     * @param tooSteep degrees from which the ground is marked, 0 for none
+     */
+    JsonValue material(float lines, float tooSteep) {
         JsonValue out = new JsonValue(JsonValue.ValueType.object);
         out.addChild("version", new JsonValue(1));
         out.addChild("shader", new JsonValue(pbr ? "ember.terrain_pbr" : "ember.terrain"));
@@ -156,6 +161,9 @@ final class TerrainStyle {
         params.addChild("metres", list(metres));
         if (steep >= 0) {
             params.addChild("steep", list(steep + 1f, 1f - cos(steepFrom), 1f - cos(steepTo), 0f));
+        }
+        if (lines > 0f || tooSteep > 0f) {
+            params.addChild("guides", list(lines, tooSteep > 0f ? 1f - cos(tooSteep) : 0f, 0f, 0f));
         }
         if (!pbr) {
             params.addChild("bands", new JsonValue(bands));

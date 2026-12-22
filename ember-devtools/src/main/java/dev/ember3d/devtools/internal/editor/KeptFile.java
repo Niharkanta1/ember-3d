@@ -39,7 +39,7 @@ public final class KeptFile {
 
     /** What the file says with its changes; null when it has none that are not saved (F3-110). */
     public JsonValue changed() {
-        return unsaved() ? new JsonReader().parse(document.text().get()) : null;
+        return unsaved() ? new JsonReader().parse(document.whole().get()) : null;
     }
 
     /** Whether the editor was open, not the game playing. */

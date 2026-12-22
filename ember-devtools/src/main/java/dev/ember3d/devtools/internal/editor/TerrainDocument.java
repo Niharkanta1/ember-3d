@@ -1,0 +1,191 @@
+package dev.ember3d.devtools.internal.editor;
+
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.assets.Assets;
+import dev.ember3d.terrain.TerrainData;
+import java.util.Base64;
+import java.util.List;
+import java.util.function.Supplier;
+
+/**
+ * An open terrain (F3-114): the settings in its {@code .terrain.json}, and the samples in the binary {@code .terrain}
+ * beside it, which is saved with it. A copy that is kept or shown elsewhere has both in one text.
+ */
+final class TerrainDocument extends Document<TerrainState> {
+
+    static final String FOLDER = "terrain/";
+    static final String ENDING = ".terrain.json";
+    static final String NUMBERS = ".terrain";
+    /** Only in the text of {@link #whole}: the binary file. */
+    private static final String HEIGHTS = "heights";
+    /** What only the editor needs; games do not look at it. */
+    static final String EDITOR = "editor";
+
+    private TerrainState state;
+    /** The path of the binary file, relative to the assets folder. */
+    private final String numbersPath;
+
+    /** @param data the samples, or null when the settings have them in them */
+    TerrainDocument(String id, JsonValue json, TerrainData data, String numbersPath) {
+        super(id);
+        check(json);
+        TerrainData its = data != null ? data : heights(json);
+        if (its == null) {
+            throw new IllegalArgumentException("its heights are missing");
+        }
+        state = new TerrainState(its, settings(json));
+        this.numbersPath = numbersPath;
+    }
+
+    /** The terrain of a loaded game. */
+    static TerrainDocument of(Assets assets, String id) {
+        JsonValue json = assets.get(id, JsonValue.class);
+        check(json);
+        String data = json.getString("data", "");
+        if (!"binary".equals(assets.type(data)) || !assets.isLoaded(data)) {
+            throw new IllegalArgumentException("\"data\": '" + data + "' is no loaded .terrain file");
+        }
+        byte[] bytes = assets.get(data, byte[].class);
+        TerrainDocument out = new TerrainDocument(id, json, TerrainData.read(bytes), assets.path(data));
+        out.opened(List.of(new Part(data, out.numbersPath, "binary", bytes)));
+        return out;
+    }
+
+    /** Settings for a new one: grass, with rock where it is steep. */
+    static JsonValue empty(String name, float first) {
+        return new JsonReader().parse("{ \"version\": 1, \"data\": \"heights." + name + "\", \"look\": \"toon\","
+                + " \"layers\": [ { \"name\": \"grass\", \"color\": \"#6f9a4c\", \"metres\": 4 },"
+                + " { \"name\": \"rock\", \"color\": \"#8a857c\", \"metres\": 6 },"
+                + " { \"name\": \"sand\", \"color\": \"#d3bd8a\", \"metres\": 4 },"
+                + " { \"name\": \"earth\", \"color\": \"#8b6b4a\", \"metres\": 4 } ],"
+                + " \"steep\": { \"layer\": \"rock\", \"from\": 38, \"to\": 46 },"
+                + " \"editor\": { \"first\": " + first + " } }");
+    }
+
+    /** The ground of a new one. @param hills how high they are, 0 for flat ground */
+    static TerrainData ground(int cells, float spacing, float low, float high, float first, float hills) {
+        TerrainData out = new TerrainData(cells, cells, spacing, low, high);
+        for (int z = 0; z <= cells; z++) {
+            for (int x = 0; x <= cells; x++) {
+                out.setHeight(x, z, first + (hills > 0f
+                        ? hills * Bumps.at(x * spacing / 60f, z * spacing / 60f, 1, 4) : 0f));
+            }
+        }
+        return out;
+    }
+
+    static boolean isTerrain(JsonValue json) {
+        return json != null && json.isObject() && json.has("data") && json.has("layers");
+    }
+
+    private static void check(JsonValue json) {
+        if (!isTerrain(json) || json.getInt("version", 0) != 1) {
+            throw new IllegalArgumentException("it is not a terrain of version 1");
+        }
+    }
+
+    /** The samples that a whole text has in it, or null. */
+    static TerrainData heights(JsonValue json) {
+        String text = json == null ? null : json.getString(HEIGHTS, null);
+        return text == null ? null : TerrainData.read(Base64.getDecoder().decode(text));
+    }
+
+    /** The settings without the samples. */
+    static JsonValue settings(JsonValue json) {
+        JsonValue out = PrefabDocument.copy(json);
+        out.remove(HEIGHTS);
+        return out;
+    }
+
+    /** The height an untouched place has. */
+    static float first(TerrainState state) {
+        JsonValue its = state.settings.get(EDITOR);
+        return its == null ? 0f : its.getFloat("first", 0f);
+    }
+
+    @Override
+    TerrainState content() {
+        return state;
+    }
+
+    @Override
+    void put(TerrainState state) {
+        this.state = state;
+    }
+
+    @Override
+    TerrainState read(JsonValue json) {
+        check(json);
+        TerrainData its = heights(json);
+        return its == null ? state.withSettings(settings(json)) : new TerrainState(its, settings(json));
+    }
+
+    @Override
+    Supplier<String> text() {
+        TerrainState now = state;
+        return () -> text(now.settings);
+    }
+
+    @Override
+    Supplier<String> whole() {
+        TerrainState now = state;
+        return () -> {
+            JsonValue out = PrefabDocument.copy(now.settings);
+            out.addChild(HEIGHTS, new JsonValue(Base64.getEncoder().encodeToString(now.data().write())));
+            return text(out);
+        };
+    }
+
+    @Override
+    List<Part> parts() {
+        return List.of(new Part(state.settings.getString("data"), numbersPath, "binary", state.data().write()));
+    }
+
+    @Override
+    String type() {
+        return "json";
+    }
+
+    /** A line for each layer, path and water. */
+    static String text(JsonValue json) {
+        StringBuilder out = new StringBuilder("{");
+        for (JsonValue v = json.child; v != null; v = v.next) {
+            out.append("\n  ").append(PrefabFiles.quoted(v.name)).append(": ");
+            if (v.isArray() && v.child != null && v.child.isObject()) {
+                out.append('[');
+                for (JsonValue each = v.child; each != null; each = each.next) {
+                    out.append("\n    ").append(PrefabFiles.inline(each)).append(each.next == null ? " ]" : ",");
+                }
+            } else {
+                out.append(PrefabFiles.inline(v));
+            }
+            out.append(v.next == null ? "" : ",");
+        }
+        return out.append("\n}\n").toString();
+    }
+
+    @Override
+    Edit edit(TerrainState before, TerrainState after, String label) {
+        return new Change(this, before, after, label, 300 + before.bytesBeside(after) + after.bytesBeside(before));
+    }
+
+    private record Change(TerrainDocument document, TerrainState before, TerrainState after, String label, long bytes)
+            implements Edit {
+
+        @Override
+        public void apply() {
+            document.show(after);
+        }
+
+        @Override
+        public void revert() {
+            document.show(before);
+        }
+
+        @Override
+        public boolean changesNothing() {
+            return before == after || before.sameAs(after);
+        }
+    }
+}

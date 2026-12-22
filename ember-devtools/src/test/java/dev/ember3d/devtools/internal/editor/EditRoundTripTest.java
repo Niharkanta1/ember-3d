@@ -67,6 +67,11 @@ class EditRoundTripTest {
         DungeonDocument dungeon = new DungeonDocument("dungeon.x", DungeonDocument.empty("tileset.x"));
         out.add(new Example(dungeon.edit(dungeon.content(), DungeonDocument.with(dungeon.content(),
                 new JsonValue("key.x"), "roles", 1, "lock"), "Change"), () -> dungeon.text().get()));
+        TerrainDocument ground = new TerrainDocument("terrain.x", TerrainDocument.empty("x", 0f),
+                TerrainDocument.ground(64, 1f, -10f, 10f, 0f, 0f), "terrain/x.terrain");
+        HeightField field = new HeightField(ground.content());
+        new HeightBrush(5f, 0f, false).raise(field, 30f, 30f, 3f);
+        out.add(new Example(ground.edit(ground.content(), field.done(), "Raise"), () -> ground.whole().get()));
         World world = new World(true);
         EditDocument level = new EditDocument(world, "level.x");
         int entity = world.create();

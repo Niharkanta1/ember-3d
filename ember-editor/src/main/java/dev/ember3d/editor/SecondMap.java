@@ -7,6 +7,7 @@ import dev.ember3d.devtools.internal.EmbeddedTools;
 import dev.ember3d.devtools.internal.PanelFlags;
 import dev.ember3d.devtools.internal.editor.Command;
 import dev.ember3d.devtools.internal.editor.Commands;
+import dev.ember3d.devtools.internal.editor.Document;
 import dev.ember3d.devtools.internal.editor.KeptFile;
 import dev.ember3d.devtools.internal.editor.Key;
 import dev.ember3d.devtools.internal.editor.ObjectMarks;
@@ -18,6 +19,7 @@ import imgui.ImVec2;
 import imgui.flag.ImGuiKey;
 import imgui.flag.ImGuiWindowFlags;
 import imgui.type.ImBoolean;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
 
@@ -253,6 +255,15 @@ final class SecondMap {
         @Override
         public JsonValue changed(String id) {
             return null;
+        }
+
+        @Override
+        public Document<?> document(String id) {
+            return null;
+        }
+
+        @Override
+        public void chooseFile(String title, String save, List<String> endings, Consumer<Path> then) {
         }
 
         @Override

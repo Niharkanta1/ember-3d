@@ -20,7 +20,7 @@ final class OpenTree {
     enum Kind {
         MAP("Maps", "map."), PREFAB("Prefabs", "prefab."), MATERIAL("Materials", "material."),
         ENVIRONMENT("Environments", "env."), TILE_MAP("Tile maps", "tilemap."), TILE_SET("Tile sets", "tileset."),
-        DUNGEON("Dungeons", "dungeon."),
+        DUNGEON("Dungeons", "dungeon."), TERRAIN("Terrain", "terrain."),
         MODEL("Models", "model.");
 
         final String title;

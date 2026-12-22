@@ -32,7 +32,8 @@ class KeyTableTest {
     void aKeyOfTheTableHasItsCommand(String key, String id) {
         Key pressed = Key.parse(key);
         List<Command> found = commands.all().stream().filter(c -> commands.keys(c).contains(pressed)
-                && (c.context() == Context.TILES) == id.startsWith("tiles.")).toList();
+                && (c.context() == Context.TILES) == id.startsWith("tiles.")
+                && (c.context() == Context.TERRAIN) == id.startsWith("terrain.")).toList();
         assertThat(found).extracting(Command::id).containsExactly(id);
     }
 
@@ -43,6 +44,15 @@ class KeyTableTest {
         "Page Up, tiles.storeyUp", "Page Down, tiles.storeyDown", "G, tiles.move", "Shift+D, tiles.duplicate",
         "Ctrl+V, tiles.paste", "X, tiles.delete", "Escape, tiles.stop"})
     void aKeyOfTheTileBuilderHasItsCommand(String key, String id) {
+        aKeyOfTheTableHasItsCommand(key, id);
+    }
+
+    /** So has sculpting (F3-114). */
+    @ParameterizedTest
+    @CsvSource({"R, terrain.raise", "S, terrain.smooth", "L, terrain.level", "U, terrain.rough", "E, terrain.erase",
+        "P, terrain.ramp", "M, terrain.stamp", "W, terrain.rain", "O, terrain.hole", "F, terrain.size",
+        "Shift+F, terrain.strength", "Q, terrain.turnLeft", "Shift+Q, terrain.turnRight", "Escape, terrain.stop"})
+    void aKeyOfSculptingHasItsCommand(String key, String id) {
         aKeyOfTheTableHasItsCommand(key, id);
     }
 

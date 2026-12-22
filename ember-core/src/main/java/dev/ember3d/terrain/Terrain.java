@@ -67,6 +67,8 @@ public final class Terrain {
     private final String id;
     private final TerrainData data;
     private TerrainStyle style;
+    private float guideLines;
+    private float guideSteep;
     private final Vector3 origin = new Vector3();
     private final float spacing;
     private final Chunk[] chunks;
@@ -431,7 +433,7 @@ public final class Terrain {
         do {
             material = "terrain/" + id + "/look " + names++;
         } while (assets.contains(material));
-        assets.createMaterial(material, style.material());
+        assets.createMaterial(material, style.material(guideLines, guideSteep));
         for (Chunk chunk : chunks) {
             Model model = world.isAlive(chunk.entity) ? world.get(chunk.entity, Model.class) : null;
             if (model != null) {
@@ -456,6 +458,22 @@ public final class Terrain {
         texture.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.Repeat);
         texture.setFilter(texture.getTextureData().useMipMaps() ? Texture.TextureFilter.MipMapLinearLinear
                 : Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
+    }
+
+    /**
+     * Draws help for an editor over the ground, on computers only.
+     *
+     * @param lines metres between lines of equal height, 0 for none
+     * @param steep degrees from which the ground is coloured as too steep, 0 for none
+     */
+    public void guides(float lines, float steep) {
+        if (lines != guideLines || steep != guideSteep) {
+            guideLines = lines;
+            guideSteep = steep;
+            if (world != null) {
+                look();
+            }
+        }
     }
 
     /**

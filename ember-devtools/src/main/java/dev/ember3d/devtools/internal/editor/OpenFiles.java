@@ -1,6 +1,9 @@
 package dev.ember3d.devtools.internal.editor;
 
 import com.badlogic.gdx.utils.JsonValue;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Keeps several maps and prefabs open beside the one the editor shows (F3-118): the editor program's tabs. Without it,
@@ -22,6 +25,17 @@ public interface OpenFiles {
 
     /** What a file that is open beside the shown one says with its changes; null when it has none (F3-110). */
     JsonValue changed(String id);
+
+    /** A file that is open beside the shown one, or null (F3-114). */
+    Document<?> document(String id);
+
+    /**
+     * Asks for a file with the system's own window (F3-114); {@code then} gets it later, unless the user gives up.
+     *
+     * @param save the name that is proposed for a file to write, or null to choose one that is there
+     * @param endings without dots
+     */
+    void chooseFile(String title, String save, List<String> endings, Consumer<Path> then);
 
     /** What was hidden and locked in a map when it was last open (F3-107). */
     ObjectMarks marks(String id);

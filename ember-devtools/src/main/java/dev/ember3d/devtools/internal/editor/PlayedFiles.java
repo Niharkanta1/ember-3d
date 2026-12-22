@@ -29,6 +29,13 @@ public final class PlayedFiles {
         String entries = null;
         for (Document<?> each : unsaved) {
             out.put(each.path, each.text().get().getBytes(StandardCharsets.UTF_8));
+            for (Document.Part part : each.parts()) {
+                out.put(part.path(), part.bytes());
+                if (each.isNew) {
+                    entries = PrefabFiles.withEntry(entries == null ? Files.readString(assetsDir.resolve(manifest))
+                            : entries, manifest, part.id(), part.path(), part.type());
+                }
+            }
             if (each.isNew) {
                 entries = PrefabFiles.withEntry(entries == null ? Files.readString(assetsDir.resolve(manifest))
                         : entries, manifest, each.id(), each.path, each.type());

@@ -26,8 +26,10 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
+import javax.swing.filechooser.FileNameExtensionFilter;
 
 /**
  * The asset browser (F3-106): the open project's assets in their folders with thumbnails; finds, imports, renames and
@@ -41,7 +43,7 @@ final class AssetBrowser {
     static final String DRAGGED = "ember.asset";
     private static final Log LOG = Log.get("editor");
     private static final Set<String> OPENED = Set.of("model", "prefab", "map", "material", "environment", "tile map",
-            "tile set", "dungeon");
+            "tile set", "dungeon", "terrain");
     private static final Set<String> VIEWED = Set.of("png", "jpg", "jpeg", "json", "txt", "glsl", "vert", "frag");
     private static final String RENAME = "Rename asset";
     private static final String DELETE = "Delete asset";
@@ -233,6 +235,17 @@ final class AssetBrowser {
 
     Thumbnails thumbnails() {
         return thumbnails;
+    }
+
+    /** Asks for a file with the system's window, for the panels of the game's editor (F3-114). */
+    void chooseFile(String title, String save, List<String> endings, Consumer<Path> then) {
+        FileNameExtensionFilter filter = new FileNameExtensionFilter(String.join(", ", endings),
+                endings.toArray(new String[0]));
+        if (save != null) {
+            chooser.save(title, save, filter, then);
+        } else {
+            chooser.ask(title, false, filter, files -> then.accept(files.get(0)));
+        }
     }
 
     /** Draws an asset's thumbnail, for the panels of the game's editor; false when there is none yet (F3-107). */

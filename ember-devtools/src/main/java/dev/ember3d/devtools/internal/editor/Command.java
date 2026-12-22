@@ -30,7 +30,9 @@ public record Command(String id, String menu, String name, String tooltip, List<
         /** Only while the mouse is on the scene. */
         SCENE,
         /** The same while a tile map is open, whose tools have keys of their own (F3-110). */
-        TILES
+        TILES,
+        /** The same while a terrain is open (F3-114). */
+        TERRAIN
     }
 
     public Command(String id, String menu, String name, String tooltip, List<Key> keys, Context context,

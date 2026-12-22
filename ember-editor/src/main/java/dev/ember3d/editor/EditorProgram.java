@@ -59,6 +59,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -77,8 +78,8 @@ class EditorProgram extends ApplicationAdapter {
     /** The Scene panel is drawn this often while the game runs and nothing is done in the scene (F3-108). */
     private static final float SCENE_SECONDS = 1f / 15f;
     /** A command of another menu would be reached by its key only; {@code MenusTest} looks for such. */
-    static final List<String> MENUS = List.of("Project", "File", "Edit", "Transform", "Scene", "Tiles", "View", "Game",
-            "Window");
+    static final List<String> MENUS = List.of("Project", "File", "Edit", "Transform", "Scene", "Tiles", "Terrain",
+            "View", "Game", "Window");
     private static final List<String> OPEN_AT_FIRST = List.of("Entities", "Inspector", "Time", "Assets", "Log",
             "Build", AssetBrowser.NAME);
     /** The toolbar's commands; null leaves a gap. */
@@ -806,7 +807,7 @@ class EditorProgram extends ApplicationAdapter {
             case EVERYWHERE -> true;
             case TYPING -> !gameHasKeys;
             case PANELS -> !gameHasKeys && !ImGui.getIO().getWantTextInput();
-            case SCENE, TILES -> editing && view.hovered && !gameHasKeys && !ImGui.getIO().getWantTextInput();
+            case SCENE, TILES, TERRAIN -> editing && view.hovered && !gameHasKeys && !ImGui.getIO().getWantTextInput();
         };
     }
 
@@ -838,6 +839,17 @@ class EditorProgram extends ApplicationAdapter {
         public JsonValue changed(String id) {
             Tabs.Tab tab = id == null || id.equals(activeId()) ? null : tabs.find(id);
             return tab == null || tab.kept == null ? null : tab.kept.changed();
+        }
+
+        @Override
+        public Document<?> document(String id) {
+            Tabs.Tab tab = id == null || id.equals(activeId()) ? null : tabs.find(id);
+            return tab == null || tab.kept == null ? null : tab.kept.document();
+        }
+
+        @Override
+        public void chooseFile(String title, String save, List<String> endings, Consumer<Path> then) {
+            browser.chooseFile(title, save, endings, then);
         }
 
         @Override

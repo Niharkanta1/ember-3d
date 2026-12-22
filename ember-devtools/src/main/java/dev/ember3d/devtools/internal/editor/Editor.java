@@ -142,18 +142,24 @@ public final class Editor {
     private String litMap;         // what an environment that is opened next is shown in
     private JsonValue litMapJson;
     private TileMapEditor tiles;       // F3-110
+    private TerrainEditor terrain;     // F3-114
     private TileSetEditor tileSet;
     private DungeonEditor dungeon;     // F3-112
     private String dungeonMap = "";   // the map it is turned into
     /** By tile map, the map it was opened from and its name there. */
     private final Map<String, TileMapEditor.Host> tileHosts = new HashMap<>();
+    private final Map<String, String> terrainHosts = new HashMap<>();   // the map each terrain was opened from
     private String createdTiles;       // opens when the game has loaded it
     private String createdTilesIn;     // the map it comes into, or null
+    private boolean nameTerrain;       // the same for a new terrain
+    private TerrainEditor.Size newTerrainSize = new TerrainEditor.Size(256, 1f);
+    private final float[] newTerrain = new float[4];
+    private final float[] newTerrainValue = new float[1];
     private boolean nameTiles;         // the question for a new tile map's name opens
     private String newTilesSet;
     private EnvironmentAreaSystem areas;
     private boolean showAreas = true;
-    private String withoutFog;              // the environment, while a tile set is open
+    private String withoutFog;              // the environment, while a tile set, dungeon or terrain is open
     private boolean effectsOff;             // those of environments, for the game's settings to come back
     private boolean effectsBefore;
     private ShapeHandles shapeHandles;
@@ -406,7 +412,10 @@ public final class Editor {
     /** Goes on with a kept file in place of what is open; on failure what was open stays. */
     private void show(KeptFile kept) {
         boolean inside = map != null && kept.document instanceof TileMapDocument && itemOf(kept.id()) != null
-                || tiles != null && tiles.host() != null && tiles.host().map().equals(kept.id());
+                || tiles != null && tiles.host() != null && tiles.host().map().equals(kept.id())
+                || terrain != null && terrain.host() != null && terrain.host().map().equals(kept.id())
+                || map != null && map.terrain() != null
+                && map.terrain().text(MapDocument.TERRAIN).equals(kept.id());
         if (!inside) {   // between a map and its tiles the camera stays
             fly.set(kept.fly);
             views.restore(kept.views);
@@ -427,6 +436,8 @@ public final class Editor {
                 openEnvironment(itsEnvironment, kept.frame);
             } else if (kept.document instanceof TileMapDocument itsTiles) {
                 openTiles(itsTiles, kept.frame);
+            } else if (kept.document instanceof TerrainDocument itsTerrain) {
+                openTerrain(itsTerrain, kept.frame);
             } else if (kept.document instanceof TileSetDocument itsSet) {
                 openTileSet(itsSet, kept.frame);
             } else if (kept.document instanceof DungeonDocument itsDungeon) {
@@ -531,7 +542,7 @@ public final class Editor {
                 && ("model".equals(assets.type(id)) || "material".equals(assets.type(id))
                 || "environment".equals(assets.type(id)) || isPrefab(assets, id)
                 || isMap(assets, id) || TileView.isTileMap(assets, id) || TileView.isTileSet(assets, id)
-                || isDungeon(assets, id));
+                || isDungeon(assets, id) || MapEditor.isTerrain(assets, id));
     }
 
     /** Opens an asset in the open editor; {@link OpenFiles#leaving} gets the file that was open. */
@@ -596,6 +607,9 @@ public final class Editor {
         }
         if (tiles != null && !flying) {
             return tiles.hint();
+        }
+        if (terrain != null && !flying) {
+            return terrain.hint();
         }
         if (tileSet != null && !flying) {
             return "The test area shows every role of the set; Home shows all of it";
@@ -808,14 +822,17 @@ public final class Editor {
                 List.of(Key.of(Input.Keys.T)), scene, Editor::toolKeys, e -> e.toolbarShown,
                 e -> e.toolbarShown = !e.toolbarShown);
         tileCommands(out, editor);
+        terrainCommands(out, editor);
         return out;
     }
 
     private static void tileCommands(List<Command> out, Supplier<Editor> editor) {
-        add(out, editor, "tiles.edit", "Tiles", "Edit tiles",
-                "Opens the selected tile map for painting, and goes back to its map", List.of(Key.of(Input.Keys.TAB)),
-                Command.Context.SCENE, e -> e.toolKeys() && (e.map != null && e.map.tiles() != null
-                || e.tiles != null && e.tiles.host() != null), e -> e.tiles != null, Editor::switchTiles);
+        add(out, editor, "tiles.edit", "Tiles", "Edit tiles or terrain",
+                "Opens the selected tile map or terrain for painting, and goes back to its map",
+                List.of(Key.of(Input.Keys.TAB)), Command.Context.SCENE,
+                e -> e.toolKeys() && (e.map != null && (e.map.tiles() != null || e.map.terrain() != null)
+                || e.tiles != null && e.tiles.host() != null || e.terrain != null && e.terrain.host() != null),
+                e -> e.tiles != null || e.terrain != null, Editor::switchTiles);
         tile(out, editor, "brush", "Brush", "Paints under the mouse; with Ctrl it erases", Key.of(Input.Keys.B),
                 TileStroke.Tool.BRUSH);
         tile(out, editor, "line", "Line", "Paints from one place to another", Key.of(Input.Keys.L),
@@ -860,6 +877,41 @@ public final class Editor {
                 e -> e.once(e.tiles::delete));
         tile(out, editor, "stop", "Stop", "Ends a move, copy or box", List.of(Key.of(Input.Keys.ESCAPE)),
                 e -> e.hasTiles() && (e.tiles.isFloating() || e.tiles.hasBox()), Editor::stopTiles);
+    }
+
+    private static void terrainCommands(List<Command> out, Supplier<Editor> editor) {
+        int[] keys = {Input.Keys.R, Input.Keys.S, Input.Keys.L, Input.Keys.U, Input.Keys.E, Input.Keys.P, Input.Keys.M,
+            Input.Keys.W, Input.Keys.O};
+        for (TerrainEditor.Tool tool : TerrainEditor.Tool.values()) {
+            add(out, editor, "terrain." + tool.name().toLowerCase(Locale.ROOT), "Terrain", tool.title,
+                    tool.help.substring(tool.help.indexOf(": ") + 2), List.of(Key.of(keys[tool.ordinal()])),
+                    Command.Context.TERRAIN, Editor::hasTerrain, e -> e.terrain != null && e.terrain.tool() == tool,
+                    e -> e.terrain.tool(tool));
+        }
+        Predicate<Editor> stamp = e -> e.hasTerrain() && e.terrain.tool() == TerrainEditor.Tool.STAMP;
+        ground(out, editor, "size", "Size of the brush", "Move the mouse sideways, then click",
+                Key.of(Input.Keys.F), Editor::hasTerrain, e -> e.terrain.adjust(false));
+        ground(out, editor, "strength", "Strength of the brush", "Move the mouse sideways, then click",
+                Key.shift(Input.Keys.F), Editor::hasTerrain, e -> e.terrain.adjust(true));
+        ground(out, editor, "turnLeft", "Turn the stamp left", "By 15 degrees", Key.of(Input.Keys.Q), stamp,
+                e -> e.terrain.turnStamp(15f));
+        ground(out, editor, "turnRight", "Turn the stamp right", "By 15 degrees", Key.shift(Input.Keys.Q), stamp,
+                e -> e.terrain.turnStamp(-15f));
+        ground(out, editor, "stop", "Take the stroke back", "While the mouse is still down, or a size is chosen",
+                Key.of(Input.Keys.ESCAPE), e -> e.hasTerrain() && e.terrain.isHeld(), e -> {
+                    e.terrain.stop();
+                    e.finishChange();
+                });
+    }
+
+    private static void ground(List<Command> out, Supplier<Editor> editor, String id, String name, String tooltip,
+            Key key, Predicate<Editor> allowed, Consumer<Editor> run) {
+        add(out, editor, "terrain." + id, "Terrain", name, tooltip, List.of(key), Command.Context.TERRAIN, allowed,
+                null, run);
+    }
+
+    private boolean hasTerrain() {
+        return terrain != null && toolKeys();
     }
 
     private static void tile(List<Command> out, Supplier<Editor> editor, String id, String name, String tooltip,
@@ -1094,6 +1146,49 @@ public final class Editor {
         open.show(before);
         tiles.follow();
         return new double[] {worst[0], worst[1], first};
+    }
+
+    /** For the scripted checks: a new terrain as the button makes it. */
+    public void createTerrainForCheck(String name, int cells, float spacing) {
+        createTerrain(name, new TerrainEditor.Size(cells, spacing), -40f, 160f, 0f, 4f);
+    }
+
+    /** For the scripted checks: sets the brush, or asks for a height or whether it rains. */
+    public float terrainForCheck(String what, float... values) {
+        return terrain.check(what, values);
+    }
+
+    /** For the scripted checks: where a place of the open terrain is in the window, in metres from its middle. */
+    public float[] groundForCheck(float x, float z) {
+        Vector2 at = tools.onScreen(terrain.at(x, z));
+        return new float[] {view.x() + at.x, view.y() + at.y};
+    }
+
+    /**
+     * For the scripted checks: the most milliseconds until a dab of 20 m shows, one of 100 m, and until a stroke is
+     * undone. The terrain is as before then.
+     */
+    public double[] terrainTimesForCheck() {
+        TerrainDocument open = terrain.document();
+        double[] worst = new double[3];
+        for (int i = 0; i < 20; i++) {
+            for (int k = 0; k < 2; k++) {
+                float at = open.content().sizeX() / 2f + i * 3f - 30f;
+                HeightBrush brush = new HeightBrush(k == 0 ? 10f : 50f, 0.2f, false);
+                long start = System.nanoTime();
+                HeightField field = new HeightField(open.content());
+                brush.raise(field, at, at, 0.5f);
+                TerrainState now = field.done();
+                once(() -> changeTerrain("times", "Raise", state -> now));
+                terrain.follow();
+                long shown = System.nanoTime();
+                open.history.undo();
+                terrain.follow();
+                worst[k] = Math.max(worst[k], (shown - start) / 1e6);
+                worst[2] = Math.max(worst[2], (System.nanoTime() - shown) / 1e6);
+            }
+        }
+        return worst;
     }
 
     /** For the scripted checks: looks at everything from there. */
@@ -1374,6 +1469,11 @@ public final class Editor {
                 if (TileView.isTileSet(context.assets(), asset)) {
                     openTileSet(at(new TileSetDocument(asset, context.assets().get(asset, JsonValue.class)),
                             context.assets().path(asset), false), frame);
+                    return;
+                }
+                if (MapEditor.isTerrain(context.assets(), asset)) {
+                    openTerrain(at(TerrainDocument.of(context.assets(), asset), context.assets().path(asset), false),
+                            frame);
                     return;
                 }
                 if (isDungeon(context.assets(), asset)) {
@@ -1707,6 +1807,127 @@ public final class Editor {
         LOG.info("Opened " + next.id());
     }
 
+    private void openTerrain(TerrainDocument next, boolean frame) {
+        TerrainEditor.Host host = null;
+        MapDocument.Item item = map == null ? null : map.terrain();
+        String before = terrainHosts.get(next.id());
+        if (item != null && item.text(MapDocument.TERRAIN).equals(next.id())) {
+            host = new TerrainEditor.Host(map.document().id(),
+                    map.document().unsaved() ? PrefabDocument.copy(map.document().json()) : null);
+            frame = false;
+        } else if (before != null && context.assets().contains(before) && isMap(context.assets(), before)) {
+            host = new TerrainEditor.Host(before, files.changed(before));
+        }
+        startOther(next.id());
+        terrain = new TerrainEditor(next, context.assets(), previews(), host, files, assetsDir(),
+                this::changeTerrain);
+        document.add(terrain.show(world));
+        if (terrain.host() != null) {
+            terrainHosts.put(next.id(), terrain.host().map());
+            try {
+                renderer.environment().show(terrain.environment());
+            } catch (RuntimeException e) {
+                LOG.warn("The environment of " + terrain.host().map() + " cannot be shown: " + e.getMessage());
+            }
+        }
+        clearFog();
+        if (frame) {
+            frameAll();
+        }
+        LOG.info("Opened " + next.id());
+    }
+
+    private void changeTerrain(String key, String label, UnaryOperator<TerrainState> change) {
+        TerrainDocument open = terrain.document();
+        if (!key.equals(changingKey)) {
+            finishChange();
+            changingKey = key;
+            open.beginStep(label);
+        }
+        open.change(change.apply(open.stepStart()));
+    }
+
+    /** A stroke has ended: the map's objects follow the ground, and both are one step. */
+    private void endTerrainStep() {
+        TerrainDocument open = terrain.document();
+        TerrainState before = open.stepStart();
+        Edit edit = open.takeStep();
+        if (edit == null) {
+            return;
+        }
+        MapDocument around = terrain.host() != null
+                && files.document(terrain.host().map()) instanceof MapDocument its ? its : null;
+        MapDocument.State moved = around == null ? null : terrain.moved(around.state(), before);
+        if (moved == null) {
+            open.history.record(edit);
+            return;
+        }
+        Map<EditHistory, Edit> parts = new LinkedHashMap<>();
+        parts.put(open.history, edit);
+        parts.put(around.history, around.edit(around.state(), moved, "Keep on the ground"));
+        EditHistory.runTogether(parts);
+        terrain.changedAround();
+    }
+
+    private void newTerrain() {
+        if (nameTerrain) {
+            nameTerrain = false;
+            newName.set("");
+            newTerrainSize = new TerrainEditor.Size(256, 1f);
+            newTerrain[0] = -40f;
+            newTerrain[1] = 160f;
+            newTerrain[2] = 0f;
+            newTerrain[3] = 0f;
+            ImGui.openPopup("New terrain###newTerrain");
+        }
+        if (!ImGui.beginPopupModal("New terrain###newTerrain", ImGuiWindowFlags.AlwaysAutoResize)) {
+            return;
+        }
+        ImGui.setNextItemWidth(240f);
+        ImGui.inputTextWithHint("##name", "name", newName);
+        newTerrainSize = TerrainEditor.Size.choose(newTerrainSize);
+        String[] names = {"lowest height, m", "highest height, m", "begins at, m", "hills of, m"};
+        String[] tips = {"How deep it can be dug", "How high it can grow; a smaller range is finer",
+            "The height of the flat ground, where Erase goes back to", "Some hills to begin with; 0 for flat ground"};
+        for (int i = 0; i < names.length; i++) {
+            newTerrainValue[0] = newTerrain[i];
+            ImGui.setNextItemWidth(160f);
+            if (ImGui.dragFloat(names[i], newTerrainValue, 0.5f, i < 3 ? -2000f : 0f, 2000f, "%.1f")) {
+                newTerrain[i] = newTerrainValue[0];
+            }
+            ImGui.setItemTooltip(tips[i]);
+        }
+        String name = newName.get().trim();
+        String wrong = newFileProblem(name, "terrain." + name, TerrainDocument.FOLDER, TerrainDocument.ENDING);
+        if (wrong == null && (newTerrain[1] - newTerrain[0] < 1f || newTerrain[1] - newTerrain[0] > 4000f
+                || newTerrain[2] < newTerrain[0] || newTerrain[2] > newTerrain[1])) {
+            wrong = "the lowest height must be below the first one, and that below the highest";
+        }
+        ImGui.textDisabled(wrong != null ? wrong : "terrain." + name + (map == null ? ""
+                : map.terrain() != null ? "; " + map.document().id() + " has a terrain already"
+                : ", put into " + map.document().id()));
+        ImGui.beginDisabled(wrong != null || !newTerrainSize.isGood());
+        if (ImGui.button("Create")) {
+            createTerrain(name, newTerrainSize, newTerrain[0], newTerrain[1], newTerrain[2], newTerrain[3]);
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endDisabled();
+        ImGui.sameLine();
+        if (ImGui.button("Cancel")) {
+            ImGui.closeCurrentPopup();
+        }
+        ImGui.endPopup();
+    }
+
+    /** It opens once the game has taken it over, and comes into the open map then. */
+    private void createTerrain(String name, TerrainEditor.Size size, float low, float high, float first, float hills) {
+        createdTilesIn = map == null || map.terrain() != null ? null : map.document().id();
+        create(at(new TerrainDocument("terrain." + name, TerrainDocument.empty(name, first),
+                TerrainDocument.ground(size.cells(), size.spacing(), low, high, first, hills),
+                TerrainDocument.FOLDER + name + TerrainDocument.NUMBERS), TerrainDocument.FOLDER + name
+                + TerrainDocument.ENDING, true));
+    }
+
     private void openTileSet(TileSetDocument next, boolean frame) {
         startOther(next.id());
         tileSet = new TileSetEditor(next, context.assets(), previews(), prefabPanel, this::changeTileSet);
@@ -1948,7 +2169,7 @@ public final class Editor {
         finishChange();
     }
 
-    /** The test area of a tile set is seen without the fog of the game's environment. */
+    /** The test area of a tile set and a terrain are seen without the fog of the game's environment. */
     private void clearFog() {
         String id = renderer.environment().current();
         if (id == null || files.hasUnsaved(id) || !"environment".equals(context.assets().type(id))) {
@@ -2000,6 +2221,10 @@ public final class Editor {
     private void switchTiles() {
         if (tiles != null) {
             files.open(tiles.host().map());
+        } else if (terrain != null) {
+            files.open(terrain.host().map());
+        } else if (map.tiles() == null) {
+            files.open(map.terrain().text(MapDocument.TERRAIN));
         } else {
             files.open(map.tiles().text(MapDocument.TILES));
         }
@@ -2015,7 +2240,9 @@ public final class Editor {
     }
 
     private void followTiles() {
-        if (tiles != null) {
+        if (terrain != null) {
+            terrain.follow();
+        } else if (tiles != null) {
             tiles.follow();
         } else if (tileSet != null) {
             tileSet.follow();
@@ -2034,7 +2261,10 @@ public final class Editor {
         }
         String id = createdTiles;
         createdTiles = null;
-        if (createdTilesIn != null && map != null && map.document().id().equals(createdTilesIn)) {
+        if (createdTilesIn != null && map != null && map.document().id().equals(createdTilesIn)
+                && MapEditor.isTerrain(context.assets(), id)) {
+            once(() -> map.addTerrain(id));
+        } else if (createdTilesIn != null && map != null && map.document().id().equals(createdTilesIn)) {
             fly.focus(point);
             MapDocument.Item made = map.document().make(MapDocument.freeName(map.document().state(), map.baseNames(),
                     MapDocument.stem(id)), new JsonReader().parse("{ \"tiles\": \"" + id + "\", \"position\": ["
@@ -2223,6 +2453,14 @@ public final class Editor {
         if (tiles != null) {
             tiles.leave();
             tiles = null;
+        }
+        if (terrain != null) {
+            terrain.leave();
+            terrain = null;
+            if (withoutFog != null) {
+                renderer.environment().preview(withoutFog, null);
+                withoutFog = null;
+            }
         }
         if (tileSet != null) {
             tileSet.leave();
@@ -2775,6 +3013,7 @@ public final class Editor {
     private Document<?> file() {
         return map != null ? map.document() : material != null ? material.document()
                 : environment != null ? environment.document() : tiles != null ? tiles.document()
+                : terrain != null ? terrain.document()
                 : tileSet != null ? tileSet.document() : dungeon != null ? dungeon.document() : prefab;
     }
 
@@ -3038,10 +3277,23 @@ public final class Editor {
             finishChange();
             return;
         }
+        if (terrain != null && terrain.isHeld()) {
+            terrain.stop();
+            finishChange();
+            return;
+        }
         finishChange();
         String other = history().undoBlockedBy();
         saveError = other == null ? null : "Undo the later changes in " + other + " first";
         history().undo();
+        followAround();
+    }
+
+    /** The map round an open terrain may have changed with it. */
+    private void followAround() {
+        if (terrain != null) {
+            terrain.changedAround();
+        }
     }
 
     private void redo() {
@@ -3050,12 +3302,16 @@ public final class Editor {
         String other = history().redoBlockedBy();
         saveError = other == null ? null : "Redo the earlier changes in " + other + " first";
         history().redo();
+        followAround();
     }
 
     /** A part that still follows the mouse is no change yet. */
     private void stopHeldTiles() {
         if (tiles != null && tiles.isHeld()) {
             tiles.stop();
+        }
+        if (terrain != null) {
+            terrain.stop();
         }
     }
 
@@ -3086,6 +3342,11 @@ public final class Editor {
         }
         if (tiles != null) {
             tiles.extent(all);
+            frame(all);
+            return;
+        }
+        if (terrain != null) {
+            terrain.extent(all);
             frame(all);
             return;
         }
@@ -3173,10 +3434,12 @@ public final class Editor {
     }
 
     /**
-     * Whether what is seen only shows the open file: a material, an environment, a tile map, a tile set or a dungeon.
+     * Whether what is seen only shows the open file: a material, an environment, a tile map, a tile set, a dungeon or
+     * a terrain.
      */
     public boolean looksOnly() {
-        return material != null || environment != null || tiles != null || tileSet != null || dungeon != null;
+        return material != null || environment != null || tiles != null || tileSet != null || dungeon != null
+                || terrain != null;
     }
 
     private boolean canTransform(TransformTool.Kind kind) {
@@ -3428,6 +3691,8 @@ public final class Editor {
         DebugOverlay debug = context.debug();
         if (tiles != null) {
             tiles.shapes(debug, grid);
+        } else if (terrain != null) {
+            terrain.shapes(debug);
         } else if (grid) {
             fly.focus(point);
             int cx = Math.round(point.x);
@@ -3456,7 +3721,7 @@ public final class Editor {
         IntArray shown = shown();
         for (int i = 0; i < shown.size; i++) {
             int e = shown.get(i);
-            if (tiles == null && tileSet == null && dungeon == null && hasMarker(e)) {
+            if (tiles == null && tileSet == null && dungeon == null && terrain == null && hasMarker(e)) {
                 world.transforms().getWorldPosition(e, position);
                 debug.sphere(position.x, position.y, position.z, MARKER,
                         world.has(e, SpawnPoint.class) ? SPAWN : isLight(e) ? LIGHT : OTHER);
@@ -3506,11 +3771,15 @@ public final class Editor {
         } else if (tiles != null) {
             onHandle |= tiles.pointer(view.pointerTaken() || question != null || flying || taken || panning ? null
                     : tools.ray(ImGui.getMousePosX() - view.x(), ImGui.getMousePosY() - view.y()), free, ctrl());
+        } else if (terrain != null) {
+            onHandle |= terrain.pointer(view.pointerTaken() || question != null || flying || taken || panning ? null
+                    : tools.ray(ImGui.getMousePosX() - view.x(), ImGui.getMousePosY() - view.y()), free, ctrl(),
+                    shift());
         } else if (map != null && !map.isPlacing() && handlesShown) {
             onHandle |= shapeHandles.pointer(map, tools, view, free, settings.step(TransformTool.Kind.MOVE, ctrl()));
         }
         boolean held = environment != null && environment.isHeld() || tiles != null && tiles.isHeld()
-                || shapeHandles.isHeld();
+                || terrain != null && terrain.isHeld() || shapeHandles.isHeld();
         if (!dragging && !taken && !held && (changing >= 0 || changingKey != null) && !ImGui.isAnyItemActive()) {
             finishChange();   // an inspector or component field was let go
         }
@@ -3558,6 +3827,11 @@ public final class Editor {
             if (on != null) {
                 files.open(on);
             }
+        } else if (terrain != null) {
+            String on = panels && panelShown ? terrain.draw() : null;
+            if (on != null) {
+                files.open(on);
+            }
         } else if (tileSet != null) {
             if (panels && panelShown) {
                 tileSet.draw();
@@ -3570,6 +3844,7 @@ public final class Editor {
         question();
         prefabName();
         newTiles();
+        newTerrain();
     }
 
     /**
@@ -3705,7 +3980,11 @@ public final class Editor {
     /** Records the change being made as one edit, if it changed anything. */
     private void finishChange() {
         if (changingKey != null) {
-            file().endStep();
+            if (terrain != null) {
+                endTerrainStep();
+            } else {
+                file().endStep();
+            }
             changingKey = null;
         }
         if (changing < 0) {
@@ -3900,6 +4179,10 @@ public final class Editor {
             ImGui.sameLine();
             newTileSet();
             newDungeon();
+            ImGui.sameLine();
+            if (ImGui.button("New terrain")) {
+                nameTerrain = true;
+            }
             ImGui.setNextItemWidth(-ImGui.getFrameHeight() - 6f);
             ImGui.inputTextWithHint("##openFilter", "filter", filter);
             ImGui.sameLine();
@@ -4005,7 +4288,8 @@ public final class Editor {
                 : isPrefab(assets, id) ? OpenTree.Kind.PREFAB : isMap(assets, id) ? OpenTree.Kind.MAP
                 : TileView.isTileMap(assets, id) ? OpenTree.Kind.TILE_MAP
                 : TileView.isTileSet(assets, id) ? OpenTree.Kind.TILE_SET
-                : isDungeon(assets, id) ? OpenTree.Kind.DUNGEON : null;
+                : isDungeon(assets, id) ? OpenTree.Kind.DUNGEON
+                : MapEditor.isTerrain(assets, id) ? OpenTree.Kind.TERRAIN : null;
     }
 
     /** The first loaded map by ID; null for none. */

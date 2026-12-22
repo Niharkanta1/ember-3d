@@ -162,6 +162,16 @@ final class PrefabFiles {
         return text;
     }
 
+    /** The bytes of a file, or null when there is none. */
+    static byte[] readBytes(Path assetsDir, String path) throws IOException {
+        Path file = inside(assetsDir, path);
+        return Files.exists(file) ? Files.readAllBytes(file) : null;
+    }
+
+    static void saveBytes(Path assetsDir, String path, byte[] bytes) throws IOException {
+        SafeWrite.write(inside(assetsDir, path), bytes);
+    }
+
     private static Path inside(Path assetsDir, String path) throws IOException {
         Path root = assetsDir.toAbsolutePath().normalize();
         Path file = root.resolve(path).normalize();
