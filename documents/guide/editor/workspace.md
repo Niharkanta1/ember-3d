@@ -1,0 +1,96 @@
+# The workspace: panels, tabs, commands, keys and the log
+
+![A map open beside a prefab, with an object selected through a line of the log](img/workspace-window.png)
+
+## The window
+| Part | What it is |
+|---|---|
+| Menu bar | Every command, with its key. Rest the mouse on one to read what it does |
+| **Scene** / **Game**, in the middle | The map or prefab you edit, or the running game. It is the same panel; its name says which |
+| Tabs in it | The open maps, prefabs and models. A dot means changes that are not saved |
+| Toolbar in it | The commands used most. Blue is switched on. The small bar over the picture has the snap steps |
+| Left | While editing: **Map** (or **Objects**) and **Open**. While the game runs: **Entities** and **Time** |
+| Right | What is selected: **Object**, **Components** or **Inspector**; and **Place**, to add things to a map |
+| Below | **Log**, **Assets**, **Build** |
+| Status line | What the mouse does now, how many files are not saved, frames a second |
+
+## Arrange it
+- **Move a panel:** drag it by its tab. Blue squares show where it can go; beside another panel, or onto it as a tab.
+- **Close it** with its cross. **Open it** in the *Window* menu, where a tick marks the open ones.
+- **Text size:** Ctrl + = and Ctrl + -, from 80 to 200%; Ctrl + 0 is the size the display asks for.
+- **Back to the start:** *Window > Reset layout* puts every panel back and opens the standard ones.
+
+The panels, the text size and the size of the window are the same at the next start, for all projects.
+
+## Several files at once
+1. Choose a map, prefab or model in the **Open** panel. It gets a tab.
+2. Choose another. The first one stays open, with its changes and its undo steps.
+3. Click a tab, or press **Ctrl + Tab**, to go between them. Each remembers its own camera.
+4. **Ctrl + S** saves the file in front, **Ctrl + Shift + S** all of them. **Ctrl + W** closes the tab, and asks first
+   if it has changes.
+
+Going back to the game with F2 no longer asks: the file stays open. The editor asks about every file with changes when
+you close the project or the window. The files of a project are open again when you open it next time, and if you were
+editing, the editor is too. Undo steps do not outlast the program.
+
+A model or glTF level has a tab too, but its test moves are lost when you leave it; the editor asks.
+
+## Find anything: F3
+Press **F3** and type a part of a name. It finds commands, objects of the open map, and assets.
+
+![The search with one command found](img/workspace-search.png)
+
+Up and Down choose, Enter does it, Escape closes. Grey entries cannot be done now.
+
+## Keys
+| Key | Does | Works |
+|---|---|---|
+| **F3** | Search | also while typing |
+| **Ctrl + Tab**, **Ctrl + Shift + Tab** | Next file, previous file | also while typing |
+| **Ctrl + S**, **Ctrl + Shift + S** | Save, save all | also while typing |
+| **Ctrl + W** | Close file | also while typing |
+| **Ctrl + R** | Reload changed code | everywhere |
+| **F2** | Edit, or back to the game | everywhere |
+| **F5** | Play the map | also while typing |
+| **Ctrl + =**, **Ctrl + -**, **Ctrl + 0** | Larger, smaller, standard text | also while typing |
+| W, E, R, X, G, C | Handles, axes, grid, shapes | only with the mouse over the scene |
+| The others of [chapter 04b](../04b-map-and-prefab-editor.md) | Undo, duplicate, delete, look at ... | unless you type |
+
+While the game runs and has the keyboard, only the keys that work everywhere are the editor's; the rest are the game's.
+
+**Change a key:** *Window > Keys* lists every command. Click its key, then press the new one; Escape leaves it. **None**
+takes the key away, **Standard** brings the first one back. A key that is taken is refused, with the name of its
+command.
+
+![The Keys panel](img/workspace-keys.png)
+
+Keys go by their place on a US keyboard: on a German one, the key for Z is the one marked Y.
+
+## The log
+Choose how much it shows (**Errors**, **Warnings**, **Info**, **All**) and type to filter. An exception stays together
+with its lines. **Copy** puts what is shown on the clipboard.
+
+Underlined words can be clicked:
+| Click | What happens |
+|---|---|
+| A map, prefab or model, such as `map.yard` | It opens in a tab |
+| An object: `map.yard, object "crate-1"` | Its map opens, the object is selected and the camera goes to it |
+| Another asset, or a file such as `Player.java` | It opens in the program your computer uses for such files |
+
+## Where it is kept
+In `.ember3d/editor` in your user folder: `layout.ini` (panels), `workspace.json` (open panels, text size, window),
+`open-files.json` (files of each project), `keys.json` (only the keys you changed), `projects.json` (last projects).
+```json
+{ "version": 1, "keys": { "scene.grid": ["Shift+G"], "file.close": [] } }
+```
+Deleting a file brings the standard back. One that cannot be read is renamed to `....broken`, with a warning in the log.
+
+## If something does not work
+| You see | Reason and remedy |
+|---|---|
+| A panel is gone | *Window* menu; or *Window > Reset layout* |
+| W, E or G does nothing | The mouse is not over the scene, or a text field has the keyboard: click into the scene |
+| Keys act in the game, not in the editor | The game has the keyboard. Press F2, or click another panel |
+| "This panel failed: ..." | An error in that panel only. **Try again**, and report the lines in the log |
+| Buttons are cut off in a side panel | Make the panel wider or the text smaller |
+| A key you changed is not used | The log's warnings say why: another command has it |

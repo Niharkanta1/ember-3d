@@ -8,7 +8,8 @@ import java.util.Objects;
 
 /**
  * What stays of the editor when its game ends (F3-102): the open map with its undo steps, or the open prefab's data,
- * and the camera. It holds nothing of the game's classes, so they can be let go and loaded again.
+ * and the camera. After {@link #forgetGame} it holds nothing of the game's classes, so they can be let go and loaded
+ * again.
  */
 public final class KeptFile {
 
@@ -22,6 +23,7 @@ public final class KeptFile {
     List<Integer> selected = List.of();
     JsonValue prefab;
     boolean prefabChanged;
+    PrefabDocument openPrefab;   // with the history, while the game that made them runs; its steps know its classes
     boolean editing;
     final FlyCamera fly = new FlyCamera();
 
@@ -43,7 +45,16 @@ public final class KeptFile {
         this.editing = editing;
     }
 
-    /** How many steps can be undone; 0 for a prefab, which keeps only its last state. */
+    /** Lets go of what knows the game's classes: a prefab's undo steps. */
+    public void forgetGame() {
+        if (prefab != null) {
+            prefabChanged = unsaved() && !isNew;
+            openPrefab = null;
+            history = null;
+        }
+    }
+
+    /** How many steps can be undone; 0 for a prefab whose game has ended, which keeps only its last state. */
     public int steps() {
         return history == null ? 0 : history.changesSinceOpen();
     }

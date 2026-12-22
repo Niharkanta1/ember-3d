@@ -1,8 +1,8 @@
 # F3-118 — The editor's workspace
 
-- Status: Approved 2026-12-22
+- Status: Implemented 2026-12-22 (approved 2026-12-22)
 - Phase: 7
-- Module / package: `ember-editor`
+- Module / package: `ember-editor`; the registry in `ember-devtools`
 - Depends on: F3-102
 - Tasks: I3-1105
 - Requirements: ED-003 to 008, EQ-09
@@ -52,3 +52,38 @@ pictures.
 
 ## Risks and open questions
 Letters of keyboards other than US: keys are taken by place, as Blender's defaults assume. *Proposed:* yes.
+
+## Implementation notes (2026-12-22)
+**Delivered:** in `ember-devtools` `Command`, `Commands`, `Key` (one registry for menus, toolbar, keys and search),
+`OpenFiles`, `PanelFlags`; in `ember-editor` `Workspace`, `LayoutFile`, `KeysFile`, `Tabs`, `LogLines`, `LogLinks`,
+`SourceFiles`, `LogPanel`, `KeysPanel`, `SearchBox`, `Look`. Guide: `guide/editor/workspace.md`.
+
+**How it works**
+- The registry is in `ember-devtools`, for the map editor's commands are there and also serve F2 inside a game. It is
+  filled once at the start; its commands ask which game runs now, so keys and conflicts do not depend on a game.
+- Contexts: everywhere (also while the game has the keyboard), also while typing, unless typing, over the scene. The
+  narrowest one wins when a key is in two.
+- A tab holds a `KeptFile`, the same thing that outlives a reload. The editor shows one file and hands the one it leaves
+  to the program, with its undo steps and camera.
+- The layout is ImGui's own text behind a line with a version. It is checked before ImGui reads it.
+- An exception halfway through a panel leaves ImGui's stacks open; its error recovery closes them at the frame's end.
+- Log lines keep exceptions as text, since a `Throwable` would hold the classes of a game that has ended.
+- A click in the log opens only texts and pictures inside the project or the engine, never something that could run.
+
+**Checked** by `gradlew :ember-editor:runChecks` in a real window: two tabs with their steps, a click on a tab, Ctrl +
+Tab, Ctrl + W, G over the scene, G in a text field and G beside the scene (through the window's own key events), the
+search, a link to an object, a panel that fails, text at 150 and 200%, a second start with the moved log, the files
+and the text size, and the reset. The F2 editor inside demo-physics was run by a throwaway script: keys, undo, redo,
+F2 twice.
+
+**Deviations**
+- *Hierarchy* and *Inspector* are still Phase 4b's panels (Map or Objects; Object, Components or Inspector): I3-1120 and
+  I3-1150 bring the new ones. Assets is the dev tools' list until I3-1140.
+- Models and glTF levels have tabs too, without undo steps when one comes back to them.
+- F2 no longer asks about changes in the program: the file stays open.
+- The window's size is kept as well.
+- *Reopen*, after a file changed on disk, asks before it gives up changes.
+
+**Not checked:** use by hand, docking by drag, a display scale other than 100% (only the text setting), opening a file
+in another program, the question with several files, macOS and Linux. Side panels cut off some buttons at 150% and
+more; their fields have fixed widths until I3-1150 replaces them.

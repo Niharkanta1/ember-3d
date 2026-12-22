@@ -47,7 +47,8 @@ in the **Open** panel on the right: a prefab, a map, or a model or room to look 
 | F2 | Back to the game |
 
 The toolbar has the same tools as buttons, and the snap steps: 0.5 m, 15° and 0.1 at first. If unsaved changes would be
-lost, the editor asks first.
+lost, the editor asks first. In the editor program several files stay open as tabs, keys can be changed, and the letters
+work only with the mouse over the scene ([The workspace](editor/workspace.md)).
 
 The panels can be moved by their titles. On a small window, Open and Place overlap at first.
 

@@ -1,0 +1,132 @@
+package dev.ember3d.editor;
+
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.JsonWriter;
+import dev.ember3d.devtools.internal.PanelFlags;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * How the user left the editor (F3-118), for all projects: which panels are open, the size of the text and the window,
+ * and for each project the files that were open.
+ */
+final class Workspace {
+
+    static final int LEAST_SCALE = 80;
+    static final int MOST_SCALE = 200;
+
+    /** The files that were open in a project. @param active the one that was shown, or null */
+    record OpenIds(List<String> ids, String active, boolean editing) {
+        static final OpenIds NONE = new OpenIds(List.of(), null, false);
+    }
+
+    private final Path file;
+    private final Path filesFile;
+    final PanelFlags panels = new PanelFlags();
+    final LayoutFile layout;
+    final KeysFile keys;
+    int scale = 100;
+    int width = 1600;
+    int height = 900;
+    boolean maximised;
+    private String written;
+
+    /** @param dir the user's folder for the editor's own files */
+    Workspace(Path dir) {
+        file = dir.resolve("workspace.json");
+        filesFile = dir.resolve("open-files.json");
+        layout = new LayoutFile(dir.resolve("layout.ini"));
+        keys = new KeysFile(dir.resolve("keys.json"));
+        JsonValue json = read(file);
+        if (json != null) {
+            scale(json.getInt("scale", scale));
+            width = Math.max(640, json.getInt("width", width));
+            height = Math.max(400, json.getInt("height", height));
+            maximised = json.getBoolean("maximised", false);
+            JsonValue open = json.get("panels");
+            for (JsonValue v = open == null ? null : open.child; v != null; v = v.next) {
+                panels.of(v.name, v.asBoolean()).set(v.asBoolean());
+            }
+        }
+        written = text();
+    }
+
+    void scale(int percent) {
+        scale = Math.max(LEAST_SCALE, Math.min(MOST_SCALE, percent));
+    }
+
+    /** Writes the settings when they have changed since the last time. */
+    void saveChanges() {
+        String now = text();
+        if (!now.equals(written)) {
+            written = now;
+            SetAside.write(file, now);
+        }
+    }
+
+    private String text() {
+        JsonValue json = new JsonValue(JsonValue.ValueType.object);
+        json.addChild("version", new JsonValue(1));
+        json.addChild("scale", new JsonValue(scale));
+        json.addChild("width", new JsonValue(width));
+        json.addChild("height", new JsonValue(height));
+        json.addChild("maximised", new JsonValue(maximised));
+        JsonValue open = new JsonValue(JsonValue.ValueType.object);
+        panels.all().forEach((name, flag) -> open.addChild(name, new JsonValue(flag.get())));
+        json.addChild("panels", open);
+        return json.prettyPrint(JsonWriter.OutputType.json, 80);
+    }
+
+    /** The files that were open in a project when it was last shown. */
+    OpenIds files(Path project) {
+        JsonValue json = read(filesFile);
+        JsonValue entry = json == null ? null : json.get(project.toString());
+        if (entry == null || !entry.isObject() || entry.get("files") == null) {
+            return OpenIds.NONE;
+        }
+        List<String> ids = new ArrayList<>();
+        for (JsonValue v = entry.get("files").child; v != null; v = v.next) {
+            ids.add(v.asString());
+        }
+        String active = entry.getString("active", null);
+        return new OpenIds(ids, ids.contains(active) ? active : null, entry.getBoolean("editing", false));
+    }
+
+    void files(Path project, OpenIds files) {
+        JsonValue json = read(filesFile);
+        if (json == null) {
+            json = new JsonValue(JsonValue.ValueType.object);
+        }
+        json.remove(project.toString());
+        JsonValue entry = new JsonValue(JsonValue.ValueType.object);
+        JsonValue ids = new JsonValue(JsonValue.ValueType.array);
+        files.ids().forEach(id -> ids.addChild(new JsonValue(id)));
+        entry.addChild("files", ids);
+        if (files.active() != null) {
+            entry.addChild("active", new JsonValue(files.active()));
+        }
+        entry.addChild("editing", new JsonValue(files.editing()));
+        json.addChild(project.toString(), entry);
+        SetAside.write(filesFile, json.prettyPrint(JsonWriter.OutputType.json, 80));
+    }
+
+    private static JsonValue read(Path file) {
+        if (!Files.isRegularFile(file)) {
+            return null;
+        }
+        try {
+            JsonValue json = new JsonReader().parse(Files.readString(file));
+            if (json != null && json.isObject()) {
+                return json;
+            }
+            SetAside.broken(file, "it is no JSON object");
+        } catch (IOException | RuntimeException e) {
+            SetAside.broken(file, e.getMessage());
+        }
+        return null;
+    }
+}

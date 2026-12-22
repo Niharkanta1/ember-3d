@@ -21,9 +21,10 @@ Gradle's words. Otherwise it opens in less than a second.
 | **Entities**, **Inspector** | What lives in the game's world, and its components with values you can change; nothing of it is saved |
 | **Time** | Pause, single steps and slow motion |
 | **Build** | What Gradle said last |
-| *Panels* menu | More: frame times, events, assets, camera, lighting, shaders, animation, debug drawing |
+| **Log** | What the engine and the game say; assets, objects and files in it can be clicked |
+| *Window* menu | More: frame times, events, assets, camera, lighting, shaders, animation, debug drawing |
 
-Drag a panel by its tab to put it elsewhere. The layout starts anew with each start for now (I3-1105 keeps it).
+How to arrange them, work with several files, search and change keys is in [The workspace](workspace.md).
 
 ## Keys
 | Key | Does |
@@ -32,6 +33,7 @@ Drag a panel by its tab to put it elsewhere. The layout starts anew with each st
 | **F2** | Opens the map and prefab editor over the game, and goes back to the game |
 | **F5** | Plays the open map (while editing it) |
 | **Ctrl + S** | Saves the open map or prefab |
+| **F3** | Finds commands, objects and assets |
 
 Everything about editing maps and prefabs is in [chapter 04b](../04b-map-and-prefab-editor.md). It works here as it does
 in a game, with its panels docked at the sides.
@@ -43,9 +45,9 @@ in a game, with its panels docked at the sides.
 2. Press **Ctrl + R**. The old game goes on while Gradle builds.
 3. The game starts again with the new code.
 
-What stays: the open map with its undo steps and selection, the camera, and an open prefab with its changes. If you were
-editing, the editor is open again. What does not stay: the state of the running game, a prefab's undo steps, and moves
-tried in a glTF level.
+What stays: the open maps with their undo steps and selection, the camera, and open prefabs with their changes. If you
+were editing, the editor is open again. What does not stay: the state of the running game, prefabs' undo steps, and
+moves tried in a glTF level.
 
 If the code does not compile, the game keeps its last classes and the Build panel shows the error.
 

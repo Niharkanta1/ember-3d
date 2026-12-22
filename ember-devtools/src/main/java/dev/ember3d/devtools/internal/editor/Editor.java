@@ -51,8 +51,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.IntSupplier;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
 /**
@@ -65,15 +69,19 @@ public final class Editor {
 
     /** What the handles do. */
     private enum Tool {
-        MOVE("Move (W)", Operation.TRANSLATE),
-        ROTATE("Rotate (E)", Operation.ROTATE_X | Operation.ROTATE_Y | Operation.ROTATE_Z),
-        SCALE("Scale (R)", Operation.SCALE);
+        MOVE("Move (W)", "Move", Input.Keys.W, Operation.TRANSLATE),
+        ROTATE("Rotate (E)", "Rotate", Input.Keys.E, Operation.ROTATE_X | Operation.ROTATE_Y | Operation.ROTATE_Z),
+        SCALE("Scale (R)", "Scale", Input.Keys.R, Operation.SCALE);
 
         final String label;
+        final String word;
+        final int key;
         final int operation;
 
-        Tool(String label, int operation) {
+        Tool(String label, String word, int key, int operation) {
             this.label = label;
+            this.word = word;
+            this.key = key;
             this.operation = operation;
         }
     }
@@ -101,6 +109,8 @@ public final class Editor {
     private final IntConsumer select;
     private final GameProject project;   // null: the game says nothing about itself
     private final ViewArea view;
+    private final OpenFiles files;       // null: one file at a time, in a game's dev build
+    private final Commands ownKeys;      // null: the editor program reads the keys
 
     private EditorScene scene;   // not null from tryOpen() until the scene has exited
     private World world;         // not null while the scene runs
@@ -151,6 +161,7 @@ public final class Editor {
 
     // Toolbar settings; kept until the game closes.
     private Tool tool = Tool.MOVE;
+    private boolean moveAgain;   // a prefab took the place of Move, which the next map gets back
     private boolean worldAxes = true;
     private boolean snapping = true;
     private boolean grid = true;
@@ -204,9 +215,17 @@ public final class Editor {
      * @param select selects an entity in the dev tools ({@link World#NONE} for none)
      * @param project what the game says about itself, or null
      * @param view where the game's picture is
+     * @param files keeps other files open and reads the keys (F3-118); null when nothing does
      */
     public Editor(EngineContext context, Renderer renderer, IntSupplier selection, IntConsumer select,
-            GameProject project, ViewArea view) {
+            GameProject project, ViewArea view, OpenFiles files) {
+        this.files = files;
+        if (files == null) {
+            ownKeys = new Commands();
+            commands(() -> this).forEach(ownKeys::add);
+        } else {
+            ownKeys = null;
+        }
         this.project = project;
         this.view = Objects.requireNonNull(view, "view");
         this.context = Objects.requireNonNull(context, "context");
@@ -241,7 +260,13 @@ public final class Editor {
     /** Returns to the game; asks first when there are changes. */
     public void requestClose() {
         if (isOpen()) {
-            settle(() -> unlessChanged(() -> context.scenes().pop()));
+            settle(() -> {
+                if (files != null && isFile()) {
+                    context.scenes().pop();   // the file stays open, with its changes
+                } else {
+                    unlessChanged(() -> context.scenes().pop());
+                }
+            });
         }
     }
 
@@ -268,10 +293,13 @@ public final class Editor {
     // ---- Kept while the game is loaded again (F3-102) ----
 
     /**
-     * What is open now, to give to the editor of the game loaded next or to save. The map's undo steps are shared, not
-     * copied: only one editor may go on with them. Test moves in a glTF level are not kept.
+     * What is open now, to give to the editor of the game loaded next, to save, or to show again later. Undo steps are
+     * shared, not copied: only one editor may go on with them. Test moves in a glTF level are not kept.
      */
     public KeptFile keep() {
+        if (restoring != null) {
+            return restoring;   // it waits for the editor to open
+        }
         endDrag();
         finishChange();
         KeptFile kept = new KeptFile();
@@ -287,12 +315,12 @@ public final class Editor {
         kept.onDisk = fileOnDisk;
         if (map != null) {
             kept.map = map.document();
-            kept.history = history;
             kept.selected = List.copyOf(map.selection());
         } else {
             kept.prefab = prefab.json();
-            kept.prefabChanged = history.unsaved();
+            kept.openPrefab = prefab;
         }
+        kept.history = history;
         return kept;
     }
 
@@ -302,14 +330,6 @@ public final class Editor {
             throw new IllegalStateException("The editor is in use already");
         }
         fly.set(kept.fly);
-        if (kept.map != null) {
-            map = new MapEditor(context, renderer, previews(), schema(), kept.map, roomCell(), shapeProblems,
-                    this::changeMap, project);
-            history = kept.history;
-            filePath = kept.path;
-            fileIsNew = kept.isNew;
-            fileOnDisk = kept.onDisk;
-        }
         restoring = kept;
     }
 
@@ -323,26 +343,194 @@ public final class Editor {
     private void restoreInWorld() {
         KeptFile kept = restoring;
         restoring = null;
-        if (kept == null) {
+        if (kept != null) {
+            show(kept);
+        }
+    }
+
+    /** Goes on with a kept file in place of what is open; on failure what was open stays. */
+    private void show(KeptFile kept) {
+        fly.set(kept.fly);
+        if (kept.id == null) {
             return;
         }
-        if (kept.map != null) {
-            for (int number : kept.selected) {
-                map.select(number, true);
-            }
-        } else if (kept.prefab != null) {
-            try {
+        try {
+            if (kept.map != null) {
+                openMap(kept.map, kept.path, kept.isNew, false);
+                history = kept.history;
+                for (int number : kept.selected) {
+                    map.select(number, true);
+                }
+            } else if (kept.openPrefab != null) {
+                openPrefab(kept.openPrefab, kept.path, kept.isNew, false);
+                history = kept.history;
+            } else {
                 JsonValue before = kept.isNew || !kept.prefabChanged ? kept.prefab : previews().data(kept.id);
                 openPrefab(kept.id, kept.path, before, kept.isNew, false);
                 if (kept.prefabChanged && !kept.isNew) {
                     history.run(prefab.edit(kept.prefab, "Changes from before the reload"));
                 }
-                fileOnDisk = kept.onDisk;
-            } catch (RuntimeException e) {
-                LOG.error("Cannot open " + kept.id + " again", e);
-                error = "Cannot open " + kept.id + " again: " + e.getMessage();
+            }
+            fileOnDisk = kept.onDisk;
+            changedOnDisk = !kept.isNew && !Objects.equals(readFile(), fileOnDisk);
+        } catch (RuntimeException e) {
+            LOG.error("Cannot open " + kept.id + " again", e);
+            error = "Cannot open " + kept.id + " again: " + e.getMessage();
+        }
+    }
+
+    // ---- For the editor program (F3-118) ----
+
+    /** The asset that is open now, or that waits for the editor to open; null for none. */
+    public String openId() {
+        return restoring != null ? restoring.id : isOpen() && document != null ? document.asset() : null;
+    }
+
+    /** Whether the open map or prefab has changes that are not saved. */
+    public boolean openIsUnsaved() {
+        return restoring != null ? restoring.unsaved() : isFile() && unsaved();
+    }
+
+    /** Whether an ID is something this can open. */
+    public boolean canOpen(String id) {
+        Assets assets = context.assets();
+        return assets.contains(id) && assets.isLoaded(id)
+                && ("model".equals(assets.type(id)) || isPrefab(assets, id) || isMap(assets, id));
+    }
+
+    /** Opens an asset in the open editor; {@link OpenFiles#leaving} gets the file that was open. */
+    public void openAsset(String id) {
+        finishChange();
+        unlessChanged(() -> open(id, true));
+    }
+
+    /** Shows a kept file in the open editor; {@link OpenFiles#leaving} gets the file that was open. */
+    public void showKept(KeptFile kept) {
+        finishChange();
+        unlessChanged(() -> show(kept));
+    }
+
+    /** Closes the open map or prefab without asking; its changes are lost. */
+    public void closeOpen() {
+        restoring = null;
+        if (!isOpen() || document == null) {
+            return;
+        }
+        endDrag();
+        finishChange();
+        select.accept(World.NONE);
+        document.close();
+        closeFile();
+        document = null;
+        history = new EditHistory(UNDO_STEPS);
+        problems.clear();
+        error = null;
+        changedOnDisk = false;
+    }
+
+    /** The names of the open map's objects. */
+    public List<String> objectNames() {
+        return map == null ? List.of() : map.document().state().items().stream().map(MapDocument.Item::name).toList();
+    }
+
+    /** Selects an object of the open map by its name and looks at it; false when there is none. */
+    public boolean selectObject(String name) {
+        for (MapDocument.Item item : map == null ? List.<MapDocument.Item>of() : map.document().state().items()) {
+            if (item.name().equals(name)) {
+                map.stopPlacing();
+                map.select(item.number(), false);
+                select.accept(map.mainEntity());
+                frameSelection();
+                return true;
             }
         }
+        return false;
+    }
+
+    /** What the mouse and keys do now, for the status line. */
+    public String hint() {
+        if (map != null && map.isPlacing()) {
+            return "Click puts one down; Escape ends placing";
+        }
+        return flying ? "W A S D and Q E fly, Shift faster" : dragging ? "Ctrl turns snapping round"
+                : "Right mouse + W A S D flies, middle mouse pans, the wheel zooms; click selects, Shift + click adds";
+    }
+
+    /**
+     * Everything the editor's keys and menus do.
+     *
+     * @param editor the editor now, or null while no game runs; commands stay while games come and go
+     */
+    public static List<Command> commands(Supplier<Editor> editor) {
+        List<Command> out = new ArrayList<>();
+        Command.Context typing = Command.Context.TYPING;
+        Command.Context panels = Command.Context.PANELS;
+        Command.Context scene = Command.Context.SCENE;
+        add(out, editor, "file.save", "File", "Save", "Writes the open map or prefab",
+                List.of(Key.ctrl(Input.Keys.S)), typing, Editor::isFile, null, e -> e.settle(() -> e.save(null)));
+        add(out, editor, "edit.undo", "Edit", "Undo", "Takes the last change back",
+                List.of(Key.ctrl(Input.Keys.Z)), panels, e -> !e.dragging && e.history.undoLabel() != null, null,
+                Editor::undo);
+        add(out, editor, "edit.redo", "Edit", "Redo", "Makes the change again that was taken back",
+                List.of(Key.ctrl(Input.Keys.Y), Key.ctrlShift(Input.Keys.Z)), panels,
+                e -> !e.dragging && e.history.redoLabel() != null, null, Editor::redo);
+        add(out, editor, "edit.duplicate", "Edit", "Duplicate", "Copies the selected objects of the map",
+                List.of(Key.ctrl(Input.Keys.D)), panels, Editor::hasMap, null, e -> e.once(e.map::duplicateSelection));
+        add(out, editor, "edit.delete", "Edit", "Delete", "Deletes the selected objects of the map",
+                List.of(Key.of(Input.Keys.FORWARD_DEL), Key.of(Input.Keys.DEL)), panels, Editor::hasMap, null,
+                e -> e.once(e.map::deleteSelection));
+        add(out, editor, "edit.selectAll", "Edit", "Select all", "Selects every object of the map",
+                List.of(Key.ctrl(Input.Keys.A)), panels, Editor::hasMap, null, e -> e.map.selectAll());
+        add(out, editor, "edit.stopPlacing", "Edit", "Stop placing", "Ends putting down objects with each click",
+                List.of(Key.of(Input.Keys.ESCAPE)), panels, e -> e.hasMap() && e.map.isPlacing(), null,
+                e -> e.map.stopPlacing());
+        for (Tool tool : Tool.values()) {
+            add(out, editor, "tool." + tool.word.toLowerCase(Locale.ROOT), "Scene", tool.word,
+                    tool.word + " the selected objects with handles", List.of(Key.of(tool.key)), scene,
+                    e -> e.toolKeys() && (e.prefab == null || tool != Tool.MOVE), e -> e.tool == tool,
+                    e -> e.tool = tool);
+        }
+        add(out, editor, "scene.worldAxes", "Scene", "World axes",
+                "Handles along the world's axes, or along the object's own", List.of(Key.of(Input.Keys.X)), scene,
+                Editor::toolKeys, e -> e.worldAxes, e -> e.worldAxes = !e.worldAxes);
+        add(out, editor, "scene.snap", "Scene", "Snap",
+                "Moves, turns and scales in steps; Ctrl turns it round in a drag",
+                List.of(), scene, Editor::toolKeys, e -> e.snapping, e -> e.snapping = !e.snapping);
+        add(out, editor, "scene.grid", "Scene", "Grid", "Shows the ground grid", List.of(Key.of(Input.Keys.G)), scene,
+                Editor::toolKeys, e -> e.grid, e -> e.grid = !e.grid);
+        add(out, editor, "scene.shapes", "Scene", "Shapes", "Shows colliders and other shapes of the open file",
+                List.of(Key.of(Input.Keys.C)), scene, Editor::toolKeys, e -> e.shapes, e -> e.shapes = !e.shapes);
+        add(out, editor, "scene.postEffects", "Scene", "Post effects", "Shows the game's post effects while editing",
+                List.of(), scene, Editor::toolKeys, e -> e.postEffects, e -> {
+                    e.postEffects = !e.postEffects;
+                    e.usePostEffects(e.postEffects);
+                });
+        add(out, editor, "scene.frame", "Scene", "Look at selection", "Moves the camera to the selected objects",
+                List.of(Key.of(Input.Keys.F)), panels, Editor::toolKeys, null, Editor::frameSelection);
+        add(out, editor, "scene.frameAll", "Scene", "Look at everything", "Moves the camera so that everything shows",
+                List.of(Key.of(Input.Keys.HOME)), panels, Editor::toolKeys, null, Editor::frameAll);
+        add(out, editor, "game.play", "Game", "Play map", "Saves the open map and plays it in the game",
+                List.of(Key.of(Input.Keys.F5)), typing, e -> e.map != null && e.playIn < 0f, null,
+                e -> e.settle(e::play));
+        return out;
+    }
+
+    private static void add(List<Command> out, Supplier<Editor> editor, String id, String menu, String name,
+            String tooltip, List<Key> keys, Command.Context context, Predicate<Editor> allowed,
+            Predicate<Editor> checked, Consumer<Editor> run) {
+        BooleanSupplier on = checked == null ? null : () -> editor.get() != null && checked.test(editor.get());
+        out.add(new Command(id, menu, name, tooltip, keys, context, () -> {
+            Editor e = editor.get();
+            return e != null && e.isOpen() && e.question == null && allowed.test(e);
+        }, on, () -> run.accept(editor.get())));
+    }
+
+    private boolean hasMap() {
+        return map != null && !dragging;   // undoing or deleting in a drag would mix two changes
+    }
+
+    private boolean toolKeys() {
+        return !dragging && !flying;   // W and E fly then
     }
 
     /** For the scripted checks: opens a map and duplicates its first object, one undo step. */
@@ -393,6 +581,10 @@ public final class Editor {
     }
 
     void exited() {
+        if (files != null) {   // F2 and Play leave the file open, with its undo steps
+            restoring = keep();
+            restoring.editing = false;
+        }
         PerspectiveCamera camera = renderer.camera();
         camera.position.set(gamePosition);
         camera.direction.set(gameDirection);
@@ -407,7 +599,7 @@ public final class Editor {
         context.input().releaseAll();   // keys held in the editor must not act in the game
         problems.clear();
         document = null;
-        if (map != null && !unsaved()) {
+        if (files == null && map != null && !unsaved()) {
             map.leave();   // it opens again with the editor
         } else {
             history = new EditHistory(UNDO_STEPS);   // not cleared: a KeptFile may hold the old one (F3-102)
@@ -438,13 +630,11 @@ public final class Editor {
             open(document.asset(), false);
         }
         moveCamera();
-        if (question == null) {
-            if (isFile() && ctrl() && Gdx.input.isKeyJustPressed(Input.Keys.S)) {   // also while typing
-                settle(() -> save(null));
-            } else if (map != null && Gdx.input.isKeyJustPressed(Input.Keys.F5)) {
-                settle(this::play);
-            } else if (!view.keyboardTaken()) {
-                keys();
+        if (ownKeys != null) {
+            Command pressed = ownKeys.pressed(Key::justPressed,
+                    c -> c == Command.Context.TYPING || !view.keyboardTaken());
+            if (pressed != null) {
+                pressed.run().run();
             }
         }
         followPrefab();
@@ -522,7 +712,7 @@ public final class Editor {
             }
             document.add(entity);
         }
-        history.clear();
+        history = new EditHistory(UNDO_STEPS);   // a tab may hold the old one
         changing = -1;
         changingFrom = null;
         error = null;
@@ -572,7 +762,11 @@ public final class Editor {
     // ---- Prefabs (F3-056) ----
 
     private void openPrefab(String id, String path, JsonValue data, boolean isNew, boolean frame) {
-        PrefabDocument next = new PrefabDocument(id, data, schema());
+        openPrefab(new PrefabDocument(id, data, schema()), path, isNew, frame);
+    }
+
+    private void openPrefab(PrefabDocument next, String path, boolean isNew, boolean frame) {
+        String id = next.id();
         if (next.components() == null || !next.components().isObject()) {
             throw new IllegalArgumentException("it has no \"components\" object");
         }
@@ -586,7 +780,7 @@ public final class Editor {
         filePath = path;
         fileIsNew = isNew;
         fileOnDisk = isNew ? null : readFile();
-        history.clear();
+        history = new EditHistory(UNDO_STEPS);   // a tab may hold the old one
         changing = -1;
         changingFrom = null;
         error = null;
@@ -594,6 +788,7 @@ public final class Editor {
         changedOnDisk = false;
         if (tool == Tool.MOVE) {
             tool = Tool.ROTATE;   // a prefab has no position
+            moveAgain = true;
         }
         previewRevision = prefab.revision() - 1;
         followPrefab();
@@ -677,7 +872,11 @@ public final class Editor {
     // ---- Maps (F3-058) ----
 
     private void openMap(String id, String path, JsonValue data, boolean isNew, boolean frame) {
-        MapDocument next = new MapDocument(id, data);
+        openMap(new MapDocument(id, data), path, isNew, frame);
+    }
+
+    private void openMap(MapDocument next, String path, boolean isNew, boolean frame) {
+        String id = next.id();
         select.accept(World.NONE);
         if (document != null) {
             document.close();
@@ -690,12 +889,16 @@ public final class Editor {
         filePath = path;
         fileIsNew = isNew;
         fileOnDisk = isNew ? null : readFile();
-        history.clear();
+        history = new EditHistory(UNDO_STEPS);   // a tab may hold the old one
         changing = -1;
         changingFrom = null;
         error = null;
         problems.clear();
         changedOnDisk = false;
+        if (moveAgain && tool == Tool.ROTATE) {
+            tool = Tool.MOVE;
+        }
+        moveAgain = false;
         if (frame) {
             frameAll();
         }
@@ -934,7 +1137,7 @@ public final class Editor {
             JsonValue data = copy ? prefab.json() : PrefabDocument.empty(context.prefabs().version());
             Runnable create = () -> openPrefab(id, PrefabFiles.FOLDER + name + ".json", data, true, true);
             ImGui.closeCurrentPopup();
-            if (copy) {
+            if (copy && files == null) {
                 create.run();   // the changes go on in the copy
             } else {
                 unlessChanged(create);
@@ -995,7 +1198,10 @@ public final class Editor {
 
     /** Runs the action now, or after the user has saved or agreed to lose the changes. */
     private void unlessChanged(Runnable action) {
-        if (!unsaved()) {
+        if (files != null && isFile()) {
+            files.leaving(keep());
+            action.run();
+        } else if (!unsaved()) {
             action.run();
         } else if (isFile()) {
             ask(fileId() + " has changes that are not saved.", new Choice("Save", () -> save(action)),
@@ -1065,50 +1271,6 @@ public final class Editor {
 
     private static boolean shift() {
         return Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT);
-    }
-
-    private void keys() {
-        if (dragging) {
-            return;   // changing the tool or undoing in a drag would mix two changes
-        }
-        if (ctrl()) {
-            if (Gdx.input.isKeyJustPressed(Input.Keys.Y) || shift() && Gdx.input.isKeyJustPressed(Input.Keys.Z)) {
-                redo();
-            } else if (Gdx.input.isKeyJustPressed(Input.Keys.Z)) {
-                undo();
-            } else if (map != null && Gdx.input.isKeyJustPressed(Input.Keys.D)) {
-                once(map::duplicateSelection);
-            } else if (map != null && Gdx.input.isKeyJustPressed(Input.Keys.A)) {
-                map.selectAll();
-            }
-            return;
-        }
-        if (map != null && Gdx.input.isKeyJustPressed(Input.Keys.ESCAPE)) {
-            map.stopPlacing();
-        } else if (map != null && (Gdx.input.isKeyJustPressed(Input.Keys.FORWARD_DEL)
-                || Gdx.input.isKeyJustPressed(Input.Keys.DEL))) {   // Delete and Backspace
-            once(map::deleteSelection);
-        }
-        if (flying) {
-            return;   // W and E fly now
-        }
-        if (Gdx.input.isKeyJustPressed(Input.Keys.W)) {
-            tool = prefab == null ? Tool.MOVE : tool;
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.E)) {
-            tool = Tool.ROTATE;
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.R)) {
-            tool = Tool.SCALE;
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.X)) {
-            worldAxes = !worldAxes;
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.G)) {
-            grid = !grid;
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.C)) {
-            shapes = !shapes;
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.F)) {
-            frameSelection();
-        } else if (Gdx.input.isKeyJustPressed(Input.Keys.HOME)) {
-            frameAll();
-        }
     }
 
     private void undo() {
@@ -1426,56 +1588,75 @@ public final class Editor {
         ImGui.setNextWindowPos(view.x() + view.width() / 2f, view.y() + view.toolbarOffset(),
                 ImGuiCond.Always, 0.5f, 0f);
         if (ImGui.begin("Editor", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove
-                | ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoDocking)) {
-            if (ImGui.button("Back to game (F2)")) {
-                requestClose();
-            }
-            for (Tool each : Tool.values()) {
-                ImGui.sameLine();
-                ImGui.beginDisabled(prefab != null && each == Tool.MOVE);   // a prefab has no position
-                if (ImGui.radioButton(each.label, tool == each)) {
-                    tool = each;
-                }
-                ImGui.endDisabled();
-            }
-            ImGui.sameLine();
-            if (ImGui.button(worldAxes ? "World axes (X)" : "Local axes (X)")) {
-                worldAxes = !worldAxes;
-            }
-            if (ImGui.checkbox("Snap (Ctrl)", snapping)) {
-                snapping = !snapping;
+                | ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoSavedSettings)) {
+            if (files == null) {
+                toolButtons();
             }
             step("m", moveStep, 0.05f, 10f, "%.2f");
             step("deg", turnStep, 1f, 90f, "%.0f");
             step("scale", scaleStep, 0.01f, 1f, "%.2f");
-            ImGui.sameLine();
-            if (ImGui.checkbox("Grid (G)", grid)) {
-                grid = !grid;
+            if (files == null) {
+                if (ImGui.checkbox("Grid (G)", grid)) {
+                    grid = !grid;
+                }
+                ImGui.sameLine();
+                if (ImGui.checkbox("Post effects", postEffects)) {
+                    postEffects = !postEffects;
+                    usePostEffects(postEffects);
+                }
+                historyButton("Undo", history.undoLabel(), this::undo);
+                ImGui.sameLine();
+                historyButton("Redo", history.redoLabel(), this::redo);
+                ImGui.sameLine();
             }
-            ImGui.sameLine();
-            if (ImGui.checkbox("Post effects", postEffects)) {
-                postEffects = !postEffects;
-                usePostEffects(postEffects);
-            }
-            historyButton("Undo", history.undoLabel(), this::undo);
-            ImGui.sameLine();
-            historyButton("Redo", history.redoLabel(), this::redo);
-            ImGui.sameLine();
             if (!isFile()) {
                 ImGui.textDisabled(history.changesSinceOpen() + " change(s); only maps and prefabs can be saved");
             } else {
-                saveButton();
+                if (files == null) {
+                    saveButton();
+                }
+                saveState();
             }
             if (changedOnDisk && document != null) {
                 ImGui.textColored(1f, 0.8f, 0.3f, 1f, "Changed on disk");
                 ImGui.sameLine();
                 if (ImGui.button("Reopen")) {
                     String asset = document.asset();
-                    unlessChanged(() -> open(asset, false));
+                    if (files != null && unsaved()) {
+                        ask("Lose the changes to " + asset + " and show what is on disk?",
+                                new Choice("Lose them", () -> open(asset, false)),
+                                new Choice("Keep editing", () -> { }));
+                    } else if (files != null) {
+                        open(asset, false);
+                    } else {
+                        unlessChanged(() -> open(asset, false));
+                    }
                 }
             }
         }
         ImGui.end();
+    }
+
+    private void toolButtons() {
+        if (ImGui.button("Back to game (F2)")) {
+            requestClose();
+        }
+        for (Tool each : Tool.values()) {
+            ImGui.sameLine();
+            ImGui.beginDisabled(prefab != null && each == Tool.MOVE);   // a prefab has no position
+            if (ImGui.radioButton(each.label, tool == each)) {
+                tool = each;
+            }
+            ImGui.endDisabled();
+        }
+        ImGui.sameLine();
+        if (ImGui.button(worldAxes ? "World axes (X)" : "Local axes (X)")) {
+            worldAxes = !worldAxes;
+        }
+        if (ImGui.checkbox("Snap (Ctrl)", snapping)) {
+            snapping = !snapping;
+        }
+        ImGui.sameLine();
     }
 
     private void saveButton() {
@@ -1497,10 +1678,18 @@ public final class Editor {
                 settle(this::play);
             }
             ImGui.endDisabled();
-            if (why != null) {
+        }
+    }
+
+    /** Whether the file is saved, or why it cannot be saved or played. */
+    private void saveState() {
+        String reason = cannotSave();
+        String why = map == null ? null : cannotPlay();
+        if (why != null) {
+            if (files == null) {
                 ImGui.sameLine();
-                ImGui.textDisabled(why);
             }
+            ImGui.textDisabled(why);
         }
         if (saveError != null || reason != null) {
             ImGui.textColored(1f, 0.4f, 0.4f, 1f, saveError != null ? saveError : reason);
@@ -1511,11 +1700,11 @@ public final class Editor {
     }
 
     private static void step(String label, float[] value, float least, float most, String format) {
-        ImGui.sameLine();
-        ImGui.setNextItemWidth(60f);
+        ImGui.setNextItemWidth(4.6f * ImGui.getFontSize());
         if (ImGui.dragFloat(label, value, least, least, most, format)) {
             value[0] = Math.max(least, Math.min(most, value[0]));   // typed values are not limited by ImGui
         }
+        ImGui.sameLine();
     }
 
     private static void historyButton(String name, String label, Runnable action) {
@@ -1554,8 +1743,12 @@ public final class Editor {
                     }
                     ImGui.beginDisabled(!assets.isLoaded(id));
                     if (ImGui.selectable(id, document != null && document.asset().equals(id))) {
-                        finishChange();
-                        unlessChanged(() -> open(id, true));
+                        if (files != null) {
+                            files.open(id);
+                        } else {
+                            finishChange();
+                            unlessChanged(() -> open(id, true));
+                        }
                     }
                     ImGui.endDisabled();
                 }

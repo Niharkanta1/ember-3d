@@ -1,14 +1,17 @@
 package dev.ember3d.editor;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.Color;
 import dev.ember3d.core.Log;
+import dev.ember3d.core.LogLevel;
 import dev.ember3d.desktop.DesktopLogging;
 import dev.ember3d.devtools.internal.editor.KeptFile;
 import imgui.ImGui;
+import imgui.flag.ImGuiPopupFlags;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.lang.ref.WeakReference;
@@ -20,6 +23,9 @@ import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
+import org.lwjgl.glfw.GLFW;
+import org.lwjgl.glfw.GLFWCharCallback;
+import org.lwjgl.glfw.GLFWKeyCallback;
 
 /**
  * Leads the real editor through every project by a script (F3-102, {@code :ember-editor:runChecks}): opens each,
@@ -39,7 +45,7 @@ public final class EditorChecks {
     private final Deque<Step> steps = new ArrayDeque<>();
     private final List<String> problems = new ArrayList<>();
     private final ProjectList projects;
-    private final EditorProgram program;
+    private EditorProgram program;
     private String before;
     private int frames;
     private long started;
@@ -48,8 +54,16 @@ public final class EditorChecks {
 
     private EditorChecks() throws IOException {
         Files.createDirectories(out);
+        for (String own : List.of("layout.ini", "workspace.json", "open-files.json", "keys.json")) {
+            Files.deleteIfExists(out.resolve(own));
+        }
         projects = new ProjectList(repo, out.resolve("projects.json"));
-        program = new EditorProgram(repo, projects, null) {
+        start(null);
+    }
+
+    /** A program as the next start of the editor makes it, with what the last one wrote. */
+    private void start(String project) {
+        program = new EditorProgram(repo, projects, new Workspace(out), project) {
             @Override
             public void render() {
                 next();
@@ -66,6 +80,10 @@ public final class EditorChecks {
             checks.script();
             checks.watch();
             EditorMain.open(checks.program, true);
+            if (checks.steps.isEmpty()) {
+                checks.secondStart();
+                EditorMain.open(checks.program, true);
+            }
         } finally {
             Files.writeString(checks.source, checks.before);
             Log.get("editor").info("Checks ended");
@@ -210,8 +228,174 @@ public final class EditorChecks {
             say("ten reloads: heap %d MB before, %d MB after", heap >> 20, now >> 20);
             expect(now - heap < 10L << 20, "the heap grew by " + (now - heap >> 20) + " MB");
         });
+        workspace();
+        then(() -> Gdx.app.exit());
+    }
+
+    // ---- The workspace (F3-118) ----
+
+    private String prefab;
+    private String object;
+    private String logDock;
+
+    /** Two files in tabs, keys, search, a link, text sizes, a panel that fails, and a changed layout. */
+    private void workspace() {
+        then(() -> {
+            expect(program.host().tools().editing(), "the editor must be open");
+            object = program.host().tools().objects().get(1);
+            prefab = program.host().tools().openable().stream().filter(id -> id.startsWith("prefab.")).findFirst()
+                    .orElse(null);
+            say("a second file: %s", prefab);
+            program.activate(prefab);
+        });
+        after(10, () -> {
+            expect(program.tabs().ids().equals(List.of("map.yard", prefab)), "two tabs: " + program.tabs().ids());
+            expect(prefab.equals(program.activeId()), "the prefab must show, not " + program.activeId());
+            expect(program.unsaved().equals(List.of("map.yard")), "the map is unsaved: " + program.unsaved());
+        });
+        picture("tabs", 5);
+        after(2, () -> key(GLFW.GLFW_KEY_TAB, GLFW.GLFW_MOD_CONTROL));
+        after(20, () -> {
+            KeptFile file = program.openFile();
+            expect("map.yard".equals(file.id()) && file.steps() == 1, "Ctrl + Tab must show the map with its step: "
+                    + file.id() + " " + file.steps());
+            pointer(program.view().x + 165f, program.view().y - 45f, false);   // the second tab
+        });
+        after(5, () -> pointer(program.view().x + 165f, program.view().y - 45f, true));
+        after(3, () -> pointer(program.view().x + 165f, program.view().y - 45f, false));
+        after(20, () -> {
+            expect(prefab.equals(program.activeId()), "a click on its tab must show the prefab");
+            key(GLFW.GLFW_KEY_W, GLFW.GLFW_MOD_CONTROL);
+        });
+        after(20, () -> {
+            expect(program.tabs().ids().equals(List.of("map.yard")) && "map.yard".equals(program.activeId())
+                    && program.openFile().steps() == 1, "Ctrl + W must close the prefab and show the map: "
+                    + program.tabs().ids() + " " + program.activeId());
+            program.activate(prefab);
+        });
+        after(10, () -> key(GLFW.GLFW_KEY_TAB, GLFW.GLFW_MOD_CONTROL));
+        after(20, () -> {
+            pointer(handleX(200), handleY(), false);
+            key(GLFW.GLFW_KEY_F3, 0);
+        });
+        after(5, () -> {
+            expect(ImGui.isPopupOpen("", ImGuiPopupFlags.AnyPopupId), "F3 must open the search");
+            key(GLFW.GLFW_KEY_ESCAPE, 0);
+        });
+        after(5, () -> expect(!ImGui.isPopupOpen("", ImGuiPopupFlags.AnyPopupId), "Escape must close the search"));
+        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> {
+            expect(!isOn("scene.grid"), "G over the scene must hide the grid");
+            key(GLFW.GLFW_KEY_F3, 0);
+        });
+        after(10, () -> {
+            key(GLFW.GLFW_KEY_G, 0);
+            type("gri");
+        });
+        picture("search", 10);
+        then(() -> {
+            expect(program.search().text().equals("gri"), "G in a text field is a letter: " + program.search().text());
+            expect(!isOn("scene.grid"), "and nothing else");
+            key(GLFW.GLFW_KEY_ENTER, 0);
+        });
+        after(10, () -> {
+            expect(isOn("scene.grid"), "Enter in the search must run Grid");
+            Log.get("editor").warn("map.yard, object \"" + object + "\": a line to click");
+            program.follow(new LogLinks.Link(0, 0, "map.yard", object, null));
+        });
+        after(10, () -> expect(program.log().filtered(LogLevel.WARN, "has no object").isEmpty(),
+                "the link must find " + object));
+        picture("log-link", 5);
+        then(() -> pointer(handleX(-5000), handleY(), false));   // over a panel, not the scene
+        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> {
+            expect(isOn("scene.grid"), "G beside the scene must do nothing");
+            program.beforePanels = null;
+            program.inBuildPanel = () -> {
+                ImGui.beginChild("left open");
+                throw new IllegalStateException("broken panel");
+            };
+            ImGui.setWindowFocus("Build");   // its tab must be in front to be drawn
+        });
+        after(10, () -> {
+            expect(program.host() != null && program.log().filtered(LogLevel.ERROR, "panel Build failed").size() > 0,
+                    "a panel that fails must not end the game");
+            program.inBuildPanel = null;
+        });
+        for (int percent : new int[] {150, 200}) {
+            then(() -> program.workspace().scale(percent));
+            picture("text-" + percent, 10);
+        }
+        then(() -> {
+            program.workspace().scale(120);
+            logDock = dock("Open");
+            expect(!logDock.equals(dock("Log")), "the log must stand below at first");
+            imgui.internal.ImGui.dockBuilderDockWindow("Log", Integer.decode(logDock));
+        });
+        after(10, () -> {
+            expect(logDock.equals(dock("Log")), "the log must have moved: " + dock("Log"));
+            program.commands().find("panel.keys").run().run();
+        });
+        picture("keys", 10);
+    }
+
+    /** The same layout, text size and files after a new start. */
+    private void secondStart() {
+        frames = 0;
+        start("demo-physics");
+        after(60, () -> {
+            say("after a new start: files %s, in front %s, text %d%%", program.tabs().ids(), program.activeId(),
+                    program.workspace().scale);
+            expect(program.tabs().ids().equals(List.of("map.yard", prefab)) && "map.yard".equals(program.activeId())
+                    && program.host().tools().editing(), "the files must be open again");
+            expect(program.workspace().scale == 120, "the text size must stay");
+            expect(logDock.equals(dock("Log")), "the log must stand where it was put");
+        });
+        picture("second-start", 5);
+        then(() -> program.commands().find("window.resetLayout").run().run());
+        after(10, () -> expect(!dock("Open").equals(dock("Log")), "Reset layout must put the log below again"));
+        picture("layout-reset", 5);
         then(() -> program.close());
         after(5, () -> Gdx.app.exit());
+    }
+
+    private boolean isOn(String command) {
+        return program.commands().find(command).checked().getAsBoolean();
+    }
+
+    /** Where a panel is docked, as ImGui writes it down. */
+    private static String dock(String panel) {
+        String ini = ImGui.saveIniSettingsToMemory();
+        int at = ini.indexOf("[Window][" + panel + "]");
+        int dock = at < 0 ? -1 : ini.indexOf("DockId=", at);
+        return dock < 0 ? "none" : ini.substring(dock + 7, ini.indexOf(',', dock));
+    }
+
+    /** Presses a key as the window's own events do, and lets go of it. */
+    private void key(int key, int modifiers) {
+        long window = ((Lwjgl3Graphics) Gdx.graphics).getWindow().getWindowHandle();
+        GLFWKeyCallback callback = GLFW.glfwSetKeyCallback(window, null);
+        GLFW.glfwSetKeyCallback(window, callback);
+        if (modifiers == GLFW.GLFW_MOD_CONTROL) {
+            callback.invoke(window, GLFW.GLFW_KEY_LEFT_CONTROL, 0, GLFW.GLFW_PRESS, modifiers);
+        }
+        callback.invoke(window, key, 0, GLFW.GLFW_PRESS, modifiers);
+        List<Step> rest = new ArrayList<>(steps);
+        steps.clear();
+        after(2, () -> {
+            callback.invoke(window, key, 0, GLFW.GLFW_RELEASE, modifiers);
+            if (modifiers == GLFW.GLFW_MOD_CONTROL) {
+                callback.invoke(window, GLFW.GLFW_KEY_LEFT_CONTROL, 0, GLFW.GLFW_RELEASE, 0);
+            }
+        });
+        steps.addAll(rest);
+    }
+
+    private static void type(String text) {
+        long window = ((Lwjgl3Graphics) Gdx.graphics).getWindow().getWindowHandle();
+        GLFWCharCallback callback = GLFW.glfwSetCharCallback(window, null);
+        GLFW.glfwSetCharCallback(window, callback);
+        text.chars().forEach(c -> callback.invoke(window, c));
     }
 
     private void open(String id) {

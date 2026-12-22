@@ -47,7 +47,7 @@ public final class DevToolsApp implements ApplicationListener {
     public void create() {
         game.create();
         EngineContext context = game.context();
-        state = new DevState(context, project, new ViewArea());
+        state = new DevState(context, project, new ViewArea(), new PanelFlags(), null);
         panels = new Panels(state);
         if (!(Gdx.graphics instanceof Lwjgl3Graphics graphics)) {
             LOG.warn("Dev tools need the LWJGL3 desktop backend; they are off");

@@ -143,12 +143,12 @@ class GameHostTest {
     @Test
     void aMissingOrWrongProjectClassIsNamed() throws Exception {
         ClasspathFile classpath = new ClasspathFile(dir, List.of(dir), List.of(), List.of());
-        assertThatThrownBy(() -> host.open(classpath, null, null)).isInstanceOf(IOException.class)
+        assertThatThrownBy(() -> host.open(classpath, null, null, null, null)).isInstanceOf(IOException.class)
                 .hasMessageContaining("p.Test").hasMessageContaining("project.json");
         assertThat(host.close()).isNotNull();
         ProjectFile wrong = new ProjectFile(dir, "Test", ":t:core", "java.lang.String", dir);
         GameHost other = new GameHost(wrong, 1, 1);
-        assertThatThrownBy(() -> other.open(classpath, null, null)).hasMessageContaining("must implement");
+        assertThatThrownBy(() -> other.open(classpath, null, null, null, null)).hasMessageContaining("must implement");
         other.close();
     }
 

@@ -11,14 +11,25 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import dev.ember3d.app.EngineConfig;
 import dev.ember3d.core.Log;
+import dev.ember3d.core.LogConfig;
 import dev.ember3d.devtools.internal.EmbeddedTools;
+import dev.ember3d.devtools.internal.editor.Command;
+import dev.ember3d.devtools.internal.editor.Commands;
+import dev.ember3d.devtools.internal.editor.Key;
 import dev.ember3d.devtools.internal.editor.KeptFile;
+import dev.ember3d.devtools.internal.editor.OpenFiles;
 import imgui.ImGui;
 import imgui.ImGuiIO;
 import imgui.ImVec2;
+import imgui.flag.ImGuiCol;
 import imgui.flag.ImGuiCond;
 import imgui.flag.ImGuiConfigFlags;
 import imgui.flag.ImGuiDir;
+import imgui.flag.ImGuiHoveredFlags;
+import imgui.flag.ImGuiPopupFlags;
+import imgui.flag.ImGuiStyleVar;
+import imgui.flag.ImGuiTabBarFlags;
+import imgui.flag.ImGuiTabItemFlags;
 import imgui.flag.ImGuiWindowFlags;
 import imgui.gl3.ImGuiImplGl3;
 import imgui.glfw.ImGuiImplGlfw;
@@ -29,9 +40,16 @@ import imgui.type.ImString;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import org.lwjgl.glfw.GLFW;
 
 /**
  * The editor's window (F3-102, ADR3-014): the start page, the open project's game in the Game panel, and around it the
@@ -42,18 +60,26 @@ class EditorProgram extends ApplicationAdapter {
 
     static final String TITLE = "Ember3D Editor";
     private static final Log LOG = Log.get("editor");
-    private static final String GAME_PANEL = "Game";
+    private static final String GAME_PANEL = "Game###scene";
+    private static final String SCENE_PANEL = "Scene###scene";   // the same panel, while a map or prefab is edited
+    private static final List<String> MENUS = List.of("Project", "File", "Edit", "Scene", "Game", "Window");
+    private static final List<String> OPEN_AT_FIRST = List.of("Entities", "Inspector", "Time", "Assets", "Log",
+            "Build");
+    /** The toolbar's commands; null leaves a gap. */
+    private static final List<String> TOOLBAR = Arrays.asList("file.save", "edit.undo", "edit.redo", null,
+            "tool.move", "tool.rotate", "tool.scale", null, "scene.worldAxes", "scene.snap", "scene.grid",
+            "scene.shapes", null, "game.edit", "game.play");
     private static final String QUESTION = "Unsaved changes";
     private static final String NEW_GAME = "New game";
     private static final float[] RED = {1f, 0.45f, 0.4f, 1f};
 
+    private final Path repo;
     private final ProjectList projects;
     private final GradleRunner gradle;
     private final String openAtStart;
     private final ImGuiImplGlfw glfw = new ImGuiImplGlfw();
     private final ImGuiImplGl3 gl3 = new ImGuiImplGl3();
     private final EmbeddedTools.PanelView view = new EmbeddedTools.PanelView(GAME_PANEL);
-
 
     private ProjectFile project;    // the open one, whether its game runs or not
     private GameHost host;          // its game, while it runs
@@ -63,11 +89,32 @@ class EditorProgram extends ApplicationAdapter {
     private String creating;        // the folder name of the new game being made
     private WeakReference<ClassLoader> lastClasses;
 
+    private final Workspace workspace;
+    private final Commands commands = new Commands();
+    private final Tabs tabs = new Tabs();
+    private final LogLines log = new LogLines();
+    private final LogPanel logPanel = new LogPanel(log);
+    private final KeysPanel keysPanel;
+    private final SearchBox search = new SearchBox();
+    private final Look look = new Look();
+    private final Map<String, String> failures = new HashMap<>();   // why a panel failed, by its name
+    private SourceFiles sources;
+    private Runnable chosen;        // a command from the search, for the next frame
+    private String wanted;          // the file to show as soon as the editor is open
+    private String wantedObject;    // and the object to select in it, or null
+    private int wantedFrames;
+    private String drawnTab;        // the tab that was in front when the tabs were drawn last
+    private Workspace.OpenIds remembered = Workspace.OpenIds.NONE;
+
     private Texture picture;
     private boolean layoutDone;
+    private boolean logVisible;
+    private boolean logInFront;     // to be done when the next game has its panels
+    private int toFront;            // frames until the log comes to the front of the panels below
     private boolean pressedInside;  // a button went down on the picture: the game also gets the rest of the drag
 
     private String question;
+    private List<String> questionFiles = List.of();
     private String saveProblem;
     private Runnable afterQuestion;
     private boolean askNow;
@@ -77,17 +124,29 @@ class EditorProgram extends ApplicationAdapter {
     private final ImString newName = new ImString(41);
     private final ImString newTitle = new ImString(61);
     private final ImString newPackage = new ImString(100);
-    private final ImBoolean buildOpen = new ImBoolean(true);
+    private final ImBoolean buildOpen;
+    private final ImBoolean logOpen;
+    private final ImBoolean keysOpen;
     private int shownLines;
 
     /** For the scripted checks: changes to a game's configuration. */
     Consumer<EngineConfig> configChange;
+    /** For the scripted checks: runs inside the Build panel. */
+    Runnable inBuildPanel;
     /** For the scripted checks: moves ImGui's pointer. */
     Runnable beforePanels;
 
     /** @param openAtStart the folder name of a project to open at once, or null */
-    EditorProgram(Path repo, ProjectList projects, String openAtStart) {
+    EditorProgram(Path repo, ProjectList projects, Workspace workspace, String openAtStart) {
+        this.repo = repo;
+        this.workspace = workspace;
         this.projects = projects;
+        logOpen = workspace.panels.of("Log", true);
+        workspace.panels.of("Assets", true);
+        buildOpen = workspace.panels.of("Build", true);
+        keysOpen = workspace.panels.of("Keys", false);
+        addCommands();
+        keysPanel = new KeysPanel(commands, workspace.keys);
         this.gradle = new GradleRunner(repo);
         this.openAtStart = openAtStart;
         view.width = 960f;   // until the panel has been laid out
@@ -96,9 +155,18 @@ class EditorProgram extends ApplicationAdapter {
 
     @Override
     public void create() {
+        LogConfig.addSink(log);
+        workspace.keys.readInto(commands);
         ImGui.createContext();
         ImGuiIO io = ImGui.getIO();
-        io.setIniFilename(null);   // keeping the layout is F3-118's
+        io.setIniFilename(null);   // the program reads and writes it, to notice a broken one
+        String layout = workspace.layout.read();
+        if (layout != null) {
+            ImGui.loadIniSettingsFromMemory(layout);
+            layoutDone = true;
+        }
+        io.setConfigErrorRecoveryEnableAssert(false);   // a panel that failed halfway is closed by ImGui
+        io.setConfigErrorRecoveryEnableTooltip(false);
         io.addConfigFlags(ImGuiConfigFlags.DockingEnable);
         io.setConfigWindowsMoveFromTitleBarOnly(true);   // a drag in the picture must not move the panel
         io.getFonts().addFontDefaultVector();
@@ -123,6 +191,12 @@ class EditorProgram extends ApplicationAdapter {
         project = next;
         error = null;
         LOG.info("Opening " + next.name());
+        sources = new SourceFiles(next.assets(), sourceRoots(next));
+        remembered = workspace.files(next.folder());
+        remembered.ids().forEach(tabs::of);
+        if (remembered.editing() && remembered.active() != null) {
+            want(remembered.active(), null);
+        }
         projects.opened(next);
         buildOrLoad();
     }
@@ -153,12 +227,17 @@ class EditorProgram extends ApplicationAdapter {
         started.left = (int) view.x;
         started.top = (int) view.y;
         try {
-            started.open(ClasspathFile.read(project.classpathFile()), view, configChange);
+            started.open(ClasspathFile.read(project.classpathFile()), view, workspace.panels, new ToTabs(),
+                    configChange);
             if (kept != null) {
                 started.inside(() -> started.tools().restore(kept));
                 kept = null;
             }
             host = started;
+            if (logInFront) {
+                logInFront = false;
+                toFront = 3;
+            }
             LOG.info(project.name() + " runs after " + (System.nanoTime() - start) / 1_000_000 + " ms");
         } catch (Exception | LinkageError problem) {
             lastClasses = started.close();
@@ -172,13 +251,20 @@ class EditorProgram extends ApplicationAdapter {
             return;
         }
         try {
+            String shown = host.tools().openId();
             host.inside(() -> kept = host.tools().keep());
+            if (kept.id() == null && kept.editing() && shown != null && wanted == null) {
+                want(shown, null);   // a model: it is read again
+            }
+            kept.forgetGame();
+            tabs.all().stream().filter(t -> t.kept != null).forEach(t -> t.kept.forgetGame());
         } catch (RuntimeException | LinkageError e) {
             LOG.error("The open file could not be kept", e);
         }
         lastClasses = host.close();
         host = null;
         pressedInside = false;
+        logInFront |= logVisible;   // the next game's panels must not come in front of it
     }
 
     /** An exception out of the project's code. */
@@ -190,16 +276,28 @@ class EditorProgram extends ApplicationAdapter {
 
     /** Back to the start page. What is not saved is lost. */
     void close() {
+        rememberFiles();
         endGame();
+        tabs.clear();
+        wanted = null;
+        sources = null;
         kept = null;
         project = null;
         building = false;
         error = null;
     }
 
-    private boolean unsaved() {
-        KeptFile file = openFile();
-        return file != null && file.unsaved();
+    /** The open files with changes that are not saved. */
+    List<String> unsaved() {
+        String active = activeId();
+        boolean changed = host != null ? host.tools().unsaved() : kept != null && kept.unsaved();
+        return tabs.ids().stream().filter(id -> id.equals(active) ? changed
+                : tabs.find(id).kept != null && tabs.find(id).kept.unsaved()).toList();
+    }
+
+    /** The file that is shown, whether a game runs or not; null for none. */
+    String activeId() {
+        return host != null ? host.tools().openId() : kept == null ? null : kept.id();
     }
 
     /** The open map or prefab, whether a game runs or not; null for none. */
@@ -214,11 +312,17 @@ class EditorProgram extends ApplicationAdapter {
 
     /** Does something that ends the open project, after asking about changes that are not saved. */
     private void whenSaved(Runnable action) {
-        if (!unsaved()) {
+        whenSaved(unsaved(), action);
+    }
+
+    private void whenSaved(List<String> files, Runnable action) {
+        if (files.isEmpty()) {
             next = action;
             return;
         }
-        question = openFile().id() + " has changes that are not saved.";
+        question = String.join(", ", files) + (files.size() == 1 ? " has" : " have")
+                + " changes that are not saved.";
+        questionFiles = files;
         saveProblem = null;
         afterQuestion = action;
         askNow = true;
@@ -226,7 +330,7 @@ class EditorProgram extends ApplicationAdapter {
 
     /** The window's cross was clicked. Returns whether the window may close now. */
     boolean closeRequested() {
-        if (!unsaved()) {
+        if (unsaved().isEmpty()) {
             return true;
         }
         whenSaved(() -> Gdx.app.exit());
@@ -263,6 +367,10 @@ class EditorProgram extends ApplicationAdapter {
         Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
         Gdx.gl.glClearColor(0.1f, 0.1f, 0.1f, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
+        look.follow(workspace.scale);
+        if (Gdx.input.isKeyJustPressed(Input.Keys.TAB) && ImGui.getIO().getKeyCtrl()) {
+            ImGui.getIO().clearEventsQueue();   // Ctrl + Tab is for the files, not for ImGui's own list of windows
+        }
         gl3.newFrame();
         glfw.newFrame();
         if (beforePanels != null) {
@@ -272,6 +380,11 @@ class EditorProgram extends ApplicationAdapter {
         panels();
         ImGui.render();
         gl3.renderDrawData(ImGui.getDrawData());
+        if (ImGui.getIO().getWantSaveIniSettings()) {
+            ImGui.getIO().setWantSaveIniSettings(false);
+            workspace.layout.write(ImGui.saveIniSettingsToMemory());
+        }
+        workspace.saveChanges();
     }
 
     private void followGradle() {
@@ -312,52 +425,380 @@ class EditorProgram extends ApplicationAdapter {
     }
 
     private void panels() {
-        int dock = ImGui.dockSpaceOverViewport();
-        if (!layoutDone) {
-            layoutDone = true;
-            layout(dock);
-        }
         menuBar();
+        dockSpace();
+        followWanted();
+        runCommand();
         gamePanel();
-        buildPanel();
+        logVisible = false;
+        panel("Log", logOpen, () -> {
+            logVisible = true;
+            logPanel.draw(names, this::follow);
+        });
+        panel("Build", buildOpen, this::buildLines);
+        keysPanel.follow(keysOpen.get());
+        panel("Keys", keysOpen, keysPanel::draw);
         if (host != null) {
-            try {
-                host.inside(host.tools()::draw);
-            } catch (RuntimeException | LinkageError problem) {
-                failed(problem);
-            }
+            inGame(() -> host.tools().draw());
         }
+        followTabs();
+        Runnable found = search.draw(commands, () -> host == null ? List.of() : host.tools().openable(),
+                () -> host == null ? List.of() : host.tools().objects(), this::activate, this::selectObject);
+        chosen = found != null ? found : chosen;
         question();
         newGame();
-        ImGuiIO io = ImGui.getIO();
-        if (io.getKeyCtrl() && Gdx.input.isKeyJustPressed(Input.Keys.R)) {
-            next = this::reload;
-        }
-        if (host != null && question == null && Gdx.input.isKeyJustPressed(Input.Keys.F2)) {
-            host.inside(host.tools()::toggleEditor);
+    }
+
+    /** Calls the game's tools; an exception ends the game. */
+    private void inGame(Runnable call) {
+        try {
+            host.inside(call);
+        } catch (RuntimeException | LinkageError problem) {
+            failed(problem);
         }
     }
 
+    /** Draws an open panel of the program. One that fails shows why, and the others go on. */
+    private void panel(String name, ImBoolean open, Runnable content) {
+        if (!open.get()) {
+            failures.remove(name);
+            return;
+        }
+        if (ImGui.begin(name, open)) {
+            String failure = failures.get(name);
+            if (failure != null) {
+                ImGui.textWrapped("This panel failed: " + failure);
+                if (ImGui.button("Try again")) {
+                    failures.remove(name);
+                }
+            } else {
+                try {
+                    content.run();
+                } catch (RuntimeException e) {
+                    LOG.error("The panel " + name + " failed", e);
+                    failures.put(name, e.toString());
+                }
+            }
+        }
+        ImGui.end();
+    }
+
+    // ---- Commands ----
+
+    private void addCommands() {
+        BooleanSupplier always = () -> true;
+        BooleanSupplier noBuild = () -> !gradle.isRunning();
+        BooleanSupplier hasProject = () -> project != null;
+        Command.Context typing = Command.Context.TYPING;
+        Command.Context panels = Command.Context.PANELS;
+        command("project.new", "Project", "New game...", "Makes a new game in games/ and opens it", null, panels,
+                noBuild, () -> newGameAsked = true);
+        command("project.reload", "Project", "Reload changed code",
+                "Builds the project and starts its game again; open files stay", Key.ctrl(Input.Keys.R),
+                Command.Context.EVERYWHERE, () -> project != null && !gradle.isRunning(), () -> next = this::reload);
+        command("project.close", "Project", "Close project", "Back to the list of games and demos", null, panels,
+                hasProject, () -> whenSaved(this::close));
+        command("project.exit", "Project", "Exit", "Closes the editor", null, panels, always,
+                () -> whenSaved(() -> Gdx.app.exit()));
+        command("file.saveAll", "File", "Save all", "Writes every open file with changes",
+                Key.ctrlShift(Input.Keys.S), typing, () -> !unsaved().isEmpty(), this::saveAll);
+        command("file.close", "File", "Close file", "Closes the tab in front", Key.ctrl(Input.Keys.W), typing,
+                () -> activeId() != null, () -> closeTab(activeId()));
+        command("file.next", "File", "Next file", "Shows the next tab", Key.ctrl(Input.Keys.TAB), typing,
+                () -> tabs.next(activeId(), 1) != null, () -> activate(tabs.next(activeId(), 1)));
+        command("file.previous", "File", "Previous file", "Shows the tab before", Key.ctrlShift(Input.Keys.TAB),
+                typing, () -> tabs.next(activeId(), -1) != null, () -> activate(tabs.next(activeId(), -1)));
+        command("edit.search", "Edit", "Search...", "Finds commands, assets and objects by name",
+                Key.of(Input.Keys.F3), typing, always, search::open);
+        for (Command c : EmbeddedTools.commands(() -> host == null ? null : host.tools(), workspace.panels)) {
+            commands.add(c.id().startsWith("panel.") ? c : c.through(this::inGame));
+        }
+        for (String name : List.of("Log", "Build", "Keys")) {
+            ImBoolean open = workspace.panels.of(name, true);
+            commands.add(new Command("panel." + name.toLowerCase(Locale.ROOT), "Window", name,
+                    "Opens or closes the panel " + name, List.of(), panels, always, open::get,
+                    () -> open.set(!open.get())));
+        }
+        command("window.larger", "Window", "Larger text", "Up to 200%", Key.ctrl(Input.Keys.EQUALS), typing,
+                () -> workspace.scale < Workspace.MOST_SCALE, () -> workspace.scale(workspace.scale + 10));
+        command("window.smaller", "Window", "Smaller text", "Down to 80%", Key.ctrl(Input.Keys.MINUS), typing,
+                () -> workspace.scale > Workspace.LEAST_SCALE, () -> workspace.scale(workspace.scale - 10));
+        command("window.standardSize", "Window", "Standard text size", "The size that the display asks for",
+                Key.ctrl(Input.Keys.NUM_0), typing, always, () -> workspace.scale(100));
+        command("window.resetLayout", "Window", "Reset layout", "Puts every panel back to where it was at first", null,
+                panels, always, () -> {
+                    layoutDone = false;
+                    workspace.panels.all().forEach((name, open) -> open.set(OPEN_AT_FIRST.contains(name)));
+                });
+    }
+
+    private void command(String id, String menu, String name, String tooltip, Key key, Command.Context context,
+            BooleanSupplier allowed, Runnable run) {
+        commands.add(new Command(id, menu, name, tooltip, key == null ? List.of() : List.of(key), context, allowed,
+                null, run));
+    }
+
+    /** What the search chose, or what a key means now. */
+    private void runCommand() {
+        Runnable now = chosen;
+        chosen = null;
+        boolean busy = question != null || keysPanel.isChoosing()
+                || ImGui.isPopupOpen("", ImGuiPopupFlags.AnyPopupId | ImGuiPopupFlags.AnyPopupLevel);
+        if (now == null && !busy) {
+            Command pressed = commands.pressed(Key::justPressed, this::isActive);
+            now = pressed == null ? null : pressed.run();
+        }
+        if (now != null) {
+            now.run();
+        }
+    }
+
+    private boolean isActive(Command.Context context) {
+        boolean editing = host != null && host.tools().editing();
+        boolean gameHasKeys = host != null && !editing && view.focused;
+        return switch (context) {
+            case EVERYWHERE -> true;
+            case TYPING -> !gameHasKeys;
+            case PANELS -> !gameHasKeys && !ImGui.getIO().getWantTextInput();
+            case SCENE -> editing && view.hovered && !ImGui.getIO().getWantTextInput();
+        };
+    }
+
+    // ---- Open files ----
+
+    /** The editor in the game asks for other files, and hands over the one it leaves. */
+    private final class ToTabs implements OpenFiles {
+        @Override
+        public void open(String id) {
+            activate(id);
+        }
+
+        @Override
+        public void leaving(KeptFile file) {
+            tabs.of(file.id()).kept = file;
+        }
+    }
+
+    /** Shows a map, prefab or model, in its tab if it has one; opens the editor over the game when needed. */
+    void activate(String id) {
+        if (id != null) {
+            want(id, null);
+        }
+    }
+
+    private void selectObject(String name) {
+        want(activeId(), name);
+    }
+
+    private void want(String id, String object) {
+        wanted = id;
+        wantedObject = object;
+        wantedFrames = 600;   // a game may still be loading
+    }
+
+    private void followWanted() {
+        if (wanted == null || host == null) {
+            return;
+        }
+        inGame(() -> {
+            EmbeddedTools tools = host.tools();
+            if (--wantedFrames < 0) {
+                LOG.warn("Cannot open " + wanted + ": the game has no such map, prefab or model, or did not load it");
+                tabs.remove(wanted);
+                wanted = null;
+            } else if (!tools.editing()) {
+                if (wantedFrames == 599) {
+                    tools.startEditing();
+                }
+            } else if (wanted.equals(tools.openId())) {
+                if (wantedObject != null && !tools.selectObject(wantedObject)) {
+                    LOG.warn(wanted + " has no object \"" + wantedObject + "\" now");
+                }
+                wanted = null;
+            } else {
+                Tabs.Tab tab = tabs.find(wanted);
+                boolean isKept = tab != null && tab.kept != null;
+                if (!isKept && !tools.canOpen(wanted)) {
+                    return;   // not loaded yet
+                }
+                if (isKept) {
+                    tools.show(tab.kept);
+                } else {
+                    tools.open(wanted);
+                }
+                if (!wanted.equals(tools.openId())) {
+                    wanted = null;   // it asks about a level's changes, or says why it cannot
+                }
+            }
+        });
+    }
+
+    /** Gives what was opened a tab, and writes down which files are open when that has changed. */
+    private void followTabs() {
+        String active = activeId();
+        if (active != null) {
+            tabs.of(active);
+        }
+        if (project != null && host != null && wanted == null) {
+            rememberFiles();
+        }
+    }
+
+    private void rememberFiles() {
+        if (project == null || host == null || wanted != null) {
+            return;   // while something is being opened, what was written before still holds
+        }
+        EmbeddedTools tools = host.tools();
+        List<String> ids = tabs.ids().stream().filter(tools::hasAsset).toList();   // new ones have no file yet
+        String active = activeId();
+        Workspace.OpenIds now = new Workspace.OpenIds(ids, ids.contains(active) ? active : null, tools.editing());
+        if (!now.equals(remembered)) {
+            remembered = now;
+            workspace.files(project.folder(), now);
+        }
+    }
+
+    private void closeTab(String id) {
+        whenSaved(unsaved().contains(id) ? List.of(id) : List.of(), () -> {
+            if (id.equals(activeId())) {
+                String other = tabs.next(id, tabs.ids().indexOf(id) == tabs.ids().size() - 1 ? -1 : 1);
+                boolean editing = host != null && host.tools().editing();
+                if (host != null) {
+                    inGame(() -> host.tools().closeFile());
+                } else {
+                    kept = null;
+                }
+                if (editing && other != null) {
+                    want(other, null);
+                }
+            }
+            tabs.remove(id);
+        });
+    }
+
+    private void saveAll() {
+        String active = activeId();
+        List<String> files = unsaved();
+        if (host != null && files.contains(active) && host.tools().editing()) {
+            commands.find("file.save").run().run();   // the open editor notes that its file was written
+            files = files.stream().filter(id -> !id.equals(active)).toList();
+        }
+        String problem = save(files);
+        if (problem == null && !files.isEmpty()) {
+            LOG.info("Saved " + String.join(", ", files));
+        }
+    }
+
+    // ---- Links in the log ----
+
+    private final LogLinks.Names names = new LogLinks.Names() {
+        @Override
+        public boolean isAsset(String id) {
+            return host != null && host.tools().hasAsset(id);
+        }
+
+        @Override
+        public Path file(String name) {
+            return sources == null ? null : sources.find(name);
+        }
+    };
+
+    private List<Path> sourceRoots(ProjectFile file) {
+        List<Path> out = new ArrayList<>(List.of(file.folder()));
+        for (String engine : List.of("ember-core", "ember-physics", "ember-nav", "ember-desktop", "kits")) {
+            out.add(repo.resolve(engine));
+        }
+        return out;
+    }
+
+    /** Opens what a line of the log names. */
+    void follow(LogLinks.Link link) {
+        Path file = link.file();
+        if (file == null && host != null) {
+            if (link.object() != null || host.tools().canOpen(link.asset())) {
+                want(link.asset(), link.object());
+                return;
+            }
+            file = sources.find(host.tools().assetPath(link.asset()));
+        }
+        if (file != null) {
+            Gdx.net.openURI(file.toUri().toString());
+        } else {
+            LOG.info("The editor cannot open " + link.asset());
+        }
+    }
+
+    /** The place for the panels, between the menu and the status line. */
+    private void dockSpace() {
+        ImGuiIO io = ImGui.getIO();
+        float line = ImGui.getFrameHeight();
+        int still = ImGuiWindowFlags.NoDecoration | ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoSavedSettings
+                | ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoBringToFrontOnFocus | ImGuiWindowFlags.NoNavFocus;
+        ImGui.setNextWindowPos(0f, line);
+        ImGui.setNextWindowSize(io.getDisplaySizeX(), Math.max(1f, io.getDisplaySizeY() - 2f * line));
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 0f, 0f);
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowRounding, 0f);
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowBorderSize, 0f);
+        ImGui.begin("##workspace", still);
+        ImGui.popStyleVar(3);
+        int dock = ImGui.getID("panels");
+        if (toFront > 0 && --toFront == 0) {
+            ImGui.setWindowFocus("Log");   // the panel docked last would be in front of it
+        }
+        if (!layoutDone) {
+            layoutDone = true;
+            toFront = host == null ? 0 : 3;
+            logInFront = host == null;   // the game's panels come with it
+            layout(dock, io.getDisplaySizeX(), io.getDisplaySizeY() - 2f * line);
+        }
+        ImGui.dockSpace(dock);
+        ImGui.end();
+
+        ImGui.setNextWindowPos(0f, io.getDisplaySizeY() - line);
+        ImGui.setNextWindowSize(io.getDisplaySizeX(), line);
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 8f, ImGui.getStyle().getFramePaddingY());
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowRounding, 0f);
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowMinSize, 1f, 1f);
+        ImGui.pushStyleColor(ImGuiCol.WindowBg, ImGui.getColorU32(ImGuiCol.MenuBarBg));
+        ImGui.begin("##status", still | ImGuiWindowFlags.NoInputs);
+        ImGui.popStyleColor();
+        ImGui.popStyleVar(3);
+        int changed = unsaved().size();
+        String right = (changed == 0 ? "" : changed + " unsaved     ") + Gdx.graphics.getFramesPerSecond() + " fps";
+        float end = io.getDisplaySizeX() - ImGui.calcTextSizeX(right) - 8f;
+        ImGui.pushClipRect(0f, 0f, end - 16f, io.getDisplaySizeY(), true);
+        ImGui.textDisabled(building ? "Building " + project.name() + "..."
+                : host == null ? project == null ? "Choose a project" : project.name() + " does not run"
+                : host.tools().hint());
+        ImGui.popClipRect();
+        ImGui.sameLine(end);
+        ImGui.text(right);
+        ImGui.end();
+    }
+
     /** Where the panels stand at first. */
-    private static void layout(int dock) {
+    private static void layout(int dock, float width, float height) {
         imgui.internal.ImGui.dockBuilderRemoveNode(dock);
         imgui.internal.ImGui.dockBuilderAddNode(dock, ImGuiDockNodeFlags.DockSpace);
-        imgui.internal.ImGui.dockBuilderSetNodeSize(dock, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        imgui.internal.ImGui.dockBuilderSetNodeSize(dock, width, height);
         ImInt rest = new ImInt(dock);
         int left = imgui.internal.ImGui.dockBuilderSplitNode(rest.get(), ImGuiDir.Left, 0.19f, null, rest);
         int right = imgui.internal.ImGui.dockBuilderSplitNode(rest.get(), ImGuiDir.Right, 0.26f, null, rest);
-        int down = imgui.internal.ImGui.dockBuilderSplitNode(rest.get(), ImGuiDir.Down, 0.22f, null, rest);
+        int down = imgui.internal.ImGui.dockBuilderSplitNode(rest.get(), ImGuiDir.Down, 0.24f, null, rest);
         ImInt upperLeft = new ImInt(left);
         int lowerLeft = imgui.internal.ImGui.dockBuilderSplitNode(left, ImGuiDir.Down, 0.45f, null, upperLeft);
-        for (String name : List.of("Entities", "Map###editorMap")) {
+        for (String name : List.of("Entities", "Objects###editorObjects", "Map###editorMap")) {
             imgui.internal.ImGui.dockBuilderDockWindow(name, upperLeft.get());
         }
-        imgui.internal.ImGui.dockBuilderDockWindow("Open", lowerLeft);
-        for (String name : List.of("Inspector", "Object###editorObject", "Components###editorComponents",
-                "Place###editorPlace", "Lighting", "Shaders", "Camera", "Animation")) {
+        for (String name : List.of("Open", "Time")) {   // one while editing, the other while the game runs
+            imgui.internal.ImGui.dockBuilderDockWindow(name, lowerLeft);
+        }
+        for (String name : List.of("Inspector", "Inspector###editorInspector", "Object###editorObject",
+                "Components###editorComponents", "Place###editorPlace", "Lighting", "Shaders", "Camera",
+                "Animation")) {
             imgui.internal.ImGui.dockBuilderDockWindow(name, right);
         }
-        for (String name : List.of("Build", "Time", "Frame", "Events", "Assets", "Debug draw")) {
+        for (String name : List.of("Log", "Assets", "Build", "Keys", "Frame", "Events", "Debug draw")) {
             imgui.internal.ImGui.dockBuilderDockWindow(name, down);
         }
         imgui.internal.ImGui.dockBuilderDockWindow(GAME_PANEL, rest.get());
@@ -368,27 +809,98 @@ class EditorProgram extends ApplicationAdapter {
         if (!ImGui.beginMainMenuBar()) {
             return;
         }
-        if (ImGui.beginMenu("Project")) {
-            if (ImGui.beginMenu("Open")) {
+        for (String menu : MENUS) {
+            if (!ImGui.beginMenu(menu)) {
+                continue;
+            }
+            if (menu.equals("Project") && ImGui.beginMenu("Open")) {
                 projectList();
                 ImGui.endMenu();
             }
-            if (ImGui.menuItem("New game...", "", false, !gradle.isRunning())) {
-                newGameAsked = true;
-            }
-            if (ImGui.menuItem("Reload changed code", "Ctrl+R", false, project != null && !gradle.isRunning())) {
-                next = this::reload;
-            }
-            if (ImGui.menuItem("Close", "", false, project != null)) {
-                whenSaved(this::close);
-            }
-            ImGui.separator();
-            if (ImGui.menuItem("Exit")) {
-                whenSaved(() -> Gdx.app.exit());
+            String group = null;
+            for (Command c : commands.all()) {
+                if (!c.menu().equals(menu)) {
+                    continue;
+                }
+                String itsGroup = c.id().substring(0, c.id().indexOf('.'));
+                if (group != null && !group.equals(itsGroup)) {
+                    ImGui.separator();
+                }
+                group = itsGroup;
+                if (ImGui.menuItem(c.name(), commands.keyText(c), c.checked() != null && c.checked().getAsBoolean(),
+                        c.allowed().getAsBoolean())) {
+                    chosen = c.run();
+                }
+                tooltip(c);
             }
             ImGui.endMenu();
         }
-        ImGui.endMainMenuBar();   // the dev tools add theirs to the same bar
+        ImGui.endMainMenuBar();
+    }
+
+    private void tooltip(Command c) {
+        if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled | ImGuiHoveredFlags.DelayShort)) {
+            String key = commands.keyText(c);
+            ImGui.setTooltip(c.name() + (key.isEmpty() ? "" : " (" + key + ")") + "\n" + c.tooltip());
+        }
+    }
+
+    /** The open files as tabs, and below them the tools. */
+    private void tabsAndTools() {
+        String active = activeId();
+        if (!tabs.all().isEmpty() && ImGui.beginTabBar("files",
+                ImGuiTabBarFlags.FittingPolicyScroll)) {
+            List<String> unsaved = unsaved();
+            String front = null;
+            for (Tabs.Tab tab : tabs.all()) {
+                ImBoolean stays = new ImBoolean(true);
+                int flags = (unsaved.contains(tab.id) ? ImGuiTabItemFlags.UnsavedDocument : 0)
+                        | (tab.id.equals(active) && !tab.id.equals(drawnTab) ? ImGuiTabItemFlags.SetSelected : 0);
+                if (ImGui.beginTabItem(tab.id, stays, flags)) {
+                    front = tab.id;
+                    ImGui.endTabItem();
+                }
+                if (ImGui.isItemClicked() && (!tab.id.equals(active) || !host.tools().editing())) {
+                    activate(tab.id);
+                }
+                if (!stays.get()) {
+                    closeTab(tab.id);
+                }
+            }
+            drawnTab = front;
+            ImGui.endTabBar();
+        }
+        boolean first = true;
+        boolean gap = false;
+        for (String id : TOOLBAR) {
+            if (id == null) {
+                gap = true;
+                continue;
+            }
+            Command c = commands.find(id);
+            if (!first) {
+                ImGui.sameLine(0f, (gap ? 1.4f : 0.25f) * ImGui.getFontSize());
+                if (ImGui.getContentRegionAvailX()
+                        < ImGui.calcTextSizeX(c.name()) + 2f * ImGui.getStyle().getFramePaddingX()) {
+                    ImGui.newLine();   // a narrow panel, or large text
+                }
+            }
+            first = false;
+            gap = false;
+            boolean on = c.checked() != null && c.checked().getAsBoolean();
+            if (on) {
+                ImGui.pushStyleColor(ImGuiCol.Button, ImGui.getColorU32(ImGuiCol.HeaderActive));
+            }
+            ImGui.beginDisabled(!c.allowed().getAsBoolean());
+            if (ImGui.button(c.name())) {
+                chosen = c.run();
+            }
+            ImGui.endDisabled();
+            if (on) {
+                ImGui.popStyleColor();
+            }
+            tooltip(c);
+        }
     }
 
     private void projectList() {
@@ -403,7 +915,11 @@ class EditorProgram extends ApplicationAdapter {
     }
 
     private void gamePanel() {
-        ImGui.begin(GAME_PANEL, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+        view.window = host != null && host.tools().editing() ? SCENE_PANEL : GAME_PANEL;
+        ImGui.begin(view.window, ImGuiWindowFlags.NoScrollbar | ImGuiWindowFlags.NoScrollWithMouse);
+        if (host != null) {
+            tabsAndTools();
+        }
         ImVec2 at = ImGui.getCursorScreenPos();
         ImVec2 room = ImGui.getContentRegionAvail();
         view.x = at.x;
@@ -458,7 +974,7 @@ class EditorProgram extends ApplicationAdapter {
     private void stopped() {
         ImGui.text(project.name() + " does not run.");
         if (error != null) {
-            ImGui.pushStyleColor(imgui.flag.ImGuiCol.Text, RED[0], RED[1], RED[2], RED[3]);
+            ImGui.pushStyleColor(ImGuiCol.Text, RED[0], RED[1], RED[2], RED[3]);
             ImGui.textWrapped(error);
             ImGui.popStyleColor();
         }
@@ -480,7 +996,7 @@ class EditorProgram extends ApplicationAdapter {
         ImGui.separator();
         projectList();
         for (String problem : projects.problems()) {
-            ImGui.pushStyleColor(imgui.flag.ImGuiCol.Text, RED[0], RED[1], RED[2], RED[3]);
+            ImGui.pushStyleColor(ImGuiCol.Text, RED[0], RED[1], RED[2], RED[3]);
             ImGui.textWrapped(problem);
             ImGui.popStyleColor();
         }
@@ -492,24 +1008,21 @@ class EditorProgram extends ApplicationAdapter {
         ImGui.endDisabled();
     }
 
-    private void buildPanel() {
-        if (!buildOpen.get()) {
-            return;
+    private void buildLines() {
+        if (inBuildPanel != null) {
+            inBuildPanel.run();
         }
-        if (ImGui.begin("Build", buildOpen)) {
-            List<String> lines = gradle.lines();
-            if (lines.isEmpty()) {
-                ImGui.textDisabled("Nothing was built yet: the classes on disk are up to date");
-            }
-            for (String line : lines) {
-                ImGui.textUnformatted(line);
-            }
-            if (lines.size() != shownLines) {
-                shownLines = lines.size();
-                ImGui.setScrollHereY(1f);
-            }
+        List<String> lines = gradle.lines();
+        if (lines.isEmpty()) {
+            ImGui.textDisabled("Nothing was built yet: the classes on disk are up to date");
         }
-        ImGui.end();
+        for (String line : lines) {
+            ImGui.textUnformatted(line);
+        }
+        if (lines.size() != shownLines) {
+            shownLines = lines.size();
+            ImGui.setScrollHereY(1f);
+        }
     }
 
     private void question() {
@@ -531,7 +1044,7 @@ class EditorProgram extends ApplicationAdapter {
         boolean go = false;
         boolean end = false;
         if (ImGui.button("Save")) {
-            saveProblem = save();
+            saveProblem = save(questionFiles);
             go = saveProblem == null;
         }
         ImGui.sameLine();
@@ -552,10 +1065,12 @@ class EditorProgram extends ApplicationAdapter {
         }
     }
 
-    /** Writes the open file. Returns why it could not, or null. */
-    String save() {
+    /** Writes open files that are about to be closed. Returns why it could not, or null. */
+    String save(List<String> files) {
         try {
-            openFile().save(project.assets());
+            for (String id : files) {
+                (id.equals(activeId()) ? openFile() : tabs.find(id).kept).save(project.assets());
+            }
             return null;
         } catch (IOException | RuntimeException e) {
             LOG.error("Not saved", e);
@@ -619,6 +1134,26 @@ class EditorProgram extends ApplicationAdapter {
 
     // ---- For the scripted checks ----
 
+    Workspace workspace() {
+        return workspace;
+    }
+
+    Commands commands() {
+        return commands;
+    }
+
+    Tabs tabs() {
+        return tabs;
+    }
+
+    SearchBox search() {
+        return search;
+    }
+
+    LogLines log() {
+        return log;
+    }
+
     GameHost host() {
         return host;
     }
@@ -632,17 +1167,31 @@ class EditorProgram extends ApplicationAdapter {
     }
 
     boolean busy() {
-        return gradle.isRunning() || building || next != null;
+        return gradle.isRunning() || building || next != null || wanted != null && host != null;
     }
 
     WeakReference<ClassLoader> lastClasses() {
         return lastClasses;
     }
 
+    /** Notes the window's size for the next start. */
+    private void rememberWindow() {
+        long window = ((Lwjgl3Graphics) Gdx.graphics).getWindow().getWindowHandle();
+        workspace.maximised = GLFW.glfwGetWindowAttrib(window, GLFW.GLFW_MAXIMIZED) == GLFW.GLFW_TRUE;
+        if (!workspace.maximised && Gdx.graphics.getWidth() >= 640 && Gdx.graphics.getHeight() >= 400) {
+            workspace.width = Gdx.graphics.getWidth();
+            workspace.height = Gdx.graphics.getHeight();
+        }
+    }
+
     @Override
     public void dispose() {
         gradle.stop();
-        endGame();
+        rememberWindow();
+        close();
+        workspace.saveChanges();
+        workspace.layout.write(ImGui.saveIniSettingsToMemory());
+        LogConfig.removeSink(log);
         if (picture != null) {
             picture.dispose();
         }

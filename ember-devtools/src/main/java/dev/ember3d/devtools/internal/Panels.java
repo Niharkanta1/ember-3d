@@ -9,6 +9,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.animation.AnimationStates;
 import dev.ember3d.assets.Assets;
+import dev.ember3d.core.Log;
 import dev.ember3d.core.Time;
 import dev.ember3d.data.ComponentRegistry;
 import dev.ember3d.data.FieldInfo;
@@ -19,6 +20,7 @@ import imgui.ImGui;
 import imgui.flag.ImGuiCond;
 import imgui.flag.ImGuiInputTextFlags;
 import imgui.flag.ImGuiTableFlags;
+import imgui.type.ImBoolean;
 import imgui.type.ImDouble;
 import imgui.type.ImInt;
 import imgui.type.ImString;
@@ -35,7 +37,10 @@ import java.util.Set;
  */
 final class Panels {
 
+    private static final Log LOG = Log.get("devtools");
+
     private final DevState state;
+    private final Map<String, String> failures = new HashMap<>();   // why, by the panel's name
     private final ImString entityFilter = new ImString(64);
     private final ImString eventFilter = new ImString(64);
     private final Map<String, ImString> textBuffers = new HashMap<>();
@@ -61,41 +66,51 @@ final class Panels {
         state.editor.draw();
         render.pick();
         render.drawShapes();
-        menuBar();
-        if (state.entitiesOpen.get() && !state.editor.editsMap()) {   // the editor lists a map's objects (F3-058)
-            entities();
+        if (!(state.view instanceof EmbeddedTools.PanelView)) {   // the editor program has its own (F3-118)
+            menuBar();
         }
-        if (state.inspectorOpen.get() && !state.editor.editsPrefab()
-                && !state.editor.editsMap()) {   // the editor shows its own panel (F3-056)
-            inspector();
+        if (!state.editor.editsMap()) {   // the editor lists a map's objects (F3-058)
+            panel("Entities", state.entitiesOpen, this::entities);
         }
-        if (state.timeOpen.get() && !state.editor.isOpen()) {
-            time();
+        if (!state.editor.editsPrefab() && !state.editor.editsMap()) {   // the editor shows its own panel (F3-056)
+            panel("Inspector", state.inspectorOpen, this::inspector);
         }
-        if (state.frameOpen.get()) {
-            frame();
+        if (!state.editor.isOpen()) {
+            panel("Time", state.timeOpen, this::time);
         }
-        if (state.debugOpen.get()) {
-            render.debugDraw();
+        panel("Frame", state.frameOpen, this::frame);
+        panel("Debug draw", state.debugOpen, render::debugDraw);
+        panel("Camera", state.cameraOpen, render::camera);
+        panel("Lighting", state.lightingOpen, render::lighting);
+        panel("Shaders", state.shadersOpen, render::shaders);
+        panel("Events", state.eventsOpen, this::events);
+        panel("Assets", state.assetsOpen, this::assets);
+        panel("Animation", state.animationOpen, this::animation);
+    }
+
+    /** Draws an open panel. One that fails shows why until it is closed and opened again; the others go on (F3-118). */
+    private void panel(String name, ImBoolean open, Runnable draw) {
+        if (!open.get()) {
+            failures.remove(name);
+            return;
         }
-        if (state.cameraOpen.get()) {
-            render.camera();
+        String failure = failures.get(name);
+        if (failure == null) {
+            try {
+                draw.run();
+            } catch (RuntimeException e) {   // ImGui closes what was left open at the end of the frame
+                LOG.error("The panel " + name + " failed", e);
+                failures.put(name, e.toString());
+            }
+            return;
         }
-        if (state.lightingOpen.get()) {
-            render.lighting();
+        if (ImGui.begin(name, open)) {
+            ImGui.textWrapped("This panel failed: " + failure);
+            if (ImGui.button("Try again")) {
+                failures.remove(name);
+            }
         }
-        if (state.shadersOpen.get()) {
-            render.shaders();
-        }
-        if (state.eventsOpen.get()) {
-            events();
-        }
-        if (state.assetsOpen.get()) {
-            assets();
-        }
-        if (state.animationOpen.get()) {
-            animation();
-        }
+        ImGui.end();
     }
 
     private void menuBar() {
@@ -121,8 +136,7 @@ final class Panels {
             }
             ImGui.textDisabled(editing
                     ? "Right mouse + WASD/QE flies, middle pans, wheel zooms; F frames the selection, Home everything"
-                    : (state.view instanceof EmbeddedTools.PanelView ? "" : "F1 hides the dev tools; ")
-                            + "Ctrl + click selects a model");
+                    : "F1 hides the dev tools; Ctrl + click selects a model");
             ImGui.endMainMenuBar();
         }
     }

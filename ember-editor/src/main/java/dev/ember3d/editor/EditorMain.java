@@ -35,9 +35,9 @@ public final class EditorMain {
         DesktopLogging.configure(true, "ember-editor");
         try {
             Path repo = Path.of(System.getProperty("ember.repo", "")).toAbsolutePath();
-            ProjectList projects = new ProjectList(repo,
-                    Path.of(System.getProperty("user.home"), ".ember3d", "editor", "projects.json"));
-            open(new EditorProgram(repo, projects, game), true);
+            Path own = Path.of(System.getProperty("user.home"), ".ember3d", "editor");
+            ProjectList projects = new ProjectList(repo, own.resolve("projects.json"));
+            open(new EditorProgram(repo, projects, new Workspace(own), game), true);
         } finally {
             Log.get("editor").info("Exited");
             DesktopLogging.shutdown();
@@ -51,7 +51,8 @@ public final class EditorMain {
         DesktopWindow.setIcons(window);
         window.useVsync(vsync);
         window.setForegroundFPS(vsync ? Lwjgl3ApplicationConfiguration.getDisplayMode().refreshRate + 1 : 0);
-        window.setWindowedMode(1600, 900);
+        window.setWindowedMode(program.workspace().width, program.workspace().height);
+        window.setMaximized(program.workspace().maximised);
         DesktopGraphics.configure(window, new EngineConfig());
         window.setWindowListener(new Lwjgl3WindowAdapter() {
             @Override

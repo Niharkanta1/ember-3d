@@ -1,13 +1,24 @@
 package dev.ember3d.devtools.internal;
 
+import com.badlogic.gdx.Input;
 import dev.ember3d.app.EmberGame;
 import dev.ember3d.app.GameProject;
 import dev.ember3d.core.Log;
+import dev.ember3d.devtools.internal.editor.Command;
+import dev.ember3d.devtools.internal.editor.Editor;
+import dev.ember3d.devtools.internal.editor.Key;
 import dev.ember3d.devtools.internal.editor.KeptFile;
+import dev.ember3d.devtools.internal.editor.OpenFiles;
 import dev.ember3d.devtools.internal.editor.ViewArea;
 import dev.ember3d.input.InputCapture;
 import imgui.ImGui;
 import imgui.extension.imguizmo.ImGuizmo;
+import imgui.type.ImBoolean;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.function.Supplier;
 
 /**
  * The dev tools and the map and prefab editor inside another program's ImGui frame (F3-102): the editor program shows
@@ -20,7 +31,8 @@ public final class EmbeddedTools {
 
     /** The panel with the game's picture; the program sets the fields each frame, in ImGui's coordinates. */
     public static final class PanelView extends ViewArea {
-        private final String window;
+        /** The ImGui name of the panel; what follows its {@code ###} never changes. */
+        public String window;
         public float x;
         public float y;
         public float width = 1f;
@@ -82,13 +94,21 @@ public final class EmbeddedTools {
         }
     }
 
+    /** The panels a game's dev tools have, in the order of the menu; the first three are open at first. */
+    private static final List<String> PANELS = List.of("Entities", "Inspector", "Time", "Frame", "Debug draw",
+            "Events", "Assets", "Animation", "Camera", "Lighting", "Shaders");
+
     private final DevState state;
     private final Panels panels;
     private int reopenFrames;
 
-    /** @param game a game that has been created */
-    public EmbeddedTools(EmberGame game, GameProject project, PanelView view) {
-        state = new DevState(game.context(), project, view);
+    /**
+     * @param game a game that has been created
+     * @param open which panels are open; the program keeps it
+     * @param files the program's tabs (F3-118)
+     */
+    public EmbeddedTools(EmberGame game, GameProject project, PanelView view, PanelFlags open, OpenFiles files) {
+        state = new DevState(game.context(), project, view, open, Objects.requireNonNull(files, "files"));
         panels = new Panels(state);
         game.context().input().setCapture(new InputCapture() {
             @Override
@@ -120,6 +140,28 @@ public final class EmbeddedTools {
         panels.draw();
     }
 
+    /**
+     * What the tools can do, for the program's menus, keys and search. Run them with the game's own {@code Gdx}.
+     *
+     * @param tools the tools of the game that runs now, or null
+     */
+    public static List<Command> commands(Supplier<EmbeddedTools> tools, PanelFlags open) {
+        List<Command> out = new ArrayList<>(Editor.commands(() -> {
+            EmbeddedTools now = tools.get();
+            return now == null ? null : now.state.editor;
+        }));
+        out.add(new Command("game.edit", "Game", "Edit", "Opens the map and prefab editor over the game, and goes back",
+                List.of(Key.of(Input.Keys.F2)), Command.Context.EVERYWHERE, () -> tools.get() != null,
+                () -> tools.get() != null && tools.get().editing(), () -> tools.get().toggleEditor()));
+        for (String panel : PANELS) {
+            ImBoolean flag = open.of(panel, PANELS.indexOf(panel) < 3);
+            out.add(new Command("panel." + panel.toLowerCase(Locale.ROOT).replace(' ', '-'), "Window", panel,
+                    "Opens or closes the panel " + panel, List.of(), Command.Context.PANELS, () -> true, flag::get,
+                    () -> flag.set(!flag.get())));
+        }
+        return out;
+    }
+
     /** Opens the map and prefab editor over the game, or returns to the game. */
     public void toggleEditor() {
         if (state.editor.isOpen()) {
@@ -132,6 +174,80 @@ public final class EmbeddedTools {
     /** Whether the map and prefab editor is open. */
     public boolean editing() {
         return state.editor.isOpen();
+    }
+
+    /** Opens the map and prefab editor as soon as the game shows a scene. */
+    public void startEditing() {
+        if (!editing()) {
+            reopenFrames = 600;
+        }
+    }
+
+    /** The ID of what the editor shows, or will show when it opens; null for nothing. */
+    public String openId() {
+        return state.editor.openId();
+    }
+
+    /** Whether the open map or prefab has changes that are not saved. */
+    public boolean unsaved() {
+        return state.editor.openIsUnsaved();
+    }
+
+    /** Whether this is a map, prefab or model that is loaded. */
+    public boolean canOpen(String id) {
+        return state.editor.canOpen(id);
+    }
+
+    /** Whether the game has an asset with this ID. */
+    public boolean hasAsset(String id) {
+        return state.context.assets().contains(id);
+    }
+
+    /** An asset's file, relative to the game's assets. */
+    public String assetPath(String id) {
+        return state.context.assets().path(id);
+    }
+
+    /** The IDs of every map, prefab and model that is loaded. */
+    public List<String> openable() {
+        List<String> out = new ArrayList<>();
+        for (String id : state.context.assets().ids()) {
+            if (canOpen(id)) {
+                out.add(id);
+            }
+        }
+        return out;
+    }
+
+    /** Opens an asset; the editor must be open. */
+    public void open(String id) {
+        state.editor.openAsset(id);
+    }
+
+    /** Shows a file that was left before; the editor must be open. */
+    public void show(KeptFile kept) {
+        state.editor.showKept(kept);
+    }
+
+    /** Closes the open file; its changes are lost. */
+    public void closeFile() {
+        state.editor.closeOpen();
+    }
+
+    /** The names of the open map's objects. */
+    public List<String> objects() {
+        return state.editor.objectNames();
+    }
+
+    /** Selects an object of the open map and looks at it; false when there is none with this name. */
+    public boolean selectObject(String name) {
+        return state.editor.selectObject(name);
+    }
+
+    /** What the mouse does now, for the status line. */
+    public String hint() {
+        return editing() ? state.editor.hint() : "Ctrl + click selects a model; a click into the scene gives the game"
+                + " the keyboard";
     }
 
     /** For the scripted checks: opens a map in the open editor and changes one thing in it. */

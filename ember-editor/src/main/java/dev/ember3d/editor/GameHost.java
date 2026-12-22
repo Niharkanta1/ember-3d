@@ -15,6 +15,8 @@ import dev.ember3d.core.Log;
 import dev.ember3d.devtools.DevTools;
 import dev.ember3d.devtools.DirectoryWatcher;
 import dev.ember3d.devtools.internal.EmbeddedTools;
+import dev.ember3d.devtools.internal.PanelFlags;
+import dev.ember3d.devtools.internal.editor.OpenFiles;
 import java.io.IOException;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.InvocationTargetException;
@@ -134,9 +136,12 @@ final class GameHost {
      * Loads the project's classes and starts the game up to its first scene. After an exception, {@link #close} still
      * has to be called.
      *
+     * @param panels which panels are open
+     * @param files the program's tabs
      * @param change last changes to the configuration, for tests; or null
      */
-    void open(ClasspathFile classpath, EmbeddedTools.PanelView view, Consumer<EngineConfig> change) throws Exception {
+    void open(ClasspathFile classpath, EmbeddedTools.PanelView view, PanelFlags panels, OpenFiles files,
+            Consumer<EngineConfig> change) throws Exception {
         loader = new URLClassLoader(loaderName(), classpath.urls(), GameHost.class.getClassLoader());
         AssetWatcher[] watcher = new AssetWatcher[1];
         try {
@@ -165,7 +170,7 @@ final class GameHost {
                 next.create();
                 game = next;
                 next.resize(width, height);
-                tools = new EmbeddedTools(next, project[0], view);
+                tools = new EmbeddedTools(next, project[0], view, panels, files);
             });
         } catch (Exception | LinkageError e) {
             if (game == null && watcher[0] != null) {

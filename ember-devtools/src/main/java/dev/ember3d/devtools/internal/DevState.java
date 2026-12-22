@@ -3,6 +3,7 @@ package dev.ember3d.devtools.internal;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.GameProject;
 import dev.ember3d.devtools.internal.editor.Editor;
+import dev.ember3d.devtools.internal.editor.OpenFiles;
 import dev.ember3d.devtools.internal.editor.ViewArea;
 import dev.ember3d.ecs.World;
 import dev.ember3d.assets.AssetReloadFailed;
@@ -32,18 +33,18 @@ public final class DevState {
     String lastReloadError;
     int selected = World.NONE;
 
-    final ImBoolean entitiesOpen = new ImBoolean(true);
-    final ImBoolean inspectorOpen = new ImBoolean(true);
-    final ImBoolean timeOpen = new ImBoolean(true);
-    final ImBoolean frameOpen = new ImBoolean(false);
-    final ImBoolean debugOpen = new ImBoolean(false);
-    final ImBoolean eventsOpen = new ImBoolean(false);
-    final ImBoolean assetsOpen = new ImBoolean(false);
-    final ImBoolean animationOpen = new ImBoolean(false);   // F3-069
+    final ImBoolean entitiesOpen;
+    final ImBoolean inspectorOpen;
+    final ImBoolean timeOpen;
+    final ImBoolean frameOpen;
+    final ImBoolean debugOpen;
+    final ImBoolean eventsOpen;
+    final ImBoolean assetsOpen;
+    final ImBoolean animationOpen;   // F3-069
     // F3-020: render panels and debug draw options
-    final ImBoolean cameraOpen = new ImBoolean(false);
-    final ImBoolean lightingOpen = new ImBoolean(false);
-    final ImBoolean shadersOpen = new ImBoolean(false);
+    final ImBoolean cameraOpen;
+    final ImBoolean lightingOpen;
+    final ImBoolean shadersOpen;
     final ImBoolean selectionBounds = new ImBoolean(true);
     final ImBoolean allBounds = new ImBoolean(false);
     final ImBoolean lightRanges = new ImBoolean(false);
@@ -58,7 +59,22 @@ public final class DevState {
     final ViewArea view;
     private final List<Subscription> subscriptions = new ArrayList<>();
 
-    DevState(EngineContext context, GameProject project, ViewArea view) {
+    /**
+     * @param open which panels are open
+     * @param files keeps several files open, or null
+     */
+    DevState(EngineContext context, GameProject project, ViewArea view, PanelFlags open, OpenFiles files) {
+        this.entitiesOpen = open.of("Entities", true);
+        this.inspectorOpen = open.of("Inspector", true);
+        this.timeOpen = open.of("Time", true);
+        this.frameOpen = open.of("Frame", false);
+        this.debugOpen = open.of("Debug draw", false);
+        this.eventsOpen = open.of("Events", false);
+        this.assetsOpen = open.of("Assets", false);
+        this.animationOpen = open.of("Animation", false);
+        this.cameraOpen = open.of("Camera", false);
+        this.lightingOpen = open.of("Lighting", false);
+        this.shadersOpen = open.of("Shaders", false);
         this.context = context;
         this.reloads = context.config().assetWatcher instanceof ManualReloadWatcher m ? m : null;
         this.view = view;
@@ -69,7 +85,8 @@ public final class DevState {
             found = null;   // headless backend or a test context
         }
         this.renderer = found;
-        this.editor = new Editor(context, found, () -> selected, e -> selected = e, project, view);
+        this.editor = new Editor(context, found, () -> selected, e -> selected = e, project, view,
+                files);
     }
 
     /** Starts following the game's events and reloads. */
