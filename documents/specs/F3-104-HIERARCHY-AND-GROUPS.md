@@ -1,6 +1,6 @@
 # F3-104 — Groups in maps, and the hierarchy panel
 
-- Status: Draft
+- Status: Approved 2026-12-22
 - Phase: 7
 - Module / package: `ember-core` (`ember.scene3d`), `ember-editor`
 - Depends on: F3-057, F3-103

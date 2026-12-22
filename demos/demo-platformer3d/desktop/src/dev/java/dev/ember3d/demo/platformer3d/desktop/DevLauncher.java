@@ -1,9 +1,8 @@
 package dev.ember3d.demo.platformer3d.desktop;
 
-import dev.ember3d.demo.platformer3d.Platformer3dDemo;
+import dev.ember3d.demo.platformer3d.Platformer3dProject;
 import dev.ember3d.devtools.DevTools;
 import dev.ember3d.devtools.DirectoryWatcher;
-import dev.ember3d.devtools.EditorOptions;
 import java.nio.file.Path;
 
 /**
@@ -23,10 +22,6 @@ public final class DevLauncher {
                 config.assetsDir = dir;
                 config.assetWatcher = DevTools.watch(new DirectoryWatcher(Path.of(dir)));
             }
-        }, game -> {
-            EditorOptions editor = new EditorOptions();
-            editor.mapScene = Platformer3dDemo::mapScene;   // F5 in the editor plays the map
-            return DevTools.wrap(game, editor);
-        });
+        }, game -> DevTools.wrap(game, new Platformer3dProject()));
     }
 }

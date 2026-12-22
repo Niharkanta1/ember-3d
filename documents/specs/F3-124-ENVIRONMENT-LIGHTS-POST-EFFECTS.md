@@ -1,6 +1,6 @@
 # F3-124 — Environment, lights and post effects as data
 
-- Status: Draft
+- Status: Approved 2026-12-22
 - Phase: 7
 - Module / package: `ember-core` (`ember.render`, `ember.scene3d`), `ember-editor`
 - Depends on: F3-014, F3-072, F3-073, F3-107

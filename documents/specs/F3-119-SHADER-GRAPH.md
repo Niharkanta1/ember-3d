@@ -1,6 +1,6 @@
 # F3-119 — Shader graph
 
-- Status: Draft
+- Status: Approved 2026-12-22
 - Phase: 7
 - Module / package: `ember-editor`
 - Depends on: ADR3-011, F3-107, F3-124

@@ -1,6 +1,6 @@
 # F3-111 — The dungeon generator
 
-- Status: Draft
+- Status: Approved 2026-12-22
 - Phase: 7
 - Module / package: `kit-gameplay` (`kit.procgen`)
 - Depends on: F3-109; stands beside the sector generator (F3-038), which is unchanged

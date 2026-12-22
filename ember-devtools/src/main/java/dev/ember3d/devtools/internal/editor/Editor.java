@@ -14,6 +14,7 @@ import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.IntMap;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.app.EngineContext;
+import dev.ember3d.app.GameProject;
 import dev.ember3d.app.Scene;
 import dev.ember3d.assets.AssetReloaded;
 import dev.ember3d.assets.Assets;
@@ -21,7 +22,6 @@ import dev.ember3d.core.Log;
 import dev.ember3d.data.PrefabException;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
-import dev.ember3d.devtools.EditorOptions;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.DirectionalLight;
@@ -99,7 +99,8 @@ public final class Editor {
     private final Renderer renderer;   // null on headless backends
     private final IntSupplier selection;
     private final IntConsumer select;
-    private final EditorOptions options;
+    private final GameProject project;   // null: the game says nothing about itself
+    private final ViewArea view;
 
     private EditorScene scene;   // not null from tryOpen() until the scene has exited
     private World world;         // not null while the scene runs
@@ -126,10 +127,12 @@ public final class Editor {
     private final IntMap<String> shapeProblems = new IntMap<>();
     private String saved;           // the toolbar's message about the last save
     private String saveError;
-    private final EditHistory history = new EditHistory(UNDO_STEPS);
+    private EditHistory history = new EditHistory(UNDO_STEPS);
     private final List<String> problems = new ArrayList<>();
     private String error;
     private boolean changedOnDisk;
+
+    private KeptFile restoring;   // to be opened with the editor (F3-102)
 
     private final FlyCamera fly = new FlyCamera();
     private boolean flying;
@@ -199,11 +202,13 @@ public final class Editor {
     /**
      * @param selection the dev tools' selected entity
      * @param select selects an entity in the dev tools ({@link World#NONE} for none)
-     * @param options what the game says about itself
+     * @param project what the game says about itself, or null
+     * @param view where the game's picture is
      */
     public Editor(EngineContext context, Renderer renderer, IntSupplier selection, IntConsumer select,
-            EditorOptions options) {
-        this.options = options;
+            GameProject project, ViewArea view) {
+        this.project = project;
+        this.view = Objects.requireNonNull(view, "view");
         this.context = Objects.requireNonNull(context, "context");
         this.renderer = renderer;
         this.selection = Objects.requireNonNull(selection, "selection");
@@ -260,6 +265,105 @@ public final class Editor {
         return shapeProblems;
     }
 
+    // ---- Kept while the game is loaded again (F3-102) ----
+
+    /**
+     * What is open now, to give to the editor of the game loaded next or to save. The map's undo steps are shared, not
+     * copied: only one editor may go on with them. Test moves in a glTF level are not kept.
+     */
+    public KeptFile keep() {
+        endDrag();
+        finishChange();
+        KeptFile kept = new KeptFile();
+        kept.editing = isOpen();
+        kept.fly.set(fly);
+        if (!isFile()) {
+            return kept;
+        }
+        kept.id = fileId();
+        kept.path = filePath;
+        kept.isNew = fileIsNew;
+        kept.manifest = context.config().assetManifest;
+        kept.onDisk = fileOnDisk;
+        if (map != null) {
+            kept.map = map.document();
+            kept.history = history;
+            kept.selected = List.copyOf(map.selection());
+        } else {
+            kept.prefab = prefab.json();
+            kept.prefabChanged = history.unsaved();
+        }
+        return kept;
+    }
+
+    /** Goes on with what {@link #keep} returned; for an editor that has not been opened yet. */
+    public void restore(KeptFile kept) {
+        if (scene != null || isFile()) {
+            throw new IllegalStateException("The editor is in use already");
+        }
+        fly.set(kept.fly);
+        if (kept.map != null) {
+            map = new MapEditor(context, renderer, previews(), schema(), kept.map, roomCell(), shapeProblems,
+                    this::changeMap, project);
+            history = kept.history;
+            filePath = kept.path;
+            fileIsNew = kept.isNew;
+            fileOnDisk = kept.onDisk;
+        }
+        restoring = kept;
+    }
+
+    /** Whether {@link #tryOpen} would work now. */
+    public boolean canOpen() {
+        return scene == null && renderer != null && context.scenes().current() != null
+                && !context.scenes().inTransition();
+    }
+
+    /** The rest of {@link #restore}, once there is a world. */
+    private void restoreInWorld() {
+        KeptFile kept = restoring;
+        restoring = null;
+        if (kept == null) {
+            return;
+        }
+        if (kept.map != null) {
+            for (int number : kept.selected) {
+                map.select(number, true);
+            }
+        } else if (kept.prefab != null) {
+            try {
+                JsonValue before = kept.isNew || !kept.prefabChanged ? kept.prefab : previews().data(kept.id);
+                openPrefab(kept.id, kept.path, before, kept.isNew, false);
+                if (kept.prefabChanged && !kept.isNew) {
+                    history.run(prefab.edit(kept.prefab, "Changes from before the reload"));
+                }
+                fileOnDisk = kept.onDisk;
+            } catch (RuntimeException e) {
+                LOG.error("Cannot open " + kept.id + " again", e);
+                error = "Cannot open " + kept.id + " again: " + e.getMessage();
+            }
+        }
+    }
+
+    /** For the scripted checks: opens a map and duplicates its first object, one undo step. */
+    public void openForCheck(String id) {
+        open(id, true);
+        map.select(map.document().state().items().get(0).number(), false);
+        once(map::duplicateSelection);
+    }
+
+    /** For the scripted checks: takes every change back, so that nothing is saved, and plays the map. */
+    public void playForCheck() {
+        while (history.undo()) {
+            continue;
+        }
+        play();
+    }
+
+    private float roomCell() {
+        return project == null ? 0f : project.roomCell();
+    }
+
     // ---- The scene's calls ----
 
     void entered(World world) {
@@ -285,6 +389,7 @@ public final class Editor {
             map.enter(world);
             changedOnDisk = !Objects.equals(readFile(), fileOnDisk);
         }
+        restoreInWorld();
     }
 
     void exited() {
@@ -305,7 +410,7 @@ public final class Editor {
         if (map != null && !unsaved()) {
             map.leave();   // it opens again with the editor
         } else {
-            history.clear();
+            history = new EditHistory(UNDO_STEPS);   // not cleared: a KeptFile may hold the old one (F3-102)
             closeFile();
             previews = null;
         }
@@ -332,14 +437,13 @@ public final class Editor {
         if (changedOnDisk && document != null && changing < 0 && changingKey == null && !unsaved()) {
             open(document.asset(), false);
         }
-        ImGuiIO io = ImGui.getIO();
-        moveCamera(io);
+        moveCamera();
         if (question == null) {
             if (isFile() && ctrl() && Gdx.input.isKeyJustPressed(Input.Keys.S)) {   // also while typing
                 settle(() -> save(null));
             } else if (map != null && Gdx.input.isKeyJustPressed(Input.Keys.F5)) {
                 settle(this::play);
-            } else if (!io.getWantCaptureKeyboard()) {
+            } else if (!view.keyboardTaken()) {
                 keys();
             }
         }
@@ -580,8 +684,8 @@ public final class Editor {
         }
         closeFile();
         document = new EditDocument(world, id);   // the map keeps its objects itself
-        map = new MapEditor(context, renderer, previews(), schema(), next, options.roomCell,
-                shapeProblems, this::changeMap, options);
+        map = new MapEditor(context, renderer, previews(), schema(), next, roomCell(),
+                shapeProblems, this::changeMap, project);
         map.enter(world);
         filePath = path;
         fileIsNew = isNew;
@@ -635,8 +739,8 @@ public final class Editor {
 
     /** Why the map cannot be played now, or null. */
     private String cannotPlay() {
-        if (options.mapScene == null) {
-            return "This game has no scene for maps: set EditorOptions.mapScene";
+        if (project == null) {
+            return "This game has no scene for maps: give DevTools.wrap its GameProject";
         }
         if (assetsDir() == null) {
             return cannotSave();
@@ -669,7 +773,11 @@ public final class Editor {
         if (assets.contains(open.id()) && assets.isLoaded(open.id())
                 && PrefabDocument.same(assets.get(open.id(), JsonValue.class), open.json())) {
             playIn = -1f;
-            Scene played = options.mapScene.apply(open.id());
+            Scene played = project.mapScene(open.id());
+            if (played == null) {
+                saveError = "This game has no scene for maps (GameProject.mapScene)";
+                return;
+            }
             LOG.info("Playing " + open.id());
             context.scenes().pop();
             context.scenes().replace(played);   // not on top: the waiting scene would hear its events
@@ -929,8 +1037,8 @@ public final class Editor {
 
     // ---- Camera and keys ----
 
-    private void moveCamera(ImGuiIO io) {
-        boolean free = !io.getWantCaptureMouse() && question == null;
+    private void moveCamera() {
+        boolean free = !view.pointerTaken() && question == null;
         flying = Gdx.input.isButtonPressed(Input.Buttons.RIGHT) && (flying || free);
         panning = Gdx.input.isButtonPressed(Input.Buttons.MIDDLE) && (panning || free);
         if (flying) {
@@ -1083,7 +1191,7 @@ public final class Editor {
         }
         if (map != null) {
             map.shapes();
-            if (map.isPlacing() && !ImGui.getIO().getWantCaptureMouse()) {
+            if (map.isPlacing() && !view.pointerTaken()) {
                 context.input().pointerRay(ray);
                 map.movePlacing(ray, snapping != ctrl() ? moveStep[0] : 0f);
             }
@@ -1122,7 +1230,7 @@ public final class Editor {
             finishChange();   // an inspector or component field was let go
         }
         ImGuiIO io = ImGui.getIO();
-        if (!io.getWantCaptureMouse() && question == null) {
+        if (!view.pointerTaken() && question == null) {
             if (io.getMouseWheel() != 0f) {
                 fly.zoom(io.getMouseWheel());
             }
@@ -1163,8 +1271,8 @@ public final class Editor {
         }
         PerspectiveCamera camera = renderer.camera();
         ImGuizmo.setOrthographic(false);
-        ImGuizmo.setDrawList(ImGui.getBackgroundDrawList());
-        ImGuizmo.setRect(0f, 0f, ImGui.getIO().getDisplaySizeX(), ImGui.getIO().getDisplaySizeY());
+        view.beginHandles();
+        ImGuizmo.setRect(view.x(), view.y(), view.width(), view.height());
         ImGuizmo.enable(!flying && question == null);
         // Only what the tool changes is read back from the matrix, so the other parts keep their exact values.
         matrix.set(t.position, t.rotation, tool == Tool.SCALE ? t.scale : scale.set(1f, 1f, 1f));
@@ -1178,6 +1286,7 @@ public final class Editor {
         } else {
             ImGuizmo.manipulate(camera.view.val, camera.projection.val, tool.operation, mode, matrix.val);
         }
+        view.endHandles();
         boolean using = ImGuizmo.isUsing();
         if (using) {
             if (!dragging) {
@@ -1314,9 +1423,10 @@ public final class Editor {
     }
 
     private void toolbar() {
-        ImGui.setNextWindowPos(ImGui.getIO().getDisplaySizeX() / 2f, 30f, ImGuiCond.Always, 0.5f, 0f);
+        ImGui.setNextWindowPos(view.x() + view.width() / 2f, view.y() + view.toolbarOffset(),
+                ImGuiCond.Always, 0.5f, 0f);
         if (ImGui.begin("Editor", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove
-                | ImGuiWindowFlags.NoTitleBar)) {
+                | ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoDocking)) {
             if (ImGui.button("Back to game (F2)")) {
                 requestClose();
             }

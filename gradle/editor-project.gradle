@@ -1,0 +1,48 @@
+// The task `editorProject` of a game's or demo's core that has a project.json beside it (I3-1100, F3-102): compiles the
+// game and writes build/editor/classpath.json, from which the editor program loads it. Engine modules and kits are left
+// out, because the program has them itself. Applied by the root build.gradle.
+def notEngine = { id -> !(id instanceof ProjectComponentIdentifier) || !(id.projectPath ==~ /:(ember-|kits:).*/) }
+def view = { String elements ->
+    configurations.runtimeClasspath.incoming.artifactView {
+        componentFilter(notEngine)
+        attributes {
+            attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements, elements))
+        }
+    }.files
+}
+def folders = files(sourceSets.main.output, view(LibraryElements.CLASSES), view(LibraryElements.RESOURCES))
+def dependencyIds = configurations.runtimeClasspath.incoming.resolutionResult.rootComponent
+
+tasks.register('editorProject') {
+    group = 'ember3d'
+    description = 'Compiles the game and writes the class path the editor program loads it from (F3-102).'
+    dependsOn folders
+    outputs.upToDateWhen { false }   // its time tells the editor when the game was last built
+    def out = layout.buildDirectory.file('editor/classpath.json')
+    doLast {
+        def games = [project.path] as LinkedHashSet
+        def visit
+        visit = { component ->
+            component.dependencies.findAll { it instanceof org.gradle.api.artifacts.result.ResolvedDependencyResult }
+                    .collect { it.selected }.each {
+                if (it.id instanceof ProjectComponentIdentifier && notEngine(it.id) && games.add(it.id.projectPath)) {
+                    visit(it)
+                }
+            }
+        }
+        visit(dependencyIds.get())
+        def sources = games.collectMany {
+            def p = rootProject.project(it)
+            [p.file('src/main'), p.file('build.gradle')]
+        }
+        def all = folders.files.findAll { it.exists() }
+        def file = out.get().asFile
+        file.parentFile.mkdirs()
+        file.setText(groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([
+                version  : 1,
+                folders  : all.findAll { it.directory }*.absolutePath,
+                libraries: all.findAll { !it.directory }*.absolutePath,
+                sources  : sources.findAll { it.exists() }*.absolutePath,
+        ])), 'UTF-8')
+    }
+}

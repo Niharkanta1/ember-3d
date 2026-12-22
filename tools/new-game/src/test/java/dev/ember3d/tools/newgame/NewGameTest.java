@@ -98,7 +98,8 @@ class NewGameTest {
         Path src = game.resolve("core/src/main/java/com/example/mygame");
         try (Stream<Path> files = Files.list(src)) {
             assertThat(files.map(p -> p.getFileName().toString()))
-                    .containsExactlyInAnyOrder("MyGame.java", "MyGameComponents.java", "MainScene.java");
+                    .containsExactlyInAnyOrder("MyGame.java", "MyGameComponents.java", "MainScene.java",
+                            "MyGameProject.java");
         }
         assertThat(game.resolve("core/src/test/java/com/example/mygame/ArchitectureTest.java")).isRegularFile();
         assertThat(game.resolve("core/assets/manifest.json")).isRegularFile();

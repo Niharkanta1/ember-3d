@@ -1,6 +1,6 @@
 # F3-108 — Play mode
 
-- Status: Draft
+- Status: Approved 2026-12-22
 - Phase: 7
 - Module / package: `ember-editor`
 - Depends on: F3-103, F3-107

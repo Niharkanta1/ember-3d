@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "Heights Prototype",
+  "core": ":demos:proto-heights:core",
+  "project": "dev.ember3d.proto.heights.ProtoHeightsProject"
+}

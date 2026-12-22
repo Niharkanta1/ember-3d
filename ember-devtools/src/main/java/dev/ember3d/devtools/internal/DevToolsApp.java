@@ -6,21 +6,14 @@ import com.badlogic.gdx.Input;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Graphics;
 import dev.ember3d.app.EmberGame;
 import dev.ember3d.app.EngineContext;
-import dev.ember3d.devtools.EditorOptions;
-import dev.ember3d.assets.AssetReloadFailed;
-import dev.ember3d.assets.AssetReloaded;
-import dev.ember3d.assets.AssetWatcher;
+import dev.ember3d.app.GameProject;
+import dev.ember3d.devtools.internal.editor.ViewArea;
 import dev.ember3d.core.Log;
-import dev.ember3d.event.Subscription;
 import dev.ember3d.input.InputCapture;
 import imgui.ImGui;
 import imgui.ImGuiIO;
 import imgui.gl3.ImGuiImplGl3;
 import imgui.glfw.ImGuiImplGlfw;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
-import java.util.List;
 import java.util.Objects;
 
 /**
@@ -32,13 +25,11 @@ import java.util.Objects;
 public final class DevToolsApp implements ApplicationListener {
 
     private static final Log LOG = Log.get("devtools");
-    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     private final EmberGame game;
-    private final EditorOptions options;
+    private final GameProject project;
     private final ImGuiImplGlfw glfw = new ImGuiImplGlfw();
     private final ImGuiImplGl3 gl3 = new ImGuiImplGl3();
-    private final List<Subscription> subscriptions = new ArrayList<>();
     private DevState state;
     private Panels panels;
     private boolean attached;
@@ -46,18 +37,17 @@ public final class DevToolsApp implements ApplicationListener {
     private boolean visible;
     private boolean hideAfterEditor;   // F2 opened the tools, so leaving the editor hides them again (F3-055)
 
-    /** @param options what the game tells the editor */
-    public DevToolsApp(EmberGame game, EditorOptions options) {
+    /** @param project what the game tells the editor, or null */
+    public DevToolsApp(EmberGame game, GameProject project) {
         this.game = Objects.requireNonNull(game, "game");
-        this.options = options;
+        this.project = project;
     }
 
     @Override
     public void create() {
         game.create();
         EngineContext context = game.context();
-        AssetWatcher watcher = context.config().assetWatcher;
-        state = new DevState(context, watcher instanceof ManualReloadWatcher m ? m : null, options);
+        state = new DevState(context, project, new ViewArea());
         panels = new Panels(state);
         if (!(Gdx.graphics instanceof Lwjgl3Graphics graphics)) {
             LOG.warn("Dev tools need the LWJGL3 desktop backend; they are off");
@@ -81,14 +71,7 @@ public final class DevToolsApp implements ApplicationListener {
                 return visible && io.getWantCaptureMouse();
             }
         });
-        subscriptions.add(context.events().monitor(e -> state.events.record(context.time().fixedTick(), e)));
-        subscriptions.add(context.events().onGlobal(AssetReloaded.class,
-                e -> state.reloaded(LocalTime.now().format(CLOCK) + "  " + e.id() + "  (" + e.path() + ")")));
-        subscriptions.add(context.events().onGlobal(AssetReloadFailed.class, e -> {
-            state.lastReloadError = LocalTime.now().format(CLOCK) + "  " + e.id() + " (" + e.path() + "): "
-                    + e.problem();
-            state.reloaded(LocalTime.now().format(CLOCK) + "  " + e.id() + "  FAILED");
-        }));
+        state.listen();
         LOG.info("Dev tools ready (ImGui " + ImGui.getVersion() + "); press F1, or F2 for the editor");
     }
 
@@ -152,7 +135,9 @@ public final class DevToolsApp implements ApplicationListener {
 
     @Override
     public void dispose() {
-        subscriptions.forEach(Subscription::cancel);
+        if (state != null) {
+            state.stopListening();
+        }
         if (attached) {
             gl3.shutdown();
             glfw.shutdown();

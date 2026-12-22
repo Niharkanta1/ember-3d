@@ -1,6 +1,6 @@
 # F3-103 — Undo, saving and recovery
 
-- Status: Draft
+- Status: Approved 2026-12-22
 - Phase: 7
 - Module / package: `ember-editor`
 - Depends on: F3-118; replaces the history of F3-055

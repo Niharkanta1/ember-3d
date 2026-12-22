@@ -1,9 +1,8 @@
 package dev.ember3d.demo.physics.desktop;
 
-import dev.ember3d.demo.physics.PhysicsDemo;
+import dev.ember3d.demo.physics.PhysicsProject;
 import dev.ember3d.devtools.DevTools;
 import dev.ember3d.devtools.DirectoryWatcher;
-import dev.ember3d.devtools.EditorOptions;
 import java.nio.file.Path;
 
 /**
@@ -23,10 +22,6 @@ public final class DevLauncher {
                 config.assetsDir = dir;
                 config.assetWatcher = DevTools.watch(new DirectoryWatcher(Path.of(dir)));
             }
-        }, game -> {
-            EditorOptions editor = new EditorOptions();
-            editor.mapScene = PhysicsDemo::mapScene;   // F5 in the editor plays the map (F3-062)
-            return DevTools.wrap(game, editor);
-        });
+        }, game -> DevTools.wrap(game, new PhysicsProject()));
     }
 }

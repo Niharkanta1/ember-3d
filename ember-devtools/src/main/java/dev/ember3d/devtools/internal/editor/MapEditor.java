@@ -12,10 +12,10 @@ import com.badlogic.gdx.utils.IntMap;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.app.EngineContext;
+import dev.ember3d.app.GameProject;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
-import dev.ember3d.devtools.EditorOptions;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Renderer;
@@ -105,9 +105,9 @@ final class MapEditor {
     private Schema over;
 
     MapEditor(EngineContext context, Renderer renderer, PrefabLibrary previews, Schema schema, MapDocument document,
-            float cell, IntMap<String> shapeProblems, Changes changes, EditorOptions options) {
+            float cell, IntMap<String> shapeProblems, Changes changes, GameProject project) {
         this.shapeProblems = shapeProblems;
-        this.place = new PlacePanel(context, options, document, changes);
+        this.place = new PlacePanel(context, project, document, changes);
         this.cell = cell;
         this.context = context;
         this.renderer = renderer;

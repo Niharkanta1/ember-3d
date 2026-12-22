@@ -1,6 +1,6 @@
 # F3-122 — The particle editor
 
-- Status: Draft
+- Status: Approved 2026-12-22
 - Phase: 7
 - Module / package: `ember-editor`
 - Depends on: F3-107, F3-120, F3-121

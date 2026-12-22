@@ -10,7 +10,7 @@ It assumes levels and prefabs (chapter 01), room modules (chapter 03) and a game
 
 ## 1. What you get
 - **An editor in the desktop dev build** of every game that uses the dev tools. F2 opens it on top of the running game,
-  and F2 goes back. There is no separate program.
+  and F2 goes back. Since I3-1100 the same editor also runs in a program of its own ([Projects](editor/projects.md)).
 - **Prefabs:** make, change and save them, with a live preview.
 - **Maps** (`maps/<name>.map.json`): place prefabs, models, spawn points and markers, over a glTF level or over nothing,
   and play the map with F5.
@@ -131,16 +131,13 @@ their level). List a stack of loose props from the bottom up, and give a loose p
 its own.
 
 ## 5. Play in your own game
-The editor does not know how your game starts a level, so the dev launcher tells it:
+The editor does not know how your game starts a level, so the game's project class tells it (`mapScene` and `roomCell`,
+see [Projects](editor/projects.md)). The editor program finds that class by itself. For F2 in the game, the dev launcher
+hands it over, where a generated game has `DevTools::wrap`:
 ```java
-game -> {
-    EditorOptions editor = new EditorOptions();
-    editor.mapScene = MyGame::mapScene;   // String id -> a Scene that plays this map
-    editor.roomCell = 12f;                // only with a generated world: the cell size of its rooms
-    return DevTools.wrap(game, editor);
-}
+game -> DevTools.wrap(game, new MyProject())
 ```
-This is the place where a generated game has `DevTools::wrap`. Without options everything works except Play and rooms.
+Without it everything works except Play and rooms.
 
 The scene loads the map in `enter` and adds the player and your systems. Ember Shooter's `MapScene` is an example:
 - The player starts at the spawn point `player`, or in the origin, with the pistol. Spawners start at once.

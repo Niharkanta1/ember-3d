@@ -1,6 +1,6 @@
 # F3-121 — Trails and beams
 
-- Status: Draft
+- Status: Approved 2026-12-22
 - Phase: 7
 - Module / package: `ember-core` (`ember.particles`)
 - Depends on: F3-120

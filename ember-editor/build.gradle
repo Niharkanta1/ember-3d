@@ -1,0 +1,60 @@
+plugins {
+    id 'application'
+}
+
+description = 'The Ember3D editor: a desktop program that opens the games and demos of this repository (F3-102).'
+
+dependencies {
+    // Everything a game may use must be here: games are loaded on top of it.
+    implementation project(':ember-desktop')
+    implementation project(':ember-devtools')
+    implementation project(':ember-physics')
+    implementation project(':ember-nav')
+    implementation project(':kits:kit-gameplay')
+    implementation project(':kits:kit-physics')
+    implementation project(':kits:kit-nav')
+    implementation libs.imgui.lwjgl3
+    runtimeOnly libs.xjolt.desktop
+}
+
+// The window's icon (F3-054), as every game has it.
+def appIcons = tasks.register('appIcons', dev.ember3d.buildlogic.GenerateAppIcons) {
+    description = 'Generates the window icons from the Ember3D icon.'
+    source = rootProject.file('assets-src/icons/ember3d.png')
+    kind = 'desktop'
+    output = layout.buildDirectory.dir('generated/app-icons/resources')
+}
+sourceSets.main.resources.srcDir(appIcons)
+
+application {
+    mainClass = 'dev.ember3d.editor.EditorMain'
+}
+
+tasks.named('run', JavaExec) {
+    systemProperty 'ember.devMode', 'true'
+    systemProperty 'ember.repo', rootDir.absolutePath
+    if (rootProject.hasProperty('game')) {
+        args "--game=${rootProject.property('game')}"
+    }
+    if (System.getProperty('os.name').toLowerCase().contains('mac')) {
+        jvmArgs '-XstartOnFirstThread'
+    }
+}
+
+// Opens every project in a real window, with reloads and errors, and writes numbers and pictures to
+// build/editor-checks (F3-102). Not part of `check`: it needs a screen.
+tasks.register('runChecks', JavaExec) {
+    group = 'verification'
+    description = 'Runs the editor through all projects by a script, in a window.'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'dev.ember3d.editor.EditorChecks'
+    systemProperty 'ember.devMode', 'true'
+    systemProperty 'ember.repo', rootDir.absolutePath
+    if (System.getProperty('os.name').toLowerCase().contains('mac')) {
+        jvmArgs '-XstartOnFirstThread'
+    }
+}
+
+tasks.named('test', Test) {
+    systemProperty 'ember.repo', rootDir.absolutePath
+}

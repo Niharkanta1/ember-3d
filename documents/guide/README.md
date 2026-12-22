@@ -13,3 +13,5 @@ One chapter per phase gate, written from the delivered code and demos and approv
 | [`05-physics-and-platformers.md`](05-physics-and-platformers.md) | 5 | Approved (G3-5, 2026-12-18) |
 | [`05b-physics-shooter.md`](05b-physics-shooter.md) | 5b | Approved (G3-5b, 2026-12-20) |
 | [`06-navmeshes.md`](06-navmeshes.md) | 6 | Approved (G3-6, 2026-12-22) |
+
+The editor has pages of its own in [`editor/`](editor/README.md), kept up to date with every change to it.

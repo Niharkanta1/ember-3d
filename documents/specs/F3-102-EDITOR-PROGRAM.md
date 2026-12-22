@@ -1,6 +1,6 @@
 # F3-102 — The editor program and projects
 
-- Status: Draft
+- Status: Implemented 2026-12-22 (approved the same day)
 - Phase: 7
 - Module / package: new `ember-editor` (`dev.ember3d.editor`), `ember-core` (`ember.app`), Gradle
 - Depends on: ADR3-014, spike S3-12, F3-055 to F3-059
@@ -65,6 +65,9 @@ These hold for F3-102 to F3-124 and are not repeated there:
 3. Panels draw documents and call edits; they hold no data of their own.
 4. The editor may make garbage; code that games run may not, in its frame.
 5. Every command has a name, a tooltip and a key, and appears in the command search.
+6. **Guide pages** (the developer, 2026-12-22): a task that changes the editor writes or updates its pages in
+   `documents/guide/editor/`, from the delivered program, with a picture and the keys. This is one of its acceptance
+   criteria. Chapter 07 (G3-7) then ties the pages together.
 
 ## Lifecycle and errors
 Order on closing a project: documents ask about unsaved changes, the game is disposed, the loader closed. An exception
@@ -90,3 +93,31 @@ class.
 ## Risks and open questions
 1. Gradle takes seconds even when nothing changed. *Proposed:* skip it when no source is newer than the classes.
 2. A crash in a native library closes the editor; F3-103's recovery limits the loss.
+
+## Implementation notes (2026-12-22)
+**Delivered:** `ember-editor` (`EditorMain`, `EditorProgram`, `GameHost`, `ProjectFile`, `ProjectList`,
+`ClasspathFile`, `GradleRunner`), `GameProject`, a project class and `project.json` for all 13 games and demos and in
+`newGame`'s template, `gradle/editor-project.gradle`, and in `ember-devtools` `EmbeddedTools`, `ViewArea` and
+`KeptFile`. `EditorOptions` is gone. Guide: `guide/editor/projects.md`.
+
+**Measured** by `gradlew :ember-editor:runChecks` (a script in a real window, development PC, one run): a built
+project shows its first frame after 0.03 to 0.6 s; changed code is taken over in 1.8 to 2.1 s, Gradle included; after
+ten reloads the old classes are gone each time and the heap is not larger (27 MB before, 18 MB after).
+
+**Found on the way**
+- libGDX's gamepad backend posts itself again each time it runs. Work posted while the queue is emptied must wait a
+  frame, or the editor hangs; it did in its first run. The checks now stop themselves when no frame comes for a minute.
+- libGDX keeps its gamepads in a map by `Gdx.app`, so the game's stand-in needs an identity of its own.
+
+**Deviations**
+- **Phase 4b's code stays in `ember-devtools`** until F2 leaves the games (I3-1160). Nothing may depend on
+  `ember-editor`, so moving it now would have taken F2 from the games. The program draws the same panels through
+  `EmbeddedTools`.
+- An open prefab keeps its changes over a reload, but as one undo step; its steps know the game's component classes.
+- The start page's *New game* (ED-011) is a form over `newGame`.
+- "Brings back its last files" (ED-002) holds for a reload, not for the next start: that is I3-1105, with the layout.
+- `GameProject` has no ground material and theme prefix, which `EditorOptions` had; no game changed them.
+
+**Not checked:** use by hand, the question before closing, the *New game* form (the game `newGame` writes was built
+and is a valid project), a display scale other than 100%, macOS and Linux. If a game fails in its very first scene,
+the engine does not free what it had loaded; each try costs some memory.

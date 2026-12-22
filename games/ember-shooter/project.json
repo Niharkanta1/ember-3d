@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "Ember Shooter",
+  "core": ":games:ember-shooter:core",
+  "project": "dev.ember3d.games.shooter.ShooterProject"
+}

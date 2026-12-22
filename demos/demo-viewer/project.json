@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "Viewer",
+  "core": ":demos:demo-viewer:core",
+  "project": "dev.ember3d.demo.viewer.ViewerProject"
+}

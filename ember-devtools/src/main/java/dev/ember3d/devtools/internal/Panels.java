@@ -121,7 +121,8 @@ final class Panels {
             }
             ImGui.textDisabled(editing
                     ? "Right mouse + WASD/QE flies, middle pans, wheel zooms; F frames the selection, Home everything"
-                    : "F1 hides the dev tools; Ctrl + click selects a model");
+                    : (state.view instanceof EmbeddedTools.PanelView ? "" : "F1 hides the dev tools; ")
+                            + "Ctrl + click selects a model");
             ImGui.endMainMenuBar();
         }
     }

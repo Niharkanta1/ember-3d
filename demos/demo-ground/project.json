@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "Ground",
+  "core": ":demos:demo-ground:core",
+  "project": "dev.ember3d.demo.ground.GroundProject"
+}

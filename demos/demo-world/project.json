@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "World",
+  "core": ":demos:demo-world:core",
+  "project": "dev.ember3d.demo.world.WorldProject"
+}

@@ -1,6 +1,6 @@
 # F3-113 — Terrain in games
 
-- Status: Draft; chunk sizes, levels of detail and layers are settled by spike S3-13
+- Status: Approved 2026-12-22; chunk sizes, levels of detail and layers are settled by spike S3-13
 - Phase: 7
 - Module / package: `ember-core` (new `ember.terrain`, `ember.scene3d`), bridges in `ember-physics`, `ember-nav`
 - Depends on: F3-057, F3-104, S3-13; Phase 5b's generated ground (F3-078) is unchanged

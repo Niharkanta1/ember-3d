@@ -1,0 +1,372 @@
+package dev.ember3d.editor;
+
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.files.FileHandle;
+import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.PixmapIO;
+import com.badlogic.gdx.graphics.Color;
+import dev.ember3d.core.Log;
+import dev.ember3d.desktop.DesktopLogging;
+import dev.ember3d.devtools.internal.editor.KeptFile;
+import imgui.ImGui;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.lang.ref.WeakReference;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.BooleanSupplier;
+
+/**
+ * Leads the real editor through every project by a script (F3-102, {@code :ember-editor:runChecks}): opens each,
+ * changes one's code and reloads it with a map open, makes the setup, {@code enter} and {@code update} fail, quits, and
+ * reloads ten times. Writes numbers and pictures to {@code build/editor-checks}. A source file that it changes is put
+ * back, also when a check fails.
+ */
+public final class EditorChecks {
+
+    private record Step(BooleanSupplier ready, Runnable action) {
+    }
+
+    private final Path repo = Path.of(System.getProperty("ember.repo"));
+    private final Path out = repo.resolve("ember-editor/build/editor-checks");
+    private final Path source = repo.resolve(
+            "demos/demo-physics/core/src/main/java/dev/ember3d/demo/physics/PhysicsDemo.java");
+    private final Deque<Step> steps = new ArrayDeque<>();
+    private final List<String> problems = new ArrayList<>();
+    private final ProjectList projects;
+    private final EditorProgram program;
+    private String before;
+    private int frames;
+    private long started;
+    private volatile long lastFrame = System.nanoTime();
+    private long heap;
+
+    private EditorChecks() throws IOException {
+        Files.createDirectories(out);
+        projects = new ProjectList(repo, out.resolve("projects.json"));
+        program = new EditorProgram(repo, projects, null) {
+            @Override
+            public void render() {
+                next();
+                super.render();
+            }
+        };
+    }
+
+    public static void main(String[] args) throws IOException {
+        DesktopLogging.configure(true, "ember-editor-checks");
+        EditorChecks checks = new EditorChecks();
+        checks.before = Files.readString(checks.source);
+        try {
+            checks.script();
+            checks.watch();
+            EditorMain.open(checks.program, true);
+        } finally {
+            Files.writeString(checks.source, checks.before);
+            Log.get("editor").info("Checks ended");
+            DesktopLogging.shutdown();
+        }
+        if (!checks.steps.isEmpty()) {
+            checks.problems.add(checks.steps.size() + " steps were not reached");
+        }
+        checks.problems.forEach(p -> System.out.println("PROBLEM " + p));
+        System.out.println(checks.problems.isEmpty() ? "ALL CHECKS PASSED" : "CHECKS FAILED");
+        System.exit(checks.problems.isEmpty() ? 0 : 1);
+    }
+
+    /** Ends the run when no frame has come for a minute, with where it hangs and the source put back. */
+    private void watch() {
+        Thread main = Thread.currentThread();
+        Thread thread = new Thread(() -> {
+            while (System.nanoTime() - lastFrame < 60_000_000_000L) {
+                try {
+                    Thread.sleep(1000);
+                } catch (InterruptedException e) {
+                    return;
+                }
+            }
+            System.out.println("PROBLEM no frame for a minute, at:");
+            for (StackTraceElement at : main.getStackTrace()) {
+                System.out.println("  " + at);
+            }
+            putBack();
+            Runtime.getRuntime().halt(1);
+        }, "checks-watchdog");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    // ---- The script ----
+
+    private void script() {
+        picture("start-page", 20);
+        for (ProjectFile p : List.copyOf(projects.projects())) {
+            open(p.id());
+            then(() -> {
+                say("%s: first frame after %d ms", p.name(), millis());
+                expect(program.error() == null && program.host() != null, p.name() + ": " + program.error());
+            });
+            picture(p.id(), 90);
+        }
+        open("demo-physics");
+        then(() -> program.host().inside(program.host().tools()::toggleEditor));
+        after(10, () -> openMapAndChange());
+        picture("map-open", 60);
+        // The handles: the red arrow of the table begins in the middle of the view, since the map was framed on it.
+        then(() -> pointer(handleX(30), handleY(), false));
+        after(5, () -> pointer(handleX(30), handleY(), true));
+        for (int i = 1; i <= 5; i++) {
+            int step = i;
+            after(3, () -> pointer(handleX(30 + step * 15), handleY(), true));
+        }
+        picture("handle-dragged", 5);
+        after(3, () -> pointer(handleX(105), handleY(), false));
+        after(5, () -> {
+            program.beforePanels = null;
+            int dragged = program.openFile().steps();
+            expect(dragged == 2, "a drag of a handle must be one step, there are " + dragged);
+        });
+        then(() -> program.host().inside(() -> program.host().tools().playForCheck()));
+        picture("map-played", 120);
+        then(() -> {
+            String scene = program.host().game().context().scenes().current().getClass().getSimpleName();
+            say("playing the map runs %s", scene);
+            expect(scene.equals("YardScene") && !program.host().tools().editing(), "the map must be played: " + scene);
+        });
+        // The map again, with one change, and its game's own Quit button in another project.
+        open("demo-world");
+        after(60, () -> click(0, 43));
+        after(20, () -> {
+            expect(program.host() != null && program.host().tools().editing(), "a click on Quit must reach the game");
+            program.beforePanels = null;
+        });
+        open("demo-physics");
+        then(() -> program.host().inside(program.host().tools()::toggleEditor));
+        after(10, () -> openMapAndChange());
+        // Changed code, with the map and its steps kept.
+        then(() -> {
+            change("backgroundColor.set(0.20f, 0.24f, 0.30f, 1f)", "backgroundColor.set(0.7f, 0.2f, 0.5f, 1f)");
+            begin();
+            program.reload();
+        });
+        then(() -> {
+            say("changed code taken over after %d ms, Gradle included", millis());
+            expect(program.error() == null, "reload: " + program.error());
+        });
+        after(30, () -> {
+            KeptFile file = program.openFile();
+            expect(file != null && file.steps() == 1 && file.unsaved() && file.editing(),
+                    "the map and its step must be kept: " + (file == null ? null : file.id() + " " + file.steps()));
+            Color shown = program.host().game().context().config().backgroundColor;
+            expect(shown.r > 0.6f, "the changed colour must show, was " + shown);
+        });
+        picture("changed-code", 5);
+        then(() -> {
+            putBack();
+            change("config.devMode = devMode;", "config.devMode = devMode");   // does not compile
+            program.reload();
+        });
+        then(() -> {
+            say("a build that fails: %s", program.error());
+            expect(program.error() != null && program.host() != null, "the old classes must go on");
+        });
+        picture("build-failed", 10);
+        // Errors in the setup, in enter and in update.
+        fails("setup", "config.devMode = devMode;",
+                "if (devMode) { throw new IllegalStateException(\"broken setup\"); }");
+        fails("enter", "config.devMode = devMode;", "config.devMode = devMode; "
+                + scene("throw new IllegalStateException(\"broken enter\");", ""));
+        fails("update", "config.devMode = devMode;", "config.devMode = devMode; " + scene("",
+                "throw new IllegalStateException(\"broken update\");"));
+        then(() -> {
+            putBack();
+            program.reload();
+        });
+        after(20, () -> {
+            expect(program.error() == null, "after the repair: " + program.error());
+            KeptFile file = program.openFile();
+            expect(file != null && file.steps() == 1, "the map must have outlived the errors");
+        });
+        // Quit.
+        then(() -> program.host().inside(() -> Gdx.app.exit()));
+        after(20, () -> expect(program.host() != null && program.host().tools().editing(),
+                "Quit must lead back to editing"));
+        // Ten reloads.
+        then(() -> heap = usedHeap());
+        for (int i = 0; i < 10; i++) {
+            then(() -> {
+                begin();
+                program.reload();
+            });
+            after(5, () -> expect(gone(program.lastClasses()), "the old classes must be let go"));
+        }
+        then(() -> {
+            long now = usedHeap();
+            say("ten reloads: heap %d MB before, %d MB after", heap >> 20, now >> 20);
+            expect(now - heap < 10L << 20, "the heap grew by " + (now - heap >> 20) + " MB");
+        });
+        then(() -> program.close());
+        after(5, () -> Gdx.app.exit());
+    }
+
+    private void open(String id) {
+        then(() -> {
+            begin();
+            program.open(projects.find(id));
+        });
+    }
+
+    private static String scene(String enter, String update) {
+        return "if (true) { config.firstScene = () -> new dev.ember3d.app.Scene() { "
+                + "protected void enter(dev.ember3d.app.EngineContext c) { " + enter + " } "
+                + "protected void update(float d) { " + update + " } }; return config; }";
+    }
+
+    private void fails(String where, String find, String replace) {
+        then(() -> {
+            putBack();
+            change(find, replace);
+            program.reload();
+        });
+        after(20, () -> {
+            say("broken %s: %s", where, program.error());
+            expect(program.host() == null && program.error() != null && program.error().contains("broken " + where)
+                    && program.error().contains("PhysicsDemo.java:"), "the error in " + where + " must be shown");
+            expect(program.openFile() != null, "the map must stay after an error in " + where);
+        });
+        picture("error-in-" + where, 5);
+    }
+
+    /** Opens the yard and makes one undoable change, through what the panels call. */
+    private void openMapAndChange() {
+        program.host().inside(() -> program.host().tools().openForCheck("map.yard"));
+        KeptFile file = program.openFile();
+        expect(file != null && file.steps() == 1 && file.unsaved(), "a map with one change must be open");
+    }
+
+    // ---- The pointer ----
+
+    private float handleX(int right) {
+        return program.view().x + program.view().width / 2f + right;
+    }
+
+    private float handleY() {
+        return program.view().y + program.view().height / 2f;
+    }
+
+    /** Where ImGui sees the pointer from now on, in place of the real mouse. */
+    private void pointer(float x, float y, boolean down) {
+        program.beforePanels = () -> {
+            ImGui.getIO().addMousePosEvent(x, y);
+            ImGui.getIO().addMouseButtonEvent(0, down);
+        };
+    }
+
+    /** Clicks in the game, from the middle of its picture. */
+    private void click(int right, int below) {
+        int x = (int) handleX(right);
+        int y = (int) handleY() + below;
+        pointer(x, y, false);
+        List<Step> rest = new ArrayList<>(steps);
+        steps.clear();
+        after(4, () -> Gdx.input.getInputProcessor().mouseMoved(x, y));
+        after(2, () -> Gdx.input.getInputProcessor().touchDown(x, y, 0, 0));
+        after(4, () -> Gdx.input.getInputProcessor().touchUp(x, y, 0, 0));
+        steps.addAll(rest);
+    }
+
+    // ---- Steps ----
+
+    private void next() {
+        frames++;
+        lastFrame = System.nanoTime();
+        if (!steps.isEmpty() && !program.busy() && steps.peek().ready().getAsBoolean()) {
+            Step step = steps.poll();
+            frames = 0;
+            try {
+                step.action().run();
+            } catch (RuntimeException e) {
+                problems.add(e.toString());
+                e.printStackTrace();
+            }
+        }
+    }
+
+    private void then(Runnable action) {
+        after(2, action);
+    }
+
+    private void after(int count, Runnable action) {
+        steps.add(new Step(() -> frames >= count, action));
+    }
+
+    private void picture(String name, int count) {
+        after(count, () -> {
+            Pixmap shot = Pixmap.createFromFrameBuffer(0, 0, Gdx.graphics.getBackBufferWidth(),
+                    Gdx.graphics.getBackBufferHeight());
+            PixmapIO.writePNG(new FileHandle(out.resolve(name + ".png").toFile()), shot, -1, true);
+            shot.dispose();
+        });
+    }
+
+    private void change(String find, String replace) {
+        if (!before.contains(find)) {
+            throw new IllegalStateException("not in " + source + ": " + find);
+        }
+        write(before.replace(find, replace));
+    }
+
+    private void putBack() {
+        write(before);
+    }
+
+    private void write(String text) {
+        try {
+            Files.writeString(source, text);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private void expect(boolean condition, String otherwise) {
+        if (!condition) {
+            problems.add(otherwise);
+            say("PROBLEM %s", otherwise);
+        }
+    }
+
+    private void begin() {
+        started = System.nanoTime();
+    }
+
+    private long millis() {
+        return (System.nanoTime() - started) / 1_000_000;
+    }
+
+    private static boolean gone(WeakReference<ClassLoader> classes) {
+        for (int i = 0; i < 20 && classes != null && classes.get() != null; i++) {
+            System.gc();
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }
+        return classes == null || classes.get() == null;
+    }
+
+    private static long usedHeap() {
+        System.gc();
+        System.gc();
+        return Runtime.getRuntime().totalMemory() - Runtime.getRuntime().freeMemory();
+    }
+
+    private static void say(String format, Object... values) {
+        System.out.println("CHECK " + String.format(Locale.ROOT, format, values));
+    }
+}

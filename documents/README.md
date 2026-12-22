@@ -237,9 +237,10 @@ Also: `PROJECT_STRUCTURE.md` (where things go), `TRANSFER.md` (what came from Em
   (`demos/spike-s3-04/phone-rounds.sh`) are the developer's; the finding is proposed.
 - **Phase 7 (the editor) approved 2026-12-22:** the requirements (`EDITOR_REQUIREMENTS.md`) and ADR3-014, with the
   developer's answers: a program of the engine that opens games and demos, a shader graph, and the Synty pack for the
-  sample levels (kept out of git). Spike S3-12 run 2026-12-22: one program loads, reloads and changes between games in docked
-  panels, with no change to the engine; finding proposed. All specs of the phase, F3-102 to F3-124, and the plan of spike S3-13 drafted 2026-12-22 for the
-  developer's review. Next, once approved: I3-1100.
+  sample levels (kept out of git). Spike S3-12: one program loads, reloads and changes between games in docked panels,
+  with no change to the engine; accepted. All specs of the phase, F3-102 to F3-124, and the plan of spike S3-13 approved
+  2026-12-22; every editor task also keeps its pages in `guide/editor/`. **I3-1100 done:** `gradlew editor` opens all 13
+  games and demos, takes over changed code with Ctrl + R and survives their errors. Next: I3-1105, the workspace.
 - **Next:** the developer's own full run of the slice, needed before Phase 4 is complete. G3-4 (guide chapter `04-making-a-game.md`) written and approved by the developer 2026-12-15. I3-600 (the vertical slice, F3-053) implemented 2026-12-15. I3-590 (phone budgets, F3-052, ADR3-012) implemented 2026-12-15: 60 FPS on the phone in the walk and the Warden fight. I3-580 (menus, settings and sound, F3-051) implemented 2026-12-15. I3-570 (run structure, F3-050) implemented 2026-12-15. I3-560 (the boss, F3-049) implemented 2026-12-15. I3-550 (weapons and upgrades, F3-048) implemented 2026-12-15. I3-520 (stats, F3-045), I3-530 (inventory, F3-046) and I3-540 (interaction, F3-047) done 2026-12-15. I3-510 (the game module `games/ember-shooter`, F3-044) and I3-505 (the default app icon, F3-054) done 2026-12-15; outlines for F3-045 to F3-053 written 2026-12-15 for review together. I3-500 (the vertical slice's scope, GD3-001) approved 2026-12-14; Phase 4 approved 2026-12-14. I3-470 (`demo-world`, F3-043; phone frame drops deferred, F3-043 risk 6), I3-460 (minimap, F3-042), I3-450 (rooms, doors, transitions, F3-041), I3-440 (world persistence, F3-040), I3-430 (sector streaming, F3-039), I3-420 (seeded generator, F3-038) and I3-410 (Blender add-on, F3-037) are done (2026-12-14). GD3-001's questions are answered (2026-12-14). Still open with the developer: whether
   `demos/spike-s3-07` is removed now that `demo-arena` replaces it, and whether `demos/spike-s3-08` is kept.
 

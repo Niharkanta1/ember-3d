@@ -1,6 +1,6 @@
 # F3-107 — Scene view with Blender's keys, inspector, materials
 
-- Status: Draft
+- Status: Approved 2026-12-22
 - Phase: 7
 - Module / package: `ember-editor`, `ember-core` (`ember.data`)
 - Depends on: F3-105, F3-106

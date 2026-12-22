@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "Shaders",
+  "core": ":demos:demo-shaders:core",
+  "project": "dev.ember3d.demo.shaders.ShadersProject"
+}

@@ -26,7 +26,7 @@ Only these may appear in `gradle/libs.versions.toml`. Anything else needs an ADR
 | libGDX 1.14.x (core, LWJGL3 and Android backends, FreeType, headless for tests) | all | platform | in use (all, backends since I3-050) |
 | gdx-controllers 2.2.x | `ember-core`, launchers | gamepads | in use |
 | JUnit 6, AssertJ, ArchUnit | tests | tests and architecture rules | in use |
-| imgui-java 1.92.7.1 (with the LWJGL 3.4.1 pin it needs) | `ember-devtools`; the pin also in `ember-desktop` | dev tools | in use (I3-060) |
+| imgui-java 1.92.7.1 (with the LWJGL 3.4.1 pin it needs) | `ember-devtools`, `ember-editor`; the pin also in `ember-desktop` | dev tools | in use (I3-060) |
 | blade-ink | `kit-gameplay` (`kit.dialogue`) | Ink dialogue | carried over in the plan (Phase 7) |
 | gdx-ai | `kit-gameplay` (`kit.ai`) | state machines, steering | carried over in the plan, if a feature needs it |
 | Construo, Android Gradle plugin, desugaring | launchers | packaging, Android | Android Gradle plugin and desugaring in use (I3-050); Construo with the first demo packaged for players (Phase 2; F3-009) |

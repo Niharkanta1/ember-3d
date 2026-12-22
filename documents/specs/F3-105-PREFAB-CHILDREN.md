@@ -1,6 +1,6 @@
 # F3-105 — Prefabs with children
 
-- Status: Draft
+- Status: Approved 2026-12-22
 - Phase: 7
 - Module / package: `ember-core` (`ember.data`), kits, `ember-editor`
 - Depends on: F3-003, F3-056, F3-104

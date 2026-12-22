@@ -28,6 +28,7 @@ Yes, if 1 to 5 work without changing an engine module, or with small changes tha
 Editing, saving, Blender's keys, the start page, building a project from the program.
 
 ## Finding
+- **Accepted** with the approval of F3-102, which builds on it (2026-12-22).
 - **Answer: yes,** without a change to an engine module. The first choice of ADR3-014 works, so the fallback (starting
   the program again) is not needed.
 - **Evidence** (run 2026-12-22 on the development PC, Windows 11; one run, median frames of some seconds):

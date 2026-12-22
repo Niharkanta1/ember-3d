@@ -25,6 +25,14 @@ final class FlyCamera {
     private final Vector3 right = new Vector3();
     private final Vector3 up = new Vector3();
 
+    /** Takes over another camera's place and direction. */
+    void set(FlyCamera other) {
+        position.set(other.position);
+        yaw = other.yaw;
+        pitch = other.pitch;
+        distance = other.distance;
+    }
+
     /** Turns the view. */
     void look(float yawDegrees, float pitchDegrees) {
         yaw = (yaw + yawDegrees) % 360f;

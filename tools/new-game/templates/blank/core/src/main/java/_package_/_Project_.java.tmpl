@@ -1,0 +1,13 @@
+package @PACKAGE@;
+
+import dev.ember3d.app.EngineConfig;
+import dev.ember3d.app.GameProject;
+
+/** What the Ember3D editor needs to know of @TITLE@; named in {@code project.json}. */
+public final class @PROJECT@ implements GameProject {
+
+    @Override
+    public EngineConfig config(boolean devMode) {
+        return @GAME@.config(devMode);
+    }
+}

@@ -18,6 +18,10 @@ flowchart TD
   NV --> C
   DT[ember-devtools - dev only, desktop] --> C
   DT --> KG
+  ED[ember-editor - program, desktop] --> DT
+  ED --> PH
+  ED --> NV
+  ED --> DK
   DK[ember-desktop - launcher] --> C
   AN[ember-android - launcher] --> C
   C --> G[libGDX core + gdx-gltf]
@@ -32,6 +36,7 @@ flowchart TD
 | `ember-desktop` | Platform | Desktop | LWJGL3 launcher (GL 3.3 core profile for the semirealistic tier), packaging | in place (I3-050) |
 | `ember-android` | Platform | Android | Android launcher (OpenGL ES 3.0), lifecycle, context loss, R8 rules | in place (I3-050) |
 | `ember-devtools` | Optional, dev | No | ImGui panels: entities, inspector, time, frame, assets, render views; grows into the in-game editor | in place (I3-060); Camera, Lighting and Shaders panels and Ctrl + click picking since I3-200 (F3-020); more 3D panels with their phases; the editor (F2) since I3-610 (F3-055), prefabs edited and saved since I3-620 (F3-056), growing in Phase 4b |
+| `ember-editor` | Program, dev | No | The editor: opens games and demos of the repository as projects, loads their classes itself, and shows the game and the dev tools in docked panels (ADR3-014) | in place (I3-1100, F3-102): projects, reload, errors; it uses Phase 4b's editor in `ember-devtools` until I3-1160 |
 | `kit-gameplay` | Kit | No | Feature packages (below), usable in any combination | in place (`kit.common`, I3-080; `kit.character`, I3-340; `kit.combat`, I3-350; `kit.ai`, I3-360); more packages per phase |
 | `ember-physics` | Optional | No | Rigid bodies, triggers, character and vehicle physics through Jolt (xJolt); no xJolt types in its API; Android minSdk 29, set by the build for every game whose core uses it | rigid bodies in place (I3-700, F3-060), rays, casts, overlaps, zones and hits (I3-710, F3-061), bodies from levels and maps (I3-720, F3-062), joints and movers (I3-730, F3-063), capsules for characters (I3-740, F3-064), water (I3-870, F3-082), ragdolls (I3-930, F3-089); the rest with Phase 5 (ADR3-005) |
 | `ember-nav` | Optional | No | Navigation meshes, path queries and crowds through recast4j; no recast4j types in its API; Android minSdk 24, set by the build for every game whose core uses it | building, tiles, saved bytes, the nav worker and drawing in place (I3-1000, F3-095), path queries (I3-1010, F3-096), crowds (I3-1020, F3-097), changes and streaming (I3-1030, F3-098), input from levels and maps, baked files (I3-1040, F3-099) (ADR3-008) |
@@ -107,7 +112,9 @@ Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-0
 12. No package or module cycles. Tools may use engine modules where they need the engine's own reading of a file:
     `tools/asset-tools` depends on `ember-core` and `ember-nav` to bake navmeshes (F3-099).
 13. `ember-devtools` depends on `ember-core` and on `kit-gameplay`, whose places it shows on sample ground in the map
-    editor (F3-090); not on the optional modules, whose data reach it through `EditorOptions`.
+    editor (F3-090); not on the optional modules, whose data reach it through `GameProject`.
+14. Nothing depends on `ember-editor`. It may use every engine module and kit, and games only as classes it loads by the
+    name in their `project.json` (F3-102).
 
 The ArchUnit rules (`ember-core/src/testFixtures/.../EmberArchitectureRules.java`) and the module check in the root
 `build.gradle` were carried over and are updated with each new package and module.

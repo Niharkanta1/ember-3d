@@ -1,6 +1,6 @@
 # F3-106 — Asset browser and import
 
-- Status: Draft
+- Status: Approved 2026-12-22
 - Phase: 7
 - Module / package: `ember-editor`, `tools/asset-tools`
 - Depends on: F3-118

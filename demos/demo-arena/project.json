@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "Arena",
+  "core": ":demos:demo-arena:core",
+  "project": "dev.ember3d.demo.arena.ArenaProject"
+}

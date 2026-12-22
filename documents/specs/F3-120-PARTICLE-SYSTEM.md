@@ -1,6 +1,6 @@
 # F3-120 — The particle system
 
-- Status: Draft
+- Status: Approved 2026-12-22
 - Phase: 7
 - Module / package: `ember-core` (`ember.particles`), `ember-physics`
 - Depends on: F3-031, F3-074

@@ -1,6 +1,6 @@
 # F3-117 — `demo-editor`, navmeshes in the editor, and the budgets
 
-- Status: Draft
+- Status: Approved 2026-12-22
 - Phase: 7
 - Module / package: `demos/demo-editor`, `ember-editor`
 - Depends on: all other specs of the phase

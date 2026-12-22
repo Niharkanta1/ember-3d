@@ -1,6 +1,6 @@
 # F3-109 — Tile sets and tile maps in games
 
-- Status: Draft; the way tiles are drawn is settled by spike S3-13
+- Status: Approved 2026-12-22; the way tiles are drawn is settled by spike S3-13
 - Phase: 7
 - Module / package: `ember-core` (new `ember.tiles`, `ember.scene3d`), bridges in `ember-physics`, `ember-nav`
 - Depends on: F3-057, F3-104, S3-13

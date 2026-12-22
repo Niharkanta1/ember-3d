@@ -1,6 +1,6 @@
 # F3-115 — Terrain layers, paths and water
 
-- Status: Draft
+- Status: Approved 2026-12-22
 - Phase: 7
 - Module / package: `ember-editor`, `ember-core` (`ember.terrain`)
 - Depends on: F3-114

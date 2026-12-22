@@ -4,8 +4,8 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.app.EngineContext;
+import dev.ember3d.app.GameProject;
 import dev.ember3d.debug.DebugOverlay;
-import dev.ember3d.devtools.EditorOptions;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.procgen.AreaGround;
@@ -14,6 +14,7 @@ import dev.ember3d.kit.procgen.Ground;
 import dev.ember3d.kit.procgen.GroundBuilder;
 import dev.ember3d.kit.procgen.PlaceGate;
 import dev.ember3d.kit.procgen.PlaceRules;
+import dev.ember3d.kit.procgen.PlaceSolids;
 import dev.ember3d.kit.procgen.ProcgenException;
 import dev.ember3d.kit.procgen.Theme;
 import dev.ember3d.kit.procgen.Themes;
@@ -40,7 +41,10 @@ final class PlacePanel {
     private static final float LIFT = 0.08f;
 
     private final EngineContext context;
-    private final EditorOptions options;
+    /** The material of the sample ground, and how the IDs of the game's ground themes begin (F3-090). */
+    private static final String GROUND_MATERIAL = "material.ground";
+    private static final String THEME_PREFIX = "theme.";
+    private final PlaceSolids solids;   // null: the check sees the ground and no objects
     private final MapDocument document;
     private final MapEditor.Changes changes;
 
@@ -65,9 +69,9 @@ final class PlacePanel {
     private List<String> checked;
     private String checkedKey;
 
-    PlacePanel(EngineContext context, EditorOptions options, MapDocument document, MapEditor.Changes changes) {
+    PlacePanel(EngineContext context, GameProject project, MapDocument document, MapEditor.Changes changes) {
         this.context = context;
-        this.options = options;
+        this.solids = project == null ? null : project.service(PlaceSolids.class);
         this.document = document;
         this.changes = changes;
     }
@@ -112,7 +116,7 @@ final class PlacePanel {
             try {
                 AreaPlan plan = PlaceSample.plan(rules, seed.get(), themes, t);
                 builder = new GroundBuilder(context.assets(), PlaceSample.rule(rules, seed.get(), themes),
-                        new Ground(), (w, area, piece, out) -> { }, options.groundMaterial);
+                        new Ground(), (w, area, piece, out) -> { }, GROUND_MATERIAL);
                 sample = builder.buildSample(world, plan, entities);
                 AreaPlan.Place p = plan.place();
                 for (int i = 0; i < entities.size; i++) {
@@ -146,7 +150,7 @@ final class PlacePanel {
     private Theme theme() {
         if (themes == null && themesProblem == null) {
             try {
-                themes = Themes.load(context.assets(), options.themePrefix);
+                themes = Themes.load(context.assets(), THEME_PREFIX);
             } catch (ProcgenException e) {
                 themesProblem = String.join("; ", e.problems());
             }
@@ -313,8 +317,8 @@ final class PlacePanel {
             }
             ImGui.popStyleColor();
         }
-        if (options.placeSolids == null) {
-            ImGui.textDisabled("objects are not counted: set EditorOptions.placeSolids");
+        if (solids == null) {
+            ImGui.textDisabled("objects are not counted: GameProject.service gives no PlaceSolids");
         }
     }
 
@@ -326,7 +330,7 @@ final class PlacePanel {
         }
         AreaGround ground = sample != null ? sample : AreaGround.of(PlaceSample.rule(rules, seed.get(), themes),
                 PlaceSample.plan(rules, seed.get(), themes, t));
-        return PlaceSample.check(document.id(), document.json(), ground, options.placeSolids);
+        return PlaceSample.check(document.id(), document.json(), ground, solids);
     }
 
     // ---- The world ----

@@ -1,0 +1,13 @@
+# The editor: guide pages
+
+How to use the Ember3D editor, one page for each part of it. Every change to the editor updates its page in the same
+task (the developer's rule, 2026-12-22). The phase's chapter, `../07-editor.md`, will tie the pages together.
+
+| Page | What it covers | State of |
+|---|---|---|
+| [Projects](projects.md) | Starting the editor, opening a game or demo, taking over changed code, errors, new games, making your own game a project | I3-1100, 2026-12-22 |
+| [Maps and prefabs](../04b-map-and-prefab-editor.md) | The map and prefab editor, in the program and in a game with F2 | Phase 4b; keys change with I3-1150 |
+
+**Not there yet:** a layout that is remembered, menus for everything and a search for commands (I3-1105), recovery after
+a crash (I3-1110), groups, asset pictures and import, Blender's keys, tiles, dungeons, terrain, particles and the shader
+graph. Their pages come with them; the order is in `../../IMPLEMENTATION_PLAN.md`, Phase 7.

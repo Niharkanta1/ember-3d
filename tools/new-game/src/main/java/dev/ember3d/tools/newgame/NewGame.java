@@ -144,6 +144,11 @@ public final class NewGame {
         public String componentsClassName() {
             return pascalName() + "Components";
         }
+
+        /** What tells the editor about the game (F3-102): {@code forest-run} gives {@code ForestRunProject}. */
+        public String projectClassName() {
+            return pascalName() + "Project";
+        }
     }
 
     static String defaultTitle(String name) {
@@ -213,7 +218,7 @@ public final class NewGame {
         Renamer renamer = new Renamer(options);
         copyTree(launchers.resolve("desktop"), game.resolve("desktop"), renamer, target, written);
         copyTree(launchers.resolve("android"), game.resolve("android"), renamer, target, written);
-        writeCore(templates.resolve("core"), game.resolve("core"), options, target, written);
+        writeTemplates(templates, game, options, target, written);   // the core, and project.json (F3-102)
         register(settings, options.name());
         written.add(target.relativize(settings));
         return written;
@@ -300,7 +305,7 @@ public final class NewGame {
         }
     }
 
-    private static void writeCore(Path templates, Path core, Options options, Path target, List<Path> written)
+    private static void writeTemplates(Path templates, Path game, Options options, Path target, List<Path> written)
             throws IOException {
         String pkgPath = options.pkg().replace('.', '/');
         List<Path> files;
@@ -310,14 +315,16 @@ public final class NewGame {
         for (Path file : files) {
             String relative = templates.relativize(file).toString().replace('\\', '/');
             relative = relative.replace("_package_", pkgPath).replace("_Game_", options.className())
+                    .replace("_Project_", options.projectClassName())
                     .replace("_Components_", options.componentsClassName());
             if (relative.endsWith(".tmpl")) {
                 relative = relative.substring(0, relative.length() - ".tmpl".length());
             }
-            Path out = core.resolve(relative);
+            Path out = game.resolve(relative);
             String content = Files.readString(file, StandardCharsets.UTF_8)
                     .replace("@PACKAGE@", options.pkg())
                     .replace("@GAME@", options.className())
+                    .replace("@PROJECT@", options.projectClassName())
                     .replace("@COMPONENTS@", options.componentsClassName())
                     .replace("@TITLE@", options.title())
                     .replace("@NAME@", options.name());

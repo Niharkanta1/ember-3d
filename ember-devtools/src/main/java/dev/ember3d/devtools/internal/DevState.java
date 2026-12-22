@@ -1,19 +1,28 @@
 package dev.ember3d.devtools.internal;
 
 import dev.ember3d.app.EngineContext;
-import dev.ember3d.devtools.EditorOptions;
+import dev.ember3d.app.GameProject;
 import dev.ember3d.devtools.internal.editor.Editor;
+import dev.ember3d.devtools.internal.editor.ViewArea;
 import dev.ember3d.ecs.World;
+import dev.ember3d.assets.AssetReloadFailed;
+import dev.ember3d.assets.AssetReloaded;
+import dev.ember3d.event.Subscription;
 import dev.ember3d.render.Renderer;
 import imgui.type.ImBoolean;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
+import java.util.List;
 
 /** What the panels share (F3-006; Ember2D F-018): the engine, the selection, the logs and which panels are open. */
 public final class DevState {
 
     /** Reload history lines kept for the Assets panel. */
     static final int RELOAD_HISTORY = 10;
+    private static final DateTimeFormatter CLOCK = DateTimeFormatter.ofPattern("HH:mm:ss");
 
     final EngineContext context;
     final ManualReloadWatcher reloads;   // null without hot reload
@@ -45,10 +54,14 @@ public final class DevState {
     final Renderer renderer;
     /** The editor (F3-055); its world is the current one while it is open. */
     final Editor editor;
+    /** Where the game's picture is (F3-102). */
+    final ViewArea view;
+    private final List<Subscription> subscriptions = new ArrayList<>();
 
-    DevState(EngineContext context, ManualReloadWatcher reloads, EditorOptions options) {
+    DevState(EngineContext context, GameProject project, ViewArea view) {
         this.context = context;
-        this.reloads = reloads;
+        this.reloads = context.config().assetWatcher instanceof ManualReloadWatcher m ? m : null;
+        this.view = view;
         Renderer found;
         try {
             found = context.renderer();
@@ -56,7 +69,23 @@ public final class DevState {
             found = null;   // headless backend or a test context
         }
         this.renderer = found;
-        this.editor = new Editor(context, found, () -> selected, e -> selected = e, options);
+        this.editor = new Editor(context, found, () -> selected, e -> selected = e, project, view);
+    }
+
+    /** Starts following the game's events and reloads. */
+    void listen() {
+        subscriptions.add(context.events().monitor(e -> events.record(context.time().fixedTick(), e)));
+        subscriptions.add(context.events().onGlobal(AssetReloaded.class,
+                e -> reloaded(LocalTime.now().format(CLOCK) + "  " + e.id() + "  (" + e.path() + ")")));
+        subscriptions.add(context.events().onGlobal(AssetReloadFailed.class, e -> {
+            lastReloadError = LocalTime.now().format(CLOCK) + "  " + e.id() + " (" + e.path() + "): " + e.problem();
+            reloaded(LocalTime.now().format(CLOCK) + "  " + e.id() + "  FAILED");
+        }));
+    }
+
+    void stopListening() {
+        subscriptions.forEach(Subscription::cancel);
+        subscriptions.clear();
     }
 
     /** The current scene's world, or null. */
