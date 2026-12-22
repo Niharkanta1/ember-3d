@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.ObjectIntMap;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.World;
+import dev.ember3d.terrain.Terrain;
 import dev.ember3d.tiles.TileMap;
 import java.util.Collection;
 import java.util.Collections;
@@ -26,11 +27,12 @@ public final class Level {
     private final ObjectIntMap<String> byNode;
     private final Map<String, String> parents;   // of map objects, by name
     private final Map<String, TileMap> tiles;
+    private final Terrain terrain;
     private final List<String> problems;
 
     Level(World world, String asset, String environment, IntArray entities, List<LevelNode> markers,
             ObjectIntMap<String> byNode, Map<String, String> parents, Map<String, TileMap> tiles,
-            List<String> problems) {
+            Terrain terrain, List<String> problems) {
         this.world = world;
         this.asset = asset;
         this.environment = environment;
@@ -39,6 +41,7 @@ public final class Level {
         this.byNode = byNode;
         this.parents = parents;
         this.tiles = tiles;
+        this.terrain = terrain;
         this.problems = List.copyOf(problems);
         for (LevelNode marker : markers) {
             marker.owner = this;
@@ -120,6 +123,11 @@ public final class Level {
         return out;
     }
 
+    /** The terrain of the map (F3-113), or null if it has none. */
+    public Terrain terrain() {
+        return terrain;
+    }
+
     /** The tile maps of the map (F3-109), in file order. */
     public Collection<TileMap> tileMaps() {
         return Collections.unmodifiableCollection(tiles.values());
@@ -138,6 +146,9 @@ public final class Level {
     /** Destroys the level's entities that are still alive. */
     public void unload() {
         tiles.values().forEach(TileMap::release);
+        if (terrain != null) {
+            terrain.release();
+        }
         for (int i = 0; i < entities.size; i++) {
             if (mine(i)) {
                 world.destroy(entities.get(i));

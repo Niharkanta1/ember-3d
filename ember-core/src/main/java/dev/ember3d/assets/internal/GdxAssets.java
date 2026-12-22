@@ -93,6 +93,7 @@ public final class GdxAssets implements Assets, Disposable {
     private final ObjectMap<String, TextureRegion> regions = new ObjectMap<>();
     private final ObjectSet<String> warnedRegions = new ObjectSet<>();
     private final ObjectMap<String, Made> made = new ObjectMap<>();   // models made from code (F3-078)
+    private final ObjectMap<String, JsonValue> materials = new ObjectMap<>();   // the same of materials (F3-113)
     private final MergedModels merged = new MergedModels();
     private int unloads;
     private Pixmap magentaPixmap;
@@ -226,6 +227,14 @@ public final class GdxAssets implements Assets, Disposable {
 
     @Override
     public <T> T get(String id, Class<T> type) {
+        JsonValue material = materials.get(id);
+        if (material != null) {
+            if (!type.isInstance(material)) {
+                throw new IllegalArgumentException("Asset \"" + id + "\" is a material made from code, not a "
+                        + type.getSimpleName());
+            }
+            return type.cast(material);
+        }
         Made model = made.get(id);
         if (model != null) {
             if (!type.isAssignableFrom(SceneAsset.class)) {
@@ -528,7 +537,7 @@ public final class GdxAssets implements Assets, Disposable {
 
     @Override
     public boolean isLoaded(String id) {
-        if (made.containsKey(id)) {
+        if (made.containsKey(id) || materials.containsKey(id)) {
             return true;
         }
         AssetManifest.Entry entry = manifest.find(id);
@@ -546,6 +555,9 @@ public final class GdxAssets implements Assets, Disposable {
         if (made.containsKey(id)) {
             return "model";
         }
+        if (materials.containsKey(id)) {
+            return "material";
+        }
         AssetManifest.Entry entry = manifest.find(id);
         return entry == null ? null : entry.type().manifestName();
     }
@@ -561,7 +573,13 @@ public final class GdxAssets implements Assets, Disposable {
 
     @Override
     public boolean contains(String id) {
-        return manifest.find(id) != null || made.containsKey(id);
+        return manifest.find(id) != null || made.containsKey(id) || materials.containsKey(id);
+    }
+
+    @Override
+    public void createMaterial(String id, JsonValue content) {
+        free(id);
+        materials.put(id, java.util.Objects.requireNonNull(content, "content"));
     }
 
     @Override
@@ -583,6 +601,9 @@ public final class GdxAssets implements Assets, Disposable {
         if (manifest.find(id) != null) {
             throw new IllegalArgumentException("Model id \"" + id + "\" is taken by the manifest");
         }
+        if (materials.containsKey(id)) {
+            throw new IllegalArgumentException("Id \"" + id + "\" is taken by a made material; unload it first");
+        }
         if (made.containsKey(id)) {
             throw new IllegalArgumentException("Model id \"" + id + "\" is taken by a made model; unload it first");
         }
@@ -603,6 +624,9 @@ public final class GdxAssets implements Assets, Disposable {
 
     @Override
     public void unload(String id) {
+        if (materials.remove(id) != null) {
+            return;
+        }
         madeModel(id).dispose();
         made.remove(id);
         unloads++;
@@ -632,6 +656,7 @@ public final class GdxAssets implements Assets, Disposable {
             model.dispose();
         }
         made.clear();
+        materials.clear();
         manager.dispose();
         loadedGroups.clear();
         regions.clear();

@@ -16,6 +16,8 @@ import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelException;
 import dev.ember3d.scene3d.LevelNode;
 import dev.ember3d.scene3d.MapFile;
+import dev.ember3d.terrain.Terrain;
+import dev.ember3d.terrain.TerrainData;
 import dev.ember3d.tiles.TileMap;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -52,6 +54,9 @@ import java.util.Objects;
  * or as their tile set says. {@link #tileInput} reads those of a level as they are then, and {@link #version} changes
  * with them, so a {@link NavStreamer} follows a wall that is taken away.
  *
+ * <p>So does a terrain (F3-113): walkable ground, by the {@code nav} of the layer that is seen most in a cell where its
+ * settings give one ({@code block} is cut out there), without its holes.
+ *
  * <p>With {@link #setTiling} it is also the source of a tiled mesh. For loading, not each frame.
  */
 @PublicApi
@@ -70,6 +75,7 @@ public final class NavLevelInput implements NavTileSource {
     private final NavInput collected = new NavInput();
     /** Of the levels and maps added; not in {@link #collected}, as they change. */
     private final List<TileMap> tileMaps = new ArrayList<>();
+    private final List<Terrain> terrains = new ArrayList<>();
     private final NavInput live = new NavInput();
     /** Models read so far, by ID and node. */
     private final Map<String, ModelGeometry> models = new HashMap<>();
@@ -94,6 +100,9 @@ public final class NavLevelInput implements NavTileSource {
         Reading reading = new Reading();
         read(level, reading);
         reading.tiles.addAll(level.tileMaps());
+        if (level.terrain() != null) {
+            reading.terrains.add(level.terrain());
+        }
         return finish(level.asset(), reading, out);
     }
 
@@ -119,6 +128,17 @@ public final class NavLevelInput implements NavTileSource {
         if (base != null) {
             read(base, reading);
             reading.tiles.addAll(base.tileMaps());
+            if (base.terrain() != null) {
+                reading.terrains.add(base.terrain());
+            }
+        }
+        if (map.terrain() != null) {
+            List<String> problems = new ArrayList<>();
+            Terrain read = Terrain.read(assets, map.terrain().map(), map.terrain().position(), problems);
+            problems.forEach(problem -> reading.problems.add(map.terrain().where() + ": " + problem));
+            if (read != null) {
+                reading.terrains.add(read);
+            }
         }
         for (MapFile.Tiles tiles : map.tiles()) {
             List<String> problems = new ArrayList<>();
@@ -141,6 +161,7 @@ public final class NavLevelInput implements NavTileSource {
     private final class Reading {
         final NavInput input = new NavInput();
         final List<TileMap> tiles = new ArrayList<>();
+        final List<Terrain> terrains = new ArrayList<>();
         final List<String> problems = new ArrayList<>();
 
         Reading() {
@@ -157,14 +178,48 @@ public final class NavLevelInput implements NavTileSource {
         for (TileMap map : reading.tiles) {
             addTiles(map, -FAR, -FAR, FAR, FAR, tiles, reading.problems);
         }
+        for (Terrain terrain : reading.terrains) {
+            addTerrain(terrain, -FAR, -FAR, FAR, FAR, tiles, reading.problems);
+        }
         if (!reading.problems.isEmpty()) {
             throw new LevelException("The navmesh input of '" + name + "' has problems", reading.problems);
         }
         collected.data.add(reading.input.data);
         tileMaps.addAll(reading.tiles);
+        terrains.addAll(reading.terrains);
         out.data.add(reading.input.data);
         out.data.add(tiles.data);
         return reading.input.triangleCount() + tiles.triangleCount();
+    }
+
+    /** The cells that touch a rectangle, each by its layer's word. */
+    private void addTerrain(Terrain terrain, float minX, float minZ, float maxX, float maxZ, NavInput out,
+            List<String> problems) {
+        TerrainData data = terrain.data();
+        int[] areas = new int[terrain.layers()];
+        for (int i = 0; i < areas.length; i++) {
+            String nav = terrain.layerNav(i);
+            if (!NavWord.words().contains(nav)) {
+                problems.add(terrain.asset() + ": nav of the layer \"" + terrain.layerName(i) + "\" must be one of "
+                        + String.join(", ", NavWord.words()) + " (was \"" + nav + "\")");
+                continue;
+            }
+            areas[i] = nav.equals(NavWord.IGNORE) ? -1 : nav.equals(NavWord.BLOCK) ? NavAreas.NONE : area(nav);
+        }
+        Vector3 origin = terrain.origin(new Vector3());
+        float spacing = terrain.spacing();
+        int x0 = Math.max(0, (int) Math.floor((minX - origin.x) / spacing));
+        int z0 = Math.max(0, (int) Math.floor((minZ - origin.z) / spacing));
+        int x1 = Math.min(data.cellsX(), (int) Math.ceil((maxX - origin.x) / spacing));
+        int z1 = Math.min(data.cellsZ(), (int) Math.ceil((maxZ - origin.z) / spacing));
+        if (x0 >= x1 || z0 >= z1) {
+            return;
+        }
+        int width = x1 - x0 + 1;
+        float[] heights = new float[width * (z1 - z0 + 1)];
+        terrain.copyHeights(x0, z0, width, z1 - z0 + 1, heights);
+        out.addHeights(origin.x + x0 * spacing, origin.z + z0 * spacing, spacing, width, z1 - z0 + 1, heights,
+                (x, z) -> areas[terrain.cellLayer(x0 + x, z0 + z)]);
     }
 
     private void addTiles(TileMap map, float minX, float minZ, float maxX, float maxZ, NavInput out,
@@ -198,6 +253,7 @@ public final class NavLevelInput implements NavTileSource {
     public void clear() {
         collected.clear();
         tileMaps.clear();
+        terrains.clear();
         models.clear();
         nodes.clear();
     }
@@ -425,8 +481,12 @@ public final class NavLevelInput implements NavTileSource {
             return false;
         }
         collected.data.cut(x - margin, z - margin, x + tileSize + margin, z + tileSize + margin, out.data);
-        if (!tileMaps.isEmpty()) {
+        if (!tileMaps.isEmpty() || !terrains.isEmpty()) {
             live.clear();
+            for (Terrain terrain : terrains) {
+                addTerrain(terrain, x - margin, z - margin, x + tileSize + margin, z + tileSize + margin, live,
+                        new ArrayList<>());
+            }
             for (TileMap map : tileMaps) {
                 addTiles(map, x - margin, z - margin, x + tileSize + margin, z + tileSize + margin, live,
                         new ArrayList<>());
@@ -444,6 +504,9 @@ public final class NavLevelInput implements NavTileSource {
         float z = tileZ * tileSize;
         for (int i = 0; i < tileMaps.size(); i++) {
             sum += tileMaps.get(i).version(x - margin, z - margin, x + tileSize + margin, z + tileSize + margin);
+        }
+        for (int i = 0; i < terrains.size(); i++) {
+            sum += terrains.get(i).version(x - margin, z - margin, x + tileSize + margin, z + tileSize + margin);
         }
         return sum;
     }

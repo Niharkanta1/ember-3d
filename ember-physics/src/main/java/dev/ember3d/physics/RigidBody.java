@@ -47,7 +47,8 @@ public final class RigidBody {
         /**
          * Ground from {@link #heights}: a square grid of {@link #heightSamples} per side, {@link #cellSize} apart,
          * from the corner at the entity's position towards +X and +Z; only for static bodies (F3-076). Made from code,
-         * usually with {@link #heightField}; a body that sinks a little under it is pushed back up.
+         * usually with {@link #heightField}; a body that sinks a little under it is pushed back up. A height
+         * that is {@code NaN} leaves a hole: no triangle that touches it is there (F3-113).
          */
         HEIGHT_FIELD,
         /** A cylinder along Y of {@link #radius} and {@link #height} (the whole height), with round edges of 2 cm. */

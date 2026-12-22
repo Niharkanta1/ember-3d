@@ -193,8 +193,8 @@ class HeightFieldTest {
         })).contains("only STATIC bodies");
         assertThat(rejected(b -> b.heightField(new float[1], 1, 0.5f))).contains("at least 2");
         assertThat(rejected(b -> b.heightField(new float[4], 2, 0f))).contains("cellSize");
-        assertThat(rejected(b -> b.heightField(new float[] {0f, Float.NaN, 0f, 0f}, 2, 0.5f)))
-                .contains("heights[1] is NaN");
+        assertThat(rejected(b -> b.heightField(new float[] {0f, Float.POSITIVE_INFINITY, 0f, 0f}, 2, 0.5f)))
+                .contains("heights[1] is Infinity");
         assertThat(rejected(b -> {
             b.heightField(new float[4], 2, 0.5f);
             b.trigger = true;

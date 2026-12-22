@@ -19,6 +19,7 @@ public final class AndroidLauncher extends EmberAndroidLauncher {
         TilesDemo.memory = AndroidLauncher::residentBytes;
         TilesDemo.cpuNanos = android.os.Debug::threadCpuTimeNanos;
         TilesDemo.measure = getIntent() != null && getIntent().getBooleanExtra("measure", false);
+        TilesDemo.map = getIntent() == null ? null : getIntent().getStringExtra("map");
         TilesDemo.dungeon = getIntent() == null ? -1L : getIntent().getIntExtra("dungeon", -1);
         File file = new File(getExternalFilesDir(null), "results.txt");
         file.delete();

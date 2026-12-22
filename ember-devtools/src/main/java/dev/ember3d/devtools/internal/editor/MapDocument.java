@@ -26,8 +26,11 @@ final class MapDocument extends Document<MapDocument.State> {
 
     /** The kind of an item that is a tile map (F3-109); its key has the asset. The file lists them apart. */
     static final String TILES = "tiles";
+    /** The kind and key of the map's landscape (F3-113); there is one at most. */
+    static final String TERRAIN = "terrain";
     /** An object's keys in the order they are written (F3-057's table). */
-    private static final List<String> KEYS = List.of("name", "parent", "attached", "prefab", "spawn", "model", TILES,
+    private static final List<String> KEYS = List.of("name", "parent", "attached", "prefab", "spawn", "model",
+            TERRAIN, TILES,
             "position", "rotation", "scale", "collider", "set", "properties");
 
     /** One object of the map. */
@@ -42,9 +45,11 @@ final class MapDocument extends Document<MapDocument.State> {
             return text("parent");
         }
 
-        /** What it is: {@code prefab}, {@code spawn}, {@code model}, {@code tiles}, or {@code marker}. */
+        /**
+         * What it is: {@code prefab}, {@code spawn}, {@code model}, {@code tiles}, {@code terrain}, or {@code marker}.
+         */
         String kind() {
-            for (String kind : new String[] {"prefab", "spawn", "model", TILES}) {
+            for (String kind : new String[] {"prefab", "spawn", "model", TILES, TERRAIN}) {
                 if (value(json, kind) != null) {
                     return kind;
                 }
@@ -116,6 +121,9 @@ final class MapDocument extends Document<MapDocument.State> {
                     y = 0f;
                     z = 0f;
                 }
+            }
+            if (value(json, TERRAIN) != null && !key.equals("position")) {   // lies as it is
+                return this;
             }
             float standard = key.equals("scale") ? 1f : 0f;
             float least = key.equals("scale") ? 0.001f : -Float.MAX_VALUE;   // a map's scale must be above 0
@@ -223,7 +231,8 @@ final class MapDocument extends Document<MapDocument.State> {
         }
         for (JsonValue v = json.child; v != null; v = v.next) {
             if (!v.name.equals("version") && !v.name.equals("base") && !v.name.equals("environment")
-                    && !v.name.equals("objects") && !v.name.equals("place") && !v.name.equals(TILES)) {
+                    && !v.name.equals("objects") && !v.name.equals("place") && !v.name.equals(TILES)
+                    && !v.name.equals(TERRAIN)) {
                 others.addChild(v.name, PrefabDocument.copy(v));
             }
         }
@@ -253,6 +262,7 @@ final class MapDocument extends Document<MapDocument.State> {
             }
             items.add(new Item(nextNumber++, PrefabDocument.copy(v)));
         }
+        terrain(value(json, TERRAIN), items, names, mistakes);
         tiles(value(json, TILES), items, names, mistakes);
         if (!mistakes.isEmpty()) {
             throw new IllegalArgumentException("repair the file first: " + String.join("; ", mistakes));
@@ -261,6 +271,43 @@ final class MapDocument extends Document<MapDocument.State> {
         state = new State(base == null ? null : base.asString(),
                 environment == null ? null : environment.asString(), List.copyOf(items),
                 place == null ? null : PrefabDocument.copy(place));
+    }
+
+    /** The file's terrain as an item; it has no name of its own there. */
+    private void terrain(JsonValue terrain, List<Item> items, Set<String> names, List<String> mistakes) {
+        if (terrain == null) {
+            return;
+        }
+        JsonValue map = terrain.isObject() ? value(terrain, "map") : null;
+        if (map == null || !map.isString() || !threeNumbers(value(terrain, "position"))) {
+            mistakes.add("the terrain needs \"map\", and three numbers as \"position\"");
+            return;
+        }
+        String name = TERRAIN;
+        for (int i = 2; !names.add(name); i++) {
+            name = TERRAIN + "-" + i;
+        }
+        JsonValue out = new JsonValue(JsonValue.ValueType.object);
+        out.addChild("name", new JsonValue(name));
+        out.addChild(TERRAIN, new JsonValue(map.asString()));
+        for (JsonValue each = terrain.child; each != null; each = each.next) {
+            if (!each.name.equals("map")) {
+                out.addChild(each.name, PrefabDocument.copy(each));
+            }
+        }
+        items.add(new Item(nextNumber++, out));
+    }
+
+    /** An item as the file has the terrain. */
+    private static JsonValue terrain(Item item) {
+        JsonValue out = new JsonValue(JsonValue.ValueType.object);
+        out.addChild("map", new JsonValue(item.text(TERRAIN)));
+        for (JsonValue v = item.json().child; v != null; v = v.next) {
+            if (!v.name.equals("name") && !v.name.equals(TERRAIN)) {
+                out.addChild(v.name, PrefabDocument.copy(v));
+            }
+        }
+        return out;
     }
 
     /** Reads the file's list of tile maps, each as an item; their names may be those of objects nowhere else. */
@@ -400,7 +447,12 @@ final class MapDocument extends Document<MapDocument.State> {
             out.addChild("place", PrefabDocument.copy(place));
         }
         JsonValue tiles = new JsonValue(JsonValue.ValueType.array);
+        JsonValue terrain = null;
         for (Item item : items) {
+            if (item.kind().equals(TERRAIN)) {
+                terrain = terrain(item);
+                continue;
+            }
             if (item.kind().equals(TILES)) {
                 tiles.addChild(tiles(item));
                 continue;
@@ -416,6 +468,10 @@ final class MapDocument extends Document<MapDocument.State> {
         if (tiles.child != null) {
             out.get("version").set(4L, null);
             out.addChild(TILES, tiles);
+        }
+        if (terrain != null) {
+            out.get("version").set(5L, null);
+            out.addChild(TERRAIN, terrain);
         }
         return out;
     }

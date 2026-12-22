@@ -39,11 +39,17 @@ final class TestAssets implements AutoCloseable {
     /**
      * The tower as it is, or with some of its text changed, and a map over it.
      *
-     * @param jsons more files: the id and the text of each
+     * @param jsons more files: the id and the text of each; without a text it is the binary file {@code hills.bin}
+     *     that is in the folder already
      */
     TestAssets(Path folder, String tower, String map, String... jsons) throws IOException {
         StringBuilder more = new StringBuilder();
         for (int i = 0; i < jsons.length; i += 2) {
+            if (jsons[i + 1] == null) {
+                more.append(", { \"id\": \"").append(jsons[i])
+                        .append("\", \"path\": \"hills.bin\", \"type\": \"binary\", \"group\": \"all\" }\n");
+                continue;
+            }
             Files.writeString(folder.resolve(jsons[i] + ".json"), jsons[i + 1]);
             more.append(", { \"id\": \"").append(jsons[i]).append("\", \"path\": \"").append(jsons[i])
                     .append(".json\", \"type\": \"json\", \"group\": \"all\" }\n");

@@ -27,6 +27,7 @@ import dev.ember3d.nav.NavMesh;
 import dev.ember3d.nav.NavMeshSettings;
 import dev.ember3d.nav.NavQuery;
 import dev.ember3d.nav.NavStreamer;
+import dev.ember3d.physics.CastHit;
 import dev.ember3d.physics.Physics;
 import dev.ember3d.physics.PhysicsSystem;
 import dev.ember3d.scene3d.Level;
@@ -55,6 +56,7 @@ final class HousePlay implements Disposable {
     final int player;
     final int guard;
     final ShotHit hit = new ShotHit();
+    final CastHit ray = new CastHit();
     private final World world;
     private final NavBuilds builds;
     private final NavStreamer streamer;
@@ -85,7 +87,13 @@ final class HousePlay implements Disposable {
         NavLevelInput source = new NavLevelInput(assets);
         source.add(level, new NavInput());
         source.setTiling(settings, null);
-        BoundingBox all = new BoundingBox(new Vector3(-64f, -2f, -64f), new Vector3(64f, 12f, 64f));
+        BoundingBox all = new BoundingBox(new Vector3(-64f, -4f, -64f), new Vector3(64f, 12f, 64f));
+        if (level.terrain() != null) {
+            float x = level.terrain().sizeX() / 2f;
+            float z = level.terrain().sizeZ() / 2f;
+            all.ext(new Vector3(-x, level.terrain().data().low(), -z)).ext(new Vector3(x,
+                    level.terrain().data().high(), z));
+        }
         for (int i = 0; i < level.entities().size; i++) {   // a large map
             Transform t = world.get(level.entities().get(i), Transform.class);
             if (t != null) {
@@ -98,7 +106,7 @@ final class HousePlay implements Disposable {
         NavMeshBackend backend = new NavMeshBackend(mesh, NavQuery.DEFAULT_NODES);
 
         BrainSystem brains = new BrainSystem(world);
-        brains.state("patrol", Brains.patrol(REST, "hunt", ROUND));
+        brains.state("patrol", Brains.patrol(REST, "hunt", round()));
         brains.state("hunt", Brains.hunt("patrol"));
         world.addSystem(new PerceptionSystem(world, new PhysicsSenses(physics), events));
         world.addSystem(brains);
@@ -111,6 +119,16 @@ final class HousePlay implements Disposable {
         shots = new PhysicsShots(physics);
         shooter.add(player);
         physics.makeBodies();
+    }
+
+    /** The map's own spawn points "round", or that of the house. */
+    private Vector3[] round() {
+        IntArray points = level.spawnPoints("round", new IntArray());
+        Vector3[] out = new Vector3[points.size];
+        for (int i = 0; i < out.length; i++) {
+            out[i] = new Vector3(world.get(points.get(i), Transform.class).position);
+        }
+        return out.length == 0 ? ROUND : out;
     }
 
     /** Each frame: the tiles that changed, and the navmesh around the player. */

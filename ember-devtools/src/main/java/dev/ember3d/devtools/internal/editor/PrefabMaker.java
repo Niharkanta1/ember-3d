@@ -47,6 +47,9 @@ final class PrefabMaker {
                 throw new IllegalArgumentException(tree.item(number).name()
                         + " is a tile map, which only a map can have");
             }
+            if (tree.item(number).kind().equals(MapDocument.TERRAIN)) {
+                throw new IllegalArgumentException("The terrain can only be in a map");
+            }
             if (tree.item(number).kind().equals("spawn")) {
                 throw new IllegalArgumentException(tree.item(number).name()
                         + " is a spawn point, which only a map can have");

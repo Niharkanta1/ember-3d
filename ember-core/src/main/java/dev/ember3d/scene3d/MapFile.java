@@ -28,21 +28,37 @@ import java.util.Set;
  *
  * <p>Version 4 (F3-109) adds {@code "tiles"}, the tile maps of the map: {@code { "name": "house", "map":
  * "tilemap.house", "position": [0, 0, 0], "rotation": 90 }}, all but {@code map} optional, turned in degrees about +Y.
+ *
+ * <p>Version 5 (F3-113) adds {@code "terrain"}, the map's landscape: {@code { "map": "terrain.hills", "position":
+ * [0, 0, 0] }}, its middle; the position is optional.
  */
 @PublicApi
 public final class MapFile {
 
     /** The version maps are written with. */
-    public static final int VERSION = 4;
+    public static final int VERSION = 5;
     /** The oldest version still read. */
     public static final int OLDEST = 1;
 
-    private static final String FILE_KEYS = "version, base, environment, objects, place (version 2), tiles (version 4)";
+    private static final String FILE_KEYS = "version, base, environment, objects, "
+            + "place (version 2), tiles (version 4), "
+            + "terrain (version 5)";
     private static final String TILE_KEYS = "name, map, position, rotation";
     private static final String OBJECT_KEYS =
             "name, position, rotation, scale, prefab, spawn, model, collider, set, properties, parent, attached";
     /** Keys of an object that game properties may not repeat, because {@link LevelNode#properties} has both. */
     private static final Set<String> OWN_KEYS = Set.of("prefab", "spawn", "model", "collider");
+
+    /**
+     * The map's terrain (F3-113).
+     *
+     * @param where the file and place for messages
+     * @param map the asset ID of the terrain's settings
+     * @param position its middle
+     */
+    @PublicApi
+    public record Land(String where, String map, Vector3 position) {
+    }
 
     /**
      * One placed tile map (F3-109).
@@ -87,18 +103,20 @@ public final class MapFile {
     private final int version;
     private final JsonValue place;
     private final List<Tiles> tiles;
+    private final Land terrain;
     /** Where the objects that have a parent are in the map, by name. */
     private final Map<String, Matrix4> poses;
     private List<MapObject> placed;
 
     private MapFile(String base, String environment, List<MapObject> objects, int version, JsonValue place,
-            List<Tiles> tiles, Map<String, Matrix4> poses) {
+            List<Tiles> tiles, Land terrain, Map<String, Matrix4> poses) {
         this.base = base;
         this.environment = environment;
         this.objects = objects;
         this.version = version;
         this.place = place;
         this.tiles = tiles;
+        this.terrain = terrain;
         this.poses = poses;
     }
 
@@ -155,6 +173,11 @@ public final class MapFile {
         return version;
     }
 
+    /** The terrain of the map (F3-113), or null. */
+    public Land terrain() {
+        return terrain;
+    }
+
     /** The tile maps placed in the map (F3-109), in file order. */
     public List<Tiles> tiles() {
         return tiles;
@@ -189,6 +212,7 @@ public final class MapFile {
         JsonValue objects = null;
         JsonValue place = null;
         JsonValue tiles = null;
+        JsonValue terrain = null;
         for (JsonValue v = root != null && root.isObject() ? root.child : null; v != null; v = v.next) {
             switch (v.name) {
                 case "version" -> version = v;
@@ -197,6 +221,7 @@ public final class MapFile {
                 case "objects" -> objects = v;
                 case "place" -> place = v;
                 case "tiles" -> tiles = v;
+                case "terrain" -> terrain = v;
                 default -> problems.add(id + ": unknown key \"" + v.name + "\" (known: " + FILE_KEYS + ")");
             }
         }
@@ -225,6 +250,13 @@ public final class MapFile {
         } else if (tiles != null) {
             tileMaps = tiles(id, tiles, problems);
         }
+        Land land = null;
+        if (terrain != null && version.asLong() < 5) {
+            problems.add(id + ": \"terrain\" needs version 5 (the file says " + version.asLong() + "); it is left "
+                    + "out");
+        } else if (terrain != null) {
+            land = land(id + ", terrain", terrain, problems);
+        }
         List<MapObject> out = new ArrayList<>();
         Set<String> names = new HashSet<>();
         int index = 0;
@@ -238,7 +270,34 @@ public final class MapFile {
         out = placeable(out, names, poses, problems);
         return new MapFile(base == null ? null : text(base, id, problems),
                 environment == null ? null : text(environment, id, problems), out, version.asInt(), place,
-                List.copyOf(tileMaps), poses);
+                List.copyOf(tileMaps), land, poses);
+    }
+
+    private static Land land(String where, JsonValue json, List<String> problems) {
+        String map = null;
+        Vector3 position = new Vector3();
+        for (JsonValue v = json.isObject() ? json.child : null; v != null; v = v.next) {
+            switch (v.name) {
+                case "map" -> map = v.isString() ? v.asString() : null;
+                case "position" -> {
+                    boolean good = v.isArray() && v.size == 3;
+                    for (JsonValue n = good ? v.child : null; n != null; n = n.next) {
+                        good &= n.isNumber() && Float.isFinite(n.asFloat());
+                    }
+                    if (good) {
+                        position.set(v.getFloat(0), v.getFloat(1), v.getFloat(2));
+                    } else {
+                        problems.add(where + ": \"position\" must be a list of 3 numbers");
+                    }
+                }
+                default -> problems.add(where + ": unknown key \"" + v.name + "\" (known: map, position)");
+            }
+        }
+        if (map == null) {
+            problems.add(where + ": must be { \"map\": \"terrain.hills\" }, the ID of a terrain's settings");
+            return null;
+        }
+        return new Land(where, map, position);
     }
 
     private static List<Tiles> tiles(String id, JsonValue json, List<String> problems) {

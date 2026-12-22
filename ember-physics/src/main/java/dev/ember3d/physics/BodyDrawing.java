@@ -221,6 +221,9 @@ final class BodyDrawing implements ComponentDrawing<RigidBody> {
 
     /** A line in the body's space. */
     private void line(float x1, float y1, float z1, float x2, float y2, float z2) {
+        if (Float.isNaN(y1 + y2)) {   // a hole in a height field
+            return;
+        }
         rotation.transform(a.set(x1, y1, z1)).add(position);
         rotation.transform(b.set(x2, y2, z2)).add(position);
         debug.line(a.x, a.y, a.z, b.x, b.y, b.z, color);

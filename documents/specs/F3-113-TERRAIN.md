@@ -1,6 +1,6 @@
 # F3-113 — Terrain in games
 
-- Status: Approved 2026-12-22; chunk sizes and layers were settled by spike S3-13 the same day
+- Status: Implemented 2026-12-23 (approved 2026-12-22); chunk sizes and layers were settled by spike S3-13 the same day
 - Phase: 7
 - Module / package: `ember-core` (new `ember.terrain`, `ember.scene3d`), bridges in `ember-physics`, `ember-nav`
 - Depends on: F3-057, F3-104, S3-13; Phase 5b's generated ground (F3-078) is unchanged
@@ -75,3 +75,38 @@ package dev.ember3d.terrain;
 2. Texture memory on the phone: 512 × 512 textures in the phone's tier (S3-13: about 9 MB with the meshes).
 3. The desktop's limits at 512 m were not measured by S3-13; I3-1210 does,
    and says so if full detail is too slow there.
+
+## Implementation notes (2026-12-23)
+**Built**
+- `ember.terrain`: `TerrainData` (the binary file), `Terrain` (chunks, questions, changes), `TerrainWalker` with
+  `TerrainWalkSystem` for characters without physics. Shaders `ember.terrain` and `ember.terrain_pbr`.
+- Maps of version 5 with `"terrain"`; `LevelWord.applyHeights` for `ember-physics`; `NavLevelInput` takes the terrain of
+  a level or a map; `Assets.createMaterial`.
+- **Editor:** the terrain is an object of the map: added with Shift + A, shown, moved, kept. It has no parent, turn or
+  scale, and there is one at most.
+- **Demo:** `map.hills` in `demo-tiles`, made by `make_hills.py`. `Shots` takes pictures of a dev run from inside.
+- **Guide:** `guide/editor/terrain.md`.
+
+**Deviations**
+- `level.terrain()` instead of `Terrain.of(level)`, like `level.tiles(id)`.
+- The weights are vertex colours, not a texture: they are per sample either way, and one texture less is read.
+- Size and spacing are only in the binary file, so there is no hash that could disagree.
+- Two shaders instead of one with two looks. The toon one takes only the sun, as `ember.ground` does.
+- `TerrainTest` holds the file, question and chunk tests; physics is tested in the demo's `HillsTest`.
+- Physics rays are within 1 cm where the ground is flatter than 60 degrees, and within 1.5 cm on steeper rock: Jolt
+  keeps 8 bits of height a block.
+
+**Measured**
+| | Phone, `map.hills`, 256 m | Desktop, 512 m |
+|---|---|---|
+| Draw calls at most | 20 | 45 |
+| CPU a frame, all of the demo | 4.4 ms (60 frames a second) | 0.13 ms |
+| Memory | 12.3 MB | not measured (shows 0) |
+| Loading, with bodies | 0.42 s | 0.08 s |
+
+The CPU limit of 0.7 ms is for the terrain alone and was not measured apart from the demo's other work. The phone's
+12.3 MB are 0.3 MB above the limit.
+
+**Checked:** `TerrainTest`, `NavTerrainInputTest`, `HillsTest` (rays at 10 000 places, the slope limit, the guard's way,
+the cellar), pictures of the flight over the valley on desktop and phone without cracks. The PBR look was looked at on the
+desktop only.

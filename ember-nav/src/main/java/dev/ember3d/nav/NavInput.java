@@ -102,6 +102,16 @@ public final class NavInput {
     public void addHeights(float originX, float originZ, float spacing, int samplesX, int samplesZ, float[] heights,
             int area) {
         NavAreas.check(area);
+        addHeights(originX, originZ, spacing, samplesX, samplesZ, heights, (x, z) -> area);
+    }
+
+    /** The area of a cell of heights, or -1 for none. */
+    interface CellArea {
+        int of(int x, int z);
+    }
+
+    void addHeights(float originX, float originZ, float spacing, int samplesX, int samplesZ, float[] heights,
+            CellArea areas) {
         if (!(spacing > 0f) || samplesX < 2 || samplesZ < 2 || heights.length < samplesX * samplesZ) {
             throw new IllegalArgumentException("Heights need a spacing above 0 and at least 2 x 2 samples, not "
                     + samplesX + " x " + samplesZ + " from " + heights.length + " at " + spacing + " m");
@@ -115,6 +125,10 @@ public final class NavInput {
         for (int z = 0; z < samplesZ - 1; z++) {
             for (int x = 0; x < samplesX - 1; x++) {
                 int i = z * samplesX + x;
+                int area = areas.of(x, z);
+                if (area < 0) {
+                    continue;
+                }
                 // Split from -X, -Z to +X, +Z, as the generated ground is drawn (F3-078).
                 ground(heights, first, i, i + samplesX, i + samplesX + 1, area);
                 ground(heights, first, i, i + samplesX + 1, i + 1, area);

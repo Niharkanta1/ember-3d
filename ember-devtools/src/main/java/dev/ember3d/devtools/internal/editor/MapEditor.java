@@ -664,7 +664,8 @@ final class MapEditor {
 
     /** Adds the objects of a copied text, where they were, and selects them; false when it has none. */
     boolean paste(String text) {
-        List<MapDocument.Item> items = document.adopted(MapDocument.clipped(text), view.baseNames());
+        List<MapDocument.Item> items = new ArrayList<>(document.adopted(MapDocument.clipped(text), view.baseNames()));
+        items.removeIf(item -> hasTerrain() && item.kind().equals(MapDocument.TERRAIN));   // one is all there can be
         if (items.isEmpty()) {
             return false;
         }
@@ -687,7 +688,12 @@ final class MapEditor {
         if (selected.isEmpty()) {
             return List.of();
         }
-        List<MapDocument.Item> copies = document.copies(tree().withBelow(selected), view.baseNames());
+        List<Integer> numbers = new ArrayList<>(tree().withBelow(selected));
+        numbers.removeIf(n -> tree().item(n).kind().equals(MapDocument.TERRAIN));
+        if (numbers.isEmpty()) {
+            return List.of();
+        }
+        List<MapDocument.Item> copies = document.copies(numbers, view.baseNames());
         changes.change("duplicate", "Duplicate " + what(), state -> state.withAll(copies));
         selectAdded(copies);
         return copies;
@@ -842,7 +848,7 @@ final class MapEditor {
             ids.addAll(components.ids("model"));
             ids.removeIf(id -> !context.assets().isLoaded(id));
             for (String id : context.assets().ids()) {
-                if (TileView.isTileMap(context.assets(), id)) {
+                if (TileView.isTileMap(context.assets(), id) || !hasTerrain() && isTerrain(context.assets(), id)) {
                     ids.add(id);
                 }
             }
@@ -863,6 +869,8 @@ final class MapEditor {
                 scene.newTileMap();
             } else if (chosen != null && TileView.isTileMap(context.assets(), chosen)) {
                 startPlacing(MapDocument.TILES, chosen, MapDocument.stem(chosen));
+            } else if (chosen != null && isTerrain(context.assets(), chosen)) {
+                addTerrain(chosen);
             } else if (chosen != null) {
                 startPlacing("model".equals(context.assets().type(chosen)) ? "model" : "prefab", chosen,
                         MapDocument.stem(chosen));
@@ -904,6 +912,37 @@ final class MapEditor {
             }
         }
         return out;
+    }
+
+    /** Whether an asset is the settings of a terrain (F3-113). */
+    static boolean isTerrain(Assets assets, String id) {
+        return "json".equals(assets.type(id)) && assets.isLoaded(id)
+                && assets.get(id, JsonValue.class).isObject() && assets.get(id, JsonValue.class).has("data")
+                && assets.get(id, JsonValue.class).has("layers");
+    }
+
+    /** The map's terrain, or null. */
+    MapDocument.Item terrain() {
+        return tree().state().items().stream().filter(i -> i.kind().equals(MapDocument.TERRAIN)).findFirst()
+                .orElse(null);
+    }
+
+    private boolean hasTerrain() {
+        return terrain() != null;
+    }
+
+    /** A map's terrain comes to its middle; it is not placed with the mouse. */
+    void addTerrain(String id) {
+        JsonValue keys = new JsonValue(JsonValue.ValueType.object);
+        keys.addChild(MapDocument.TERRAIN, new JsonValue(id));
+        MapDocument.Item made = document.make(MapDocument.freeName(document.state(), view.baseNames(), "terrain"),
+                keys);
+        changes.change("terrain", "Add the terrain", state -> state.with(made));
+    }
+
+    private boolean hasTerrainSelected() {
+        return selected.stream().anyMatch(n -> tree().item(n) != null
+                && tree().item(n).kind().equals(MapDocument.TERRAIN));
     }
 
     private boolean hasTilesSelected() {
@@ -1296,12 +1335,15 @@ final class MapEditor {
                     parent(item);
                 }
                 numbers("position", 0.05f);
-                numbers("rotation", 0.5f);
+                boolean land = hasTerrainSelected();
+                if (!land) {
+                    numbers("rotation", 0.5f);
+                }
                 boolean tiles = hasTilesSelected();
-                if (!tiles) {
+                if (!tiles && !land) {
                     numbers("scale", 0.02f);
                 }
-                if (!tiles && selection().stream().noneMatch(n -> tree().item(n).kind().equals("prefab"))) {
+                if (!tiles && !land && selection().stream().noneMatch(n -> tree().item(n).kind().equals("prefab"))) {
                     word("collider", COLLIDERS);
                     for (String key : previews.registry().levelWords()) {   // "body" in a game with physics (F3-062)
                         word(key, previews.registry().levelWord(key).values());
@@ -1323,11 +1365,11 @@ final class MapEditor {
                     }
                     ImGui.endDisabled();
                     ImGui.setItemTooltip("Tab in the scene");
-                } else {
+                } else if (!land) {
                     prefabButtons(item);
                     overrides(item);
                 }
-                if (!several && !tiles) {
+                if (!several && !tiles && !land) {
                     ImGui.separator();
                     properties(item);
                 }
@@ -1363,6 +1405,7 @@ final class MapEditor {
             List<String> names = new ArrayList<>(List.of("(none)"));
             for (MapDocument.Item each : tree().state().items()) {
                 if (each.number() != item.number() && !each.kind().equals(MapDocument.TILES)
+                        && !each.kind().equals(MapDocument.TERRAIN)
                         && !tree().isBelow(each.number(), item.number())) {
                     names.add(each.name());
                 }
@@ -1396,6 +1439,10 @@ final class MapEditor {
         }
         if (kind.equals(MapDocument.TILES)) {
             ImGui.text("tile map " + item.text(kind));
+            return;
+        }
+        if (kind.equals(MapDocument.TERRAIN)) {
+            ImGui.text("terrain " + item.text(kind));
             return;
         }
         String text = components.text("kind", kind.equals("spawn") ? "spawn tag" : kind, item.text(kind));

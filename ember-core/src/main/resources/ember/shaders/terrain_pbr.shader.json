@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "ember/terrain_pbr.frag",
+  "features": [
+    "lit",
+    "shadowed",
+    "fog",
+    "instanced"
+  ],
+  "params": {
+    "layer0": {
+      "type": "texture"
+    },
+    "layer1": {
+      "type": "texture"
+    },
+    "layer2": {
+      "type": "texture"
+    },
+    "layer3": {
+      "type": "texture"
+    },
+    "color0": {
+      "type": "color",
+      "default": "#ffffff"
+    },
+    "color1": {
+      "type": "color",
+      "default": "#ffffff"
+    },
+    "color2": {
+      "type": "color",
+      "default": "#ffffff"
+    },
+    "color3": {
+      "type": "color",
+      "default": "#ffffff"
+    },
+    "metres": {
+      "type": "vec4",
+      "default": [
+        4,
+        4,
+        4,
+        4
+      ]
+    },
+    "steep": {
+      "type": "vec4",
+      "default": [
+        0,
+        2,
+        3,
+        0
+      ]
+    }
+  },
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ],
+  "fallback": "ember.unlit"
+}

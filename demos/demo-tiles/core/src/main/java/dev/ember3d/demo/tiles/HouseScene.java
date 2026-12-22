@@ -77,6 +77,14 @@ final class HouseScene extends Scene {
                 context().scenes().replace(new DungeonScene(1L));
             }
         });
+        TextButton hills = new TextButton("Hills", ui().skin());
+        hills.addListener(new ActorGestureListener() {
+            @Override
+            public void tap(InputEvent event, float x, float y, int count, int button) {
+                context().scenes().replace(new HouseScene(TilesDemo.HILLS));
+            }
+        });
+        row.add(hills).padRight(ui().dp(8f));
         row.add(dungeon).padRight(ui().dp(8f));
         row.add(city).padRight(ui().dp(8f));
         ui().stage().addActor(row);
@@ -145,7 +153,7 @@ final class HouseScene extends Scene {
                 continue;
             }
             String[] parts = name.split(" ");   // tiles: the map's name, the storey, where
-            int its = parts.length > 2 && parts[1].matches("[0-9]+") ? Integer.parseInt(parts[1])
+            int its = parts.length > 2 && parts[1].matches("-?[0-9]+") ? Integer.parseInt(parts[1])
                     : play.tiles == null ? 0 : play.tiles.storey(world().get(all.get(i), Transform.class).position.y
                     + 0.1f);
             model.visible = its <= storey;

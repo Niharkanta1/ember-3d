@@ -20,6 +20,7 @@ import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelException;
 import dev.ember3d.scene3d.LevelLoader;
 import dev.ember3d.scene3d.LevelNode;
+import dev.ember3d.terrain.Terrain;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -48,6 +49,7 @@ final class MapView {
         boolean broken;
         boolean concealed;
         TileView tiles;       // of a tile map; its root is the entity
+        Terrain terrain;      // its entity stands in the middle; the chunks are nobody's
         List<String> problems = List.of();   // of the same
         /** Its place in the map; the entity has no parent (F3-104). */
         final Matrix4 matrix = new Matrix4();
@@ -136,6 +138,10 @@ final class MapView {
             if (!showAgain && s.json != null && pose.scale.epsilonEquals(s.scale, SAME_SCALE)
                     && onlyMoved(s.json, item.json())) {
                 place(s.entity, s.own);
+                if (s.terrain != null) {
+                    s.terrain.moveTo(pose.position);
+                    s.terrain.update(Long.MAX_VALUE);
+                }
             } else {
                 if (s.json != null) {
                     destroy(s);
@@ -162,6 +168,10 @@ final class MapView {
         if (s.tiles != null) {
             s.tiles.release();
             s.tiles = null;
+        }
+        if (s.terrain != null) {
+            s.terrain.release();
+            s.terrain = null;
         }
         s.problems = List.of();
         world.destroy(s.entity);
@@ -231,6 +241,10 @@ final class MapView {
             makeTiles(s, item);
             return;
         }
+        if (item.kind().equals(MapDocument.TERRAIN)) {
+            makeTerrain(s, item);
+            return;
+        }
         s.entity = load(item);
         s.broken = s.entity == World.NONE;
         if (s.broken) {
@@ -250,6 +264,19 @@ final class MapView {
         t.skipInterpolation();
         world.setName(entity, item.name());
         return entity;
+    }
+
+    private void makeTerrain(Shown s, MapDocument.Item item) {
+        s.entity = plain(item);
+        s.own.idt();
+        List<String> found = new ArrayList<>();
+        s.terrain = Terrain.read(assets, item.text(MapDocument.TERRAIN), pose.position, found);
+        if (s.terrain != null) {
+            s.terrain.place(world, null, null);
+            s.terrain.update(Long.MAX_VALUE);
+        }
+        s.broken = s.terrain == null;
+        s.problems = found.stream().map(p -> document.id() + ", terrain: " + p).toList();
     }
 
     private void makeTiles(Shown s, MapDocument.Item item) {
@@ -322,6 +349,7 @@ final class MapView {
         try {
             JsonValue json = document.json();
             json.remove(MapDocument.TILES);   // checked when they were made, which takes longer for large ones
+            json.remove(MapDocument.TERRAIN);
             loader.setStrict(true).loadData(checked, document.id(), json);
             whole.accept(checked);
             return tileProblems();

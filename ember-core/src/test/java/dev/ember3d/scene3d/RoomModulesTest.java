@@ -256,8 +256,8 @@ class RoomModulesTest {
         assertThat(catchThrowableOfType(RoomModuleException.class, () -> modules.read("map.x", map("room.none", ROOM)))
                 .problems()).singleElement().asString().startsWith("map.x, base: ").contains("room.none");
         assertThat(catchThrowableOfType(RoomModuleException.class,
-                () -> modules.read("map.x", new JsonReader().parse("{ \"version\": 5, \"objects\": [] }"))).problems())
-                .singleElement().asString().contains("version 5");
+                () -> modules.read("map.x", new JsonReader().parse("{ \"version\": 6, \"objects\": [] }"))).problems())
+                .singleElement().asString().contains("version 6");
     }
 
     // ---- criterion 4: the cache ----

@@ -110,6 +110,8 @@ class ShadersDemoTest {
         Set<String> shownHere = new TreeSet<>(MaterialLibrary.BUILT_IN);
         shownHere.remove("ember.grass");
         shownHere.remove("ember.ground");
+        shownHere.remove("ember.terrain");       // for landscapes (F3-113), shown by demo-tiles
+        shownHere.remove("ember.terrain_pbr");
         assertThat(shaders).containsAll(shownHere).contains("shader.water");
         assertThat(PostShowcase.SHADERS).contains(MaterialLibrary.BUILT_IN_POST.toArray(new String[0]))
                 .contains("shader.scanlines");

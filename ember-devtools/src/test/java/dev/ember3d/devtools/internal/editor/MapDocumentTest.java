@@ -190,8 +190,8 @@ class MapDocumentTest {
     @Test
     void whatCouldNotBeKeptIsNotOpened() {
         for (String[] each : new String[][] {
-                {"{ \"version\": 5, \"objects\": [] }", "not a map of version 1 to 4"},
-                {"{ \"version\": 1, \"components\": {} }", "not a map of version 1 to 4"},
+                {"{ \"version\": 6, \"objects\": [] }", "not a map of version 1 to 5"},
+                {"{ \"version\": 1, \"components\": {} }", "not a map of version 1 to 5"},
                 {"{ \"version\": 1, \"objects\": [ { \"spawn\": \"x\" } ] }", "object 1 has no name"},
                 {"{ \"version\": 1, \"objects\": [ 5 ] }", "object 1 has no name"},
                 {"{ \"version\": 1, \"objects\": [ { \"name\": \"a\" }, { \"name\": \"a\" } ] }", "two objects are called"},
@@ -207,5 +207,20 @@ class MapDocumentTest {
                 + "{ \"name\": \"a\", \"postion\": [1, 2, 3] } ] }"));
         assertThat(MapFiles.text(odd.json())).as("unknown keys are kept; the loader reports them")
                 .contains("\"note\": \"mine\"").contains("\"postion\": [1, 2, 3]");
+    }
+
+    @Test
+    void aTerrainIsAnObjectOfItsOwnKind() {
+        String text = "{ \"version\": 5, \"objects\": [ { \"name\": \"terrain\" } ], \"terrain\": { \"map\": "
+                + "\"terrain.hills\", \"position\": [1, 2, 3] } }";
+        MapDocument map = new MapDocument("map.m", new JsonReader().parse(text));
+        MapDocument.Item land = map.state().items().get(1);
+        assertThat(land.kind()).isEqualTo(MapDocument.TERRAIN);
+        assertThat(land.name()).as("a name that is free").isEqualTo("terrain-2");
+        assertThat(PrefabDocument.same(map.json(), new JsonReader().parse(text))).isTrue();
+        assertThat(land.withNumbers("rotation", 90f, 0f, 0f)).isSameAs(land);
+        assertThat(land.withNumbers("position", 0f, 5f, 0f).numbers("position")).containsExactly(0f, 5f, 0f);
+        assertThat(new MapTree(map.state()).reparented(List.of(land.number()), map.state().items().get(0).number()))
+                .as("it has no parent").isSameAs(map.state());
     }
 }

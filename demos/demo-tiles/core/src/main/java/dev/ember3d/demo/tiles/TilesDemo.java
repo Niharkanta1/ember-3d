@@ -11,6 +11,8 @@ public final class TilesDemo {
     /** The name used for log files and the app-data folder. */
     public static final String NAME = "demo-tiles";
     static final String HOUSE = "map.house";
+    /** A cottage with a cellar in a landscape (F3-113). */
+    static final String HILLS = "map.hills";
 
     /** Memory of the process in bytes, for the city's figures; set by the launchers that can tell. */
     public static LongSupplier memory = () -> 0L;
@@ -20,6 +22,8 @@ public final class TilesDemo {
     public static Consumer<String> out = line -> { };
     /** Begins with a dungeon of this seed instead of the house, unless negative. */
     public static long dungeon = -1L;
+    /** Begins with this map instead of the house; null for the house. */
+    public static String map;
     /** Begins with the city, or the dungeon, and writes its figures. */
     public static boolean measure;
 
@@ -40,8 +44,8 @@ public final class TilesDemo {
         config.components = new TilesComponents();
         config.defaultShader = "ember.toon";
         config.inputBindings = "input.tiles";
-        config.firstScene = () -> dungeon >= 0L ? new DungeonScene(dungeon) : measure ? new CityScene()
-                : mapScene(HOUSE);
+        config.firstScene = () -> dungeon >= 0L ? new DungeonScene(dungeon) : map != null && measure
+                ? new LandScene(map) : measure ? new CityScene() : mapScene(map == null ? HOUSE : map);
         return config;
     }
 }

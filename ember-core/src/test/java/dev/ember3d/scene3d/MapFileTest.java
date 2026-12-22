@@ -108,7 +108,7 @@ class MapFileTest {
         for (String[] each : new String[][] {
                 {"{ 'version': 1 }", "\"objects\" is required"},
                 {"{ 'objects': [] }", "\"version\" is required"},
-                {"{ 'version': 5, 'objects': [] }", "version 5 is not supported (current is 4)"},
+                {"{ 'version': 6, 'objects': [] }", "version 6 is not supported (current is 5)"},
                 {"[1]", "\"objects\" is required"},
                 {"", "\"objects\" is required"}}) {
             LevelException e = catchThrowableOfType(LevelException.class,
@@ -118,6 +118,7 @@ class MapFileTest {
         assertThat(problems).isEmpty();
         MapFile.read("map.yard", json("{ 'version': 1, 'base': 4, 'extra': 1, 'objects': [] }"), Set.of(), problems);
         assertThat(problems).containsExactlyInAnyOrder("map.yard: \"base\" must be text",
-                "map.yard: unknown key \"extra\" (known: version, base, environment, objects, place (version 2), tiles (version 4))");
+                "map.yard: unknown key \"extra\" (known: version, base, environment, objects, place (version 2), "
+                        + "tiles (version 4), terrain (version 5))");
     }
 }

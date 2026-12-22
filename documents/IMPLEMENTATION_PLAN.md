@@ -570,7 +570,7 @@ A program of the engine that opens games and demos, with tile, dungeon and terra
 | I3-1180 Tile builder | F3-110 | ED-120 to 124, 127, 128 | Implemented 2026-12-23 | I3-1150, I3-1170 |
 | I3-1190 Dungeon generator | F3-111 | ED-141, 144 to 147 | Implemented 2026-12-23 | I3-1170 |
 | I3-1200 Dungeon builder | F3-112 | ED-140 to 145 | Implemented 2026-12-23 | I3-1180, I3-1190 |
-| I3-1210 Terrain in games | F3-113 | ED-160, 169, 171 | Spec approved 2026-12-22 | S3-13, I3-1120 |
+| I3-1210 Terrain in games | F3-113 | ED-160, 169, 171 | Implemented 2026-12-23 | S3-13, I3-1120 |
 | I3-1220 Sculpting | F3-114 | ED-160 to 163 | Spec approved 2026-12-22 | I3-1150, I3-1210 |
 | I3-1230 Layers, paths and water | F3-115 | ED-164, 168, 170 | Spec approved 2026-12-22 | I3-1220 |
 | I3-1240 Grass, trees and painted prefabs | F3-116 | ED-165 to 167 | Spec approved 2026-12-22 | I3-1230 |

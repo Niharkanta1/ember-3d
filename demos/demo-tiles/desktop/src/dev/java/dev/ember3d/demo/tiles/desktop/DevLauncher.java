@@ -21,6 +21,6 @@ public final class DevLauncher {
                 config.assetsDir = dir;
                 config.assetWatcher = DevTools.watch(new DirectoryWatcher(Path.of(dir)));
             }
-        }, DevTools::wrap);
+        }, game -> Shots.wrap(DevTools.wrap(game)));
     }
 }

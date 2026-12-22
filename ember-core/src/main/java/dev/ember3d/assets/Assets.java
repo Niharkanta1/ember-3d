@@ -1,6 +1,7 @@
 package dev.ember3d.assets;
 
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.core.PublicApi;
 import java.util.List;
 
@@ -45,7 +46,9 @@ public interface Assets {
     /** Whether the asset is loaded (or replaced by its fallback). */
     boolean isLoaded(String id);
 
-    /** Whether the manifest lists this ID, or a model made by {@link #createModel} has it. */
+    /**
+     * Whether the manifest lists this ID, or something made by {@link #createModel} or {@link #createMaterial} has it.
+     */
     boolean contains(String id);
 
     /**
@@ -87,8 +90,19 @@ public interface Assets {
     }
 
     /**
-     * Releases a model made by {@link #createModel}; its id is free again. Entities that still name it are reported as
-     * missing their model.
+     * Registers a material made from code under {@code id} (F3-113), loaded at once: a {@code Model} component can name
+     * it like one of the manifest. Release it with {@link #unload(String)}.
+     *
+     * @param content what a {@code .material.json} would say; not copied
+     * @throws IllegalArgumentException if the id is taken
+     */
+    default void createMaterial(String id, JsonValue content) {
+        throw new UnsupportedOperationException("these assets cannot make materials");
+    }
+
+    /**
+     * Releases a model made by {@link #createModel}, or a material; its id is free again. Entities that still name it
+     * are reported as missing their model.
      *
      * @throws IllegalArgumentException if no model was made under {@code id}
      */

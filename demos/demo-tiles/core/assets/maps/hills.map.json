@@ -1,0 +1,12 @@
+{
+  "version": 5,
+  "environment": "env.hills",
+  "objects": [
+    {"name": "player", "prefab": "prefab.player", "position": [2, 0.0, 17], "rotation": [180, 0, 0], "scale": 1},
+    {"name": "guard", "prefab": "prefab.guard", "position": [-10, 2.3, 26], "rotation": [0, 0, 0], "scale": 1},
+    {"name": "round 1", "spawn": "round", "position": [-10, 2.3, 26], "rotation": [0, 0, 0], "scale": 1},
+    {"name": "round 2", "spawn": "round", "position": [-10, 3.62, 46], "rotation": [0, 0, 0], "scale": 1}
+  ],
+  "tiles": [ { "name": "cottage", "map": "tilemap.cottage", "position": [-6, 0, -6] } ],
+  "terrain": { "map": "terrain.hills" }
+}

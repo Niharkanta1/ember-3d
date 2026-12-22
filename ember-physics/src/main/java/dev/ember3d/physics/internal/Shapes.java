@@ -161,7 +161,8 @@ final class Shapes {
         float[] heights = data.heights;
         for (int z = 0; z < padded; z++) {
             for (int x = 0; x < padded; x++) {
-                samples.push_back(x < n && z < n ? heights[z * n + x] : NO_COLLISION);
+                float h = x < n && z < n ? heights[z * n + x] : Float.NaN;
+                samples.push_back(Float.isNaN(h) ? NO_COLLISION : h);
             }
         }
         return create(settings);

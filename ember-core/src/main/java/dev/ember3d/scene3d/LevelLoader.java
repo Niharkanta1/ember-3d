@@ -24,6 +24,7 @@ import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.PointLight;
 import dev.ember3d.render.SpotLight;
+import dev.ember3d.terrain.Terrain;
 import dev.ember3d.tiles.TileMap;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -222,6 +223,9 @@ public final class LevelLoader {
         if (!build.problems.isEmpty()) {
             if (strict) {
                 build.tiles.values().forEach(TileMap::release);
+                if (build.terrain != null) {
+                    build.terrain.release();
+                }
                 for (int i = 0; i < build.entities.size; i++) {
                     build.world.destroy(build.entities.get(i));
                 }
@@ -232,7 +236,8 @@ public final class LevelLoader {
             }
         }
         build.level = new Level(build.world, id, build.environment, build.entities, build.markers, build.byNode,
-                build.parents, build.tiles, build.problems);
+                build.parents, build.tiles, build.terrain,
+                build.problems);
         return build.level;
     }
 
@@ -245,6 +250,7 @@ public final class LevelLoader {
         /** The parents of map objects (F3-104), by the object's name. */
         final Map<String, String> parents = new HashMap<>();
         final Map<String, TileMap> tiles = new LinkedHashMap<>();
+        Terrain terrain;
         final List<String> problems = new ArrayList<>();
         final Set<String> names = new HashSet<>();
         /** Null until it is loaded. */
@@ -334,6 +340,9 @@ public final class LevelLoader {
                 readNodes(build, map.base(), nodes, placement, out);
             }
         }
+        if (map.terrain() != null) {
+            readTerrain(build, id, map.terrain(), placement, out);
+        }
         for (MapFile.Tiles tiles : map.tiles()) {
             readTiles(build, id, tiles, placement, out);
         }
@@ -362,6 +371,32 @@ public final class LevelLoader {
                 out.add(new LevelLoading.Part(order(object, attached),
                         () -> placeWithAttached(build, id, map, object, World.NONE, placement, boxes, attached)));
             }
+        }
+    }
+
+    /** A terrain is a part for each of its chunks, too. */
+    private void readTerrain(Build build, String id, MapFile.Land land, Matrix4 placement,
+            List<LevelLoading.Part> out) {
+        if (placement != null) {
+            build.problems.add(land.where() + ": a map that is placed in another cannot bring a terrain");
+            return;
+        }
+        List<String> problems = new ArrayList<>();
+        Terrain terrain = Terrain.read(assets, land.map(), land.position(), problems);
+        for (String problem : problems) {
+            build.problems.add(land.where() + ": " + problem);
+        }
+        if (terrain == null) {
+            return;
+        }
+        build.terrain = terrain;
+        out.add(new LevelLoading.Part(LevelLoading.Order.PLAIN, () -> {
+            terrain.place(build.world, prefabs.registry(), (entity, name) ->
+                    build.add(entity, new LevelNode(id, "terrain " + name, "{}")));
+            terrain.update(0L);
+        }));
+        for (int i = terrain.waiting(); i > 1; i--) {
+            out.add(new LevelLoading.Part(LevelLoading.Order.PLAIN, () -> terrain.update(0L)));
         }
     }
 

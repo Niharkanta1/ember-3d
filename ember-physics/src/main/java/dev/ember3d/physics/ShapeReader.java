@@ -134,7 +134,7 @@ final class ShapeReader {
             return fail("height field: the entity's scale " + scale + " is mirrored");
         }
         for (int i = 0; i < c.heights.length; i++) {
-            if (!Float.isFinite(c.heights[i])) {
+            if (Float.isInfinite(c.heights[i])) {   // NaN is a hole
                 return fail("height field: RigidBody.heights[" + i + "] is " + c.heights[i]);
             }
         }

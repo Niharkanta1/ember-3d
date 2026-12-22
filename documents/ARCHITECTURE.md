@@ -69,6 +69,7 @@ Base package `dev.ember3d`; short form `ember.core` and so on.
 | `ember.animation` | Skeletal animation playback and cross-fades (Phase 2); layers, state machines, root motion, events (Phase 5) | playback since I3-320 (F3-026), own blender I3-770 (F3-067), layers, root motion and events I3-780 (F3-068), state machines I3-790 (F3-069), a pose taken over by other code (`PoseOverride`, I3-930, F3-089) |
 | `ember.scene3d` | Level and room loading: glTF scene nodes to entities by custom properties, prefabs, colliders, sockets | level loading since I3-210 (F3-021), the environment of levels and maps since I3-792 (F3-072); colliders (Phase 2) and room sockets (Phase 3) planned (ADR3-006) |
 | `ember.tiles` | Tile sets and tile maps: the rules that choose pieces, merged chunk models, joined solids, changes while playing (F3-109) | since I3-1170 |
+| `ember.terrain` | Landscapes from height files: chunk models, layers, holes, questions to the ground, characters without physics on it (F3-113) | since I3-1210 |
 | `ember.particles` | 3D particles: effects (also as files), bursts, emitters, weather around the camera and wind (F3-074); CPU-simulated camera-facing quads drawn by the world pass (F3-031, not libGDX's particle system) | since I3-370 (F3-031) |
 
 ## Feature packages in `kit-gameplay`
@@ -98,7 +99,8 @@ Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-0
    - `ember.camera` may use `ember.render` for its view and `ember.collision` for its probe;
    - `ember.animation` and `ember.particles` may use `ember.render`;
    - `ember.navgrid` may use `ember.collision` to build grids.
-4. `ember.scene3d`, `ember.data`, `ember.tiles` and `ember.save` may depend on anything in `ember-core` except `ember.app`.
+4. `ember.scene3d`, `ember.data`, `ember.tiles`, `ember.terrain` and `ember.save` may depend on anything in `ember-core`
+  except `ember.app`.
 5. `ember.app` is the composition root; no engine package depends on it.
 6. No engine package names a genre concept.
 7. `kit-gameplay` depends only on `ember-core`. Its feature packages depend only on `kit.common` and on the packages

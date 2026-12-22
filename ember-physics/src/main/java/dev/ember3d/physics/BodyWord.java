@@ -61,6 +61,17 @@ final class BodyWord implements LevelWord {
         world.add(entity, body);
     }
 
+    @Override
+    public void applyHeights(World world, int entity, float[] heights, int side, float spacing) {
+        world.remove(entity, RigidBody.class);
+        for (float height : heights) {
+            if (!Float.isNaN(height)) {
+                world.add(entity, new RigidBody().heightField(heights, side, spacing));
+                return;
+            }
+        }
+    }
+
     /** The sizes before the entity's scale, so that with it the shape is as large as the scaled bounds. */
     private static void fit(RigidBody body, BoundingBox bounds, Vector3 scale) {
         float hx = 0.5f;

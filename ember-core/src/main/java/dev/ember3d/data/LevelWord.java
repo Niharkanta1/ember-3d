@@ -34,4 +34,15 @@ public interface LevelWord {
      */
     default void applySolid(World world, int entity, SolidParts parts) {
     }
+
+    /**
+     * Makes a chunk of a terrain solid for this word's module (F3-113), in place of what was given before: a square
+     * grid of heights from the entity's position towards +X and +Z, row by row along X, NaN where a sample is
+     * missing. Cells are cut from (x, z) to (x + 1, z + 1). By default nothing happens.
+     *
+     * @param side samples along a side
+     * @param spacing metres between them
+     */
+    default void applyHeights(World world, int entity, float[] heights, int side, float spacing) {
+    }
 }

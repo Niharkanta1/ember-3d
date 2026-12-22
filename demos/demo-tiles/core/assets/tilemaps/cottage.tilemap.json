@@ -1,0 +1,14 @@
+{ "version": 1, "set": "tileset.stone",
+  "groups": { "f": "floor", "s": "stairs", "w": "wall" },
+  "storeys": [
+  { "storey": 0, "cells": ["ffffff", "ffffff", "ffffff", "ffff.f", "ffff.f", "ffffff"],
+    "walls-x": ["wwwwww", "", "", "", "", "", "wwwwww"],
+    "walls-z": ["w.....w", "w.....w", "w.....w", "w.....w", "w.....w", "w.....w"],
+    "fixed": [
+      {"x": 3, "z": 6, "wall": "x", "piece": "door"},
+      {"x": 1, "z": 6, "wall": "x", "piece": "window"},
+      {"x": 0, "z": 2, "wall": "z", "piece": "window"} ] },
+  { "storey": -1, "cells": ["ffffff", "ffffff", "ffffff", "ffffff", "ffffsf", "ffffff"],
+    "walls-x": ["wwwwww", "", "", "", "", "", "wwwwww"],
+    "walls-z": ["w.....w", "w.....w", "w.....w", "w.....w", "w.....w", "w.....w"] }
+  ] }
