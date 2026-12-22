@@ -222,6 +222,11 @@ public final class EmbeddedTools {
         return out;
     }
 
+    /** The first loaded map by ID; null when the game has none. */
+    public String firstMap() {
+        return state.editor.firstMap();
+    }
+
     /** Opens an asset; the editor must be open. */
     public void open(String id) {
         state.editor.openAsset(id);

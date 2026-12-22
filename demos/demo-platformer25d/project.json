@@ -3,5 +3,6 @@
   "name": "Platformer 2.5D",
   "core": ":demos:demo-platformer25d:core",
   "project": "dev.ember3d.demo.platformer25d.Platformer25dProject",
-  "assets": "../platformer-common/core/assets"
+  "assets": "../platformer-common/core/assets",
+  "startMap": "map.side-level"
 }

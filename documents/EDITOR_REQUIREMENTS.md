@@ -70,8 +70,8 @@ editor, what the games need at run time to load their results, a demo and the gu
 | ED-009 | Changed Java code of the open project is taken over by one command, with the open files, view and undo steps kept | Must |
 | ED-010 | An error in the project's code stops playing or loading with a message; the editor and unsaved work stay | Must |
 | ED-011 | A new project is made from the start page (`tools/new-game`) | Could |
-| ED-012 | Files to open are grouped by kind, folder and name, with the last used first; projects by games and demos (added 2026-12-22, **proposed**) | Must |
-| ED-013 | A project opens in the scene, with its last files or its start map; the game runs only when asked (added 2026-12-22, **proposed**) | Must |
+| ED-012 | Files to open are grouped by kind, folder and name, with the last used first; projects by games and demos (added 2026-12-22) | Must |
+| ED-013 | A project opens in the scene, with its last files or its start map; the game runs only when asked (added 2026-12-22) | Must |
 | ED-003 | Panels are docked round the scene view, can be moved, stacked, closed and opened, and stay so between runs; one command brings the first layout back | Must |
 | ED-004 | A menu bar and a toolbar reach every command; each shows its key and a tooltip | Must |
 | ED-005 | Several files are open as tabs, each with its own undo steps and a mark for unsaved changes | Must |
@@ -162,8 +162,8 @@ Files of today's prefabs and maps keep loading unchanged (section 7).
 | ED-102 | A map can be played with unsaved changes, without saving | Should |
 | ED-103 | Play from the place under the camera | Should |
 | ED-104 | Values found while playing can be copied back to the map by a command | Could |
-| ED-105 | One button builds, installs and starts the game, or the open map, on a connected phone or running emulator (was a Could; raised 2026-12-22, **proposed**) | Must |
-| ED-106 | The whole game can be played from its first scene (added 2026-12-22, **proposed**, as 107 to 111) | Must |
+| ED-105 | One button builds, installs and starts the game, or the open map, on a connected phone or running emulator (was a Could; raised 2026-12-22) | Must |
+| ED-106 | The whole game can be played from its first scene (added 2026-12-22, as 107 to 111) | Must |
 | ED-107 | The scene can be looked at and edited while the game runs; an exception in the game leaves it as it is | Must |
 | ED-108 | The game's window follows the game from scene to scene and names them; a command opens the played map | Should |
 | ED-109 | A project has a start map, which can be played while another file is edited | Should |
@@ -289,7 +289,7 @@ Added 2026-12-22 at the developer's request; the details are **proposed**. The r
 |---|---|---|
 | ED-270 | The editor shows one, two or four views of the open map, each with its own camera, direction and drawing (lit, unlit, wire) | Must |
 | ED-271 | Selecting a camera shows its picture in a small view | Must |
-| ED-272 | The game plays in a view of its own beside the scene view (F3-108; raised 2026-12-22, **proposed**) | Must |
+| ED-272 | The game plays in a view of its own beside the scene view (F3-108; raised 2026-12-22) | Must |
 | ED-273 | **In games:** several cameras draw one world, each to a part of the screen (split screen) | Should |
 | ED-274 | **In games:** a camera draws into a texture that materials and the UI use: monitors, mirrors, portraits, a map from above | Should |
 | ED-275 | Panels can be pulled out into windows of their own, on a second monitor | Could |

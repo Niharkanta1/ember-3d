@@ -1,6 +1,6 @@
 # F3-125 — Grouped Open list, the scene first, all menus
 
-- Status: Draft 2026-12-22, for the developer's approval
+- Status: Implemented 2026-12-22 (approved 2026-12-22)
 - Phase: 7
 - Module / package: `ember-editor`, `ember-devtools` (editor package)
 - Depends on: F3-106, F3-107, F3-118
@@ -33,7 +33,7 @@ Moving or renaming files (the asset browser does), own groups or colours, scene 
 
 ## User-facing behaviour
 1. The user opens Physics. The Scene shows `map.yard`, framed; the game does not run.
-2. In Tumble Valley, *Maps > places* holds its five places, *Prefabs > item* its items.
+2. In Tumble Valley, *Maps* holds its five places, *Prefabs > item* its items.
 3. Typing `lob` leaves *Prefabs* open with `prefab.lobber` and `prefab.weapon.lobber`.
 
 ## Data model
@@ -73,3 +73,25 @@ is left out, as today. A file still loading is shown grey.
 ## Risks and open questions
 1. Opening a map at once makes opening a large project slower. The time to the first map is measured and written down.
 2. Groups by name may guess wrong for some games. *Proposed:* on at first, with the switch.
+
+## Implementation notes (2026-12-22)
+- `OpenTree` makes the groups, `OpenList` holds what a project remembers (`open-list.json` in the user's editor folder).
+  The files are looked at again every 30 frames and when the filter changes.
+- At first Recent, Maps and Prefabs are open; Materials, Models and all groups inside are closed.
+- Labels leave out the kind (`yard` for `map.yard`); the tooltip has the whole ID and the file.
+- The start map is looked for once the game shows its first scene, since only then its assets are loaded. The game's
+  first scene is therefore entered for a moment; F3-108's own copy for the scene ends that.
+- Renaming a map in the asset browser also renames it as the start map of the open project.
+- Tumble Valley got a start map as well (`map.start`).
+
+**Measured:** from opening a project to its map in the scene, classes built already: 215 ms (Tumble Valley), 281 and
+377 ms (the platformers), 304 ms (Heights Prototype), 544 ms (Ground). With a Gradle build before it, Physics took 10 s.
+1 000 files are grouped in 1.1 ms (budget 5 ms).
+
+**Deviations:** Tumble Valley's places have no folder of their own under Maps, since all its maps are in `places/` and
+the shared folder is left out, as the scope says. The panel's own time for each frame was not measured.
+
+**Checked:** `OpenTreeTest`, `ProjectFileTest`, `WorkspaceTest`, `MenusTest`; `runChecks` opens all 13 projects, looks
+at what each shows first, at every menu entry, and at the filter.
+
+**Not checked:** by hand: opening and closing groups, the tick, and *Set as start map* with the mouse.

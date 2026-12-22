@@ -1,7 +1,7 @@
 # F3-123 — Several cameras and viewports
 
-- Status: Approved 2026-12-22; change of 2026-12-22 awaits approval: the playing game beside the scene view (ED-272)
-  moved to F3-108
+- Status: Approved 2026-12-22; changed the same day: the playing game beside the scene view (ED-272) moved to
+  F3-108
 - Phase: 7
 - Module / package: `ember-core` (`ember.render`), `ember-editor`
 - Depends on: F3-107, F3-108

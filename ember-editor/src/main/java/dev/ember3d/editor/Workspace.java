@@ -5,6 +5,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter;
 import dev.ember3d.devtools.internal.PanelFlags;
 import dev.ember3d.devtools.internal.editor.ObjectMarks;
+import dev.ember3d.devtools.internal.editor.OpenList;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,13 +22,14 @@ final class Workspace {
     static final int MOST_SCALE = 200;
 
     /** The files that were open in a project. @param active the one that was shown, or null */
-    record OpenIds(List<String> ids, String active, boolean editing) {
-        static final OpenIds NONE = new OpenIds(List.of(), null, false);
+    record OpenIds(List<String> ids, String active) {
+        static final OpenIds NONE = new OpenIds(List.of(), null);
     }
 
     private final Path file;
     private final Path filesFile;
     private final Path marksFile;
+    private final Path openListFile;
     final PanelFlags panels = new PanelFlags();
     final LayoutFile layout;
     final KeysFile keys;
@@ -46,6 +48,7 @@ final class Workspace {
         file = dir.resolve("workspace.json");
         filesFile = dir.resolve("open-files.json");
         marksFile = dir.resolve("marks.json");
+        openListFile = dir.resolve("open-list.json");
         layout = new LayoutFile(dir.resolve("layout.ini"));
         keys = new KeysFile(dir.resolve("keys.json"));
         JsonValue json = read(file);
@@ -104,7 +107,7 @@ final class Workspace {
             ids.add(v.asString());
         }
         String active = entry.getString("active", null);
-        return new OpenIds(ids, ids.contains(active) ? active : null, entry.getBoolean("editing", false));
+        return new OpenIds(ids, ids.contains(active) ? active : null);
     }
 
     /** What was hidden and locked in a map (F3-107). */
@@ -131,6 +134,31 @@ final class Workspace {
         SetAside.write(marksFile, json.prettyPrint(JsonWriter.OutputType.json, 80));
     }
 
+    /** What the Open panel remembers of a project (F3-125); it is written when it changes. */
+    OpenList openList(Path project) {
+        JsonValue json = read(openListFile);
+        JsonValue entry = json == null ? null : json.get(project.toString());
+        OpenList[] out = new OpenList[1];
+        Runnable changed = () -> write(project, out[0]);
+        out[0] = entry == null || !entry.isObject() ? new OpenList(changed) : new OpenList(names(entry.get("recent")),
+                names(entry.get("toggled")), entry.getBoolean("byName", true), changed);
+        return out[0];
+    }
+
+    private void write(Path project, OpenList list) {
+        JsonValue json = read(openListFile);
+        if (json == null) {
+            json = new JsonValue(JsonValue.ValueType.object);
+        }
+        json.remove(project.toString());
+        JsonValue entry = new JsonValue(JsonValue.ValueType.object);
+        entry.addChild("recent", array(list.recent()));
+        entry.addChild("toggled", array(list.toggled()));
+        entry.addChild("byName", new JsonValue(list.byName()));
+        json.addChild(project.toString(), entry);
+        SetAside.write(openListFile, json.prettyPrint(JsonWriter.OutputType.json, 80));
+    }
+
     private static List<String> names(JsonValue array) {
         return array == null || !array.isArray() ? List.of() : List.of(array.asStringArray());
     }
@@ -154,7 +182,6 @@ final class Workspace {
         if (files.active() != null) {
             entry.addChild("active", new JsonValue(files.active()));
         }
-        entry.addChild("editing", new JsonValue(files.editing()));
         json.addChild(project.toString(), entry);
         SetAside.write(filesFile, json.prettyPrint(JsonWriter.OutputType.json, 80));
     }

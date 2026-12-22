@@ -20,6 +20,7 @@ import dev.ember3d.devtools.internal.editor.Document;
 import dev.ember3d.devtools.internal.editor.KeptFile;
 import dev.ember3d.devtools.internal.editor.ObjectMarks;
 import dev.ember3d.devtools.internal.editor.OpenFiles;
+import dev.ember3d.devtools.internal.editor.OpenList;
 import dev.ember3d.devtools.internal.editor.Recovery;
 import dev.ember3d.devtools.internal.editor.UndoMemory;
 import imgui.ImGui;
@@ -71,7 +72,9 @@ class EditorProgram extends ApplicationAdapter {
     private static final Log LOG = Log.get("editor");
     private static final String GAME_PANEL = "Game###scene";
     private static final String SCENE_PANEL = "Scene###scene";   // the same panel, while a map or prefab is edited
-    private static final List<String> MENUS = List.of("Project", "File", "Edit", "Scene", "Game", "Window");
+    /** A command of another menu would be reached by its key only; {@code MenusTest} looks for such. */
+    static final List<String> MENUS = List.of("Project", "File", "Edit", "Transform", "Scene", "View", "Game",
+            "Window");
     private static final List<String> OPEN_AT_FIRST = List.of("Entities", "Inspector", "Time", "Assets", "Log",
             "Build", AssetBrowser.NAME);
     /** The toolbar's commands; null leaves a gap. */
@@ -119,6 +122,10 @@ class EditorProgram extends ApplicationAdapter {
     private String wantedObject;    // and the object to select in it, or null
     private int wantedFrames;
     private String drawnTab;        // the tab that was in front when the tabs were drawn last
+    private OpenList openList;      // of the open project
+    private boolean openFirst;      // the project was just opened: the scene and a file in it are to show
+    private boolean firstAsked;
+    private int openInFront;        // frames until the Open panel comes to the front, once it is docked
     private Workspace.OpenIds remembered = Workspace.OpenIds.NONE;
 
     private final UndoMemory undoMemory = new UndoMemory();
@@ -216,21 +223,39 @@ class EditorProgram extends ApplicationAdapter {
         LOG.info("Opening " + next.name());
         sources = new SourceFiles(next.assets(), sourceRoots(next));
         browser.open(next);
+        openList = workspace.openList(next.folder());
         remembered = workspace.files(next.folder());
         remembered.ids().forEach(tabs::of);
         recovery = new Recovery(recoveryDir.apply(next));
         found = recovery.found();
         foundNow = !found.isEmpty();
-        if (found.isEmpty()) {
-            showRemembered();
-        }
+        openFirst = !foundNow;
         projects.opened(next);
         buildOrLoad();
     }
 
-    private void showRemembered() {
-        if (remembered.editing() && remembered.active() != null) {
-            want(remembered.active(), null);
+    /** Shows the scene of a project that was just opened, with the file it had or its start map (F3-125). */
+    private void followOpenFirst() {
+        EmbeddedTools tools = host.tools();
+        if (!tools.editing()) {
+            if (!firstAsked) {
+                firstAsked = true;
+                tools.startEditing();
+            }
+            return;
+        }
+        openFirst = false;
+        String first = remembered.active() != null && tools.hasAsset(remembered.active()) ? remembered.active()
+                : project.startMap() != null && tools.canOpen(project.startMap()) ? project.startMap()
+                : tools.firstMap();
+        if (project.startMap() != null && !tools.canOpen(project.startMap())) {
+            LOG.warn(project.folder().resolve(ProjectFile.NAME) + ": the game has no map \"" + project.startMap()
+                    + "\" (startMap)");
+        }
+        if (first != null) {
+            want(first, null);
+        } else {
+            openInFront = 3;
         }
     }
 
@@ -255,7 +280,7 @@ class EditorProgram extends ApplicationAdapter {
             LOG.info("Restored from before the crash: " + String.join(", ", unsaved()));
             want(first, null);
         } else {
-            showRemembered();
+            openFirst = true;
         }
     }
 
@@ -349,6 +374,9 @@ class EditorProgram extends ApplicationAdapter {
             recovery = null;
         }
         found = List.of();
+        openList = null;
+        openFirst = false;
+        firstAsked = false;
         browser.close();
         tabs.clear();
         wanted = null;
@@ -711,8 +739,33 @@ class EditorProgram extends ApplicationAdapter {
         }
 
         @Override
+        public OpenList openList() {
+            return openList;
+        }
+
+        @Override
+        public String startMap() {
+            return project.startMap();
+        }
+
+        @Override
+        public void setStartMap(String id) {
+            EditorProgram.this.setStartMap(id);
+        }
+
+        @Override
         public UndoMemory undoMemory() {
             return undoMemory;
+        }
+    }
+
+    void setStartMap(String id) {
+        try {
+            project = project.withStartMap(id);
+            projects.refresh();
+            LOG.info(project.name() + " opens with " + id + " now");
+        } catch (IOException e) {
+            LOG.error("The start map was not written", e);
         }
     }
 
@@ -767,6 +820,9 @@ class EditorProgram extends ApplicationAdapter {
                 tabs.rename(tab.id, renamed.getOrDefault(tab.id, Files.exists(fileOf(tab.id)) ? tab.id : null));
             }
         }
+        if (project.startMap() != null && renamed.containsKey(project.startMap())) {
+            setStartMap(renamed.get(project.startMap()));
+        }
         if (gradle.isRunning()) {
             LOG.warn("Reload the project when its build is done, so that the game knows the changed assets");
             return;
@@ -797,12 +853,16 @@ class EditorProgram extends ApplicationAdapter {
     }
 
     private void want(String id, String object) {
+        openFirst = false;
         wanted = id;
         wantedObject = object;
         wantedFrames = 600;   // a game may still be loading
     }
 
     private void followWanted() {
+        if (openFirst && host != null) {
+            inGame(this::followOpenFirst);
+        }
         if (wanted == null || host == null) {
             return;
         }
@@ -853,13 +913,13 @@ class EditorProgram extends ApplicationAdapter {
     }
 
     private void rememberFiles() {
-        if (project == null || host == null || wanted != null || !found.isEmpty()) {
+        if (project == null || host == null || wanted != null || openFirst || !found.isEmpty()) {
             return;   // while something is being opened, what was written before still holds
         }
         EmbeddedTools tools = host.tools();
         List<String> ids = tabs.ids().stream().filter(tools::hasAsset).toList();   // new ones have no file yet
         String active = activeId();
-        Workspace.OpenIds now = new Workspace.OpenIds(ids, ids.contains(active) ? active : null, tools.editing());
+        Workspace.OpenIds now = new Workspace.OpenIds(ids, ids.contains(active) ? active : null);
         if (!now.equals(remembered)) {
             remembered = now;
             workspace.files(project.folder(), now);
@@ -952,6 +1012,9 @@ class EditorProgram extends ApplicationAdapter {
         int dock = ImGui.getID("panels");
         if (toFront > 0 && --toFront == 0) {
             ImGui.setWindowFocus("Log");   // the panel docked last would be in front of it
+        }
+        if (openInFront > 0 && --openInFront == 0) {
+            ImGui.setWindowFocus("Open");
         }
         if (!layoutDone) {
             layoutDone = true;
@@ -1115,7 +1178,16 @@ class EditorProgram extends ApplicationAdapter {
     }
 
     private void projectList() {
-        for (ProjectFile p : List.copyOf(projects.projects())) {
+        projectList("Games", true);
+        projectList("Demos", false);
+    }
+
+    private void projectList(String title, boolean games) {
+        List<ProjectFile> shown = projects.projects().stream().filter(p -> p.isGame() == games).toList();
+        if (!shown.isEmpty()) {
+            ImGui.separatorText(title);
+        }
+        for (ProjectFile p : shown) {
             if (ImGui.selectable(p.name() + "##" + p.id(), project != null && p.folder().equals(project.folder()))) {
                 whenSaved(() -> open(p));
             }

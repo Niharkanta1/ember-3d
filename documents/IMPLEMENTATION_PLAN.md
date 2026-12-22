@@ -560,11 +560,11 @@ A program of the engine that opens games and demos, with tile, dungeon and terra
 | I3-1130 Prefabs with children | F3-105 | ED-044 to 046 | Implemented 2026-12-22 | I3-1120 |
 | I3-1140 Asset browser and import | F3-106 | ED-060 to 063, 066, 067 | Implemented 2026-12-22 | I3-1105 |
 | I3-1150 Scene view, inspector and materials | F3-107 | ED-020 to 029, 042, 043, 064 | Implemented 2026-12-22 | I3-1130, I3-1140 |
-| I3-1151 Grouped Open list, the scene first, all menus | F3-125 | ED-012, 013 | Spec awaits approval 2026-12-22 | I3-1150 |
-| I3-1160 Play mode: the game beside the scene | F3-108 | ED-100 to 104, 106 to 109, 272 | Spec awaits approval 2026-12-22 (changed) | I3-1151 |
-| I3-1162 Play on a phone or emulator | F3-108 | ED-105 | Spec awaits approval 2026-12-22 (changed) | I3-1160 |
-| I3-1165 Exits from map to map | F3-126 | ED-110, 111 | Spec awaits approval 2026-12-22 | I3-1160 |
-| I3-1152 Several cameras in the renderer; viewports | F3-123 | ED-270, 271, 273 to 275 | Spec awaits approval 2026-12-22 (changed) | I3-1160 |
+| I3-1151 Grouped Open list, the scene first, all menus | F3-125 | ED-012, 013 | Implemented 2026-12-22 | I3-1150 |
+| I3-1160 Play mode: the game beside the scene | F3-108 | ED-100 to 104, 106 to 109, 272 | Spec approved 2026-12-22 (changed) | I3-1151 |
+| I3-1162 Play on a phone or emulator | F3-108 | ED-105 | Spec approved 2026-12-22 (changed) | I3-1160 |
+| I3-1165 Exits from map to map | F3-126 | ED-110, 111 | Spec approved 2026-12-22 | I3-1160 |
+| I3-1152 Several cameras in the renderer; viewports | F3-123 | ED-270, 271, 273 to 275 | Spec approved 2026-12-22 (changed) | I3-1160 |
 | I3-1155 Environment, lights and post effects | F3-124 | ED-250 to 258 | Spec approved 2026-12-22 | I3-1150 |
 | I3-1170 Tile sets and tile maps in games | F3-109 | ED-120, 125, 126 | Spec approved 2026-12-22 | S3-13, I3-1120 |
 | I3-1180 Tile builder | F3-110 | ED-120 to 124, 127, 128 | Spec approved 2026-12-22 | I3-1150, I3-1170 |

@@ -43,7 +43,7 @@ class GameHostTest {
         Gdx.graphics = real(Graphics.class, Map.of("getWidth", 1600, "getHeight", 900, "getDeltaTime", 0.1f));
         Gdx.input = real(Input.class, Map.of("getX", 500, "getY", 300));
         Gdx.files = real(Files.class, Map.of());
-        file = new ProjectFile(dir, "Test", ":t:core", "p.Test", dir.resolve("assets"));
+        file = new ProjectFile(dir, "Test", ":t:core", "p.Test", dir.resolve("assets"), null);
         host = new GameHost(file, 640, 360);
         host.left = 200;
         host.top = 100;
@@ -146,7 +146,7 @@ class GameHostTest {
         assertThatThrownBy(() -> host.open(classpath, null, null, null, null)).isInstanceOf(IOException.class)
                 .hasMessageContaining("p.Test").hasMessageContaining("project.json");
         assertThat(host.close()).isNotNull();
-        ProjectFile wrong = new ProjectFile(dir, "Test", ":t:core", "java.lang.String", dir);
+        ProjectFile wrong = new ProjectFile(dir, "Test", ":t:core", "java.lang.String", dir, null);
         GameHost other = new GameHost(wrong, 1, 1);
         assertThatThrownBy(() -> other.open(classpath, null, null, null, null)).hasMessageContaining("must implement");
         other.close();

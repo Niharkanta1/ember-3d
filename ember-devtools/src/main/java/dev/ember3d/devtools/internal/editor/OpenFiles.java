@@ -27,6 +27,15 @@ public interface OpenFiles {
     /** Draws an asset's picture this large with ImGui; false when there is none, or not yet (F3-107). */
     boolean picture(String id, float size);
 
+    /** What the Open panel remembers of this project (F3-125); always the same object. */
+    OpenList openList();
+
+    /** The map the project opens with when nothing else was open; null for none. */
+    String startMap();
+
+    /** Makes a map the project's start map. */
+    void setStartMap(String id);
+
     /** Where the undo steps of all open files count together. */
     UndoMemory undoMemory();
 }

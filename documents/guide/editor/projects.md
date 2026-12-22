@@ -4,13 +4,17 @@
 ```powershell
 .\gradlew.bat editor
 ```
-The start page lists every game and demo of the repository, the last opened first. Click one. To open one at once, name
-its folder:
+The start page lists the games and the demos of the repository, the last opened first. Click one. To open one at once,
+name its folder:
 ```powershell
 .\gradlew.bat editor -Pgame=demo-physics
 ```
 If the project's code has changed since it was last built, the editor builds it first; the **Build** panel shows
 Gradle's words. Otherwise it opens in less than a second.
+
+**A project opens in the Scene,** with the file you had in front last time, else its start map, else its first map. The
+game itself does not run until you press **F2** or play a map with **F5**. A project without a map shows an empty scene:
+choose something in the **Open** panel, or make a map with **New map** there.
 
 ![A map of demo-physics played in the Game panel](img/projects-playing.png)
 
@@ -82,6 +86,8 @@ from the command line is in [chapter 04](../04-making-a-game.md).
 }
 ```
 `"assets"` is only needed if they are not in `core/assets`; it is relative to the game's folder.
+`"startMap": "map.yard"` names the map the project opens with; *Set as start map* in the
+[Open panel](workspace.md#the-open-panel) writes it.
 
 The class it names, in the game's core:
 ```java
@@ -114,6 +120,7 @@ Games stay as they are: the class is not used in release or Android builds.
 | A game is missing on the start page | It has no `project.json`. One with a mistake is named in red below the list |
 | "There is no class ..." | `"project"` in `project.json` has another name than the class |
 | "The build failed" | Read the Build panel; repair the code; Ctrl + R |
+| "the game has no map ... (startMap)" in the log | The start map was renamed or deleted elsewhere. Right click another map in **Open** > *Set as start map* |
 | F2 does nothing | The game is changing scenes or shows none; try again |
 | "This game has no scene for maps" | Its project class has no `mapScene` |
 | Keys do nothing in the game | Click into the Game panel |

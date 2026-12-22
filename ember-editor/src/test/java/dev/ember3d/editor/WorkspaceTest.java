@@ -2,6 +2,7 @@ package dev.ember3d.editor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.ember3d.devtools.internal.editor.OpenList;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -35,11 +36,11 @@ class WorkspaceTest {
         Workspace workspace = new Workspace(dir);
         Path a = Path.of("D:/games/a");
         Path b = Path.of("D:/games/b");
-        workspace.files(a, new Workspace.OpenIds(List.of("map.x", "prefab.y"), "prefab.y", true));
-        workspace.files(b, new Workspace.OpenIds(List.of(), null, false));
-        workspace.files(a, new Workspace.OpenIds(List.of("map.x", "map.z"), "map.z", true));
+        workspace.files(a, new Workspace.OpenIds(List.of("map.x", "prefab.y"), "prefab.y"));
+        workspace.files(b, new Workspace.OpenIds(List.of(), null));
+        workspace.files(a, new Workspace.OpenIds(List.of("map.x", "map.z"), "map.z"));
         Workspace next = new Workspace(dir);
-        assertThat(next.files(a)).isEqualTo(new Workspace.OpenIds(List.of("map.x", "map.z"), "map.z", true));
+        assertThat(next.files(a)).isEqualTo(new Workspace.OpenIds(List.of("map.x", "map.z"), "map.z"));
         assertThat(next.files(b).ids()).isEmpty();
         assertThat(next.files(Path.of("D:/games/c"))).isEqualTo(Workspace.OpenIds.NONE);
         Files.writeString(dir.resolve("open-files.json"), "[");
@@ -61,5 +62,23 @@ class WorkspaceTest {
         assertThat(tabs.next("a", -1)).isEqualTo("c");
         tabs.remove("b");
         assertThat(tabs.ids()).containsExactly("a", "c");
+    }
+
+    @Test
+    void theOpenPanelIsRememberedForEachProject() {
+        Path a = Path.of("D:/games/a");
+        Workspace workspace = new Workspace(dir);
+        assertThat(workspace.openList(a).recent()).isEmpty();
+        write("{\"" + a.toString().replace("\\", "\\\\") + "\": {\"recent\": [\"map.x\"], \"toggled\": [\"Maps\"],"
+                + " \"byName\": false}}");
+        OpenList list = new Workspace(dir).openList(a);
+        assertThat(list.recent()).containsExactly("map.x");
+        assertThat(list.toggled()).containsExactly("Maps");
+        assertThat(list.byName()).isFalse();
+        assertThat(new Workspace(dir).openList(Path.of("D:/games/b")).byName()).isTrue();
+    }
+
+    private void write(String text) {
+        SetAside.write(dir.resolve("open-list.json"), text);
     }
 }

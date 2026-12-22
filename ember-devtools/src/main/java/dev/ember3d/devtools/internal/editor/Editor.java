@@ -45,6 +45,7 @@ import imgui.extension.imguizmo.flag.Mode;
 import imgui.extension.imguizmo.flag.Operation;
 import imgui.flag.ImGuiCond;
 import imgui.flag.ImGuiInputTextFlags;
+import imgui.flag.ImGuiTreeNodeFlags;
 import imgui.flag.ImGuiWindowFlags;
 import imgui.type.ImBoolean;
 import imgui.type.ImString;
@@ -191,6 +192,13 @@ public final class Editor {
     private boolean postEffects = true;
     private final ImString filter = new ImString(64);
 
+    // The Open panel's groups (F3-125).
+    private final OpenList openList;
+    private List<OpenTree.Group> openTree = List.of();
+    private String openTreeFilter = "";
+    private int openTreeAge;               // frames until the files are looked at again
+    private boolean noMaps;
+
     // Moving, turning and scaling with keys, the selection box, flying and the ruler (F3-107); made with the world.
     private SceneTools tools;
     private Moving moving;
@@ -247,6 +255,7 @@ public final class Editor {
     public Editor(EngineContext context, Renderer renderer, IntSupplier selection, IntConsumer select,
             GameProject project, ViewArea view, OpenFiles files) {
         this.files = files;
+        openList = files == null ? new OpenList(() -> { }) : files.openList();
         if (files == null) {
             ownKeys = new Commands();
             commands(() -> this).forEach(ownKeys::add);
@@ -723,6 +732,11 @@ public final class Editor {
 
     private boolean toolKeys() {
         return !dragging && !flying;   // the keys fly then
+    }
+
+    /** For the scripted checks: types into the Open panel's filter. */
+    public void openFilterForCheck(String text) {
+        filter.set(text);
     }
 
     /** For the scripted checks: opens a map and duplicates its first object, one undo step. */
@@ -2913,6 +2927,9 @@ public final class Editor {
     private void openPanel() {
         ImGui.setNextWindowPos(ImGui.getIO().getDisplaySizeX() - 290f, 120f, ImGuiCond.FirstUseEver);
         ImGui.setNextWindowSize(280f, 420f, ImGuiCond.FirstUseEver);
+        if (document != null && context.assets().contains(document.asset())) {
+            openList.used(document.asset());
+        }
         if (ImGui.begin("Open")) {
             ImGui.text(document == null ? "Choose a map, room, model or prefab" : "Open: " + document.asset());
             if (error != null) {
@@ -2928,31 +2945,125 @@ public final class Editor {
             ImGui.sameLine();
             newMap();
             newMaterial();
+            ImGui.setNextItemWidth(-ImGui.getFrameHeight() - 6f);
             ImGui.inputTextWithHint("##openFilter", "filter", filter);
-            String wanted = filter.get().trim().toLowerCase(Locale.ROOT);
+            ImGui.sameLine();
+            if (ImGui.checkbox("##byName", openList.byName())) {
+                openList.byName(!openList.byName());
+                openTreeAge = 0;
+            }
+            if (ImGui.isItemHovered()) {
+                ImGui.setTooltip("Also group files whose names begin with the same word");
+            }
             if (ImGui.beginChild("openList")) {
-                Assets assets = context.assets();
-                for (String id : assets.ids()) {
-                    if (!"model".equals(assets.type(id)) && !"material".equals(assets.type(id))
-                            && !isPrefab(assets, id) && !isMap(assets, id)
-                            || !id.toLowerCase(Locale.ROOT).contains(wanted)) {
-                        continue;
-                    }
-                    ImGui.beginDisabled(!assets.isLoaded(id));
-                    if (ImGui.selectable(id, document != null && document.asset().equals(id))) {
-                        if (files != null) {
-                            files.open(id);
-                        } else {
-                            finishChange();
-                            unlessChanged(() -> open(id, true));
-                        }
-                    }
-                    ImGui.endDisabled();
-                }
+                openGroups();
             }
             ImGui.endChild();
         }
         ImGui.end();
+    }
+
+    private void openGroups() {
+        Assets assets = context.assets();
+        String wanted = filter.get();
+        if (--openTreeAge < 0 || !wanted.equals(openTreeFilter)) {   // files come and go: looked at now and then
+            openTreeAge = 30;
+            openTreeFilter = wanted;
+            List<OpenTree.Entry> entries = new ArrayList<>();
+            for (String id : assets.ids()) {
+                OpenTree.Kind kind = kind(assets, id);
+                if (kind != null) {
+                    entries.add(new OpenTree.Entry(id, kind, assets.path(id)));
+                }
+            }
+            noMaps = entries.stream().noneMatch(e -> e.kind() == OpenTree.Kind.MAP);
+            openTree = OpenTree.of(entries, openList.byName(), wanted);
+        }
+        if (noMaps) {
+            ImGui.textWrapped("This project has no map yet: \"New map\" makes one.");
+        }
+        boolean filtering = !wanted.isBlank();
+        if (!filtering) {
+            List<String> recent = openList.recent().stream().filter(assets::contains).toList();
+            if (!recent.isEmpty() && openGroup(OpenList.RECENT_KEY, OpenList.RECENT_KEY, false)) {
+                for (String id : recent) {
+                    openLine(id, id, "recent");
+                }
+                ImGui.treePop();
+            }
+        } else if (openTree.isEmpty()) {
+            ImGui.textDisabled("Nothing with this name");
+        }
+        for (OpenTree.Group group : openTree) {
+            openGroup(group, filtering);
+        }
+    }
+
+    private void openGroup(OpenTree.Group group, boolean filtering) {
+        if (!openGroup(group.key(), group.title() + " (" + group.count() + ")", filtering)) {
+            return;
+        }
+        for (OpenTree.Group inside : group.groups()) {
+            openGroup(inside, filtering);
+        }
+        for (OpenTree.Entry e : group.files()) {
+            openLine(e.id(), e.label(), "all");
+        }
+        ImGui.treePop();
+    }
+
+    /** A line that opens; while filtering all are open, and what the user had open is kept for afterwards. */
+    private boolean openGroup(String key, String title, boolean filtering) {
+        boolean open = filtering || openList.isOpen(key);
+        ImGui.setNextItemOpen(open);
+        boolean now = ImGui.treeNodeEx(title + "###group " + key, ImGuiTreeNodeFlags.SpanAvailWidth);
+        if (!filtering && now != open) {
+            openList.setOpen(key, now);
+        }
+        return now;
+    }
+
+    private void openLine(String id, String label, String list) {
+        Assets assets = context.assets();
+        boolean start = files != null && id.equals(files.startMap());
+        ImGui.beginDisabled(!assets.isLoaded(id));
+        if (ImGui.selectable(label + (start ? "  (start map)" : "") + "###" + list + id,
+                document != null && document.asset().equals(id))) {
+            if (files != null) {
+                files.open(id);
+            } else {
+                finishChange();
+                unlessChanged(() -> open(id, true));
+            }
+        }
+        ImGui.endDisabled();
+        if (ImGui.isItemHovered()) {
+            ImGui.setTooltip(id + "\n" + assets.path(id));
+        }
+        if (files != null && isMap(assets, id) && ImGui.beginPopupContextItem()) {
+            if (ImGui.menuItem("Set as start map", "", start, !start)) {
+                files.setStartMap(id);
+            }
+            ImGui.endPopup();
+        }
+    }
+
+    private static OpenTree.Kind kind(Assets assets, String id) {
+        return "model".equals(assets.type(id)) ? OpenTree.Kind.MODEL
+                : "material".equals(assets.type(id)) ? OpenTree.Kind.MATERIAL
+                : isPrefab(assets, id) ? OpenTree.Kind.PREFAB : isMap(assets, id) ? OpenTree.Kind.MAP : null;
+    }
+
+    /** The first loaded map by ID; null for none. */
+    public String firstMap() {
+        Assets assets = context.assets();
+        String first = null;
+        for (String id : assets.ids()) {
+            if (isMap(assets, id) && (first == null || id.compareTo(first) < 0)) {
+                first = id;
+            }
+        }
+        return first;
     }
 
     /** Whether an ID is a prefab. Games list prefabs as {@code json} too, so those are told by what is in the file. */

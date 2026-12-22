@@ -1,7 +1,7 @@
 # F3-108 — Play mode
 
-- Status: Approved 2026-12-22; **changed 2026-12-22 at the developer's request, the change awaits approval** (see
-  "What changed" at the end)
+- Status: Approved 2026-12-22; changed at the developer's request and approved again the same day (see "What
+  changed" at the end)
 - Phase: 7
 - Module / package: `ember-editor`, `ember.assets` (internal), `ember-android` (one hook)
 - Depends on: F3-103, F3-107, F3-125
@@ -121,7 +121,7 @@ computer on the phone, the list, each message), both with pictures; `workspace.m
 2. Graphics memory for two copies of a large game. Measured; the second copy exists only while playing.
 3. The first build for Android takes long. Its lines are shown in the Build panel.
 
-## What changed on 2026-12-22 (needs approval)
+## What changed on 2026-12-22
 | Before | Now |
 |---|---|
 | The game takes the Scene's place | Both windows at once (ED-272 comes here from F3-123, now a Must) |

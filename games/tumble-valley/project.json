@@ -2,5 +2,6 @@
   "version": 1,
   "name": "Tumble Valley",
   "core": ":games:tumble-valley:core",
-  "project": "dev.ember3d.games.tumble.TumbleProject"
+  "project": "dev.ember3d.games.tumble.TumbleProject",
+  "startMap": "map.start"
 }

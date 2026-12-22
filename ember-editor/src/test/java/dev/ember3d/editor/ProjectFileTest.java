@@ -35,6 +35,20 @@ class ProjectFileTest {
     }
 
     @Test
+    void theStartMapIsWrittenAndNothingElseChanges() throws IOException {
+        Path folder = project("demos/one", json("One"));
+        ProjectFile file = ProjectFile.read(folder);
+        assertThat(file.startMap()).isNull();
+        assertThat(file.isGame()).isFalse();
+        assertThat(file.withStartMap("map.a").startMap()).isEqualTo("map.a");
+        String once = Files.readString(folder.resolve("project.json"));
+        assertThat(once).startsWith(json("One").replace(" }", ",")).contains("\"startMap\": \"map.a\"");
+        ProjectFile again = ProjectFile.read(folder).withStartMap("map.b");
+        assertThat(again).isEqualTo(new ProjectFile(folder, "One", file.core(), "a.B", file.assets(), "map.b"));
+        assertThat(Files.readString(folder.resolve("project.json"))).isEqualTo(once.replace("map.a", "map.b"));
+    }
+
+    @Test
     void wrongFilesSayWhatIsWrong() throws IOException {
         assertThatThrownBy(() -> ProjectFile.read(project("a", "{ nonsense"))).hasMessageContaining("not JSON");
         assertThatThrownBy(() -> ProjectFile.read(project("b", "{ \"version\": 2 }"))).hasMessageContaining("version");

@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
@@ -64,7 +65,8 @@ public final class EditorChecks {
 
     private EditorChecks() throws IOException {
         Files.createDirectories(out);
-        for (String own : List.of("layout.ini", "workspace.json", "open-files.json", "keys.json")) {
+        for (String own : List.of("layout.ini", "workspace.json", "open-files.json", "open-list.json",
+                "keys.json")) {
             Files.deleteIfExists(out.resolve(own));
         }
         projects = new ProjectList(repo, out.resolve("projects.json"));
@@ -151,7 +153,8 @@ public final class EditorChecks {
         try {
             Path own = out.resolve("crash");
             Files.createDirectories(own);
-            for (String file : List.of("layout.ini", "workspace.json", "open-files.json", "keys.json")) {
+            for (String file : List.of("layout.ini", "workspace.json", "open-files.json", "open-list.json",
+                "keys.json")) {
                 Files.deleteIfExists(own.resolve(file));
             }
             List<String> command = new ArrayList<>(List.of(
@@ -241,6 +244,7 @@ public final class EditorChecks {
         for (Command c : program.commands().all()) {
             try {
                 c.label();
+                expect(EditorProgram.MENUS.contains(c.menu()), c.id() + " is in no menu: " + c.menu());
                 c.allowed().getAsBoolean();
                 if (c.checked() != null) {
                     c.checked().getAsBoolean();
@@ -253,6 +257,8 @@ public final class EditorChecks {
 
     // ---- The script ----
 
+    private long shownAfter;   // when the first file of the project was there
+
     private void script() {
         picture("start-page", 20);
         for (ProjectFile p : List.copyOf(projects.projects())) {
@@ -262,13 +268,34 @@ public final class EditorChecks {
                 expect(program.error() == null && program.host() != null, p.name() + ": " + program.error());
                 menus(p.name());
             });
-            picture(p.id(), 90);
+            then(() -> shownAfter = 0);
+            for (int i = 0; i < 30; i++) {
+                after(1, () -> shownAfter = shownAfter == 0 && program.activeId() != null ? millis() : shownAfter);
+            }
+            picture(p.id(), 60);
+            if (p.id().equals("tumble-valley")) {
+                then(() -> program.host().tools().editorForCheck().openFilterForCheck("lob"));
+                picture("open-filter", 5);
+                then(() -> program.host().tools().editorForCheck().openFilterForCheck(""));
+                then(() -> {
+                    List<String> toggled = program.workspace().openList(p.folder()).toggled();
+                    expect(toggled.isEmpty(), "filtering must not open or close groups for good: " + toggled);
+                });
+            }
+            then(() -> {   // the scene comes first, with the start map or the first one; then the game itself
+                String first = p.startMap() != null ? p.startMap() : program.host().tools().firstMap();
+                say("%s opens with %s after %d ms", p.name(), first, shownAfter);
+                expect(program.host().tools().editing() && Objects.equals(first, program.activeId()),
+                        p.name() + " must open in the scene with " + first + ", not " + program.activeId());
+                program.host().inside(program.host().tools()::toggleEditor);
+            });
+            after(20, () -> expect(program.host() != null && !program.host().tools().editing(),
+                    p.name() + ": the game must run: " + program.error()));
         }
         open("demo-physics");
         assetBrowser();
         open("demo-physics");
-        then(() -> program.host().inside(program.host().tools()::toggleEditor));
-        after(10, () -> openMapAndChange());
+        after(20, () -> openMapAndChange());
         picture("map-open", 60);
         // The handles: the red arrow of the table begins in the middle of the view, since the map was framed on it.
         then(() -> pointer(handleX(30), handleY(), false));
@@ -298,14 +325,14 @@ public final class EditorChecks {
         materials();
         // The map again, with one change, and its game's own Quit button in another project.
         open("demo-world");
+        after(20, () -> program.host().inside(program.host().tools()::toggleEditor));
         after(60, () -> click(0, 43));
         after(20, () -> {
             expect(program.host() != null && program.host().tools().editing(), "a click on Quit must reach the game");
             program.beforePanels = null;
         });
         open("demo-physics");
-        then(() -> program.host().inside(program.host().tools()::toggleEditor));
-        after(10, () -> openMapAndChange());
+        after(20, () -> openMapAndChange());
         // Changed code, with the map and its steps kept.
         then(() -> {
             change("backgroundColor.set(0.20f, 0.24f, 0.30f, 1f)", "backgroundColor.set(0.7f, 0.2f, 0.5f, 1f)");
@@ -754,7 +781,6 @@ public final class EditorChecks {
         String id = "material.glow";
         open("demo-shaders");
         after(20, () -> {
-            program.host().inside(program.host().tools()::toggleEditor);
             materialWas = game(id);
         });
         after(10, () -> program.activate(id));

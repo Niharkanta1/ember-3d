@@ -2,5 +2,6 @@
   "version": 1,
   "name": "Physics",
   "core": ":demos:demo-physics:core",
-  "project": "dev.ember3d.demo.physics.PhysicsProject"
+  "project": "dev.ember3d.demo.physics.PhysicsProject",
+  "startMap": "map.yard"
 }

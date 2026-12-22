@@ -22,6 +22,22 @@
 
 The panels, the text size and the size of the window are the same at the next start, for all projects.
 
+## The Open panel
+Everything you can edit is here in groups: **Recent** (the last 8), **Maps**, **Prefabs**, **Materials** and **Models**.
+The number is how many files a group has.
+
+![The groups of a game, and the same panel with a filter](img/open-groups.png)
+
+1. Click a group to open or close it. The project remembers how you leave them.
+2. Click a file to open it. Rest the mouse on it to see its whole ID and its file.
+3. Type in **filter** to see only the names with those letters, with their groups open. Clear it, and the groups are as
+   before.
+
+- **Folders** in `prefabs/`, `models/` and so on are groups as well.
+- **Three or more files that begin with the same word,** such as `prefab.item.scrap` and `prefab.item.shield-cell`,
+  stand together under *item*. The tick beside the filter turns this off.
+- **The start map** is what the project opens with. Right click a map and choose *Set as start map*.
+
 ## Several files at once
 1. Choose a map, prefab or model in the **Open** panel. It gets a tab.
 2. Choose another. The first one stays open, with its changes and its undo steps.
@@ -30,8 +46,8 @@ The panels, the text size and the size of the window are the same at the next st
    if it has changes.
 
 Going back to the game with F2 no longer asks: the file stays open. The editor asks about every file with changes when
-you close the project or the window. The files of a project are open again when you open it next time, and if you were
-editing, the editor is too. Undo steps do not outlast the program. More in [Undo, saving and recovery](saving.md).
+you close the project or the window. The files of a project are open again when you open it next time. Undo steps do not
+outlast the program. More in [Undo, saving and recovery](saving.md).
 
 A model or glTF level has a tab too, but its test moves are lost when you leave it; the editor asks.
 

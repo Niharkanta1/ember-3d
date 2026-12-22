@@ -5,7 +5,10 @@ import com.badlogic.gdx.utils.JsonValue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * A game's or demo's {@code project.json} (F3-102).
@@ -15,12 +18,14 @@ import java.util.List;
  * @param core the Gradle path of its core module
  * @param project the class that implements {@code GameProject}
  * @param assets its assets folder, absolute
+ * @param startMap the ID of the map it opens with when nothing else was open (F3-125); null for none
  */
-record ProjectFile(Path folder, String name, String core, String project, Path assets) {
+record ProjectFile(Path folder, String name, String core, String project, Path assets, String startMap) {
 
     static final String NAME = "project.json";
     static final int VERSION = 1;
-    private static final List<String> KEYS = List.of("version", "name", "core", "project", "assets");
+    private static final Pattern START_MAP = Pattern.compile("\"startMap\"\\s*:\\s*\"[^\"]*\"");
+    private static final List<String> KEYS = List.of("version", "name", "core", "project", "assets", "startMap");
 
     /** @throws IOException naming the file and what is wrong with it */
     static ProjectFile read(Path folder) throws IOException {
@@ -52,7 +57,31 @@ record ProjectFile(Path folder, String name, String core, String project, Path a
         }
         String assets = json.has("assets") ? text(file, json, "assets") : "core/assets";
         return new ProjectFile(folder, text(file, json, "name"), core, text(file, json, "project"),
-                folder.resolve(assets).normalize());
+                folder.resolve(assets).normalize(), json.has("startMap") ? text(file, json, "startMap") : null);
+    }
+
+    /** Writes another start map into the file, and nothing else. Returns what the file holds then. */
+    ProjectFile withStartMap(String map) throws IOException {
+        Path file = folder.resolve(NAME);
+        String text = Files.readString(file);
+        String entry = "\"startMap\": \"" + map.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+        Matcher old = START_MAP.matcher(text);
+        if (old.find()) {
+            text = text.substring(0, old.start()) + entry + text.substring(old.end());
+        } else {
+            int end = text.lastIndexOf('}');
+            String line = text.contains("\r\n") ? "\r\n" : "\n";
+            text = text.substring(0, end).stripTrailing() + "," + line + "  " + entry + line + text.substring(end);
+        }
+        Path part = file.resolveSibling(NAME + ".part");
+        Files.writeString(part, text);
+        Files.move(part, file, StandardCopyOption.REPLACE_EXISTING);
+        return read(folder);
+    }
+
+    /** Whether it is one of the games, not a demo. */
+    boolean isGame() {
+        return folder.getParent() != null && folder.getParent().endsWith("games");
     }
 
     private static String text(Path file, JsonValue json, String key) throws IOException {
