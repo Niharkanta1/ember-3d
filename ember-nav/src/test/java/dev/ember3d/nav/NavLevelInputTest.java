@@ -24,10 +24,12 @@ import org.junit.jupiter.api.io.TempDir;
 class NavLevelInputTest {
 
     private static final String YARD = """
-            { "version": 2, "base": "level.tower", "objects": [
+            { "version": 3, "base": "level.tower", "objects": [
               { "name": "wall", "model": "level.tower", "position": [0, 50, 0], "nav": "ignore" },
               { "name": "marsh", "position": [-15, 0, 0], "scale": [4, 2, 4], "nav": "water" },
-              { "name": "pillar", "position": [17, 1.5, 17], "scale": [2, 3, 2], "collider": "box", "nav": "block" },
+              { "name": "corner", "position": [17, 0, 14], "rotation": [90, 0, 0] },
+              { "name": "pillar", "parent": "corner", "position": [-3, 1.5, 0], "scale": [2, 3, 2],
+                "collider": "box", "nav": "block" },
               { "name": "leap", "position": [16, 0, 0], "rotation": [90, 0, 0],
                 "properties": { "navLink": true, "start": [0, 0, 2], "end": [0, 0, -2], "kind": "custom", "id": 9 } }
             ] }

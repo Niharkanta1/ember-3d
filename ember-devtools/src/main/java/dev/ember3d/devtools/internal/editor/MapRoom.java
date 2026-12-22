@@ -2,9 +2,12 @@ package dev.ember3d.devtools.internal.editor;
 
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.ecs.Transform;
 import dev.ember3d.scene3d.LevelNode;
 import dev.ember3d.scene3d.RoomGrid;
 import dev.ember3d.scene3d.RoomModules;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 
 /**
@@ -128,18 +131,34 @@ record MapRoom(int number, String role, int width, int depth, float weight, Stri
         MapRoom old = of(before, base);
         boolean resized = old != null && old.hasSize() && (old.width != room.width || old.depth != room.depth);
         boolean all = old == null || !old.hasSize();
-        MapDocument.State out = after;
-        for (MapDocument.Item item : after.items()) {
-            MapDocument.Item was = before.item(item.number());
-            if (!isSocket(item)) {
-                continue;
-            }
-            if (all || was == null || was.json() != item.json()) {
-                out = out.with(room.onEdge(item, cell));
-            } else if (resized) {
-                out = out.with(room.resized(item, old, cell));
+        List<MapDocument.Item> sockets = after.items().stream().filter(MapRoom::isSocket).toList();
+        if (sockets.isEmpty()) {
+            return after;
+        }
+        MapTree now = new MapTree(after);
+        MapTree then = new MapTree(before);
+        List<MapDocument.Item> put = new ArrayList<>();
+        for (MapDocument.Item item : sockets) {
+            MapDocument.Item was = then.item(item.number());
+            boolean moved = all || was == null || was.json() != item.json()
+                    || !Arrays.equals(then.matrix(was).val, now.matrix(item).val);   // with its group
+            if (moved || resized) {
+                MapDocument.Item placed = moved ? room.onEdge(now.alone(item), cell)
+                        : room.resized(now.alone(item), old, cell);
+                put.add(now.parent(item.number()) == null ? placed.with("parent", value(item, "parent"))
+                        : inGroup(now, item, placed));
             }
         }
-        return out;
+        return put.isEmpty() ? after : after.withAll(put);
+    }
+
+    private static JsonValue value(MapDocument.Item item, String key) {
+        return MapDocument.value(item.json(), key);
+    }
+
+    /** A socket below a parent (F3-104), at the place found for it in the map. */
+    private static MapDocument.Item inGroup(MapTree tree, MapDocument.Item item, MapDocument.Item placed) {
+        Transform t = placed.pose(new Transform());
+        return tree.at(item, t.position, t.rotation, t.scale);
     }
 }

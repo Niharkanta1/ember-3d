@@ -1,11 +1,15 @@
 package dev.ember3d.scene3d;
 
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter;
 import dev.ember3d.core.PublicApi;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,46 +22,61 @@ import java.util.Set;
  *
  * <p>Version 2 (F3-090) adds an optional {@code "place"} header, the rules of a hand-made place set into generated
  * ground, which this class keeps as it is for {@code kit.procgen} to read; version 1 maps read as before.
+ *
+ * <p>Version 3 (F3-104) lets an object name a {@code "parent"}, another object of the map: its pose is then relative to
+ * the parent's. {@link #objects()} has the poses as written, {@link #placed()} and {@link #worldPose} where they are.
  */
 @PublicApi
 public final class MapFile {
 
     /** The version maps are written with. */
-    public static final int VERSION = 2;
+    public static final int VERSION = 3;
     /** The oldest version still read. */
     public static final int OLDEST = 1;
 
     private static final String FILE_KEYS = "version, base, environment, objects, place (version 2)";
     private static final String OBJECT_KEYS =
-            "name, position, rotation, scale, prefab, spawn, model, collider, set, properties";
+            "name, position, rotation, scale, prefab, spawn, model, collider, set, properties, parent, attached";
     /** Keys of an object that game properties may not repeat, because {@link LevelNode#properties} has both. */
     private static final Set<String> OWN_KEYS = Set.of("prefab", "spawn", "model", "collider");
 
     /**
      * One placed object; at most one of prefab, spawn and model is not null.
      *
+     * <p>Position, rotation and scale are relative to the parent, if there is one ({@link MapFile#worldPose}).
+     *
      * @param words values of the registry's level words (F3-062), by key
      * @param set {@code Component.field} values
      * @param properties what a glTF node's extras would be, as JSON text
+     * @param parent the name of another object of the map (F3-104), or null
+     * @param attached whether the entity becomes a child of the parent's, so that it rides along in the game
      */
     @PublicApi
     public record MapObject(String name, String where, Vector3 position, Quaternion rotation, Vector3 scale, String prefab,
             String spawn, String model, String collider, Map<String, String> words, Map<String, Object> set,
-            String properties) {
+            String properties, String parent, boolean attached) {
     }
+
+    /** Columns of a matrix this far from square stand for a skewed object, which no transform can hold. */
+    private static final float SKEW = 1e-3f;
 
     private final String base;
     private final String environment;
     private final List<MapObject> objects;
     private final int version;
     private final JsonValue place;
+    /** Where the objects that have a parent are in the map, by name. */
+    private final Map<String, Matrix4> poses;
+    private List<MapObject> placed;
 
-    private MapFile(String base, String environment, List<MapObject> objects, int version, JsonValue place) {
+    private MapFile(String base, String environment, List<MapObject> objects, int version, JsonValue place,
+            Map<String, Matrix4> poses) {
         this.base = base;
         this.environment = environment;
         this.objects = objects;
         this.version = version;
         this.place = place;
+        this.poses = poses;
     }
 
     /** The model asset below the objects, or null for none. */
@@ -70,12 +89,45 @@ public final class MapFile {
         return environment;
     }
 
-    /** The objects that can be placed, in file order. */
+    /** The objects that can be placed, in file order, with their poses as written: relative to a parent, if any. */
     public List<MapObject> objects() {
         return objects;
     }
 
-    /** The version the file was written with: 1 or 2. */
+    /**
+     * The objects in file order with their poses in the map, whatever parents they have (F3-104): what tools and kits
+     * that look at positions want.
+     */
+    public List<MapObject> placed() {
+        if (placed == null) {
+            if (poses.isEmpty()) {
+                placed = objects;
+            } else {
+                List<MapObject> out = new ArrayList<>(objects.size());
+                for (MapObject o : objects) {
+                    out.add(poses.containsKey(o.name()) ? inMap(o) : o);
+                }
+                placed = out;
+            }
+        }
+        return placed;
+    }
+
+    private MapObject inMap(MapObject o) {
+        Matrix4 pose = poses.get(o.name());
+        Vector3 scale = LevelLoader.scaleOf(pose, new Vector3());
+        return new MapObject(o.name(), o.where(), pose.getTranslation(new Vector3()),
+                LevelLoader.rotationOf(pose, scale, new Quaternion()), scale, o.prefab(), o.spawn(), o.model(),
+                o.collider(), o.words(), o.set(), o.properties(), o.parent(), o.attached());
+    }
+
+    /** Where an object of this map is in the map, its parents' poses included (F3-104); returns {@code out}. */
+    public Matrix4 worldPose(MapObject object, Matrix4 out) {
+        Matrix4 pose = poses.get(object.name());
+        return pose != null ? out.set(pose) : out.set(object.position(), object.rotation(), object.scale());
+    }
+
+    /** The version the file was written with: 1 to 3. */
     public int version() {
         return version;
     }
@@ -141,18 +193,105 @@ public final class MapFile {
         Set<String> names = new HashSet<>();
         int index = 0;
         for (JsonValue v = objects.child; v != null; v = v.next, index++) {
-            MapObject object = object(id, index, v, names, words, problems);
+            MapObject object = object(id, index, v, names, words, version.asInt(), problems);
             if (object != null) {
                 out.add(object);
             }
         }
+        Map<String, Matrix4> poses = new HashMap<>();
+        out = placeable(out, names, poses, problems);
         return new MapFile(base == null ? null : text(base, id, problems),
-                environment == null ? null : text(environment, id, problems), out, version.asInt(), place);
+                environment == null ? null : text(environment, id, problems), out, version.asInt(), place, poses);
+    }
+
+    /**
+     * Works out where the objects with parents are; each object once, however deep it is.
+     *
+     * @param names all that the file has, also of objects that are left out
+     * @param poses gets the poses of those with a parent
+     * @return the objects without those that have no place, each with a problem
+     */
+    private static List<MapObject> placeable(List<MapObject> objects, Set<String> names, Map<String, Matrix4> poses,
+            List<String> problems) {
+        Map<String, MapObject> byName = new HashMap<>();
+        boolean any = false;
+        for (MapObject object : objects) {
+            byName.put(object.name(), object);
+            any |= object.parent() != null;
+        }
+        if (!any) {
+            return objects;
+        }
+        Set<String> gone = new HashSet<>();
+        Deque<MapObject> way = new ArrayDeque<>();   // from an object up to the first whose place is known
+        Set<String> onWay = new HashSet<>();
+        Matrix4 own = new Matrix4();
+        for (MapObject object : objects) {
+            MapObject at = object;
+            while (at != null && at.parent() != null && !poses.containsKey(at.name()) && !gone.contains(at.name())) {
+                if (!onWay.add(at.name())) {
+                    problems.add(at.where() + ": is its own parent, over \"" + at.parent() + "\"");
+                    gone.add(at.name());
+                    break;
+                }
+                way.push(at);
+                MapObject parent = byName.get(at.parent());
+                if (parent == null) {
+                    problems.add(at.where() + (names.contains(at.parent())
+                            ? ": its parent \"" + at.parent() + "\" cannot be used"
+                            : ": the map has no object \"" + at.parent() + "\" to be its parent"));
+                    gone.add(at.name());
+                }
+                at = parent;
+            }
+            while (!way.isEmpty()) {
+                MapObject next = way.pop();
+                if (gone.contains(next.name())) {
+                    continue;
+                }
+                if (gone.contains(next.parent())) {
+                    problems.add(next.where() + ": its parent \"" + next.parent() + "\" cannot be used");
+                    gone.add(next.name());
+                    continue;
+                }
+                MapObject parent = byName.get(next.parent());
+                Matrix4 above = poses.get(parent.name());
+                Matrix4 pose = above != null ? new Matrix4(above)
+                        : new Matrix4(parent.position(), parent.rotation(), parent.scale());
+                pose.mul(own.set(next.position(), next.rotation(), next.scale()));
+                if (isSkewed(pose)) {
+                    problems.add(next.where() + ": is turned below an uneven scale, which would skew it; "
+                            + "scale the objects above it evenly");
+                    gone.add(next.name());
+                } else {
+                    poses.put(next.name(), pose);
+                }
+            }
+            onWay.clear();
+        }
+        List<MapObject> out = new ArrayList<>(objects);
+        out.removeIf(object -> gone.contains(object.name()));
+        return out;
+    }
+
+    /** Whether the axes of a pose are not at right angles. */
+    private static boolean isSkewed(Matrix4 pose) {
+        float[] v = pose.val;
+        return isSkewed(v[Matrix4.M00], v[Matrix4.M10], v[Matrix4.M20], v[Matrix4.M01], v[Matrix4.M11], v[Matrix4.M21])
+                || isSkewed(v[Matrix4.M01], v[Matrix4.M11], v[Matrix4.M21], v[Matrix4.M02], v[Matrix4.M12],
+                        v[Matrix4.M22])
+                || isSkewed(v[Matrix4.M02], v[Matrix4.M12], v[Matrix4.M22], v[Matrix4.M00], v[Matrix4.M10],
+                        v[Matrix4.M20]);
+    }
+
+    private static boolean isSkewed(float ax, float ay, float az, float bx, float by, float bz) {
+        float dot = ax * bx + ay * by + az * bz;
+        return dot * dot > SKEW * SKEW * (ax * ax + ay * ay + az * az) * (bx * bx + by * by + bz * bz);
     }
 
     /** Reads one object, or returns null when it has no usable name, pose or kind. */
     private static MapObject object(String id, int index, JsonValue json, Set<String> names, Set<String> known,
-            List<String> problems) {
+            int version, List<String> problems) {
         String where = id + ", object " + (index + 1);
         if (!json.isObject()) {
             problems.add(where + ": must be an object ({ \"name\": ..., ... })");
@@ -178,13 +317,31 @@ public final class MapFile {
         Vector3 scale = new Vector3(1f, 1f, 1f);
         Map<String, String> kinds = new LinkedHashMap<>();
         String collider = null;
+        String parent = null;
+        boolean attached = false;
         Map<String, String> words = new LinkedHashMap<>();
         Map<String, Object> set = new LinkedHashMap<>();
         Map<String, JsonValue> properties = new LinkedHashMap<>();
         boolean usable = true;
         for (JsonValue v = json.child; v != null; v = v.next) {
+            if (version < 3 && (v.name.equals("parent") || v.name.equals("attached"))) {
+                problems.add(where + ": \"" + v.name + "\" needs version 3 (the file says " + version
+                        + "); it is left out");
+                continue;
+            }
             switch (v.name) {
                 case "name" -> { }
+                case "parent" -> {
+                    parent = text(v, where, problems);
+                    usable &= parent != null;
+                }
+                case "attached" -> {
+                    if (v.isBoolean()) {
+                        attached = v.asBoolean();
+                    } else {
+                        problems.add(where + ": \"attached\" must be true or false");
+                    }
+                }
                 case "position" -> usable &= numbers(v, position, "[x, y, z]", where, problems);
                 case "rotation" -> {
                     Vector3 angles = new Vector3();
@@ -248,8 +405,13 @@ public final class MapFile {
         if (!usable) {
             return null;
         }
+        if (attached && parent == null) {
+            problems.add(where + ": \"attached\" needs a \"parent\"");
+            attached = false;
+        }
         return new MapObject(name, where, position, rotation, scale, kinds.get("prefab"), kinds.get("spawn"),
-                kinds.get("model"), collider, words, set, flat(kinds, collider, words, set, properties));
+                kinds.get("model"), collider, words, set, flat(kinds, collider, words, set, properties),
+                parent, attached);
     }
 
     /** The object's properties as the extras of a glTF node would hold them, for {@link LevelNode#properties}. */

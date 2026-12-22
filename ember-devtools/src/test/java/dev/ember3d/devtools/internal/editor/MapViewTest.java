@@ -107,6 +107,32 @@ class MapViewTest {
     }
 
     @Test
+    void childrenStandWhereTheirParentsPutThem() {
+        view.follow(map.state());
+        int crate = entity("crate-1");
+        int lamp = entity("lamp");
+        map.show(new MapTree(map.state()).reparented(java.util.List.of(item("crate-1").number()),
+                item("lamp").number()));
+        view.follow(map.state());
+        assertThat(entity("crate-1")).as("not made again").isEqualTo(crate);
+        assertThat(world.get(crate, Transform.class).position.epsilonEquals(2f, 0f, 0f, 1e-3f)).isTrue();
+
+        change(item("lamp").withNumbers("position", 0f, 3f, 5f).withNumbers("rotation", 90f, 0f, 0f));
+        Transform t = world.get(crate, Transform.class);
+        assertThat(entity("crate-1")).isEqualTo(crate);
+        assertThat(t.position.epsilonEquals(0f, 0f, 3f, 1e-3f)).as("%s", t.position).isTrue();
+        assertThat(Math.abs(t.rotation.getYaw())).as("with the prefab's own turn").isCloseTo(180f, within(0.01f));
+        assertThat(t.getParent()).isEqualTo(World.NONE);
+
+        change(item("lamp").withNumbers("scale", 2f, 2f, 2f));
+        assertThat(world.get(entity("crate-1"), Transform.class).scale.x).isCloseTo(4f, within(1e-3f));
+        assertThat(view.number(entity("crate-1"))).isEqualTo(item("crate-1").number());
+        assertThat(view.number(lamp)).as("made again").isEqualTo(-1);
+        assertThat(world.entityCount()).isEqualTo(4);
+        assertThat(view.problems()).isEmpty();
+    }
+
+    @Test
     void whatTheLoaderCannotMakeIsAMarkerUntilItIsRepaired() {
         view.follow(map.state());
         change(item("crate-2").with("prefab", new JsonValue("prefab.crat")));

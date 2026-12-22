@@ -2,6 +2,7 @@ package dev.ember3d.devtools.internal.editor;
 
 import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.scene3d.MapFile;
@@ -9,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -23,14 +25,19 @@ import java.util.function.Supplier;
 final class MapDocument extends Document<MapDocument.State> {
 
     /** An object's keys in the order they are written (F3-057's table). */
-    private static final List<String> KEYS = List.of("name", "prefab", "spawn", "model", "position", "rotation",
-            "scale", "collider", "set", "properties");
+    private static final List<String> KEYS = List.of("name", "parent", "attached", "prefab", "spawn", "model",
+            "position", "rotation", "scale", "collider", "set", "properties");
 
     /** One object of the map. */
     record Item(int number, JsonValue json) {
 
         String name() {
             return text("name");
+        }
+
+        /** The name of the object its pose is relative to (F3-104), or an empty text. */
+        String parent() {
+            return text("parent");
         }
 
         /** What it is: {@code prefab}, {@code spawn}, {@code model}, or {@code marker}. */
@@ -49,7 +56,7 @@ final class MapDocument extends Document<MapDocument.State> {
             return v != null && v.isString() ? v.asString() : "";
         }
 
-        /** Puts the object's pose into a transform. */
+        /** Puts the object's pose as written, relative to a parent, into a transform. */
         Transform pose(Transform out) {
             JsonValue p = value(json, "position");
             JsonValue r = value(json, "rotation");
@@ -164,6 +171,23 @@ final class MapDocument extends Document<MapDocument.State> {
             return new State(base, environment, List.copyOf(out), place);
         }
 
+        /** With these objects changed; those that are not in the map come to its end. */
+        State withAll(Collection<Item> changed) {
+            Map<Integer, Item> rest = new LinkedHashMap<>();
+            changed.forEach(item -> rest.put(item.number(), item));
+            List<Item> out = new ArrayList<>(items.size() + changed.size());
+            for (Item item : items) {
+                Item now = rest.remove(item.number());
+                out.add(now == null ? item : now);
+            }
+            out.addAll(rest.values());
+            return withItems(out);
+        }
+
+        State withItems(List<Item> items) {
+            return new State(base, environment, List.copyOf(items), place);
+        }
+
         State without(Collection<Integer> numbers) {
             List<Item> out = new ArrayList<>(items);
             out.removeIf(item -> numbers.contains(item.number()));
@@ -185,7 +209,7 @@ final class MapDocument extends Document<MapDocument.State> {
         JsonValue number = json.isObject() ? value(json, "version") : null;
         if (objects == null || !objects.isArray() || number == null || !number.isLong() || number.asLong() < 1
                 || number.asLong() > MapFile.VERSION) {
-            throw new IllegalArgumentException("it is not a map of version 1 or " + MapFile.VERSION);
+            throw new IllegalArgumentException("it is not a map of version 1 to " + MapFile.VERSION);
         }
         for (JsonValue v = json.child; v != null; v = v.next) {
             if (!v.name.equals("version") && !v.name.equals("base") && !v.name.equals("environment")
@@ -214,6 +238,8 @@ final class MapDocument extends Document<MapDocument.State> {
             } else if (!threeNumbers(value(v, "position")) || !threeNumbers(value(v, "rotation"))
                     || !threeNumbers(value(v, "scale")) && !value(v, "scale").isNumber()) {
                 mistakes.add("\"" + name.asString() + "\" has a wrong position, rotation or scale");
+            } else if (value(v, "parent") != null && !value(v, "parent").isString()) {
+                mistakes.add("the parent of \"" + name.asString() + "\" must be a name");
             }
             items.add(new Item(nextNumber++, PrefabDocument.copy(v)));
         }
@@ -301,7 +327,7 @@ final class MapDocument extends Document<MapDocument.State> {
         return json(base, environment, items, state.place());
     }
 
-    /** A map with these objects and this place header (F3-090; null: none, and version 1). */
+    /** A map with these objects and this place header (F3-090; null: none), in the oldest version that can hold it. */
     JsonValue json(String base, String environment, List<Item> items, JsonValue place) {
         return json(base, environment, items, place, others);
     }
@@ -315,6 +341,9 @@ final class MapDocument extends Document<MapDocument.State> {
         }
         for (Item item : items) {
             out.get("objects").addChild(PrefabDocument.copy(item.json()));
+            if (value(item.json(), "parent") != null || value(item.json(), "attached") != null) {
+                out.get("version").set(3L, null);
+            }
         }
         for (JsonValue v = others.child; v != null; v = v.next) {
             out.addChild(v.name, PrefabDocument.copy(v));
@@ -340,8 +369,16 @@ final class MapDocument extends Document<MapDocument.State> {
      * @param taken names that are used elsewhere, such as those of the base
      */
     static String freeName(State state, Collection<String> taken, String wanted) {
+        return freeName(used(state, taken), wanted);
+    }
+
+    private static Set<String> used(State state, Collection<String> taken) {
         Set<String> used = new HashSet<>(taken);
         state.items().forEach(item -> used.add(item.name()));
+        return used;
+    }
+
+    private static String freeName(Set<String> used, String wanted) {
         int dash = wanted.lastIndexOf('-');
         String stem = wanted;
         int number = 1;
@@ -361,55 +398,56 @@ final class MapDocument extends Document<MapDocument.State> {
         return last.isEmpty() ? "object" : last;
     }
 
-    /**
-     * Objects moved, turned and scaled as the last selected one was (F3-058). The group turns around {@code from}'s
-     * position, and each object is scaled in place. Values that do not change keep their text.
-     */
+    /** {@link MapTree#transformed} of the state. */
     static State transformed(State state, Collection<Integer> numbers, Pose from, Transform now) {
-        Vector3 pivot = new Vector3(from.x(), from.y(), from.z());
-        Vector3 move = new Vector3(now.position).sub(pivot);
-        Quaternion turn = new Quaternion(now.rotation).mul(from.rotation().conjugate()).nor();
-        boolean turned = !now.rotation.equals(from.rotation());
-        Vector3 factor = new Vector3(now.scale.x / from.sx(), now.scale.y / from.sy(), now.scale.z / from.sz());
-        State out = state;
-        Transform pose = new Transform();
-        for (int number : numbers) {
-            Item item = state.item(number);
-            if (item == null) {
-                continue;
-            }
-            item.pose(pose);
-            if (turned) {
-                turn.transform(pose.position.sub(pivot)).add(pivot);
-                Quaternion q = new Quaternion(turn).mul(pose.rotation).nor();
-                item = item.withNumbers("rotation", q.getYaw(), q.getPitch(), q.getRoll());
-            }
-            if (turned || !move.isZero()) {
-                Vector3 p = pose.position.add(move);
-                item = item.withNumbers("position", p.x, p.y, p.z);
-            }
-            if (factor.x != 1f || factor.y != 1f || factor.z != 1f) {
-                Vector3 s = pose.scale.scl(factor);
-                item = item.withNumbers("scale", s.x, s.y, s.z);
-            }
-            out = out.with(item);
-        }
-        return out;
+        return new MapTree(state).transformed(numbers, from, now);
     }
 
     /** Copies of objects with names of their own, in place; not in the map yet. */
     List<Item> copies(Collection<Integer> numbers, Collection<String> taken) {
-        State growing = state;
+        return adopted(state.items().stream().filter(item -> numbers.contains(item.number())).toList(), taken);
+    }
+
+    /**
+     * Copies of objects of this or another map, not in this one yet: with names that are free here, and with parents
+     * among the copies where they have them.
+     *
+     * @param taken names that are used elsewhere, such as those of the base
+     */
+    List<Item> adopted(List<Item> items, Collection<String> taken) {
+        Set<String> used = used(state, taken);
+        Map<String, String> names = new HashMap<>();
+        for (Item item : items) {
+            String name = used.contains(item.name()) ? freeName(used, item.name()) : item.name();
+            used.add(name);
+            names.put(item.name(), name);
+        }
         List<Item> out = new ArrayList<>();
-        for (Item item : state.items()) {
-            if (numbers.contains(item.number())) {
-                Item copy = new Item(nextNumber++, item.json()).with("name",
-                        new JsonValue(freeName(growing, taken, item.name())));
-                growing = growing.with(copy);
-                out.add(copy);
-            }
+        for (Item item : items) {
+            Item copy = new Item(nextNumber++, item.json()).with("name", new JsonValue(names.get(item.name())));
+            String parent = names.get(item.parent());
+            out.add(parent == null ? copy : copy.with("parent", new JsonValue(parent)));
         }
         return out;
+    }
+
+    /** Objects and what is below them as a map of their own, for the clipboard: where they are, without the rest. */
+    static String clip(State state, Collection<Integer> numbers) {
+        MapTree tree = new MapTree(state);
+        Set<Integer> all = tree.withBelow(numbers);
+        State freed = tree.freed(tree.topmost(numbers).stream().map(Item::number).toList());
+        return MapFiles.text(json(null, null, freed.items().stream().filter(i -> all.contains(i.number())).toList(),
+                null, new JsonValue(JsonValue.ValueType.object)));
+    }
+
+    /** The objects of a map as text, such as {@link #clip} writes; empty when it is no map the editor can keep. */
+    static List<Item> clipped(String text) {
+        try {
+            JsonValue json = text == null || !text.contains("\"objects\"") ? null : new JsonReader().parse(text);
+            return isMap(json) ? new MapDocument("clipboard", json).state().items() : List.of();
+        } catch (RuntimeException e) {   // some other text
+            return List.of();
+        }
     }
 
     /** The change from one state to another, as one step. */

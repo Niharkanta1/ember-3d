@@ -48,11 +48,21 @@ final class MapEditor {
         void change(String key, String label, UnaryOperator<MapDocument.State> change);
     }
 
+    /** What the panels need of the editor beside changes. */
+    interface Scene {
+        /** Moves the camera to the selection. */
+        void look();
+
+        /** Runs an action when a text in use counts, so that it goes to the object it was typed for. */
+        void settle(Runnable action);
+    }
+
     private static final Color ALSO_SELECTED = new Color(1f, 0.75f, 0.2f, 1f);
     private static final Color CELLS = new Color(0.3f, 0.9f, 1f, 1f);
     private static final Color SOCKET = new Color(1f, 0.5f, 0.9f, 1f);
     private static final float LIFT = 0.05f;   // above the floor, metres
     private static final String NONE = "none";
+    private static final int MAX_BOXES = 500;   // around selected objects
     private static final List<String> COLLIDERS = List.of("box", "circle");
 
     private final EngineContext context;
@@ -65,6 +75,10 @@ final class MapEditor {
     private final IntMap<String> shapeProblems;   // by entity, why its shape cannot be drawn (F3-062)
     private final float cell;        // the game's room cells in metres, 0 for none (F3-059)
     private final PlacePanel place;  // a hand-made place on generated ground (F3-090)
+    private final HierarchyPanel hierarchy;
+    private final Scene scene;
+    private MapTree tree;   // of the document's state; see tree()
+    private int mapDock;
 
     private World world;         // the editor's, while it is open
     private MapView view;
@@ -92,7 +106,6 @@ final class MapEditor {
     private final Transform edge = new Transform();
     private final Vector3 out = new Vector3();
 
-    private final ImString objectFilter = new ImString(64);
     private final ImString placeFilter = new ImString(64);
     private final ImString tag = new ImString("player", 64);
     private final float[] f3 = new float[3];
@@ -105,7 +118,7 @@ final class MapEditor {
     private Schema over;
 
     MapEditor(EngineContext context, Renderer renderer, PrefabLibrary previews, Schema schema, MapDocument document,
-            float cell, IntMap<String> shapeProblems, Changes changes, GameProject project) {
+            float cell, IntMap<String> shapeProblems, Changes changes, Scene scene, GameProject project) {
         this.shapeProblems = shapeProblems;
         this.place = new PlacePanel(context, project, document, changes);
         this.cell = cell;
@@ -115,6 +128,8 @@ final class MapEditor {
         this.schema = schema;
         this.document = document;
         this.changes = changes;
+        this.scene = scene;
+        this.hierarchy = new HierarchyPanel(this, previews, changes);
         this.components = new PrefabPanel(context.assets(), schema, null, this::changeComponents);
     }
 
@@ -125,6 +140,35 @@ final class MapEditor {
 
     MapDocument document() {
         return document;
+    }
+
+    /** Parents, children and places in the map as it is now (F3-104). */
+    MapTree tree() {
+        if (tree == null || tree.state() != document.state()) {
+            tree = new MapTree(document.state());
+        }
+        return tree;
+    }
+
+    HierarchyPanel hierarchy() {
+        return hierarchy;
+    }
+
+    boolean isBroken(int number) {
+        return view.isBroken(number);
+    }
+
+    Collection<String> baseNames() {
+        return view.baseNames();
+    }
+
+    /** The environment the map is shown in, its own or the base's, or null. */
+    String environment() {
+        return document.state().environment() == null ? view.baseEnvironment() : document.state().environment();
+    }
+
+    void look() {
+        scene.look();
     }
 
     /** The editor has opened: shows the map in its world. */
@@ -155,6 +199,7 @@ final class MapEditor {
         place.leave();
         place.enter(world);
         overOf = null;
+        hierarchy.assetsChanged();
         shownRevision = document.revision() - 1;
         checkedRevision = document.revision() - 1;
     }
@@ -163,16 +208,16 @@ final class MapEditor {
     void follow() {
         if (shownRevision != document.revision()) {
             shownRevision = document.revision();
-            view.follow(document.state());
+            view.follow(tree());
             showEnvironment();
-            selected.removeIf(number -> document.state().item(number) == null);
+            selected.removeIf(number -> tree().item(number) == null);
         }
         place.follow();
     }
 
     /** Shows the world in the map's environment or its base's (F3-072); one that cannot be shown is a problem. */
     private void showEnvironment() {
-        String id = document.state().environment() == null ? view.baseEnvironment() : document.state().environment();
+        String id = environment();
         environmentProblem = null;
         try {
             renderer.environment().show(id);
@@ -359,7 +404,7 @@ final class MapEditor {
     // ---- Selection ----
 
     MapDocument.Item main() {
-        return selected.isEmpty() ? null : document.state().item(selected.get(selected.size() - 1));
+        return selected.isEmpty() ? null : tree().item(selected.get(selected.size() - 1));
     }
 
     /** The main object's entity, or {@link World#NONE}. */
@@ -386,32 +431,101 @@ final class MapEditor {
         }
     }
 
+    /** Selects these objects; the last one is the main one. */
+    void choose(List<Integer> numbers) {
+        Runnable action = () -> {
+            stopPlacing();
+            selected.clear();
+            selected.addAll(numbers);
+        };
+        if (ImGui.getIO().getWantTextInput()) {
+            scene.settle(action);
+        } else {
+            action.run();
+        }
+    }
+
+    boolean isSelected(int number) {
+        return selected.contains(number);
+    }
+
     void selectAll() {
         selected.clear();
         document.state().items().forEach(item -> selected.add(item.number()));
     }
 
+    /** Deletes the selection and what is below it. */
     void deleteSelection() {
         if (!selected.isEmpty()) {
-            List<Integer> gone = selection();
-            changes.change("delete", "Delete " + what(), state -> state.without(gone));
+            Set<Integer> gone = tree().withBelow(selected);
+            String below = gone.size() == selected.size() ? "" : " and " + (gone.size() - selected.size()) + " below";
+            changes.change("delete", "Delete " + what() + below, state -> state.without(gone));
         }
     }
 
-    /** Copies the selection in place and selects the copies. */
+    /** Puts the selection into a new group and selects that. */
+    void groupSelection() {
+        if (!selected.isEmpty()) {
+            List<Integer> inside = selection();
+            JsonValue none = new JsonValue(JsonValue.ValueType.object);
+            MapDocument.Item group = document.make(
+                    MapDocument.freeName(document.state(), view.baseNames(), "group"), none);
+            changes.change("group", "Group " + what(), state -> new MapTree(state).grouped(inside, group));
+            hierarchy.open(List.of(group.number()));
+            select(group.number(), false);
+        }
+    }
+
+    /** Makes the main object the parent of the other selected ones, which stay where they are. */
+    void parentSelection() {
+        if (selected.size() > 1) {
+            List<Integer> children = List.copyOf(selected.subList(0, selected.size() - 1));
+            MapDocument.Item parent = main();
+            changes.change("parent", "Set the parent to " + parent.name(),
+                    state -> new MapTree(state).reparented(children, parent.number()));
+            hierarchy.open(List.of(parent.number()));
+        }
+    }
+
+    /** Takes the selected objects out of their parents; they stay where they are. */
+    void freeSelection() {
+        List<Integer> children = selection();
+        changes.change("free", "Clear the parent of " + what(), state -> new MapTree(state).freed(children));
+    }
+
+    /** The selection and what is below it as text for the clipboard, or null when nothing is selected. */
+    String copied() {
+        return selected.isEmpty() ? null : MapDocument.clip(document.state(), selected);
+    }
+
+    /** Adds the objects of a copied text, where they were, and selects them; false when it has none. */
+    boolean paste(String text) {
+        List<MapDocument.Item> items = document.adopted(MapDocument.clipped(text), view.baseNames());
+        if (items.isEmpty()) {
+            return false;
+        }
+        changes.change("paste", "Paste " + (items.size() == 1 ? items.get(0).name() : items.size() + " objects"),
+                state -> state.withAll(items));
+        selectAdded(items);
+        return true;
+    }
+
+    /** Selects those of new objects that are not below another new one. */
+    private void selectAdded(List<MapDocument.Item> items) {
+        stopPlacing();
+        selected.clear();
+        tree().topmost(items.stream().map(MapDocument.Item::number).toList())
+                .forEach(item -> selected.add(item.number()));
+    }
+
+    /** Copies the selection and what is below it in place, and selects the copies. */
     void duplicateSelection() {
         if (selected.isEmpty()) {
             return;
         }
-        List<MapDocument.Item> copies = document.copies(selected, view.baseNames());
-        changes.change("duplicate", "Duplicate " + what(), state -> {
-            for (MapDocument.Item copy : copies) {
-                state = state.with(copy);
-            }
-            return state;
-        });
-        selected.clear();
-        copies.forEach(copy -> selected.add(copy.number()));
+        List<MapDocument.Item> copies = document.copies(tree().withBelow(selected), view.baseNames());
+        changes.change("duplicate", "Duplicate " + what(), state -> state.withAll(copies));
+        selectAdded(copies);
     }
 
     /** The selection for a label: a name, or how many. */
@@ -490,12 +604,26 @@ final class MapEditor {
 
     // ---- The world ----
 
-    /** Boxes around the selected objects beside the main one, which the dev tools draw, and the room. */
+    /** The entities of the selection and of what is below it. */
+    IntArray selectedEntities() {
+        IntArray out = new IntArray();
+        for (int number : tree().withBelow(selected)) {
+            int entity = view.entity(number);
+            if (entity != World.NONE) {
+                out.add(entity);
+            }
+        }
+        return out;
+    }
+
+    /** Boxes around what is selected and what is below it, and the room; the dev tools draw the main one's. */
     void shapes() {
         roomShapes();
         place.shapes();
-        for (int i = 0; i < selected.size() - 1; i++) {
-            int entity = view.entity(selected.get(i));
+        int main = mainEntity();
+        IntArray entities = selectedEntities();
+        for (int i = 0; i < Math.min(entities.size, MAX_BOXES); i++) {
+            int entity = entities.get(i) == main ? World.NONE : entities.get(i);
             if (entity != World.NONE && renderer.picking().localBounds(world, entity, box, matrix)) {
                 context.debug().box(box, matrix, ALSO_SELECTED);
             }
@@ -506,7 +634,13 @@ final class MapEditor {
 
     void draw() {
         components.beginTexts();
-        mapPanel();
+        if (hierarchy.hasPlace()) {
+            hierarchy.draw(0);
+            mapPanel();
+        } else {   // a layout from before there was one: beside the Map panel
+            mapPanel();
+            hierarchy.draw(mapDock);
+        }
         objectPanel();
         components.endTexts();
         placePanel();
@@ -562,34 +696,13 @@ final class MapEditor {
             }
             roomSection();
             place.section();
-            ImGui.inputTextWithHint("##objectFilter", state.items().size() + " object(s); filter", objectFilter);
-            String wanted = objectFilter.get().trim().toLowerCase(Locale.ROOT);
-            if (ImGui.beginChild("objects")) {
-                for (MapDocument.Item item : state.items()) {
-                    String label = item.name() + "  (" + asset(item) + ")";
-                    if (!label.toLowerCase(Locale.ROOT).contains(wanted)) {
-                        continue;
-                    }
-                    boolean broken = view.isBroken(item.number());
-                    if (broken) {
-                        ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
-                    }
-                    if (ImGui.selectable(label + "##" + item.number(), selected.contains(item.number()))) {
-                        stopPlacing();
-                        select(item.number(), Gdx.input.isKeyPressed(Input.Keys.SHIFT_LEFT)
-                                || Gdx.input.isKeyPressed(Input.Keys.SHIFT_RIGHT));
-                    }
-                    if (broken) {
-                        ImGui.popStyleColor();
-                    }
-                }
-            }
-            ImGui.endChild();
+            mapDock = ImGui.getWindowDockID();
         }
         ImGui.end();
     }
 
-    private static String asset(MapDocument.Item item) {
+    /** What an object is, for a list. */
+    static String asset(MapDocument.Item item) {
         String kind = item.kind();
         return kind.equals("marker") ? kind : kind.equals("spawn") ? "spawn " + item.text(kind) : item.text(kind);
     }
@@ -600,7 +713,7 @@ final class MapEditor {
         if (ImGui.begin("Object###editorObject")) {
             MapDocument.Item item = main();
             if (item == null) {
-                ImGui.textDisabled("Click an object; Shift + click for several");
+                ImGui.textDisabled("Click an object, or several with Shift");
             } else {
                 if (selected.size() > 1) {
                     ImGui.textDisabled(selected.size() + " selected; this is the last one:");
@@ -609,6 +722,7 @@ final class MapEditor {
                 ImGui.pushItemWidth(Math.max(80f, ImGui.getContentRegionAvailX() - 80f));
                 name(item);
                 kind(item);
+                parent(item);
                 numbers(item, "position", 0.05f);
                 numbers(item, "rotation", 0.5f);
                 numbers(item, "scale", 0.02f);
@@ -642,7 +756,45 @@ final class MapEditor {
             boolean taken = view.baseNames().contains(name)
                     || document.state().items().stream().anyMatch(other -> other.name().equals(name));
             String free = taken ? MapDocument.freeName(document.state(), view.baseNames(), name) : name;
-            set(item, "name", "Rename " + item.name(), new JsonValue(free));
+            changes.change("name" + item.number(), "Rename " + item.name(),
+                    state -> new MapTree(state).renamed(item.number(), free));
+        }
+    }
+
+    /** The object the pose below is relative to (F3-104). */
+    private void parent(MapDocument.Item item) {
+        MapDocument.Item now = tree().parent(item.number());
+        ImGui.text("parent: " + (now != null ? now.name() : item.parent().isEmpty() ? NONE
+                : item.parent() + " (cannot be used)"));
+        ImGui.sameLine();
+        if (ImGui.smallButton("Change##parent")) {
+            ImGui.openPopup("parent");
+        }
+        if (ImGui.beginPopup("parent")) {
+            List<String> names = new ArrayList<>(List.of("(none)"));
+            for (MapDocument.Item each : tree().state().items()) {
+                if (each.number() != item.number() && !tree().isBelow(each.number(), item.number())) {
+                    names.add(each.name());
+                }
+            }
+            String chosen = components.choose(names);
+            if (chosen != null) {
+                int above = chosen.equals("(none)") ? -1 : tree().state().items().stream()
+                        .filter(each -> each.name().equals(chosen)).findFirst().orElseThrow().number();
+                changes.change("parent" + item.number(), "Set the parent of " + item.name(),
+                        state -> new MapTree(state).reparented(List.of(item.number()), above));
+            }
+            ImGui.endPopup();
+        }
+        if (now != null) {
+            JsonValue attached = MapDocument.value(item.json(), "attached");
+            boolean on = attached != null && attached.isBoolean() && attached.asBoolean();
+            if (ImGui.checkbox("attached", on)) {
+                set(item, "attached", "Change " + item.name(), on ? null : new JsonValue(true));
+            }
+            ImGui.setItemTooltip("in the game it rides along when " + now.name()
+                    + " moves;\nwithout it the parent only keeps order here");
+            ImGui.textDisabled("relative to " + now.name() + ":");
         }
     }
 

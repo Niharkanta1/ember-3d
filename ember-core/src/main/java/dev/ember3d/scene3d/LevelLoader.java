@@ -59,8 +59,11 @@ import java.util.Set;
  * {@code name}, a pose and at most one of {@code prefab}, {@code spawn} and {@code model}; its {@code set} holds the
  * {@code Component.field} values and its {@code properties} the game's own keys. They work as the glTF properties above.
  *
- * <p>Every entity gets a world {@code Transform} (no parenting), a {@link LevelNode} with the node's properties, and the
- * node's name ({@code World.setName}).
+ * <p>A map object may have a {@code parent} (F3-104): its pose is then relative to that object's, and with
+ * {@code "attached": true} its entity becomes a child of the parent's, made in the same step and following it.
+ *
+ * <p>Every other entity gets a world {@code Transform} (no parenting), and all of them a {@link LevelNode} with the
+ * node's properties and the node's name ({@code World.setName}).
  *
  * <pre>{@code
  * Level level = new LevelLoader(context.assets(), context.prefabs()).load(world(), "level.room");
@@ -227,7 +230,7 @@ public final class LevelLoader {
             }
         }
         return new Level(build.world, id, build.environment, build.entities, build.markers.toArray(new LevelNode[0]), build.byNode,
-                build.problems);
+                build.parents, build.problems);
     }
 
     /** What one {@link #load} call has made so far. */
@@ -236,6 +239,8 @@ public final class LevelLoader {
         final IntArray entities = new IntArray();
         final List<LevelNode> markers = new ArrayList<>();
         final ObjectIntMap<String> byNode = new ObjectIntMap<>();
+        /** The parents of map objects (F3-104), by the object's name. */
+        final Map<String, String> parents = new HashMap<>();
         final List<String> problems = new ArrayList<>();
         final Set<String> names = new HashSet<>();
         String environment;
@@ -304,19 +309,60 @@ public final class LevelLoader {
             }
         }
         Map<String, BoundingBox> boxes = new HashMap<>();
+        List<MapFile.MapObject> usable = new ArrayList<>();
+        Map<String, List<MapFile.MapObject>> attached = new HashMap<>();
         for (MapFile.MapObject object : map.objects()) {
             if (!build.names.add(object.name())) {
                 build.problems.add(object.where() + ": the base has a node with this name");
                 continue;
             }
-            out.add(new LevelLoading.Part(
-                    LevelLoading.Order.of(object.prefab() != null, !object.set().isEmpty()),
-                    () -> placeObject(build, id, object, placement, boxes)));
+            usable.add(object);
+            if (object.parent() != null) {
+                build.parents.put(object.name(), object.parent());
+            }
+            if (object.attached()) {
+                attached.computeIfAbsent(object.parent(), name -> new ArrayList<>()).add(object);
+            }
+        }
+        Set<String> own = new HashSet<>();
+        if (!attached.isEmpty()) {
+            usable.forEach(object -> own.add(object.name()));
+        }
+        for (MapFile.MapObject object : usable) {
+            if (!object.attached() || !own.contains(object.parent())) {
+                out.add(new LevelLoading.Part(order(object, attached),
+                        () -> placeWithAttached(build, id, map, object, World.NONE, placement, boxes, attached)));
+            }
         }
     }
 
-    /** Makes one map object; {@code boxes} keeps the bounds of the map's models. */
-    private void placeObject(Build build, String id, MapFile.MapObject object, Matrix4 placement,
+    /** When an object and what is attached to it are made: all at once, with the latest of them. */
+    private static LevelLoading.Order order(MapFile.MapObject object,
+            Map<String, List<MapFile.MapObject>> attached) {
+        LevelLoading.Order latest = LevelLoading.Order.of(object.prefab() != null, !object.set().isEmpty());
+        for (MapFile.MapObject child : attached.getOrDefault(object.name(), List.of())) {
+            LevelLoading.Order its = order(child, attached);
+            latest = its.compareTo(latest) > 0 ? its : latest;
+        }
+        return latest;
+    }
+
+    private void placeWithAttached(Build build, String id, MapFile map, MapFile.MapObject object, int parent,
+            Matrix4 placement, Map<String, BoundingBox> boxes, Map<String, List<MapFile.MapObject>> attached) {
+        int entity = placeObject(build, id, map, object, placement, boxes);
+        if (entity != World.NONE && parent != World.NONE) {
+            build.world.transforms().setParent(entity, parent);   // where it is
+        }
+        for (MapFile.MapObject child : attached.getOrDefault(object.name(), List.of())) {
+            placeWithAttached(build, id, map, child, entity, placement, boxes, attached);
+        }
+    }
+
+    /**
+     * Makes one map object and returns its entity, or {@link World#NONE}; {@code boxes} keeps the bounds of the map's
+     * models.
+     */
+    private int placeObject(Build build, String id, MapFile map, MapFile.MapObject object, Matrix4 placement,
             Map<String, BoundingBox> boxes) {
         Model model = null;
         MeshRef mesh = MeshRef.NONE;
@@ -327,16 +373,16 @@ public final class LevelLoader {
                 }
             } catch (IllegalArgumentException e) {
                 build.problems.add(object.where() + ": model " + e.getMessage());
-                return;
+                return World.NONE;
             }
             model = new Model(object.model());
             mesh = new MeshRef(object.model(), null, boxes.get(object.model()));
         }
-        Matrix4 pose = new Matrix4(object.position(), object.rotation(), object.scale());
+        Matrix4 pose = map.worldPose(object, new Matrix4());
         if (placement != null) {
             pose.mulLeft(placement);
         }
-        place(build, id, object.name(), object.where(), pose, Properties.of(object), null, model, mesh);
+        return place(build, id, object.name(), object.where(), pose, Properties.of(object), null, model, mesh);
     }
 
     /** The box around all meshes of a model, in the model's frame; null without meshes. */
@@ -360,8 +406,9 @@ public final class LevelLoader {
      * @param light the node's light, or null
      * @param model what to draw when it is no prefab, spawn point or light; null for nothing
      * @param mesh what a {@code collider} or a level word is made from; without bounds they take a 1 m box
+     * @return the entity, or {@link World#NONE}
      */
-    private void place(Build build, String asset, String name, String where, Matrix4 pose, Properties props,
+    private int place(Build build, String asset, String name, String where, Matrix4 pose, Properties props,
             ModelNodes.LightData light, Model model, MeshRef mesh) {
         World world = build.world;
         List<String> problems = build.problems;
@@ -384,7 +431,7 @@ public final class LevelLoader {
             entity = create(world, position, rotation, scale);
         }
         if (entity == World.NONE) {
-            return;
+            return World.NONE;
         }
         if (props.collider != null && props.prefab == null) {
             addCollider(world, entity, props.collider, mesh.bounds(), scale, where, problems);
@@ -410,6 +457,7 @@ public final class LevelLoader {
         build.entities.add(entity);
         build.markers.add(marker);
         build.byNode.put(name, entity);
+        return entity;
     }
 
     private int spawnPrefab(World world, Properties props, Vector3 position, Quaternion rotation, Vector3 scale,

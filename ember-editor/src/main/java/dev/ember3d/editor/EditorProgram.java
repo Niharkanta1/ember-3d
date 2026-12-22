@@ -885,7 +885,8 @@ class EditorProgram extends ApplicationAdapter {
         int down = imgui.internal.ImGui.dockBuilderSplitNode(rest.get(), ImGuiDir.Down, 0.24f, null, rest);
         ImInt upperLeft = new ImInt(left);
         int lowerLeft = imgui.internal.ImGui.dockBuilderSplitNode(left, ImGuiDir.Down, 0.45f, null, upperLeft);
-        for (String name : List.of("Entities", "Objects###editorObjects", "Map###editorMap")) {
+        for (String name : List.of("Entities", "Objects###editorObjects", "Hierarchy###editorHierarchy",
+                "Map###editorMap")) {
             imgui.internal.ImGui.dockBuilderDockWindow(name, upperLeft.get());
         }
         for (String name : List.of("Open", "Time")) {   // one while editing, the other while the game runs

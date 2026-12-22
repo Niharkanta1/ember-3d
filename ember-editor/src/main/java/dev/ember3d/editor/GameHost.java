@@ -7,6 +7,7 @@ import com.badlogic.gdx.Graphics;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputProcessor;
 import com.badlogic.gdx.LifecycleListener;
+import com.badlogic.gdx.utils.Clipboard;
 import dev.ember3d.app.EmberGame;
 import dev.ember3d.app.EngineConfig;
 import dev.ember3d.app.GameProject;
@@ -29,6 +30,8 @@ import java.util.List;
 import java.util.Queue;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
+import org.lwjgl.glfw.GLFW;
+import org.lwjgl.system.MemoryUtil;
 
 /**
  * One game running inside the editor (F3-102): its class loader, its {@link EmberGame}, and the libGDX it sees. The
@@ -106,6 +109,7 @@ final class GameHost {
         case "getGraphics" -> graphics();
         case "getInput" -> input();
         case "getFiles" -> files();
+        case "getClipboard" -> CLIPBOARD;
         default -> null;
     });
 
@@ -352,6 +356,25 @@ final class GameHost {
     }
 
     // ---- Stand-ins for libGDX's services ----
+
+    /** libGDX's own asks {@code Gdx.graphics} for its window, which is a stand-in while a game runs. */
+    private static final Clipboard CLIPBOARD = new Clipboard() {
+        @Override
+        public boolean hasContents() {
+            String text = getContents();
+            return text != null && !text.isEmpty();
+        }
+
+        @Override
+        public String getContents() {
+            return GLFW.glfwGetClipboardString(MemoryUtil.NULL);
+        }
+
+        @Override
+        public void setContents(String text) {
+            GLFW.glfwSetClipboardString(MemoryUtil.NULL, text);
+        }
+    };
 
     /** An answer that means: do nothing and return nothing. */
     private static final Object NOTHING = new Object();

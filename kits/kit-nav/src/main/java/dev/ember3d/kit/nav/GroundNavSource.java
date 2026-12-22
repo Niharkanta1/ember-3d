@@ -284,7 +284,7 @@ public final class GroundNavSource implements NavTileSource {
         Solids out = new Solids(new ArrayList<>(), new ArrayList<>());
         Vector3 offset = new Vector3();
         Vector3 half = new Vector3();
-        for (MapFile.MapObject object : map.objects()) {
+        for (MapFile.MapObject object : map.placed()) {
             String word = object.words().getOrDefault("nav", "walk");
             if (word.equals("ignore") || solids.moves(object, new String[1], new Vector3())) {
                 continue;

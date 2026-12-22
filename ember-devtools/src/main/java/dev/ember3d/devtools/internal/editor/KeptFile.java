@@ -12,6 +12,7 @@ public final class KeptFile {
 
     Document<?> document;      // null: neither a map nor a prefab was open
     List<Integer> selected = List.of();
+    List<Integer> opened = List.of();   // in the hierarchy
     boolean editing;
     boolean frame;             // the camera has no place yet: it looks at everything
     final FlyCamera fly = new FlyCamera();

@@ -308,6 +308,7 @@ public final class Editor {
         kept.document = file();
         if (map != null) {
             kept.selected = List.copyOf(map.selection());
+            kept.opened = List.copyOf(map.hierarchy().opened());
         }
         return kept;
     }
@@ -345,6 +346,7 @@ public final class Editor {
         try {
             if (kept.document instanceof MapDocument itsMap) {
                 openMap(itsMap, kept.frame);
+                map.hierarchy().open(kept.opened);
                 for (int number : kept.selected) {
                     map.select(number, true);
                 }
@@ -472,6 +474,27 @@ public final class Editor {
         add(out, editor, "edit.delete", "Edit", "Delete", "Deletes the selected objects of the map",
                 List.of(Key.of(Input.Keys.FORWARD_DEL), Key.of(Input.Keys.DEL)), panels, Editor::hasMap, null,
                 e -> e.once(e.map::deleteSelection));
+        add(out, editor, "edit.cut", "Edit", "Cut", "Copies the selected objects of the map and deletes them",
+                List.of(Key.ctrl(Input.Keys.X)), panels, Editor::hasSelection, null, e -> {
+                    e.copy();
+                    e.once(e.map::deleteSelection);
+                });
+        add(out, editor, "edit.copy", "Edit", "Copy",
+                "Copies the selected objects and what is below them, for this or another map",
+                List.of(Key.ctrl(Input.Keys.C)), panels, Editor::hasSelection, null, Editor::copy);
+        add(out, editor, "edit.paste", "Edit", "Paste", "Adds the copied objects where they were",
+                List.of(Key.ctrl(Input.Keys.V)), panels, Editor::hasMap, null, e -> e.once(e::paste));
+        add(out, editor, "edit.group", "Edit", "Group", "Puts the selected objects into a new group",
+                List.of(Key.ctrl(Input.Keys.G)), panels, Editor::hasSelection, null,
+                e -> e.once(e.map::groupSelection));
+        add(out, editor, "edit.parent", "Edit", "Set parent",
+                "Makes the object selected last the parent of the others; nothing moves",
+                List.of(Key.ctrl(Input.Keys.P)), panels, e -> e.hasMap() && e.map.selection().size() > 1, null,
+                e -> e.once(e.map::parentSelection));
+        add(out, editor, "edit.clearParent", "Edit", "Clear parent",
+                "Takes the selected objects out of their group or parent; nothing moves",
+                List.of(Key.alt(Input.Keys.P)), panels, Editor::hasSelection, null,
+                e -> e.once(e.map::freeSelection));
         add(out, editor, "edit.selectAll", "Edit", "Select all", "Selects every object of the map",
                 List.of(Key.ctrl(Input.Keys.A)), panels, Editor::hasMap, null, e -> e.map.selectAll());
         add(out, editor, "edit.stopPlacing", "Edit", "Stop placing", "Ends putting down objects with each click",
@@ -525,6 +548,20 @@ public final class Editor {
 
     private boolean hasMap() {
         return map != null && !dragging;   // undoing or deleting in a drag would mix two changes
+    }
+
+    private boolean hasSelection() {
+        return hasMap() && map.main() != null;
+    }
+
+    private void copy() {
+        Gdx.app.getClipboard().setContents(map.copied());
+    }
+
+    private void paste() {
+        if (!map.paste(Gdx.app.getClipboard().getContents())) {
+            LOG.info("Nothing to paste: the clipboard holds no objects of a map");
+        }
     }
 
     private boolean toolKeys() {
@@ -927,7 +964,17 @@ public final class Editor {
         closeFile();
         document = new EditDocument(world, id);   // the map keeps its objects itself
         map = new MapEditor(context, renderer, previews(), schema(), next, roomCell(),
-                shapeProblems, this::changeMap, project);
+                shapeProblems, this::changeMap, new MapEditor.Scene() {
+                    @Override
+                    public void look() {
+                        frameSelection();
+                    }
+
+                    @Override
+                    public void settle(Runnable action) {
+                        Editor.this.settle(action);
+                    }
+                }, project);
         map.enter(world);
         changing = -1;
         changingFrom = null;
@@ -1334,6 +1381,17 @@ public final class Editor {
     }
 
     private void frameSelection() {
+        if (map != null) {
+            all.inf();
+            IntArray chosen = map.selectedEntities();
+            for (int i = 0; i < chosen.size; i++) {
+                all.ext(extent(chosen.get(i), box));
+            }
+            if (all.isValid()) {
+                frame(all);
+            }
+            return;
+        }
         int e = selected();
         if (e != World.NONE) {
             frame(extent(e, box));
@@ -1475,7 +1533,7 @@ public final class Editor {
         Transform t = document == null ? null : document.transform(object);
         MapDocument.Item item = map == null || map.isPlacing() ? null : map.main();
         if (item != null) {
-            t = dragging ? handle : item.pose(handle);   // a drag keeps its own exact pose
+            t = dragging ? handle : map.tree().pose(item, handle);   // a drag keeps its own exact pose
         }
         if (t == null) {
             endDrag();

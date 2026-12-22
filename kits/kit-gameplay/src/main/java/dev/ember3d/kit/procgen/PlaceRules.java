@@ -177,7 +177,7 @@ public final class PlaceRules {
         }
         PlaceRules rules = new PlaceRules(id, ground, rim, depth, base, fx, fz, gates, role, weight, theme);
         rules.checkGates(problems);
-        for (MapFile.MapObject o : map.objects()) {
+        for (MapFile.MapObject o : map.placed()) {
             float x = o.position().x;
             float z = o.position().z;
             if (x < -SLACK || z < -SLACK || x > fx + SLACK || z > fz + SLACK) {

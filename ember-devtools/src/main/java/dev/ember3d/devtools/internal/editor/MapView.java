@@ -1,7 +1,10 @@
 package dev.ember3d.devtools.internal.editor;
 
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Quaternion;
+import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.IntIntMap;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
@@ -10,6 +13,7 @@ import dev.ember3d.scene3d.LevelException;
 import dev.ember3d.scene3d.LevelLoader;
 import dev.ember3d.scene3d.LevelNode;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -23,10 +27,16 @@ import java.util.Set;
  */
 final class MapView {
 
+    private static final Set<String> POSE = Set.of("position", "rotation", "scale", "parent", "attached");
+    private static final float SAME_SCALE = 1e-4f;
+
     private static final class Shown {
         JsonValue json;
         int entity;
         boolean broken;
+        /** Its place in the map; the entity has no parent (F3-104). */
+        final Matrix4 matrix = new Matrix4();
+        final Vector3 scale = new Vector3();   // when it was made
         /** The turn the entity has beyond the object's: the prefab's own. */
         final Quaternion own = new Quaternion();
     }
@@ -35,6 +45,7 @@ final class MapView {
     private final LevelLoader loader;
     private final MapDocument document;
     private final Map<Integer, Shown> shown = new HashMap<>();
+    private final IntIntMap numbers = new IntIntMap();   // by entity
     private final Transform pose = new Transform();
     private String base;
     private boolean baseShown;
@@ -51,6 +62,11 @@ final class MapView {
 
     /** Makes, changes and removes entities until the world shows the state. */
     void follow(MapDocument.State state) {
+        follow(new MapTree(state));
+    }
+
+    void follow(MapTree tree) {
+        MapDocument.State state = tree.state();
         if (!baseShown || !Objects.equals(base, state.base())) {
             showBase(state.base());
         }
@@ -58,22 +74,32 @@ final class MapView {
         for (MapDocument.Item item : state.items()) {
             gone.remove(item.number());
             Shown s = shown.computeIfAbsent(item.number(), n -> new Shown());
-            if (s.json == item.json()) {
+            Matrix4 matrix = tree.matrix(item);
+            if (s.json == item.json() && Arrays.equals(s.matrix.val, matrix.val)) {
                 continue;
             }
-            if (s.json != null && onlyMoved(s.json, item.json())) {
-                place(s.entity, s.own, item);
+            tree.pose(item, pose);
+            if (s.json != null && pose.scale.epsilonEquals(s.scale, SAME_SCALE) && onlyMoved(s.json, item.json())) {
+                place(s.entity, s.own);
             } else {
                 if (s.json != null) {
-                    world.destroy(s.entity);
+                    destroy(s);
                 }
-                make(s, item);
+                make(s, tree.alone(item));
+                s.scale.set(pose.scale);
+                numbers.put(s.entity, item.number());
             }
             s.json = item.json();
+            s.matrix.set(matrix);
         }
         for (int number : gone) {
-            world.destroy(shown.remove(number).entity);
+            destroy(shown.remove(number));
         }
+    }
+
+    private void destroy(Shown s) {
+        numbers.remove(s.entity, -1);
+        world.destroy(s.entity);
     }
 
     /** The environment the base names (F3-072), or null. */
@@ -84,7 +110,7 @@ final class MapView {
     /** Removes everything; the next {@link #follow} makes it again (an asset changed on disk). */
     void clear() {
         for (Shown s : shown.values()) {
-            world.destroy(s.entity);
+            destroy(s);
         }
         shown.clear();
         if (baseLevel != null) {
@@ -103,12 +129,7 @@ final class MapView {
 
     /** The object of an entity, or -1 for the base and everything else. */
     int number(int entity) {
-        for (Map.Entry<Integer, Shown> e : shown.entrySet()) {
-            if (e.getValue().entity == entity) {
-                return e.getKey();
-            }
-        }
-        return -1;
+        return numbers.get(entity, -1);
     }
 
     /** Whether the loader could not make the object, so that a plain marker stands for it. */
@@ -127,19 +148,18 @@ final class MapView {
         return baseRoom;
     }
 
-    /** Puts the transform where an object at the given pose would stand, the prefab's own turn included. */
-    private void place(int entity, Quaternion own, MapDocument.Item item) {
+    /** Puts the transform where an object at {@link #pose} stands, the prefab's own turn included. */
+    private void place(int entity, Quaternion own) {
         Transform t = world.get(entity, Transform.class);
-        item.pose(pose);
         t.position.set(pose.position);
         t.rotation.set(pose.rotation).mul(own);
         t.skipInterpolation();
     }
 
+    /** @param item without a parent, at {@link #pose} */
     private void make(Shown s, MapDocument.Item item) {
         s.entity = load(item);
         s.broken = s.entity == World.NONE;
-        item.pose(pose);
         if (s.broken) {
             s.entity = world.create();
             Transform t = world.add(s.entity, new Transform());
@@ -154,7 +174,10 @@ final class MapView {
         }
     }
 
-    /** The object's entity, made as a map with only this object; {@link World#NONE} when the loader cannot make it. */
+    /**
+     * The object's entity, made as a map with only this object, which has no parent; {@link World#NONE} when the
+     * loader cannot make it.
+     */
     int load(MapDocument.Item item) {
         JsonValue alone = document.json(null, null, List.of(item));
         IntArray made;
@@ -207,14 +230,14 @@ final class MapView {
         }
     }
 
-    /** Whether two versions of an object differ only in position and rotation. */
+    /** Whether two versions of an object differ only in where they are; their size is compared in the map. */
     private static boolean onlyMoved(JsonValue a, JsonValue b) {
         return same(a, b) && same(b, a);
     }
 
     private static boolean same(JsonValue a, JsonValue b) {
         for (JsonValue v = a.child; v != null; v = v.next) {
-            if (!v.name.equals("position") && !v.name.equals("rotation")
+            if (!POSE.contains(v.name)
                     && !PrefabDocument.same(v, MapDocument.value(b, v.name))) {
                 return false;
             }

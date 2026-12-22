@@ -42,6 +42,8 @@ in the **Open** panel on the right: a prefab, a map, or a model or room to look 
 | Ctrl + Z, Ctrl + Y | Undo, redo (Ctrl + Shift + Z too) |
 | Ctrl + S | Save the prefab or map |
 | Ctrl + D, Ctrl + A, Delete | Maps: duplicate, select all, delete |
+| Ctrl + G, Ctrl + P, Alt + P | Maps: group, set and clear the parent ([Hierarchy](editor/hierarchy.md)) |
+| Ctrl + C, X, V | Maps: copy, cut, paste, also to another map |
 | Esc | Maps: stop placing |
 | F5 | Maps: save and play |
 | F2 | Back to the game |
@@ -210,7 +212,7 @@ Your game also needs its golden tests updated, if it has tests that fix a seed's
 ## 9. Known limits
 - **One entity per prefab.** A lamp with its post and its light needs two objects in a map.
 - **Objects are picked by their box,** so a click beside a round or hollow thing may select it.
-- **No walls tool, no terrain, no copy between maps.** Build repeated pieces from duplicates.
+- **No walls tool, no terrain.** Build repeated pieces from duplicates and [groups](editor/hierarchy.md).
 - **Panel places are not remembered** between runs.
 - **A large map:** opening 200 objects took about 4 to 7 ms on the development PC, and checking them about 3 ms.
 - **Desktop only.** A phone plays maps but cannot edit them.

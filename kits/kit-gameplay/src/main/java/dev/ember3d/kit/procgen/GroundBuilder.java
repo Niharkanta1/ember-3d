@@ -667,7 +667,7 @@ public final class GroundBuilder implements StagedRoomBuilder {
             if (place.rules().ground == PlaceRules.Ground.KEEP) {
                 for (int i = from; i < out.size; i++) {
                     Transform t = world.get(out.get(i), Transform.class);
-                    if (t != null) {
+                    if (t != null && t.getParent() == World.NONE) {   // what is attached goes with its parent
                         float ground = area.heightAtLocal(t.position.x - area.minX(), t.position.z - area.minZ());
                         t.teleport(t.position.x, ground + t.position.y - place.floorY(), t.position.z);
                     }

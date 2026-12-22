@@ -190,8 +190,8 @@ class MapDocumentTest {
     @Test
     void whatCouldNotBeKeptIsNotOpened() {
         for (String[] each : new String[][] {
-                {"{ \"version\": 3, \"objects\": [] }", "not a map of version 1 or 2"},
-                {"{ \"version\": 1, \"components\": {} }", "not a map of version 1 or 2"},
+                {"{ \"version\": 4, \"objects\": [] }", "not a map of version 1 to 3"},
+                {"{ \"version\": 1, \"components\": {} }", "not a map of version 1 to 3"},
                 {"{ \"version\": 1, \"objects\": [ { \"spawn\": \"x\" } ] }", "object 1 has no name"},
                 {"{ \"version\": 1, \"objects\": [ 5 ] }", "object 1 has no name"},
                 {"{ \"version\": 1, \"objects\": [ { \"name\": \"a\" }, { \"name\": \"a\" } ] }", "two objects are called"},

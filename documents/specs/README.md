@@ -104,7 +104,7 @@
 | F3-101 | `demo-navmesh`: agents and crowds on navmeshes (`F3-101-DEMO-NAVMESH.md`) | 6 | `demos/demo-navmesh` | Implemented 2026-12-21 (phone: crowd step over budget, accepted) |
 | F3-102 | The editor program and projects (`F3-102-EDITOR-PROGRAM.md`) | 7 | new `ember-editor` (`dev.ember3d.editor`), `ember-core` (`ember.app`), Gradle | Implemented 2026-12-22 |
 | F3-103 | Undo, saving and recovery (`F3-103-EDITS-SAVING-RECOVERY.md`) | 7 | `ember-devtools`, `ember-editor` | Implemented 2026-12-22 |
-| F3-104 | Groups in maps, and the hierarchy panel (`F3-104-HIERARCHY-AND-GROUPS.md`) | 7 | `ember-core` (`ember.scene3d`), `ember-editor` | Approved 2026-12-22 |
+| F3-104 | Groups in maps, and the hierarchy panel (`F3-104-HIERARCHY-AND-GROUPS.md`) | 7 | `ember-core` (`ember.scene3d`), `ember-devtools`, `ember-editor` | Implemented 2026-12-22 |
 | F3-105 | Prefabs with children (`F3-105-PREFAB-CHILDREN.md`) | 7 | `ember-core` (`ember.data`), kits, `ember-editor` | Approved 2026-12-22 |
 | F3-106 | Asset browser and import (`F3-106-ASSET-BROWSER-IMPORT.md`) | 7 | `ember-editor`, `tools/asset-tools` | Approved 2026-12-22 |
 | F3-107 | Scene view with Blender's keys, inspector, materials (`F3-107-SCENE-VIEW-INSPECTOR-MATERIALS.md`) | 7 | `ember-editor`, `ember-core` (`ember.data`) | Approved 2026-12-22 |

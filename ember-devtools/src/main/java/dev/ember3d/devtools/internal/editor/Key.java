@@ -20,6 +20,10 @@ public record Key(boolean ctrl, boolean shift, boolean alt, int code) {
         return new Key(true, false, false, code);
     }
 
+    public static Key alt(int code) {
+        return new Key(false, false, true, code);
+    }
+
     public static Key ctrlShift(int code) {
         return new Key(true, true, false, code);
     }

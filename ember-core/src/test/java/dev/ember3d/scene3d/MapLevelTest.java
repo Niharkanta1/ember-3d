@@ -251,7 +251,7 @@ class MapLevelTest {
         assertThat(e).hasMessageStartingWith("Map 'map.bad' has problems");
         assertThat(e.problems()).containsExactly(
                 "map.bad, object \"typo\": unknown key \"postion\" (known: name, position, rotation, scale, prefab, "
-                        + "spawn, model, collider, set, properties)",
+                        + "spawn, model, collider, set, properties, parent, attached)",
                 "map.bad, object \"floor\": the base has a node with this name",
                 "map.bad, object \"no-model\": model 'model.crat' is not in the asset manifest",
                 "map.bad, object \"json-model\": model " + modelProblem(),

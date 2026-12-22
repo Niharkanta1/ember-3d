@@ -253,6 +253,7 @@ public final class EditorChecks {
             int dragged = program.openFile().steps();
             expect(dragged == 2, "a drag of a handle must be one step, there are " + dragged);
         });
+        hierarchy();
         then(() -> program.host().inside(() -> program.host().tools().playForCheck()));
         picture("map-played", 120);
         then(() -> {
@@ -340,6 +341,8 @@ public final class EditorChecks {
 
     private String prefab;
     private String object;
+    private String clipboard;
+    private int objectsBefore;
     private String logDock;
 
     /** Two files in tabs, keys, search, a link, text sizes, a panel that fails, and a changed layout. */
@@ -528,6 +531,68 @@ public final class EditorChecks {
             expect(program.openFile() != null, "the map must stay after an error in " + where);
         });
         picture("error-in-" + where, 5);
+    }
+
+    /** Groups, copies and frees objects of the open map with the keys, and drags one in the hierarchy (F3-104). */
+    private void hierarchy() {
+        then(() -> {
+            clipboard = Gdx.app.getClipboard().getContents();
+            pointer(handleX(200), handleY(), false);
+            key(GLFW.GLFW_KEY_A, GLFW.GLFW_MOD_CONTROL);
+        });
+        after(5, () -> key(GLFW.GLFW_KEY_G, GLFW.GLFW_MOD_CONTROL));
+        after(5, () -> {
+            objects("Ctrl + G must make one group", 1);
+            key(GLFW.GLFW_KEY_C, GLFW.GLFW_MOD_CONTROL);
+        });
+        after(5, () -> key(GLFW.GLFW_KEY_V, GLFW.GLFW_MOD_CONTROL));
+        after(5, () -> {
+            objects("Ctrl + V must add the group and all in it again", 2 + objectsBefore);
+            Gdx.app.getClipboard().setContents(clipboard == null ? "" : clipboard);
+        });
+        picture("hierarchy", 20);
+        after(3, () -> key(GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL));
+        after(5, () -> {
+            objects("Ctrl + Z must take the copies back", 1);
+            key(GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL);
+        });
+        after(5, () -> objects("and the group", 0));
+        // The third line dropped on the first: its child, and shown there.
+        after(5, () -> line(0, 2, false));
+        after(3, () -> line(0, 2, true));
+        for (int i = 1; i <= 4; i++) {
+            int step = i;
+            after(3, () -> line(step * 3, 2, true));
+        }
+        after(3, () -> line(12, 0, true));
+        picture("hierarchy-drag", 5);
+        after(3, () -> line(12, 0, false));
+        after(3, () -> ImGui.setWindowFocus("Object###editorObject"));
+        picture("hierarchy-dropped", 10);
+        after(3, () -> {
+            objects("a drop must add nothing", 0);
+            int steps = program.openFile().steps();
+            expect(steps == 3, "a drop must be one step, there are " + steps);
+        });
+    }
+
+    /** The pointer on a line of the hierarchy, which are counted from the first object. */
+    private void line(int right, int number, boolean down) {
+        String ini = ImGui.saveIniSettingsToMemory();
+        String place = ini.substring(ini.indexOf("[Window][editorHierarchy]"));
+        String[] at = place.substring(place.indexOf("Pos=") + 4).split("\\R", 2)[0].split(",");
+        float above = ImGui.getFrameHeight() + ImGui.getStyle().getWindowPaddingY()   // the tab and the filter
+                + ImGui.getFrameHeightWithSpacing();
+        pointer(Float.parseFloat(at[0]) + 60f + right, Float.parseFloat(at[1]) + above
+                + (number + 1.4f) * ImGui.getTextLineHeightWithSpacing(), down);   // the base is the first line
+    }
+
+    private void objects(String otherwise, int more) {
+        int now = program.host().tools().objects().size();
+        if (more == 1 && objectsBefore == 0) {
+            objectsBefore = now - 1;
+        }
+        expect(now == objectsBefore + more, otherwise + ": " + now + " objects, " + objectsBefore + " before");
     }
 
     /** Opens the yard and makes one undoable change, through what the panels call. */

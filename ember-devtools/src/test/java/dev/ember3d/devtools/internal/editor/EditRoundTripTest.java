@@ -28,7 +28,7 @@ class EditRoundTripTest {
 
     private static List<Example> examples() {
         List<Example> out = new ArrayList<>();
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < 9; i++) {
             MapDocument map = new MapDocument("map.yard", MapDocumentTest.json(MapDocumentTest.YARD));
             MapDocument.State s = map.state();
             MapDocument.State other = switch (i) {
@@ -40,6 +40,8 @@ class EditRoundTripTest {
                 case 5 -> s.with(s.items().get(1).withNumbers("position", 1f, 2f, 3.5f));
                 case 6 -> new MapDocument.State(s.base(), s.environment(),
                         List.of(s.items().get(2), s.items().get(0), s.items().get(3)), null);   // another order
+                case 7 -> new MapTree(s).grouped(List.of(s.items().get(0).number(), s.items().get(3).number()),
+                        map.make("group-1", MapDocumentTest.json("{}")));
                 default -> s.without(Set.of(s.items().get(3).number()))
                         .with(s.items().get(0).withNumbers("scale", 2f, 2f, 2f)).withBase("room.other");
             };

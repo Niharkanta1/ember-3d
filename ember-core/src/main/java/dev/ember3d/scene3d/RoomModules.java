@@ -120,7 +120,7 @@ public final class RoomModules {
         List<Piece> own = new ArrayList<>();
         for (MapFile.MapObject object : file.objects()) {
             own.add(new Piece(object.name(), object.where(), new JsonReader().parse(object.properties()),
-                    new Matrix4(object.position(), object.rotation(), object.scale())));
+                    file.worldPose(object, new Matrix4())));
         }
         boolean replaced = own.stream().anyMatch(Piece::isRoom);   // the map's room stands for the base's
         List<Piece> all = new ArrayList<>();

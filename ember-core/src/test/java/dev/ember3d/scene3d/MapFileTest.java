@@ -108,7 +108,7 @@ class MapFileTest {
         for (String[] each : new String[][] {
                 {"{ 'version': 1 }", "\"objects\" is required"},
                 {"{ 'objects': [] }", "\"version\" is required"},
-                {"{ 'version': 3, 'objects': [] }", "version 3 is not supported (current is 2)"},
+                {"{ 'version': 4, 'objects': [] }", "version 4 is not supported (current is 3)"},
                 {"[1]", "\"objects\" is required"},
                 {"", "\"objects\" is required"}}) {
             LevelException e = catchThrowableOfType(LevelException.class,

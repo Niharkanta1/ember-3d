@@ -71,7 +71,7 @@ public final class PlaceChecks {
         Quaternion yaw = new Quaternion(Vector3.Y, place.yawDegrees());
         Vector3 offset = new Vector3();
         Vector3 extent = new Vector3();
-        for (MapFile.MapObject o : map.objects()) {
+        for (MapFile.MapObject o : map.placed()) {
             if (!solids.box(o, offset, extent)) {
                 continue;
             }
@@ -139,7 +139,7 @@ public final class PlaceChecks {
         } else {
             List<MapFile.MapObject> points = new ArrayList<>();
             List<Integer> orders = new ArrayList<>();
-            for (MapFile.MapObject p : map.objects()) {
+            for (MapFile.MapObject p : map.placed()) {
                 int order = solids.pointOf(p, path);
                 if (order >= 0) {
                     points.add(p);

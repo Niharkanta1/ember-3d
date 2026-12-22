@@ -5,6 +5,7 @@ import com.badlogic.gdx.utils.ObjectIntMap;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.World;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -20,16 +21,18 @@ public final class Level {
     private final IntArray entities;
     private final LevelNode[] markers;
     private final ObjectIntMap<String> byNode;
+    private final Map<String, String> parents;   // of map objects, by name
     private final List<String> problems;
 
-    Level(World world, String asset, String environment, IntArray entities, LevelNode[] markers, ObjectIntMap<String> byNode,
-            List<String> problems) {
+    Level(World world, String asset, String environment, IntArray entities, LevelNode[] markers,
+            ObjectIntMap<String> byNode, Map<String, String> parents, List<String> problems) {
         this.world = world;
         this.asset = asset;
         this.environment = environment;
         this.entities = entities;
         this.markers = markers;
         this.byNode = byNode;
+        this.parents = parents;
         this.problems = List.copyOf(problems);
         for (LevelNode marker : markers) {
             marker.owner = this;
@@ -87,6 +90,25 @@ public final class Level {
             SpawnPoint point = world.get(entities.get(i), SpawnPoint.class);
             if (point != null && Objects.equals(point.tag, tag)) {
                 out.add(entities.get(i));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Adds the live entities of the map objects whose {@code parent} this entity's object was (F3-104),
+     * attached or not, in the order they were made, and returns {@code out}. Goes through the
+     * whole level; not for every frame.
+     */
+    public IntArray children(int entity, IntArray out) {
+        Objects.requireNonNull(out, "out");
+        int index = parents.isEmpty() ? -1 : indexOf(entity);
+        if (mine(index)) {
+            String name = markers[index].node;
+            for (int i = 0; i < entities.size; i++) {
+                if (name.equals(parents.get(markers[i].node)) && mine(i)) {
+                    out.add(entities.get(i));
+                }
             }
         }
         return out;

@@ -100,7 +100,7 @@ public final class NavLevelInput implements NavTileSource {
         for (MapFile.MapObject object : map.objects()) {
             if (object.prefab() == null) {
                 node(object.where(), object.properties(), object.model(), null,
-                        new Matrix4(object.position(), object.rotation(), object.scale()), null, reading);
+                        map.worldPose(object, new Matrix4()), null, reading);
             }
         }
         return finish("map", reading, out);

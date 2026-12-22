@@ -9,7 +9,7 @@
 | **Scene** / **Game**, in the middle | The map or prefab you edit, or the running game. It is the same panel; its name says which |
 | Tabs in it | The open maps, prefabs and models. A dot means changes that are not saved |
 | Toolbar in it | The commands used most. Blue is switched on. The small bar over the picture has the snap steps |
-| Left | While editing: **Map** (or **Objects**) and **Open**. While the game runs: **Entities** and **Time** |
+| Left | While editing: **[Hierarchy](hierarchy.md)** and **Map** (or **Objects**), and **Open**. While the game runs: **Entities** and **Time** |
 | Right | What is selected: **Object**, **Components** or **Inspector**; and **Place**, to add things to a map |
 | Below | **Log**, **Assets**, **Build** |
 | Status line | What the mouse does now, how many files are not saved, frames a second |
@@ -54,6 +54,8 @@ Up and Down choose, Enter does it, Escape closes. Grey entries cannot be done no
 | **F5** | Play the map | also while typing |
 | **Ctrl + =**, **Ctrl + -**, **Ctrl + 0** | Larger, smaller, standard text | also while typing |
 | W, E, R, X, G, C | Handles, axes, grid, shapes | only with the mouse over the scene |
+| **Ctrl + G**, **Ctrl + P**, **Alt + P** | [Group, set and clear the parent](hierarchy.md) | unless you type |
+| **Ctrl + C**, **Ctrl + X**, **Ctrl + V** | Copy, cut and paste objects | unless you type |
 | The others of [chapter 04b](../04b-map-and-prefab-editor.md) | Undo, duplicate, delete, look at ... | unless you type |
 
 While the game runs and has the keyboard, only the keys that work everywhere are the editor's; the rest are the game's.
