@@ -329,6 +329,11 @@ class ComponentSchemaTest {
                       "weight": { "kind": "float", "default": 1 },
                       "finished": { "kind": "boolean", "default": false }
                     },
+                    "BoneAttachment": {
+                      "bone": { "kind": "string", "default": "" },
+                      "offset": { "kind": "vector3", "default": [0, 0, 0] },
+                      "turn": { "kind": "vector3", "default": [0, 0, 0] }
+                    },
                     "RootMotion": {
                       "bone": { "kind": "string", "default": null },
                       "vertical": { "kind": "boolean", "default": false },

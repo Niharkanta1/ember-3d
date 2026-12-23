@@ -168,6 +168,15 @@ public final class Transform {
     }
 
     /**
+     * As {@link #skipInterpolation}, but counted as a movement and no jump: for code that places the entity anew each
+     * frame (F3-135), so that a trail behind it does not break.
+     */
+    public Transform settle() {
+        storePrevious();
+        return this;
+    }
+
+    /**
      * How often {@link #teleport} and {@link #skipInterpolation} were called. Code that follows an entity (a physics
      * body, F3-060) compares it to tell a jump from a movement.
      */

@@ -101,8 +101,9 @@ public final class EmberArchitectureRules {
         return List.of(
                 classes().that().resideInAPackage(kitBase + "..")
                         .should(useOnlyTheirOwnFeatureAndCommon(kitBase))
-                        .because("kit feature packages depend only on kit.common and talk through its events and "
-                                + "component interfaces (ADR3-007, ARCHITECTURE.md rule 7)")
+                        .because("kit feature packages depend only on kit.common, and kit.equipment on kit.inventory "
+                                + "and kit.stats too; they talk through its events and component interfaces (ADR3-007, "
+                                + "ARCHITECTURE.md rule 7)")
                         .allowEmptyShould(true),
                 slices().matching(kitBase + ".(*)..")
                         .should().beFreeOfCycles()
@@ -133,7 +134,8 @@ public final class EmberArchitectureRules {
                     JavaClass target = dependency.getTargetClass();
                     String feature = kitFeature(kitBase, target.getPackageName());
                     boolean allowed = feature == null || feature.equals(own)
-                            || (feature.equals("common") && !own.equals("common"));
+                            || (feature.equals("common") && !own.equals("common"))
+                            || own.equals("equipment") && Set.of("inventory", "stats").contains(feature);
                     if (!allowed && reported.add(target.getName())) {
                         events.add(SimpleConditionEvent.violated(origin, origin.getName() + " (kit." + own
                                 + ") depends on " + target.getName() + " (kit." + feature + ")"));

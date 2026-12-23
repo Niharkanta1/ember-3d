@@ -5,6 +5,7 @@ import com.badlogic.gdx.utils.reflect.Field;
 import dev.ember3d.animation.AnimationLayer;
 import dev.ember3d.animation.AnimationStates;
 import dev.ember3d.animation.Animator;
+import dev.ember3d.animation.BoneAttachment;
 import dev.ember3d.animation.RootMotion;
 import dev.ember3d.audio.SoundEmitter;
 import dev.ember3d.camera.CameraShake;
@@ -135,6 +136,7 @@ public final class ComponentRegistry {
         register(Mover.class, Mover::new);
         register(Animator.class, Animator::new);   // F3-026
         register(AnimationLayer.class, AnimationLayer::new);   // F3-068
+        register(BoneAttachment.class, BoneAttachment::new);   // F3-135
         register(RootMotion.class, RootMotion::new);
         register(AnimationStates.class, AnimationStates::new);   // F3-069
         register(ParticleEmitter.class, ParticleEmitter::new);   // F3-031

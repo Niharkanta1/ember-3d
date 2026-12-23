@@ -25,6 +25,9 @@ object, and in the game it moves and disappears as one.
 - **Gray lines** are inside another prefab. Their values can be changed for this prefab, but they can only be moved,
   renamed or deleted in their own.
 - **The root has no place,** since whoever spawns the prefab gives it. Rotate and Scale work.
+- **A part on a bone:** add the component `BoneAttachment` and choose the `bone`; the field offers those of the nearest
+  `Model` above it. The part then follows the bone, a lantern in a hand with its light, say. Move and turn it with
+  `offset` (metres) and `turn` (degrees): **G** and **R** have no effect, since the bone decides where it is.
 - **Names** must differ below the same parent, have no `/` or `.`, and not be the name of a component. Maps find a part
   by its names, `barrel/lamp`: after a rename, change the maps that override its values. They say so when they load.
 - **Physics:** the body belongs on the root. A child may have a `RigidBody` only if it is `KINEMATIC` or a trigger.

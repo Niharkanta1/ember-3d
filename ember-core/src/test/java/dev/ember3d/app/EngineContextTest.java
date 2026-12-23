@@ -104,7 +104,7 @@ class EngineContextTest {
                 "FollowCamera", "SideCamera", "FirstPersonCamera", "ViewModel", "CameraZone",
                         "EnvironmentArea",
                         "Collider", "Mover", "Animator",
-                "AnimationLayer", "RootMotion",
+                "AnimationLayer", "BoneAttachment", "RootMotion",
                 "AnimationStates", "ParticleEmitter", "EffectSource", "Trail", "BladeTrail", "Beam",
                 "SoundEmitter", "LevelNode", "SpawnPoint", "Bolt");
         EngineContext context = builder.build();

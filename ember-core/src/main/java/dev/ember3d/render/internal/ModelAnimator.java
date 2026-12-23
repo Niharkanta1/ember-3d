@@ -24,6 +24,18 @@ public interface ModelAnimator {
      */
     void animate(int entity, ModelInstance instance, AnimationController controller, boolean seen);
 
+    /** Gives the instance of an entity's model, placed and posed for this frame; null when there is none. */
+    interface Poser {
+        ModelInstance pose(int entity);
+    }
+
+    /**
+     * After {@link #beginFrame} and before everything else, lights too: places entities that hang on bones (F3-135).
+     * The {@code poser} calls {@link #animate} for the models it is asked for, and they are not animated again.
+     */
+    default void attach(Poser poser) {
+    }
+
     /** After the last {@link #animate} of a frame. */
     void endFrame();
 }

@@ -15,7 +15,7 @@ a level and ties the pages together.
 | [Quests](quests.md) | Writing quests, what is counted, warnings, the lines a game needs | I3-1370, 2026-12-23 |
 | [Undo, saving and recovery](saving.md) | Steps, saving, files changed by something else, after a crash | I3-1110, 2026-12-22 |
 | [The hierarchy and groups](hierarchy.md) | The tree of a map, its filter, groups and parents, copy between maps | I3-1120, 2026-12-22 |
-| [Prefabs with children](prefabs.md) | Building them, making them from a map's objects, changes of one object, unpacking | I3-1130, 2026-12-22 |
+| [Prefabs with children](prefabs.md) | Building them, making them from a map's objects, changes of one object, parts on bones, unpacking | I3-1380, 2026-12-23 |
 | [Assets](assets.md) | Finding by picture, dragging into maps and fields, import with FBX, renaming, deleting, private packs | I3-1140, 2026-12-22 |
 | [The scene view](scene-view.md) | Blender's keys: looking round, choosing, moving, snapping, hiding, measuring | I3-1150, 2026-12-22 |
 | [Several views](views.md) | Two or four views of a map, looks, what a camera sees, another map beside | I3-1152, 2026-12-22 |

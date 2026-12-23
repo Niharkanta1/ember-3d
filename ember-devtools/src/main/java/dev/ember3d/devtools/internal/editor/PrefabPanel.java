@@ -1,6 +1,7 @@
 package dev.ember3d.devtools.internal.editor;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.g3d.model.Node;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
@@ -106,6 +107,7 @@ final class PrefabPanel {
     private Schema over;
 
     private final Map<String, ImString> buffers = new HashMap<>();
+    private String hangsOn;     // the model above the entity shown, for the bones to choose from
     private String typing;      // the text field in use; its buffer is not overwritten
     private String typingNow;
     private int textColour;     // not greyed, for popups of greyed fields
@@ -139,6 +141,7 @@ final class PrefabPanel {
             parts(tree, part, document.id(), parts);
             ImGui.separator();
             PrefabTree.Node node = tree.node(part);
+            hangsOn = tree.hangsOn(part);
             ImGui.pushID(part);
             if (!node.isRoot()) {
                 child(tree, node, parts);
@@ -730,7 +733,9 @@ final class PrefabPanel {
         boolean clip = component.equals("Animator") && field.name().equals("clip");
         String kind = clip ? null : kind(component, field.name());
         String text = pick(component + "." + field.name(), field.name(), shown, kind,
-                clip ? clips(document) : names.of(document, component, field.name()),
+                clip ? clips(document)
+                        : component.equals("BoneAttachment") && field.name().equals("bone") ? bones(hangsOn)
+                        : names.of(document, component, field.name()),
                 () -> {
                     help(field);
                     resetMenu(document, component, field.name());
@@ -830,6 +835,19 @@ final class PrefabPanel {
             }
         }
         return out;
+    }
+
+    private List<String> bones(String model) {
+        List<String> out = new ArrayList<>();
+        if (model != null && assets.contains(model) && "model".equals(assets.type(model)) && assets.isLoaded(model)) {
+            assets.get(model, SceneAsset.class).scene.model.nodes.forEach(node -> bones(node, out));
+        }
+        return out;
+    }
+
+    private static void bones(Node node, List<String> out) {
+        out.add(node.id);
+        node.getChildren().forEach(child -> bones(child, out));
     }
 
     // ---- Keys with values ----

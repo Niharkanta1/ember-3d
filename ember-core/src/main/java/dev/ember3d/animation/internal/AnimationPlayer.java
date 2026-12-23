@@ -41,6 +41,7 @@ public final class AnimationPlayer implements ModelAnimator {
     private boolean anyOverride;
     /** The bones handed to each entity's {@link PoseOverride} (F3-089). */
     private final IntMap<InstanceBones> bones = new IntMap<>();
+    private final Attachments attachments = new Attachments();
     private float delta;
     private float alpha;
 
@@ -71,6 +72,11 @@ public final class AnimationPlayer implements ModelAnimator {
         this.delta = delta;
         this.alpha = alpha;
         controllers.beginFrame(world);
+    }
+
+    @Override
+    public void attach(Poser poser) {
+        attachments.place(world, characters, alpha, poser);
     }
 
     @Override

@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.Array;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.save.SaveData;
+import java.util.Collection;
 import java.util.List;
 
 /**
@@ -123,6 +124,30 @@ public final class Stats {
     public void rebase(String attribute) {
         attribute(attribute).rebase = true;
         dirty = true;
+    }
+
+    /**
+     * What the attribute would be without the modifiers of some sources and with others, for the arrows in a shop
+     * (F3-135); changes nothing.
+     *
+     * @param without the sources that would go
+     * @return NaN for an attribute without a base
+     */
+    public float preview(String attribute, Collection<String> without, List<Modifier> with) {
+        Attribute a = find(attribute);
+        if (a == null) {
+            return Float.NaN;
+        }
+        Stats other = new Stats();
+        for (int i = 0; i < entries.size; i++) {
+            if (!without.contains(entries.get(i).modifier.source())) {
+                other.entries.add(entries.get(i));
+            }
+        }
+        for (Modifier each : with) {
+            other.entries.add(new Entry(each, 0f));
+        }
+        return other.compute(a);
     }
 
     public int modifierCount() {

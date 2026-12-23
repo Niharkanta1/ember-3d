@@ -61,6 +61,20 @@ class PrefabTreeTest {
     }
 
     @Test
+    void theBonesAreOfTheNearestModelAbove() {
+        PrefabTree hero = new PrefabTree(json("""
+                { "version": 1, "components": { "Model": { "asset": "model.hero" } }, "children": [
+                    { "name": "hand", "children": [
+                      { "name": "lamp", "components": { "Model": { "asset": "model.lamp" } },
+                        "children": [ { "name": "flame" } ] } ] } ] }"""), PREFABS::get);
+        assertThat(hero.hangsOn("hand")).isEqualTo("model.hero");
+        assertThat(hero.hangsOn("hand/lamp")).isEqualTo("model.hero");
+        assertThat(hero.hangsOn("hand/lamp/flame")).isEqualTo("model.lamp");
+        assertThat(hero.hangsOn("")).isNull();
+        assertThat(tree.hangsOn("arm/lamp")).isNull();
+    }
+
+    @Test
     void overridesReachAChildByItsPath() {
         assertThat(PrefabTree.childOf("Outline.width")).isEmpty();
         assertThat(PrefabTree.childOf("Material.u_a.b")).isEmpty();

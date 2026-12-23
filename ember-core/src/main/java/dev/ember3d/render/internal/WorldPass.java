@@ -89,6 +89,12 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         final boolean skinned;
         /** Posed by the animation hook from the model's shared clips (F3-067), without a controller. */
         boolean posed;
+        /** The frame it was animated in, by the main loop or before it for what hangs on it (F3-135). */
+        int animated;
+        /** The frame in which something that hangs on it had it placed. */
+        int placed;
+        /** It was in view or cast a shadow in the last frame. */
+        boolean seen;
 
         Drawn(SceneAsset asset) {
             this(asset, null);
@@ -559,6 +565,12 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         }
         empty = false;
         prepareWindow(camera);
+        instances.beginFrame(modelStamp());
+        frameCount++;
+        if (animator != null) {
+            animator.beginFrame(world, delta, alpha);
+            animator.attach(poser);
+        }
         lights.update(world, alpha, lighting, camera, clearColor, library.devMode(), scenes.environment, stage);
         extras();
         DirectionalShadowLight shadowLight = lights.shadowLightThisFrame();
@@ -573,10 +585,6 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         instancedEntities.clear();
         int stamp = libraryStamp;
         beginInstancedFrame();
-        instances.beginFrame(modelStamp());
-        if (animator != null) {
-            animator.beginFrame(world, delta, alpha);
-        }
         IntArray entities = family.entities();
         for (int i = 0; i < entities.size; i++) {
             int entity = entities.get(i);
@@ -601,9 +609,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             ml.y = scale.y;
             ml.z = scale.z;
             if (near) {   // right before the camera, and nowhere else
-                if (animator != null && (drawn.posed || drawn.scene.animationController != null)) {
-                    animator.animate(entity, drawn.scene.modelInstance, drawn.scene.animationController, true);
-                }
+                animate(entity, drawn, true);
                 updated.add(drawn.scene);
                 nearScenes.add(drawn.scene);
                 lights.choose(ml.x, ml.y, ml.z, 0.5f, ml.points, ml.spots);
@@ -627,9 +633,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             }
             boolean casts = shadowLight != null
                     && (!model.cull || culling.castsShadow(ml.x, ml.y, ml.z, cullRadius));
-            if (animator != null && (drawn.posed || drawn.scene.animationController != null)) {
-                animator.animate(entity, drawn.scene.modelInstance, drawn.scene.animationController, inView || casts);
-            }
+            animate(entity, drawn, inView || casts);
             if (casts) {
                 shadowCasters.add(drawn.scene);
             }
@@ -691,6 +695,51 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             }
         }
         drawCalls = drawnCalls;
+    }
+
+    /** Once a frame. */
+    private void animate(int entity, Drawn drawn, boolean seen) {
+        drawn.seen = seen;
+        if (drawn.animated == frameCount || animator == null
+                || !drawn.posed && drawn.scene.animationController == null) {
+            return;
+        }
+        drawn.animated = frameCount;
+        animator.animate(entity, drawn.scene.modelInstance, drawn.scene.animationController, seen);
+    }
+
+    /** The model of an entity that something hangs on (F3-135), before the main loop comes to it. */
+    private com.badlogic.gdx.graphics.g3d.ModelInstance poseEarly(int entity) {
+        Drawn known = instances.get(entity);
+        if (known != null && known.placed == frameCount) {
+            return known.scene.modelInstance;
+        }
+        Model model = world.get(entity, Model.class);
+        Drawn drawn = model == null ? null : instances.update(entity, model, this);
+        if (drawn == null || !parts(entity, drawn, model, libraryStamp)) {   // which may change its scene
+            return null;
+        }
+        Matrix4 m = drawn.scene.modelInstance.transform;
+        drawn.placed = frameCount;
+        world.transforms().getInterpolatedWorldMatrix(entity, alpha, m);
+        // As in the last frame, or in view now; when only its shadow comes into view, it has an old pose for a frame.
+        boolean seen = drawn.seen || model.layer == nearLayer || !model.cull;
+        if (!seen) {
+            ModelLights ml = drawn.lights;
+            scale.set(ml.localX, ml.localY, ml.localZ).mul(m);
+            float x = scale.x;
+            float y = scale.y;
+            float z = scale.z;
+            m.getScale(scale);
+            float r = HANGING + ViewCulling.radius(ml.localRadius * Math.max(Math.abs(scale.x),
+                    Math.max(Math.abs(scale.y), Math.abs(scale.z))), drawn.skinned);
+            seen = lead.culling.inView(x, y, z, r);
+            for (int v = 0; v < others.size && !seen; v++) {
+                seen = others.get(v).culling.inView(x, y, z, r);
+            }
+        }
+        animate(entity, drawn, seen);
+        return drawn.scene.modelInstance;
     }
 
     /** Draws the colours of one of the other views into what is bound; after {@code draw}. */
@@ -1033,6 +1082,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         return instances.get(entity) == null ? null : world.get(entity, Model.class).asset;
     }
 
+    /** How far something on a bone may reach into the view while its owner is out of it, a lantern's light too. */
+    private static final float HANGING = 5f;
+
+    private final ModelAnimator.Poser poser = this::poseEarly;
+    private int frameCount;
     private EffectSink effects;
     private boolean softParticles;
     private final com.badlogic.gdx.graphics.Color openLight = new com.badlogic.gdx.graphics.Color();

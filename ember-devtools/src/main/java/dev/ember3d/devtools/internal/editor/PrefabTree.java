@@ -95,6 +95,20 @@ final class PrefabTree {
         return List.copyOf(nodes.values());
     }
 
+    /** The model whose bones an entity can hang on (F3-135): of the nearest above it that has one; or null. */
+    String hangsOn(String path) {
+        Node node = nodes.get(path);
+        while (node != null && node.parent != null) {
+            node = nodes.get(node.parent);
+            JsonValue model = node == null ? null : MapDocument.value(node.components, "Model");
+            JsonValue asset = model == null ? null : MapDocument.value(model, "asset");
+            if (asset != null && asset.isString()) {
+                return asset.asString();
+            }
+        }
+        return null;
+    }
+
     /** The tree of other data, which reads the same prefabs. */
     PrefabTree changed(JsonValue other) {
         return other == root ? this : new PrefabTree(other, prefabs);
