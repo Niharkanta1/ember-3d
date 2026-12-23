@@ -627,3 +627,17 @@ other (`ARCHITECTURE.md`, rule 7): the game joins them with a line each, and `de
 
 **Before I3-1400:** stories of our own need `inklecate` on the writer's computer, a download the developer has to allow
 (F3-132, question 1). The other tasks use stories that Ember2D has compiled already.
+
+## Phase 8 — Racing (specs written 2026-12-23, not reviewed)
+Cars that are prefabs with wheels, tracks that are points in a map, and drivers to race against. `kit.vehicle` knows no
+physics; `kit.physics` turns the wheels.
+
+**At a glance:**
+| Task | Spec | Status | Needs |
+|---|---|---|---|
+| I3-1410 Vehicles on ray-cast wheels | F3-138 | Next | — |
+| I3-1420 Tracks, checkpoints and laps | F3-139 | Open | I3-1410 |
+| I3-1430 Drivers | F3-140 | Open | I3-1420 |
+| I3-1440 The camera of a car | F3-141 | Open | I3-1410 |
+| I3-1450 `demo-racing` and its budgets | F3-142 | Open | all above |
+| G3-8 Guide chapter `08-racing.md` | — | Open; the exit gate | I3-1450 |
