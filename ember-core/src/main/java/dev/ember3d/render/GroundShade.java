@@ -5,8 +5,8 @@ import java.nio.ByteBuffer;
 
 /**
  * Darkens the world by a grid seen from above (F3-147): one byte a cell, 0 black and 255 as it is, eased over time and
- * smoothed between cells. Everything that stands in a dark cell is dark. Off until {@link #set} is called, and off again
- * when the scene's world changes; shaders pay for it only while it is on.
+ * smoothed between cells. Everything that stands in a dark cell is dark. Off until {@link #set} is called, and off
+ * again when the scene's world changes; shaders pay for it only while it is on.
  *
  * <pre>{@code
  * GroundShade shade = context.renderer().groundShade();

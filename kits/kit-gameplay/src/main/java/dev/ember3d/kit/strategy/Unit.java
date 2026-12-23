@@ -14,6 +14,8 @@ public final class Unit {
     /** What it is doing. */
     public enum State { STANDING, WALKING, STUCK }
 
+    @FieldHelp("its name in units.json; may be empty")
+    public String type = "";
     @FieldHelp(value = "how fast it walks", unit = "m/s", min = 0f)
     public float speed = 3.5f;
     @FieldHelp(value = "the room it takes", unit = "m", min = 0.1f, max = 0.9f)

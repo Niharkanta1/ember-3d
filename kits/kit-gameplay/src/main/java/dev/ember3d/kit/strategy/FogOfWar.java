@@ -1,7 +1,6 @@
 package dev.ember3d.kit.strategy;
 
 import com.badlogic.gdx.math.MathUtils;
-import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.IntArray;
@@ -22,8 +21,8 @@ import java.util.Objects;
 
 /**
  * What one team sees of the map (F3-147), in cells of 1 m: never seen, seen before, seen now. Made by everything of the
- * team with a {@link Sight}, spread over a few steps so that each cell is right within a quarter of a second. Give it to
- * the world's {@link FogSystem}.
+ * team with a {@link Sight}, spread over a few steps so that each cell is right within a quarter of a second. Give it
+ * to the world's {@link FogSystem}.
  *
  * <p>For the team that looks at the screen, {@link #hideOthers} stops drawing what it does not see: units of others
  * while out of sight; buildings, trees and the like until they are first seen. Those stay as they were last seen, also
@@ -53,6 +52,7 @@ public final class FogOfWar {
     private final Array<Reveal> reveals = new Array<>();
     private final IntMap<Known> known = new IntMap<>();
     private final Array<Known> gone = new Array<>();
+    private final Array<Known> ghosts = new Array<>();
     private final IntArray scratch = new IntArray();
     private final Vector3 at = new Vector3();
     private int step;
@@ -76,8 +76,7 @@ public final class FogOfWar {
         EntityRef ref;
         float x;
         float z;
-        final Array<Model> models = new Array<>();
-        final Array<Matrix4> places = new Array<>();
+        Looks looks;
         final IntArray ghosts = new IntArray();
     }
 
@@ -402,26 +401,9 @@ public final class FogOfWar {
         world.transforms().getWorldPosition(e, at);
         k.x = at.x;
         k.z = at.z;
-        if (hiding && k.models.isEmpty()) {
-            keepLook(k, e);
-        }
-    }
-
-    private void keepLook(Known k, int e) {
-        Model m = world.get(e, Model.class);
-        if (m != null && m.asset != null) {
-            Model copy = new Model(m.asset);
-            copy.material = m.material;
-            copy.instanced = m.instanced;
-            copy.tint.set(m.tint);
-            copy.node = m.node;
-            k.models.add(copy);
-            k.places.add(world.transforms().getWorldMatrix(e, new Matrix4()));
-        }
-        int from = scratch.size;
-        world.transforms().getChildren(e, scratch);
-        while (scratch.size > from) {
-            keepLook(k, scratch.pop());
+        if (hiding && k.looks == null) {
+            k.looks = new Looks();
+            k.looks.take(world, e);
         }
     }
 
@@ -440,15 +422,8 @@ public final class FogOfWar {
             int number = known.findKey(k, true, World.NONE);
             known.remove(number);
             if (!sees(k.x, k.z)) {
-                for (int m = 0; m < k.models.size; m++) {
-                    int g = world.create();
-                    Transform t = world.add(g, new Transform());
-                    k.places.get(m).getTranslation(t.position);
-                    k.places.get(m).getRotation(t.rotation, true);
-                    k.places.get(m).getScale(t.scale);
-                    t.settle();
-                    world.add(g, k.models.get(m));
-                    k.ghosts.add(g);
+                if (k.looks != null) {
+                    k.looks.show(world, k.ghosts);
                 }
                 ghosts.add(k);
             }
@@ -465,8 +440,6 @@ public final class FogOfWar {
             }
         }
     }
-
-    private final Array<Known> ghosts = new Array<>();
 
     /** Things shown that are no longer there (tests). */
     int ghosts() {

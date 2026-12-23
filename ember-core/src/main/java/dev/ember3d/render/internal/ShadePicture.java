@@ -36,8 +36,8 @@ final class ShadePicture implements GroundShade, TextureData, Disposable {
     @Override
     public void set(float x, float z, int width, int depth, float cell) {
         if (width <= 0 || depth <= 0 || width > MOST || depth > MOST || !(cell > 0f)) {
-            throw new IllegalArgumentException("a ground shade needs 1 to " + MOST + " cells each way and a cell above 0 "
-                    + "(was " + width + " x " + depth + ", " + cell + " m)");
+            throw new IllegalArgumentException("a ground shade needs 1 to " + MOST + " cells each way and a cell above "
+                    + "0 (was " + width + " x " + depth + ", " + cell + " m)");
         }
         if (width != this.width || depth != this.depth) {
             dispose();

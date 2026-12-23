@@ -14,6 +14,13 @@ public final class StrategyKit {
         registry.register(Unit.class, Unit::new)
                 .register(UnitFighter.class, UnitFighter::new)
                 .register(Armour.class, Armour::new)
-                .register(Sight.class, Sight::new);
+                .register(Sight.class, Sight::new)
+                .register(Building.class, Building::new)
+                .register(Construction.class, Construction::new)
+                .register(Builder.class, Builder::new)
+                .register(ResourceNode.class, ResourceNode::new)
+                .register(Gatherer.class, Gatherer::new)
+                .register(Production.class, Production::new)
+                .register(StartPlace.class, StartPlace::new);
     }
 }

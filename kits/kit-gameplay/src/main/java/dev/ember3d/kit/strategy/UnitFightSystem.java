@@ -24,9 +24,9 @@ import dev.ember3d.kit.selection.Selectable;
 import java.util.Objects;
 
 /**
- * Makes every {@link UnitFighter} fight (F3-147), in fixed steps: the orders {@code attack} and {@code attack-move}, and
- * by their mood those without an order. Add it after {@link Orders} and before {@link GroupMoveSystem}, which walks for
- * it. Targets are whatever has {@code Health}, another {@code Team} that is not neutral, and is seen by the team's
+ * Makes every {@link UnitFighter} fight (F3-147), in fixed steps: the orders {@code attack} and {@code attack-move},
+ * and by their mood those without an order. Add it after {@link Orders} and before {@link GroupMoveSystem}, which walks
+ * for it. Targets are whatever has {@code Health}, another {@code Team} that is not neutral, and is seen by the team's
  * {@link FogOfWar}, if it has one.
  */
 @PublicApi

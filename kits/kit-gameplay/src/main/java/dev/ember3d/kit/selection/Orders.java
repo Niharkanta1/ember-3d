@@ -143,6 +143,17 @@ public final class Orders extends EntitySystem {
         }
     }
 
+    /**
+     * The system that carries the unit's order out goes on with another one in its place, such as the next tree when
+     * the first is gone. Nothing is told, and the orders behind it stay.
+     */
+    public void change(int unit, Order order) {
+        OrderQueue q = world().get(unit, OrderQueue.class);
+        if (q != null && q.now != null) {
+            q.now = Objects.requireNonNull(order, "order");
+        }
+    }
+
     private static void next(OrderQueue q) {
         q.now = q.next.isEmpty() ? null : q.next.removeIndex(0);
         q.serial++;
