@@ -623,7 +623,7 @@ other (`ARCHITECTURE.md`, rule 7): the game joins them with a line each, and `de
 | I3-1380 Things in the hand, and equipment | F3-135 | Done 2026-12-23 | — |
 | I3-1390 A clock, and people with a day | F3-136 | Done 2026-12-23 | I3-1350 (`Busy`) |
 | I3-1400 `demo-rpg3d` and its budgets | F3-137 | Done on the desktop 2026-12-23; **the phone's runs are open** (none was attached) | all above; `inklecate` |
-| G3-7c Guide chapter `07c-rpg.md` | — | Next; the exit gate | I3-1400 |
+| G3-7c Guide chapter `07c-rpg.md` | — | Written 2026-12-23, not read by the developer; the gate waits for that and for the phone | I3-1400 |
 
 **Before I3-1400:** stories of our own need `inklecate` on the writer's computer, a download the developer has to allow
 (F3-132, question 1). The other tasks use stories that Ember2D has compiled already.
