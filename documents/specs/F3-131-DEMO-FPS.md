@@ -57,7 +57,7 @@ Touch controls for shooting are hard: a light aim help for touch only (`aimHelp`
 
 **Checked**
 1. `DepotTest`: from the start over the switch to the way out, without soldiers; the run `walk` does it in a window.
-   **On the phone: not run,** it was locked.
+   On the phone the runs `walk` and `fight` were played to the goal.
 2. `DepotFightTest`. In a longer series the script won 15 of 16 fights from cover and none of 10 in the open. No two
    fights are the same (the navmesh is worked on in the background), so the test may try three times from cover.
 3. `runChecks -Ppart=fps`: opens without problems, its navmesh is current, F5 plays it.
@@ -72,6 +72,23 @@ Touch controls for shooting are hard: a light aim help for touch only (`aimHelp`
 
 - F3-127, criterion 5: in a picture looking down, the player's shadow is there and the body is not.
 
-**Not checked:** everything on the phone: criterion 1 there, its budgets, touch and `aimHelp`, the time of the near
-layer (F3-128) and of cover (F3-130). `tools/dev-scripts/phone-fps.sh` is written but has not run once. Nobody has
-played the demo by hand, so how aiming, recoil and the soldiers feel is open.
+**On the phone** (RMX3461, debug build, *Medium*, as phones start), by `tools/dev-scripts/phone-fps.sh`:
+
+| Run | Display, median | Pictures over 20 ms | Longest | Own work, median and 99% |
+|---|---|---|---|---|
+| `fight`, to its goal | 16.7 ms | 1 of 2,335 (0.04%) | 33.3 ms | 14.2 and 18.6 ms |
+| `walk`, to its goal | 16.7 ms | 1 of 1,755 (0.06%) | 50.0 ms | 14.1 and 18.8 ms |
+| `range`, 94 hits | 16.7 ms | 0 of 1,800 | 17.7 ms | 13.9 and 17.9 ms |
+| `fight` again, after the changes below; the player fell | 16.7 ms | 0 of 1,800 | 17.4 ms | 14.3 and 19.0 ms |
+
+- The budget is held, with little to spare: the program's own work, which includes waiting for the picture, is about
+  14 of 16.7 ms.
+- Touch: looking, ducking, aiming, firing and the pause menu by injected touches, seen in pictures. Walking and the
+  launcher were used in one run by someone holding the phone, not by the script.
+- **Loading** took 8.8 s after the engine's start. The search for cover had a fixed number of rays a frame; now it has
+  30 ms of each frame: 6.9 s. The rest was not looked into.
+- The rifle's sight is held further away: up close it hid half the screen.
+
+**Not checked:** the time of the near layer (F3-128) and of cover (F3-130) by themselves, only within the whole frame;
+`aimHelp`; how aiming, recoil and the soldiers feel in the hand. A player who stands still at the start is shot within
+seconds, which may be too hard.

@@ -7,7 +7,7 @@ You need physics and characters ([chapter 05](05-physics-and-platformers.md)), b
 ([chapter 02](02-collision-combat-and-ai.md)) and navmeshes ([chapter 06](06-navmeshes.md)).
 
 > **Status:** written for Phase 7b (G3-7b) from the delivered code and `demo-fps`. The level was played by scripts,
-> with and without a window; no person has played it with a mouse or with fingers yet. The developer has not read the
+> on the desktop and on a phone; how it plays by hand has not been judged yet. The developer has not read the
 > chapter yet (*take best default for any approvals*, 2026-12-23).
 
 ![The yard and the hall of the Depot](../specs/F3-131-depot.png)

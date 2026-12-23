@@ -71,7 +71,9 @@ final class DepotPlay implements Disposable {
     private static final float SEARCHES = 7f;
     /** Cover is looked for in circles of this size beside each other. */
     private static final float FINDER_RADIUS = 17f;
-    private static final int LOADING_CASTS = 600;
+    private static final int LOADING_CASTS = 200;
+    /** While it loads, so long a frame is spent on looking for cover. */
+    private static final long LOADING_NANOS = 30_000_000L;
     private static final int PLAYING_CASTS = 24;
     /** Unhurt for so long the player's health comes back, so much a second. */
     private static final float HEALS_AFTER = 5f;
@@ -336,8 +338,11 @@ final class DepotPlay implements Disposable {
             obstacles.rebuildsPerSecond = 8;
             find();
         }
-        if (!look(LOADING_CASTS)) {
-            return false;
+        long until = System.nanoTime() + LOADING_NANOS;
+        while (!look(LOADING_CASTS)) {
+            if (System.nanoTime() > until) {
+                return false;
+            }
         }
         for (int i = 0; i < soldiers.alive(); i++) {
             world.get(soldiers.get(i), Brain.class).state = "guard";

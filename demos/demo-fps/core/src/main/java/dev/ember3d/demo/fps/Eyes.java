@@ -28,7 +28,7 @@ final class Eyes {
     /** The help for fingers: towards whom it aims within so many degrees, by so much a second. */
     private static final float HELP_ANGLE = 4f;
     private static final float HELP_SPEED = 5f;
-    private static final float[][] SIGHTS = {{0f, -0.062f, 0.34f}, {0f, -0.086f, 0.2f}, {0f, -0.125f, 0.22f}};
+    private static final float[][] SIGHTS = {{0f, -0.062f, 0.34f}, {0f, -0.086f, 0.36f}, {0f, -0.125f, 0.22f}};
     private static final float[][] HIPS = {{-0.17f, -0.19f, 0.5f}, {-0.2f, -0.23f, 0.5f}, {-0.25f, -0.24f, 0.55f}};
     private static final float[][] MUZZLES = {{0f, 0.03f, 0.2f}, {0f, 0.025f, 0.62f}, {0f, 0.02f, 0.46f}};
     private static final String[] MODELS = {"model.held-pistol", "model.held-rifle", "model.held-launcher"};
