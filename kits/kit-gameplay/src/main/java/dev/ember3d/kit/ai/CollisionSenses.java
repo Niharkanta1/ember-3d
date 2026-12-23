@@ -34,6 +34,12 @@ final class CollisionSenses implements SenseQueries {
         return lineOfSight(target, eye.x, eye.z, other.x, other.z, eye.y, mask);
     }
 
+    /** On the plane, at the height of {@code from}. */
+    @Override
+    public boolean clear(Vector3 from, Vector3 to, int mask) {
+        return lineOfSight(World.NONE, from.x, from.z, to.x, to.z, from.y, mask);
+    }
+
     /** Whether a ray at height y from (x0, z0) to (x1, z1) meets no wall; actors (and both ends) are stepped past. */
     private boolean lineOfSight(int to, float x0, float z0, float x1, float z1, float y, int mask) {
         float dx = x1 - x0;

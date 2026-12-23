@@ -67,6 +67,7 @@ public final class WeaponSystem extends EntitySystem {
             w.firing = intent.firing;
             w.aimX = intent.aimX;
             w.aimZ = intent.aimZ;
+            w.aimY = intent.aimY;
         }
         if (w.cooldownLeft > 0f) {
             w.cooldownLeft = Math.max(0f, w.cooldownLeft - delta);
@@ -205,6 +206,11 @@ public final class WeaponSystem extends EntitySystem {
         float y = position.y + w.muzzleHeight;
         float up = 0f;
         float flat = 1f;
+        if (!w.aimed && w.aimY != 0f && (w.aimX != 0f || w.aimZ != 0f)) {
+            float whole = (float) Math.sqrt(len * len + w.aimY * w.aimY);
+            up = w.aimY / whole;
+            flat = len / whole;
+        }
         if (w.aimed) {
             mx = position.x + w.gunX;
             y = position.y + w.gunY;

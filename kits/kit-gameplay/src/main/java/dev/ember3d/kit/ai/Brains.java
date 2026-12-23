@@ -167,6 +167,48 @@ public final class Brains {
         };
     }
 
+    /**
+     * Goes to a place that hides it from the enemy it is aware of (F3-130). Needs a {@link CoverUser}.
+     *
+     * @param squads may be null
+     * @param inCover the state for when it is there, or there is no cover: {@link #peekAndShoot}
+     * @param onLost the state for when it has forgotten the enemy
+     */
+    public static AiState takeCover(CoverPoints cover, SquadSystem squads, String inCover, String onLost) {
+        return new CoverStates.Take(Objects.requireNonNull(cover, "cover"), squads, false,
+                Objects.requireNonNull(inCover, "inCover"), Objects.requireNonNull(onLost, "onLost"));
+    }
+
+    /** As {@link #takeCover}, to a place from which it sees the enemy from another side. */
+    public static AiState flank(CoverPoints cover, SquadSystem squads, String inCover, String onLost) {
+        return new CoverStates.Take(Objects.requireNonNull(cover, "cover"), squads, true,
+                Objects.requireNonNull(inCover, "inCover"), Objects.requireNonNull(onLost, "onLost"));
+    }
+
+    /**
+     * Hides at its place, comes out to shoot when its squad lets it, and hides again; it goes to another place when it
+     * is seen there or has shot often enough (F3-130). It aims and fires through its {@code Intent}.
+     *
+     * @param flank the state of {@link #flank} for the one of the squad with that role, or null
+     */
+    public static AiState peekAndShoot(CoverPoints cover, SquadSystem squads, String takeCover, String flank,
+            String onLost) {
+        return new CoverStates.Shoot(Objects.requireNonNull(cover, "cover"), squads,
+                Objects.requireNonNull(takeCover, "takeCover"), flank, Objects.requireNonNull(onLost, "onLost"));
+    }
+
+    /**
+     * Goes to where the enemy was seen last and looks around there (F3-130).
+     *
+     * @param seconds how long it stands and looks, without its ways
+     * @param seed the same seed, the same points
+     */
+    public static AiState search(NavBackend nav, SquadSystem squads, float seconds, long seed, String onSight,
+            String onGiveUp) {
+        return new CoverStates.Search(Objects.requireNonNull(nav, "nav"), squads, seconds, seed,
+                Objects.requireNonNull(onSight, "onSight"), Objects.requireNonNull(onGiveUp, "onGiveUp"));
+    }
+
     /** Whether it has stood long enough to go on. */
     private static boolean rested(Walker w, float restSeconds, float delta) {
         if (w.state == Walker.State.WALKING) {

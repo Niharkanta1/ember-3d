@@ -86,6 +86,8 @@ public final class Weapon {
     /** The aim on the ground (x, z); zero aims along the shooter's facing. */
     public float aimX;
     public float aimZ;
+    /** How far up it aims for the length of (aimX, aimZ); 0 is level (F3-130). */
+    public float aimY;
 
     // ---- state, written by WeaponSystem ----
     /** Seconds before the next volley may start. */

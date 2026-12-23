@@ -71,6 +71,7 @@ include 'demos:demo-tiles:android'
 include 'demos:demo-editor:core'     // Phase 7 exit demo: levels made in the editor (I3-1250, F3-117)
 include 'demos:demo-editor:desktop'
 include 'demos:demo-editor:android'
+include 'demos:demo-fps:core'        // Phase 7b exit demo: a first-person level (I3-1340, F3-131)
 include 'demos:demo-navmesh:core'    // Phase 6 exit demo: navmeshes, crowds, streaming (I3-1060, F3-101)
 include 'demos:demo-navmesh:desktop'
 include 'demos:demo-navmesh:android'

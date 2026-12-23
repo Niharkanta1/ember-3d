@@ -57,16 +57,22 @@ public final class PhysicsSenses implements SenseQueries {
         return false;
     }
 
+    @Override
+    public boolean clear(Vector3 from, Vector3 to, int mask) {
+        way.set(to).sub(from);
+        return way.isZero() || reaches(World.NONE, from, World.NONE, mask);
+    }
+
     private boolean reaches(int looker, Vector3 eye, int target, int mask) {
         float length = way.len();
-        if (!physics.raycast(eye, way, length, mask, looker, hit) || hit.entity == target) {
+        if (!physics.raycast(eye, way, length, mask, looker, hit) || target != World.NONE && hit.entity == target) {
             return true;
         }
         past.clear();
         past.add(looker);
         for (int skip = 0; skip < MAX_SKIPS && isActor(hit.entity); skip++) {
             past.add(hit.entity);
-            if (!physics.raycast(eye, way, length, mask, past, hit) || hit.entity == target) {
+            if (!physics.raycast(eye, way, length, mask, past, hit) || target != World.NONE && hit.entity == target) {
                 return true;
             }
         }

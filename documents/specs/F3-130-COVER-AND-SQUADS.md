@@ -1,7 +1,7 @@
 # F3-130 — Cover and squads
 
-- Status: Ready 2026-12-23: written for Phase 7b under the developer's standing approval ("proceed with implementation
-  dont wait for approval. take best default for any approvals", 2026-12-23); not reviewed by them yet
+- Status: Implemented 2026-12-23. Written for Phase 7b under the developer's standing approval ("proceed with
+  implementation dont wait for approval. take best default for any approvals", 2026-12-23); not reviewed by them yet
 - Phase: 7b
 - Module / package: `kit.ai`
 - Depends on: F3-030 (brains, senses), F3-085 (noise), F3-096 (raycasts, random points), F3-100 (walkers)
@@ -59,3 +59,24 @@ Eight enemies in two squads: 0.5 ms a step on the phone, at most 12 casts a step
 
 ## Risks
 What looks clever is judged by playing. The debug drawing (points, who has them, roles) is part of the task for that.
+
+## Implementation notes (I3-1330, 2026-12-23)
+- `CoverPoints`, `CoverFinder`, `CoverWish`, `CoverSpot`, `CoverUser`, `Squad`, `SquadSystem`, `SquadMember`,
+  `SquadRole` and `CoverDebugView` in `kit.ai`; the states `Brains.takeCover`, `flank`, `peekAndShoot`, `search`.
+- `SenseQueries.clear(from, to, mask)`: a line that only the level blocks; for the plane and for physics.
+- `Intent.aimY` and `Weapon.aimY`: enemies aim up and down; 0 shoots level as before.
+- **Hidden** means legs and both shoulders. Who hides may stand up to 0.4 m along its cover from the place found: a
+  place in the middle of a crate's side alone did not hide both shoulders from someone at an angle.
+- A search looks closely at the four best places (`CoverWish.looks`); a search that failed goes on with the next four.
+- The rays: 24 a step (`CoverPoints.raysPerStep`), not 12. One search may pass the limit; the next then waits a step.
+- One seen for longer than 2 s changes its place without the squad's permit. Who has no cover fights in the open and
+  looks again.
+- The tests are in one class, `CoverTest` of `demos/demo-fps`: they need `kit-nav` and `kit-physics` at once, and the
+  module rules let neither depend on the other.
+
+**Measured** (desktop, tests): hidden within 4 s in 20 of 20 starts; never more than two of six shooting in two
+minutes, and each had its turn; a step of eight in cover with physics: median 0.03 ms, no garbage. Not measured on the
+phone yet: that comes with `demo-fps`.
+
+**Deviation:** places from map objects with the property `cover` are read by the game, which calls `CoverPoints.add`;
+the kit does not know maps.

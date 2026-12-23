@@ -18,6 +18,8 @@ public final class Intent {
     /** Where to aim (x, z); zero aims along the facing. */
     public float aimX;
     public float aimZ;
+    /** How far up it aims for the length of (aimX, aimZ): 0 is level, as on the plane (F3-130). */
+    public float aimY;
     /** Fire while true. */
     public boolean firing;
     /** A one-step request to dodge, cleared by whoever acts on it. */

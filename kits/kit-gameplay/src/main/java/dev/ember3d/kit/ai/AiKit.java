@@ -10,11 +10,13 @@ public final class AiKit {
     private AiKit() {
     }
 
-    /** {@link Senses}, {@link Brain}, {@link Swarm} and {@link Walker}. */
+    /** {@link Senses}, {@link Brain}, {@link Swarm}, {@link Walker}, {@link CoverUser} and {@link SquadMember}. */
     public static void register(ComponentRegistry registry) {
         registry.register(Senses.class, Senses::new)
                 .register(Brain.class, Brain::new)
                 .register(Swarm.class, Swarm::new)
-                .register(Walker.class, Walker::new);
+                .register(Walker.class, Walker::new)
+                .register(CoverUser.class, CoverUser::new)   // F3-130
+                .register(SquadMember.class, SquadMember::new);
     }
 }
