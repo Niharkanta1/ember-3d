@@ -1,0 +1,13 @@
+{ "version": 1, "quests": [
+  { "id": "lantern", "title": "quest.lantern", "rewards": { "coin": 50, "stew": 2 }, "stages": [
+    { "id": "find", "text": "quest.lantern.find", "objectives": [
+      { "id": "lantern", "text": "quest.lantern.find.lantern", "have": "item:lantern", "place": "crypt" },
+      { "id": "bones", "text": "quest.lantern.find.bones", "count": "bones", "need": 8, "optional": true } ] },
+    { "id": "return", "text": "quest.lantern.return", "choice": ["keep"], "objectives": [
+      { "id": "back", "text": "quest.lantern.return.back", "flag": "lantern.back", "place": "mill-yard" } ] },
+    { "id": "keep", "text": "quest.lantern.keep", "end": "failed" } ] },
+  { "id": "herbs", "title": "quest.herbs", "rewards": { "coin": 15, "stew": 2 }, "stages": [
+    { "id": "pick", "text": "quest.herbs.pick", "objectives": [
+      { "id": "herbs", "text": "quest.herbs.pick.herbs", "have": "item:herb", "need": 3, "place": "herb-spot" } ] },
+    { "id": "bring", "text": "quest.herbs.bring", "objectives": [
+      { "id": "given", "text": "quest.herbs.bring.given", "flag": "herbs.given", "place": "inn-bar" } ] } ] } ] }

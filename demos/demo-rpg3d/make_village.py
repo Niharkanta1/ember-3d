@@ -181,6 +181,7 @@ def models():
     model("logs", [((-.5, 0, .1), (.5, .22, .32), WOOD), ((-.5, 0, -.32), (.5, .22, -.1), PLANK),
                    ((-.5, .22, -.11), (.5, .44, .11), WOOD)])
     clothes()
+    things()
 
 
 def clothes():
@@ -206,7 +207,7 @@ def clothes():
 
     def head(name, hair, back=.0, extra=()):
         boxes = [((-.5, .72, -.5), (.5, .98, .46), hair), ((-.54, .3 - back, -.55), (.54, .9, -.2), hair),
-                 ((-.56, .5, -.4), (-.46, .85, .2), hair), ((.46, .5, -.4), (.56, .85, .2), hair)]
+                 ((-.62, .08, -.42), (-.46, .85, .24), hair), ((.46, .08, -.42), (.62, .85, .24), hair)]
         model("hair-" + name, boxes + list(extra))
     brown, grey, red, blond, black = (.32, .20, .12), (.70, .69, .67), (.68, .30, .14), (.86, .70, .38), (.12, .11,
                                                                                                           .12)
@@ -228,6 +229,47 @@ def clothes():
     model("tool-spoon", [((-.04, -.2, -.04), (.04, .45, .04), WOOD), ((-.1, .4, -.05), (.1, .62, .05), PLANK)])
 
 
+def things():
+    """What one can have, hold and use, in the size it has in the world; what is held in the figure's size."""
+    blue = (.46, .52, .86)
+    model("herb", [((-.02, 0, -.02), (.02, .3, .02), GREEN), ((-.16, .1, -.03), (.16, .16, .03), (.74, .82, .78)),
+                   ((-.03, .18, -.14), (.03, .24, .14), (.74, .82, .78)), ((-.08, .3, -.08), (.08, .44, .08), blue),
+                   ((.12, 0, .1), (.16, .22, .14), GREEN), ((.08, .22, .06), (.2, .32, .18), blue)])
+    model("coin", [((-.14, .02, -.14), (.14, .06, .14), GOLD), ((-.1, .06, -.1), (.12, .1, .12), GOLD)])
+    model("bowl", [((-.18, 0, -.18), (.18, .12, .18), WOOD), ((-.14, .12, -.14), (.14, .14, .14), (.72, .42, .2))])
+    model("arrow", [((-.015, -.015, -.35), (.015, .015, .35), WOOD), ((-.04, -.04, .35), (.04, .04, .45), IRON),
+                    ((-.05, -.01, -.35), (.05, .01, -.2), CREAM)])
+    model("arrows", [((-.16 + .1 * i, .02, -.4), (-.12 + .1 * i, .06, .4), WOOD) for i in range(4)]
+          + [((-.18 + .1 * i, .01, .36), (-.1 + .1 * i, .08, .46), IRON) for i in range(4)])
+    make_tiles.model("key", [((-.03, .02, -.3), (.03, .08, .1), GOLD), ((-.12, .02, .1), (.12, .08, .3), GOLD),
+                             ((.03, .02, -.28), (.12, .08, -.2), GOLD)])
+    model("lantern", [((-.14, 0, -.14), (.14, .05, .14), IRON), ((-.14, .36, -.14), (.14, .42, .14), IRON),
+                      ((-.05, .42, -.05), (.05, .52, .05), IRON)]
+          + [((x, .05, z), (x + .03, .36, z + .03), IRON) for x in (-.13, .1) for z in (-.13, .1)])
+    model("flame", [((-.09, .06, -.09), (.09, .34, .09), (.9, .5, .2))])
+    model("held-knife", [((-.04, -.15, -.05), (.04, .12, .05), WOOD), ((-.02, .12, -.06), (.02, .55, .05), IRON)])
+    model("held-sword", [((-.04, -.2, -.05), (.04, .1, .05), BEAM), ((-.06, .1, -.24), (.06, .18, .24), GOLD),
+                         ((-.025, .18, -.08), (.025, 1.25, .08), (.72, .76, .80))])
+    model("held-axe", [((-.05, -.6, -.05), (.05, 1.2, .05), BEAM),
+                       ((-.04, .75, .05), (.04, 1.25, .48), (.66, .70, .74)),
+                       ((-.04, .85, -.3), (.04, 1.15, -.05), IRON)])
+    model("held-bow", [((-.04, -.18, -.05), (.04, .18, .05), BEAM), ((-.03, .18, -.14), (.03, .55, -.02), WOOD),
+                       ((-.03, .5, -.3), (.03, .85, -.12), WOOD), ((-.03, -.55, -.14), (.03, -.18, -.02), WOOD),
+                       ((-.03, -.85, -.3), (.03, -.5, -.12), WOOD), ((-.008, -.84, -.3), (.008, .84, -.28), CREAM)])
+    model("held-shield", [((-.42, -.5, .1), (.42, .42, .18), WOOD), ((-.3, -.68, .1), (.3, -.5, .18), WOOD),
+                          ((-.46, .34, .08), (.46, .46, .2), IRON), ((-.12, -.14, .18), (.12, .12, .26), IRON)])
+    model("held-cap", [((-.6, .55, -.6), (.6, 1.1, .56), (.50, .34, .20)), ((-.62, .5, -.62), (.62, .62, .62), BEAM)])
+    model("held-helmet", [((-.62, .5, -.62), (.62, 1.14, .58), (.62, .66, .70)), ((-.07, .1, .5), (.07, .8, .64), IRON),
+                          ((-.64, .1, -.6), (-.52, .6, .2), IRON), ((.52, .1, -.6), (.64, .6, .2), IRON)])
+    model("held-coat", [((-.56, -.5, -.42), (.56, .44, .42), (.44, .30, .19)),
+                        ((-.58, .28, -.44), (.58, .5, .44), CREAM),
+                        ((-.05, -.5, .42), (.05, .28, .46), GOLD)])
+    model("crypt-gate", [((-3.2, 0, -1), (-1.2, 3.6, 1), STONE), ((1.2, 0, -1), (3.2, 3.6, 1), STONE),
+                         ((-3.4, 3.4, -1.1), (3.4, 4.3, 1.1), DARK), ((-2, 4.3, -.9), (2, 4.9, .9), STONE),
+                         ((-1.2, 0, -.9), (1.2, 3.4, -.7), (.05, .05, .07)), ((-.35, 3.6, 1.1), (.35, 4.2, 1.2), PALE),
+                         ((-1.2, 0, -.7), (1.2, .06, 1), DARK)])
+
+
 # ---- Prefabs ---------------------------------------------------------------------------------------------------------
 
 def prefab(name, components, children=()):
@@ -241,11 +283,11 @@ def tiled(name, **more):
     return {"asset": "model." + name, "material": "material.tiles", **more}
 
 
-def solid(name, half, children=(), at=(0, 0), **more):
+def solid(name, half, children=(), at=(0, 0), body="STATIC", **more):
     """Stands still; the navmesh goes round it."""
     offset = [at[0], half[1], at[1]]
     prefab(name, {"Transform": {}, "Model": tiled(name), "RigidBody": {
-        "type": "STATIC", "shape": "BOX", "halfExtents": half, "offset": offset}, "MeshObstacle": {
+        "type": body, "shape": "BOX", "halfExtents": half, "offset": offset}, "MeshObstacle": {
             "shape": "BOX", "halfSize": [half[0] + .05, half[1], half[2] + .05], "offset": offset}, **more}, children)
 
 
@@ -272,7 +314,39 @@ def person(who, components, scale, tool=None):
                  "AnimationStates": {"states": "asm.villager"}, "CharacterAnimation": {}, **components}, children)
 
 
+def held(name, bone_lit=False):
+    children = [{"name": "flame", "components": {"Model": {"asset": "model.flame", "material": "material.lamp"}}},
+                {"name": "light", "position": [0, .3, 0], "components": {
+                    "PointLight": {"color": "#ffc27a", "intensity": 10, "range": 9}, "Flicker": {"amount": .1}}}]
+    return prefab("held-" + name, {"Transform": {"scale": [1.3] * 3} if bone_lit else {}, "Model": tiled(
+        name if bone_lit else "held-" + name)}, children if bone_lit else ())
+
+
+def items():
+    for name in ("knife", "sword", "axe", "bow", "shield", "cap", "helmet", "coat"):
+        held(name)
+    held("lantern", True)
+    for name, asset in (("coin", "coin"), ("stew", "bowl"), ("arrows", "arrows"), ("key", "key"), ("herb", "herb")):
+        item = "arrow" if name == "arrows" else name
+        prefab(name, {"Transform": {}, "Model": tiled(asset), "Pickup": {"item": item}})
+    lit = [{"name": "flame", "components": {"Model": {"asset": "model.flame", "material": "material.lamp"}}},
+           {"name": "light", "position": [0, .4, 0], "components": {
+               "PointLight": {"color": "#ffc27a", "intensity": 10, "range": 9}, "Flicker": {"amount": .1}}}]
+    prefab("lantern", {"Transform": {"scale": [1.4] * 3}, "Model": tiled("lantern")}, lit)
+    prefab("lantern-find", {"Transform": {"scale": [1.4] * 3}, "Model": tiled("lantern"),
+                            "Interactable": {"prompt": "pick", "range": 1.8, "promptHeight": 1}}, lit)
+    prefab("herb-spot", {"Transform": {"scale": [1.3] * 3}, "Model": tiled("herb"),
+                         "Interactable": {"prompt": "pick", "range": 1.6, "promptHeight": .8}})
+    prefab("crypt-gate", {"Transform": {}, "Model": tiled("crypt-gate"), "RigidBody": {
+        "type": "STATIC", "shape": "BOX", "halfExtents": [3.2, 2.4, .2], "offset": [0, 2.4, -.8]}, "MeshObstacle": {
+            "shape": "BOX", "halfSize": [3.3, 2, .3], "offset": [0, 2, -.8]}})
+    prefab("exit", {"Transform": {}, "RigidBody": {"type": "STATIC", "trigger": True, "shape": "BOX",
+                                                   "halfExtents": [1.1, 1.2, .4], "offset": [0, 1.2, 0]},
+                    "TriggerZone": {"team": 1}, "MapExit": {}})
+
+
 def prefabs():
+    items()
     for name, w, d in (("smith", 7, 5), ("baker", 6, 5), ("herbs", 4.4, 4.4), ("farm", 8, 5), ("guard", 5, 4.4)):
         solid("house-" + name, [w / 2, 1.5, d / 2], panes("house-" + name))
     solid("mill", [1.9, 3, 1.9], panes("mill") + [
@@ -307,9 +381,17 @@ def prefabs():
     for who, (_, speed, tool, scale) in PEOPLE.items():
         person(who, {"CapsuleBody": {"radius": .4, "height": 2.2667, "layer": 2},
                      "CharacterController": {"speed": speed, "turnSpeed": 420}, "Intent": {}, "Walker": {},
-                     "Brain": {"state": "day"}, "Schedule": {"id": who}}, scale, tool)
+                     "Brain": {"state": "day"}, "Schedule": {"id": who},
+                     "Talker": {"story": "ink.hollow", "knot": who, "name": PEOPLE[who][0], "eyeHeight": 2.0 * scale},
+                     "Interactable": {"prompt": "talk", "range": 3.2 if who == "innkeeper" else 2.4,
+                                      "promptHeight": 2.4 * scale + .2}}, scale, tool)
     person("player", {"CapsuleBody": {"radius": .4, "height": 2.2667, "layer": 1}, "Intent": {},
-                      "CharacterController": {"speed": 4.6}, "Jump": {"height": 1.0}}, .75)
+                      "CharacterController": {"speed": 4.6}, "Jump": {"height": 1.0}, "Interactor": {},
+                      "Inventory": {}, "Equipment": {}, "Stats": {}, "Collector": {}, "Team": {"id": 1},
+                      "Health": {"max": 20, "invulnerableSeconds": 0.4}, "Hurtbox": {},
+                      "HitFlash": {"color": "#ff5040ff"}, "AnimationLayer": {"mask": "upper"}, "Fighter": {},
+                      "Weapon": {"projectile": "prefab.arrow", "speed": 24, "range": 40, "gravity": 4, "radius": 0.08,
+                                 "muzzleHeight": 1.25, "muzzleDistance": 0.7, "knockback": 1, "mask": -3}}, .75)
 
 
 # ---- Days ------------------------------------------------------------------------------------------------------------
@@ -319,7 +401,10 @@ DAYS = {
               ("13:00", "forge", "1H_Melee_Attack_Chop"), ("18:00", "inn-seat", "Sit_Chair_Idle"),
               ("22:00", None, None, "door-smith")],
     "miller": [("06:00", "mill-yard", "Use_Item"), ("11:00", "stall-front"), ("12:30", "mill-yard", "Interact"),
-               ("17:30", "well"), ("19:00", "inn-seat", "Sit_Chair_Idle"), ("21:30", None, None, "door-mill")],
+               ("17:30", "well"),
+               ("12:30", "square", "Cheer", None, "if", "lantern.back"),
+               ("19:00", "inn-seat", "Sit_Chair_Idle", None, "unless", "lantern.kept"),
+               ("19:00", "mill-yard", None, None, "if", "lantern.kept"), ("21:30", None, None, "door-mill")],
     "innkeeper": [("07:00", "inn-bar", "Use_Item"), ("11:30", "well", "Interact"), ("13:00", "inn-bar", "Use_Item"),
                   ("23:30", None, None, "inn-back")],
     "herbs": [("07:30", "herb-garden", "PickUp"), ("12:00", "bench-well", "Sit_Chair_Idle"),
@@ -330,9 +415,11 @@ DAYS = {
     "baker": [("05:00", None, None, "door-baker"), ("08:00", "stall", "Use_Item"), ("16:00", "square"),
               ("18:00", "inn-seat", "Sit_Chair_Idle"), ("20:30", None, None, "door-baker")],
     "guard": [("06:00", None, None, "door-guard"), ("12:00", "gate"), ("15:00", "square"), ("18:00", "gate"),
-              ("23:00", "well"), ("03:00", "gate")],
+              ("23:00", "well", None, None, "unless", "lantern.kept"),
+              ("21:30", "mill-near", None, None, "if", "lantern.kept"), ("03:00", "gate")],
     "child": [("07:00", "well"), ("09:00", "forge-near", "Cheer"), ("11:00", "stall-front"), ("13:00", "field-near"),
-              ("16:00", "square", "Cheer"), ("19:30", None, None, "door-baker")]}
+              ("16:00", "square", "Cheer", None, "unless", "lantern.back"),
+              ("16:00", "mill-near", "Cheer", None, "if", "lantern.back"), ("19:30", None, None, "door-baker")]}
 
 
 def days():
@@ -344,8 +431,10 @@ def days():
                 row["place"] = entry[1]
             if len(entry) > 2 and entry[2]:
                 row["clip"] = entry[2]
-            if len(entry) > 3:
+            if len(entry) > 3 and entry[3]:
                 row["by"] = entry[3]
+            if len(entry) > 5:
+                row[entry[4]] = entry[5]
             rows.append("  " + json.dumps(row))
         text("schedules/%s.schedule.json" % who, '{ "version": 1, "id": "%s", "day": [\n%s ] }\n'
              % (who, ",\n".join(rows)))
@@ -393,7 +482,18 @@ def files():
     environment("night", ("#0b1230", "#26345c", "#141a26"), (320, 40, "#8fa8ff", .5), ("#4a5c94", "#20263a", .5), (25,
                                                                                                                    130))
     with open(os.path.join(HERE, "..", "demo-ground", "core", "assets", "animations", "hunter.asm.json")) as f:
-        text("animations/villager.asm.json", f.read())
+        states = json.load(f)
+    states["parameters"]["dead"] = "bool"
+    states["states"]["dead"] = {"clip": "Death_A", "loop": False, "fade": 0.1}
+    states["transitions"].insert(0, {"from": ["move", "rise", "fall", "land"], "to": "dead", "when": "dead"})
+    text("animations/villager.asm.json", json.dumps(states, indent=1) + "\n")
+    blow = lambda start, end: {"events": [{"at": start, "name": "swing"}, {"at": end, "name": "swung"}]}
+    text("animations/dummy.clips.json", json.dumps({
+        "version": 1, "model": "model.dummy", "masks": {"upper": {"from": ["spine"]}}, "clips": {
+            "1H_Melee_Attack_Slice_Diagonal": blow(.35, .6), "1H_Melee_Attack_Slice_Horizontal": blow(.35, .6),
+            "2H_Melee_Attack_Slice": blow(.35, .65), "2H_Melee_Attack_Chop": blow(.4, .6),
+            "2H_Melee_Attack_Spin": blow(.3, .75),
+            "2H_Ranged_Shoot": {"events": [{"at": .3, "name": "release"}]}}}, indent=1) + "\n")
     for source, names in (("demo-tiles", ["tilesets/stone.tileset.json"]),
                           ("demo-fps", ["models/KayKit-License.txt"]),
                           ("demo-editor", ["models/tree-broadleaf.gltf", "effects/campfire.effect.json"]
@@ -402,23 +502,37 @@ def files():
             os.makedirs(os.path.dirname(os.path.join(ASSETS, name)), exist_ok=True)
             shutil.copyfile(os.path.join(HERE, "..", source, "core", "assets", name), os.path.join(ASSETS, name))
     figure()
-    text("nav/bake.json", '{ "meshes": [\n  { "level": "maps/hollow.map.json", "settings": { "cellSize": 0.2, '
-         '"cellHeight": 0.1, "agentHeight": 1.7, "agentClimb": 0.5, "tileSize": 16 } }\n] }\n')
+    text("nav/bake.json", '{ "meshes": [\n' + ",\n".join(
+        '  { "level": "maps/%s.map.json", "settings": { "cellSize": 0.2, '
+         '"cellHeight": 0.1, "agentHeight": 1.7, "agentClimb": 0.5, "tileSize": 16 } }' % each
+         for each in ("hollow", "crypt")) + "\n] }\n")
     text("input.json", """{ "version": 1,
   "contexts": {
     "gameplay": {
-      "actions": { "jump": ["SPACE", "PAD_A"], "interact": ["E", "PAD_X"], "pause": ["ESCAPE", "BACK", "PAD_START"],
-                   "wait": ["T", "PAD_Y"] },
+      "actions": { "strike": ["MOUSE_LEFT", "PAD_R2"], "block": ["MOUSE_RIGHT", "PAD_L2"],
+                   "dodge": ["L_SHIFT", "PAD_B"], "eat": ["R", "PAD_DOWN"], "jump": ["SPACE", "PAD_A"],
+                   "interact": ["E", "PAD_X"], "pause": ["ESCAPE", "BACK", "PAD_START"],
+                   "wait": ["T", "PAD_BACK"], "bag": ["TAB", "I", "PAD_Y"] },
       "axes": {
         "move": { "left": ["A", "PAD_LSTICK_LEFT"], "right": ["D", "PAD_LSTICK_RIGHT"],
                   "up": ["W", "PAD_LSTICK_UP"], "down": ["S", "PAD_LSTICK_DOWN"] },
         "look": { "left": ["LEFT", "PAD_RSTICK_LEFT"], "right": ["RIGHT", "PAD_RSTICK_RIGHT"],
-                  "up": ["UP", "PAD_RSTICK_UP"], "down": ["DOWN", "PAD_RSTICK_DOWN"] } } } },
+                  "up": ["UP", "PAD_RSTICK_UP"], "down": ["DOWN", "PAD_RSTICK_DOWN"] } } },
+    "ui": {
+      "actions": { "ui_confirm": ["ENTER", "SPACE", "E", "PAD_A"], "ui_back": ["ESCAPE", "BACK", "PAD_B"] },
+      "axes": { "ui_nav": { "left": ["LEFT", "A", "PAD_LEFT", "PAD_LSTICK_LEFT"],
+                            "right": ["RIGHT", "D", "PAD_RIGHT", "PAD_LSTICK_RIGHT"],
+                            "up": ["UP", "W", "PAD_UP", "PAD_LSTICK_UP"],
+                            "down": ["DOWN", "S", "PAD_DOWN", "PAD_LSTICK_DOWN"] } } } },
   "touchControls": {
     "joystick": { "axis": "move", "mode": "floating" },
-    "buttons": [ { "action": "interact", "label": "Use", "x": 70, "y": 150, "radius": 40 },
-                 { "action": "jump", "label": "Jump", "x": 70, "y": 58, "radius": 32 },
-                 { "action": "wait", "label": "Wait", "x": 100, "y": -40, "radius": 24 },
+    "buttons": [ { "action": "strike", "label": "Hit", "x": 72, "y": 150, "radius": 42 },
+                 { "action": "interact", "label": "Use", "x": 160, "y": 170, "radius": 34 },
+                 { "action": "dodge", "label": "Roll", "x": 66, "y": 60, "radius": 32 },
+                 { "action": "block", "label": "Block", "x": 145, "y": 80, "radius": 32 },
+                 { "action": "jump", "label": "Jump", "x": 60, "y": 240, "radius": 26 },
+                 { "action": "eat", "label": "Eat", "x": 125, "y": 248, "radius": 26 },
+                 { "action": "bag", "label": "Bag", "x": 100, "y": -40, "radius": 24 },
                  { "action": "pause", "label": "II", "x": 40, "y": -40, "radius": 24 } ] } }
 """)
 
@@ -489,6 +603,7 @@ def village():
     thing("herb-bed", 21, 17.5, 0, prefab="prefab.herbs-bed")
     place("herb-garden", 21, 16, 0)
     place("mill-yard", -27.6, 7.4, -90)
+    place("mill-near", -26.0, 4.6, 90)
     place("gate", 1.8, -34, 180)
     # the square
     thing("well", 0, 0, 20, prefab="prefab.well")
@@ -501,6 +616,14 @@ def village():
         thing("lamp-%d" % (i + 1), x, z, turn, prefab="prefab.lamp")
     for i, x in enumerate((-25.5, -23.5, -21.5, -19.5, -17.5, -15.5)):
         thing("fence-%d" % (i + 1), x, 28.8, 0, prefab="prefab.fence")
+    for i, (x, z) in enumerate(((-32.5, -2), (-27.5, 27), (5.2, -34.4), (30, -13), (13, 27))):
+        thing("moonwort-%d" % (i + 1), x, z, i * 70, prefab="prefab.herb-spot", properties={"pick": "herb"})
+        thing("at-moonwort-%d" % (i + 1), x, z, spawn="herb-spot")
+    thing("mill-lantern", -28.95, 5.5, 0, 2.0, prefab="prefab.lantern", properties={"if": "lantern.back"})
+    thing("crypt-gate", 0, -46, 0, prefab="prefab.crypt-gate")
+    thing("to-crypt", 0, -45.6, 0, prefab="prefab.exit",
+          set={"MapExit.map": "map.crypt", "MapExit.arrival": "player"})
+    place("crypt", 0, -43, 0)
     many("tree", [(-16, 9), (7, 15), (29, -6, 40), (27, 13, 80), (-4, -17, 30), (-29, -8, 70), (6, 28, 10), (-19, 32,
                                                                                                              50),
                   (31, 20, 20), (-34, 16, 90), (6.5, -36, 15), (-7, -31, 60), (22, -24, 35), (-13, -27, 5), (0, 33,
@@ -529,13 +652,20 @@ def village():
 
 def manifest():
     kinds = {"animations": ("asm", "asm"), "effects": ("effect", "effect"), "environments": ("env", "environment"),
-             "maps": ("map", "json"), "materials": ("material", "material"), "models": ("model", "model"),
+             "dungeons": ("dungeon", "json"), "ink": ("ink", "json"), "items": ("items", "json"),
+             "maps": ("map", "json"), "quests": ("quests", "json"), "shops": ("shop", "json"),
+             "strings": ("strings", "json"), "materials": ("material", "material"), "models": ("model", "model"),
              "prefabs": ("prefab", "json"), "schedules": ("schedule", "json"), "terrain": ("terrain", "json"),
              "textures": ("texture", "texture"), "tilemaps": ("tilemap", "json"), "tilesets": ("tileset", "json")}
     rows = [("input.rpg", "input.json", "json"), ("nav.bake", "nav/bake.json", "json")]
     for folder, (short, kind) in kinds.items():
-        for name in sorted(os.listdir(os.path.join(ASSETS, folder))):
+        where = os.path.join(ASSETS, folder)
+        for name in sorted(os.listdir(where)) if os.path.isdir(where) else ():
             path, stem = folder + "/" + name, name.split(".")[0]
+            if name.endswith(".clips.json"):
+                rows.append(("anim." + stem, path, "clips"))
+                continue
+            stem += ".de" if name == "hollow.de.ink.json" else ""
             if name.endswith(".navmesh"):
                 rows.append(("nav." + stem, path, "binary"))
             elif name.endswith(".terrain"):
@@ -550,7 +680,7 @@ if __name__ == "__main__" and "manifest" in sys.argv:
     manifest()
 elif __name__ == "__main__":
     models()
-    for unused in ("pawn-player", "pawn-guard", "key", "chest", "barrel", "pillar", "mark"):
+    for unused in ("pawn-player", "pawn-guard", "mark"):
         os.remove(os.path.join(ASSETS, "models", unused + ".gltf"))
     prefabs()
     days()

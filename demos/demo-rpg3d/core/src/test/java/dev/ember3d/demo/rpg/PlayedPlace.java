@@ -2,8 +2,15 @@ package dev.ember3d.demo.rpg;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.core.Phase;
+import dev.ember3d.i18n.Strings;
+import dev.ember3d.input.InputBindings;
+import dev.ember3d.input.internal.DefaultInput;
+import dev.ember3d.save.SaveData;
 import dev.ember3d.save.WorldFlags;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Timeout;
 
@@ -11,27 +18,55 @@ import org.junit.jupiter.api.Timeout;
 @Timeout(120)
 abstract class PlayedPlace extends HeadlessDemo {
 
-    final WorldFlags flags = new WorldFlags(events);
+    /** What was told on the screen, in all maps so far. */
+    final List<String> told = new ArrayList<>();
+    WorldFlags flags;
     Place place;
+    private ClipEvents clips;
 
     PlayedPlace() throws Exception {
     }
 
     @AfterEach
     void close() {
-        world.clear();
         if (place != null) {
+            world.clear();
             place.dispose();
+            place = null;
         }
     }
 
-    void open(String map, int day, float hour) throws InterruptedException {
-        place = new Place(world, assets, prefabs, events, time, flags, map);
-        for (int i = 0; !place.load(day, hour); i++) {
+    /** A new game that begins at this hour. */
+    void open(String map, float hour) throws InterruptedException {
+        open(map, null, "player");
+        place.clock.set(1, hour);
+        place.schedules.settle();
+    }
+
+    void open(String map, SaveData data, String arrival) throws InterruptedException {
+        close();
+        fresh();
+        flags = new WorldFlags(events);
+        DefaultInput input = new DefaultInput(time, events);
+        input.setBindings(InputBindings.parse(assets.get("input.rpg", JsonValue.class), "input.rpg"));
+        place = new Place(new Engine(world, assets, prefabs, events, time, input,
+                new Strings(assets, events, "en", true), flags), map);
+        place.story.say = told::add;
+        clips = new ClipEvents(world, events);
+        for (int i = 0; !place.load(data, arrival); i++) {
             assertThat(i).as("frames until " + map + " is ready").isLessThan(4_000);
             step();
             Thread.sleep(1);
         }
+    }
+
+    /** Through a way out, with all that one has. */
+    void travel(String map, String arrival) throws InterruptedException {
+        SaveData all = SaveData.parse(place.save().toJson());
+        for (String each : new String[] {"x", "y", "z"}) {
+            all.remove(each);
+        }
+        open(map, all, arrival);
     }
 
     void step() {
@@ -39,5 +74,19 @@ abstract class PlayedPlace extends HeadlessDemo {
         events.beginFrame();
         events.flush();
         world.runPhase(Phase.UPDATE, time);
+        clips.update(time.delta());
+    }
+
+    /** Lets the script play to its end, or for so many seconds. */
+    void play(Pilot pilot, float seconds) {
+        for (int i = 0; !pilot.done(); i++) {
+            assertThat(i).as(() -> "steps; it is at \"" + pilot.doing + "\", the player at "
+                    + place.at(place.player) + ", told " + told).isLessThan((int) (seconds * 60f));
+            pilot.update(time.delta());
+            step();
+            place.update();
+            assertThat(place.fell()).as(() -> "the player fell at " + place.at(place.player) + " while \""
+                    + pilot.doing + "\", " + place.foes.alive.size + " foes left").isFalse();
+        }
     }
 }

@@ -32,6 +32,17 @@
   },
   "Schedule": {
    "id": "guard"
+  },
+  "Talker": {
+   "story": "ink.hollow",
+   "knot": "guard",
+   "name": "Rolf",
+   "eyeHeight": 1.6
+  },
+  "Interactable": {
+   "prompt": "talk",
+   "range": 2.4,
+   "promptHeight": 2.12
   }
  },
  "children": [

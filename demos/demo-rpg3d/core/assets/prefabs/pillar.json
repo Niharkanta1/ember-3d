@@ -1,0 +1,37 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {
+   "asset": "model.pillar",
+   "material": "material.tiles"
+  },
+  "RigidBody": {
+   "type": "STATIC",
+   "shape": "BOX",
+   "halfExtents": [
+    0.4,
+    1.5,
+    0.4
+   ],
+   "offset": [
+    0,
+    1.5,
+    0
+   ]
+  },
+  "MeshObstacle": {
+   "shape": "BOX",
+   "halfSize": [
+    0.45,
+    1.5,
+    0.45
+   ],
+   "offset": [
+    0,
+    1.5,
+    0
+   ]
+  }
+ }
+}

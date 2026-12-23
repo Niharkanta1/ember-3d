@@ -32,6 +32,17 @@
   },
   "Schedule": {
    "id": "smith"
+  },
+  "Talker": {
+   "story": "ink.hollow",
+   "knot": "smith",
+   "name": "Bram",
+   "eyeHeight": 1.56
+  },
+  "Interactable": {
+   "prompt": "talk",
+   "range": 2.4,
+   "promptHeight": 2.072
   }
  },
  "children": [

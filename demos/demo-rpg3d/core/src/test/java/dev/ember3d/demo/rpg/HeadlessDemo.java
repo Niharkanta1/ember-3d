@@ -26,9 +26,10 @@ import org.junit.jupiter.api.AfterEach;
 abstract class HeadlessDemo {
 
     final GdxAssets assets;
-    final PrefabLibrary prefabs;
-    final World world = new World(true);
-    final DefaultEventBus events = new DefaultEventBus(true);
+    final ComponentRegistry registry = new ComponentRegistry();
+    PrefabLibrary prefabs;
+    World world;
+    DefaultEventBus events;
     final Time time = new SteadyTime();
 
     HeadlessDemo() throws Exception {
@@ -43,8 +44,14 @@ abstract class HeadlessDemo {
                 StandardCharsets.UTF_8), "demo"),
                 path -> Gdx.files.local(path.startsWith("assets/") ? path : "assets/" + path));
         assets.loadGroup("global").finish();
-        ComponentRegistry registry = new ComponentRegistry();
         new RpgComponents().register(registry);
+        fresh();
+    }
+
+    /** Another world with nobody in it, and nobody who listens. */
+    final void fresh() {
+        world = new World(true);
+        events = new DefaultEventBus(true);
         prefabs = new PrefabLibrary(registry, assets, events);
     }
 

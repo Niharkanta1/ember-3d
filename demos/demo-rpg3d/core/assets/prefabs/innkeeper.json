@@ -32,6 +32,17 @@
   },
   "Schedule": {
    "id": "innkeeper"
+  },
+  "Talker": {
+   "story": "ink.hollow",
+   "knot": "innkeeper",
+   "name": "Hedda",
+   "eyeHeight": 1.48
+  },
+  "Interactable": {
+   "prompt": "talk",
+   "range": 3.2,
+   "promptHeight": 1.976
   }
  },
  "children": [

@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {
+   "asset": "model.held-shield",
+   "material": "material.tiles"
+  }
+ }
+}

@@ -324,6 +324,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("make-rpg".equals(System.getProperty("ember.checks.part"))) {   // between demo-rpg3d's two scripts
+            makeCrypt();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("make-fps".equals(System.getProperty("ember.checks.part"))) {   // after demo-fps's make_level.py
             depot(true);
             then(() -> Gdx.app.exit());
@@ -2172,6 +2177,18 @@ public final class EditorChecks {
             after(5, () -> expect(program.navPanel().baked() == NavPanel.Baked.CURRENT, map + " is baked"));
         }
         after(5, () -> command("panel.navigation"));
+    }
+
+    /** The crypt of the RPG demo from its rules and a fixed seed; its script puts the story's things into it. */
+    private void makeCrypt() {
+        open("demo-rpg3d");
+        steps.add(new Step(() -> frames >= 60 && program.host() != null && program.activeId() != null, () ->
+                program.activate("dungeon.crypt")));
+        after(30, () -> inEditor(e -> e.dungeonForCheck("generate", "", 5)));
+        picture("rpg-crypt-rules", 10);
+        after(5, () -> inEditor(e -> e.dungeonForCheck("map", "crypt", 0)));
+        after(30, () -> command("file.saveAll"));
+        after(30, () -> { });
     }
 
     /** The mesh that the demos' walkers use, into the project. */

@@ -21,7 +21,7 @@ public final class RpgDemo {
 
     /** The scene that plays a map, for the editor's Play button. */
     public static Scene mapScene(String map) {
-        return new RpgScene(map);
+        return new RpgScene(map, null, "player");
     }
 
     /** The configuration both launchers use; {@code devMode} is for the dev tools. */
@@ -33,7 +33,7 @@ public final class RpgDemo {
         config.components = new RpgComponents();
         config.defaultShader = "ember.toon";
         config.inputBindings = "input.rpg";
-        config.firstScene = () -> mapScene(VILLAGE);
+        config.firstScene = () -> mapScene(System.getProperty("map", VILLAGE));
         return config;
     }
 }

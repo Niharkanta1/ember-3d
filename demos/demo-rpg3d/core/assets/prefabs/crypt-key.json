@@ -1,0 +1,21 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    1.6,
+    1.6,
+    1.6
+   ]
+  },
+  "Model": {
+   "asset": "model.key",
+   "material": "material.tiles"
+  },
+  "Interactable": {
+   "prompt": "pick",
+   "range": 1.7,
+   "promptHeight": 0.8
+  }
+ }
+}

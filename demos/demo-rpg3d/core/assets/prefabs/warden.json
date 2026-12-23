@@ -1,0 +1,104 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    1.05,
+    1.05,
+    1.05
+   ]
+  },
+  "Model": {
+   "asset": "model.dummy",
+   "material": "material.bones"
+  },
+  "Animator": {},
+  "AnimationStates": {
+   "states": "asm.villager"
+  },
+  "CharacterAnimation": {},
+  "AnimationLayer": {
+   "mask": "upper"
+  },
+  "CapsuleBody": {
+   "radius": 0.4,
+   "height": 2.2667,
+   "layer": 2
+  },
+  "CharacterController": {
+   "speed": 2.8,
+   "turnSpeed": 480
+  },
+  "Intent": {},
+  "Walker": {},
+  "Team": {
+   "id": 2
+  },
+  "Hurtbox": {},
+  "HitFlash": {
+   "color": "#ff5040ff"
+  },
+  "Health": {
+   "max": 46,
+   "invulnerableSeconds": 0.15
+  },
+  "Senses": {
+   "range": 13,
+   "fieldOfView": 200,
+   "eyeHeight": 1.4,
+   "interval": 0.2,
+   "memorySeconds": 6
+  },
+  "Fighter": {
+   "clip": "2H_Melee_Attack_Chop",
+   "second": "2H_Melee_Attack_Spin",
+   "clipSpeed": 0.85,
+   "damage": 6,
+   "rest": 1.5,
+   "reach": 1.6,
+   "width": 1.5,
+   "steady": true
+  },
+  "Brain": {
+   "state": "guard"
+  }
+ },
+ "children": [
+  {
+   "name": "clothes",
+   "components": {
+    "Model": {
+     "asset": "model.wear-warden",
+     "material": "material.tiles"
+    },
+    "BoneAttachment": {
+     "bone": "chest"
+    }
+   }
+  },
+  {
+   "name": "hair",
+   "components": {
+    "Model": {
+     "asset": "model.hair-warden",
+     "material": "material.tiles"
+    },
+    "BoneAttachment": {
+     "bone": "head"
+    }
+   }
+  },
+  {
+   "name": "tool",
+   "components": {
+    "Model": {
+     "asset": "model.held-axe",
+     "material": "material.tiles"
+    },
+    "BoneAttachment": {
+     "bone": "handslot.r"
+    }
+   }
+  }
+ ]
+}

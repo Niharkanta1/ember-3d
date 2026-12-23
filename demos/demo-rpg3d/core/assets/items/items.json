@@ -1,0 +1,16 @@
+{ "items": [
+  { "id": "coin", "name": "item.coin", "prefab": "prefab.coin", "perPickup": 5, "tags": ["currency"] },
+  { "id": "stew", "name": "item.stew", "limit": 9, "prefab": "prefab.stew", "tags": ["heal"] },
+  { "id": "herb", "name": "item.herb", "prefab": "prefab.herb", "tags": ["quest"] },
+  { "id": "lantern", "name": "item.lantern", "limit": 1, "prefab": "prefab.lantern", "tags": ["quest"] },
+  { "id": "key", "name": "item.key", "limit": 1, "prefab": "prefab.key", "tags": ["quest"] },
+  { "id": "arrow", "name": "item.arrow", "limit": 60, "prefab": "prefab.arrows", "perPickup": 5 },
+  { "id": "knife", "name": "item.knife" },
+  { "id": "sword", "name": "item.sword" },
+  { "id": "axe", "name": "item.axe" },
+  { "id": "bow", "name": "item.bow" },
+  { "id": "shield", "name": "item.shield" },
+  { "id": "cap", "name": "item.cap" },
+  { "id": "helmet", "name": "item.helmet" },
+  { "id": "coat", "name": "item.coat" }
+] }

@@ -3,5 +3,6 @@
   {"from": "09:00", "place": "forge-near", "clip": "Cheer"},
   {"from": "11:00", "place": "stall-front"},
   {"from": "13:00", "place": "field-near"},
-  {"from": "16:00", "place": "square", "clip": "Cheer"},
+  {"from": "16:00", "place": "square", "clip": "Cheer", "unless": "lantern.back"},
+  {"from": "16:00", "place": "mill-near", "clip": "Cheer", "if": "lantern.back"},
   {"from": "19:30", "by": "door-baker"} ] }

@@ -1,0 +1,30 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {
+   "asset": "model.way-up",
+   "material": "material.tiles"
+  }
+ },
+ "children": [
+  {
+   "name": "day",
+   "position": [
+    0,
+    1.6,
+    0.9
+   ],
+   "components": {
+    "PointLight": {
+     "color": "#a8c8ff",
+     "intensity": 7,
+     "range": 6
+    },
+    "Flicker": {
+     "amount": 0
+    }
+   }
+  }
+ ]
+}

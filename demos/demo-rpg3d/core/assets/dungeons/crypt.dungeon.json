@@ -1,0 +1,125 @@
+{
+ "version": 1,
+ "size": [
+  30,
+  30
+ ],
+ "storeys": 1,
+ "rooms": [
+  9,
+  10
+ ],
+ "roomSize": [
+  4,
+  6
+ ],
+ "corridor": 2,
+ "border": 2,
+ "loops": 0.15,
+ "roles": [
+  {
+   "role": "start",
+   "place": "start",
+   "storey": 0
+  },
+  {
+   "role": "boss",
+   "place": "far",
+   "size": [
+    6,
+    7
+   ],
+   "lock": "key.boss"
+  },
+  {
+   "role": "vault",
+   "place": "aside"
+  }
+ ],
+ "contents": {
+  "start": [
+   {
+    "prefab": "prefab.torch",
+    "at": "wall",
+    "count": 2
+   }
+  ],
+  "normal": [
+   {
+    "prefab": "prefab.torch",
+    "at": "wall",
+    "count": 2
+   },
+   {
+    "prefab": "prefab.bones",
+    "count": [
+     1,
+     2
+    ]
+   },
+   {
+    "prefab": [
+     "prefab.bones-archer",
+     "prefab.bones-axe"
+    ],
+    "count": [
+     0,
+     1
+    ]
+   },
+   {
+    "prefab": [
+     "prefab.coffin",
+     "prefab.barrel"
+    ],
+    "count": [
+     1,
+     2
+    ],
+    "at": "wall"
+   }
+  ],
+  "vault": [
+   {
+    "prefab": "prefab.torch",
+    "at": "wall",
+    "count": 2
+   },
+   {
+    "prefab": "prefab.chest",
+    "count": 2,
+    "at": "wall"
+   },
+   {
+    "prefab": "prefab.bones-axe",
+    "at": "middle"
+   }
+  ],
+  "boss": [
+   {
+    "prefab": "prefab.warden",
+    "at": "middle"
+   },
+   {
+    "prefab": "prefab.torch",
+    "at": "wall",
+    "count": 4
+   },
+   {
+    "prefab": "prefab.bones",
+    "count": 2
+   },
+   {
+    "prefab": "prefab.bones-archer",
+    "count": 1
+   }
+  ]
+ },
+ "tiles": {
+  "set": "tileset.stone"
+ },
+ "prefabs": {
+  "locked": "prefab.gate",
+  "key": "prefab.crypt-key"
+ }
+}

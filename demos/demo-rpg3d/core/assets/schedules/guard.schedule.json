@@ -4,4 +4,5 @@
   {"from": "12:00", "place": "gate"},
   {"from": "15:00", "place": "square"},
   {"from": "18:00", "place": "gate"},
-  {"from": "23:00", "place": "well"} ] }
+  {"from": "21:30", "place": "mill-near", "if": "lantern.kept"},
+  {"from": "23:00", "place": "well", "unless": "lantern.kept"} ] }

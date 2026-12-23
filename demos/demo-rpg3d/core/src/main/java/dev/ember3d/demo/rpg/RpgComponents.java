@@ -7,8 +7,11 @@ import dev.ember3d.kit.character.CharacterKit;
 import dev.ember3d.kit.combat.CombatKit;
 import dev.ember3d.kit.common.CommonKit;
 import dev.ember3d.kit.dialogue.DialogueKit;
+import dev.ember3d.kit.equipment.EquipmentKit;
 import dev.ember3d.kit.interaction.InteractionKit;
+import dev.ember3d.kit.inventory.InventoryKit;
 import dev.ember3d.kit.physics.PhysicsKit;
+import dev.ember3d.kit.stats.StatsKit;
 import dev.ember3d.kit.travel.TravelKit;
 import dev.ember3d.nav.NavKit;
 import dev.ember3d.physics.PhysicsComponents;
@@ -28,5 +31,9 @@ public final class RpgComponents implements ComponentSetup {
         InteractionKit.register(registry);
         DialogueKit.register(registry);
         TravelKit.register(registry);
+        InventoryKit.register(registry);
+        EquipmentKit.register(registry);
+        StatsKit.register(registry);
+        registry.register(Fighter.class, Fighter::new);
     }
 }

@@ -32,6 +32,17 @@
   },
   "Schedule": {
    "id": "baker"
+  },
+  "Talker": {
+   "story": "ink.hollow",
+   "knot": "baker",
+   "name": "Marta",
+   "eyeHeight": 1.46
+  },
+  "Interactable": {
+   "prompt": "talk",
+   "range": 2.4,
+   "promptHeight": 1.952
   }
  },
  "children": [

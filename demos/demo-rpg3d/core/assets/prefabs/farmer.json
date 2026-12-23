@@ -32,6 +32,17 @@
   },
   "Schedule": {
    "id": "farmer"
+  },
+  "Talker": {
+   "story": "ink.hollow",
+   "knot": "farmer",
+   "name": "Tam",
+   "eyeHeight": 1.54
+  },
+  "Interactable": {
+   "prompt": "talk",
+   "range": 2.4,
+   "promptHeight": 2.048
   }
  },
  "children": [

@@ -1,0 +1,20 @@
+{ "version": 1, "slots": ["hand", "off-hand", "head", "body"], "items": [
+  { "item": "knife", "slot": "hand", "stats": [ { "attribute": "damage", "add": 2 } ],
+    "prefab": "prefab.held-knife", "bone": "handslot.r" },
+  { "item": "sword", "slot": "hand", "stats": [ { "attribute": "damage", "add": 4 } ],
+    "prefab": "prefab.held-sword", "bone": "handslot.r" },
+  { "item": "axe", "slot": "hand", "also": ["off-hand"], "stats": [ { "attribute": "damage", "add": 7 },
+    { "attribute": "speed", "multiply": -0.1 } ], "prefab": "prefab.held-axe", "bone": "handslot.r" },
+  { "item": "bow", "slot": "hand", "also": ["off-hand"], "stats": [ { "attribute": "damage", "add": 4 } ],
+    "prefab": "prefab.held-bow", "bone": "handslot.l" },
+  { "item": "shield", "slot": "off-hand", "stats": [ { "attribute": "armour", "add": 1 } ],
+    "prefab": "prefab.held-shield", "bone": "handslot.l" },
+  { "item": "lantern", "slot": "off-hand", "stats": [ { "attribute": "damage", "add": 1 } ],
+    "prefab": "prefab.held-lantern", "bone": "handslot.l" },
+  { "item": "cap", "slot": "head", "stats": [ { "attribute": "armour", "add": 1 } ],
+    "prefab": "prefab.held-cap", "bone": "head" },
+  { "item": "helmet", "slot": "head", "stats": [ { "attribute": "armour", "add": 2 },
+    { "attribute": "speed", "multiply": -0.05 } ], "prefab": "prefab.held-helmet", "bone": "head" },
+  { "item": "coat", "slot": "body", "stats": [ { "attribute": "armour", "add": 1 } ],
+    "prefab": "prefab.held-coat", "bone": "chest" }
+] }

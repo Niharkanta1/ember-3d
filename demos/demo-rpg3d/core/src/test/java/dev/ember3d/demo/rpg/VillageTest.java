@@ -25,7 +25,7 @@ class VillageTest extends PlayedPlace {
 
     @Test
     void everybodyGetsWhereTheDayTakesThem() throws InterruptedException {
-        open(RpgDemo.VILLAGE, 1, 4f);
+        open(RpgDemo.VILLAGE, 4f);
         assertThat(place.baked).as("the navmesh fits the map; run bakeNavMeshes -Pgame=demo-rpg3d").isTrue();
         IntArray people = new IntArray(world.family(Schedule.class).entities());
         assertThat(people.size).isEqualTo(8);

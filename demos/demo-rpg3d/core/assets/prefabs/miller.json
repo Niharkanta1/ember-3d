@@ -32,6 +32,17 @@
   },
   "Schedule": {
    "id": "miller"
+  },
+  "Talker": {
+   "story": "ink.hollow",
+   "knot": "miller",
+   "name": "Oswin",
+   "eyeHeight": 1.5
+  },
+  "Interactable": {
+   "prompt": "talk",
+   "range": 2.4,
+   "promptHeight": 1.9999999999999998
   }
  },
  "children": [

@@ -1,0 +1,4 @@
+{ "version": 1, "coin": "coin", "offers": [
+  { "item": "sword", "price": 20 }, { "item": "axe", "price": 45 }, { "item": "bow", "price": 35 },
+  { "item": "arrow", "price": 1, "count": 5 }, { "item": "shield", "price": 20 }, { "item": "cap", "price": 10 },
+  { "item": "helmet", "price": 40 }, { "item": "coat", "price": 30 }, { "item": "knife", "price": 6 } ] }

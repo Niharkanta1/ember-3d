@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {
+   "asset": "model.key",
+   "material": "material.tiles"
+  },
+  "Pickup": {
+   "item": "key"
+  }
+ }
+}

@@ -27,6 +27,37 @@
   },
   "Jump": {
    "height": 1.0
+  },
+  "Interactor": {},
+  "Inventory": {},
+  "Equipment": {},
+  "Stats": {},
+  "Collector": {},
+  "Team": {
+   "id": 1
+  },
+  "Health": {
+   "max": 20,
+   "invulnerableSeconds": 0.4
+  },
+  "Hurtbox": {},
+  "HitFlash": {
+   "color": "#ff5040ff"
+  },
+  "AnimationLayer": {
+   "mask": "upper"
+  },
+  "Fighter": {},
+  "Weapon": {
+   "projectile": "prefab.arrow",
+   "speed": 24,
+   "range": 40,
+   "gravity": 4,
+   "radius": 0.08,
+   "muzzleHeight": 1.25,
+   "muzzleDistance": 0.7,
+   "knockback": 1,
+   "mask": -3
   }
  },
  "children": [

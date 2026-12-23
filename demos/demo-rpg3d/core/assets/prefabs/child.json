@@ -32,6 +32,17 @@
   },
   "Schedule": {
    "id": "child"
+  },
+  "Talker": {
+   "story": "ink.hollow",
+   "knot": "child",
+   "name": "Pip",
+   "eyeHeight": 1.1
+  },
+  "Interactable": {
+   "prompt": "talk",
+   "range": 2.4,
+   "promptHeight": 1.52
   }
  },
  "children": [

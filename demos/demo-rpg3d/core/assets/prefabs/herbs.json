@@ -32,6 +32,17 @@
   },
   "Schedule": {
    "id": "herbs"
+  },
+  "Talker": {
+   "story": "ink.hollow",
+   "knot": "herbs",
+   "name": "Ysolde",
+   "eyeHeight": 1.4
+  },
+  "Interactable": {
+   "prompt": "talk",
+   "range": 2.4,
+   "promptHeight": 1.88
   }
  },
  "children": [
