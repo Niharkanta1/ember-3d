@@ -49,12 +49,19 @@ public final class Model {
      */
     public final Color flash = new Color(1f, 1f, 1f, 0f);
     /**
+     * A colour the model's own colours are multiplied by, for teams (F3-143); white (the default) changes nothing. Only
+     * parts whose material sets the parameter {@code tinted} to 1 take it on. Read every frame.
+     */
+    public final Color tint = new Color(1f, 1f, 1f, 1f);
+    /**
      * Draws this model together with every other instanced model of the same {@link #asset} and {@link #material}, in
      * one instanced draw per model part (F3-018): for many identical objects such as projectiles. Instanced models do
-     * not get their entity's {@code MaterialParams} or {@link #flash}, an {@code Outline}, their own point and spot
-     * lights (they get the sun, ambient light and fog), or cast shadows (they receive them); dev runs log once when
-     * one is set anyway. A skinned model, or a material whose shader does not list the feature {@code "instanced"},
-     * is drawn one entity at a time. Changing it takes effect on the next frame.
+     * not get their entity's {@code MaterialParams} or {@link #flash}, an {@code Outline}, or their own point and
+     * spot lights (they get the sun, ambient light and fog); dev runs log once when one is set anyway. They cast
+     * shadows only when the graphics level says so ({@code GraphicsSettings.instancedShadows}, {@code unitShadows}). Each
+     * has its own {@link #tint}. A skinned model takes part with a {@code BakedAnimator} (F3-143); without one, or with
+     * a material whose shader does not list the feature {@code "instanced"}, it is drawn one entity at a time.
+     * Changing it takes effect on the next frame.
      */
     public boolean instanced;
     /**

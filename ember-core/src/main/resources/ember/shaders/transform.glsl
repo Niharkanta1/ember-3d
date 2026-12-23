@@ -18,9 +18,16 @@ uniform mat3 u_normalMatrix;
 attribute vec4 a_tangent;
 #endif
 
-// World position of the vertex; skin is ember_skinning().
+#if defined(emberTintFlag) && defined(instancedFlag)
+varying vec3 v_emberTint;
+#endif
+
+// World position of the vertex; skin is ember_skinning(). Call it: it also hands the copy's tint on (F3-143).
 vec4 ember_worldPosition(mat4 skin)
 {
+#if defined(emberTintFlag) && defined(instancedFlag)
+	v_emberTint = pow(a_i_unit.yzw, vec3(2.2));
+#endif
 #ifdef skinningFlag
 	return EMBER_MODEL_MATRIX * skin * vec4(ember_morphPosition(a_position), 1.0);
 #else

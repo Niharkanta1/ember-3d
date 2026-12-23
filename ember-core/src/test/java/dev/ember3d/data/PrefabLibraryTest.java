@@ -99,11 +99,11 @@ class PrefabLibraryTest {
     void registryListsComponentsAndTheirSettableFields() {
         assertThat(registry.names())
                 .containsExactly("Transform", "Model", "MaterialParams", "DirectionalLight", "PointLight", "SpotLight",
-                        "Outline", "GroundShadow", "Flicker", "LightCone", "TopDownCamera", "OrbitCamera", "CameraShake",
-                        "FollowCamera", "SideCamera", "FirstPersonCamera", "ViewModel", "CameraZone",
+                        "DetailLevels", "Outline", "GroundShadow", "Flicker", "LightCone", "TopDownCamera", "OrbitCamera", "CameraShake",
+                        "FollowCamera", "SideCamera", "FirstPersonCamera", "StrategyCamera", "ViewModel", "CameraZone",
                         "EnvironmentArea",
                         "Collider", "Mover", "Animator",
-                        "AnimationLayer", "BoneAttachment", "RootMotion", "AnimationStates", "ParticleEmitter",
+                        "BakedAnimator", "AnimationLayer", "BoneAttachment", "RootMotion", "AnimationStates", "ParticleEmitter",
                         "EffectSource", "Trail", "BladeTrail", "Beam", "SoundEmitter", "Kitchen", "Walker", "Glider",
                                 "Health",
                         "Coin");
@@ -236,8 +236,8 @@ class PrefabLibraryTest {
         assertThat(e.problems()).containsExactly(
                 "prefabs/broken.json: unknown field \"extra\" (expected version, components, children)",
                 "prefabs/broken.json: unknown component \"Ghost\" (registered: [Transform, Model, MaterialParams, "
-                        + "DirectionalLight, PointLight, SpotLight, Outline, GroundShadow, Flicker, LightCone, TopDownCamera, OrbitCamera, CameraShake, FollowCamera, SideCamera, FirstPersonCamera, ViewModel, "
-                        + "CameraZone, EnvironmentArea, Collider, Mover, Animator, AnimationLayer, "
+                        + "DirectionalLight, PointLight, SpotLight, DetailLevels, Outline, GroundShadow, Flicker, LightCone, TopDownCamera, OrbitCamera, CameraShake, FollowCamera, SideCamera, FirstPersonCamera, StrategyCamera, ViewModel, "
+                        + "CameraZone, EnvironmentArea, Collider, Mover, Animator, BakedAnimator, AnimationLayer, "
                         + "BoneAttachment, RootMotion, AnimationStates, ParticleEmitter, EffectSource, Trail, "
                         + "BladeTrail, Beam, SoundEmitter, "
                         + "Kitchen, Walker, Glider, Health, Coin])",

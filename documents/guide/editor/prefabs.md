@@ -28,6 +28,9 @@ object, and in the game it moves and disappears as one.
 - **A part on a bone:** add the component `BoneAttachment` and choose the `bone`; the field offers those of the nearest
   `Model` above it. The part then follows the bone, a lantern in a hand with its light, say. Move and turn it with
   `offset` (metres) and `turn` (degrees): **G** and **R** have no effect, since the bone decides where it is.
+- **Units for crowds:** tick `instanced` of the `Model` and add `BakedAnimator`; its `clip` offers the clips named under
+  `"bake"` in the model's manifest entry, or all of the model's when none is. `DetailLevels` takes the simpler models
+  for `middle` and `far`. `tint` colours the parts whose material has `tinted` at 1.
 - **Names** must differ below the same parent, have no `/` or `.`, and not be the name of a component. Maps find a part
   by its names, `barrel/lamp`: after a rename, change the maps that override its values. They say so when they load.
 - **Physics:** the body belongs on the root. A child may have a `RigidBody` only if it is `KINEMATIC` or a trigger.

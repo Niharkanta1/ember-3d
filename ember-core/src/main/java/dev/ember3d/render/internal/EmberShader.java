@@ -30,6 +30,11 @@ final class EmberShader extends PBRShader {
     private final EmberShaderProvider provider;
     /** Compiled for instanced draws (F3-018); a variant draws only meshes of its own kind. */
     private final boolean instanced;
+    /** Its poses come from a picture (F3-143). */
+    private final boolean baked;
+    private int uPoses;
+    private int uPoseFirst;
+    private int uModelTint;
     private final List<Param> params;
     private int[] paramLocations;
     private int uTime;
@@ -64,6 +69,7 @@ final class EmberShader extends PBRShader {
         this.provider = provider;
         this.params = source.file.params();
         this.instanced = EmberShaderProvider.instanced(renderable);
+        this.baked = BakedPart.of(renderable) != null;
         this.extras = EmberShaderProvider.extras(renderable);
         this.window = provider.window(renderable);
         this.depthOnly = provider.depthPass;
@@ -78,6 +84,9 @@ final class EmberShader extends PBRShader {
         uScreenSize = program.fetchUniformLocation("u_screenSize", false);
         uCameraNearFar = program.fetchUniformLocation("u_cameraNearFar", false);
         uModelFlash = program.fetchUniformLocation("u_modelFlash", false);
+        uPoses = program.fetchUniformLocation("u_emberPoses", false);
+        uPoseFirst = program.fetchUniformLocation("u_emberPoseFirst", false);
+        uModelTint = program.fetchUniformLocation("u_modelTint", false);
         uSceneDepth = program.fetchUniformLocation("u_sceneDepth", false);
         uAmbientBelow = program.fetchUniformLocation("u_ambientBelow", false);
         uFogSky = program.fetchUniformLocation("u_emberFogSky", false);
@@ -98,6 +107,7 @@ final class EmberShader extends PBRShader {
     public boolean canRender(Renderable renderable) {
         EmberMaterialAttribute a = (EmberMaterialAttribute) renderable.material.get(EmberMaterialAttribute.TYPE);
         return a != null && a.entry == key && instanced == EmberShaderProvider.instanced(renderable)
+                && baked == (BakedPart.of(renderable) != null)
                 && extras == EmberShaderProvider.extras(renderable)
                 && window == provider.window(renderable) && depthOnly == provider.depthPass
                 && super.canRender(renderable);
@@ -172,6 +182,19 @@ final class EmberShader extends PBRShader {
                 program.setUniformf(uModelFlash, f.r, f.g, f.b, Math.max(0f, Math.min(1f, f.a)));
             }
         }
+        if (uModelTint >= 0) {
+            com.badlogic.gdx.graphics.Color t = a == null ? null : a.tint;
+            if (t == null) {
+                program.setUniformf(uModelTint, 1f, 1f, 1f);
+            } else {
+                program.setUniformf(uModelTint, linear(t.r), linear(t.g), linear(t.b));
+            }
+        }
+        if (baked) {
+            BakedPart part = BakedPart.of(renderable);
+            program.setUniformi(uPoseFirst, part.firstBone);
+            program.setUniformi(uPoses, context.textureBinder.bind(part.clips.texture()));
+        }
         if (uAmbientBelow >= 0) {
             AmbientBelowAttribute below = (AmbientBelowAttribute) combinedAttributes.get(AmbientBelowAttribute.TYPE);
             if (below != null) {
@@ -199,6 +222,10 @@ final class EmberShader extends PBRShader {
             Gdx.gl.glColorMask(true, true, true, true);
         }
         super.end();
+    }
+
+    private static float linear(float v) {
+        return v >= 1f ? v : (float) Math.pow(Math.max(0f, v), 2.2);
     }
 
     /** A split part draws only where the depth shader left its depth (F3-081). */

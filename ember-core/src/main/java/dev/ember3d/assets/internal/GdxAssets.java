@@ -30,8 +30,10 @@ import dev.ember3d.assets.ModelCopy;
 import dev.ember3d.core.Log;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import net.mgsx.gltf.scene3d.scene.SceneAsset;
 
@@ -365,9 +367,22 @@ public final class GdxAssets implements Assets, Disposable {
             m.load(entry.key(), BitmapFont.class, FontLoading.parameters(entry.path(), entry.font()));
         } else if (entry.type() == AssetManifest.Type.TEXTURE) {
             m.load(entry.path(), Texture.class, new ColourTextures.Parameter());
+        } else if (entry.type() == AssetManifest.Type.MODEL && !bakes(entry).isEmpty()) {
+            m.load(entry.path(), SceneAsset.class, new ModelLoading.Baking(bakes(entry)));
         } else {
             m.load(entry.path(), entry.type().assetClass());
         }
+    }
+
+    /** The clips to bake of a model's file: those of all entries with this file, which is loaded once. */
+    private Set<String> bakes(AssetManifest.Entry entry) {
+        Set<String> clips = new LinkedHashSet<>(entry.bake());
+        for (AssetManifest.Entry other : manifest.entries()) {
+            if (other.path().equals(entry.path())) {
+                clips.addAll(other.bake());
+            }
+        }
+        return clips;
     }
 
     @Override

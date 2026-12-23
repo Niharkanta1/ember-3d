@@ -23,7 +23,7 @@ public final class ShaderFiles {
 
     /** Shader features a file may declare. */
     public static final Set<String> FEATURES = Set.of("lit", "skinned", "instanced", "shadowed", "fog", "transparent",
-            "post", "sceneDepth", "seeThrough");
+            "post", "sceneDepth", "seeThrough", "tinted");
 
     /** The feature of a post effect shader (F3-014); it cannot be combined with another. */
     public static final String POST = "post";
@@ -37,6 +37,12 @@ public final class ShaderFiles {
      */
     public static final String SEE_THROUGH = "seeThrough";
 
+    /**
+     * The feature of a material shader whose {@code getBaseColor()} takes on {@code Model.tint} (F3-143). It brings the
+     * number parameter of the same name, 0 unless a material turns it on.
+     */
+    public static final String TINTED = "tinted";
+
     /** Quality tier names, as {@code QualityTier} in {@code ember.render} (which this package cannot see). */
     public static final Set<String> TIERS = Set.of("LOW_POLY", "SEMIREALISTIC");
 
@@ -49,7 +55,7 @@ public final class ShaderFiles {
      * ({@code ember/shaders}). A parameter with one of these names would declare its uniform twice.
      */
     public static final Set<String> ENGINE_UNIFORMS = Set.of("time", "deltaTime", "screenSize", "cameraNearFar",
-            "modelFlash", "sceneDepth", "ambientBelow", "emberFogSky", "emberFogLow", "emberFogLowColor",
+            "modelFlash", "modelTint", "emberPoses", "emberPoseFirst", "sceneDepth", "ambientBelow", "emberFogSky", "emberFogLow", "emberFogLowColor",
             "emberShadowStrength", "wind", "emberWindow", "emberWindowStyle", "emberWindowMask",
             "emberSkyTop", "emberSkyHorizon", "emberSkyGround", "emberToSun", "emberSunColor", "emberSunShape",
             "emberSkyPicture0", "emberSkyPicture0Shape", "emberSkyPicture1", "emberSkyPicture1Shape",
@@ -188,15 +194,19 @@ public final class ShaderFiles {
                 }
             }
         }
-        if (features.contains(SEE_THROUGH)) {
+        for (String feature : new String[] {SEE_THROUGH, TINTED}) {
+            if (!features.contains(feature)) {
+                continue;
+            }
             Param own = null;
             for (Param param : params) {
-                own = param.name().equals(SEE_THROUGH) ? param : own;
+                own = param.name().equals(feature) ? param : own;
             }
             if (own == null) {
-                params.add(new Param(SEE_THROUGH, ParamType.FLOAT, new float[4], null));
+                params.add(new Param(feature, ParamType.FLOAT, new float[4], null));
             } else if (own.type() != ParamType.FLOAT) {
-                problems.add(where + ": params.seeThrough: the feature \"seeThrough\" needs it to be a float");
+                problems.add(where + ": params." + feature + ": the feature \"" + feature
+                        + "\" needs it to be a float");
             }
         }
         if (problems.size() != before) {

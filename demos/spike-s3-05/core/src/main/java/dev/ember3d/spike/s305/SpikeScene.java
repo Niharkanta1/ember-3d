@@ -49,7 +49,7 @@ final class SpikeScene extends Scene {
     private static final int TIME_ELAPSED = 0x88BF;
     private static final int QUERIES = 8;
 
-    private enum Way { NONE, BAKED, BAKED_SNAP, BAKED_WHOLE, ANIMATORS }
+    private enum Way { NONE, BAKED, BAKED_SNAP, BAKED_WHOLE, ANIMATORS, ENGINE }
 
     private enum View {
         NEAR(17f, 42f), MIDDLE(36f, 52f), FAR(78f, 60f);
@@ -143,7 +143,7 @@ final class SpikeScene extends Scene {
         ground(context);
         context.renderer().environment().show("env.field");
 
-        String[] wayNames = {"empty", "baked", "baked snap", "baked whole", "animators"};
+        String[] wayNames = {"empty", "baked", "baked snap", "baked whole", "animators", "engine"};
         for (int n : new int[] {200, 500}) {
             for (View v : View.values()) {
                 for (Way w : Way.values()) {
@@ -158,6 +158,8 @@ final class SpikeScene extends Scene {
                 }
             }
         }
+        cases.add(new Case("jam engine 200", Way.ENGINE, 200, View.NEAR, true, true));
+        cases.add(new Case("jam engine 500", Way.ENGINE, 500, View.MIDDLE, true, true));
         cases.add(new Case("jam baked 200", Way.BAKED, 200, View.NEAR, true, true));
         cases.add(new Case("jam baked 500", Way.BAKED, 500, View.MIDDLE, true, true));
         if (!SpikeDemo.only.isEmpty()) {
@@ -359,7 +361,25 @@ final class SpikeScene extends Scene {
         x = new float[now.units];
         z = new float[now.units];
         yaw = new float[now.units];
-        if (now.way == Way.ANIMATORS) {
+        if (now.way == Way.ENGINE) {
+            for (int i = 0; i < now.units; i++) {
+                int e = world().create();
+                world().add(e, new Transform());
+                Model m = world().add(e, new Model("model.engine"));
+                m.material = "material.team";
+                m.instanced = true;
+                if ((i & 1) == 0) {
+                    m.tint.set(1f, 0.45f, 0.4f, 1f);
+                } else {
+                    m.tint.set(0.45f, 0.6f, 1f, 1f);
+                }
+                dev.ember3d.animation.BakedAnimator a = world().add(e, new dev.ember3d.animation.BakedAnimator(CLIPS[clip(i)]));
+                a.speed = 0.9f + i % 7 * 0.03f;
+                a.time = i * 0.37f;
+                world().add(e, new dev.ember3d.render.DetailLevels("model.engine-middle", "model.engine-far"));
+                entities.add(e);
+            }
+        } else if (now.way == Way.ANIMATORS) {
             for (int i = 0; i < now.units; i++) {
                 int e = world().create();
                 world().add(e, new Transform());
@@ -474,7 +494,7 @@ final class SpikeScene extends Scene {
         }
         long w = System.nanoTime();
         spread();
-        if (now.way == Way.ANIMATORS) {
+        if (now.way == Way.ANIMATORS || now.way == Way.ENGINE) {
             for (int i = 0; i < now.units; i++) {
                 Transform place = world().get(entities.get(i), Transform.class);
                 place.position.set(x[i], 0f, z[i]);

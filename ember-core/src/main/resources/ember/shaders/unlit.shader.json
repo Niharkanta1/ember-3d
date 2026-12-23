@@ -5,7 +5,8 @@
   "features": [
     "skinned",
     "instanced",
-    "fog", "seeThrough"
+    "fog", "seeThrough",
+    "tinted"
   ],
   "params": {},
   "tiers": [

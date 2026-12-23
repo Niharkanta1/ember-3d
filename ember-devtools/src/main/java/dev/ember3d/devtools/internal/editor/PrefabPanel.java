@@ -6,6 +6,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
+import dev.ember3d.assets.internal.BakedClips;
 import imgui.ImGui;
 import imgui.flag.ImGuiCol;
 import imgui.flag.ImGuiCond;
@@ -730,10 +731,11 @@ final class PrefabPanel {
 
     private JsonValue string(PrefabDocument document, String component, Schema.Field field, JsonValue value) {
         String shown = value.isString() ? value.asString() : "";
-        boolean clip = component.equals("Animator") && field.name().equals("clip");
+        boolean baked = component.equals("BakedAnimator");
+        boolean clip = (component.equals("Animator") || baked) && field.name().equals("clip");
         String kind = clip ? null : kind(component, field.name());
         String text = pick(component + "." + field.name(), field.name(), shown, kind,
-                clip ? clips(document)
+                clip ? clips(document, baked)
                         : component.equals("BoneAttachment") && field.name().equals("bone") ? bones(hangsOn)
                         : names.of(document, component, field.name()),
                 () -> {
@@ -803,7 +805,8 @@ final class PrefabPanel {
     /** The kind of asset a text field names, judged by its name; null when it is not known to name one. */
     static String kind(String component, String field) {
         String name = field.toLowerCase(Locale.ROOT);
-        if (name.equals("model") || component.equals("Model") && name.equals("asset")) {
+        if (name.equals("model") || component.equals("Model") && name.equals("asset")
+                || component.equals("DetailLevels")) {
             return "model";
         }
         for (String kind : new String[] {"material", "environment", "sound", "music", "prefab"}) {
@@ -824,13 +827,16 @@ final class PrefabPanel {
         return out;
     }
 
-    private List<String> clips(PrefabDocument document) {
+    private List<String> clips(PrefabDocument document, boolean baked) {
         JsonValue model = document.value("Model", "asset");
         List<String> out = new ArrayList<>();
         if (model != null && model.isString() && "model".equals(assets.type(model.asString()))
                 && assets.isLoaded(model.asString())) {
             SceneAsset asset = assets.get(model.asString(), SceneAsset.class);
-            if (asset.animations != null) {
+            BakedClips clips = baked ? BakedClips.of(asset.scene.model) : null;
+            if (clips != null) {
+                out.addAll(clips.clipNames());
+            } else if (asset.animations != null) {
                 asset.animations.forEach(animation -> out.add(animation.id));
             }
         }

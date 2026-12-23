@@ -1,6 +1,6 @@
 # F3-144 — The camera of a strategy game
 
-- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
+- Status: Implemented 2026-12-23
 - Phase: 9
 - Module / package: `ember.camera`, `ember.input`
 - Depends on: F3-019 (top-down camera), F3-020 (picking)
@@ -57,3 +57,16 @@ Following a unit from close by (`FollowCamera` does it), split screen, a free fl
 
 ## Risks and questions
 **Proposed default:** the screen's edge moves the camera on the desktop, and can be switched off in the settings.
+
+## Implementation notes (2026-12-23)
+All criteria are done in `StrategyCameraTest` and `GesturesTest`, on a plane and on hills 8 m high; no garbage per
+frame. Time on the phone and the feel in the hand are judged in `demo-strategy` (F3-151).
+
+- **The point under the pointer** is kept by working the focus out from it each frame, so nothing drifts.
+- **Zoom** grows by equal shares of the distance, so each step of the wheel looks alike.
+- **Over a hill** the whole camera is lifted; the pitch stays.
+- **`CameraGround`** is the question about the height; without one the ground is a plane.
+- **Added:** `turn`, `fingerDrag`, `dragAction` and `screenEdge` in the component; `doubleTapped`, `dropped`, `dragHeld`
+  and `twoFingers` in `Gestures`. `Gestures.update` is called by the game once a frame.
+- **The edge** counts only once the mouse has moved, so a game that starts with the mouse there stays still.
+- The editor shows the camera's picture as for the other rigs.

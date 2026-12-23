@@ -3,7 +3,7 @@
 - Time box: 2 days
 - Phase: start of Phase 9
 - Related spec/ADR: F3-018 and F3-080 (instancing), F3-036 (culling), F3-067 (animation), ADR3-011, S3-07, F3-101
-- Status: run 2026-12-23 on desktop and the phone (release build); finding proposed
+- Status: run 2026-12-23 on desktop and the phone (release build); finding accepted by the developer
 
 ## Question
 Can the phone draw and move 200 animated units, and the development PC 500, at 60 frames a second? Yes or no, with

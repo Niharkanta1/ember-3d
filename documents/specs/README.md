@@ -143,8 +143,8 @@
 | F3-140 | Drivers (`F3-140-DRIVERS.md`) | 8 | `kit.vehicle` | Implemented 2026-12-23; not reviewed yet |
 | F3-141 | The camera of a car (`F3-141-VEHICLE-CAMERA.md`) | 8 | `kit.vehicle` | Implemented 2026-12-23; not reviewed yet |
 | F3-142 | `demo-racing`: two tracks (`F3-142-DEMO-RACING.md`) | 8 | `demos/demo-racing` | Implemented 2026-12-23; not reviewed yet |
-| F3-143 | Many animated models at once, and detail by distance (`F3-143-UNIT-CROWDS.md`) | 9 | `ember.render`, `ember.animation` | Ready (approved 2026-12-23) |
-| F3-144 | The camera of a strategy game (`F3-144-STRATEGY-CAMERA.md`) | 9 | `ember.camera`, `ember.input` | Ready (approved 2026-12-23) |
+| F3-143 | Many animated models at once, and detail by distance (`F3-143-UNIT-CROWDS.md`) | 9 | `ember.render`, `ember.animation` | Implemented 2026-12-23 |
+| F3-144 | The camera of a strategy game (`F3-144-STRATEGY-CAMERA.md`) | 9 | `ember.camera`, `ember.input` | Implemented 2026-12-23 |
 | F3-145 | Selection and orders (`F3-145-SELECTION-AND-ORDERS.md`) | 9 | `kit.selection` | Ready (approved 2026-12-23) |
 | F3-146 | Groups that walk, and formations (`F3-146-GROUP-MOVEMENT.md`) | 9 | `kit.strategy` | Ready (approved 2026-12-23) |
 | F3-147 | Units that fight, and the fog of war (`F3-147-UNIT-COMBAT-AND-FOG.md`) | 9 | `kit.strategy`, `ember.render` | Ready (approved 2026-12-23) |

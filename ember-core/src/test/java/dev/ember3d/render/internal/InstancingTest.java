@@ -25,13 +25,14 @@ class InstancingTest {
         }
 
         assertThat(group.count).isEqualTo(40);
-        assertThat(group.data.length).as("grown from 16 instances in doubling steps").isEqualTo(64 * 16);
-        assertThat(group.data[39 * 16 + 12]).as("translation x in column 3, a_i_world[3].x").isEqualTo(1f);
-        assertThat(group.data[39 * 16 + 13]).isEqualTo(2f);
-        assertThat(group.data[39 * 16 + 14]).isEqualTo(3f);
+        assertThat(group.data.length).as("grown from 16 instances in doubling steps").isEqualTo(64 * 20);
+        assertThat(group.data[39 * 20 + 12]).as("translation x in column 3, a_i_world[3].x").isEqualTo(1f);
+        assertThat(group.data[39 * 20 + 13]).isEqualTo(2f);
+        assertThat(group.data[39 * 20 + 14]).isEqualTo(3f);
         // one mat4 attribute: libGDX binds column `unit` at the location plus the unit, and keys locations by unit
-        assertThat(InstancedGroup.attributes()).extracting(a -> a.alias).containsOnly("a_i_world");
-        assertThat(InstancedGroup.attributes()).extracting(a -> a.unit).containsExactly(0, 1, 2, 3);
+        assertThat(InstancedGroup.attributes()).extracting(a -> a.alias).containsExactly("a_i_world", "a_i_world",
+                "a_i_world", "a_i_world", "a_i_unit");
+        assertThat(InstancedGroup.attributes()).extracting(a -> a.unit).containsExactly(0, 1, 2, 3, 0);
     }
 
     @Test

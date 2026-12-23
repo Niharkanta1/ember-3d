@@ -66,6 +66,45 @@
    "path": "environments/field.env.json",
    "type": "environment",
    "group": "global"
+  },
+  {
+   "id": "model.engine",
+   "path": "models/engine.glb",
+   "type": "model",
+   "group": "global",
+   "bake": [
+    "Walking_A",
+    "Idle",
+    "2H_Melee_Attack_Chop"
+   ]
+  },
+  {
+   "id": "model.engine-middle",
+   "path": "models/engine-middle.glb",
+   "type": "model",
+   "group": "global",
+   "bake": [
+    "Walking_A",
+    "Idle",
+    "2H_Melee_Attack_Chop"
+   ]
+  },
+  {
+   "id": "model.engine-far",
+   "path": "models/engine-far.glb",
+   "type": "model",
+   "group": "global",
+   "bake": [
+    "Walking_A",
+    "Idle",
+    "2H_Melee_Attack_Chop"
+   ]
+  },
+  {
+   "id": "material.team",
+   "path": "materials/team.material.json",
+   "type": "material",
+   "group": "global"
   }
  ]
 }

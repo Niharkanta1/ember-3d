@@ -100,17 +100,18 @@ public final class AssetManifest {
 
     /**
      * One manifest entry; {@code font} holds the font options of {@code font} and {@code freetype} entries, and
-     * {@code maxInstances} the concurrency limit of a {@code sound} (0 = none, F-011).
+     * {@code maxInstances} the concurrency limit of a {@code sound} (0 = none, F-011). {@code bake} names clips of a
+     * {@code model} that are baked when it loads (F3-143).
      */
     public record Entry(String id, String path, Type type, List<String> groups, boolean optional, FontOptions font,
-            int maxInstances) {
+            int maxInstances, List<String> bake) {
 
         public Entry(String id, String path, Type type, List<String> groups, boolean optional) {
-            this(id, path, type, groups, optional, null, 0);
+            this(id, path, type, groups, optional, null, 0, List.of());
         }
 
         public Entry(String id, String path, Type type, List<String> groups, boolean optional, FontOptions font) {
-            this(id, path, type, groups, optional, font, 0);
+            this(id, path, type, groups, optional, font, 0, List.of());
         }
 
         /**
@@ -237,6 +238,19 @@ public final class AssetManifest {
                 maxInstances = max.asInt();
             }
         }
+        List<String> bake = List.of();
+        JsonValue clips = item.get("bake");
+        if (clips != null) {
+            if (type != null && type != Type.MODEL) {
+                problems.add(where + ": \"bake\" is only for model entries");
+            } else {
+                bake = clips.isArray() ? groups(clips) : null;
+                if (bake == null) {
+                    problems.add(where + ": \"bake\" must be a list of clip names");
+                    bake = List.of();
+                }
+            }
+        }
         if (type == Type.GLSL && path != null && !path.endsWith(".glsl") && !path.endsWith(".vert")
                 && !path.endsWith(".frag")) {
             problems.add(where + ": a glsl file must be a .glsl, .vert or .frag file (was " + path + ")");
@@ -259,7 +273,7 @@ public final class AssetManifest {
         }
         if (id != null && path != null && type != null && groups != null) {
             entries.put(id, new Entry(id, path, type, groups, optionalValue != null && optionalValue.asBoolean(), font,
-                    maxInstances));
+                    maxInstances, bake));
         }
     }
 

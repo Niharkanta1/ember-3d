@@ -1,12 +1,21 @@
 package dev.ember3d.render.internal;
 
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Mesh;
 import com.badlogic.gdx.graphics.VertexAttribute;
 import com.badlogic.gdx.graphics.VertexAttributes;
+import com.badlogic.gdx.graphics.g3d.ModelInstance;
+import com.badlogic.gdx.graphics.g3d.Renderable;
+import com.badlogic.gdx.graphics.g3d.model.Node;
+import com.badlogic.gdx.graphics.g3d.model.NodePart;
 import com.badlogic.gdx.math.Matrix4;
+import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.ObjectIntMap;
 import com.badlogic.gdx.utils.ObjectMap;
+import com.badlogic.gdx.utils.Pool;
+import dev.ember3d.assets.internal.BakedClips;
+import dev.ember3d.assets.internal.ClipSet;
 
 /**
  * The instanced models of one asset and material (F3-018): one template instance whose parts are resolved like any
@@ -15,10 +24,12 @@ import com.badlogic.gdx.utils.ObjectMap;
  */
 final class InstancedGroup implements Disposable {
 
-    /** Floats per instance: one world matrix. */
-    static final int FLOATS = 16;
+    /** Floats per instance: one world matrix, the row of its pose and its tint (F3-143). */
+    static final int FLOATS = 20;
     /** The per-instance attribute, a {@code mat4} in {@code ember/instancing.glsl}. */
     static final String ATTRIBUTE = "a_i_world";
+    /** The pose's row and the tint, a {@code vec4} in {@code ember/poses.glsl}. */
+    static final String UNIT = "a_i_unit";
     private static final int MIN_CAPACITY = 16;
 
     final String asset;
@@ -35,6 +46,16 @@ final class InstancedGroup implements Disposable {
     int checkedStamp = Integer.MIN_VALUE;
     float[] data = new float[MIN_CAPACITY * FLOATS];
     int count;
+    /** Those that cast a shadow, in view or not (F3-143). */
+    float[] shadowData = new float[MIN_CAPACITY * FLOATS];
+    int shadowCount;
+    /** For entities whose poses come from {@link #clips} (F3-143). */
+    final boolean baked;
+    /** The model's baked clips; null for one that is not {@link #baked}, or has none. */
+    BakedClips clips;
+    private final Array<BakedPart> bakedParts = new Array<>(false, 4);
+    /** What {@link #bakedParts} was made from. */
+    private ModelInstance bakedFrom;
     private final ObjectMap<Mesh, Mesh> copies = new ObjectMap<>();
     private final ObjectIntMap<Mesh> capacities = new ObjectIntMap<>();
     /**
@@ -46,33 +67,87 @@ final class InstancedGroup implements Disposable {
     private final ObjectIntMap<Mesh> shadowCapacities = new ObjectIntMap<>();
 
     InstancedGroup(String asset, String material) {
+        this(asset, material, false);
+    }
+
+    InstancedGroup(String asset, String material, boolean baked) {
+        this.baked = baked;
         this.asset = asset;
         this.material = material;
     }
 
     /** Adds one instance's world matrix. */
     void add(Matrix4 world) {
-        int at = count * FLOATS;
-        if (at + FLOATS > data.length) {
-            data = java.util.Arrays.copyOf(data, data.length * 2);
+        add(world, 0f, Color.WHITE);
+    }
+
+    void add(Matrix4 world, float row, Color tint) {
+        data = put(data, count++, world, row, tint);
+    }
+
+    void addShadow(Matrix4 world, float row) {
+        shadowData = put(shadowData, shadowCount++, world, row, Color.WHITE);
+    }
+
+    private static float[] put(float[] data, int index, Matrix4 world, float row, Color tint) {
+        int at = index * FLOATS;
+        float[] to = at + FLOATS > data.length ? java.util.Arrays.copyOf(data, data.length * 2) : data;
+        System.arraycopy(world.val, 0, to, at, 16);
+        to[at + 16] = row;
+        to[at + 17] = tint.r;
+        to[at + 18] = tint.g;
+        to[at + 19] = tint.b;
+        return to;
+    }
+
+    /** Adds the parts of the template to draw all instances at once, in the colour or the shadow pass. */
+    void renderables(Array<Renderable> renderables, Pool<Renderable> pool, boolean shadow) {
+        ModelInstance instance = template.scene.modelInstance;
+        int start = renderables.size;
+        if (clips == null) {
+            instance.transform.idt();
+            instance.getRenderables(renderables, pool);
+        } else {
+            if (bakedFrom != instance) {
+                bakedFrom = instance;
+                bakedParts.clear();
+                int number = 0;
+                for (Node node : ClipSet.nodesOf(instance.nodes)) {
+                    for (NodePart part : node.parts) {
+                        bakedParts.add(new BakedPart(clips, part, clips.firstBone(number++)));
+                    }
+                }
+            }
+            for (int i = 0; i < bakedParts.size; i++) {
+                BakedPart b = bakedParts.get(i);
+                if (b.part.enabled) {
+                    Renderable r = b.part.setRenderable(pool.obtain());
+                    r.worldTransform.idt();   // the node's place is in the pose
+                    r.userData = b;
+                    renderables.add(r);
+                }
+            }
         }
-        System.arraycopy(world.val, 0, data, at, FLOATS);
-        count++;
+        for (int i = start; i < renderables.size; i++) {
+            Renderable r = renderables.get(i);
+            r.meshPart.mesh = shadow ? shadowMesh(r.meshPart.mesh) : mesh(r.meshPart.mesh);
+        }
     }
 
     /**
      * The instanced copy of {@code source} holding this frame's instances, made or grown when needed. Needs GL.
      */
     Mesh mesh(Mesh source) {
-        return copyOf(source, copies, capacities);
+        return copyOf(source, copies, capacities, data, count);
     }
 
     /** As {@link #mesh}, for the shadow pass: a copy of its own. Needs GL. */
     Mesh shadowMesh(Mesh source) {
-        return copyOf(source, shadowCopies, shadowCapacities);
+        return copyOf(source, shadowCopies, shadowCapacities, shadowData, shadowCount);
     }
 
-    private Mesh copyOf(Mesh source, ObjectMap<Mesh, Mesh> copies, ObjectIntMap<Mesh> capacities) {
+    private static Mesh copyOf(Mesh source, ObjectMap<Mesh, Mesh> copies, ObjectIntMap<Mesh> capacities, float[] data,
+            int count) {
         Mesh copy = copies.get(source);
         int capacity = capacities.get(source, 0);
         if (copy == null || capacity < count) {
@@ -91,11 +166,13 @@ final class InstancedGroup implements Disposable {
 
     /**
      * The four columns of the world matrix: one {@code mat4} attribute, units 0 to 3. libGDX binds column {@code unit}
-     * at the attribute's location plus the unit, which is how GL lays out a matrix attribute.
+     * at the attribute's location plus the unit, which is how GL lays out a matrix attribute. The last attribute has a
+     * usage that glTF meshes never have, as in {@link RecordBatch#attributes}.
      */
     static VertexAttribute[] attributes() {
-        VertexAttribute[] a = new VertexAttribute[4];
-        for (int i = 0; i < a.length; i++) {
+        VertexAttribute[] a = new VertexAttribute[5];
+        a[4] = new VertexAttribute(VertexAttributes.Usage.BiNormal, 4, UNIT);
+        for (int i = 0; i < 4; i++) {
             a[i] = new VertexAttribute(VertexAttributes.Usage.Generic, 4, ATTRIBUTE, i);
         }
         return a;
@@ -110,6 +187,9 @@ final class InstancedGroup implements Disposable {
     void reset() {
         dispose();
         template = null;
+        clips = null;
+        bakedFrom = null;
+        bakedParts.clear();
         perEntity = false;
         checkedStamp = Integer.MIN_VALUE;
         generation = Integer.MIN_VALUE;

@@ -75,6 +75,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private int shadowMapSize;
     private boolean viewCulling = true;
     private boolean instancedShadows;
+    private boolean unitShadows;
     private ModelAnimator animator;
     private final DecalPool decals = new DecalPool();
     private final java.util.List<BillboardSource> billboards = new java.util.ArrayList<>(2);
@@ -204,6 +205,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         smoothSeeThrough = s.smoothSeeThrough;
         shadowMapSize = s.shadowMapSize;
         instancedShadows = s.instancedShadows;
+        unitShadows = s.unitShadows;
         softParticles = s.softParticles && (next == GraphicsLevel.HIGH || materials.depthFetch());
         for (int i = 0; i < billboards.size(); i++) {
             limit(billboards.get(i), s);
@@ -224,7 +226,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private void applyLevel(WorldPass pass) {
         pass.setSoftParticles(softParticles);
         pass.setShadowMapSize(shadowMapSize);
-        pass.setInstancedShadows(instancedShadows);
+        pass.setInstancedShadows(instancedShadows, unitShadows);
     }
 
     /**

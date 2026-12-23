@@ -312,7 +312,7 @@ code. `demo-shaders` has two complete examples: `shaders/water.*` (a lit surface
 | Key | Meaning |
 |---|---|
 | `vertex`, `fragment` | GLSL sources: engine files (`ember/standard.vert`, `ember/post.vert`) or your `glsl` assets |
-| `features` | what the shader supports: `lit`, `skinned`, `instanced`, `shadowed`, `fog`, `transparent`, `sceneDepth` (reads the scene's depth), `seeThrough` (the see-through window opens it; brings the parameter `seeThrough`), `post` (a post effect). The engine compiles a variant per combination it needs. |
+| `features` | what the shader supports: `lit`, `skinned`, `instanced`, `shadowed`, `fog`, `transparent`, `sceneDepth` (reads the scene's depth), `seeThrough` (the see-through window opens it; brings the parameter `seeThrough`), `tinted` (takes on `Model.tint`; brings the parameter `tinted`), `post` (a post effect). The engine compiles a variant per combination it needs. |
 | `params` | parameters with a `type` and a `default`; materials and `MaterialParams` set them |
 | `tiers` | the quality tiers the shader is for |
 | `fallback` | the shader used in release builds if this one fails to compile (else `ember.unlit`) |
@@ -417,8 +417,18 @@ decals.spawn(scorch, x, y, z, 0f, 1f, 0f, rotationDegrees); // position, surface
 
 **Instancing:** set `Model.instanced = true` on many identical objects (projectiles, coins, grass). All instanced
 entities with the same asset and material draw in one call per model part. They do not get `MaterialParams`,
-`flash`, an `Outline`, point or spot lights (they get the sun, ambient and fog) or cast shadows; dev runs log once
-when one is set anyway. The shader must list the feature `instanced` (the built-ins do).
+`flash`, an `Outline`, point or spot lights (they get the sun, ambient and fog); dev runs log once when one is set
+anyway. They cast shadows when `renderer.graphics().instancedShadows` is on (*High*). The shader must list the feature
+`instanced` (the built-ins do).
+
+**Team colours:** `Model.tint` multiplies the model's colours, on parts whose material sets `"tinted": 1` (`ember.toon`,
+`ember.pbr`, `ember.unlit`, and shaders with the feature `tinted`). Instanced copies each have their own.
+
+**Detail by distance:** `DetailLevels` beside an instanced `Model` names a `middle` and a `far` model and the sizes on
+the screen below which they are drawn. `tools/dev-scripts/unit_levels.py` makes both from a glTF file in Blender.
+On a phone this is what lets hundreds of units through; aim at 1000 triangles for the middle one and 300 for the far.
+
+**Hundreds of animated units:** see chapter 02, "Crowds".
 
 ## 11. Cameras
 Cameras are components; a system moves the renderer's camera from them.
@@ -458,6 +468,28 @@ then written every frame). Its other fields include `focusOffset`, `yaw`, `pitch
 **Shake:** `shake.addTrauma(0.6f)` on an entity with `CameraShake` next to the camera component. Trauma adds up to 1
 and fades on its own. Tune it with `maxOffset` (0.3 m at full trauma), `maxRoll` (2 degrees), `frequency` (12 Hz)
 and `decay` (1.5 trauma lost per second).
+
+**Strategy** (a free camera over a map, F3-144):
+```java
+StrategyCamera rig = world().add(world().create(), new StrategyCamera());
+rig.bounds = new Rectangle(0f, 0f, 128f, 128f);
+rig.dragAction = "camera.drag";      // an action on MOUSE_MIDDLE: drags the ground
+rig.fingerDrag = context.input().touchControlsActive();   // one finger drags too
+world().addSystem(new StrategyCameraSystem(world(), context.renderer().camera(), context.time(), context.input())
+        .setGround((x, z) -> ground.height(x, z)));
+// each frame
+context.input().axis2("camera", rig.move);
+rig.turn = context.input().axis("turn");
+```
+The wheel zooms towards the pointer; two fingers move, zoom and turn; the mouse at the screen's edge moves
+(`screenEdge`). `jumpTo` and `glideTo` go to a place. It runs on real time, so it moves while the game is paused.
+
+`Gestures` tells taps, double taps, long presses, drags and two fingers apart, for the game's own use:
+```java
+gestures.update();                                 // once a frame, first
+if (gestures.tapped(at)) select(at);
+if (gestures.dragging(from, to) && gestures.dragHeld()) drawFrame(from, to);   // began with a long press
+```
 
 ## 12. Picking, debug drawing and the dev tools
 **Picking** finds the entity under a ray, such as the pointer:

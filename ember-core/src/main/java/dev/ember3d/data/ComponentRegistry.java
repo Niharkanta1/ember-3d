@@ -5,6 +5,7 @@ import com.badlogic.gdx.utils.reflect.Field;
 import dev.ember3d.animation.AnimationLayer;
 import dev.ember3d.animation.AnimationStates;
 import dev.ember3d.animation.Animator;
+import dev.ember3d.animation.BakedAnimator;
 import dev.ember3d.animation.BoneAttachment;
 import dev.ember3d.animation.RootMotion;
 import dev.ember3d.audio.SoundEmitter;
@@ -16,6 +17,7 @@ import dev.ember3d.collision.Collider;
 import dev.ember3d.collision.Mover;
 import dev.ember3d.camera.OrbitCamera;
 import dev.ember3d.camera.SideCamera;
+import dev.ember3d.camera.StrategyCamera;
 import dev.ember3d.camera.TopDownCamera;
 import dev.ember3d.camera.ViewModel;
 import dev.ember3d.core.PublicApi;
@@ -25,6 +27,7 @@ import dev.ember3d.particles.BladeTrail;
 import dev.ember3d.particles.EffectSource;
 import dev.ember3d.particles.ParticleEmitter;
 import dev.ember3d.particles.Trail;
+import dev.ember3d.render.DetailLevels;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.EnvironmentArea;
 import dev.ember3d.render.Flicker;
@@ -117,6 +120,7 @@ public final class ComponentRegistry {
         register(DirectionalLight.class, DirectionalLight::new);   // F3-013
         register(PointLight.class, PointLight::new);
         register(SpotLight.class, SpotLight::new);
+        register(DetailLevels.class, DetailLevels::new);   // F3-143
         register(Outline.class, Outline::new);
         register(GroundShadow.class, GroundShadow::new);   // F3-073
         register(Flicker.class, Flicker::new);   // F3-074
@@ -127,6 +131,7 @@ public final class ComponentRegistry {
         register(FollowCamera.class, FollowCamera::new);   // F3-066
         register(SideCamera.class, SideCamera::new);
         register(FirstPersonCamera.class, FirstPersonCamera::new);   // F3-127
+        register(StrategyCamera.class, StrategyCamera::new);   // F3-144
         register(ViewModel.class, ViewModel::new);
         register(CameraZone.class, CameraZone::new);
         registerDrawing(CameraZone.class, new CameraZoneDrawing());
@@ -135,6 +140,7 @@ public final class ComponentRegistry {
         register(Collider.class, Collider::new);   // F3-023
         register(Mover.class, Mover::new);
         register(Animator.class, Animator::new);   // F3-026
+        register(BakedAnimator.class, BakedAnimator::new);   // F3-143
         register(AnimationLayer.class, AnimationLayer::new);   // F3-068
         register(BoneAttachment.class, BoneAttachment::new);   // F3-135
         register(RootMotion.class, RootMotion::new);

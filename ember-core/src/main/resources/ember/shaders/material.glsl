@@ -1,6 +1,6 @@
 // Ember3D shader chunk "ember/material.glsl" (F3-011).
 // Vendored from gdx-gltf 2.3.0 (net/mgsx/gltf/shaders/pbr/material.glsl), Copyright mgsx-dev, Apache License 2.0;
-// see NOTICE in this folder. Changes: includes its dependencies.
+// see NOTICE in this folder. Changes: includes its dependencies; Model.tint in getBaseColor().
 #include "ember/functions.glsl"
 #ifdef iridescenceFlag
 #include "ember/iridescence.glsl"
@@ -202,6 +202,16 @@ struct PBRSurfaceInfo
 #endif
 };
 
+#ifdef emberTintFlag
+#ifdef instancedFlag
+varying vec3 v_emberTint;
+#define EMBER_TINT v_emberTint
+#else
+uniform vec3 u_modelTint;
+#define EMBER_TINT u_modelTint
+#endif
+#endif
+
 vec4 getBaseColor()
 {
     // The albedo may be defined from a base texture or a flat color
@@ -219,6 +229,9 @@ vec4 getBaseColor()
 
 #ifdef colorFlag
     baseColor *= v_color;
+#endif
+#ifdef emberTintFlag
+    baseColor.rgb *= mix(vec3(1.0), EMBER_TINT, clamp(u_tinted, 0.0, 1.0));   // Model.tint (F3-143)
 #endif
     return baseColor;
 }

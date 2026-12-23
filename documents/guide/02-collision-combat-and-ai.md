@@ -190,6 +190,23 @@ else                        play(a, "Idle", true, 1f);
 ```
 Set `clip` only when it changes; setting the same name again does not restart it.
 
+### Crowds
+Each `Animator` costs CPU time and draw calls; about 100 are a phone's limit. For more, let the engine work the poses
+out when the model loads. Name the clips in the manifest, turn `instanced` on and use a `BakedAnimator`:
+```json
+{ "id": "model.soldier", "path": "models/soldier.glb", "type": "model", "group": "g", "bake": ["Idle", "Walking_A"] }
+```
+```java
+Model m = world.add(unit, new Model("model.soldier"));
+m.instanced = true;
+world.add(unit, new BakedAnimator("Idle")).time = random.nextFloat();   // not all in step
+world.add(unit, new DetailLevels("model.soldier.middle", "model.soldier.far"));
+world.get(unit, BakedAnimator.class).play("Attack", false);             // later; finished says when it is over
+```
+All units with the same model draw in one call per part and level, with shadows on *Medium* and *High*. Clips change at
+once: there is no fading, no layers and nothing on bones (put the weapon into the model file). Everything in the list
+under "Instancing" in chapter 01 holds too.
+
 ### Characters made of many parts
 Artists often split a character into many mesh parts with one material; the KayKit dummy has 8. When a glTF model
 loads, parts that can be drawn together are merged into one mesh: the same material, the same vertex layout, no

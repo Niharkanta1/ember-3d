@@ -80,6 +80,7 @@ class ComponentSchemaTest {
                       "visible": { "kind": "boolean", "default": true },
                       "cull": { "kind": "boolean", "default": true },
                       "flash": { "kind": "color", "default": "#ffffff00" },
+                      "tint": { "kind": "color", "default": "#ffffffff" },
                       "instanced": { "kind": "boolean", "default": false },
                       "node": { "kind": "string", "default": null },
                       "layer": { "kind": "int", "default": 0 }
@@ -107,6 +108,19 @@ class ComponentSchemaTest {
                  "unit": "deg", "help": "from the middle to where the light ends" },
                       "innerAngle": { "kind": "float", "default": 20, "min": 0, "max": 89,\
                  "unit": "deg", "help": "from the middle to where it starts to fade" }
+                    },
+                    "DetailLevels": {
+                      "middle": { "kind": "string", "default": null,\
+                 "help": "the model when it is smaller; empty: none" },
+                      "far": { "kind": "string", "default": null,\
+                 "help": "the model when it is very small; empty: none" },
+                      "middleBelow": { "kind": "float", "default": 0.2, "min": 0, "max": 1,\
+                 "help": "of the screen's height" },
+                      "farBelow": { "kind": "float", "default": 0.08, "min": 0, "max": 1,\
+                 "help": "of the screen's height" },
+                      "goneBelow": { "kind": "float", "default": 0.01, "min": 0, "max": 1,\
+                 "help": "of the screen's height; not drawn below it, 0: always drawn" },
+                      "level": { "kind": "int", "default": 0 }
                     },
                     "Outline": {
                       "color": { "kind": "color", "default": "#1a1420ff" },
@@ -248,6 +262,31 @@ class ComponentSchemaTest {
                       "targetCarried": { "kind": "vector3", "default": [0, 0, 0] },
                       "eye": { "kind": "vector3", "default": [0, 0, 0] }
                     },
+                    "StrategyCamera": {
+                      "focus": { "kind": "vector3", "default": [0, 0, 0] },
+                      "zoom": { "kind": "float", "default": 0.5 },
+                      "yaw": { "kind": "float", "default": 0 },
+                      "nearDistance": { "kind": "float", "default": 10 },
+                      "farDistance": { "kind": "float", "default": 45 },
+                      "nearPitch": { "kind": "float", "default": 40 },
+                      "farPitch": { "kind": "float", "default": 65 },
+                      "fieldOfView": { "kind": "float", "default": 45 },
+                      "bounds": { "kind": "rectangle", "default": null },
+                      "move": { "kind": "vector2", "default": [0, 0] },
+                      "turn": { "kind": "float", "default": 0 },
+                      "moveSpeed": { "kind": "float", "default": 0.9 },
+                      "turnSpeed": { "kind": "float", "default": 110 },
+                      "smoothing": { "kind": "float", "default": 12 },
+                      "wheelZoom": { "kind": "float", "default": 0.08 },
+                      "pointerInput": { "kind": "boolean", "default": true },
+                      "turnable": { "kind": "boolean", "default": true },
+                      "fingerDrag": { "kind": "boolean", "default": false },
+                      "dragAction": { "kind": "string", "default": null },
+                      "screenEdge": { "kind": "boolean", "default": true },
+                      "edgePixels": { "kind": "float", "default": 8 },
+                      "clearance": { "kind": "float", "default": 1.5 },
+                      "enabled": { "kind": "boolean", "default": true }
+                    },
                     "ViewModel": {
                       "hip": { "kind": "vector3", "default": [0.22, -0.2, 0.45] },
                       "sight": { "kind": "vector3", "default": [0, -0.12, 0.35] },
@@ -317,6 +356,13 @@ class ComponentSchemaTest {
                       "playing": { "kind": "string", "default": null },
                       "time": { "kind": "float", "default": 0 },
                       "duration": { "kind": "float", "default": 0 },
+                      "finished": { "kind": "boolean", "default": false }
+                    },
+                    "BakedAnimator": {
+                      "clip": { "kind": "string", "default": null },
+                      "time": { "kind": "float", "default": 0, "min": 0, "unit": "s", "help": "into the clip" },
+                      "speed": { "kind": "float", "default": 1 },
+                      "loop": { "kind": "boolean", "default": true },
                       "finished": { "kind": "boolean", "default": false }
                     },
                     "AnimationLayer": {

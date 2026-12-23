@@ -1,6 +1,7 @@
 package dev.ember3d.render.internal;
 
 import dev.ember3d.assets.internal.ShaderFiles.Param;
+import dev.ember3d.assets.internal.ShaderFiles.ParamType;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -133,6 +134,9 @@ public final class GlslAssembler {
             }
         }
         for (Param p : params) {
+            if (!post && p.name().equals("tinted") && p.type() == ParamType.FLOAT) {
+                b.append("#define emberTintFlag\n");   // F3-143
+            }
             b.append("uniform ").append(p.type().glsl).append(" u_").append(p.name()).append(";\n");
         }
         return b.toString();

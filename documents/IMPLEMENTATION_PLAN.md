@@ -16,7 +16,7 @@
 | S3-09 | Ragdolls with xJolt: can they drive our skinned glTF models, and what do 6 cost on the phone beside 150 bodies? | 1 day | start of Phase 5b (GD3-002); planned 2026-12-18 (`spikes/S3-09-RAGDOLLS.md`) |
 | S3-10 | Generated ground: time to make an area (heights, mesh, physics collision, 100 props) while playing on the phone; same heights on every device; do props at rest on slopes fall asleep? | 1 day | start of Phase 5b (GD3-002); planned 2026-12-18 (`spikes/S3-10-GENERATED-GROUND.md`) |
 | S3-04 | recast4j: licence, Android build, navmesh build time for a 100×100 m level, path and crowd costs | 1 day | run 2026-12-21 on desktop and the API 23 and 24 emulators (`spikes/S3-04-RECAST4J.md`); phone rounds pending |
-| S3-05 | Instancing, LOD and culling for 500 units in libGDX 3D; what is left on the emulator? | 2 days | run 2026-12-23 on desktop and the phone instead of the emulator: yes; finding proposed (`spikes/S3-05-UNITS.md`) |
+| S3-05 | Instancing, LOD and culling for 500 units in libGDX 3D; what is left on the emulator? | 2 days | run 2026-12-23 on desktop and the phone instead of the emulator: yes; finding accepted by the developer (`spikes/S3-05-UNITS.md`) |
 | S3-06 | The semirealistic desktop pipeline: gdx-gltf forward versus clustered forward or deferred, SSAO and cascaded shadows on GL 3.3 at 1080p | 3 days | start of Phase 10 |
 
 ## Phase 0 — Foundation (port)
@@ -649,9 +649,9 @@ units the phone can carry. `kit.selection` picks and orders; a new `kit.strategy
 **At a glance:**
 | Task | Spec | Status | Needs |
 |---|---|---|---|
-| S3-05 Hundreds of animated units | spike | Run 2026-12-23: yes, 200 on the phone and 500 on the desktop; finding proposed (`spikes/S3-05-UNITS.md`) | — |
-| I3-1500 Many animated models at once, and detail by distance | F3-143 | Ready | S3-05 |
-| I3-1510 The camera of a strategy game | F3-144 | Ready | — |
+| S3-05 Hundreds of animated units | spike | Run 2026-12-23: yes, 200 on the phone and 500 on the desktop; finding accepted by the developer (`spikes/S3-05-UNITS.md`) | — |
+| I3-1500 Many animated models at once, and detail by distance | F3-143 | Implemented 2026-12-23 | S3-05 |
+| I3-1510 The camera of a strategy game | F3-144 | Implemented 2026-12-23 | — |
 | I3-1520 Selection and orders | F3-145 | Ready | I3-1510 |
 | I3-1530 Groups that walk, and formations | F3-146 | Ready | S3-05, I3-1520 |
 | I3-1540 Units that fight, and the fog of war | F3-147 | Ready | I3-1530 |

@@ -8,7 +8,7 @@ import java.util.Objects;
  * force; the renderer keeps one object per level, so what a game changes in it stays with that level.
  *
  * <p>The renderer reads {@link #renderScale}, {@link #shadowMapSize}, {@link #shadowDistance},
- * {@link #instancedShadows} and {@link #smoothSeeThrough} only in {@code setGraphicsLevel}: after changing one, set
+ * {@link #instancedShadows}, {@link #unitShadows} and {@link #smoothSeeThrough} only in {@code setGraphicsLevel}: after changing one, set
  * the same level again. The others are read by the systems that build or spawn by level (grass, ragdolls, streaming),
  * so a change shows in what is made after it.
  *
@@ -37,6 +37,8 @@ public final class GraphicsSettings {
     public int grassKinds;
     /** Instanced models, such as trees, cast shadows. */
     public boolean instancedShadows;
+    /** Instanced models with a {@code BakedAnimator} cast shadows (F3-143). */
+    public boolean unitShadows;
     /** {@link SeeThroughWindow.Style#SMOOTH} is drawn smooth; otherwise it is drawn dithered. */
     public boolean smoothSeeThrough;
     /** Ragdolls that move at the same time, 0 or more. */
@@ -116,6 +118,7 @@ public final class GraphicsSettings {
             }
         }
         instancedShadows = level == GraphicsLevel.HIGH;
+        unitShadows = level != GraphicsLevel.LOW;
         smoothSeeThrough = level == GraphicsLevel.HIGH;
         environmentEffects = true;
         softParticles = level != GraphicsLevel.LOW;

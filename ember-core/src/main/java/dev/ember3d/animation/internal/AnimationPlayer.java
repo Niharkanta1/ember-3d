@@ -5,16 +5,21 @@ import com.badlogic.gdx.graphics.g3d.utils.AnimationController;
 import com.badlogic.gdx.utils.IntMap;
 import dev.ember3d.animation.AnimationLayer;
 import dev.ember3d.animation.Animator;
+import dev.ember3d.animation.BakedAnimator;
 import dev.ember3d.animation.PoseOverride;
 import dev.ember3d.animation.RootMotion;
 import dev.ember3d.assets.Assets;
+import dev.ember3d.assets.internal.BakedClips;
 import dev.ember3d.assets.internal.ClipSet;
 import dev.ember3d.ecs.Family;
 import dev.ember3d.ecs.World;
+import dev.ember3d.core.Log;
 import dev.ember3d.event.EventBus;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.internal.ModelAnimator;
+import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Plays {@link Animator}s (F3-026, F3-067) as the world pass's {@link ModelAnimator}: moves the clocks of the
@@ -27,6 +32,7 @@ public final class AnimationPlayer implements ModelAnimator {
     /** Frames in which an entity with root motion may wait for its system. */
     private static final int PATIENCE = 60;
 
+    private static final Log LOG = Log.get("animation");
     private final EventBus events;
     private final Assets assets;
     private final ControllerPlayer controllers;
@@ -39,6 +45,8 @@ public final class AnimationPlayer implements ModelAnimator {
     private boolean anyLayer;
     private boolean anyMotion;
     private boolean anyOverride;
+    /** Clips asked for that are not baked, each reported once. */
+    private final Set<String> notBaked = new HashSet<>();
     /** The bones handed to each entity's {@link PoseOverride} (F3-089). */
     private final IntMap<InstanceBones> bones = new IntMap<>();
     private final Attachments attachments = new Attachments();
@@ -64,6 +72,7 @@ public final class AnimationPlayer implements ModelAnimator {
             layers = world.family(AnimationLayer.class);
             motions = world.family(RootMotion.class);
             overrides = world.family(PoseOverride.class);
+            notBaked.clear();
             bones.clear();
         }
         anyLayer = layers.entities().size > 0;
@@ -114,6 +123,41 @@ public final class AnimationPlayer implements ModelAnimator {
         }
         if (seen) {
             c.show(c.fixed ? alpha : 1f);
+        }
+    }
+
+    @Override
+    public boolean baked(World world, int entity) {
+        return world.has(entity, BakedAnimator.class);
+    }
+
+    @Override
+    public float bakedRow(int entity, BakedClips clips, boolean advance) {
+        BakedAnimator a = world.get(entity, BakedAnimator.class);
+        BakedClips.Clip clip = clips.clip(a.clip);
+        if (clip == null) {
+            if (a.clip != null && notBaked.add(a.clip)) {
+                Model model = world.get(entity, Model.class);
+                LOG.error("BakedAnimator on entity " + entity + ": the clip '" + a.clip + "' of '" + model.asset
+                        + "' or of its DetailLevels is not baked; name it under \"bake\" in the manifest (baked: "
+                        + clips.clipNames() + ")");
+            }
+            return 0f;   // the rest pose
+        }
+        if (advance) {
+            advance(a, clip.duration(), delta);
+        }
+        return clip.row(a.time);
+    }
+
+    static void advance(BakedAnimator a, float duration, float delta) {
+        float time = a.time + a.speed * delta;
+        if (a.loop) {
+            a.finished = false;
+            a.time = duration <= 0f ? 0f : time - duration * (float) Math.floor(time / duration);
+        } else {
+            a.finished = a.speed > 0f && time >= duration || a.speed < 0f && time <= 0f;
+            a.time = Math.max(0f, Math.min(duration, time));
         }
     }
 

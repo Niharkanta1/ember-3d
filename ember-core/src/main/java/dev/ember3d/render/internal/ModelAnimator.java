@@ -2,6 +2,7 @@ package dev.ember3d.render.internal;
 
 import com.badlogic.gdx.graphics.g3d.ModelInstance;
 import com.badlogic.gdx.graphics.g3d.utils.AnimationController;
+import dev.ember3d.assets.internal.BakedClips;
 import dev.ember3d.ecs.World;
 
 /**
@@ -34,6 +35,16 @@ public interface ModelAnimator {
      * The {@code poser} calls {@link #animate} for the models it is asked for, and they are not animated again.
      */
     default void attach(Poser poser) {
+    }
+
+    /** Whether the entity shows baked clips (F3-143) instead of being animated by {@link #animate}. */
+    default boolean baked(World world, int entity) {
+        return false;
+    }
+
+    /** The row of the entity's pose in {@code clips}; {@code advance} once a frame, to move its clip on. */
+    default float bakedRow(int entity, BakedClips clips, boolean advance) {
+        return 0f;
     }
 
     /** After the last {@link #animate} of a frame. */

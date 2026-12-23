@@ -41,6 +41,7 @@ class GraphicsSettingsTest {
                 .containsExactly(25f, 40f, 60f);
         assertThat(medium.instancedShadows || medium.smoothSeeThrough || low.instancedShadows || low.smoothSeeThrough)
                 .as("only HIGH pays for tree shadows and blending").isFalse();
+        assertThat(medium.unitShadows && high.unitShadows && !low.unitShadows).isTrue();
         assertThat(high.instancedShadows && high.smoothSeeThrough).isTrue();
     }
 

@@ -1,6 +1,6 @@
 # F3-143 — Many animated models at once, and detail by distance
 
-- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
+- Status: Implemented 2026-12-23
 - Phase: 9
 - Module / package: `ember.render`, `ember.animation`
 - Depends on: S3-05, F3-018 (instancing), F3-036 (culling), F3-067 (animation)
@@ -38,7 +38,7 @@ stands behind things.
 @PublicApi public final class DetailLevels {
     public String middle, far;                       // model assets; null leaves the level out
     /** Shares of the screen's height. */
-    public float middleBelow = 0.15f, farBelow = 0.06f, goneBelow = 0.01f;
+    public float middleBelow = 0.2f, farBelow = 0.08f, goneBelow = 0.01f;
 }
 ```
 
@@ -62,3 +62,35 @@ stands behind things.
 ## Risks and questions
 - S3-05 answered yes on 2026-12-23 (`../spikes/S3-05-UNITS.md`).
 - **Proposed default:** no outlines on baked units, as each doubles the draws and vertices.
+
+## Implementation notes (2026-12-23)
+![Near view of 200 and middle view of 500 units, tinted, on the desktop](F3-143-units.png)
+
+**On the phone** (RMX3461, *Medium*, release build, with shadows and simpler models, 15 s each, in the spike's scene):
+
+| Units, view | Median | Over 20 ms, at the display | Own work, median / 95% | Draw calls |
+|---|---|---|---|---|
+| 200, near | 16.7 ms | 0.22% | 5.9 / 8.1 ms | 4 |
+| 200, middle | 16.7 ms | 0% | 6.3 / 8.5 ms | 3 |
+| 500, middle | 16.7 ms | 0% | 7.9 / 9.5 ms | 3 |
+
+The desktop needs 0.3 to 0.4 ms a frame for 500.
+
+| Criterion | State |
+|---|---|
+| 1 Within 1 cm | Done: `BakedClipsTest`, every corner, three clips |
+| 2 At most 24 draws | Done: `UnitDrawTest` |
+| 3 Own clip, time and tint; nothing for those out of view | Done: `UnitDrawTest` |
+| 4 Levels do not flicker | Done: `DetailLevelsTest` |
+| 5 After a lost Android context | **Not checked by hand.** The picture is a managed texture, which libGDX loads again |
+| 6 In the inspector | Done, with help; the page is `../guide/editor/prefabs.md` |
+
+- **Baking** is in the manifest: `"bake": ["Idle", ...]`. Two entries of one file are baked together.
+- **Shadows:** *High* only for trees and other instanced models, as measured for F3-083; **units cast them on *Medium*
+  too** (`GraphicsSettings.unitShadows`). The spec said both for all, which would cost the phone its trees' budget.
+- **A unit casts the shadow of the model one level simpler.** With its own, 1.8% of the pictures were late.
+- **Units out of view** still cast shadows into it.
+- **`tinted`** is a feature and a parameter of a shader, as `seeThrough` is; `ember.toon`, `ember.pbr` and `ember.unlit`
+  have it.
+- **`DetailLevels` works for instanced models only.** For others it does nothing.
+- A model with a missing clip shows its rest pose, after a message.

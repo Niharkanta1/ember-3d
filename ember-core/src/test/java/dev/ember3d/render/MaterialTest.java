@@ -45,7 +45,7 @@ class MaterialTest {
     void parametersAreListedInDeclarationOrderWithTheirTypes() {
         Material toon = materials.create("ember.toon");
 
-        assertThat(toon.paramCount()).isEqualTo(9);
+        assertThat(toon.paramCount()).isEqualTo(10);
         assertThat(toon.paramName(0)).isEqualTo("bands");
         assertThat(toon.paramType(0)).isEqualTo("float");
         assertThat(toon.paramName(5)).isEqualTo("rimColor");
@@ -59,7 +59,7 @@ class MaterialTest {
         assertThatThrownBy(() -> toon.set("band", 4f)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Material (made in code) (shader 'ember.toon') has no parameter 'band'; parameters: "
                         + "bands, bandSoftness, highlightThreshold, highlightStrength, shadowBrightness, rimColor, "
-                        + "rimWidth, rimStrength, seeThrough");
+                        + "rimWidth, rimStrength, seeThrough, tinted");
         assertThatThrownBy(() -> toon.set("rimColor", 1f)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("parameter 'rimColor' of shader 'ember.toon' is a color; set(name, Color) or "
                         + "set(name, r, g, b, a)");

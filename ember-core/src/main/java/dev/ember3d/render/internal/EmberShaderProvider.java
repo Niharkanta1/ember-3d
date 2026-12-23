@@ -66,6 +66,9 @@ final class EmberShaderProvider extends PBRShaderProvider {
         if (depthPass) {
             prefix += "#define emberWindowDepthFlag\n";
         }
+        if (BakedPart.of(renderable) != null) {
+            prefix += "#define emberBakedFlag\n";   // F3-143
+        }
         return instanced(renderable) ? prefix + "#define " + INSTANCED_FLAG + "\n" : prefix;
     }
 

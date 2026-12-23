@@ -12,6 +12,7 @@ scripts are `run-desktop.bat`, `run-emulator.bat` and `run-phone.bat` at the rep
 | `phone-fps.sh` | The same for `demo-fps`: one scripted run, `range`, `fight` (default) or `walk`, against F3-131's limits |
 | `phone-rpg.sh` | The same for `demo-rpg3d`: `walk`, `talk`, `fight` (default), `day`, or `quest`, which plays the main quest to its end and says how long each door took |
 | `phone-racing.sh` | The same for `demo-racing`: `harbour` or `pass`, three laps with six cars, or `crowd` (default), the start |
+| `unit_levels.py` | In Blender without a window: makes the whole, middle and far model of an animated unit for `DetailLevels` (F3-143) |
 | `capture-window.ps1` | Screenshots a window by title (works behind other windows) and closes it unless `-KeepOpen` |
 | `make_window_masks.py` | Writes the two see-through window masks into `ember-core`'s resources (F3-081) |
 | `crop.ps1` | Cuts rectangles from a screenshot into one small image (for example the debug overlay and the caption's last lines) |

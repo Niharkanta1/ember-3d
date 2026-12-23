@@ -24,11 +24,13 @@ import com.badlogic.gdx.utils.ObjectMap;
 import com.badlogic.gdx.utils.ObjectSet;
 import com.badlogic.gdx.utils.Pool;
 import dev.ember3d.assets.Assets;
+import dev.ember3d.assets.internal.BakedClips;
 import dev.ember3d.assets.internal.ClipSet;
 import dev.ember3d.core.Log;
 import dev.ember3d.ecs.Family;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.render.DetailLevels;
 import dev.ember3d.render.Material;
 import dev.ember3d.render.MaterialParams;
 import dev.ember3d.render.Lighting;
@@ -329,22 +331,14 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
     }
 
     /**
-     * Draws the instanced groups (F3-018) and the record batches (F3-080) in the colour pass, after the shadow pass, so
-     * they cast no shadow.
+     * Draws the instanced groups (F3-018) and the record batches (F3-080) in the colour pass; the shadow pass has the
+     * groups' {@link InstancedShadows}, and record batches cast none.
      */
     private final class Instanced implements RenderableProvider {
         @Override
         public void getRenderables(Array<Renderable> renderables, Pool<Renderable> pool) {
             for (int i = 0; i < activeGroups.size; i++) {
-                InstancedGroup group = activeGroups.get(i);
-                com.badlogic.gdx.graphics.g3d.ModelInstance instance = group.template.scene.modelInstance;
-                instance.transform.idt();
-                int start = renderables.size;
-                instance.getRenderables(renderables, pool);
-                for (int j = start; j < renderables.size; j++) {
-                    Renderable r = renderables.get(j);
-                    r.meshPart.mesh = group.mesh(r.meshPart.mesh);
-                }
+                activeGroups.get(i).renderables(renderables, pool, false);
             }
             for (int i = 0; i < activeBatches.size; i++) {
                 RecordBatch batch = activeBatches.get(i);
@@ -364,16 +358,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
     private final class InstancedShadows implements RenderableProvider {
         @Override
         public void getRenderables(Array<Renderable> renderables, Pool<Renderable> pool) {
-            for (int i = 0; i < activeGroups.size; i++) {
-                InstancedGroup group = activeGroups.get(i);
-                com.badlogic.gdx.graphics.g3d.ModelInstance instance = group.template.scene.modelInstance;
-                instance.transform.idt();
-                int start = renderables.size;
-                instance.getRenderables(renderables, pool);
-                for (int j = start; j < renderables.size; j++) {
-                    Renderable r = renderables.get(j);
-                    r.meshPart.mesh = group.shadowMesh(r.meshPart.mesh);
-                }
+            for (int i = 0; i < shadowGroups.size; i++) {
+                shadowGroups.get(i).renderables(renderables, pool, true);
             }
         }
     }
@@ -384,11 +370,21 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
     private final SkyDraw sky;
     /** Instanced groups by asset, then by material ("" for none) (F3-018). */
     final ObjectMap<String, ObjectMap<String, InstancedGroup>> groups = new ObjectMap<>();
+    /** Those of entities with baked clips (F3-143). */
+    final ObjectMap<String, ObjectMap<String, InstancedGroup>> bakedGroups = new ObjectMap<>();
     private final Array<InstancedGroup> activeGroups = new Array<>(false, 8);
+    /** Groups with a copy that casts a shadow in this frame (F3-143). */
+    private final Array<InstancedGroup> shadowGroups = new Array<>(false, 8);
+    /** Instanced copies cast shadows in this frame. */
+    private boolean castNow;
+    /** Groups the warm-up has been to. */
+    private final Array<InstancedGroup> warmed = new Array<>(false, 8);
     private final Instanced instanced = new Instanced();
     private final InstancedShadows instancedShadowCasters = new InstancedShadows();
-    /** Instanced groups also cast shadows (F3-080: the desktop's quality); off by default. */
+    /** Instanced groups also cast shadows (F3-080), from the graphics level; off by default. */
     private boolean instancedShadows;
+    /** So do models with baked clips (F3-143), from the graphics level. */
+    private boolean unitShadows;
     /** The record batches of {@code ModelInstances} components (F3-080), by component, and those drawn this frame. */
     private final com.badlogic.gdx.utils.IdentityMap<dev.ember3d.render.ModelInstances, RecordBatch> batches =
             new com.badlogic.gdx.utils.IdentityMap<>();
@@ -585,6 +581,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         instancedEntities.clear();
         int stamp = libraryStamp;
         beginInstancedFrame();
+        castNow = shadowLight != null;
         IntArray entities = family.entities();
         for (int i = 0; i < entities.size; i++) {
             int entity = entities.get(i);
@@ -664,6 +661,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         }
         addRecordBatches(modelStamp(), stamp, alpha);
         addCopies(modelStamp(), stamp);
+        castNow = false;   // the other views come after the shadow pass
         instances.endFrame();
         if (animator != null) {
             animator.endFrame();
@@ -674,7 +672,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         PBRCommon.enableSeamlessCubemaps();   // what SceneManager.render() does, with the passes split
         providers.clear();
         providers.addAll(shadowCasters);
-        if (instancedShadows && shadowLight != null && activeGroups.size > 0) {
+        if (shadowGroups.size > 0) {
             providers.add(instancedShadowCasters);
         }
         scenes.renderShadows();
@@ -884,8 +882,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
      * Whether instanced models (F3-018) also cast shadows (F3-080), from the graphics level (F3-083); off by
      * default. Instances culled from the camera's view cast none. Record batches ({@code ModelInstances}) never do.
      */
-    public void setInstancedShadows(boolean enabled) {
+    public void setInstancedShadows(boolean enabled, boolean units) {
         instancedShadows = enabled;
+        unitShadows = units;
     }
 
     /** The graphics level's shadow map size in pixels (F3-083), used while {@code Lighting.shadowMapSize} is 0. */
@@ -921,43 +920,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         if (model.asset == null) {
             return false;   // the usual path reports it
         }
-        ObjectMap<String, InstancedGroup> byMaterial = groups.get(model.asset);
-        if (byMaterial == null) {
-            byMaterial = new ObjectMap<>();
-            groups.put(model.asset, byMaterial);
-        }
-        String materialKey = model.material == null ? "" : model.material;
-        InstancedGroup group = byMaterial.get(materialKey);
+        boolean baked = place == null && animator != null && animator.baked(world, entity);
+        InstancedGroup group = group(entity, model, model.asset, baked, generation, stamp);
         if (group == null) {
-            group = new InstancedGroup(model.asset, model.material);
-            byMaterial.put(materialKey, group);
-        }
-        if (group.generation != generation) {
-            int reloads = assets.generation();
-            if (group.reloads != reloads || group.template == null
-                    || resolve(entity, model.asset) != group.template.asset) {   // else another model was unloaded
-                group.reset();
-                group.reloads = reloads;
-            }
-            group.generation = generation;
-        }
-        if (group.template == null) {
-            Object asset = resolve(entity, model.asset);
-            if (asset == null) {
-                return true;   // release build: logged, not drawn
-            }
-            group.template = new Drawn((SceneAsset) asset);
-        }
-        if (group.checkedStamp != stamp || !Objects.equals(group.template.material, model.material)) {
-            if (!parts(entity, group.template, model, stamp)) {
-                return true;
-            }
-            group.checkedStamp = stamp;
-            group.perEntity = !instanceable(entity, group);
-        } else if (group.template.broken) {
             return true;
-        } else if (group.count == 0) {
-            refreshState(group.template);   // once a frame: setBlend and the others while playing (F3-077)
         }
         if (group.perEntity) {
             return false;
@@ -965,42 +931,128 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         if (library.devMode() && place == null) {
             checkInstanceLimits(entity, model);
         }
-        if (!model.visible || !view.showsLayer(model.layer)) {
+        if (!model.visible) {
             return true;
         }
+        boolean main = view == lead;
+        float row = baked ? animator.bakedRow(entity, group.clips, main) : 0f;
         if (place != null) {
             scratch.set(place);
         } else {
             world.transforms().getInterpolatedWorldMatrix(entity, alpha, scratch);
         }
-        if (model.cull) {
-            ModelLights sphere = group.template.lights;
-            scale.set(sphere.localX, sphere.localY, sphere.localZ).mul(scratch);
-            float x = scale.x;
-            float y = scale.y;
-            float z = scale.z;
-            scratch.getScale(scale);
-            float r = sphere.localRadius * Math.max(Math.abs(scale.x), Math.max(Math.abs(scale.y),
-                    Math.abs(scale.z)));
-            if (!view.culling.inView(x, y, z, r)) {
+        ModelLights sphere = group.template.lights;
+        scale.set(sphere.localX, sphere.localY, sphere.localZ).mul(scratch);
+        float x = scale.x;
+        float y = scale.y;
+        float z = scale.z;
+        scratch.getScale(scale);
+        float r = sphere.localRadius * Math.max(Math.abs(scale.x), Math.max(Math.abs(scale.y), Math.abs(scale.z)));
+        DetailLevels details = place == null ? world.get(entity, DetailLevels.class) : null;
+        if (details != null) {
+            if (main && camera != null) {
+                float away = camera.position.dst(x, y, z);
+                details.level = DetailChoice.level(details, away <= r ? 1f
+                        : r / (away * (float) Math.tan(Math.toRadians(camera.fieldOfView * 0.5f))));
+            }
+            if (details.level == DetailChoice.GONE) {
                 view.culling.skipped();
                 return true;
             }
+            String asset = DetailChoice.asset(details);
+            InstancedGroup level = asset == null || asset.equals(model.asset) ? null
+                    : group(entity, model, asset, baked, generation, stamp);
+            if (level != null && !level.perEntity) {   // else its own model, after a message
+                group = level;
+                row = baked ? animator.bakedRow(entity, group.clips, false) : 0f;
+            }
+        }
+        r = ViewCulling.radius(r, baked);
+        if (castNow && (baked ? unitShadows : instancedShadows) && (!model.cull || lead.culling.castsShadow(x, y, z, r))) {
+            // A shadow does not show the difference, and on phones it costs as much as the model.
+            String simpler = details == null ? null : DetailChoice.shadowAsset(details);
+            InstancedGroup caster = simpler == null ? null
+                    : group(entity, model, simpler, baked, generation, stamp);
+            float pose = row;
+            if (caster == null || caster.perEntity) {
+                caster = group;
+            } else if (baked && caster != group) {
+                pose = animator.bakedRow(entity, caster.clips, false);
+            }
+            if (caster.shadowCount == 0) {
+                shadowGroups.add(caster);
+            }
+            caster.addShadow(scratch, pose);
+        }
+        if (!view.showsLayer(model.layer)) {
+            return true;
+        }
+        if (model.cull && !view.culling.inView(x, y, z, r)) {
+            view.culling.skipped();
+            return true;
         }
         if (group.count == 0) {
             activeGroups.add(group);
         }
-        group.add(scratch);
+        group.add(scratch, row, model.tint);
         return true;
     }
 
-    /** Whether the group can be drawn instanced: no skinning, and every part's shader lists "instanced". */
+    /**
+     * The group of an asset with the model's material, ready to take copies; null when it cannot be drawn (release
+     * builds, after logging).
+     */
+    private InstancedGroup group(int entity, Model model, String asset, boolean baked, int generation, int stamp) {
+        ObjectMap<String, ObjectMap<String, InstancedGroup>> all = baked ? bakedGroups : groups;
+        ObjectMap<String, InstancedGroup> byMaterial = all.get(asset);
+        if (byMaterial == null) {
+            byMaterial = new ObjectMap<>();
+            all.put(asset, byMaterial);
+        }
+        String materialKey = model.material == null ? "" : model.material;
+        InstancedGroup group = byMaterial.get(materialKey);
+        if (group == null) {
+            group = new InstancedGroup(asset, model.material, baked);
+            byMaterial.put(materialKey, group);
+        }
+        if (group.generation != generation) {
+            int reloads = assets.generation();
+            if (group.reloads != reloads || group.template == null
+                    || resolve(entity, asset) != group.template.asset) {   // else another model was unloaded
+                group.reset();
+                group.reloads = reloads;
+            }
+            group.generation = generation;
+        }
+        if (group.template == null) {
+            Object loaded = resolve(entity, asset);
+            if (loaded == null) {
+                return null;   // release build: logged, not drawn
+            }
+            group.template = new Drawn((SceneAsset) loaded);
+        }
+        if (group.checkedStamp != stamp || !Objects.equals(group.template.material, model.material)) {
+            if (!parts(entity, group.template, model, stamp)) {
+                return null;
+            }
+            group.checkedStamp = stamp;
+            group.perEntity = !instanceable(entity, group);
+        } else if (group.template.broken) {
+            return null;
+        } else if (group.count == 0 && group.shadowCount == 0) {
+            refreshState(group.template);   // once a frame: setBlend and the others while playing (F3-077)
+        }
+        return group;
+    }
+
+    /** Whether the group can be drawn instanced: baked if skinned, and every part's shader lists "instanced". */
     private boolean instanceable(int entity, InstancedGroup group) {
         Drawn template = group.template;
         for (int i = 0; i < template.parts.size; i++) {
             EmberMaterialAttribute a = template.parts.get(i);
             a.overrides = null;
             a.flash = null;
+            a.tint = null;
             a.lights = null;   // the sun, ambient light and fog only
             if (!a.entry.file.features().contains("instanced")) {
                 library.report("instanced-shader:" + group.asset + ":" + a.entry.id, "Model '" + group.asset
@@ -1009,13 +1061,20 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
                 return false;
             }
         }
-        com.badlogic.gdx.graphics.g3d.Model model = template.scene.modelInstance.model;
-        for (Node node : model.nodes) {
-            if (skinned(node)) {
-                library.report("instanced-skinned:" + group.asset, "Model '" + group.asset + "' is instanced, but it "
-                        + "is skinned; drawing it one entity at a time");
+        if (group.baked) {
+            group.clips = BakedClips.of(template.scene.modelInstance.model);
+            if (group.clips == null) {
+                library.report("instanced-unbaked:" + group.asset, "BakedAnimator on entity " + entity + ": '"
+                        + group.asset + "' has no baked clips; name them under \"bake\" in its manifest entry. Drawing "
+                        + "it one entity at a time, in its rest pose");
                 return false;
             }
+            return true;
+        }
+        if (template.skinned) {
+            library.report("instanced-skinned:" + group.asset, "Model '" + group.asset + "' is instanced, but it is "
+                    + "skinned; drawing it one entity at a time. With a BakedAnimator it is drawn together with others");
+            return false;
         }
         return true;
     }
@@ -1217,6 +1276,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         for (int i = 0; i < template.parts.size; i++) {
             EmberMaterialAttribute a = template.parts.get(i);
             a.flash = null;
+            a.tint = null;
             a.lights = null;   // the sun, ambient light and fog only
             if (!a.entry.file.features().contains("instanced")) {
                 String material = a.material == null || a.material.id() == null ? "(the model's own)"
@@ -1261,6 +1321,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             activeGroups.get(i).count = 0;
         }
         activeGroups.clear();
+        for (int i = 0; i < shadowGroups.size; i++) {
+            shadowGroups.get(i).shadowCount = 0;
+        }
+        shadowGroups.clear();
     }
 
     /** The libGDX material of the first part of an instanced group's model, or null (tests). */
@@ -1271,18 +1335,30 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
                 : group.template.partMaterials.first();
     }
 
+    /** Culls and picks detail levels for this camera without drawing (tests). */
+    void cullWith(PerspectiveCamera camera) {
+        this.camera = camera;
+        view.culling.begin(camera);
+    }
+
     /** Instanced groups drawn in the last frame (tests, debug). */
     int instancedGroupCount() {
         return activeGroups.size;
     }
 
-    private void clearGroups() {
+    private static void clear(ObjectMap<String, ObjectMap<String, InstancedGroup>> groups) {
         for (ObjectMap<String, InstancedGroup> byMaterial : groups.values()) {
             for (InstancedGroup g : byMaterial.values()) {
                 g.dispose();
             }
         }
         groups.clear();
+    }
+
+    private void clearGroups() {
+        clear(groups);
+        clear(bakedGroups);
+        shadowGroups.clear();
         activeGroups.clear();
     }
 
@@ -1455,12 +1531,17 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             }
         };
         int before = shaders.compiledCount();
+        warmed.clear();
         Array<Renderable> outlines = new Array<>();
         instances.beginFrame(a.generation());
         IntArray entities = family.entities();
         for (int i = 0; i < entities.size; i++) {
             int entity = entities.get(i);
             Model model = world.get(entity, Model.class);
+            if (model.instanced && model.node == null && model.asset != null
+                    && warmUpInstanced(entity, model, renderables, pool)) {
+                continue;
+            }
             Drawn drawn = instances.update(entity, model, this);
             if (drawn == null || !parts(entity, drawn, model, libraryStamp)) {
                 continue;
@@ -1486,7 +1567,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             if (shaders.window(r) == EmberShaderProvider.WINDOW_SPLIT) {
                 shaders.windowDepthShader(r);
             }
-            if (depthShaders != null) {   // the shadow pass (F3-026: skinned models were compiled while drawn)
+            if (depthShaders != null && (!EmberShaderProvider.instanced(r) || instancedShadows
+                    || BakedPart.of(r) != null && unitShadows)) {   // the shadow pass (F3-026: skinned models were compiled while drawn)
                 com.badlogic.gdx.graphics.g3d.Shader shadow = depthShaders.getShader(r);
                 if (!depthCompiled.contains(shadow, true)) {
                     depthCompiled.add(shadow);
@@ -1503,6 +1585,26 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         LOG.info("Warmed up " + (shaders.compiledCount() - before) + " shader variants (" + shaders.variantCount()
                 + " compiled) and " + depth + " shadow variants");
         this.assets = null;
+    }
+
+    /** The parts of an instanced model and of its detail levels, once each; false when it is drawn by itself. */
+    private boolean warmUpInstanced(int entity, Model model, Array<Renderable> renderables, Pool<Renderable> pool) {
+        boolean baked = animator != null && animator.baked(world, entity);
+        DetailLevels d = world.get(entity, DetailLevels.class);
+        for (int level = 0; level < 3; level++) {
+            String asset = level == 0 ? model.asset : d == null ? null : level == 1 ? d.middle : d.far;
+            InstancedGroup group = asset == null ? null
+                    : group(entity, model, asset, baked, modelStamp(), libraryStamp);
+            if (group != null && group.perEntity) {
+                if (level == 0) {
+                    return false;
+                }
+            } else if (group != null && !warmed.contains(group, true)) {
+                warmed.add(group);
+                group.renderables(renderables, pool, false);
+            }
+        }
+        return true;
     }
 
     /**
@@ -1529,6 +1631,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             EmberMaterialAttribute a = drawn.parts.get(i);
             a.overrides = overrides;
             a.flash = model.flash;
+            a.tint = model.tint;
         }
         refreshState(drawn);
         return true;

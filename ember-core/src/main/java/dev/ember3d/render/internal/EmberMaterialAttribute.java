@@ -26,6 +26,8 @@ final class EmberMaterialAttribute extends Attribute {
     ModelLights lights;
     /** The model's flash colour (F3-016, {@code Model.flash}), read every draw; null draws no flash. */
     com.badlogic.gdx.graphics.Color flash;
+    /** {@code Model.tint} (F3-143), read every draw; null for white. */
+    com.badlogic.gdx.graphics.Color tint;
 
     /** Drawn blended although the material is opaque: a smooth see-through window is on (F3-081). */
     boolean smoothWindow;
@@ -59,6 +61,7 @@ final class EmberMaterialAttribute extends Attribute {
         a.stateVersion = stateVersion;
         a.lights = lights;
         a.flash = flash;
+        a.tint = tint;
         a.smoothWindow = smoothWindow;
         return a;
     }

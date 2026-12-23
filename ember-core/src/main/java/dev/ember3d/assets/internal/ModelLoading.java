@@ -5,6 +5,7 @@ import com.badlogic.gdx.assets.loaders.FileHandleResolver;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.g3d.Model;
 import com.badlogic.gdx.utils.Array;
+import java.util.Set;
 import net.mgsx.gltf.data.GLTF;
 import net.mgsx.gltf.loaders.glb.GLBAssetLoader;
 import net.mgsx.gltf.loaders.gltf.GLTFAssetLoader;
@@ -34,6 +35,16 @@ final class ModelLoading {
         WITH_DATA.withData = true;
     }
 
+    /** Loads a model and bakes clips of it (F3-143). */
+    static final class Baking extends SceneAssetLoaderParameters {
+        final Set<String> clips;
+
+        Baking(Set<String> clips) {
+            this.clips = clips;
+            withData = true;
+        }
+    }
+
     static void register(AssetManager manager, FileHandleResolver resolver) {
         manager.setLoader(SceneAsset.class, ".gltf", new Gltf(resolver));
         manager.setLoader(SceneAsset.class, ".glb", new Glb(resolver));
@@ -57,12 +68,15 @@ final class ModelLoading {
     }
 
     /** Merges the parts that can be drawn together (F3-024), then trims the glTF description. */
-    static SceneAsset merged(SceneAsset asset, String fileName) {
+    static SceneAsset merged(SceneAsset asset, String fileName, SceneAssetLoaderParameters parameter) {
         ModelPartMerger.merge(asset, fileName);
         if (asset != null && asset.scenes != null) {
             for (SceneModel scene : asset.scenes) {
                 if (scene.model.animations.size > 0) {
                     ClipSet.of(scene.model, fileName);   // now, not when the first character appears (F3-067)
+                }
+                if (parameter instanceof Baking baking) {
+                    BakedClips.bake(scene.model, baking.clips, fileName);
                 }
             }
         }
@@ -84,7 +98,7 @@ final class ModelLoading {
         public SceneAsset loadSync(AssetManager manager, String fileName, FileHandle file,
                 SceneAssetLoaderParameters parameter) {
             SceneAsset asset = super.loadSync(manager, fileName, file, parameter == null ? WITH_DATA : parameter);
-            return merged(asset, fileName);
+            return merged(asset, fileName, parameter);
         }
     }
 
@@ -103,7 +117,7 @@ final class ModelLoading {
         public SceneAsset loadSync(AssetManager manager, String fileName, FileHandle file,
                 SceneAssetLoaderParameters parameter) {
             SceneAsset asset = super.loadSync(manager, fileName, file, parameter == null ? WITH_DATA : parameter);
-            return merged(asset, fileName);
+            return merged(asset, fileName, parameter);
         }
     }
 

@@ -9,6 +9,7 @@ import dev.ember3d.camera.FirstPersonCamera;
 import dev.ember3d.camera.FollowCamera;
 import dev.ember3d.camera.OrbitCamera;
 import dev.ember3d.camera.SideCamera;
+import dev.ember3d.camera.StrategyCamera;
 import dev.ember3d.camera.TopDownCamera;
 import dev.ember3d.ecs.EntityRef;
 import dev.ember3d.ecs.Transform;
@@ -36,7 +37,7 @@ final class CameraPicture {
         return e != World.NONE && world.has(e, Transform.class) && (world.has(e, CameraZone.class)
                 || world.has(e, FollowCamera.class) || world.has(e, OrbitCamera.class)
                 || world.has(e, TopDownCamera.class) || world.has(e, SideCamera.class)
-                || world.has(e, FirstPersonCamera.class));
+                || world.has(e, FirstPersonCamera.class) || world.has(e, StrategyCamera.class));
     }
 
     /**
@@ -53,6 +54,7 @@ final class CameraPicture {
         TopDownCamera top = world.get(e, TopDownCamera.class);
         SideCamera side = world.get(e, SideCamera.class);
         FirstPersonCamera eyes = world.get(e, FirstPersonCamera.class);
+        StrategyCamera strategy = world.get(e, StrategyCamera.class);
         if (zone != null) {
             world.transforms().getWorldMatrix(e, new com.badlogic.gdx.math.Matrix4()).getScale(size);
             float bottom = focus.y - size.y / 2f;
@@ -76,6 +78,12 @@ final class CameraPicture {
         } else if (eyes != null) {
             look(world, eyes.target, new Vector3(0f, eyes.eyeHeight, 0f));
             aim(out, eyes.yaw, -eyes.pitch, 0f, eyes.fieldOfView);
+        } else if (strategy != null) {
+            focus.set(strategy.focus);
+            float zoom = MathUtils.clamp(strategy.zoom, 0f, 1f);
+            aim(out, strategy.yaw, MathUtils.lerp(strategy.nearPitch, strategy.farPitch, zoom), strategy.nearDistance
+                    * (float) Math.pow(strategy.farDistance / Math.max(0.01f, strategy.nearDistance), zoom),
+                    strategy.fieldOfView);
         } else {
             look(world, side.target, new Vector3(0f, side.height, 0f));
             boolean flat = side.axis.x == 0f && side.axis.z == 0f;
