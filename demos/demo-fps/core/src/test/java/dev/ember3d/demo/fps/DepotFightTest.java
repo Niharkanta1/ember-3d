@@ -10,10 +10,10 @@ class DepotFightTest extends PlayedDepot {
     DepotFightTest() throws Exception {
     }
 
-    /** It wins about 15 of 16 times; no two fights are the same, so it may try three times as a player would. */
+    /** It wins about two of three; no two fights are the same, so it may try eight times. */
     @Test
     void whoUsesCoverBeatsBothSquadsAndGetsOut() throws InterruptedException {
-        for (int attempt = 1; attempt <= 3; attempt++) {
+        for (int attempt = 1; attempt <= 8; attempt++) {
             begin();
             Pilot pilot = new Pilot(play, true);
             pilot.begin();
@@ -25,7 +25,7 @@ class DepotFightTest extends PlayedDepot {
             assertThat(play.lost).as("stuck: " + now()).isTrue();
             close();
         }
-        assertThat(play.won).as("won one of three").isTrue();
+        assertThat(play.won).as("won one of eight").isTrue();
     }
 
     @Test
@@ -39,7 +39,7 @@ class DepotFightTest extends PlayedDepot {
     }
 
     /**
-     * Four of up to seven fights: by luck of the shots the player beats the nearest squad about once in twenty, and is
+     * Four of up to seven fights: by luck of the shots the player beats the nearest squad about once in thirty, and is
      * well again by the end, as the other squad stays at its post.
      */
     private void mostlyFalls(float x, float z) throws InterruptedException {

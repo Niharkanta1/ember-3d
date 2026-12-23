@@ -147,8 +147,9 @@ squads.squad(1).shooters = 2;
 | Smaller `Weapon.spread` | Less `Weapon.damage` |
 
 Change one thing at a time and let a script play, as `DepotFightTest` does: a player who uses cover has to win, and one
-who stands in the open has to lose. With the demo's numbers the script won 15 of 16 fights from cover and none of 10 in
-the open.
+who stands in the open has to lose. Play long series, a hundred fights or so: ten or twenty say little. With the demo's
+numbers the script won 81 of 130 fights from cover and outlived 3 of 120 in the open. With 8 instead of 7 points of
+damage a shot it won only 64 of 160 from cover.
 
 `CoverDebugView.draw(...)` shows places, who holds them, and each squad's roles.
 

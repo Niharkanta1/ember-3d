@@ -98,8 +98,27 @@ seconds, which may be too hard.
   attacked.
 - **Cause:** luck, no fault of the soldiers. They attack in every run. The player sometimes shoots the nearest squad
   first and is healed by the end, since the other squad stays at its post. A fight depends on the shots' spread,
-  which is random, and on how many frames loading took, which shifts when each soldier looks. Of 40 seeds run twice, 9 had as
-  many loading frames both times, and all 9 gave the same fight to the frame.
+  which is random, and on how many frames loading took, which shifts when each soldier looks. Of 40 seeds run twice,
+  9 had as many loading frames both times, and all 9 gave the same fight to the frame.
 - **How often:** in series of 80 fights the player outlived the yard 3 to 6 times and the hall once. The "none of 10"
   above was too short a series.
-- **Now:** the test asks for four lost fights before four outlived ones. The soldiers are as they were.
+- **Now:** the test asks for four lost fights before four outlived ones. The soldiers were changed after
+  that, see below.
+
+**The open is deadlier (2026-12-23, asked for by the developer)**
+- A soldier's shot takes 7 of 100 instead of 5 (`damage` in `soldier.json`). Series of the script's fights, several at
+  a time on the development PC:
+
+| Damage | Outlived the yard | Outlived the hall | Won from cover |
+|---|---|---|---|
+| 5, before | 15 of 90 | 0 of 30 | 86 of 130 |
+| **7** | 3 of 90 | 0 of 30 | 81 of 130 |
+| 8 | 2 of 150 | 0 of 50 | 64 of 160 |
+| 9 | 0 of 120 | 6 of 40 | 53 of 140 |
+
+- In the yard a fight in the open lasts about 8 s instead of 14. It is not deadly *every* time: from 8 on, cover is no
+  longer worth it.
+- Tried and left out: soldiers who aim better the longer they see the player. The open was as deadly, but the script
+  won only 79 of 140 from cover.
+- The "15 of 16 from cover" above was too short a series: it was about two of three before this change too. The test
+  may now try eight times instead of three, which would have failed about one run in 25.
