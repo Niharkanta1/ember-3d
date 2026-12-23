@@ -1,0 +1,45 @@
+{
+ "version": 1,
+ "data": "heights.valley",
+ "look": "toon",
+ "layers": [
+  {
+   "name": "grass",
+   "texture": "texture.ground-grass",
+   "metres": 6,
+   "step": "grass"
+  },
+  {
+   "name": "rock",
+   "texture": "texture.ground-rock",
+   "metres": 8,
+   "step": "stone"
+  },
+  {
+   "name": "sand",
+   "texture": "texture.ground-sand",
+   "metres": 5,
+   "step": "sand"
+  },
+  {
+   "name": "snow",
+   "texture": "texture.ground-snow",
+   "metres": 9,
+   "step": "snow"
+  }
+ ],
+ "steep": {
+  "layer": "rock",
+  "from": 38,
+  "to": 46
+ },
+ "waters": [
+  {
+   "height": -0.7,
+   "from": [
+    25,
+    -17
+   ]
+  }
+ ]
+}

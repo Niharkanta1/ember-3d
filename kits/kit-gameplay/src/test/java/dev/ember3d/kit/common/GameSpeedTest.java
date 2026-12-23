@@ -58,4 +58,15 @@ class GameSpeedTest {
         ticks(200);
         assertThat(speed.speed()).as("120 a second it can").isEqualTo(2);
     }
+
+    @Test
+    void oneLongFrameIsNoReason() {
+        speed.set(3);
+        frame = 900_000_000L;
+        ticks(1);
+        frame = 16_666_668L;
+        ticks(400);
+        assertThat(speed.speed()).isEqualTo(3);
+        assertThat(changes).noneMatch(SpeedChanged::tooSlow);
+    }
 }

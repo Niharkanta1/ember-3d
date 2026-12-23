@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.woodcutter", "material": "material.team", "instanced": true },
+  "Health": { "max": 300 },
+  "Team": { "id": 1 },
+  "Building": { "type": "woodcutter" },
+  "Selectable": { "kind": "woodcutter", "radius": 1.3, "height": 2.4, "priority": 0 }
+ }
+}

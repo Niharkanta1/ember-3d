@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.store", "material": "material.team", "instanced": true },
+  "Health": { "max": 300 },
+  "Team": { "id": 1 },
+  "Building": { "type": "store" },
+  "Selectable": { "kind": "store", "radius": 1.8, "height": 2.8, "priority": 0 }
+ }
+}

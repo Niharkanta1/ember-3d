@@ -1,0 +1,21 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.workshop", "material": "material.team", "instanced": true },
+  "Health": { "max": 300 },
+  "Team": { "id": 1 },
+  "Building": { "type": "workshop" },
+  "Selectable": { "kind": "workshop", "radius": 1.8, "height": 2.8, "priority": 0 },
+  "Workplace": { "recipe": "tools", "places": 2 }
+ },
+ "children": [
+  {
+   "name": "lamp",
+   "components": {
+    "Transform": {},
+    "Model": { "asset": "model.lamp-workshop", "material": "material.mark", "instanced": true }
+   }
+  }
+ ]
+}

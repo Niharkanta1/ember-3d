@@ -1,0 +1,21 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.house", "material": "material.team", "instanced": true },
+  "Health": { "max": 300 },
+  "Team": { "id": 1 },
+  "Building": { "type": "house" },
+  "Selectable": { "kind": "house", "radius": 1.4, "height": 2.6, "priority": 0 },
+  "Comfort": { "need": "REST", "places": 4, "perHour": 0.14 }
+ },
+ "children": [
+  {
+   "name": "lamp",
+   "components": {
+    "Transform": {},
+    "Model": { "asset": "model.lamp-house", "material": "material.mark", "instanced": true }
+   }
+  }
+ ]
+}

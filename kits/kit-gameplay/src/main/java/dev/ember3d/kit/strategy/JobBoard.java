@@ -14,6 +14,7 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.event.EventBus;
 import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.Team;
+import dev.ember3d.save.SaveData;
 import java.util.Objects;
 
 /**
@@ -157,6 +158,30 @@ public final class JobBoard extends EntitySystem {
         return e;
     }
 
+    /** Writes the goods that lie at a workplace; those that somebody works with now count as not used yet. */
+    public void save(int workplace, SaveData into) {
+        Workplace w = world().get(workplace, Workplace.class);
+        Recipe r = types.recipe(w.recipe);
+        for (String good : types.resources()) {
+            int in = w.has(good) + at(Job.Role.MAKE, workplace, null) * r.in().of(good);
+            if (in > 0) {
+                into.child("in").set(good, in);
+            }
+            if (w.made(good) > 0) {
+                into.child("out").set(good, w.made(good));
+            }
+        }
+    }
+
+    /** Puts there what {@link #save} wrote. */
+    public void load(int workplace, SaveData from) {
+        Workplace w = world().get(workplace, Workplace.class);
+        for (String good : types.resources()) {
+            w.in.put(good, Math.max(0, from.child("in").getInt(good, 0)));
+            w.out.put(good, Math.max(0, from.child("out").getInt(good, 0)));
+        }
+    }
+
     Stock stock() {
         return stock;
     }
@@ -290,7 +315,7 @@ public final class JobBoard extends EntitySystem {
         }
         Workplace w = world().get(e, Workplace.class);
         Recipe r = types.recipe(w.recipe);
-        boolean enough = w.until > 0 && r.out().size() > 0
+        boolean enough = w.closed || w.until > 0 && r.out().size() > 0
                 && stock.get(r.out().kind(0)) + w.made(r.out().kind(0)) >= w.until;
         int busy = at(Job.Role.MAKE, e, null);
         int rounds = Integer.MAX_VALUE;   // that there are goods for

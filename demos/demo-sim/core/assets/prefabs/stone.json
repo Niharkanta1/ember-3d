@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.stone", "material": "material.team", "instanced": true },
+  "Selectable": { "kind": "stone", "radius": 0.8, "height": 1.2, "priority": 0 },
+  "ResourceNode": { "kind": "stone", "left": 240, "places": 4, "radius": 1, "vanishes": true }
+ }
+}

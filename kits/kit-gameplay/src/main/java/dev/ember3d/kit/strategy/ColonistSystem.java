@@ -14,6 +14,7 @@ import dev.ember3d.event.EventBus;
 import dev.ember3d.kit.common.Died;
 import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.WorldClock;
+import dev.ember3d.save.SaveData;
 import java.util.Objects;
 
 /**
@@ -45,6 +46,8 @@ public final class ColonistSystem extends EntitySystem {
     public float bedtime = 22f;
     /** Hours without food until somebody leaves. */
     public float leaveAfter = 48f;
+    /** How fast everybody works, 1 for the usual: more with good tools. */
+    public float hands = 1f;
 
     private final JobBoard board;
     private final Buildings buildings;
@@ -73,6 +76,43 @@ public final class ColonistSystem extends EntitySystem {
     /** What the player should know now, renewed once a second. */
     public Array<Notice> notices() {
         return notices;
+    }
+
+    /**
+     * Writes how somebody is and what they carry. Their work is not written: after {@link #load} they look for some
+     * again, and only what they had done of one piece is lost.
+     */
+    public void save(int colonist, SaveData into) {
+        Colonist c = world().get(colonist, Colonist.class);
+        into.set("food", c.food).set("rest", c.rest).set("joy", c.joy).set("starving", c.starving)
+                .set("skills", c.skills);
+        if (c.carried > 0) {
+            into.set("kind", c.kind).set("carried", c.carried);
+        }
+        if (c.state == Colonist.State.SLEEPING || c.state == Colonist.State.RESTING) {
+            into.set("state", c.state.name());
+        }
+    }
+
+    /** Makes somebody new as {@link #save} wrote. Who slept looks for a bed again, and buildings must be there. */
+    public void load(int colonist, SaveData from) {
+        Colonist c = world().get(colonist, Colonist.class);
+        c.food = from.getFloat("food", 1f);
+        c.rest = from.getFloat("rest", 1f);
+        c.joy = from.getFloat("joy", 1f);
+        c.starving = from.getFloat("starving", 0f);
+        c.skills = from.getString("skills", "");
+        c.kind = from.getString("kind", "");
+        c.carried = Math.max(0, from.getInt("carried", 0));
+        String state = from.getString("state", "");
+        if (state.equals("SLEEPING") || state.equals("RESTING")) {
+            c.state = Colonist.State.valueOf(state);
+            Vector3 p = world().get(colonist, Transform.class).position;
+            c.comfort = find(state.equals("SLEEPING") ? Comfort.Need.REST : Comfort.Need.JOY, p.x, p.z);
+            if (c.comfort == World.NONE && c.state == Colonist.State.RESTING) {
+                c.state = Colonist.State.IDLE;
+            }
+        }
     }
 
     private void dropLoad(int e) {
@@ -306,7 +346,7 @@ public final class ColonistSystem extends EntitySystem {
     // ------------------------------------------------------------------------------------------------
 
     private float hands(Colonist c, String kind) {
-        return c.skill(kind) * (0.7f + 0.5f * c.mood()) * (c.weak() ? 0.5f : 1f);
+        return hands * c.skill(kind) * (0.7f + 0.5f * c.mood()) * (c.weak() ? 0.5f : 1f);
     }
 
     private void work(int e, Colonist c, float x, float z, float delta) {

@@ -2,6 +2,7 @@ package dev.ember3d.save;
 
 import dev.ember3d.core.PublicApi;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Save slots, global data and the settings store (F-013), from {@code ctx.saves()}.
@@ -24,6 +25,20 @@ public interface SaveStore {
 
     /** Writes a slot; the previous save becomes the slot's backup. */
     SaveResult save(int slot, SlotMeta meta, SaveData data);
+
+    /**
+     * As {@link #save}, but in the frames that follow: one makes the text, the next writes it. All in one frame took 20
+     * to 40 ms on a phone (F3-152), which is seen. The data belongs to the store from here on; build it new for each
+     * save. Whatever else is asked of the slots, suspend and shutdown write it at once.
+     *
+     * @param done gets the result when it is written; null if nobody asks
+     */
+    default void saveLater(int slot, SlotMeta meta, SaveData data, Consumer<SaveResult> done) {
+        SaveResult result = save(slot, meta, data);
+        if (done != null) {
+            done.accept(result);
+        }
+    }
 
     LoadResult load(int slot);
 

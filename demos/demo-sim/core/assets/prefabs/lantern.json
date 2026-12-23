@@ -1,0 +1,21 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.lantern", "material": "material.team", "instanced": true },
+  "Health": { "max": 300 },
+  "Team": { "id": 1 },
+  "Building": { "type": "lantern" },
+  "Selectable": { "kind": "lantern", "radius": 0.5, "height": 2.2, "priority": 0 },
+  "Comfort": { "need": "JOY", "places": 3, "perHour": 0.2 }
+ },
+ "children": [
+  {
+   "name": "lamp",
+   "components": {
+    "Transform": {},
+    "Model": { "asset": "model.lamp-lantern", "material": "material.mark", "instanced": true }
+   }
+  }
+ ]
+}

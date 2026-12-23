@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.72, 0.72, 0.72] },
+  "Model": { "asset": "model.worker", "material": "material.team", "instanced": true },
+  "BakedAnimator": { "clip": "Idle" },
+  "Health": { "max": 20 },
+  "Team": { "id": 1 },
+  "Selectable": { "kind": "colonist", "radius": 0.5, "height": 1.7, "priority": 2 },
+  "Unit": { "speed": 3.4, "radius": 0.36 },
+  "Colonist": {},
+  "DetailLevels": { "middle": "model.worker-middle", "far": "model.worker-far", "middleBelow": 0.3, "farBelow": 0.14 }
+ }
+}

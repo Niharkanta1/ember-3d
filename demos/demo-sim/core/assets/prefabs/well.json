@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.well", "material": "material.team", "instanced": true },
+  "Health": { "max": 300 },
+  "Team": { "id": 1 },
+  "Building": { "type": "well" },
+  "Selectable": { "kind": "well", "radius": 0.9, "height": 2.2, "priority": 0 }
+ }
+}

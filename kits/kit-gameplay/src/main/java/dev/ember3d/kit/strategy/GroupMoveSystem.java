@@ -40,6 +40,9 @@ public final class GroupMoveSystem extends EntitySystem {
     /** Searches for single ways in a step. */
     static final int PATHS_A_STEP = 2;
     private static final float BUCKET = 2f;
+    /** After so many seconds without getting on, one sent by itself slips through the others for so many. */
+    private static final float JAM = 2.5f;
+    private static final float SLIP = 1.5f;
     /** The order's word for as slow as the slowest. */
     private static final String TOGETHER = "together";
 
@@ -888,14 +891,17 @@ public final class GroupMoveSystem extends EntitySystem {
             u.state = Unit.State.STANDING;
             return;
         }
-        if (d < u.ownBest - 0.3f || !going) {
+        if (d < u.ownBest - 0.3f) {
             u.ownBest = d;
             u.ownAge = 0f;
-        } else {
+        } else if (going) {   // to wait for a way is no reason to begin again: who is stuck asks for one
             boolean fresh = u.ownAge <= 2f;
             u.ownAge += delta;
             if (fresh && u.ownAge > 2f && u.path != null) {   // pushed off its way: a new one
                 u.path.clear();
+            }
+            if (u.ownAge > JAM && u.slips <= 0f) {   // a crowd in a lane would stand there for ever
+                u.slips = SLIP;
             }
         }
         u.state = u.ownAge > 2f ? Unit.State.STUCK : Unit.State.WALKING;
@@ -912,6 +918,7 @@ public final class GroupMoveSystem extends EntitySystem {
     }
 
     private void steer(int i, Unit u, float delta) {
+        u.slips = Math.max(0f, u.slips - delta);
         float wx = wantX[i];
         float wz = wantZ[i];
         boolean walking = wantSpeed[i] > 0f;
@@ -926,7 +933,7 @@ public final class GroupMoveSystem extends EntitySystem {
         for (int cz = Math.max(0, bz - 1); cz <= Math.min(down - 1, bz + 1); cz++) {
             for (int cx = Math.max(0, bx - 1); cx <= Math.min(across - 1, bx + 1); cx++) {
                 for (int o = head[cz * across + cx]; o >= 0; o = next[o]) {
-                    if (o == i || unit[o].aside) {
+                    if (o == i || unit[o].aside || unit[o].slips > 0f || u.slips > 0f) {
                         continue;
                     }
                     float dx = x[i] - x[o];

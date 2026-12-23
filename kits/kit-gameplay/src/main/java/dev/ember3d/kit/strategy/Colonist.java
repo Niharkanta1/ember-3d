@@ -47,6 +47,11 @@ public final class Colonist {
         return job;
     }
 
+    /** The bed or the inn it uses or is on its way to; -1 for none. */
+    public int comfort() {
+        return comfort;
+    }
+
     /** From the needs, 0 to 1. */
     public float mood() {
         return 0.4f * food + 0.35f * rest + 0.25f * joy;

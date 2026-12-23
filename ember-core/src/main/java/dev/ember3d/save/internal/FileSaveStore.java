@@ -15,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 
 /**
@@ -41,6 +42,10 @@ public final class FileSaveStore implements SaveStore {
     private String settingsWritten;
     private String globalWritten;
     private Runnable suspendSave;
+    private SaveData waiting;
+    private String waitingText;
+    private int waitingSlot;
+    private Consumer<SaveResult> waitingDone;
 
     public FileSaveStore(SaveFiles files, int slotCount, int version, LongSupplier clock) {
         this.files = Objects.requireNonNull(files, "files");
@@ -93,14 +98,51 @@ public final class FileSaveStore implements SaveStore {
 
     @Override
     public SaveResult save(int slot, SlotMeta meta, SaveData data) {
-        String name = slotFile(slot);
-        Objects.requireNonNull(meta, "meta");
-        SaveData file = new SaveData().set("format", FORMAT).set("version", version)
-                .set("timestamp", Long.toString(clock.getAsLong())).set("playTime", meta.playTimeSeconds())
-                .set("scene", meta.scene()).set("summary", meta.summary());
-        file.set("data", Objects.requireNonNull(data, "data"));
+        slotFile(slot);   // refuses a wrong one
+        SaveData file = file(meta, data);
+        settle();
+        return write(slot, file.toJson());
+    }
+
+    @Override
+    public void saveLater(int slot, SlotMeta meta, SaveData data, Consumer<SaveResult> done) {
+        slotFile(slot);
+        SaveData file = file(meta, data);
+        settle();
+        waiting = file;
+        waitingSlot = slot;
+        waitingDone = done;
+    }
+
+    /** Engine: after each frame; the next step of a {@link #saveLater}. */
+    public void update() {
+        if (waitingText != null) {
+            settle();
+        } else if (waiting != null) {
+            waitingText = waiting.toJson();
+        }
+    }
+
+    /** Writes at once what still waits. */
+    private void settle() {
+        if (waiting == null) {
+            return;
+        }
+        int slot = waitingSlot;
+        String text = waitingText != null ? waitingText : waiting.toJson();
+        Consumer<SaveResult> done = waitingDone;
+        waiting = null;
+        waitingText = null;
+        waitingDone = null;
+        SaveResult result = write(slot, text);
+        if (done != null) {
+            done.accept(result);
+        }
+    }
+
+    private SaveResult write(int slot, String text) {
         try {
-            files.write(name, file.toJson());
+            files.write(slotFile(slot), text);
             LOG.info("Saved slot " + slot);
             return SaveResult.success();
         } catch (IOException | RuntimeException e) {
@@ -109,9 +151,18 @@ public final class FileSaveStore implements SaveStore {
         }
     }
 
+    private SaveData file(SlotMeta meta, SaveData data) {
+        Objects.requireNonNull(meta, "meta");
+        SaveData file = new SaveData().set("format", FORMAT).set("version", version)
+                .set("timestamp", Long.toString(clock.getAsLong())).set("playTime", meta.playTimeSeconds())
+                .set("scene", meta.scene()).set("summary", meta.summary());
+        return file.set("data", Objects.requireNonNull(data, "data"));
+    }
+
     @Override
     public LoadResult load(int slot) {
         String name = slotFile(slot);
+        settle();
         boolean backup = files.exists(name + ".bak");
         String text;
         try {
@@ -129,6 +180,7 @@ public final class FileSaveStore implements SaveStore {
     @Override
     public LoadResult loadBackup(int slot) {
         String name = slotFile(slot) + ".bak";
+        settle();
         try {
             String text = files.read(name);
             return text == null
@@ -206,6 +258,7 @@ public final class FileSaveStore implements SaveStore {
     @Override
     public boolean delete(int slot) {
         String name = slotFile(slot);
+        settle();
         boolean any = files.delete(name);
         any |= files.delete(name + ".bak");
         files.delete(name + ".tmp");
@@ -224,6 +277,7 @@ public final class FileSaveStore implements SaveStore {
 
     @Override
     public SaveResult flush() {
+        settle();
         List<String> errors = new ArrayList<>(2);
         String s = settings.toJson();
         if (!s.equals(settingsWritten)) {

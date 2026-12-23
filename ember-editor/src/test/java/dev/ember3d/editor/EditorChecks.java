@@ -344,6 +344,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("sim".equals(System.getProperty("ember.checks.part"))) {   // F3-152, criterion 4
+            colonyMap();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("make-fps".equals(System.getProperty("ember.checks.part"))) {   // after demo-fps's make_level.py
             depot(true);
             then(() -> Gdx.app.exit());
@@ -2264,6 +2269,36 @@ public final class EditorChecks {
             after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
             after(20, () -> { });
         }
+    }
+
+    /** The valley of the colony demo opens without problems, takes a field more, and plays. */
+    private void colonyMap() {
+        open("demo-sim");
+        steps.add(new Step(() -> frames >= 60 && program.host() != null && program.activeId() != null, () ->
+                program.activate("map.valley")));
+        int[] objects = new int[1];
+        after(60, () -> {
+            objects[0] = program.host().tools().objects().size();
+            expect(program.host().tools().editing() && mapProblems().isEmpty() && mapWarnings().isEmpty(),
+                    "the valley opens: " + mapProblems() + mapWarnings());
+        });
+        after(3, () -> program.host().inside(() -> program.host().tools().selectObject("store-1")));
+        after(3, () -> command("scene.frame"));
+        picture("sim-valley", 40);
+        after(3, () -> command("scene.frameAll"));
+        after(20, () -> { });
+        add("prefab.field", -11f, 12f);
+        after(5, () -> expect(program.host().tools().objects().size() == objects[0] + 1 && mapProblems().isEmpty(),
+                "a field by hand: " + program.host().tools().objects().size() + " objects, " + mapProblems()));
+        picture("sim-field", 10);
+        after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+        steps.add(new Step(() -> frames > 900 || frames > 3 && program.play().isShown(), () -> { }));
+        after(60, () -> expect(program.play().isRunning(), "the valley must play: " + program.play().error()));
+        picture("sim-played", 200);
+        after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+        after(20, () -> { });
+        after(3, () -> command("edit.undo"));
+        after(5, () -> expect(program.host().tools().objects().size() == objects[0], "taken back"));
     }
 
     /** Both maps of the strategy demo open without problems and play. */

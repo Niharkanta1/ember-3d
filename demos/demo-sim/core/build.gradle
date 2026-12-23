@@ -1,0 +1,13 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Colony demo (F3-152): a small colony; shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    implementation project(':kits:kit-gameplay')
+    testImplementation testFixtures(project(':ember-core'))
+    testImplementation libs.gdx.backend.headless   // the valley without a window
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+}

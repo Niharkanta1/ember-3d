@@ -13,6 +13,8 @@ public final class Workplace {
     public int places = 1;
     @FieldHelp(value = "stops when the stores have so many of the first thing it makes; 0 never stops", min = 0f)
     public int until;
+    @FieldHelp("nobody works there while it is so, as in a field in winter; what was made is still fetched")
+    public boolean closed;
 
     // Runtime state of JobBoard.
     final ObjectIntMap<String> in = new ObjectIntMap<>();

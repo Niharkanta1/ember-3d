@@ -1,0 +1,5 @@
+{ "version": 1, "food": { "meals": 0.5 },
+  "recipes": {
+    "grain": { "kind": "farm", "out": { "grain": 2 }, "seconds": 24 },
+    "meals": { "kind": "cook", "in": { "grain": 2 }, "out": { "meals": 2 }, "seconds": 8 },
+    "tools": { "kind": "craft", "in": { "wood": 2, "stone": 1 }, "out": { "tools": 1 }, "seconds": 12 } } }

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.ember3d.save.LoadResult;
 import dev.ember3d.save.SaveData;
+import dev.ember3d.save.SaveResult;
 import dev.ember3d.save.SlotInfo;
 import dev.ember3d.save.SlotMeta;
 import dev.ember3d.save.SlotState;
@@ -12,6 +13,8 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -204,5 +207,62 @@ class FileSaveStoreTest {
         try (FileOutputStream out = new FileOutputStream(new File(dir, name))) {
             out.write(text.getBytes(StandardCharsets.UTF_8));
         }
+    }
+
+    @Test
+    void aSaveCanBeSpreadOverFrames() {
+        boolean[] full = new boolean[1];
+        DirSaveFiles files = new DirSaveFiles(dir);
+        FileSaveStore store = new FileSaveStore(new SaveFiles() {
+            @Override
+            public String read(String name) throws IOException {
+                return files.read(name);
+            }
+
+            @Override
+            public boolean exists(String name) {
+                return files.exists(name);
+            }
+
+            @Override
+            public void write(String name, String text) throws IOException {
+                if (full[0]) {
+                    throw new IOException("the disk is full");
+                }
+                files.write(name, text);
+            }
+
+            @Override
+            public boolean delete(String name) {
+                return files.delete(name);
+            }
+
+            @Override
+            public String describe() {
+                return files.describe();
+            }
+        }, 3, 1, () -> now);
+        List<SaveResult> told = new ArrayList<>();
+        store.saveLater(1, META, progress(3), told::add);
+        store.update();
+        assertThat(told).as("only the text is made").isEmpty();
+        assertThat(new File(dir, "slot1.json")).doesNotExist();
+        store.update();
+        assertThat(told).hasSize(1).allMatch(SaveResult::ok);
+        assertThat(store.load(1).data().getInt("coins", 0)).isEqualTo(3);
+
+        store.saveLater(1, META, progress(4), told::add);
+        assertThat(store.load(1).data().getInt("coins", 0)).as("loading writes it first").isEqualTo(4);
+        store.saveLater(1, META, progress(5), null);
+        store.onSuspend();
+        assertThat(store(1).load(1).data().getInt("coins", 0)).as("so does suspend").isEqualTo(5);
+
+        full[0] = true;
+        store.saveLater(1, META, progress(6), told::add);
+        store.flush();
+        store.update();
+        assertThat(told).hasSize(3);
+        assertThat(told.get(2).error()).contains("slot 1").contains("the disk is full");
+        assertThat(store.load(1).data().getInt("coins", 0)).as("the one before").isEqualTo(5);
     }
 }

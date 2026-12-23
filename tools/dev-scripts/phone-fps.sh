@@ -27,7 +27,7 @@ sleep 4
     layer=\$(dumpsys SurfaceFlinger --list | grep 'SurfaceView.*$package.*BLAST' | tail -1)
     dumpsys SurfaceFlinger --latency \"\$layer\"; sleep 1; done" < /dev/null > $seen &
 lines=""
-for _ in $(seq 1 60); do
+for _ in $(seq 1 "${EMBER_LOOKS:-60}"); do
     sleep 5
     lines=$("$adb" shell cat $results < /dev/null 2> /dev/null | tr -d '\r' || true)
     case "$lines" in *done*) break ;; esac

@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.field", "material": "material.team", "instanced": true },
+  "Health": { "max": 300 },
+  "Team": { "id": 1 },
+  "Building": { "type": "field" },
+  "Selectable": { "kind": "field", "radius": 1.9, "height": 0.6, "priority": 0 },
+  "Workplace": { "recipe": "grain", "places": 1 }
+ }
+}

@@ -268,6 +268,9 @@ public class EmberGame implements ApplicationListener {
         }
         long worked = System.nanoTime() - start;
         context.frameWorked(worked);
+        if (context.saves() instanceof FileSaveStore store) {
+            store.update();
+        }
         if (debug.isVisible()) {
             Scene scene = context.scenes().current();
             debug.recordFrame(context.time().unscaledDelta(), worked, context.time().fixedTick(),

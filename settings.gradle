@@ -83,6 +83,9 @@ include 'demos:demo-racing:android'
 include 'demos:demo-strategy:core'    // Phase 9 exit demo: a match on two maps (I3-1580, F3-151)
 include 'demos:demo-strategy:desktop'
 include 'demos:demo-strategy:android'
+include 'demos:demo-sim:core'    // Phase 9 exit demo: a small colony (I3-1590, F3-152)
+include 'demos:demo-sim:desktop'
+include 'demos:demo-sim:android'
 include 'demos:demo-navmesh:core'    // Phase 6 exit demo: navmeshes, crowds, streaming (I3-1060, F3-101)
 include 'demos:demo-navmesh:desktop'
 include 'demos:demo-navmesh:android'

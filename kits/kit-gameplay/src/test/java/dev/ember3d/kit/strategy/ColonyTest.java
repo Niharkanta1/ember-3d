@@ -3,6 +3,7 @@ package dev.ember3d.kit.strategy;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.badlogic.gdx.utils.IntArray;
+import dev.ember3d.save.SaveData;
 import org.junit.jupiter.api.Test;
 
 /** People who live by themselves (F3-149, criteria 2 and 4). */
@@ -71,5 +72,61 @@ class ColonyTest {
         }
         assertThat(ends[1]).isEqualTo(ends[0]);
         assertThat(ends[0]).contains("plank 60");
+    }
+
+    /** What {@link JobBoard#save} and {@link ColonistSystem#save} write has every single thing in it (F3-152). */
+    @Test
+    void nothingIsLostInASaveInTheMiddleOfWork() {
+        ColonyWorld v = new ColonyWorld().village(10);
+        v.e.stocks.of(1).add("wood", 60);
+        v.place("mill", 20, 34);
+        for (int hour = 0; hour < 48; hour++) {
+            v.hours(1f);
+            ColonyWorld n = new ColonyWorld().village(10);
+            n.place("mill", 20, 34);
+            n.e.stocks.of(1).set("bread", v.e.stocks.of(1).get("bread"));
+            IntArray from = new IntArray(v.w.world.family(Workplace.class).entities());
+            IntArray to = new IntArray(n.w.world.family(Workplace.class).entities());
+            from.sort();
+            to.sort();
+            for (int i = 0; i < from.size; i++) {
+                SaveData d = new SaveData();
+                v.board.save(from.get(i), d);
+                n.board.load(to.get(i), SaveData.parse(d.toJson()));
+                Workplace was = v.w.world.get(from.get(i), Workplace.class);
+                Workplace is = n.w.world.get(to.get(i), Workplace.class);
+                assertThat(is.made("plank")).isEqualTo(was.made("plank"));
+                int used = 0;
+                for (Job job : v.board.jobs()) {
+                    used += job.taker() != null && job.kind().equals("craft")
+                            && job.place().entity(v.w.world) == from.get(i) ? 1 : 0;
+                }
+                assertThat(is.has("wood")).as("hour %s", hour).isEqualTo(was.has("wood") + used);
+            }
+            for (int i = 0; i < 10; i++) {
+                SaveData d = new SaveData();
+                v.colonists.save(v.people.get(i), d);
+                n.colonists.load(n.people.get(i), SaveData.parse(d.toJson()));
+                Colonist was = v.c(v.people.get(i));
+                Colonist is = n.c(n.people.get(i));
+                assertThat(is.food).isEqualTo(was.food);
+                assertThat(is.carried).isEqualTo(was.carried);
+                assertThat(is.state == Colonist.State.SLEEPING).isEqualTo(was.state == Colonist.State.SLEEPING);
+            }
+            n.hours(1f);
+        }
+    }
+
+    @Test
+    void nobodyWorksInAClosedField() {
+        ColonyWorld v = new ColonyWorld().village(6);
+        IntArray places = v.w.world.family(Workplace.class).entities();
+        for (int i = 0; i < places.size; i++) {
+            Workplace w = v.w.world.get(places.get(i), Workplace.class);
+            w.closed = w.recipe.equals("wheat");
+        }
+        v.hours(24f);
+        assertThat(v.e.stocks.of(1).get("wheat")).isZero();
+        assertThat(v.notice(Notice.Kind.NO_WORKERS)).isFalse();
     }
 }

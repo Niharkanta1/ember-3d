@@ -1,0 +1,15 @@
+{ "version": 1, "resources": ["wood", "stone", "grain", "meals", "tools"],
+  "buildings": {
+    "house": { "prefab": "prefab.house", "size": [3, 3], "price": { "wood": 30, "stone": 5 }, "seconds": 20 },
+    "field": { "prefab": "prefab.field", "size": [4, 4], "price": { "wood": 10 }, "seconds": 10 },
+    "well": { "prefab": "prefab.well", "size": [2, 2], "price": { "stone": 15 }, "seconds": 14 },
+    "kitchen": { "prefab": "prefab.kitchen", "size": [3, 3], "price": { "wood": 30, "stone": 15 }, "seconds": 24,
+                 "needs": ["well"] },
+    "store": { "prefab": "prefab.store", "size": [4, 3], "price": { "wood": 40, "stone": 5 }, "seconds": 24,
+               "stores": ["wood", "stone", "grain", "meals", "tools"],
+               "limits": { "wood": 150, "stone": 100, "grain": 200, "meals": 150, "tools": 30 } },
+    "woodcutter": { "prefab": "prefab.woodcutter", "size": [3, 3], "price": { "wood": 20 }, "seconds": 16 },
+    "quarry": { "prefab": "prefab.quarry", "size": [3, 3], "price": { "wood": 25 }, "seconds": 18 },
+    "workshop": { "prefab": "prefab.workshop", "size": [4, 3], "price": { "wood": 35, "stone": 15 }, "seconds": 28 },
+    "inn": { "prefab": "prefab.inn", "size": [5, 4], "price": { "wood": 60, "stone": 30, "tools": 4 }, "seconds": 40 },
+    "lantern": { "prefab": "prefab.lantern", "price": { "wood": 4, "stone": 2 }, "seconds": 5 } } }

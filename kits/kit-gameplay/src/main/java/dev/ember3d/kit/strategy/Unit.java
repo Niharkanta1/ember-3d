@@ -58,6 +58,8 @@ public final class Unit {
     boolean ownFailed;
     float ownBest;
     float ownAge;
+    /** Seconds for which it slips through others, after they were in its way for too long. */
+    float slips;
     NavPath path;
     int leg;
     int pathVersion = -1;

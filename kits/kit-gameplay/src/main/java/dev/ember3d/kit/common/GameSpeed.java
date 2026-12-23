@@ -11,7 +11,8 @@ import java.util.Objects;
  * is paused.
  *
  * <p>Call {@link #update} each frame. A device that cannot make so many steps would fall behind without a word; instead
- * the speed goes back by one, with {@link SpeedChanged#tooSlow}.
+ * the speed goes back by one, with {@link SpeedChanged#tooSlow}. One long frame, as when a map was loaded, is no
+ * reason: it has to be too slow for two spans of two seconds in a row.
  */
 @PublicApi
 public final class GameSpeed {
@@ -27,6 +28,7 @@ public final class GameSpeed {
     private int before = 1;
     private float watched;
     private long dropped;
+    private boolean late;
 
     public GameSpeed(Time time, EventBus events) {
         this.time = Objects.requireNonNull(time, "time");
@@ -73,6 +75,7 @@ public final class GameSpeed {
         if (speed <= 1 || time.paused()) {
             watched = 0f;
             dropped = time.droppedFixedSteps();
+            late = false;
             return;
         }
         watched += time.unscaledDelta();
@@ -80,7 +83,10 @@ public final class GameSpeed {
             float lost = (time.droppedFixedSteps() - dropped) * time.fixedDelta() / (watched * speed);
             watched = 0f;
             dropped = time.droppedFixedSteps();
-            if (lost > LOST) {
+            boolean again = late;
+            late = lost > LOST;
+            if (late && again) {
+                late = false;
                 change(speed - 1, true);
             }
         }
