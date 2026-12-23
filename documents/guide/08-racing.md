@@ -7,7 +7,7 @@ You need physics ([chapter 05](05-physics-and-platformers.md)) and maps ([chapte
 
 > **Status:** written for Phase 8 (G3-8) from the delivered code and `demo-racing`. The races were driven by scripts, on
 > the desktop and on a phone, and once through the touch controls; how the cars feel by hand has not been judged yet.
-The > developer has not read the chapter yet.
+> The developer approved the chapter on 2026-12-23.
 
 ![Harbour Ring](../specs/F3-142-harbour.png)
 
