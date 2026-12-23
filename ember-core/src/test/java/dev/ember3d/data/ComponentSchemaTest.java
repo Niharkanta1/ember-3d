@@ -248,6 +248,19 @@ class ComponentSchemaTest {
                       "targetCarried": { "kind": "vector3", "default": [0, 0, 0] },
                       "eye": { "kind": "vector3", "default": [0, 0, 0] }
                     },
+                    "ViewModel": {
+                      "hip": { "kind": "vector3", "default": [0.22, -0.2, 0.45] },
+                      "sight": { "kind": "vector3", "default": [0, -0.12, 0.35] },
+                      "muzzle": { "kind": "vector3", "default": [0, 0.05, 0.5] },
+                      "aimed": { "kind": "float", "default": 0 },
+                      "lowered": { "kind": "float", "default": 0 },
+                      "lowerBy": { "kind": "float", "default": 0.45 },
+                      "sway": { "kind": "float", "default": 1 },
+                      "bob": { "kind": "float", "default": 1 },
+                      "kick": { "kind": "float", "default": 0.06 },
+                      "kickTurn": { "kind": "float", "default": 4 },
+                      "walking": { "kind": "boolean", "default": true }
+                    },
                     "CameraZone": {
                       "distance": { "kind": "float", "default": 0 },
                       "pitch": { "kind": "float", "default": 0 },

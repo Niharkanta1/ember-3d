@@ -424,6 +424,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
     private final Array<Node> nodes = new Array<>(false, 16);
     private final OutlineMeshes outlineMeshes = new OutlineMeshes();
     private final Array<Renderable> outlineRenderables = new Array<>(false, 64);
+    private final NearCamera nearCamera = new NearCamera();
+    private final Array<RenderableProvider> nearScenes = new Array<>(false, 8);
+    private int nearLayer = -1;
+    private float nearFieldOfView = 55f;
     private final Pool<Renderable> outlinePool = new Pool<>() {
         @Override
         protected Renderable newObject() {
@@ -467,6 +471,12 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
     }
 
     /** The renderer's see-through window (F3-081); none without this call. */
+    /** -1 for none (F3-128). */
+    void setNearLayer(int layer, float fieldOfView) {
+        nearLayer = layer;
+        nearFieldOfView = fieldOfView;
+    }
+
     void setSeeThrough(SeeThroughWindow window) {
         this.seeThrough = Objects.requireNonNull(window, "window");
     }
@@ -559,6 +569,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         providers.clear();
         shadowCasters.clear();
         updated.clear();
+        nearScenes.clear();
         instancedEntities.clear();
         int stamp = libraryStamp;
         beginInstancedFrame();
@@ -570,7 +581,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         for (int i = 0; i < entities.size; i++) {
             int entity = entities.get(i);
             Model model = world.get(entity, Model.class);
-            if (model.instanced && model.node == null
+            boolean near = model.layer == nearLayer;
+            if (model.instanced && model.node == null && !near
                     && addInstance(entity, model, modelStamp(), stamp, alpha)) {
                 if (others.size > 0 && model.visible) {
                     instancedEntities.add(entity);
@@ -588,6 +600,15 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             ml.x = scale.x;
             ml.y = scale.y;
             ml.z = scale.z;
+            if (near) {   // right before the camera, and nowhere else
+                if (animator != null && (drawn.posed || drawn.scene.animationController != null)) {
+                    animator.animate(entity, drawn.scene.modelInstance, drawn.scene.animationController, true);
+                }
+                updated.add(drawn.scene);
+                nearScenes.add(drawn.scene);
+                lights.choose(ml.x, ml.y, ml.z, 0.5f, ml.points, ml.spots);
+                continue;
+            }
             m.getScale(scale);
             ml.radius = ml.localRadius * Math.max(Math.abs(scale.x), Math.max(Math.abs(scale.y), Math.abs(scale.z)));
             float cullRadius = ViewCulling.radius(ml.radius, drawn.skinned);
@@ -774,6 +795,14 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         sorter.count = 0;
         scenes.renderColors();
         drawOutlines(v.outlined, assets.generation());
+        if (v == lead && nearScenes.size > 0) {
+            nearCamera.follow(camera, nearFieldOfView);
+            scenes.setCamera(nearCamera);
+            providers.clear();
+            providers.addAll(nearScenes);
+            scenes.renderColors();
+            scenes.setCamera(camera);
+        }
         if (wire) {
             wireframe.accept(false);
         }

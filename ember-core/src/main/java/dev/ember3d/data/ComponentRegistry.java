@@ -16,6 +16,7 @@ import dev.ember3d.collision.Mover;
 import dev.ember3d.camera.OrbitCamera;
 import dev.ember3d.camera.SideCamera;
 import dev.ember3d.camera.TopDownCamera;
+import dev.ember3d.camera.ViewModel;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.particles.Beam;
@@ -125,6 +126,7 @@ public final class ComponentRegistry {
         register(FollowCamera.class, FollowCamera::new);   // F3-066
         register(SideCamera.class, SideCamera::new);
         register(FirstPersonCamera.class, FirstPersonCamera::new);   // F3-127
+        register(ViewModel.class, ViewModel::new);
         register(CameraZone.class, CameraZone::new);
         registerDrawing(CameraZone.class, new CameraZoneDrawing());
         register(EnvironmentArea.class, EnvironmentArea::new);   // F3-124

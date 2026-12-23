@@ -1,7 +1,7 @@
 # F3-127 — First-person camera, look and crouching
 
-- Status: Implemented 2026-12-23. Written for Phase 7b under the developer's standing approval ("proceed with implementation
-  dont wait for approval. take best default for any approvals", 2026-12-23); not reviewed by them yet
+- Status: Implemented 2026-12-23. Written for Phase 7b under the developer's standing approval ("proceed with
+  implementation dont wait for approval. take best default for any approvals", 2026-12-23); not reviewed by them yet
 - Phase: 7b
 - Module / package: `ember.camera` (the rig), `kit.character` (crouching), `kit-physics` (the capsule's height)
 - Depends on: F3-064 (characters), F3-065 (abilities), F3-066 (rigs, zones), F3-019 (shake)

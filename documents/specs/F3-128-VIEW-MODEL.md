@@ -1,7 +1,7 @@
 # F3-128 — View models: hands and weapons before the camera
 
-- Status: Ready 2026-12-23: written for Phase 7b under the developer's standing approval ("proceed with implementation
-  dont wait for approval. take best default for any approvals", 2026-12-23); not reviewed by them yet
+- Status: Implemented 2026-12-23. Written for Phase 7b under the developer's standing approval ("proceed with
+  implementation dont wait for approval. take best default for any approvals", 2026-12-23); not reviewed by them yet
 - Phase: 7b
 - Module / package: `ember.render` (the near layer), `ember.camera` (`ViewModel`)
 - Depends on: F3-127, F3-123 (layers, views), F3-010 (world pass)
@@ -65,3 +65,25 @@ One more depth clear and the weapon's own calls: at most 0.3 ms on the phone.
 ## Risks
 Transparent parts of a weapon sort only among themselves. Outlines of near models are drawn as for others or left out,
 decided by the first picture.
+
+## Implementation notes (I3-1310, 2026-12-23)
+- **The near layer** is drawn after the world's colours by `NearCamera`: the main camera's place and way, its own field
+  of view, 0.05 to 5 m, and all depths pressed into the first tenth of the range. So it is in front of everything
+  farther than a centimetre from the main camera's near plane, without clearing the depth.
+- Near models have the world's lights, fog and received shadows; they cast none, are never culled, and are in no other
+  view. `Model.instanced` and `Outline` do nothing for them.
+- **`ViewModelSystem`** places the entity with the camera's directions of this frame, so it has to be added after the
+  camera's system. Sway falls off, bob goes by the way walked, the kick is a spring worked out exactly: the same way
+  at 30, 60 and 144 frames.
+- `muzzle(entity, out)` gives the place in the world that is seen where the muzzle is drawn, as far away as it is held.
+
+**Deviations**
+- Criterion 2 asked that post effects' depth never has the near layer. Built and looked at, that was wrong:
+  `ember.edges` drew the lines of the world behind over the weapon, and the weapon had none. Now effects see it right
+  at the camera, and it gets its own outline.
+- The system takes no `Time` (sketch): it has the frame's `delta`. `lowerBy` and `walking` are new on `ViewModel`.
+
+**Checked:** `ViewModelTest` (places, sway, kick, bob, the muzzle within a pixel), and pictures of `demo-shaders` by a
+script that was not kept: a column held 0.45 m before a wall is seen whole and has the wall's shadow; with the world's
+field of view it looks the same as without the near layer; its foot is where `muzzle` says. **Not checked:** the time it
+takes on the phone (F3-131), several near models with transparent parts.

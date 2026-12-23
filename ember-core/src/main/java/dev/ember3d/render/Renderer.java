@@ -30,6 +30,23 @@ public interface Renderer {
      */
     void setFlatView(float height);
 
+    /**
+     * Draws the models of one {@code Model.layer} in front of everything else in the main camera's picture, with a
+     * field of view of their own (F3-128): hands and weapons, which never go into walls that way. They have the world's
+     * light and shadows, cast none themselves, and are in no other view; for post effects that read the depth
+     * they are right at the camera. Outlines and instancing are left out.
+     *
+     * @param layer 1 to 31; -1 for none, the default
+     * @param fieldOfView vertical, in degrees
+     */
+    void setNearLayer(int layer, float fieldOfView);
+
+    /** The layer of {@link #setNearLayer}, or -1. */
+    int nearLayer();
+
+    /** The vertical field of view of the near layer, in degrees. */
+    float nearFieldOfView();
+
     /** The colour the screen is cleared to before the world is drawn, copied into {@code out}. Returns {@code out}. */
     Color getClearColor(Color out);
 

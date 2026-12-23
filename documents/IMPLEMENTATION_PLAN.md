@@ -602,8 +602,8 @@ implementation dont wait for approval. take best default for any approvals"); th
 | Task | Spec | Status | Needs |
 |---|---|---|---|
 | I3-1300 First-person camera, look and crouching | F3-127 | Done 2026-12-23 | — |
-| I3-1310 View models | F3-128 | Next | I3-1300 |
-| I3-1320 Hitscan weapons, ammunition, recoil | F3-129 | Planned | I3-1300 |
+| I3-1310 View models | F3-128 | Done 2026-12-23 | I3-1300 |
+| I3-1320 Hitscan weapons, ammunition, recoil | F3-129 | Next | I3-1300 |
 | I3-1330 Cover and squads | F3-130 | Planned | — |
 | I3-1340 `demo-fps` and its budgets | F3-131 | Planned | I3-1310, I3-1320, I3-1330 |
 | G3-7b Guide chapter `07b-first-person.md` | — | Planned; the exit gate | I3-1340 |

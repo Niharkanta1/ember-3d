@@ -66,6 +66,8 @@ public final class GdxRenderer implements Renderer, Disposable {
     private final Runnable rebindScene;
     private final SeeThroughWindow window;
     private WorldPass worldPass;
+    private int nearLayer = -1;
+    private float nearFieldOfView = 55f;
     /** One per level, made when first used, so that a game's changes stay with their level (F3-083). */
     private final Map<GraphicsLevel, GraphicsSettings> settings = new EnumMap<>(GraphicsLevel.class);
     private GraphicsLevel level;
@@ -345,6 +347,7 @@ public final class GdxRenderer implements Renderer, Disposable {
             worldPass.setSceneDepth(() -> current.post().sceneDepth(), () -> current.post().hasSceneDepth());
             worldPass.setWireframe(wireframe);
             worldPass.setSeeThrough(window);
+            worldPass.setNearLayer(nearLayer, nearFieldOfView);
             worldPass.setDecals(decals);
             for (BillboardSource source : billboards) {
                 worldPass.addBillboards(source);
@@ -471,6 +474,32 @@ public final class GdxRenderer implements Renderer, Disposable {
     public void setFlatView(float height) {
         views.main().setFlatView(height);
         camera.update();
+    }
+
+    @Override
+    public void setNearLayer(int layer, float fieldOfView) {
+        if (layer < -1 || layer == 0 || layer > 31) {
+            throw new IllegalArgumentException("The near layer is " + layer + " and must be 1 to 31, or -1 for none; "
+                    + "0 is everything else's");
+        }
+        if (layer > 0 && !(fieldOfView >= 1f && fieldOfView <= 170f)) {
+            throw new IllegalArgumentException("fieldOfView is " + fieldOfView + " and must be 1 to 170 degrees");
+        }
+        nearLayer = layer;
+        nearFieldOfView = layer > 0 ? fieldOfView : nearFieldOfView;
+        if (worldPass != null) {
+            worldPass.setNearLayer(nearLayer, nearFieldOfView);
+        }
+    }
+
+    @Override
+    public int nearLayer() {
+        return nearLayer;
+    }
+
+    @Override
+    public float nearFieldOfView() {
+        return nearFieldOfView;
     }
 
     @Override
