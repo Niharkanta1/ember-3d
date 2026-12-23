@@ -59,6 +59,8 @@ public final class WalkerSystem extends EntitySystem {
     /** Its height changes by less in a step while it stands, metres; for so many steps, as at the top of a jump too. */
     private static final float STILL = 0.004f;
     private static final int STILL_STEPS = 4;
+    /** Whether a corner can be left out is asked every so many steps, for all in the same one: a ray makes garbage. */
+    private static final int LOOK_STEPS = 6;
 
     /** The most ways looked for in a step. */
     public int plansPerStep = 4;
@@ -68,6 +70,7 @@ public final class WalkerSystem extends EntitySystem {
     private Class<?> led;
     /** The walkers that want a way in this step. */
     private final IntArray waiting = new IntArray();
+    private int steps;
     private final Vector3 here = new Vector3();
     private final Vector3 there = new Vector3();
     private final Vector3 after = new Vector3();
@@ -159,6 +162,7 @@ public final class WalkerSystem extends EntitySystem {
     /** Looks for the ways waited for longest. */
     @Override
     protected void end() {
+        steps++;
         for (int n = 0; n < plansPerStep && waiting.size > 0; n++) {
             int first = 0;
             for (int i = 1; i < waiting.size; i++) {
@@ -221,7 +225,7 @@ public final class WalkerSystem extends EntitySystem {
             boolean last = w.next == way.size() - 1;
             boolean link = !last && way.kind(w.next + 1) != WayKind.WALK;
             if (away > (last ? reach : link ? AT_LINK : PASSED) && (last || link || away > LOOK_AHEAD
-                    || !backend.walkableStraight(here, way.point(w.next + 1, after), w.kind))) {
+                    || steps % LOOK_STEPS != 0 || !backend.walkableStraight(here, way.point(w.next + 1, after), w.kind))) {
                 steer(in, there, away, last || link ? Math.max(SLOWEST, Math.min(1f, away / SLOW)) : 1f, w.speed);
                 return;
             }
