@@ -15,6 +15,6 @@ One chapter per phase gate, written from the delivered code and demos and approv
 | [`06-navmeshes.md`](06-navmeshes.md) | 6 | Approved (G3-6, 2026-12-22) |
 | [`07-editor.md`](07-editor.md) | 7 | Written 2026-12-23 (G3-7), accepted by default; the developer has not read it yet |
 | [`07b-first-person.md`](07b-first-person.md) | 7b | Written 2026-12-23 (G3-7b); the developer has not read it yet |
-| [`07c-rpg.md`](07c-rpg.md) | 7c | Written 2026-12-23 (G3-7c); the developer has not read it yet |
+| [`07c-rpg.md`](07c-rpg.md) | 7c | Approved (G3-7c, 2026-12-23) |
 
 The editor has pages of its own in [`editor/`](editor/README.md), kept up to date with every change to it.

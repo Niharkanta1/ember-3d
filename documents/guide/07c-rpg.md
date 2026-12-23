@@ -7,8 +7,8 @@ You need the editor ([chapter 07](07-editor.md)), brains and stats ([chapter 02]
 characters on physics ([chapter 05](05-physics-and-platformers.md)) and navmeshes ([chapter 06](06-navmeshes.md)).
 
 > **Status:** written for Phase 7c (G3-7c) from the delivered code and `demo-rpg3d`. Scripts played the demo through on
-> the desktop. It has not run on a phone, nobody has judged yet how it plays by hand, and the developer has not read
-> this chapter.
+> the desktop. It has not run on a phone, and nobody has judged yet how it plays by hand.
+> Approved by the developer on 2026-12-23.
 
 ![Brook Hollow in the evening](../specs/G3-7c-village.png)
 
