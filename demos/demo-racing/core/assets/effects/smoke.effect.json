@@ -1,0 +1,15 @@
+{ "version": 2, "maxDistance": 60,
+  "emitters": [
+    {
+     "name": "smoke",
+     "bursts": [[0, 1]],
+     "shape": { "type": "cone", "radius": 0.1, "angle": 35 },
+     "lifetime": [0.5, 0.9],
+     "speed": [0.3, 0.8],
+     "size": { "value": [0.7, 1.1], "curve": [[0, 0.4], [1, 1]] },
+     "color": { "gradient": [[0, "#e8e8e8"], [1, "#ffffff"]] },
+     "alpha": { "curve": [[0, 0.35], [1, 0]] },
+     "spin": [-60, 60],
+     "soft": 0.3
+    }
+  ] }

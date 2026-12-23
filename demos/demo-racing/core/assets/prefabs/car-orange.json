@@ -1,0 +1,54 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.car-orange", "material": "material.paint" },
+  "RigidBody": {
+   "type": "DYNAMIC", "halfExtents": [0.82, 0.3, 1.98], "offset": [0, 0.62, 0], "mass": 900, "friction": 0.15,
+   "bounce": 0.1, "linearDamping": 0, "angularDamping": 0.6, "layer": 1, "hitSpeed": 2.5
+  },
+  "Vehicle": { "power": 9.5, "topSpeed": 42 },
+  "VehicleControl": {},
+  "Racer": {},
+  "SoundEmitter": { "sound": "sound.engine", "volume": 0.4, "playing": false }
+ },
+ "children": [
+  {
+   "name": "front-left",
+   "position": [0.74, 0.35, 1.25],
+   "components": {
+    "Model": { "asset": "model.wheel", "material": "material.paint" },
+    "Wheel": { "steers": true, "handBrake": false, "grip": 1.8 }
+   }
+  },
+  {
+   "name": "front-right",
+   "position": [-0.74, 0.35, 1.25],
+   "components": {
+    "Model": { "asset": "model.wheel", "material": "material.paint" },
+    "Wheel": { "steers": true, "handBrake": false, "grip": 1.8 }
+   }
+  },
+  {
+   "name": "back-left",
+   "position": [0.74, 0.35, -1.25],
+   "components": {
+    "Model": { "asset": "model.wheel", "material": "material.paint" },
+    "Wheel": { "steers": false, "handBrake": true, "grip": 1.9 }
+   }
+  },
+  {
+   "name": "back-right",
+   "position": [-0.74, 0.35, -1.25],
+   "components": {
+    "Model": { "asset": "model.wheel", "material": "material.paint" },
+    "Wheel": { "steers": false, "handBrake": true, "grip": 1.9 }
+   }
+  },
+  {
+   "name": "tyres",
+   "position": [0, 0.3, 0],
+   "components": { "SoundEmitter": { "sound": "sound.tyres", "volume": 0, "playing": false } }
+  }
+ ]
+}

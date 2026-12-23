@@ -43,6 +43,7 @@ public final class SoundEmitterSystem extends EntitySystem {
         world().transforms().getWorldPosition(entity, position);
         if (running) {
             audio.setSoundPosition(e.instance, position.x, position.y, position.z);
+            audio.setLoop(e.instance, e.volume, e.pitch);
             return;
         }
         e.instance = audio.loopAt(e.sound, position.x, position.y, position.z, e.volume, e.pitch);

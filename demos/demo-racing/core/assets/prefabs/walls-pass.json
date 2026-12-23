@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.walls-pass", "material": "material.paint" },
+  "RigidBody": { "type": "STATIC", "shape": "MESH", "model": "model.walls-pass", "friction": 0.1, "layer": 2 }
+ }
+}

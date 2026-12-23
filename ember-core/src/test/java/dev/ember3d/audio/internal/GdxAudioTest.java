@@ -255,6 +255,19 @@ class GdxAudioTest {
     }
 
     @Test
+    void aLoopGetsLouderAndHigherWhileItPlays() {   // an engine (F3-142)
+        long id = audio.loopAt("sfx.coin", 0f, 0f, 0f, 0.5f, 1f);
+        audio.setLoop(id, 0.8f, 3f);
+        assertThat(coin.calls).last().isEqualTo("setPitch [" + id + ", 2.0]");
+        audio.update(0.016f);
+        assertThat(coin.calls).last().isEqualTo("setPan [" + id + ", 0.0, 0.8]");
+        int calls = coin.calls.size();
+        audio.setLoop(id, 0.8f, 2f);
+        audio.setLoop(12345L, 0.1f, 1f);
+        assertThat(coin.calls).as("nothing new").hasSize(calls);
+    }
+
+    @Test
     void loopsFollowTheirPositionAndTheListenerEveryFrame() {   // criterion 5
         long id = audio.loopAt("sfx.coin", 4f, 0f, 0f, 0.8f, 1.2f);
         assertThat(coin.loops.get(0)).containsExactly(0.8f, 1.2f, 1f);

@@ -217,6 +217,24 @@ public final class GdxAudio implements Audio {
     }
 
     @Override
+    public void setLoop(long instance, float volume, float pitch) {
+        Loop loop = loop(instance);
+        if (loop == null) {
+            return;
+        }
+        float louder = MathUtils.clamp(volume, 0f, 1f);
+        if (louder != loop.volume) {
+            loop.volume = louder;
+            loop.moved = true;
+        }
+        float higher = MathUtils.clamp(pitch, 0.5f, 2f);
+        if (higher != loop.pitch) {
+            loop.pitch = higher;
+            loop.sound.setPitch(instance, higher);
+        }
+    }
+
+    @Override
     public void stop(long instance) {
         if (instance == -1) {
             return;

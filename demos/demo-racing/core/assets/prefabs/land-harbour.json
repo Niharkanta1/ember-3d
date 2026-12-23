@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.land-harbour", "material": "material.paint" },
+  "RigidBody": { "type": "STATIC", "shape": "MESH", "model": "model.land-harbour" },
+  "Surface": { "grip": 0.62, "drag": 0.35 }
+ }
+}

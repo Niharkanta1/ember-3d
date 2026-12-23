@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.road-harbour", "material": "material.paint" },
+  "RigidBody": { "type": "STATIC", "shape": "MESH", "model": "model.road-harbour" },
+  "Surface": {}
+ }
+}

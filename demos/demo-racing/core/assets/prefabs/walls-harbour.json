@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.walls-harbour", "material": "material.paint" },
+  "RigidBody": { "type": "STATIC", "shape": "MESH", "model": "model.walls-harbour", "friction": 0.1, "layer": 2 }
+ }
+}

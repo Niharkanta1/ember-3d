@@ -1,0 +1,15 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Racing demo (F3-142): races on two tracks; shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    implementation project(':ember-physics')
+    implementation project(':kits:kit-physics')
+    testImplementation testFixtures(project(':ember-core'))
+    testImplementation libs.gdx.backend.headless   // the race without a window
+    testRuntimeOnly libs.xjolt.desktop
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+}

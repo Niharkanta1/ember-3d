@@ -115,6 +115,7 @@ public final class DriverSystem extends EntitySystem {
     private void begin(int car, Driver d, Racer r) {
         d.race = starts;
         d.waited = 0f;
+        d.helped = 0;
         d.stuck = 0f;
         d.free = 0f;
         d.freeing = false;
@@ -252,6 +253,7 @@ public final class DriverSystem extends EntitySystem {
         d.stuck += delta;
         if (d.stuck > GIVES_UP) {
             race.putBack(car);
+            d.helped++;
             d.stuck = 0f;
             d.free = 0f;
             d.freeing = false;

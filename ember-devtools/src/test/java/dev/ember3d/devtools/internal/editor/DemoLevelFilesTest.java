@@ -23,6 +23,7 @@ class DemoLevelFilesTest {
         assertThat(files("demo-editor")).isGreaterThan(25);
         assertThat(files("demo-fps")).isGreaterThan(15);
         assertThat(files("demo-rpg3d")).isGreaterThan(40);
+        assertThat(files("demo-racing")).isGreaterThan(15);
     }
 
     private static int files(String demo) throws IOException {

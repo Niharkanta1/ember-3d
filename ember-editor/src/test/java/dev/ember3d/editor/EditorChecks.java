@@ -334,6 +334,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("racing".equals(System.getProperty("ember.checks.part"))) {   // F3-142, criterion 2
+            tracks();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("make-fps".equals(System.getProperty("ember.checks.part"))) {   // after demo-fps's make_level.py
             depot(true);
             then(() -> Gdx.app.exit());
@@ -2234,6 +2239,26 @@ public final class EditorChecks {
     }
 
     /** Both maps of the RPG demo open without problems and play; and its people as the guide shows them. */
+    private void tracks() {
+        open("demo-racing");
+        for (String map : new String[] {"harbour", "pass"}) {
+            steps.add(new Step(() -> frames >= 60 && program.host() != null && program.activeId() != null, () ->
+                    program.activate("map." + map)));
+            after(60, () -> expect(program.host().tools().editing() && ("map." + map).equals(program.activeId())
+                    && mapProblems().isEmpty() && mapWarnings().isEmpty(), map + " opens: " + mapProblems()
+                    + mapWarnings()));
+            after(3, () -> program.host().inside(() -> program.host().tools().selectObject("point-08")));
+            after(3, () -> command("scene.frame"));
+            picture("racing-" + map, 40);
+            after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+            steps.add(new Step(() -> frames > 900 || frames > 3 && program.play().isShown(), () -> { }));
+            after(60, () -> expect(program.play().isRunning(), map + " must play: " + program.play().error()));
+            picture("racing-" + map + "-played", 360);
+            after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+            after(20, () -> { });
+        }
+    }
+
     private void villageAndCrypt() {
         open("demo-rpg3d");
         String[] maps = {"hollow", "crypt"};

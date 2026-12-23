@@ -23,6 +23,8 @@ public final class Driver {
     public float wants;
     /** Written: it drives back to get free. */
     public boolean freeing;
+    /** Written: how often it was put back on the track in this race, because it could not get free. */
+    public int helped;
 
     // Of the system.
     float line;

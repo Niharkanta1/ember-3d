@@ -37,9 +37,11 @@ tasks.register('runSmoke', JavaExec) {
     }
 }
 
-// DemoLevelFilesTest reads demo-editor's and demo-fps's levels, and writes them when asked to.
+// DemoLevelFilesTest reads the demos' levels, and writes them when asked to.
 tasks.named('test') {
     inputs.dir(rootProject.file('demos/demo-editor/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(rootProject.file('demos/demo-fps/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.file('demos/demo-rpg3d/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.file('demos/demo-racing/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.property('writeLevels', System.getenv('EMBER_WRITE_LEVELS') ?: '')
 }

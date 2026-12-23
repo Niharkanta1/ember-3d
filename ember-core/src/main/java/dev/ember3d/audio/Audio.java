@@ -51,6 +51,12 @@ public interface Audio {
     /** Moves a loop started with {@link #loopAt}; ignored for other or stopped instances. */
     void setSoundPosition(long instance, float x, float y, float z);
 
+    /**
+     * Changes how loud (0..1) and how high (0.5..2) a loop started with {@link #loopAt} plays, for an engine or the wind;
+     * ignored for other or stopped instances.
+     */
+    void setLoop(long instance, float volume, float pitch);
+
     /** Stops one instance, a loop or a one-shot; ignored for -1 and unknown instances. */
     void stop(long instance);
 
