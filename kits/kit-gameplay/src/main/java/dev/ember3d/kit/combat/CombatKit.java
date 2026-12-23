@@ -10,8 +10,11 @@ public final class CombatKit {
     private CombatKit() {
     }
 
-    /** {@link Weapon}. */
+    /** {@link Weapon}, {@link Ammo}, {@link Recoil} and {@link HitParts}. */
     public static void register(ComponentRegistry registry) {
-        registry.register(Weapon.class, Weapon::new);
+        registry.register(Weapon.class, Weapon::new)
+                .register(Ammo.class, Ammo::new)   // F3-129
+                .register(Recoil.class, Recoil::new)
+                .register(HitParts.class, HitParts::new);
     }
 }

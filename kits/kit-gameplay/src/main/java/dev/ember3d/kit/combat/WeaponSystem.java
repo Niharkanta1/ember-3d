@@ -16,6 +16,7 @@ import java.util.Objects;
  * is released. Each shot fires {@code count} projectiles over {@code arc} from the muzzle through the
  * {@link ProjectileSystem}; the aim is read per shot. An entity with an {@code Intent} (kit.common) fires and aims
  * from it. {@link #fireAt} fires up and down, from a gun to a point. Add it before the {@code ProjectileSystem}.
+ * {@link Weapon#hitscan} weapons hit in the same step; {@link Ammo} and {@link Recoil} are looked after here (F3-129).
  */
 @PublicApi
 public final class WeaponSystem extends EntitySystem {
@@ -23,6 +24,7 @@ public final class WeaponSystem extends EntitySystem {
     private final ProjectileSystem projectiles;
     private final Vector3 position = new Vector3();
     private final Vector3 forward = new Vector3();
+    private final Vector3 way = new Vector3();
 
     public WeaponSystem(World world, ProjectileSystem projectiles) {
         super(Phase.FIXED, world.family(Weapon.class, Transform.class));
@@ -69,10 +71,23 @@ public final class WeaponSystem extends EntitySystem {
         if (w.cooldownLeft > 0f) {
             w.cooldownLeft = Math.max(0f, w.cooldownLeft - delta);
         }
+        Recoil recoil = world().get(entity, Recoil.class);
+        if (recoil != null) {
+            recoil.spread = Math.max(0f, recoil.spread - Math.max(0f, recoil.recovery) * delta);
+        }
+        Ammo ammo = world().get(entity, Ammo.class);
+        boolean trigger = w.firing || w.asked;
+        if (ammo != null) {
+            reload(entity, ammo, trigger, delta);
+        }
         if (w.burstLeft > 0) {
             w.burstTimer -= delta;
             if (w.burstTimer <= 1e-6f) {
-                shoot(entity, w);
+                if (!takes(entity, ammo)) {
+                    w.burstLeft = 0;
+                    return;
+                }
+                shoot(entity, w, recoil);
                 w.burstLeft--;
                 w.burstTimer += Math.max(0f, w.burstInterval);
             }
@@ -80,16 +95,98 @@ public final class WeaponSystem extends EntitySystem {
         }
         boolean asked = w.asked;
         w.asked = false;
-        if ((w.firing || asked) && w.cooldownLeft <= 1e-6f && w.rate > 0f) {
+        if (trigger && w.cooldownLeft <= 1e-6f && w.rate > 0f && takes(entity, ammo)) {
             w.aimed = asked;
             w.cooldownLeft = 1f / w.rate;
-            shoot(entity, w);
+            shoot(entity, w, recoil);
             w.burstLeft = Math.max(1, w.burst) - 1;
             w.burstTimer = Math.max(0f, w.burstInterval);
         }
     }
 
-    private void shoot(int entity, Weapon w) {
+    /** Whether there is a round for a shot; takes it. */
+    private boolean takes(int entity, Ammo ammo) {
+        if (ammo == null) {
+            return true;
+        }
+        if (ammo.began && !ammo.singly) {
+            return false;
+        }
+        if (ammo.loaded > 0) {
+            ammo.loaded--;
+            if (ammo.began) {   // rounds put in one by one: the shot stops it
+                stop(ammo);
+            }
+            return true;
+        }
+        if (!ammo.toldEmpty) {
+            ammo.toldEmpty = true;
+            projectiles.tell(new MagazineEmpty(entity));
+        }
+        if (ammo.auto && ammo.canReload()) {
+            ammo.reload = true;
+        }
+        return false;
+    }
+
+    private void reload(int entity, Ammo ammo, boolean trigger, float delta) {
+        if (!trigger) {
+            ammo.toldEmpty = false;
+        }
+        if (!ammo.reload || !ammo.canReload()) {
+            stop(ammo);
+            return;
+        }
+        if (!ammo.began) {
+            ammo.began = true;
+            ammo.reloadLeft = Math.max(0f, ammo.reloadSeconds);
+            projectiles.tell(new Reloading(entity, ammo.reloadLeft));
+        }
+        ammo.reloadLeft -= delta;
+        if (ammo.reloadLeft > 1e-6f) {
+            return;
+        }
+        int rounds = ammo.singly ? 1 : ammo.magazine - ammo.loaded;
+        if (ammo.reserve >= 0) {
+            rounds = Math.min(rounds, ammo.reserve);
+            ammo.reserve -= rounds;
+        }
+        ammo.loaded += rounds;
+        projectiles.tell(new Reloaded(entity, rounds));
+        if (ammo.singly && ammo.canReload()) {
+            ammo.reloadLeft = Math.max(0f, ammo.reloadSeconds);
+        } else {
+            stop(ammo);
+        }
+    }
+
+    private static void stop(Ammo ammo) {
+        ammo.reload = false;
+        ammo.began = false;
+        ammo.reloadLeft = 0f;
+    }
+
+    /** The way of a ray, turned by up to so many degrees to any side. */
+    private void scan(int entity, Weapon w, float x, float y, float z, float angle, float up, float flat,
+            float spread) {
+        float pitch = MathUtils.atan2(up, flat) * MathUtils.radiansToDegrees;
+        way.set(MathUtils.sinDeg(angle) * flat, up, MathUtils.cosDeg(angle) * flat);
+        if (spread > 0f) {
+            float off = (float) Math.tan(Math.toRadians(Math.min(80f, spread * (float) Math.sqrt(MathUtils.random()))));
+            float round = MathUtils.random(360f);
+            float side = off * MathUtils.cosDeg(round);
+            float rise = off * MathUtils.sinDeg(round);
+            way.nor();
+            way.add(MathUtils.cosDeg(angle) * side - MathUtils.sinDeg(angle) * MathUtils.sinDeg(pitch) * rise,
+                    MathUtils.cosDeg(pitch) * rise,
+                    -MathUtils.sinDeg(angle) * side - MathUtils.cosDeg(angle) * MathUtils.sinDeg(pitch) * rise);
+        }
+        projectiles.scan(w, entity, x, y, z, way.x, way.y, way.z);
+    }
+
+    private void shoot(int entity, Weapon w, Recoil recoil) {
+        float share = recoil != null && recoil.aimed ? recoil.aimedShare : 1f;
+        float spread = Math.max(0f, w.spread) + (recoil == null ? 0f : recoil.spread * share);
         world().transforms().getWorldPosition(entity, position);
         float ax = w.aimed ? w.wayX : w.aimX;
         float az = w.aimed ? w.wayZ : w.aimZ;
@@ -126,8 +223,12 @@ public final class WeaponSystem extends EntitySystem {
                 offset = -w.arc * 0.5f + w.arc * i / (count - 1);
             }
             float angle = aim + offset;
-            if (w.spread > 0f) {
-                angle += MathUtils.random(-w.spread, w.spread);
+            if (w.hitscan) {
+                scan(entity, w, mx, y, mz, angle, up, flat, spread);
+                continue;
+            }
+            if (spread > 0f) {
+                angle += MathUtils.random(-spread, spread);
             }
             projectiles.fire(w, entity, mx, y, mz, MathUtils.sinDeg(angle) * flat, up,
                     MathUtils.cosDeg(angle) * flat);
@@ -135,5 +236,10 @@ public final class WeaponSystem extends EntitySystem {
         projectiles.fireSound(w, entity, mx, y, mz);
         w.spinAngle = (w.spinAngle + w.spin) % 360f;
         w.shots++;
+        if (recoil != null) {
+            recoil.spread = Math.min(Math.max(0f, recoil.maxSpread), recoil.spread + recoil.spreadPerShot);
+            projectiles.tell(new Recoiled(entity, recoil.up * share,
+                    MathUtils.random(-1f, 1f) * recoil.aside * share));
+        }
     }
 }

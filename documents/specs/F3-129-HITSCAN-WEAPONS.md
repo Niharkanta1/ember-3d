@@ -1,7 +1,7 @@
 # F3-129 — Hitscan weapons, ammunition and recoil
 
-- Status: Ready 2026-12-23: written for Phase 7b under the developer's standing approval ("proceed with implementation
-  dont wait for approval. take best default for any approvals", 2026-12-23); not reviewed by them yet
+- Status: Implemented 2026-12-23. Written for Phase 7b under the developer's standing approval ("proceed with
+  implementation dont wait for approval. take best default for any approvals", 2026-12-23); not reviewed by them yet
 - Phase: 7b
 - Module / package: `kit.combat`
 - Depends on: F3-029, F3-084 (weapons, shots on physics), F3-127 (kick), F3-121 (beams for tracers)
@@ -66,3 +66,19 @@ public final class Weapon { ... public boolean hitscan; public float falloffStar
 ## Risks
 From the eye or from the gun: the shot is cast from the eye to find the point, then from the gun to it, as the physics
 shooter does; near a corner the gun may hit what the eye does not see. `demo-fps` shows a mark there.
+
+## Implementation notes (I3-1320, 2026-12-23)
+- `Weapon.hitscan` shots are cast by the `ProjectileSystem` in the step of the shot, through the same `ShotQueries`:
+  a ray, or a ball with `radius`. Owner, team, `pierce`, push, mark, effects and sounds follow the projectiles' rules.
+- `HitscanHit` comes for each target hurt and for the end at a wall or in the air: a shot always has one to draw to.
+- `spread` of a hitscan weapon is a cone, as likely everywhere in it; projectiles turn around the vertical as before.
+- `Ammo` and `Recoil` are looked after by `WeaponSystem`, for projectiles too. A `singly` reload is stopped by a shot,
+  a whole one is not. `auto` reloads when fired empty.
+
+**Deviations:** `HitParts` has four lists (`names`, `from`, `to`, `factors`) in place of a list of records, which
+component data cannot have. There is no `RecoilSystem` and no listener: each shot sends the event `Recoiled`, which a
+game hands to its camera's `kick`. No recoil pattern, only random within limits. `gravity` and `speed` of a hitscan
+weapon are ignored without a word in the log: their defaults cannot be told from values that are meant.
+
+**Checked:** `HitscanTest`, `AmmoTest`, `HitscanOnPhysicsTest`, `CombatKitTest`; the existing tests are unchanged.
+**Measured:** 600 shots a second among 60 targets on planar collision: 0.027 ms a step on desktop (limit 0.2).

@@ -74,6 +74,7 @@ public final class ProjectileSystem extends EntitySystem {
     private final Vector3 from = new Vector3();
     private final Vector3 way = new Vector3();
     private final Vector3 impulse = new Vector3();
+    private final Vector3 stands = new Vector3();
     /** What the projectile of this step flies through: its owner, what it hit before and whom it cannot hurt. */
     private final IntArray passed = new IntArray();
 
@@ -240,6 +241,86 @@ public final class ProjectileSystem extends EntitySystem {
                     this.dirZ[i]);
         }
         return e;
+    }
+
+    /**
+     * Shoots one ray of a {@link Weapon#hitscan} weapon (F3-129): what it meets is hurt now, by the rules of
+     * {@link #fire(Weapon, int, float, float, float, float, float, float)}.
+     */
+    void scan(Weapon weapon, int owner, float x, float y, float z, float dirX, float dirY, float dirZ) {
+        way.set(dirX, dirY, dirZ).nor();
+        from.set(x, y, z);
+        float range = Math.max(0f, weapon.range);
+        int team = teamOf(owner);
+        int through = Math.max(0, weapon.pierce);
+        passed.clear();
+        passed.add(owner);
+        if (particles != null && weapon.muzzleEffect != null && !weapon.muzzleEffect.isEmpty()) {
+            particles.burst(weapon.muzzleEffect, x, y, z, way.x, way.y, way.z);
+        }
+        while (weapon.radius > 0f ? shots.sphereCast(from, weapon.radius, way, range, weapon.mask, passed, hit)
+                : shots.raycast(from, way, range, weapon.mask, passed, hit)) {
+            int e = hit.entity;
+            Vector3 at = hit.point;
+            Health h = world().get(e, Health.class);
+            if (h == null) {
+                Vector3 n = hit.normal;
+                DecalStyle style = decals == null ? null : style(weapon.impactDecal);
+                if (style != null && !shots.moves(e)) {
+                    decals.spawn(style, at.x, at.y, at.z, n.x, n.y, n.z, MathUtils.random(360f));
+                }
+                struck(weapon, owner, e, 0, "", n.x, n.y, n.z);
+                return;
+            }
+            passed.add(e);
+            if (!world().has(e, Hurtbox.class) || h.dead || teamOf(e) == team || health.isInvulnerable(e)) {
+                continue;
+            }
+            int part = -1;
+            HitParts parts = world().get(e, HitParts.class);
+            if (parts != null) {
+                part = parts.at(at.y - world().transforms().getWorldPosition(e, stands).y);
+            }
+            float share = falloff(weapon, hit.distance) * (part < 0 ? 1f : Math.max(0f, parts.factors[part]));
+            int damage = Math.round(weapon.damage * share);
+            struck(weapon, owner, e, damage, part < 0 ? "" : parts.names[part], -way.x, -way.y, -way.z);
+            if (damage > 0) {
+                health.damage(e, damage, owner, way.x * weapon.knockback, 0f, way.z * weapon.knockback);
+            }
+            if (through-- == 0) {
+                return;
+            }
+        }
+        events.queue(new HitscanHit(owner, World.NONE, 0, "", x, y, z, x + way.x * range, y + way.y * range,
+                z + way.z * range, -way.x, -way.y, -way.z));
+    }
+
+    static float falloff(Weapon w, float distance) {
+        if (!(w.falloffEnd > 0f) || distance <= w.falloffStart) {
+            return 1f;
+        }
+        float share = Math.max(0f, w.falloffDamage);
+        return distance >= w.falloffEnd ? share
+                : MathUtils.lerp(1f, share, (distance - w.falloffStart) / (w.falloffEnd - w.falloffStart));
+    }
+
+    /** The push, event, effect and sound of a ray at the place in {@link #hit}. */
+    private void struck(Weapon w, int owner, int e, int damage, String part, float nx, float ny, float nz) {
+        Vector3 at = hit.point;
+        if (w.push != 0f) {   // before the damage, which may take the entity away
+            shots.push(e, impulse.set(way).scl(w.push), at);
+        }
+        events.queue(new HitscanHit(owner, e, damage, part, from.x, from.y, from.z, at.x, at.y, at.z, nx, ny, nz));
+        if (particles != null && w.impactEffect != null && !w.impactEffect.isEmpty()) {
+            particles.burst(w.impactEffect, at.x, at.y, at.z, nx, ny, nz);
+        }
+        if (audio != null && w.impactSound != null && !w.impactSound.isEmpty()) {
+            audio.playAt(w.impactSound, at.x, at.y, at.z);
+        }
+    }
+
+    void tell(Object event) {
+        events.queue(event);
     }
 
     @Override

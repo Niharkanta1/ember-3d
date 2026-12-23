@@ -129,7 +129,7 @@
 | F3-126 | Exits from map to map (`F3-126-MAP-EXITS.md`) | 7 | `kits/kit-gameplay`, `ember-editor` | Approved 2026-12-22 |
 | F3-127 | First-person camera, look and crouching (`F3-127-FIRST-PERSON-CAMERA.md`) | 7b | `ember-core` (`ember.camera`), `kit-gameplay`, `kit-physics` | Implemented 2026-12-23, not reviewed |
 | F3-128 | View models: hands and weapons before the camera (`F3-128-VIEW-MODEL.md`) | 7b | `ember-core` (`ember.render`, `ember.camera`) | Implemented 2026-12-23, not reviewed |
-| F3-129 | Hitscan weapons, ammunition and recoil (`F3-129-HITSCAN-WEAPONS.md`) | 7b | `kit-gameplay` (`kit.combat`) | Ready 2026-12-23, not reviewed |
+| F3-129 | Hitscan weapons, ammunition and recoil (`F3-129-HITSCAN-WEAPONS.md`) | 7b | `kit-gameplay` (`kit.combat`) | Implemented 2026-12-23, not reviewed |
 | F3-130 | Cover and squads (`F3-130-COVER-AND-SQUADS.md`) | 7b | `kit-gameplay` (`kit.ai`) | Ready 2026-12-23, not reviewed |
 | F3-131 | `demo-fps`: a low-poly first-person level (`F3-131-DEMO-FPS.md`) | 7b | `demos/demo-fps` | Ready 2026-12-23, not reviewed |
 

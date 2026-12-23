@@ -13,6 +13,18 @@ public final class Weapon {
     // ---- the projectile ----
     /** The projectile's prefab id: a Transform and an instanced Model, without a collider. */
     public String projectile = "";
+    /**
+     * Hits at once, as far as {@link #range}, without a projectile (F3-129): {@link #projectile}, {@link #speed} and
+     * {@link #gravity} are not used, and {@link #spread} also goes up and down. Each ray sends {@link HitscanHit}s.
+     */
+    public boolean hitscan;
+    /**
+     * Damage by distance, for {@link #hitscan}: all of it up to the start, {@link #falloffDamage} times as much from
+     * the end on, and between them in between. With an end of 0 it is the same everywhere.
+     */
+    public float falloffStart;
+    public float falloffEnd;
+    public float falloffDamage = 1f;
     /** Metres per second. */
     public float speed = 18f;
     public int damage = 1;
