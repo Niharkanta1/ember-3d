@@ -1234,6 +1234,12 @@ public final class Editor {
         finishChange();
     }
 
+    /** For the scripted checks: where a place of the world is in the window. */
+    public float[] pointForCheck(float x, float y, float z) {
+        Vector2 at = tools.onScreen(new Vector3(x, y, z));
+        return new float[] {view.x() + at.x, view.y() + at.y};
+    }
+
     /** For the scripted checks: where a place of the open terrain is in the window, in metres from its middle. */
     public float[] groundForCheck(float x, float z) {
         Vector2 at = tools.onScreen(terrain.at(x, z));

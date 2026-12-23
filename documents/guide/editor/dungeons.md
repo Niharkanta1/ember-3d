@@ -64,9 +64,10 @@ dungeon under `"layout"`. A game reads it so:
 
 ```java
 JsonValue file = assets.get("dungeon.crypt", JsonValue.class);
-DungeonGenerator generator = new DungeonGenerator(DungeonRules.parse(file, "dungeon.crypt"), new RoomModules(assets,
-2f)); DungeonLayout layout = file.has("layout") ? DungeonFile.read(generator, file.get("layout")) :
-generator.generate(seed);
+DungeonGenerator generator = new DungeonGenerator(DungeonRules.parse(file, "dungeon.crypt"),
+        new RoomModules(assets, 2f));
+DungeonLayout layout = file.has("layout") ? DungeonFile.read(generator, file.get("layout"))
+        : generator.generate(seed);
 ```
 
 ## The rules

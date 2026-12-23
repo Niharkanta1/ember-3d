@@ -91,6 +91,8 @@ final class MapEditor {
     private static final Color CELLS = new Color(0.3f, 0.9f, 1f, 1f);
     private static final Color SOCKET = new Color(1f, 0.5f, 0.9f, 1f);
     private static final float LIFT = 0.05f;   // above the floor, metres
+    /** From where the mouse's ray begins to what is placed, metres; without perspective it begins 1000 m behind. */
+    private static final float FARTHEST = 3000f;
     private static final String NONE = "none";
     private static final String EXIT = "(exit to another map)";
     /** Objects that need no prefab (F3-124), with what they are made of. */
@@ -1106,7 +1108,7 @@ final class MapEditor {
             return;
         }
         float distance = (height[0] - ray.origin.y) / ray.direction.y;
-        if (distance <= 0f || distance > 1000f) {
+        if (distance <= 0f || distance > FARTHEST) {
             return;   // the plane is not under the mouse
         }
         at.set(ray.direction).scl(distance).add(ray.origin);

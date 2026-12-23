@@ -1,7 +1,8 @@
 # The editor: guide pages
 
 How to use the Ember3D editor, one page for each part of it. Every change to the editor updates its page in the same
-task (the developer's rule, 2026-12-22). The phase's chapter, `../07-editor.md`, will tie the pages together.
+task (the developer's rule, 2026-12-22). New here? Start with [chapter 07](../07-editor.md), which builds
+a level and ties the pages together.
 
 | Page | What it covers | State of |
 |---|---|---|

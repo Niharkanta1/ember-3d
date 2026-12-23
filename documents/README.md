@@ -270,7 +270,12 @@ Also: `PROJECT_STRUCTURE.md` (where things go), `TRANSFER.md` (what came from Em
   with curves, forces, hits and events (F3-120). **I3-1242 done:** trails, blade trails and
   beams (F3-121). **I3-1243 done:** the particle editor (F3-122). **I3-1245 done:** the
   shader graph (F3-119). **I3-1250 done:** `demo-editor` with a house, a crypt and a valley, navmeshes in the editor,
-  the budgets measured (F3-117). Next: G3-7, the guide chapter `07-editor.md`, for the developer to approve.
+  the budgets measured (F3-117). **G3-7 done:** the guide chapter
+  `guide/07-editor.md`, whose house is built and played by a script (`EditorChecks`, part `guide`). That run found and
+  fixed two mistakes: objects placed in a view without perspective landed at the map's origin, and `demo-editor` did
+  not play a map without a guard's round. The developer said on 2026-12-23 to take the best default for approvals and
+  go on, so the phase is taken as complete; the chapter waits to be read, and a level built by a person (success
+  criterion 2 of `EDITOR_REQUIREMENTS.md`) is still open. Next: Phase 7b, its specs first.
 - **Next:** the developer's own full run of the slice, needed before Phase 4 is complete. G3-4 (guide chapter `04-making-a-game.md`) written and approved by the developer 2026-12-15. I3-600 (the vertical slice, F3-053) implemented 2026-12-15. I3-590 (phone budgets, F3-052, ADR3-012) implemented 2026-12-15: 60 FPS on the phone in the walk and the Warden fight. I3-580 (menus, settings and sound, F3-051) implemented 2026-12-15. I3-570 (run structure, F3-050) implemented 2026-12-15. I3-560 (the boss, F3-049) implemented 2026-12-15. I3-550 (weapons and upgrades, F3-048) implemented 2026-12-15. I3-520 (stats, F3-045), I3-530 (inventory, F3-046) and I3-540 (interaction, F3-047) done 2026-12-15. I3-510 (the game module `games/ember-shooter`, F3-044) and I3-505 (the default app icon, F3-054) done 2026-12-15; outlines for F3-045 to F3-053 written 2026-12-15 for review together. I3-500 (the vertical slice's scope, GD3-001) approved 2026-12-14; Phase 4 approved 2026-12-14. I3-470 (`demo-world`, F3-043; phone frame drops deferred, F3-043 risk 6), I3-460 (minimap, F3-042), I3-450 (rooms, doors, transitions, F3-041), I3-440 (world persistence, F3-040), I3-430 (sector streaming, F3-039), I3-420 (seeded generator, F3-038) and I3-410 (Blender add-on, F3-037) are done (2026-12-14). GD3-001's questions are answered (2026-12-14). Still open with the developer: whether
   `demos/spike-s3-07` is removed now that `demo-arena` replaces it, and whether `demos/spike-s3-08` is kept.
 

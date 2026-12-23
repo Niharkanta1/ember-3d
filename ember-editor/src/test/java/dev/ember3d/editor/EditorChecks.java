@@ -324,6 +324,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("guide".equals(System.getProperty("ember.checks.part"))) {   // the example of guide chapter 07
+            firstHouse();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("rooms".equals(System.getProperty("ember.checks.part"))) {   // rooms and places in their games
             roomsAndPlaces();
             then(() -> Gdx.app.exit());
@@ -413,6 +418,7 @@ public final class EditorChecks {
         materials();
         environments();
         tiles();
+        firstHouse();
         cameraPicture();
         // The map again, with one change, and its game's own Quit button in another project.
         open("demo-world");
@@ -1774,6 +1780,210 @@ public final class EditorChecks {
         after(3, () -> command("panel.navigation"));
         after(3, () -> command("scene.grid"));
         cleanTiles();
+    }
+
+    private void clickWindow(float x, float y) {
+        after(3, () -> pointer(x, y, false));
+        after(3, () -> pointer(x, y, true));
+        after(3, () -> pointer(x, y, false));
+        after(4, () -> { });
+    }
+
+    private void words(String text) {
+        after(3, () -> ImGui.getIO().addInputCharactersUTF8(text));
+        after(4, () -> { });
+    }
+
+    private void playerTo(float x, float z) {
+        after(10, () -> program.play().inside(() -> {
+            World world = playedWorld();
+            com.badlogic.gdx.utils.IntArray all = new com.badlogic.gdx.utils.IntArray();
+            world.entities(all);
+            for (int i = 0; i < all.size; i++) {
+                var model = world.get(all.get(i), dev.ember3d.render.Model.class);
+                if (model != null && "model.pawn-player".equals(model.asset)) {
+                    world.get(all.get(i), dev.ember3d.ecs.Transform.class).teleport(x, 0.05f, z);
+                }
+            }
+        }));
+        after(20, () -> { });
+    }
+
+    /** A property for the game: its name, Add, a click into its field, the value, Enter. */
+    private void property(float y, String name, String value) {
+        clickWindow(1330f, y);
+        words(name);
+        clickWindow(1424f, y);
+        clickWindow(1330f, y);
+        words(value);
+        after(3, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        after(5, () -> { });
+    }
+
+    private void clickWorld(float x, float z) {
+        for (int press = 0; press < 3; press++) {
+            boolean down = press == 1;
+            after(3, () -> {
+                float[][] at = new float[1][];
+                inEditor(e -> at[0] = e.pointForCheck(x, 0f, z));
+                pointer(at[0][0], at[0][1], down);
+            });
+        }
+        after(4, () -> { });
+    }
+
+    /** Shift + A, a word, the first of the list, a click on the ground, Esc. */
+    private void add(String word, float x, float z) {
+        then(() -> pointer(program.view().x + 100f, program.view().y + 60f, false));
+        after(3, () -> key(GLFW.GLFW_KEY_A, GLFW.GLFW_MOD_SHIFT));
+        after(8, () -> ImGui.getIO().addInputCharactersUTF8(word));
+        picture("guide-add-" + word, 8);
+        clickAt(220f, 128f);
+        clickWorld(x, z);
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        after(5, () -> { });
+    }
+
+    /** What chapter 07 has its reader build, by the same clicks and keys. */
+    private void firstHouse() {
+        then(() -> before105 = read(repo.resolve("demos/demo-editor/core/assets/manifest.json")));
+        open("demo-editor");
+        steps.add(new Step(() -> frames >= 60 && program.host() != null && program.host().tools().editing(),
+                () -> command("window.resetLayout")));
+        after(20, () -> { });
+        clickWindow(157f, 558f);
+        words("first-house");
+        picture("guide-new-map", 5);
+        clickWindow(200f, 673f);
+        after(30, () -> expect("map.first-house".equals(program.activeId()), "a new map is open: "
+                + program.activeId()));
+        clickWindow(148f, 35f);
+        clickWindow(200f, 87f);
+        words("house");
+        picture("guide-environment", 5);
+        clickWindow(250f, 134f);
+        picture("guide-environment-set", 10);
+        clickWindow(67f, 614f);
+        clickWindow(779f, 423f);
+        words("first-house");
+        picture("guide-new-tiles", 5);
+        clickWindow(695f, 501f);
+        steps.add(new Step(() -> frames >= 200 || "tilemap.first-house".equals(program.activeId()), () ->
+                expect("tilemap.first-house".equals(program.activeId()), "a new tile map is open: "
+                        + program.activeId())));
+        after(10, () -> pointer(program.view().x + 300f, program.view().y + 300f, false));
+        after(3, () -> key(GLFW.GLFW_KEY_KP_7, 0));
+        after(10, () -> { });
+        stroke("RECTANGLE", "grass", null, 0, 0.5f, 0.5f, 9.5f, 9.5f);
+        after(5, () -> key(GLFW.GLFW_KEY_HOME, 0));
+        after(20, () -> { });
+        stroke("ROOM", "floor", null, 0, 2.5f, 2.5f, 4.5f, 4.5f);
+        stroke("ROOM", "floor", null, 0, 5.5f, 2.5f, 7.5f, 4.5f);
+        door("door", 0, 3.5f, 4.98f);
+        door("door", 0, 5.02f, 3.5f);
+        door("window", 0, 6.5f, 4.98f);
+        picture("guide-tiles", 10);
+        after(3, () -> {
+            List<String> wrong = new ArrayList<>();
+            inEditor(e -> wrong.addAll(e.tileProblemsForCheck()));
+            expect(wrong.isEmpty() && program.openFile().steps() == 6, "six strokes, all well: "
+                    + program.openFile().steps() + " " + wrong);
+        });
+        after(3, () -> command("file.save"));
+        after(5, () -> key(GLFW.GLFW_KEY_TAB, 0));
+        after(20, () -> {
+            expect("map.first-house".equals(program.activeId()), "Tab leads back to the map: " + program.activeId());
+            command("scene.snap");
+            key(GLFW.GLFW_KEY_KP_7, 0);
+        });
+        after(60, () -> pointer(program.view().x + 300f, program.view().y + 300f, false));
+        after(5, () -> key(GLFW.GLFW_KEY_HOME, 0));
+        picture("guide-home2", 20);
+        clickWindow(1395f, 35f);
+        clickWindow(1420f, 116f);
+        clickWorld(24f, 37f);
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        add("prefab.lamp", 29f, 32f);
+        add("prefab.beacon", 34f, 27f);
+        picture("guide-beacon", 5);
+        add("prefab.key", 38f, 26f);
+        picture("guide-key", 5);
+        add("prefab.gate", 30f, 27f);
+        after(3, () -> key(GLFW.GLFW_KEY_R, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_Y, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_9, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_0, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        picture("guide-gate", 5);
+        after(3, () -> key(GLFW.GLFW_KEY_KP_DECIMAL, 0));
+        clickWindow(1326f, 35f);
+        property(403f, "lock", "key.house");
+        picture("guide-gate-near", 10);
+        clickWindow(80f, 199f);
+        property(347f, "key", "key.house");
+        picture("guide-key-object", 10);
+        clickWindow(80f, 178f);
+        property(396f, "goal", "Home at last");
+        picture("guide-beacon-object", 10);
+        clickWindow(1395f, 35f);
+        after(3, () -> pointer(program.view().x + 300f, program.view().y + 300f, false));
+        after(5, () -> key(GLFW.GLFW_KEY_HOME, 0));
+        after(10, () -> { });
+        picture("guide-objects", 10);
+        after(3, () -> expect(mapProblems().isEmpty(), "the map: " + mapProblems()));
+        after(3, () -> key(GLFW.GLFW_KEY_S, GLFW.GLFW_MOD_CONTROL));
+        after(5, () -> pointer(program.view().x + 300f, program.view().y + 300f, false));
+        after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+        steps.add(new Step(() -> frames > 900 || frames > 3 && program.play().isShown(), () -> { }));
+        picture("guide-played", 200);
+        after(3, () -> expect(program.play().isRunning(), "it must play: " + program.play().error()));
+        playerTo(34f, 25f);
+        playerTo(30.8f, 27f);
+        picture("guide-locked", 30);
+        playerTo(38f, 26f);
+        playerTo(29f, 27f);
+        picture("guide-open", 90);
+        after(3, () -> {
+            World world = playedWorld();
+            expect(world.findByName("gate-1") == World.NONE, "the key must open the gate");
+        });
+        playerTo(34f, 27f);
+        picture("guide-won", 30);
+        after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+        after(20, () -> pointer(program.view().x + 300f, program.view().y + 300f, false));
+        after(3, () -> key(GLFW.GLFW_KEY_HOME, 0));
+        after(10, () -> { });
+        add("prefab.guard", 38f, 22f);
+        clickWindow(1395f, 35f);
+        clickWindow(1330f, 116f);
+        after(3, () -> key(GLFW.GLFW_KEY_END, 0));
+        for (int i = 0; i < "player".length(); i++) {
+            after(4, () -> key(GLFW.GLFW_KEY_BACKSPACE, 0));
+        }
+        after(5, () -> { });
+        words("round");
+        clickWindow(1420f, 116f);
+        clickWorld(38f, 22f);
+        clickWorld(22f, 22f);
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        picture("guide-guard", 10);
+        after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+        steps.add(new Step(() -> frames > 900 || frames > 3 && program.play().isShown(), () -> { }));
+        picture("guide-guarded", 120);
+        after(3, () -> expect(program.play().isRunning() && playedWorld().findByName("guard-1") != World.NONE,
+                "it must play with a guard: " + program.play().error()));
+        after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+        after(20, () -> {
+            Path assets = repo.resolve("demos/demo-editor/core/assets");
+            program.close();
+            try {
+                Files.deleteIfExists(assets.resolve("maps/first-house.map.json"));
+                Files.deleteIfExists(assets.resolve("tilemaps/first-house.tilemap.json"));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+            write(assets.resolve("manifest.json"), before105.getBytes(StandardCharsets.UTF_8));
+        });
     }
 
     /** The room section with Ember Shooter, whose rooms are models, and the place section with Tumble Valley. */

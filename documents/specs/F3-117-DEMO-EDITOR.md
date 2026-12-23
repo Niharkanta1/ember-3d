@@ -120,6 +120,6 @@ with their sections, and runs the place's check on its ground.
 - The phone script is `tools/dev-scripts/phone-budgets.sh`, beside the others, not `dev/`.
 - Garbage: an ordinary frame makes none (median under 64 bytes, all three levels). Path searches in recast4j do, 2 to
   6 KB a frame on average with the crypt's guards; the test's limit of 8 KB was chosen after measuring.
-- Corrected 2026-12-23: the committed state failed that test in the crypt every time (median about 3 KB). A walker near a
+- Corrected 2026-12-23: the committed state failed that test in the crypt every time (median about 3 KB). A walker by a
   corner asked in every step whether it can walk straight on, and each of those rays costs 5 KB in recast4j. All walkers
   now ask every sixth step, together (`WalkerSystem.LOOK_STEPS`); the test and its limits are unchanged and pass.

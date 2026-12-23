@@ -127,6 +127,11 @@
 | F3-124 | Environment, lights and post effects as data (`F3-124-ENVIRONMENT-LIGHTS-POST-EFFECTS.md`) | 7 | `ember-core` (`ember.render`, `ember.scene3d`), `ember-editor` | Approved 2026-12-22 |
 | F3-125 | Grouped Open list, the scene first, all menus (`F3-125-OPEN-LIST-AND-DEFAULT-SCENE.md`) | 7 | `ember-editor`, `ember-devtools` | Implemented 2026-12-22 |
 | F3-126 | Exits from map to map (`F3-126-MAP-EXITS.md`) | 7 | `kits/kit-gameplay`, `ember-editor` | Approved 2026-12-22 |
+| F3-127 | First-person camera, look and crouching (`F3-127-FIRST-PERSON-CAMERA.md`) | 7b | `ember-core` (`ember.camera`), `kit-gameplay`, `kit-physics` | Ready 2026-12-23, not reviewed |
+| F3-128 | View models: hands and weapons before the camera (`F3-128-VIEW-MODEL.md`) | 7b | `ember-core` (`ember.render`, `ember.camera`) | Ready 2026-12-23, not reviewed |
+| F3-129 | Hitscan weapons, ammunition and recoil (`F3-129-HITSCAN-WEAPONS.md`) | 7b | `kit-gameplay` (`kit.combat`) | Ready 2026-12-23, not reviewed |
+| F3-130 | Cover and squads (`F3-130-COVER-AND-SQUADS.md`) | 7b | `kit-gameplay` (`kit.ai`) | Ready 2026-12-23, not reviewed |
+| F3-131 | `demo-fps`: a low-poly first-person level (`F3-131-DEMO-FPS.md`) | 7b | `demos/demo-fps` | Ready 2026-12-23, not reviewed |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

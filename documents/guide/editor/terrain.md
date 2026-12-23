@@ -151,7 +151,7 @@ Grass and trees are a third file, `hills.plants`. The editor makes it and its li
 | `look` | `toon` (only the sun lights it) or `pbr` (every light does) |
 | `layers` | one to four; each has a `texture`, a `color` or both, and `metres`, the size of the texture on the ground |
 | `step` | a word for footsteps, read with `terrain.layerStep` |
-| `nav` | the kind of navmesh area for this layer, as in [navigation](../06-navigation.md) |
+| `nav` | the kind of navmesh area for this layer, as in [navigation](../06-navmeshes.md) |
 | `waters` | up to 16; each has a `height` and `from` (a place in the lake) or `shape` (corners), in metres from the middle; also `material`, `nav`, `deep` |
 | `plants` | the asset with what grows where |
 | `grass` | up to 8 kinds: `name`, `density` (tufts a square metre), `height`, `size` (smallest and largest), `sway`, `slope` (the steepest), `wet`, and `color` or `model` and `material` (of the shader `ember.grass`) |

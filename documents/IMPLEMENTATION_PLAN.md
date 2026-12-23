@@ -579,7 +579,7 @@ A program of the engine that opens games and demos, with tile, dungeon and terra
 | I3-1243 Particle editor | F3-122 | ED-240 to 244 | Implemented 2026-12-23 | — |
 | I3-1245 Shader graph | F3-119 | ED-200 to 206 | Implemented 2026-12-23 | — |
 | I3-1250 `demo-editor`, navmeshes in the editor, budgets | F3-117 | ED-180 to 182, EQ-01 to 08 | Implemented 2026-12-23 | I3-1200, I3-1240, I3-1243, I3-1245 |
-| G3-7 Guide chapter `07-editor.md` | — | the exit gate | Planned | I3-1250 |
+| G3-7 Guide chapter `07-editor.md` | — | the exit gate | Written 2026-12-23, accepted by default, not yet read by the developer | I3-1250 |
 
 **In steps:** the core (I3-1100 to I3-1165, in the table's order), tiles (I3-1170, I3-1180), dungeons (I3-1190,
 I3-1200), terrain (I3-1210 to I3-1240), particles (I3-1241 to I3-1243), the shader graph (I3-1245), then the demo and the guide. The developer tries each step by hand before the
@@ -592,3 +592,20 @@ next begins.
   for the specs, 2026-12-22): how to use what is new, step by step, with a picture. Without its page a task is not done.
 - One task per session, started fresh from this table, the requirements it names and its spec.
 - S3-13 runs only before step 3, and the pack is turned into glTF only as far as a task needs it.
+
+## Phase 7b — Low-poly FPS (specs written 2026-12-23)
+First person: the camera and the hands, shots that hit at once, and enemies that use cover and work together. The specs
+F3-127 to F3-131 and this list were written and started under the developer's words of 2026-12-23 ("proceed with
+implementation dont wait for approval. take best default for any approvals"); they have not reviewed them yet.
+
+**At a glance:**
+| Task | Spec | Status | Needs |
+|---|---|---|---|
+| I3-1300 First-person camera, look and crouching | F3-127 | Next | — |
+| I3-1310 View models | F3-128 | Planned | I3-1300 |
+| I3-1320 Hitscan weapons, ammunition, recoil | F3-129 | Planned | I3-1300 |
+| I3-1330 Cover and squads | F3-130 | Planned | — |
+| I3-1340 `demo-fps` and its budgets | F3-131 | Planned | I3-1310, I3-1320, I3-1330 |
+| G3-7b Guide chapter `07b-first-person.md` | — | Planned; the exit gate | I3-1340 |
+
+**Working cheaply:** as in Phase 7; the demo's level is made in the editor's formats and models by script.

@@ -175,7 +175,7 @@ final class LevelScene extends Scene {
     private String hint() {
         return isDungeon(level) || level.equals(LevelsDemo.CRYPT) ? "Find the key, then the boss's room"
                 : level.equals(LevelsDemo.HOUSE) ? "Something below opens a gate above; the screen shows where"
-                : "Follow the path to the hut on the hill";
+                : level.equals(LevelsDemo.VALLEY) ? "Follow the path to the hut on the hill" : "";
     }
 
     @Override

@@ -59,8 +59,9 @@ final class MapPlay extends LevelPlay {
         some.clear();
         level.spawnPoints("round", some);
         some = some.size == 0 ? rooms : some;
-        round = new Vector3[some.size];
-        for (int i = 0; i < round.length; i++) {
+        round = new Vector3[Math.max(1, some.size)];
+        round[0] = new Vector3(start);   // a map without a round: guards keep the start
+        for (int i = 0; i < some.size; i++) {
             round[i] = new Vector3(at(some.get(i)));
         }
         String baked = "nav." + map.substring(map.indexOf('.') + 1);
