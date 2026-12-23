@@ -108,3 +108,31 @@ own work per object. So the limits of F3-153 to F3-158 (7.9 ms together) stay as
 
 **For F3-156:** with 256 lamps in one hall a block holds up to 71, more than the 32 the spec allowed. The lists need no
 limit for each block, only one for all together; the spec is changed.
+
+## A dark scene (2026-12-23, asked for by the developer)
+Can the planned pipeline draw a night with mood, as Unity and Godot do? **Yes, with two things that no spec has yet.**
+`gradlew :demos:spike-s3-06:run -Pdo=night` draws a ruined temple: moon, 33 lamps, wet stone, fog, 4x MSAA. Every model
+and texture is made by script. Bottom right is the same view without fog.
+
+![Night](S3-06-night.jpg)
+
+2560 x 1440, 300 frames of one still view, three rounds: 2.50 ms of GPU time with fog, 1.60 ms without.
+
+| Asked for | Today | Planned |
+|---|---|---|
+| Sky and sun as a light | Sky of three colours or a picture; the sun lights and casts shadows | F3-153, F3-154 (`.hdr`) |
+| Light from around | Two colours, from above and below | F3-154: from the sky and from rooms |
+| Reflections | None | F3-154: probes |
+| Fog by distance | From a start to an end with an exponent, and fog on the ground | nothing more needed |
+| Bloom, grading, vignette | Yes, without values above white | F3-153 |
+| Exposure, tone mapping | Exposure only | F3-153 |
+| Global and local settings | Yes: environment files and areas (F3-124), which blend | the new values join them |
+| Linear light | Yes, in each shader; turned to screen colours at its end, and fog comes after that | F3-153: turned once, after fog and tone mapping |
+| **Fog that lamps and moon light up** | **Only cones for lamps (F3-074)** | **missing** |
+| **Moon, stars, clouds** | **Only as a picture** | **missing** |
+
+- **Lit fog** marches 40 steps along each ray at half size and asks the cascades and the lists of lamps (B). It cost
+  0.9 ms. Lamps shine through walls in it, until they cast shadows (F3-155).
+- **Wet ground** was made in the shader; F3-160's mask for a second set of textures can do it.
+- **What the picture hides:** the probe holds one place, so reflections far from it are off; the camera stood still, so
+  crawling fog or sparkle was not looked for.

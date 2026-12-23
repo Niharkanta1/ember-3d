@@ -135,6 +135,48 @@ final class Shape {
         return new Shape(v, all, 20);
     }
 
+    /** A bare tree: tapering tubes that divide. */
+    static Shape tree(long seed) {
+        java.util.List<float[]> parts = new java.util.ArrayList<>();
+        branch(new java.util.Random(seed), parts, new Vector3(), new Vector3(0f, 1f, 0f), 2.6f, 0.26f, 6);
+        int size = 9 * 5;
+        float[] v = new float[parts.size() * size * 12];
+        int[] all = new int[parts.size() * 8 * 4 * 6];
+        for (int i = 0; i < parts.size(); i++) {
+            System.arraycopy(parts.get(i), 0, v, i * size * 12, size * 12);
+            System.arraycopy(grid(v, 12, 8, 4, i * size, 1), 0, all, i * 192, 192);
+        }
+        return new Shape(v, all, 12);
+    }
+
+    private static void branch(java.util.Random r, java.util.List<float[]> parts, Vector3 from, Vector3 dir, float length,
+            float thick, int left) {
+        float[] v = new float[9 * 5 * 12];
+        int k = 0;
+        Vector3 at = new Vector3(from);
+        Vector3 d = new Vector3(dir);
+        for (int y = 0; y < 5; y++) {
+            Vector3 x = new Vector3(d).crs(0.3f, 0.1f, 1f).nor();
+            Vector3 z = new Vector3(d).crs(x).nor();
+            float w = thick * (1f - 0.35f * y / 4f);
+            for (int i = 0; i < 9; i++) {
+                float a = i * 0.7854f;
+                Vector3 n = new Vector3(x).scl((float) Math.cos(a)).mulAdd(z, (float) Math.sin(a));
+                k = put(v, k, at.x + n.x * w, at.y + n.y * w, at.z + n.z * w, n, i / 8f, y / 4f, d);
+            }
+            if (y < 4) {
+                at.mulAdd(d, length / 4f);
+                d.add((r.nextFloat() - 0.5f) * 0.35f, 0.04f, (r.nextFloat() - 0.5f) * 0.35f).nor();
+            }
+        }
+        parts.add(v);
+        for (int i = 0; left > 0 && i < (left > 4 ? 3 : 2); i++) {
+            Vector3 to = new Vector3(d).add((r.nextFloat() - 0.5f) * 1.7f, (r.nextFloat() - 0.3f) * 0.6f,
+                    (r.nextFloat() - 0.5f) * 1.7f).nor();
+            branch(r, parts, at, to, length * (0.62f + r.nextFloat() * 0.2f), thick * 0.6f, left - 1);
+        }
+    }
+
     private static int put(float[] v, int k, float x, float y, float z, Vector3 n, float u, float w, Vector3 t) {
         float[] all = {x, y, z, n.x, n.y, n.z, u, w, t.x, t.y, t.z, 1f};
         System.arraycopy(all, 0, v, k, 12);

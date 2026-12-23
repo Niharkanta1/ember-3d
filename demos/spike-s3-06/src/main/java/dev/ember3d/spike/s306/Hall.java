@@ -41,6 +41,106 @@ final class Hall {
     int lampCount;
     long triangles;
 
+    private float sway = 1f;
+
+    /** A ruined temple at night: moon, lanterns, wet stone. */
+    static Hall night() {
+        Hall h = new Hall(false);
+        h.sway = 0.03f;
+        Random r = new Random(11);
+        float[] stone = {0.62f, 0.68f, 0.72f, 1f};
+        float[] dark = {0.35f, 0.62f, 0.8f, 1f};
+        h.add(new Thing(Shape.box(90f, 0.4f, 110f), 3, 0f, -0.22f, -10f, 0f, 0.32f, 0.36f, 0.34f, 1f));
+        h.add(new Thing(Shape.box(12f, 0.4f, 60f), 0, 0f, -0.2f, -5f, 0f, stone));
+        Shape column = Shape.ellipsoid(0.55f, 3.2f, 0.55f, 0.08f, 1f, 48, 40);
+        Shape stump = Shape.ellipsoid(0.55f, 1.3f, 0.55f, 0.2f, 1f, 48, 30);
+        Shape foot = Shape.ellipsoid(0.85f, 0.3f, 0.85f, 0.15f, 0.15f, 40, 16);
+        Shape beam = Shape.ellipsoid(0.55f, 0.4f, 3.5f, 0.12f, 0.12f, 48, 16);
+        Shape bulb = Shape.ellipsoid(0.13f, 0.19f, 0.13f, 0.7f, 1f, 20, 12);
+        Shape cap = Shape.ellipsoid(0.2f, 0.05f, 0.2f, 0.4f, 1f, 20, 8);
+        int lamp = 0;
+        for (int i = 0; i < 7; i++) {
+            for (int side = -1; side <= 1; side += 2) {
+                float z = 13f - i * 6f;
+                boolean broken = (i * 5 + side + 1) % 7 == 3 || i == 1 && side == 1;
+                h.add(new Thing(foot, 3, side * 5f, 0.3f, z, 0f, stone));
+                h.add(new Thing(broken ? stump : column, 3, side * 5f, broken ? 1.6f : 3.5f, z, i * 50f, stone));
+                if (!broken) {
+                    h.add(new Thing(foot, 3, side * 5f, 6.9f, z, 0f, stone));
+                    if (i < 6 && (i + side) % 3 != 0) {
+                        h.add(new Thing(beam, 3, side * 5f, 7.6f, z - 3f, 0f, stone));
+                    }
+                }
+                if (i % 2 == (side + 1) / 2) {
+                    float y = broken ? 3.2f : 2.7f;
+                    float x = side * (broken ? 5f : 4.15f);
+                    h.add(new Thing(bulb, 2, x, y, z, 0f, 1f, 0.42f, 0.12f, 14f));
+                    h.add(new Thing(cap, 2, x, y + 0.24f, z, 0f, 0.3f, 0.3f, 0.3f, 1f));
+                    h.add(new Thing(cap, 2, x, y - 0.22f, z, 0f, 0.3f, 0.3f, 0.3f, 1f));
+                    h.lamp(lamp++, x - side * 0.3f, y, z, 9f, 11f, 4.6f, 1.3f);
+                }
+            }
+        }
+        for (int i = 0; i < 4; i++) {
+            h.add(new Thing(Shape.box(12f - i, 0.3f, 6f - i * 1.2f), 0, 0f, 0.12f + i * 0.3f, -31f - i * 0.4f, 0f, stone));
+        }
+        Thing gate = new Thing(Shape.ring(4.4f, 0.55f, 120, 28), 3, 0f, 5f, -32f, 0f, stone);
+        gate.at.rotate(Vector3.X, 90f);
+        h.add(gate);
+        for (int side = -1; side <= 1; side += 2) {
+            h.add(new Thing(foot, 3, side * 3.6f, 0.4f, -26f, 0f, stone));
+            h.add(new Thing(Shape.ellipsoid(0.5f, 0.12f, 0.5f, 0.6f, 1f, 32, 12), 2, side * 3.6f, 0.85f, -26f, 0f,
+                    0.4f, 0.35f, 0.3f, 1f));
+            h.add(new Thing(Shape.ellipsoid(0.3f, 0.35f, 0.3f, 1.4f, 1f, 24, 16), 2, side * 3.6f, 1.1f, -26f, 0f,
+                    1f, 0.36f, 0.08f, 22f));
+            h.lamp(lamp++, side * 3.6f, 1.5f, -25.6f, 13f, 34f, 13f, 3.2f);
+        }
+        Shape[] trees = {Shape.tree(4), Shape.tree(9), Shape.tree(23)};
+        for (int i = 0; i < 26; i++) {
+            float side = i % 2 == 0 ? 1f : -1f;
+            h.add(new Thing(trees[i % 3], 3, side * (9f + r.nextFloat() * 16f), -0.1f, 16f - i * 2.3f, r.nextInt(360),
+                    0.16f, 0.15f, 0.14f, 1f));
+        }
+        Shape rock = Shape.ellipsoid(0.7f, 0.45f, 0.55f, 0.6f, 0.7f, 40, 24);
+        Shape block = Shape.ellipsoid(0.6f, 0.35f, 0.4f, 0.15f, 0.15f, 40, 20);
+        for (int i = 0; i < 90; i++) {
+            float x = (r.nextFloat() - 0.5f) * 44f;
+            x += Math.signum(x) * 3.2f;
+            h.add(new Thing(i % 3 == 0 ? block : rock, 3, x, 0.1f, 18f - r.nextFloat() * 50f, r.nextInt(360), dark));
+        }
+        Thing figure = new Thing(Shape.figure(28, 60), 3, 0.9f, 0f, 3f, 180f, 0.12f, 0.12f, 0.14f, 1f);
+        figure.bones = new float[24 * 16];
+        h.add(figure);
+        Shape spark = Shape.ellipsoid(0.025f, 0.025f, 0.025f, 1f, 1f, 10, 6);
+        for (int i = 0; i < 24; i++) {
+            float x = (r.nextFloat() - 0.5f) * 24f;
+            float y = 0.4f + r.nextFloat() * 1.8f;
+            float z = 13f - r.nextFloat() * 32f;
+            h.add(new Thing(spark, 2, x, y, z, 0f, 0.25f, 1f, 0.75f, 9f));
+            h.lamp(lamp++, x, y, z, 2.6f, 0.1f, 0.5f, 0.36f);
+        }
+        h.lampCount = lamp;
+        return h;
+    }
+
+    private void lamp(int i, float x, float y, float z, float range, float red, float green, float blue) {
+        home[i * 3] = x;
+        home[i * 3 + 1] = y;
+        home[i * 3 + 2] = z;
+        int k = i * 12;
+        lamps[k + 3] = range;
+        lamps[k + 4] = red;
+        lamps[k + 5] = green;
+        lamps[k + 6] = blue;
+        lamps[k + 7] = -2f;
+    }
+
+    private Hall(boolean ignored) {
+        for (int i = 0; i < 4; i++) {
+            materials[i] = material(i);
+        }
+    }
+
     Hall() {
         Random r = new Random(7);
         for (int i = 0; i < 4; i++) {
@@ -113,9 +213,9 @@ final class Hall {
     void move(float time) {
         for (int i = 0; i < lampCount; i++) {
             int k = i * 12;
-            lamps[k] = home[i * 3] + MathUtils.sin(time * 0.7f + i);
-            lamps[k + 1] = home[i * 3 + 1] + 0.3f * MathUtils.sin(time * 1.1f + i * 2f);
-            lamps[k + 2] = home[i * 3 + 2] + MathUtils.cos(time * 0.7f + i);
+            lamps[k] = home[i * 3] + sway * MathUtils.sin(time * 0.7f + i);
+            lamps[k + 1] = home[i * 3 + 1] + sway * 0.3f * MathUtils.sin(time * 1.1f + i * 2f);
+            lamps[k + 2] = home[i * 3 + 2] + sway * MathUtils.cos(time * 0.7f + i);
             if (lamps[k + 7] > -1f) {
                 dir.set(0.5f * MathUtils.sin(time + i), -1f, -0.6f).nor();
                 lamps[k + 8] = dir.x;

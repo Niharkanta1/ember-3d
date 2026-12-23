@@ -103,7 +103,9 @@ public final class PipelineSpike {
 
     private final int width;
     private final int height;
-    private final Hall hall = new Hall();
+    private static final String WHAT = System.getProperty("spike.do", "");
+    private static final boolean NIGHT = WHAT.startsWith("night");
+    private final Hall hall = NIGHT ? Hall.night() : new Hall();
     private final Map<String, Program> programs = new HashMap<>();
     private final Matrix4 projection = new Matrix4();
     private final Matrix4 view = new Matrix4();
@@ -111,7 +113,13 @@ public final class PipelineSpike {
     private final Matrix4 inverse = new Matrix4();
     private final Vector3 eye = new Vector3();
     private final Vector3 forward = new Vector3();
-    private final Vector3 sun = new Vector3(0.35f, 0.62f, 0.7f).nor();
+    private final Vector3 sun = NIGHT ? new Vector3(0.1f, 0.3f, -0.95f).nor() : new Vector3(0.35f, 0.62f, 0.7f).nor();
+    private final Vector3 sunColor = NIGHT ? new Vector3(0.75f, 1.05f, 1.5f) : new Vector3(11f, 8f, 5f);
+    private float[] fixed;
+    private boolean fog = NIGHT;
+    private int around;
+    private boolean boxed;
+    private float time;
     private final Frustum frustum = new Frustum();
     private final Matrix4[] cascades = {new Matrix4(), new Matrix4(), new Matrix4(), new Matrix4()};
     private final float[] cascadeValues = new float[64];
@@ -144,6 +152,8 @@ public final class PipelineSpike {
     private final int[] bloomTargets = new int[5];
     private final int result;
     private final int resultTarget;
+    private final int[] fogs = new int[2];
+    private final int[] fogTargets = new int[2];
     private final int many;
     private final int manyResolved;
     private final int manyResolvedTarget;
@@ -218,6 +228,11 @@ public final class PipelineSpike {
         manyResolved = texture(GL33C.GL_RGBA16F, width, height, GL33C.GL_NEAREST);
         manyResolvedTarget = target(0, manyResolved);
         sky = skyCube();
+        around = sky;
+        fogs[0] = texture(GL33C.GL_RGBA16F, hw, hh, GL33C.GL_LINEAR);
+        fogs[1] = texture(GL33C.GL_RGBA16F, hw, hh, GL33C.GL_LINEAR);
+        fogTargets[0] = target(0, fogs[0]);
+        fogTargets[1] = target(0, fogs[1]);
         check("made");
     }
 
@@ -307,7 +322,7 @@ public final class PipelineSpike {
                 {1, 0, 0, 0, 0, -1, 0, -1, 0}, {1, 0, 0, 0, -1, 0, 0, 0, 1}, {-1, 0, 0, 0, -1, 0, 0, 0, -1}};
         GL33C.glBindFramebuffer(GL33C.GL_FRAMEBUFFER, GL33C.glGenFramebuffers());
         GL33C.glViewport(0, 0, 128, 128);
-        Program p = screen("skyFace", Glsl.SKY_FACE).set("u_sunDir", sun);
+        Program p = screen("skyFace", Glsl.SKY_FACE, NIGHT ? "NIGHT" : "DAY").set("u_sunDir", sun);
         for (int i = 0; i < 6; i++) {
             float[] a = axes[i];
             GL33C.glFramebufferTexture2D(GL33C.GL_FRAMEBUFFER, GL33C.GL_COLOR_ATTACHMENT0,
@@ -327,6 +342,10 @@ public final class PipelineSpike {
         float a = t * 6.2832f;
         eye.set(15f * (float) Math.sin(a), 1.8f + 0.8f * (float) Math.sin(a * 2f), 4f + 15f * (float) Math.cos(a));
         forward.set(-6f * (float) Math.sin(a * 0.5f), 1.6f, -4f + 14f * (float) Math.sin(a)).sub(eye).nor();
+        if (fixed != null) {
+            eye.set(fixed[0], fixed[1], fixed[2]);
+            forward.set(fixed[3], fixed[4], fixed[5]).sub(eye).nor();
+        }
         view.setToLookAt(eye, new Vector3(eye).add(forward), Vector3.Y);
         projView.set(projection).mul(view);
         inverse.set(projView).inv();
@@ -460,7 +479,8 @@ public final class PipelineSpike {
     }
 
     private void lightUniforms(Program p, Set set) {
-        p.set("u_eye", eye).set("u_forward", forward).set("u_sunDir", sun).set("u_sunColor", new Vector3(11f, 8f, 5f));
+        p.set("u_eye", eye).set("u_forward", forward).set("u_sunDir", sun).set("u_sunColor", sunColor)
+                .set("u_wet", NIGHT ? 1f : 0f).set("u_boxed", boxed ? 1f : 0f);
         GL33C.glUniformMatrix4fv(p.at("u_cascades"), false, cascadeValues);
         GL33C.glUniform4fv(p.at("u_splits"), set.shadows ? splits : new float[4]);
         GL33C.glUniform4fv(p.at("u_texels"), texels);
@@ -470,7 +490,7 @@ public final class PipelineSpike {
         p.set("u_slice", blocks.scale, blocks.offset);
         GL33C.glUniform1i(p.at("u_lampCount"), hall.lampCount);
         bind(3, GL33C.GL_TEXTURE_2D_ARRAY, shadowMap);
-        bind(4, GL33C.GL_TEXTURE_CUBE_MAP, sky);
+        bind(4, GL33C.GL_TEXTURE_CUBE_MAP, around);
         bind(5, GL33C.GL_TEXTURE_2D, set.ao ? ao[2] : white);
         bind(6, GL33C.GL_TEXTURE_2D, lampTexture);
         bind(7, GL33C.GL_TEXTURE_2D, blockTexture);
@@ -478,7 +498,8 @@ public final class PipelineSpike {
     }
 
     private void frame(Set set, float t, int query) {
-        hall.lampCount = set.lamps;
+        hall.lampCount = NIGHT ? hall.lampCount : set.lamps;
+        time = t * 40f;
         hall.move(t * 40f);
         camera(t);
         cascades();
@@ -585,7 +606,7 @@ public final class PipelineSpike {
             GL33C.glDepthFunc(GL33C.GL_LEQUAL);
         }
         GL33C.glDepthMask(false);
-        screen("sky" + packed, Glsl.SKY, packed).set("u_inverse", inverse).set("u_eye", eye).set("u_sunDir", sun);
+        screen("sky" + packed, Glsl.SKY, packed, NIGHT ? "NIGHT" : "DAY", "STARS").set("u_inverse", inverse).set("u_eye", eye).set("u_sunDir", sun);
         fullScreen();
         GL33C.glEnable(GL33C.GL_BLEND);
         GL33C.glBlendFunc(GL33C.GL_SRC_ALPHA, GL33C.GL_ONE_MINUS_SRC_ALPHA);
@@ -608,6 +629,9 @@ public final class PipelineSpike {
             bind(0, GL33C.GL_TEXTURE_2D, manyResolved);
             fullScreen();
         }
+        if (fog) {
+            fog(set);
+        }
         stamp(query, 4);
         post(set.post);
         stamp(query, 5);
@@ -615,6 +639,101 @@ public final class PipelineSpike {
     }
 
     private long listTime;
+
+    private void fog(Set set) {
+        GL33C.glViewport(0, 0, width / 2, height / 2);
+        GL33C.glBindFramebuffer(GL33C.GL_FRAMEBUFFER, fogTargets[0]);
+        Program p = screen("fog", Glsl.FOG);
+        lightUniforms(p, set);
+        p.set("u_inverse", inverse).set("u_time", time).unit("u_depth", 9);
+        bind(9, GL33C.GL_TEXTURE_2D, depth);
+        fullScreen();
+        p = screen("fogBlur", Glsl.FOG_BLUR).unit("u_depth", 0).unit("u_source", 1)
+                .set("u_planes", NEAR * FAR / (FAR - NEAR), FAR / (FAR - NEAR));
+        bind(0, GL33C.GL_TEXTURE_2D, depth);
+        for (int i = 0; i < 2; i++) {
+            if (i == 1) {                                             // laid over the picture at full size
+                GL33C.glViewport(0, 0, width, height);
+                GL33C.glEnable(GL33C.GL_BLEND);
+                GL33C.glBlendFunc(GL33C.GL_ONE, GL33C.GL_SRC_ALPHA);
+            }
+            GL33C.glBindFramebuffer(GL33C.GL_FRAMEBUFFER, i == 0 ? fogTargets[1] : bare);
+            p.set("u_step", i == 0 ? 2f / width : 0f, i == 0 ? 0f : 2f / height);
+            bind(1, GL33C.GL_TEXTURE_2D, fogs[i]);
+            fullScreen();
+        }
+        GL33C.glDisable(GL33C.GL_BLEND);
+    }
+
+    /** What is seen from the middle of the place, for reflections and soft light (F3-154). */
+    private void probe() {
+        Set set = new Set("probe", Way.ALL, 1, 0, false, false, false);
+        int t = GL33C.glGenTextures();
+        GL33C.glBindTexture(GL33C.GL_TEXTURE_CUBE_MAP, t);
+        for (int i = 0; i < 6; i++) {
+            GL33C.glTexImage2D(GL33C.GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, 0, GL33C.GL_RGBA16F, 256, 256, 0,
+                    GL33C.GL_RGBA, GL33C.GL_FLOAT, 0L);
+        }
+        filter(GL33C.GL_TEXTURE_CUBE_MAP, GL33C.GL_LINEAR);
+        GL33C.glTexParameteri(GL33C.GL_TEXTURE_CUBE_MAP, GL33C.GL_TEXTURE_MIN_FILTER, GL33C.GL_LINEAR_MIPMAP_LINEAR);
+        GL33C.glBindFramebuffer(GL33C.GL_FRAMEBUFFER, GL33C.glGenFramebuffers());
+        int b = GL33C.glGenRenderbuffers();
+        GL33C.glBindRenderbuffer(GL33C.GL_RENDERBUFFER, b);
+        GL33C.glRenderbufferStorage(GL33C.GL_RENDERBUFFER, GL33C.GL_DEPTH_COMPONENT32F, 256, 256);
+        GL33C.glFramebufferRenderbuffer(GL33C.GL_FRAMEBUFFER, GL33C.GL_DEPTH_ATTACHMENT, GL33C.GL_RENDERBUFFER, b);
+        GL33C.glViewport(0, 0, 256, 256);
+        Vector3[] ways = {Vector3.X, new Vector3(-1, 0, 0), Vector3.Y, new Vector3(0, -1, 0), Vector3.Z,
+                new Vector3(0, 0, -1)};
+        Vector3 moon = new Vector3(sunColor);
+        sunColor.setZero();
+        for (int i = 0; i < 6; i++) {
+            GL33C.glFramebufferTexture2D(GL33C.GL_FRAMEBUFFER, GL33C.GL_COLOR_ATTACHMENT0,
+                    GL33C.GL_TEXTURE_CUBE_MAP_POSITIVE_X + i, t, 0);
+            eye.set(0f, 2.2f, 0f);
+            forward.set(ways[i]);
+            Vector3 up = i == 2 ? Vector3.Z : i == 3 ? new Vector3(0, 0, -1) : new Vector3(0, -1, 0);
+            view.setToLookAt(eye, new Vector3(eye).add(forward), up);
+            projView.setToProjection(NEAR, FAR, 90f, 1f).mul(view);
+            inverse.set(projView).inv();
+            frustum.update(inverse);
+            GL33C.glDepthMask(true);
+            GL33C.glEnable(GL33C.GL_DEPTH_TEST);
+            GL33C.glEnable(GL33C.GL_CULL_FACE);
+            GL33C.glDepthFunc(GL33C.GL_LEQUAL);
+            GL33C.glClear(GL33C.GL_DEPTH_BUFFER_BIT | GL33C.GL_COLOR_BUFFER_BIT);
+            things("forwardALLPLAIN", Glsl.FORWARD, projView, frustum, 2, set, "ALL", "PLAIN");
+            screen("skyPLAIN", Glsl.SKY, "PLAIN", "NIGHT", "STARS").set("u_inverse", inverse).set("u_eye", eye)
+                    .set("u_sunDir", sun);
+            GL33C.glDisable(GL33C.GL_CULL_FACE);
+            fullScreen();
+        }
+        sunColor.set(moon);
+        GL33C.glBindTexture(GL33C.GL_TEXTURE_CUBE_MAP, t);
+        GL33C.glGenerateMipmap(GL33C.GL_TEXTURE_CUBE_MAP);
+        around = t;
+        boxed = true;
+        check("probe");
+    }
+
+    private void night() throws java.io.IOException {
+        float[][] places = {{-1.4f, 1.6f, 17f, 0.5f, 3.4f, -10f}, {-7.5f, 1.1f, 9f, 3f, 2.4f, -12f},
+                {2.6f, 0.7f, -9f, -0.6f, 3.6f, -30f}};
+        Set set = new Set("night", Way.BLOCKS, 4, 0);
+        fixed = places[0];
+        frame(set, 0.1f, -1);
+        probe();
+        for (int i = 0; i < places.length; i++) {
+            fixed = places[i];
+            save(picture(set, 0.1f), "night-" + i);
+        }
+        fixed = places[0];
+        fog = false;
+        save(picture(set, 0.1f), "night-0-without-fog");
+        fog = true;
+        System.out.println(hall.lampCount + " lamps");
+        save(picture(new Set("one sample", Way.BLOCKS, 1, 0), 0.1f), "night-0-one-sample");
+        times(Integer.getInteger("spike.frames"));
+    }
 
     private void occlusion() {
         GL33C.glDisable(GL33C.GL_DEPTH_TEST);
@@ -667,7 +786,7 @@ public final class PipelineSpike {
         GL33C.glViewport(0, 0, width, height);
         GL33C.glBindFramebuffer(GL33C.GL_FRAMEBUFFER, resultTarget);
         screen("final", Glsl.FINAL).unit("u_source", 0).unit("u_bloom", 1).unit("u_ao", 2)
-                .set("u_showAo", showAo ? 1f : 0f);
+                .set("u_showAo", showAo ? 1f : 0f).set("u_film", NIGHT ? 1f : 0f);
         bind(0, GL33C.GL_TEXTURE_2D, hdr);
         bind(1, GL33C.GL_TEXTURE_2D, bloom[0]);
         bind(2, GL33C.GL_TEXTURE_2D, ao[2]);
@@ -685,7 +804,8 @@ public final class PipelineSpike {
     }
 
     private void times(int frames) {
-        List<Set> sets = List.of(
+        List<Set> sets = NIGHT ? List.of(new Set("night, fog, 4x", Way.BLOCKS, 4, 0),
+                new Set("night, clear, 4x", Way.BLOCKS, 4, 0)) : List.of(
                 new Set("A slots, 8 lamps", Way.SLOTS, 1, 8),
                 new Set("A slots, 68 lamps", Way.SLOTS, 1, 68),
                 new Set("B blocks, 8 lamps", Way.BLOCKS, 1, 8),
@@ -707,6 +827,7 @@ public final class PipelineSpike {
         for (int round = 0; round < rounds; round++) {
             for (int s = 0; s < sets.size(); s++) {
                 Set set = sets.get(s);
+                fog = NIGHT && set.name.contains("fog");
                 int warm = 30;
                 for (int f = 0; f < warm + frames + RING; f++) {
                     int q = f % RING;
@@ -865,7 +986,9 @@ public final class PipelineSpike {
                 + size[0] + " x " + size[1]);
         PipelineSpike s = new PipelineSpike(Integer.parseInt(size[0]), Integer.parseInt(size[1]));
         System.out.println(s.hall.things.size() + " things, " + s.hall.triangles + " triangles");
-        if (System.getProperty("spike.do").equals("times")) {
+        if (NIGHT) {
+            s.night();
+        } else if (WHAT.equals("times")) {
             s.times(Integer.getInteger("spike.frames"));
         } else {
             s.shots();

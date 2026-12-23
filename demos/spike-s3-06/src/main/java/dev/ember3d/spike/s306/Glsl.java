@@ -58,6 +58,7 @@ final class Glsl {
             uniform highp usampler2D u_blocks; uniform highp usampler2D u_lists; uniform vec2 u_slice;
             #endif
 
+            uniform float u_wet; uniform float u_boxed;
             struct Surf { vec3 p, n, v, diffuse, f0; float a2, k, nv; };
 
             vec3 brdf(Surf s, vec3 l) {
@@ -99,6 +100,14 @@ final class Glsl {
                 return s;
             }
 
+            // where a ray from p meets the box round the probe, seen from the probe's middle
+            vec3 seen(vec3 p, vec3 d) {
+                if (u_boxed < 0.5) return d;
+                vec3 low = vec3(-14.0, -0.5, -34.0), high = vec3(14.0, 14.0, 24.0), i = 1.0 / d;
+                vec3 t = max((low - p) * i, (high - p) * i);
+                return p + d * min(t.x, min(t.y, t.z)) - vec3(0.0, 2.2, 0.0);
+            }
+
             vec3 lit(vec3 p, vec3 albedo, vec3 n, vec3 orm, float ao) {
                 Surf s;
                 s.p = p; s.n = n; s.v = normalize(u_eye - p);
@@ -132,7 +141,7 @@ final class Glsl {
                 vec2 ab = vec2(-1.04, 1.04) * a004 + r.zw;
                 float dark = min(ao, orm.r);
                 sum += dark * (s.diffuse * textureLod(u_sky, n, 6.0).rgb
-                        + (s.f0 * ab.x + ab.y) * textureLod(u_sky, reflect(-s.v, n), orm.g * 6.0).rgb);
+                        + (s.f0 * ab.x + ab.y) * textureLod(u_sky, seen(p, reflect(-s.v, n)), orm.g * 6.0).rgb);
                 if (u_showCascades > 0.5) sum *= cascade == 0 ? vec3(1.6, 0.6, 0.6) : cascade == 1 ? vec3(0.6, 1.6, 0.6)
                         : cascade == 2 ? vec3(0.6, 0.6, 1.6) : vec3(1.4, 1.4, 0.5);
                 return sum;
@@ -148,10 +157,26 @@ final class Glsl {
             """;
 
     static final String FORWARD = MATERIAL + LIGHT + """
+            float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+            float soft(vec2 p) {
+                vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+                return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + vec2(1, 1)),
+                        f.x),
+                        f.y);
+            }
             layout(location = 0) out vec4 o;
             void main() {
                 vec3 albedo, n, orm;
+                if (u_tint.a > 1.5) { o = vec4(pack(u_tint.rgb * u_tint.a), 1.0); return; }
                 material(albedo, n, orm);
+                if (u_wet > 0.0) {                      // water lies where the stone is flat and low
+                    float low = soft(v_pos.xz * 0.45) + 0.4 * soft(v_pos.xz * 1.3) + 0.12 * soft(v_pos.xz * 5.0);
+                    float w = u_wet * smoothstep(0.75, 0.97, normalize(v_normal).y);
+                    float pool = w * smoothstep(0.86, 0.62, low);
+                    albedo *= 1.0 - 0.45 * w; orm.g = mix(orm.g * (1.0 - 0.25 * w), 0.06, pool * pool);
+                    n = normalize(mix(n, normalize(v_normal), min(1.0, pool * 4.0) * 0.98)); orm.r = mix(orm.r, 1.0,
+                            pool);
+                }
                 float ao = u_tint.a < 1.0 ? 1.0 : texture(u_ao, gl_FragCoord.xy / u_size).r;
                 o = vec4(pack(lit(v_pos, albedo, n, orm, ao)), u_tint.a);
             }
@@ -193,10 +218,106 @@ final class Glsl {
 
     static final String SKY_COLOR = """
             uniform vec3 u_sunDir;
+            #ifdef NIGHT
+            float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+            float noise(vec2 p) {
+                vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+                return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)),
+                        f.x), f.y);
+            }
+            vec3 skyColor(vec3 d) {
+                float up = max(d.y, 0.0), m = max(dot(d, u_sunDir), 0.0);
+                vec3 c = mix(vec3(0.05, 0.085, 0.12), vec3(0.004, 0.009, 0.024), pow(up, 0.45));
+                vec2 q = d.xz / (up + 0.25) * 2.2;
+                float cloud = noise(q) * 0.5 + noise(q * 2.1) * 0.27 + noise(q * 4.3) * 0.14 + noise(q * 9.1) * 0.07;
+                cloud = smoothstep(0.42, 0.8, cloud) * smoothstep(0.0, 0.2, d.y);
+                c += vec3(0.1, 0.15, 0.22) * (pow(m, 12.0) + 0.12) * (0.4 + cloud) + vec3(0.2, 0.28, 0.36) * pow(m,
+                        220.0);
+                c += vec3(3.4, 3.9, 4.4) * smoothstep(0.99905, 0.9993, m)
+                        * (0.65 + 0.5 * noise(d.xy * 70.0)) * (1.0 - 0.5 * cloud);
+            #ifdef STARS
+                vec2 s = vec2(atan(d.z, d.x) * 90.0, d.y * 110.0);
+                float star = hash(floor(s));
+                c += vec3(0.8, 0.9, 1.0) * step(0.988, star) * smoothstep(0.3, 0.0, length(fract(s) - 0.5))
+                        * (1.0 - cloud) * smoothstep(0.05, 0.4, d.y) * star;
+            #endif
+                return c;
+            }
+            #else
             vec3 skyColor(vec3 d) {
                 vec3 c = d.y > 0.0 ? mix(vec3(1.0, 0.62, 0.38), vec3(0.16, 0.28, 0.55), pow(d.y, 0.45))
                         : mix(vec3(0.6, 0.42, 0.3), vec3(0.12, 0.1, 0.09), min(1.0, -d.y * 4.0));
                 return c * 0.7 + vec3(3.0, 1.8, 0.9) * pow(max(dot(d, u_sunDir), 0.0), 60.0);
+            }
+            #endif
+            """;
+
+    /** Fog that is lit: along each ray, how much moon and lamps shine into it. Half size. */
+    static final String FOG = """
+            in vec2 v_uv; uniform sampler2D u_depth; uniform mat4 u_inverse; uniform float u_time;
+            """ + LIGHT + """
+            layout(location = 0) out vec4 o;
+            float hash(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+            float noise(vec3 p) {
+                vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+                return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i +
+                        vec3(1, 1, 0)), f.x), f.y),
+                        mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)),
+                                hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+            }
+            void main() {
+                vec4 q = u_inverse * vec4(vec3(v_uv, textureLod(u_depth, v_uv, 0.0).r) * 2.0 - 1.0, 1.0);
+                vec3 ray = q.xyz / q.w - u_eye;
+                float all = length(ray); ray /= all;
+                float end = min(all, 55.0), clear = 1.0;
+                ivec2 c = ivec2(gl_FragCoord.xy) & 3;
+                float first = (float((c.x * 5 + c.y * 3 + (c.x & c.y) * 7) & 15) + 0.5) / 16.0;
+                float g = 0.72, m = dot(ray, u_sunDir);
+                float moon = (1.0 - g * g) / (12.566 * pow(1.0 + g * g - 2.0 * g * m, 1.5)) * 0.3 + 0.012;
+                vec3 sum = vec3(0.0);
+                ivec2 tile = ivec2(v_uv * vec2(16.0, 9.0));
+                float before = 0.0;
+                for (int i = 0; i < 40; i++) {
+                    float f = (float(i) + first) / 40.0, t = end * f * f;      // closer together near the eye
+                    float len = end * (2.0 * f) / 40.0;
+                    vec3 p = u_eye + ray * t;
+                    float d = 0.055 * exp(-max(p.y, 0.0) * 0.35)
+                            * (0.35 + 1.5 * noise(p * vec3(0.35, 0.7, 0.35) + vec3(u_time * 0.1, 0.0, u_time * 0.05)));
+                    float z = max(dot(p - u_eye, u_forward), 0.1);
+                    int k = z < u_splits.x ? 0 : z < u_splits.y ? 1 : z < u_splits.z ? 2 : 3;
+                    vec3 uv = (u_cascades[k] * vec4(p, 1.0)).xyz * 0.5 + 0.5;
+                    vec3 light = u_sunColor * moon * texture(u_shadow, vec4(uv.xy, float(k), uv.z - 0.0004));
+                    light += vec3(0.004, 0.007, 0.010);
+                    int slice = clamp(int(log(z) * u_slice.x + u_slice.y), 0, 23);
+                    uvec2 block = texelFetch(u_blocks, ivec2(tile.y * 16 + tile.x, slice), 0).rg;
+                    for (uint n = 0u; n < block.y; n++) {
+                        uint at = block.x + n;
+                        int l = int(texelFetch(u_lists, ivec2(int(at & 1023u), int(at >> 10u)), 0).r);
+                        vec4 place = texelFetch(u_lamps, ivec2(0, l), 0);
+                        vec3 way = place.xyz - p;
+                        float d2 = dot(way, way), e = max(1.0 - d2 * d2 / pow(place.w, 4.0), 0.0);
+                        light += texelFetch(u_lamps, ivec2(1, l), 0).rgb * e * e / (d2 + 0.15) * 0.0796;
+                    }
+                    float kept = exp(-d * len);
+                    sum += clear * (1.0 - kept) * light; clear *= kept;
+                }
+                o = vec4(sum, clear);
+            }
+            """;
+
+    static final String FOG_BLUR = """
+            in vec2 v_uv;
+            uniform sampler2D u_source; uniform sampler2D u_depth; uniform vec2 u_step; uniform vec2 u_planes;
+            layout(location = 0) out vec4 o;
+            float z(vec2 uv) { return u_planes.x / (u_planes.y - textureLod(u_depth, uv, 0.0).r); }
+            void main() {
+                float here = z(v_uv), all = 0.0; vec4 sum = vec4(0.0);
+                for (int i = -3; i <= 3; i++) {
+                    vec2 uv = v_uv + u_step * float(i);
+                    float w = max(0.0, 1.0 - abs(z(uv) - here) / (here * 0.1)) * (4.0 - abs(float(i))) + 1e-4;
+                    sum += texture(u_source, uv) * w; all += w;
+                }
+                o = sum / all;
             }
             """;
 
@@ -300,7 +421,7 @@ final class Glsl {
 
     static final String FINAL = """
             in vec2 v_uv; uniform sampler2D u_source; uniform sampler2D u_bloom; uniform sampler2D u_ao; uniform
-                    float u_showAo;
+                    float u_showAo; uniform float u_film;
             layout(location = 0) out vec4 o;
             vec3 neutral(vec3 c) {
                 float x = min(c.r, min(c.g, c.b)), off = x < 0.08 ? x - 6.25 * x * x : 0.04;
@@ -312,7 +433,15 @@ final class Glsl {
                 return mix(c, vec3(to), 1.0 - 1.0 / (0.15 * (peak - to) + 1.0));
             }
             void main() {
-                vec3 c = neutral(texture(u_source, v_uv).rgb + texture(u_bloom, v_uv).rgb * 0.12);
+                vec3 c = texture(u_source, v_uv).rgb + texture(u_bloom, v_uv).rgb * 0.12;
+                if (u_film > 0.5) {
+                    c *= 1.25;                                                      // exposure
+                    c = clamp(c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);   // filmic curve
+                    float l = dot(c, vec3(0.3, 0.6, 0.1));
+                    c *= mix(vec3(0.86, 1.0, 1.14), vec3(1.06, 1.0, 0.92), smoothstep(0.05, 0.5, l));   // grading
+                    vec2 e = v_uv - 0.5;
+                    c *= 1.0 - 0.9 * dot(e, e);
+                } else c = neutral(c);
                 if (u_showAo > 0.5) c = texture(u_ao, v_uv).rrr;
                 o = vec4(pow(c, vec3(1.0 / 2.2)), 1.0);
             }
