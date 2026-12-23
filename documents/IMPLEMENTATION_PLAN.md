@@ -17,7 +17,7 @@
 | S3-10 | Generated ground: time to make an area (heights, mesh, physics collision, 100 props) while playing on the phone; same heights on every device; do props at rest on slopes fall asleep? | 1 day | start of Phase 5b (GD3-002); planned 2026-12-18 (`spikes/S3-10-GENERATED-GROUND.md`) |
 | S3-04 | recast4j: licence, Android build, navmesh build time for a 100×100 m level, path and crowd costs | 1 day | run 2026-12-21 on desktop and the API 23 and 24 emulators (`spikes/S3-04-RECAST4J.md`); phone rounds pending |
 | S3-05 | Instancing, LOD and culling for 500 units in libGDX 3D; what is left on the emulator? | 2 days | run 2026-12-23 on desktop and the phone instead of the emulator: yes; finding accepted by the developer (`spikes/S3-05-UNITS.md`) |
-| S3-06 | The semirealistic desktop pipeline: gdx-gltf forward versus clustered forward or deferred, SSAO and cascaded shadows on GL 3.3 at 1080p | 3 days | start of Phase 10 |
+| S3-06 | The semirealistic desktop pipeline: gdx-gltf forward versus clustered forward or deferred, SSAO and cascaded shadows on GL 3.3 at 2560 x 1440 | 3 days | start of Phase 10; planned 2026-12-23 (`spikes/S3-06-SEMIREALISTIC-PIPELINE.md`) |
 
 ## Phase 0 — Foundation (port)
 - **I3-000 Repository** — done 2026-11-29:
@@ -661,3 +661,28 @@ units the phone can carry. `kit.selection` picks and orders; a new `kit.strategy
 | I3-1580 `demo-strategy` and its budgets | F3-151 | Implemented 2026-12-23 | I3-1500, I3-1570 |
 | I3-1590 `demo-sim` and its budgets | F3-152 | Implemented 2026-12-23 | I3-1500, I3-1560 |
 | G3-9 Guide chapter `09-strategy-and-simulation.md` | — | Approved 2026-12-23; **the gate is met** | I3-1580, I3-1590 |
+
+## Phase 10 — Semirealistic, on the desktop (specs written 2026-12-23, for review)
+Real materials, light from the surroundings, shadows near and far, and two shooters that use them. The spike comes first:
+it chooses how many lights are drawn. Phones and `LOW_POLY` keep what they have; each spec names its fallback.
+
+**At a glance:**
+| Task | Spec | Status | Needs |
+|---|---|---|---|
+| S3-06 The semirealistic pipeline | spike | Planned (`spikes/S3-06-SEMIREALISTIC-PIPELINE.md`) | — |
+| I3-1600 Light brighter than white: HDR, exposure and tone mapping | F3-153 | Ready for review | S3-06 |
+| I3-1610 Light and reflections from the surroundings | F3-154 | Ready for review | I3-1600 |
+| I3-1620 Shadows near and far, and shadows of lamps | F3-155 | Ready for review | S3-06 |
+| I3-1630 Many lights at once | F3-156 | Ready for review | S3-06, I3-1600 |
+| I3-1640 Darker corners: ambient occlusion | F3-157 | Ready for review | I3-1610, I3-1620 |
+| I3-1650 Smooth edges, depth of field and motion blur | F3-158 | Ready for review | I3-1600, I3-1640 |
+| I3-1660 Large scenes: simpler models far away, and nothing drawn behind walls | F3-159 | Ready for review | I3-1640 |
+| I3-1670 Materials with textures, and where they come from | F3-160 | Ready for review | I3-1610 |
+| I3-1680 Aiming over the shoulder | F3-161 | Ready for review | — |
+| I3-1690 Taking cover | F3-162 | Ready for review | I3-1680 |
+| I3-1700 Weapons close to the eye | F3-163 | Ready for review | I3-1610, I3-1680 |
+| I3-1710 `demo-tps`: a third-person shooter on the desktop | F3-164 | Ready for review | I3-1600 to I3-1690 |
+| I3-1720 `demo-fps-hd`: the Depot again, semirealistic | F3-165 | Ready for review | I3-1600 to I3-1670, I3-1700 |
+| G3-10 Guide chapter `10-semirealistic.md` | — | To be written; the exit gate | I3-1710, I3-1720 |
+
+I3-1680 and I3-1690 (aiming and cover) need nothing of the new look and can be done beside it.
