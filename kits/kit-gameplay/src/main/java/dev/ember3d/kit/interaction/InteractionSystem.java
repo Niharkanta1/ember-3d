@@ -12,6 +12,7 @@ import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.EventBus;
 import dev.ember3d.input.Input;
+import dev.ember3d.kit.common.Busy;
 
 /**
  * Focus and use (F3-047), in {@code UPDATE}: for each {@link Interactor}, the focus is the enabled
@@ -50,7 +51,7 @@ public final class InteractionSystem extends EntitySystem {
     @Override
     protected void process(int entity, float delta) {
         Interactor actor = world().get(entity, Interactor.class);
-        int best = best(entity);
+        int best = world().has(entity, Busy.class) ? World.NONE : best(entity);
         if (best != actor.focus) {
             actor.focus = best;
             actor.hold = 0f;

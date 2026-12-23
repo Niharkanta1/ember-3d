@@ -610,19 +610,19 @@ implementation dont wait for approval. take best default for any approvals"); th
 
 **Working cheaply:** as in Phase 7; the demo's level is made in the editor's formats and models by script.
 
-## Phase 7c — 3D RPG (specs written 2026-12-23, for the developer's review)
+## Phase 7c — 3D RPG (specs approved 2026-12-23)
 People to talk to, tasks to do, things to wear, and a village with a day of its own. The kits' features do not know each
 other (`ARCHITECTURE.md`, rule 7): the game joins them with a line each, and `demo-rpg3d` shows how.
 
 **At a glance:**
 | Task | Spec | Status | Needs |
 |---|---|---|---|
-| I3-1350 Conversations in Ink | F3-132 | Planned; spec for review | — |
-| I3-1360 The camera of a conversation | F3-133 | Planned; spec for review | I3-1350 |
-| I3-1370 Quests | F3-134 | Planned; spec for review | — |
-| I3-1380 Things in the hand, and equipment | F3-135 | Planned; spec for review | — |
-| I3-1390 A clock, and people with a day | F3-136 | Planned; spec for review | I3-1350 (`Busy`) |
-| I3-1400 `demo-rpg3d` and its budgets | F3-137 | Planned; spec for review | all above; `inklecate` |
+| I3-1350 Conversations in Ink | F3-132 | Done 2026-12-23; window and phone with I3-1400 | — |
+| I3-1360 The camera of a conversation | F3-133 | Next | I3-1350 |
+| I3-1370 Quests | F3-134 | Planned | — |
+| I3-1380 Things in the hand, and equipment | F3-135 | Planned | — |
+| I3-1390 A clock, and people with a day | F3-136 | Planned | I3-1350 (`Busy`) |
+| I3-1400 `demo-rpg3d` and its budgets | F3-137 | Planned | all above; `inklecate` |
 | G3-7c Guide chapter `07c-rpg.md` | — | Planned; the exit gate | I3-1400 |
 
 **Before I3-1400:** stories of our own need `inklecate` on the writer's computer, a download the developer has to allow

@@ -1,0 +1,13 @@
+// The task `compileInk` of a game's or demo's core whose stories are in assets-src/<game>/ink (I3-1350, F3-132): writes
+// assets/ink/*.ink.json, which is committed. The program inklecate is not part of the build: put its path into
+// ~/.gradle/gradle.properties as
+//     ember.inklecate=C:/tools/inklecate/inklecate.exe
+// Without that the task is skipped, and the committed files are used. Applied by the root build.gradle.
+tasks.register('compileInk', dev.ember3d.buildlogic.CompileInk) {
+    group = 'ember3d'
+    description = 'Compiles the Ink stories with inklecate (property ember.inklecate).'
+    sources.from(rootProject.fileTree("assets-src/${project.parent.name}/ink") { include '*.ink' })
+    output = layout.projectDirectory.dir('assets/ink')
+    inklecate = providers.gradleProperty('ember.inklecate')
+    onlyIf('ember.inklecate is set') { inklecate.isPresent() }
+}

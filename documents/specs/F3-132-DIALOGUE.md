@@ -1,6 +1,6 @@
 # F3-132 — Conversations written in Ink
 
-- Status: Draft 2026-12-23, at template depth, for the developer's review ("Write 7c specs")
+- Status: Implemented 2026-12-23; the phone waits for I3-1400. Approved 2026-12-23 with its defaults ("Approve, start")
 - Phase: 7c
 - Module / package: `kit.dialogue` (new), `kit.common`, `kit.ai`, `tools/asset-tools`, editor
 - Depends on: F3-047 (interaction), F3-108 and F3-126 (editor, its checks), Ember2D's `DialogueRunner` (D-017 there)
@@ -100,3 +100,20 @@ The tests use Ember2D's compiled stories, so they do not need `inklecate`.
    you its size. Until then nothing waits for it. The other way is conversations in JSON of our own: no download,
    but no Inky, and a small language to invent and keep.
 2. Does the world stand still during a conversation? Default: no, only the two who talk do.
+
+## Implementation notes (I3-1350, 2026-12-23)
+- **`Talks`** takes the `EngineContext`; a second constructor without an engine is for tests. The input context it
+  pushes is `ui` (a field), not `dialogue`: an action belongs to one context, and `ui_confirm` and `ui_nav` are there.
+- **A pushed context only takes the inputs that it binds,** so sticks and the mouse would still move the player.
+  `CharacterControlsSystem` and `InteractionSystem` therefore rest for whoever is `Busy`, as brains and walkers do,
+  kit-nav's crowd too. The free look of a camera goes on until I3-1360.
+- **`Talker.turns`** was added, for notice boards. `DialogueRunner.knots()` was added, for messages and the editor.
+- **Speakers** `player` and `other` were added, so that people can share a knot.
+- **A saved state that blade-ink still reads but whose place is gone** is no problem: a conversation always begins at
+  its knot, and only variables and visit counts are taken over.
+- **Building stories** is `CompileInk` in `buildSrc` and `gradle/ink.gradle`, not `tools/asset-tools`, as it is a build
+  step. Tried with a stand-in for `inklecate`, as the program is not on this computer.
+- **Left for I3-1400,** the first game with conversations: the editor check part `people` in a window with pictures for
+  the guide page, and criterion 6, the release build on the phone. blade-ink needed no R8 rules in Ember2D.
+- **Checked:** 3,085 tests, 0 failed, 6 skipped; the build logic's 8; the module checks; four Android debug builds; R8 on
+  demo-physics, which has the library but no conversation; all editor checks in a window.

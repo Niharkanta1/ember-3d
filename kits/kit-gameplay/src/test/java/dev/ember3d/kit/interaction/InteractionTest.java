@@ -15,6 +15,7 @@ import dev.ember3d.input.InputBindings;
 import dev.ember3d.input.internal.DefaultInput;
 import dev.ember3d.input.internal.GamepadSource;
 import dev.ember3d.input.internal.InputNames;
+import dev.ember3d.kit.common.Busy;
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
@@ -154,6 +155,21 @@ class InteractionTest {
         frames(2);
         assertThat(seen).contains(new Interacted(player, bench));
         assertThat(count(Interacted.class)).isEqualTo(1);
+    }
+
+    @Test
+    void whoIsBusyIsOfferedNothing() {
+        int bench = thing(1f, 0f);
+        frames(2);
+        world.add(player, new Busy());
+        pad.press(true);
+        frames(2);
+        assertThat(focus()).isEqualTo(World.NONE);
+        assertThat(count(Interacted.class)).isZero();
+        pad.press(false);
+        world.remove(player, Busy.class);
+        frames(2);
+        assertThat(focus()).isEqualTo(bench);
     }
 
     @Test

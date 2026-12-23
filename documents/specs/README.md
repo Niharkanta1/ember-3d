@@ -132,12 +132,12 @@
 | F3-129 | Hitscan weapons, ammunition and recoil (`F3-129-HITSCAN-WEAPONS.md`) | 7b | `kit-gameplay` (`kit.combat`) | Implemented 2026-12-23, not reviewed |
 | F3-130 | Cover and squads (`F3-130-COVER-AND-SQUADS.md`) | 7b | `kit-gameplay` (`kit.ai`) | Implemented 2026-12-23, not reviewed |
 | F3-131 | `demo-fps`: a low-poly first-person level (`F3-131-DEMO-FPS.md`) | 7b | `demos/demo-fps` | Implemented 2026-12-23, not reviewed |
-| F3-132 | Conversations written in Ink (`F3-132-DIALOGUE.md`) | 7c | `kit.dialogue`, `tools/asset-tools`, editor | Draft 2026-12-23, for review |
-| F3-133 | The camera of a conversation (`F3-133-TALK-CAMERA.md`) | 7c | `kit.dialogue` | Draft 2026-12-23, for review |
-| F3-134 | Quests (`F3-134-QUESTS.md`) | 7c | `kit.quests`, editor | Draft 2026-12-23, for review |
-| F3-135 | Things in the hand, and equipment (`F3-135-EQUIPMENT.md`) | 7c | `ember.animation`, `kit.equipment` | Draft 2026-12-23, for review |
-| F3-136 | A clock, and people with a day (`F3-136-SCHEDULES.md`) | 7c | `kit.common`, `kit.ai`, editor | Draft 2026-12-23, for review |
-| F3-137 | `demo-rpg3d`: a village, a crypt, a quest (`F3-137-DEMO-RPG.md`) | 7c | `demos/demo-rpg3d` | Draft 2026-12-23, for review |
+| F3-132 | Conversations written in Ink (`F3-132-DIALOGUE.md`) | 7c | `kit.dialogue`, `tools/asset-tools`, editor | Implemented 2026-12-23 |
+| F3-133 | The camera of a conversation (`F3-133-TALK-CAMERA.md`) | 7c | `kit.dialogue` | Approved 2026-12-23 |
+| F3-134 | Quests (`F3-134-QUESTS.md`) | 7c | `kit.quests`, editor | Approved 2026-12-23 |
+| F3-135 | Things in the hand, and equipment (`F3-135-EQUIPMENT.md`) | 7c | `ember.animation`, `kit.equipment` | Approved 2026-12-23 |
+| F3-136 | A clock, and people with a day (`F3-136-SCHEDULES.md`) | 7c | `kit.common`, `kit.ai`, editor | Approved 2026-12-23 |
+| F3-137 | `demo-rpg3d`: a village, a crypt, a quest (`F3-137-DEMO-RPG.md`) | 7c | `demos/demo-rpg3d` | Approved 2026-12-23 |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

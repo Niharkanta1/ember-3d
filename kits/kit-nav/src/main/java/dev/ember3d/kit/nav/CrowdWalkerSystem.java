@@ -12,6 +12,7 @@ import dev.ember3d.kit.ai.Walker;
 import dev.ember3d.kit.ai.WayKind;
 import dev.ember3d.kit.character.CharacterController;
 import dev.ember3d.kit.character.CharacterMotor;
+import dev.ember3d.kit.common.Busy;
 import dev.ember3d.kit.common.Intent;
 import dev.ember3d.nav.CrowdAgent;
 import dev.ember3d.nav.CrowdLinkReached;
@@ -87,10 +88,16 @@ public final class CrowdWalkerSystem extends EntitySystem {
             crowd.finishLink(entity);
             t.linked = false;
         }
-        if (!w.active) {
+        boolean busy = w.active && !w.onLink() && world().has(entity, Busy.class);
+        if (!w.active || busy) {
             if (t != null) {
                 crowd.stop(entity);
                 told.remove(entity);
+            }
+            if (busy) {
+                Intent in = world().get(entity, Intent.class);
+                in.moveX = 0f;
+                in.moveZ = 0f;
             }
             return;
         }

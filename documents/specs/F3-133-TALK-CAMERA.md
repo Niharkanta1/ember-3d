@@ -1,6 +1,6 @@
 # F3-133 — The camera of a conversation
 
-- Status: Draft 2026-12-23, at template depth, for the developer's review ("Write 7c specs")
+- Status: Approved 2026-12-23 with its defaults ("Approve, start")
 - Phase: 7c
 - Module / package: `kit.dialogue`
 - Depends on: F3-132, F3-019 and F3-066 (cameras, probe), F3-026 (clips)

@@ -16,6 +16,7 @@ import dev.ember3d.event.internal.DefaultEventBus;
 import dev.ember3d.input.InputBindings;
 import dev.ember3d.input.internal.DefaultInput;
 import dev.ember3d.input.internal.GdxInputSource;
+import dev.ember3d.kit.common.Busy;
 import dev.ember3d.kit.common.Intent;
 import java.util.ArrayList;
 import java.util.List;
@@ -162,6 +163,20 @@ class CharacterControlsTest {
         src.keyDown(Keys.C);
         frame();
         assertThat(c.jumpAsked || c.jumpHeld || c.dropAsked).isFalse();
+    }
+
+    @Test
+    void busyItDoesNothing() {
+        world.add(hero, new Jump());
+        world.add(hero, new Busy());
+        controls.sideAxis.set(1f, 0f, 0f);
+        src.keyDown(Keys.SPACE);
+        src.keyDown(Keys.D);
+        frame();
+        assertThat(c.jumpAsked || c.moveX != 0f || c.moveZ != 0f).isFalse();
+        world.remove(hero, Busy.class);
+        frame();
+        assertThat(c.moveX).as("the key is still held").isEqualTo(1f);
     }
 
     @Test

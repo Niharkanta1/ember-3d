@@ -6,7 +6,9 @@ description = 'Ember3D gameplay kit: feature packages dev.ember3d.kit.* (ADR3-00
 
 dependencies {
     api project(':ember-core')
+    implementation libs.blade.ink   // kit.dialogue only; no Ink type is in its API (F3-132)
     testImplementation testFixtures(project(':ember-core'))
+    testImplementation libs.gdx.backend.headless   // files for the conversation box's font (F3-132)
     // pointer rays in the character control tests update a camera (F3-028), which needs libGDX's natives
     testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
 }

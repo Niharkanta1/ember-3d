@@ -7,6 +7,7 @@ gdxControllers = "2.2.4"   # gamepads
 gdxGltf = "2.3.0"          # from JitPack; spike S3-01 (2026-12-03), register entry pending the finding's acceptance
 xjolt = "5.3.0.2"          # physics (ADR3-005, accepted 2026-12-16); Android needs minSdk 29
 jparser = "1.0.0"          # what xjolt 5.3.0.2 was built with
+bladeInk = "1.2.1"         # conversations written in Ink (kit.dialogue, F3-132); as in Ember2D
 recast4j = "1.5.12"        # navmeshes (ADR3-008, S3-04); Android needs minSdk 24
 junit = "6.1.3"
 assertj = "3.27.7"
@@ -52,6 +53,8 @@ recast4j-recast = { module = "org.recast4j:recast", version.ref = "recast4j" }
 recast4j-detour = { module = "org.recast4j:detour", version.ref = "recast4j" }
 recast4j-crowd = { module = "org.recast4j:detour-crowd", version.ref = "recast4j" }
 recast4j-tilecache = { module = "org.recast4j:detour-tile-cache", version.ref = "recast4j" }
+
+blade-ink = { module = "com.bladecoder.ink:blade-ink", version.ref = "bladeInk" }
 
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }

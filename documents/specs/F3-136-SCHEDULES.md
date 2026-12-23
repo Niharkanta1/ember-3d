@@ -1,6 +1,6 @@
 # F3-136 — A clock, and people with a day
 
-- Status: Draft 2026-12-23, at template depth, for the developer's review ("Write 7c specs")
+- Status: Approved 2026-12-23 with its defaults ("Approve, start")
 - Phase: 7c
 - Module / package: `kit.common` (`WorldClock`), `kit.ai` (schedules)
 - Depends on: F3-030 (brains), F3-100 (walkers), F3-098 (doors and links), F3-072 and F3-124 (environments)

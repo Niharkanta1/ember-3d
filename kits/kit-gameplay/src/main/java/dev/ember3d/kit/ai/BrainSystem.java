@@ -6,6 +6,7 @@ import dev.ember3d.core.Phase;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.EntitySystem;
 import dev.ember3d.ecs.World;
+import dev.ember3d.kit.common.Busy;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -41,6 +42,9 @@ public final class BrainSystem extends EntitySystem {
 
     @Override
     protected void process(int entity, float delta) {
+        if (world().has(entity, Busy.class)) {
+            return;
+        }
         Brain b = world().get(entity, Brain.class);
         if (b.requested != null) {
             b.state = b.requested;

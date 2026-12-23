@@ -198,7 +198,7 @@ final class Exits {
     }
 
     /** The map object's name, also for an entity of its prefab. */
-    private static String name(World world, int entity) {
+    static String name(World world, int entity) {
         for (int e = entity; e != World.NONE; e = world.has(e, Transform.class) ? world.transforms().getParent(e)
                 : World.NONE) {
             LevelNode node = world.get(e, LevelNode.class);

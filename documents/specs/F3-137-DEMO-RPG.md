@@ -1,6 +1,6 @@
 # F3-137 — `demo-rpg3d`: a village, a crypt, a quest
 
-- Status: Draft 2026-12-23, at template depth, for the developer's review ("Write 7c specs")
+- Status: Approved 2026-12-23 with its defaults ("Approve, start")
 - Phase: 7c
 - Module / package: `demos/demo-rpg3d`
 - Depends on: F3-132 to F3-136, F3-109 and F3-111 (tiles, dungeons), F3-113 (terrain), F3-117 (level scenes), F3-126

@@ -12,6 +12,7 @@ import dev.ember3d.ecs.EntitySystem;
 import dev.ember3d.ecs.Family;
 import dev.ember3d.ecs.World;
 import dev.ember3d.input.Input;
+import dev.ember3d.kit.common.Busy;
 import dev.ember3d.kit.common.Intent;
 import java.util.HashMap;
 import java.util.Map;
@@ -55,9 +56,11 @@ public final class CharacterControlsSystem extends EntitySystem {
     protected void process(int entity, float delta) {
         CharacterControls c = world().get(entity, CharacterControls.class);
         CharacterController controller = world().get(entity, CharacterController.class);
+        boolean busy = world().has(entity, Busy.class);
+        boolean locked = c.locked || busy;
         float x = 0f;
         float z = 0f;
-        if (!c.locked) {
+        if (!locked) {
             input.axis2(c.moveAxis, axis);
             float side = (float) Math.sqrt(c.sideAxis.x * c.sideAxis.x + c.sideAxis.z * c.sideAxis.z);
             if (side > 0f) {
@@ -88,11 +91,11 @@ public final class CharacterControlsSystem extends EntitySystem {
         Jump jump = world().get(entity, Jump.class);
         boolean can = jump != null || world().has(entity, WallMoves.class) || world().has(entity, LedgeGrab.class);
         String action = jump != null ? jump.action : "jump";
-        boolean reads = can && !c.locked && has(entity, action, true);
+        boolean reads = can && !locked && has(entity, action, true);
         boolean pressed = reads && input.justPressed(action);
         boolean held = reads && input.pressed(action);
-        boolean drops = !c.locked && has(entity, c.dropAction, false) && input.justPressed(c.dropAction);
-        controller.stickY = c.locked || c.sideAxis.isZero() ? 0f : axis.y;
+        boolean drops = !locked && has(entity, c.dropAction, false) && input.justPressed(c.dropAction);
+        controller.stickY = locked || c.sideAxis.isZero() ? 0f : axis.y;
         if (pressed && controller.stickY < DOWN && controller.grounded) {
             pressed = false;
             drops = true;
@@ -103,7 +106,7 @@ public final class CharacterControlsSystem extends EntitySystem {
         Intent intent = world().get(entity, Intent.class);
         if (intent != null) {
             intent.crouch = down;
-            if (eye != null) {
+            if (eye != null && !busy) {
                 intent.faceX = MathUtils.sinDeg(eye.yaw);
                 intent.faceZ = MathUtils.cosDeg(eye.yaw);
             }
@@ -114,7 +117,7 @@ public final class CharacterControlsSystem extends EntitySystem {
             intent.drop |= drops;
             return;
         }
-        if (eye != null) {
+        if (eye != null && !busy) {
             controller.faceX = MathUtils.sinDeg(eye.yaw);
             controller.faceZ = MathUtils.cosDeg(eye.yaw);
         }

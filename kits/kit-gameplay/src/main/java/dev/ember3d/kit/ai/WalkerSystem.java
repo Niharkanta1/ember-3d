@@ -8,6 +8,7 @@ import dev.ember3d.ecs.EntitySystem;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.EventBus;
+import dev.ember3d.kit.common.Busy;
 import dev.ember3d.kit.common.Intent;
 import java.util.Objects;
 
@@ -127,6 +128,12 @@ public final class WalkerSystem extends EntitySystem {
             return;
         }
         in.jumpHeld = false;
+        if (world().has(entity, Busy.class)) {   // it stands on its way; where it looks is up to who holds it
+            in.moveX = 0f;
+            in.moveZ = 0f;
+            w.sincePlan = Float.MAX_VALUE;
+            return;
+        }
         w.sincePlan += delta;
         float dx = w.target.x - here.x;
         float dz = w.target.z - here.z;

@@ -2956,6 +2956,9 @@ public final class Editor {
             prefabPanel = new PrefabPanel(context.assets(), schema, new FitWords(context.prefabs().registry()),
                     this::changeComponents);
             prefabPanel.pictures = pictures();
+            People people = new People(context.assets());
+            prefabPanel.names = (document, component, field) -> component.equals(People.COMPONENT)
+                    ? people.offers(field, document) : null;
         }
         return schema;
     }

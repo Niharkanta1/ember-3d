@@ -1,6 +1,6 @@
 # F3-135 — Things in the hand, and equipment
 
-- Status: Draft 2026-12-23, at template depth, for the developer's review ("Write 7c specs")
+- Status: Approved 2026-12-23 with its defaults ("Approve, start")
 - Phase: 7c
 - Module / package: `ember.animation` (`BoneAttachment`), `kit.equipment` (new)
 - Depends on: F3-045 (stats), F3-046 (inventory), F3-026 (animation), F3-089 (pose override)

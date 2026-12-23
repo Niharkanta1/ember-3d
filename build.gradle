@@ -44,6 +44,10 @@ subprojects {
         if (project.name == 'core' && project.file('../project.json').exists()) {
             project.afterEvaluate { project.apply from: rootProject.file('gradle/editor-project.gradle') }
         }
+        // Conversations (F3-132).
+        if (project.name == 'core' && rootProject.file("assets-src/${project.parent.name}/ink").isDirectory()) {
+            project.apply from: rootProject.file('gradle/ink.gradle')
+        }
     }
 }
 

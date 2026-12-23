@@ -138,6 +138,7 @@ final class MapEditor {
     private List<String> problems = List.of();
     private List<String> warnings = List.of();   // of exits; the map can be played all the same (F3-126)
     private final Exits exits;
+    private final People people;
     private boolean askForTarget;
     private LightCount lights;
     /** Why the environment cannot be shown, or null. */
@@ -206,6 +207,7 @@ final class MapEditor {
         this.hierarchy = new HierarchyPanel(this, previews, changes);
         this.components = new PrefabPanel(context.assets(), schema, null, this::changeComponents);
         this.exits = new Exits(context.assets(), previews);
+        this.people = new People(context.assets());
         components.names = this::names;
     }
 
@@ -318,7 +320,11 @@ final class MapEditor {
             warnings = List.of();
             lights = LightCount.of(world, (e, out) -> renderer.picking().bounds(world, e, out));
             Set<String> all = new LinkedHashSet<>(view.problems(
-                    whole -> warnings = List.copyOf(exits.check(whole, document.id()))));
+                    whole -> {
+                        List<String> found = exits.check(whole, document.id());
+                        found.addAll(people.check(whole, document.id()));
+                        warnings = List.copyOf(found);
+                    }));
             all.addAll(roomProblems());
             all.addAll(place.problems());
             if (environmentProblem != null && document.state().environment() != null
@@ -333,15 +339,18 @@ final class MapEditor {
         return problems;
     }
 
-    /** What may be wrong with exits; it does not keep the map from being played (F3-126). */
+    /** What may be wrong with exits (F3-126) and people (F3-132); it does not keep the map from being played. */
     List<String> warnings() {
         return warnings;
     }
 
     // ---- Exits (F3-126) ----
 
-    /** What an exit's fields can say. */
+    /** What the fields of an exit or of somebody to talk to can say. */
     private List<String> names(PrefabDocument of, String component, String field) {
+        if (component.equals(People.COMPONENT)) {
+            return people.offers(field, of);
+        }
         if (!component.equals(Exits.COMPONENT)) {
             return null;
         }

@@ -1,6 +1,7 @@
 package dev.ember3d.kit.nav;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.badlogic.gdx.math.RandomXS128;
 import com.badlogic.gdx.math.Vector3;
@@ -16,10 +17,12 @@ import dev.ember3d.event.internal.DefaultEventBus;
 import dev.ember3d.kit.ai.Walker;
 import dev.ember3d.kit.character.CharacterMotor;
 import dev.ember3d.kit.character.CharacterSystem;
+import dev.ember3d.kit.common.Busy;
 import dev.ember3d.kit.common.Intent;
 import dev.ember3d.nav.CrowdAgent;
 import dev.ember3d.nav.NavCrowd;
 import dev.ember3d.nav.NavMesh;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -35,6 +38,42 @@ class CrowdWalkersTest {
     private final World world = new World(false);
     private final DefaultEventBus events = new DefaultEventBus(false);
     private final Collision collision = new Collision(world, events);
+
+    @Test
+    void whoIsBusyStandsAndGoesOnAfterwards() {
+        NavMesh mesh = new MeshLevel().floor(0f, 0f, 0f, 32f, 32f).build();
+        NavKitBridge.addSystems(world, events, new NavMeshBackend(mesh, 2048, new NavCrowd(mesh)));
+        world.addSystem(new CharacterSystem(world, events, collision));
+        world.addSystem(new CollisionSystem(world, collision));
+        int e = world.create();
+        Vector3 at = world.add(e, new Transform()).position.set(2f, 0f, 16f);
+        world.add(e, new Collider()).radius = 0.4f;
+        world.add(e, new Mover());
+        world.add(e, new Intent());
+        world.add(e, new CharacterMotor()).speed = 4f;
+        world.add(e, new CrowdAgent()).mode = CrowdAgent.Mode.DESIRED_VELOCITY;
+        world.add(e, new Walker()).goTo(new Vector3(30f, 0f, 16f));
+        run(60);
+        float gone = at.x;
+        assertThat(gone).isGreaterThan(3f);
+        world.add(e, new Busy());
+        run(30);   // it slows down
+        float held = at.x;
+        run(60);
+        assertThat(at.x).isCloseTo(held, within(0.01f));
+        world.remove(e, Busy.class);
+        run(60);
+        assertThat(at.x).isGreaterThan(held + 2f);
+    }
+
+    private void run(int steps) {
+        TimeState time = new TimeState(STEP);
+        for (int i = 0; i < steps; i++) {
+            world.runPhase(Phase.FIXED, time);
+            events.beginFrame();
+            events.flush();
+        }
+    }
 
     private void wall(MeshLevel level, float x0, float z0, float x1, float z1) {
         level.box(x0, 0f, z0, x1, 3f, z1);

@@ -1,6 +1,6 @@
 # F3-134 — Quests
 
-- Status: Draft 2026-12-23, at template depth, for the developer's review ("Write 7c specs")
+- Status: Approved 2026-12-23 with its defaults ("Approve, start")
 - Phase: 7c
 - Module / package: `kit.quests` (new), editor check
 - Depends on: F3-029 (zones), `ember.save` (`WorldFlags`, `SaveData`); used with F3-132 and F3-046, without knowing them
