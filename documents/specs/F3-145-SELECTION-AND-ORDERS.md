@@ -1,6 +1,6 @@
 # F3-145 — Selection and orders
 
-- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
+- Status: Implemented 2026-12-23
 - Phase: 9
 - Module / package: `kit.selection`
 - Depends on: F3-020 (picking), F3-018 (decals), F3-144
@@ -64,3 +64,17 @@ need `kit.ai` and `kit.combat`. **Proposed:** `kit.selection` as here, on `kit.c
 
 ## Risks and questions
 **Proposed default:** left button selects, right button orders.
+
+## Implementation notes (2026-12-23)
+Criteria 1 and 2 are done in `SelectionTest`, 3 and 4 in `OrderQueueTest`. For 5, `SelectionTest` selects, frames and
+orders with real events of a mouse and of fingers; a whole match by fingers comes with F3-151.
+
+- **All who get the same `Order` object are a group.** F3-146 needs no other word for it.
+- **`Selection.frame`** takes shares of the window, not pixels, so it does not depend on the size of the window.
+- **`Orders` is a system:** it ends orders whose target is gone, so it must be added to the world, before the systems
+  that carry orders out. An order `stop` empties the queue and is never carried out itself.
+- **`Orders.only`** names the component an order needs; the others walk there instead.
+- **`SelectionControls`** reads mouse and fingers, **`SelectionRings`** and **`SelectionOverlay`** show the result. The
+  ring is a model of the game's.
+- Priority 0 stands for buildings; the first of a selection is the one of the highest priority.
+- Time on the phone is measured in `demo-strategy`.

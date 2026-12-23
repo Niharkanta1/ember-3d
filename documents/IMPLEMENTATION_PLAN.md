@@ -652,7 +652,7 @@ units the phone can carry. `kit.selection` picks and orders; a new `kit.strategy
 | S3-05 Hundreds of animated units | spike | Run 2026-12-23: yes, 200 on the phone and 500 on the desktop; finding accepted by the developer (`spikes/S3-05-UNITS.md`) | — |
 | I3-1500 Many animated models at once, and detail by distance | F3-143 | Implemented 2026-12-23 | S3-05 |
 | I3-1510 The camera of a strategy game | F3-144 | Implemented 2026-12-23 | — |
-| I3-1520 Selection and orders | F3-145 | Ready | I3-1510 |
+| I3-1520 Selection and orders | F3-145 | Implemented 2026-12-23 | I3-1510 |
 | I3-1530 Groups that walk, and formations | F3-146 | Ready | S3-05, I3-1520 |
 | I3-1540 Units that fight, and the fog of war | F3-147 | Ready | I3-1530 |
 | I3-1550 Resources, building and production | F3-148 | Ready | I3-1530 |
