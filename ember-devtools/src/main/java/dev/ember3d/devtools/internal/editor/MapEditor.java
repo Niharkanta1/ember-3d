@@ -135,10 +135,12 @@ final class MapEditor {
     private MapView view;
     private int shownRevision;
     private int checkedRevision;
+    private int checkedGeneration;
     private List<String> problems = List.of();
     private List<String> warnings = List.of();   // of exits; the map can be played all the same (F3-126)
     private final Exits exits;
     private final People people;
+    private final Quests quests;
     private boolean askForTarget;
     private LightCount lights;
     /** Why the environment cannot be shown, or null. */
@@ -208,6 +210,7 @@ final class MapEditor {
         this.components = new PrefabPanel(context.assets(), schema, null, this::changeComponents);
         this.exits = new Exits(context.assets(), previews);
         this.people = new People(context.assets());
+        this.quests = new Quests(context.assets(), exits);
         components.names = this::names;
     }
 
@@ -315,14 +318,16 @@ final class MapEditor {
 
     /** Asks the game's loader about the whole map, when it has changed since. */
     void check() {
-        if (checkedRevision != document.revision()) {
+        if (checkedRevision != document.revision() || checkedGeneration != context.assets().generation()) {
             checkedRevision = document.revision();
+            checkedGeneration = context.assets().generation();
             warnings = List.of();
             lights = LightCount.of(world, (e, out) -> renderer.picking().bounds(world, e, out));
             Set<String> all = new LinkedHashSet<>(view.problems(
                     whole -> {
                         List<String> found = exits.check(whole, document.id());
                         found.addAll(people.check(whole, document.id()));
+                        found.addAll(quests.check(whole, document.id()));
                         warnings = List.copyOf(found);
                     }));
             all.addAll(roomProblems());
@@ -339,7 +344,7 @@ final class MapEditor {
         return problems;
     }
 
-    /** What may be wrong with exits (F3-126) and people (F3-132); it does not keep the map from being played. */
+    /** What may be wrong with exits (F3-126), people (F3-132) and quests (F3-134); the map can be played all the same. */
     List<String> warnings() {
         return warnings;
     }

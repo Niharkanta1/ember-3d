@@ -12,6 +12,7 @@ a level and ties the pages together.
 | [Playing on a phone or emulator](play-on-device.md) | Allowing the computer, one click from map to phone, the phone's log, every message | I3-1162, 2026-12-22 |
 | [Exits from map to map](exits.md) | Linking maps: making an exit, its arrival, warnings, the lines a game needs | I3-1165, 2026-12-22 |
 | [People to talk to](people.md) | Who can be talked to, the story and its knots, warnings, writing and compiling Ink | I3-1360, 2026-12-23 |
+| [Quests](quests.md) | Writing quests, what is counted, warnings, the lines a game needs | I3-1370, 2026-12-23 |
 | [Undo, saving and recovery](saving.md) | Steps, saving, files changed by something else, after a crash | I3-1110, 2026-12-22 |
 | [The hierarchy and groups](hierarchy.md) | The tree of a map, its filter, groups and parents, copy between maps | I3-1120, 2026-12-22 |
 | [Prefabs with children](prefabs.md) | Building them, making them from a map's objects, changes of one object, unpacking | I3-1130, 2026-12-22 |

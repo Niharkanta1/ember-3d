@@ -1,6 +1,6 @@
 # F3-134 — Quests
 
-- Status: Approved 2026-12-23 with its defaults ("Approve, start")
+- Status: Implemented 2026-12-23. Approved 2026-12-23 with its defaults ("Approve, start")
 - Phase: 7c
 - Module / package: `kit.quests` (new), editor check
 - Depends on: F3-029 (zones), `ember.save` (`WorldFlags`, `SaveData`); used with F3-132 and F3-046, without knowing them
@@ -81,3 +81,22 @@ a stage that is gone goes back to the first stage that still exists before it, w
 
 ## Tests
 `QuestLogTest` (1 to 4), `QuestBookTest` (6), `QuestAllocationTest` (5).
+
+## Implementation notes (I3-1370, 2026-12-23)
+- **Zones** are told by the name of their entity, as `ZoneEntered` carries it (`zone:<name>`); the tag of a zone says
+  who may set it off, which would not tell two zones apart.
+- **`choice` stages are left out** of the usual order. In the example `keep` stands after `return`, and without this
+  rule the good end would go on into it.
+- **Added:** `finish(quest)`, `quests()` for a journal, `Objective`, `QuestBook.with` for several files,
+  `QuestBook.problems` for the editor. `advance` returns whether it could go there.
+- **Two kinds of mistakes:** `parse` refuses what cannot be played and names all of it at once; unreachable stages,
+  missing texts and unknown places are only told by the editor.
+- **What hearers of the events do** (tell, advance, start another quest) is taken up after the event, so that the order
+  stays as in the API review.
+- **Loading publishes nothing.** What a quest asks for by `have` and `flag` is looked at anew, so the flags and the bag
+  are loaded first.
+- **The editor** lists all quest files' mistakes among the warnings of the open map, and looks again when a file
+  changes. A place or text is not judged when a map or string table of another asset group is not loaded.
+- **Checked:** 3,130 tests, 0 failed, 6 skipped; the module checks; four Android debug builds; the
+  editor's window checks.
+- **Speed:** 100 open quests with 300 objectives take 0.0034 ms a step on the desktop at best, without garbage.

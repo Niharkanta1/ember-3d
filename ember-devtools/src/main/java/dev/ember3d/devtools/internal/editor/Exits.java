@@ -82,7 +82,8 @@ final class Exits {
         }
     }
 
-    private static List<Arrival> arrivals(World world, String map) {
+    /** The spawn points of a map that was loaded into this world. */
+    List<Arrival> arrivals(World world, String map) {
         List<Arrival> out = new ArrayList<>();
         IntArray entities = new IntArray();
         world.entities(entities);
