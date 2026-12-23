@@ -1,6 +1,6 @@
 # F3-147 — Units that fight, and the fog of war
 
-- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
+- Status: Implemented 2026-12-23
 - Phase: 9
 - Module / package: `kit.strategy`, `ember.render` (the darkened ground)
 - Depends on: F3-029 (weapons), F3-145, F3-146
@@ -64,3 +64,20 @@ within 0.25 s; the shade at most 0.5 ms a frame. No garbage.
 ## Risks and questions
 - **Proposed default:** hills block the view, buildings do not.
 - The shade is read by every surface shader, so it costs a little everywhere; it is left out of shaders while unused.
+
+## Implementation notes (2026-12-23)
+Criteria 1 to 3 are done in `UnitFightTest`, 4 to 6 in `FogOfWarTest`. The pictures of the shade and the times on the
+phone come with `demo-strategy` (F3-151); until then its shader has been compiled by no driver.
+
+- **`UnitFighter` holds the weapon itself**: damage, range, time between strikes, speed of the shot. The `Weapon` of
+  `kit.combat` finds its hits with rays and bodies, which units do not have. A strike hits whom it was meant for; an
+  arrow flies for a time and hits then (`ShotFlies` tells the game to draw it).
+- **`Health.invulnerableSeconds` does not count** against units, as many strike one at once.
+- **Whoever is hit** by one it does not see goes for them, unless it holds its place or has another order.
+- **An order to attack is done** when the target falls in the fight, and fails when it is gone otherwise or lost in the
+  fog.
+- **`FogSystem`** steps the `FogOfWar` of each team, as a world has one system of a kind. All look round once in 8
+  steps. Hills block the view if `setGround` was called; buildings never do.
+- **Ghosts:** what stands still and is destroyed unseen goes on being drawn, as models without anything else.
+- **`GroundShade`** is an interface like `Decals`; it is off again when the scene's world changes.
+- **Found on the way:** who walks past somebody who stands went to the wrong side, and pushed them along in front.

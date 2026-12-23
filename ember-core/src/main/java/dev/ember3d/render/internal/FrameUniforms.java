@@ -26,6 +26,9 @@ final class FrameUniforms {
     EnvironmentStage.Look look;
     SkyBlurs blurs;
 
+    /** The renderer's ground shade (F3-147). */
+    ShadePicture shade;
+
     /** This frame's see-through window (F3-081). */
     final WindowFrame window = new WindowFrame();
 

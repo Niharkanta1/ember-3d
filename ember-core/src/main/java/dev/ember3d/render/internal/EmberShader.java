@@ -49,6 +49,8 @@ final class EmberShader extends PBRShader {
     /** The environment's wind (F3-080): metres per second along X and Z, and the share gusts change. */
     private int uWind;
     private int uFogSky;
+    private int uShade;
+    private int uShadeArea;
     private int uFogLow;
     private int uFogLowColor;
     private int uShadowStrength;
@@ -90,6 +92,8 @@ final class EmberShader extends PBRShader {
         uSceneDepth = program.fetchUniformLocation("u_sceneDepth", false);
         uAmbientBelow = program.fetchUniformLocation("u_ambientBelow", false);
         uFogSky = program.fetchUniformLocation("u_emberFogSky", false);
+        uShade = program.fetchUniformLocation("u_emberShade", false);
+        uShadeArea = program.fetchUniformLocation("u_emberShadeArea", false);
         uFogLow = program.fetchUniformLocation("u_emberFogLow", false);
         uFogLowColor = program.fetchUniformLocation("u_emberFogLowColor", false);
         uShadowStrength = program.fetchUniformLocation("u_emberShadowStrength", false);
@@ -160,6 +164,9 @@ final class EmberShader extends PBRShader {
         if (uFogLowColor >= 0) {
             program.setUniformf(uFogLowColor, e.lowColor.r, e.lowColor.g, e.lowColor.b, e.lowColor.a);
         }
+        if (uShadeArea >= 0 && f.shade != null) {
+            program.setUniformf(uShadeArea, f.shade.x, f.shade.z, 1f / f.shade.sizeX(), 1f / f.shade.sizeZ());
+        }
         if (uShadowStrength >= 0) {
             program.setUniformf(uShadowStrength, e.shadowStrength);
         }
@@ -209,6 +216,9 @@ final class EmberShader extends PBRShader {
         if (uWindowMask >= 0) {
             Texture mask = provider.frame.window.mask;
             program.setUniformi(uWindowMask, context.textureBinder.bind(mask != null ? mask : provider.white()));
+        }
+        if (uShade >= 0 && provider.frame.shade != null) {
+            program.setUniformi(uShade, context.textureBinder.bind(provider.frame.shade.texture()));
         }
         if ((extras & ExtrasAttribute.FOG_PICTURES) != 0 && provider.frame.look != null) {
             fogSky.bindForFog(program, provider.frame.look, provider.frame.blurs, context, provider.white());

@@ -18,6 +18,8 @@ final class ExtrasAttribute extends Attribute {
     static final int SHADOW_FADE = 8;
     /** Times the softness, 1 or 2. */
     static final int SOFTNESS = 16;
+    /** The ground shade is on (F3-147). */
+    static final int GROUND_SHADE = 64;
 
     /** Pictures the fog reads; with fewer in the sky the rest have weight 0, so a blend compiles nothing. */
     static final int FOG_PICTURE_COUNT = 2;
@@ -61,8 +63,12 @@ final class ExtrasAttribute extends Attribute {
         if ((bits & SHADOW_FADE) != 0) {
             b.append("#define emberShadowFadeFlag\n");
         }
-        if (bits / SOFTNESS > 0) {
-            b.append("#define EMBER_SHADOW_SOFTNESS ").append(bits / SOFTNESS).append('\n');
+        int softness = bits / SOFTNESS & 3;
+        if (softness > 0) {
+            b.append("#define EMBER_SHADOW_SOFTNESS ").append(softness).append('\n');
+        }
+        if ((bits & GROUND_SHADE) != 0) {
+            b.append("#define emberGroundShadeFlag\n");
         }
         return b.toString();
     }

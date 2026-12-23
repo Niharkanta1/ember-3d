@@ -4,11 +4,20 @@
 #include "ember/env.glsl"
 #include "ember/fog.glsl"
 
+#ifdef emberGroundShadeFlag
+uniform sampler2D u_emberShade;      // from above, a texel a cell (F3-147)
+uniform vec4 u_emberShadeArea;       // its corner, 1 / its size in metres
+#endif
+
 // Writes out_FragColor from a linear colour: the model's flash (Model.flash, F3-016), gamma correction, fog, the
 // material's blending and alpha test (alpha from baseColor), and the clipping plane.
 void ember_writeColor(vec3 color, vec4 baseColor)
 {
 	color = mix(color, u_modelFlash.rgb, u_modelFlash.a);
+#ifdef emberGroundShadeFlag
+	float shade = texture(u_emberShade, (v_position.xz - u_emberShadeArea.xy) * u_emberShadeArea.zw).r;
+	color *= shade * shade;   // about as bright on the screen as the number says
+#endif
 #ifdef GAMMA_CORRECTION
 	out_FragColor = vec4(pow(color, vec3(1.0 / GAMMA_CORRECTION)), baseColor.a);
 #else

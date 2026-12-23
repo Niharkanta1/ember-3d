@@ -116,6 +116,8 @@ public final class SceneLights implements Disposable {
     private final Vector3 center = new Vector3();
     /** Low fog, fog in the sky's colour and soft shadows (F3-073); in the environment only while one is on. */
     final ExtrasAttribute extras = new ExtrasAttribute();
+    /** Whether the renderer's ground shade is on this frame (F3-147). */
+    boolean groundShade;
     private final AmbientBelowAttribute ambientBelow = new AmbientBelowAttribute();
     /** What ambient light on faces that look down has more than on those that look up (F3-072); may be negative. */
     final Vector3 below = ambientBelow.value;
@@ -547,6 +549,9 @@ public final class SceneLights implements Disposable {
             if (softness > 0 || extras.shadowStrength < 1f || look.shadowFade) {
                 bits |= ExtrasAttribute.SHADOW_FADE;
             }
+        }
+        if (groundShade) {
+            bits |= ExtrasAttribute.GROUND_SHADE;
         }
         extras.bits = bits;
         if (bits == 0) {

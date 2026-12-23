@@ -16,6 +16,7 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.render.Environments;
 import dev.ember3d.render.GraphicsLevel;
 import dev.ember3d.render.GraphicsSettings;
+import dev.ember3d.render.GroundShade;
 import dev.ember3d.render.Lighting;
 import dev.ember3d.render.Materials;
 import dev.ember3d.render.Picking;
@@ -65,6 +66,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private AirSink air;
     private final Runnable rebindScene;
     private final SeeThroughWindow window;
+    private final ShadePicture groundShade = new ShadePicture();
     private WorldPass worldPass;
     private int nearLayer = -1;
     private float nearFieldOfView = 55f;
@@ -349,6 +351,7 @@ public final class GdxRenderer implements Renderer, Disposable {
             worldPass.setSceneDepth(() -> current.post().sceneDepth(), () -> current.post().hasSceneDepth());
             worldPass.setWireframe(wireframe);
             worldPass.setSeeThrough(window);
+            worldPass.setGroundShade(groundShade);
             worldPass.setNearLayer(nearLayer, nearFieldOfView);
             worldPass.setDecals(decals);
             for (BillboardSource source : billboards) {
@@ -390,6 +393,11 @@ public final class GdxRenderer implements Renderer, Disposable {
     @Override
     public SeeThroughWindow seeThrough() {
         return window;
+    }
+
+    @Override
+    public GroundShade groundShade() {
+        return groundShade;
     }
 
     @Override
@@ -560,6 +568,7 @@ public final class GdxRenderer implements Renderer, Disposable {
             worldPass = null;
         }
         views.dispose();
+        groundShade.dispose();
         materials.dispose();
         batch.dispose();
     }

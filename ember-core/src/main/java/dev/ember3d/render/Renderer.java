@@ -102,6 +102,9 @@ public interface Renderer {
      */
     SeeThroughWindow seeThrough();
 
+    /** Darkens parts of the world seen from above (F3-147), such as what nobody sees; off at start. */
+    GroundShade groundShade();
+
     /**
      * The share of the window's width and height the world is drawn at, 0.25 to 1 (F3-052); 1 at start. Below 1 the
      * world is drawn smaller and scaled up smoothly, which saves a GPU limited by its pixels; the UI stays sharp. Not

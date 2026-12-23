@@ -567,6 +567,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             animator.beginFrame(world, delta, alpha);
             animator.attach(poser);
         }
+        if (frame.shade != null) {
+            frame.shade.advance(delta);
+            lights.groundShade = frame.shade.active();
+        }
         lights.update(world, alpha, lighting, camera, clearColor, library.devMode(), scenes.environment, stage);
         extras();
         DirectionalShadowLight shadowLight = lights.shadowLightThisFrame();
@@ -1179,6 +1183,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         }
     }
 
+    /** The renderer's ground shade (F3-147). */
+    void setGroundShade(ShadePicture shade) {
+        frame.shade = shade;
+    }
+
     /** Where decals come from (F3-018); the renderer's, so they outlive the world pass's GL objects. */
     public void setDecals(DecalPool pool) {
         this.decalPool = Objects.requireNonNull(pool, "pool");
@@ -1463,6 +1472,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             instances.clear();
             clearGroups();
             decalPool.clear();   // decals belong to the world they were placed in (F3-018)
+            if (frame.shade != null) {
+                frame.shade.clear();
+            }
             for (int i = 0; i < billboards.size; i++) {
                 billboards.get(i).source().clear();   // and so do particles (F3-031)
             }

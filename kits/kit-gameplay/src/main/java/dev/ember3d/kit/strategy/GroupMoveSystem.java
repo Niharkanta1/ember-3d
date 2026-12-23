@@ -938,7 +938,7 @@ public final class GroupMoveSystem extends EntitySystem {
                     boolean against = walking && otherWalks && wx * wantX[o] + wz * wantZ[o] < -0.2f;
                     if (walking && ahead > 0.3f && (against || !otherWalks) && d < body + 1.2f) {
                         // round it: those who come keep to the right, those who stand are passed on the nearer side
-                        float side = against ? 1f : wx * dz - wz * dx < 0f ? 1f : -1f;
+                        float side = against ? 1f : wx * dz - wz * dx > 0f ? 1f : -1f;
                         float s = (1f - Math.max(0f, d - body) / 1.2f) * (against ? 1f : 0.9f);
                         px += -wz * s * side;
                         pz += wx * s * side;
@@ -949,8 +949,22 @@ public final class GroupMoveSystem extends EntitySystem {
                     float room = body * 1.35f;
                     if (d < room && !firm) {
                         float s = (1f - d / room) * (walking ? 1.1f : otherWalks ? 1.6f : 0.5f);
-                        px += dx * s;
-                        pz += dz * s;
+                        if (!walking && otherWalks) {   // aside, not along in front of who comes
+                            float along = dx * wantX[o] + dz * wantZ[o];
+                            float ox = dx - along * wantX[o];
+                            float oz = dz - along * wantZ[o];
+                            float l = (float) Math.sqrt(ox * ox + oz * oz);
+                            if (l < 0.05f) {
+                                ox = -wantZ[o];
+                                oz = wantX[o];
+                                l = 1f;
+                            }
+                            px += ox / l * s;
+                            pz += oz / l * s;
+                        } else {
+                            px += dx * s;
+                            pz += dz * s;
+                        }
                     }
                     if (d < body && !firm) {
                         // those who meet may squeeze past each other for a moment

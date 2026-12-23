@@ -138,9 +138,10 @@ class BuiltInShadersTest {
                 | ExtrasAttribute.FOG_PICTURES | ExtrasAttribute.SHADOW_FADE | 2 * ExtrasAttribute.SOFTNESS))
                 .isEqualTo("#define emberLowFogFlag\n#define emberFogSkyFlag\n#define EMBER_SKY_PICTURES 2\n"
                         + "#define emberShadowFadeFlag\n#define EMBER_SHADOW_SOFTNESS 2\n");
+        assertThat(ExtrasAttribute.defines(ExtrasAttribute.GROUND_SHADE)).isEqualTo("#define emberGroundShadeFlag\n");
         for (String id : List.of("ember.pbr", "ember.toon", "ember.water")) {
             String text = library.entry(id).fragment.text;
-            assertThat(text).as(id).contains("#ifdef emberLowFogFlag").contains("vec3 ember_skyGradient(vec3 dir)");
+            assertThat(text).as(id).contains("#ifdef emberGroundShadeFlag").contains("#ifdef emberLowFogFlag").contains("vec3 ember_skyGradient(vec3 dir)");
         }
         assertThat(library.entry("ember.toon").fragment.text).contains("#define EMBER_SHADOW_STEPPED");
     }
