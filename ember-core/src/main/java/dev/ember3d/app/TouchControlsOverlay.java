@@ -1,6 +1,7 @@
 package dev.ember3d.app;
 
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture.TextureFilter;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.GlyphLayout;
@@ -18,9 +19,13 @@ import dev.ember3d.ui.UiSkins;
  * drawables: the generated pixel look by default, or a game's own drawables from the skin asset named by
  * {@code EngineConfig.touchControlsSkin} (any of {@code touch-base}, {@code touch-knob}, {@code touch-button},
  * {@code touch-button-down}, {@code touch-dpad}, {@code touch-dpad-down}). Held parts are drawn brighter; controls
- * that are not live (another input context on top) are not drawn. Created on first use.
+ * that are not live (another input context on top) are not drawn. Labels are white with a dark edge, to be read on any
+ * ground, and smaller where their button is too narrow. Created on first use.
  */
 final class TouchControlsOverlay implements Disposable {
+
+    /** How much of a button's width its label may take. */
+    private static final float LABEL_WIDTH = 0.82f;
 
     private final Skin defaults = UiSkins.touch();
     private final Skin custom;
@@ -30,6 +35,8 @@ final class TouchControlsOverlay implements Disposable {
 
     TouchControlsOverlay(Skin custom) {
         this.custom = custom;
+        font.getRegion().getTexture().setFilter(TextureFilter.Linear, TextureFilter.Linear);
+        font.setUseIntegerPositions(false);
     }
 
     private Drawable drawable(String name) {
@@ -69,7 +76,6 @@ final class TouchControlsOverlay implements Disposable {
             batch.setColor(1f, 1f, 1f, Math.min(1f, alpha * (held ? 2.2f : 0.8f)));
             draw(batch, drawable("touch-knob"), controls.aimKnobX(), controls.aimKnobY(), r * 0.45f);
         }
-        font.getData().setScale(Math.max(1f, Math.round(controls.density() * 1.5f)));
         for (int i = 0; i < controls.buttonCount(); i++) {
             if (!controls.buttonShown(i)) {
                 continue;
@@ -81,13 +87,32 @@ final class TouchControlsOverlay implements Disposable {
             draw(batch, drawable(down ? "touch-button-down" : "touch-button"), x, y, controls.buttonRadius(i));
             String label = config.buttons().get(i).label();
             if (!label.isEmpty()) {
-                font.setColor(0.1f, 0.1f, 0.15f, Math.min(1f, alpha * 2.5f));
-                layout.setText(font, label);
-                font.draw(batch, layout, x - layout.width / 2f, y + layout.height / 2f);
+                label(batch, label, x, y, controls.buttonRadius(i), Math.max(1f, controls.density() * 1.5f),
+                        Math.min(1f, alpha * 2.5f));
             }
         }
         batch.end();
         batch.setColor(Color.WHITE);
+    }
+
+    private void label(Batch batch, String text, float x, float y, float radius, float scale, float alpha) {
+        font.getData().setScale(scale);
+        font.setColor(0.05f, 0.05f, 0.1f, alpha * 0.6f);
+        layout.setText(font, text);
+        float room = radius * 2f * LABEL_WIDTH;
+        if (layout.width > room) {
+            font.getData().setScale(scale * room / layout.width);
+            layout.setText(font, text);
+        }
+        float left = x - layout.width / 2f;
+        float top = y + layout.height / 2f;
+        float edge = Math.max(1f, font.getData().scaleX * 0.7f);
+        for (int i = 0; i < 4; i++) {
+            font.draw(batch, layout, left + (i < 2 ? -edge : edge), top + (i % 2 == 0 ? -edge : edge));
+        }
+        font.setColor(1f, 1f, 1f, alpha);
+        layout.setText(font, text);
+        font.draw(batch, layout, left, top);
     }
 
     private static void draw(Batch batch, Drawable drawable, float x, float y, float radius) {

@@ -116,8 +116,9 @@ not with a finger.
 stopped there; and it skipped every line in one frame, so that it measured walking. Lines now stay 1.5 s, and both
 tables have the new numbers for `talk`. `phone-fps.sh` could take a game that had just finished for one that stopped.
 
-**Seen on the phone, left as it is:** the engine's touch buttons have nearly black labels, hard to read in the crypt,
-and "Jump" is wider than its button. Somebody who stands between the camera and the two who talk hides them.
+**Seen on the phone:** the engine's touch buttons had nearly black labels, hard to read in the crypt,
+and "Jump" was wider than its button; both mended the same day (`TouchControlsOverlay`). Left as it is: somebody who
+stands between the camera and the two who talk hides them.
 
 **Checked:** 3,181 tests, 0 failed, 6 skipped; the module and release checks; five Android debug builds; the editor's window
 checks and the part `rpg`. The window checks failed once from the moment their window no longer got the keys, and passed
