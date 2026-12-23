@@ -1,6 +1,6 @@
 # F3-147 — Units that fight, and the fog of war
 
-- Status: Draft 2026-12-23, for the developer's review
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 9
 - Module / package: `kit.strategy`, `ember.render` (the darkened ground)
 - Depends on: F3-029 (weapons), F3-145, F3-146

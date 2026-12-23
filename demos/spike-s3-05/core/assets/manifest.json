@@ -1,0 +1,71 @@
+{
+ "version": 1,
+ "assets": [
+  {
+   "id": "model.dummy",
+   "path": "models/dummy.glb",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "texture.skin",
+   "path": "textures/skin.png",
+   "type": "texture",
+   "group": "global"
+  },
+  {
+   "id": "texture.poses",
+   "path": "textures/poses.png",
+   "type": "texture",
+   "group": "global"
+  },
+  {
+   "id": "glsl.unit.vert",
+   "path": "shaders/unit.vert",
+   "type": "glsl",
+   "group": "global"
+  },
+  {
+   "id": "glsl.unit.frag",
+   "path": "shaders/unit.frag",
+   "type": "glsl",
+   "group": "global"
+  },
+  {
+   "id": "glsl.pose",
+   "path": "shaders/pose.glsl",
+   "type": "glsl",
+   "group": "global"
+  },
+  {
+   "id": "shader.unit",
+   "path": "shaders/unit.shader.json",
+   "type": "shader",
+   "group": "global"
+  },
+  {
+   "id": "material.unit",
+   "path": "materials/unit.material.json",
+   "type": "material",
+   "group": "global"
+  },
+  {
+   "id": "material.unit-snap",
+   "path": "materials/unit-snap.material.json",
+   "type": "material",
+   "group": "global"
+  },
+  {
+   "id": "material.ground",
+   "path": "materials/ground.material.json",
+   "type": "material",
+   "group": "global"
+  },
+  {
+   "id": "env.field",
+   "path": "environments/field.env.json",
+   "type": "environment",
+   "group": "global"
+  }
+ ]
+}

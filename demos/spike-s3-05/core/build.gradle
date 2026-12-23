@@ -1,0 +1,10 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Spike S3-05 (units, throwaway): game code shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    implementation libs.gdx.gltf     // to bake the poses
+}

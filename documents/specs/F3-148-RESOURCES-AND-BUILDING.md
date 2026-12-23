@@ -1,6 +1,6 @@
 # F3-148 — Resources, building and production
 
-- Status: Draft 2026-12-23, for the developer's review
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 9
 - Module / package: `kit.strategy`
 - Depends on: F3-145, F3-146, F3-105 (prefabs), F3-090 (rules for places)

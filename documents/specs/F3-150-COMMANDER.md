@@ -1,6 +1,6 @@
 # F3-150 — A computer player
 
-- Status: Draft 2026-12-23, for the developer's review
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 9
 - Module / package: `kit.strategy`
 - Depends on: F3-145 to F3-148

@@ -1,6 +1,6 @@
 # F3-151 — `demo-strategy`: a skirmish
 
-- Status: Draft 2026-12-23, for the developer's review
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 9
 - Module / package: `demos/demo-strategy`
 - Depends on: F3-143 to F3-148, F3-150, F3-117 (level scenes)

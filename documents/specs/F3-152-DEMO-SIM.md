@@ -1,6 +1,6 @@
 # F3-152 — `demo-sim`: a small colony
 
-- Status: Draft 2026-12-23, for the developer's review
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 9
 - Module / package: `demos/demo-sim`
 - Depends on: F3-143, F3-144, F3-148, F3-149

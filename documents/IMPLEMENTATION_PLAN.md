@@ -16,7 +16,7 @@
 | S3-09 | Ragdolls with xJolt: can they drive our skinned glTF models, and what do 6 cost on the phone beside 150 bodies? | 1 day | start of Phase 5b (GD3-002); planned 2026-12-18 (`spikes/S3-09-RAGDOLLS.md`) |
 | S3-10 | Generated ground: time to make an area (heights, mesh, physics collision, 100 props) while playing on the phone; same heights on every device; do props at rest on slopes fall asleep? | 1 day | start of Phase 5b (GD3-002); planned 2026-12-18 (`spikes/S3-10-GENERATED-GROUND.md`) |
 | S3-04 | recast4j: licence, Android build, navmesh build time for a 100×100 m level, path and crowd costs | 1 day | run 2026-12-21 on desktop and the API 23 and 24 emulators (`spikes/S3-04-RECAST4J.md`); phone rounds pending |
-| S3-05 | Instancing, LOD and culling for 500 units in libGDX 3D; what is left on the emulator? | 2 days | start of Phase 9; planned 2026-12-23 for the phone instead of the emulator (`spikes/S3-05-UNITS.md`) |
+| S3-05 | Instancing, LOD and culling for 500 units in libGDX 3D; what is left on the emulator? | 2 days | run 2026-12-23 on desktop and the phone instead of the emulator: yes; finding proposed (`spikes/S3-05-UNITS.md`) |
 | S3-06 | The semirealistic desktop pipeline: gdx-gltf forward versus clustered forward or deferred, SSAO and cascaded shadows on GL 3.3 at 1080p | 3 days | start of Phase 10 |
 
 ## Phase 0 — Foundation (port)
@@ -642,22 +642,22 @@ physics; `kit.physics` turns the wheels.
 | I3-1450 `demo-racing` and its budgets | F3-142 | Done 2026-12-23, on desktop and phone; all budgets met | all above |
 | G3-8 Guide chapter `08-racing.md` | — | Approved 2026-12-23; **the gate is met** | I3-1450 |
 
-## Phase 9 — Simulation and strategy (specs drafted 2026-12-23, for the developer's review)
+## Phase 9 — Simulation and strategy (specs approved 2026-12-23)
 Hundreds of units, ordered about on a map, and people who work by themselves. The spike comes first: it decides how many
 units the phone can carry. `kit.selection` picks and orders; a new `kit.strategy` carries the orders out (F3-145).
 
 **At a glance:**
 | Task | Spec | Status | Needs |
 |---|---|---|---|
-| S3-05 Hundreds of animated units | spike | Planned (`spikes/S3-05-UNITS.md`) | — |
-| I3-1500 Many animated models at once, and detail by distance | F3-143 | Draft, not reviewed | S3-05 |
-| I3-1510 The camera of a strategy game | F3-144 | Draft, not reviewed | — |
-| I3-1520 Selection and orders | F3-145 | Draft, not reviewed | I3-1510 |
-| I3-1530 Groups that walk, and formations | F3-146 | Draft, not reviewed | S3-05, I3-1520 |
-| I3-1540 Units that fight, and the fog of war | F3-147 | Draft, not reviewed | I3-1530 |
-| I3-1550 Resources, building and production | F3-148 | Draft, not reviewed | I3-1530 |
-| I3-1560 Colonists, jobs and time controls | F3-149 | Draft, not reviewed | I3-1550 |
-| I3-1570 A computer player | F3-150 | Draft, not reviewed | I3-1540, I3-1550 |
-| I3-1580 `demo-strategy` and its budgets | F3-151 | Draft, not reviewed | I3-1500, I3-1570 |
-| I3-1590 `demo-sim` and its budgets | F3-152 | Draft, not reviewed | I3-1500, I3-1560 |
+| S3-05 Hundreds of animated units | spike | Run 2026-12-23: yes, 200 on the phone and 500 on the desktop; finding proposed (`spikes/S3-05-UNITS.md`) | — |
+| I3-1500 Many animated models at once, and detail by distance | F3-143 | Ready | S3-05 |
+| I3-1510 The camera of a strategy game | F3-144 | Ready | — |
+| I3-1520 Selection and orders | F3-145 | Ready | I3-1510 |
+| I3-1530 Groups that walk, and formations | F3-146 | Ready | S3-05, I3-1520 |
+| I3-1540 Units that fight, and the fog of war | F3-147 | Ready | I3-1530 |
+| I3-1550 Resources, building and production | F3-148 | Ready | I3-1530 |
+| I3-1560 Colonists, jobs and time controls | F3-149 | Ready | I3-1550 |
+| I3-1570 A computer player | F3-150 | Ready | I3-1540, I3-1550 |
+| I3-1580 `demo-strategy` and its budgets | F3-151 | Ready | I3-1500, I3-1570 |
+| I3-1590 `demo-sim` and its budgets | F3-152 | Ready | I3-1500, I3-1560 |
 | G3-9 Guide chapter `09-strategy-and-simulation.md` | — | To be written; the exit gate | I3-1580, I3-1590 |

@@ -1,6 +1,6 @@
 # F3-145 — Selection and orders
 
-- Status: Draft 2026-12-23, for the developer's review
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 9
 - Module / package: `kit.selection`
 - Depends on: F3-020 (picking), F3-018 (decals), F3-144

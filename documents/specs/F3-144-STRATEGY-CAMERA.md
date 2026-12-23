@@ -1,6 +1,6 @@
 # F3-144 — The camera of a strategy game
 
-- Status: Draft 2026-12-23, for the developer's review
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 9
 - Module / package: `ember.camera`, `ember.input`
 - Depends on: F3-019 (top-down camera), F3-020 (picking)

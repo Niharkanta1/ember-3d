@@ -1,6 +1,6 @@
 # F3-143 — Many animated models at once, and detail by distance
 
-- Status: Draft 2026-12-23, for the developer's review
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 9
 - Module / package: `ember.render`, `ember.animation`
 - Depends on: S3-05, F3-018 (instancing), F3-036 (culling), F3-067 (animation)
@@ -15,7 +15,7 @@ Hundreds of animated characters and buildings for the price of a few draw calls,
 - **`BakedAnimator`** (component): clip, time, speed, loop; written: finished. It shows one clip at a time and changes
   from one to the next at once.
 - **Baking** when the model is loaded, in memory: every clip named in the asset's manifest entry, as bone matrices in a
-  texture. No new file format.
+  texture, 60 poses a second (S3-05: with 30 a quick clip is up to 37 mm off). No new file format.
 - **`tint` per copy:** a team's colour, on the parts whose material says so.
 - **`DetailLevels`** (component): up to three models, each with the size on screen below which the next one is taken,
   and a size below which nothing is drawn. It changes back a little later than it changes, so nothing flickers.
@@ -23,7 +23,9 @@ Hundreds of animated characters and buildings for the price of a few draw calls,
 
 ## Non-goals
 Blending clips, animation layers, `PoseOverride`, ragdolls and bone attachments on baked models: a unit that needs one
-of them has a usual `Animator`. Making the simpler models: that is the asset's job. Hiding what stands behind things.
+of them has a usual `Animator`. Making the simpler models: that is the
+asset's job (S3-05: simplified by a script they look blotchy; at most 1000 triangles for the middle level). Hiding what
+stands behind things.
 
 ## API sketch
 ```java
@@ -58,5 +60,5 @@ of them has a usual `Animator`. Making the simpler models: that is the asset's j
 (5); the editor's component check (6).
 
 ## Risks and questions
-- Depends on S3-05. If it answers no, this spec is cut down to `DetailLevels`.
+- S3-05 answered yes on 2026-12-23 (`../spikes/S3-05-UNITS.md`).
 - **Proposed default:** no outlines on baked units, as each doubles the draws and vertices.

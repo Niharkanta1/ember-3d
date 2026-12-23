@@ -1,0 +1,46 @@
+{
+ "version": 1,
+ "vertex": "glsl.unit.vert",
+ "fragment": "glsl.unit.frag",
+ "features": [
+  "lit",
+  "instanced",
+  "shadowed",
+  "fog"
+ ],
+ "params": {
+  "poses": {
+   "type": "texture",
+   "default": null
+  },
+  "skinMap": {
+   "type": "texture",
+   "default": null
+  },
+  "smoothly": {
+   "type": "float",
+   "default": 1
+  },
+  "bands": {
+   "type": "float",
+   "default": 3
+  },
+  "bandSoftness": {
+   "type": "float",
+   "default": 0.05
+  },
+  "highlightThreshold": {
+   "type": "float",
+   "default": 0.6
+  },
+  "highlightStrength": {
+   "type": "float",
+   "default": 0.3
+  },
+  "shadowBrightness": {
+   "type": "float",
+   "default": 0.55
+  }
+ },
+ "fallback": "ember.unlit"
+}

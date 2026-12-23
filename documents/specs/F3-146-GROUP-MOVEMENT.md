@@ -1,6 +1,6 @@
 # F3-146 — Groups that walk, and formations
 
-- Status: Draft 2026-12-23, for the developer's review
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 9
 - Module / package: `kit.strategy`
 - Depends on: S3-05, F3-086 (flow fields over heights), F3-145
@@ -17,7 +17,8 @@ Two hundred units walk where they are sent, around buildings and past each other
 - **Formations:** `LINE`, `BLOCK`, `WEDGE`, `LOOSE`. Each unit gets the free place nearest to it, so ways do not cross;
   shooters stand behind. On the way the group goes as fast as its slowest, if the order says so.
 - **Arriving:** a group is there when most are and the rest can get no nearer; nobody pushes for a point for ever.
-- **Buildings** block cells while playing (`NavObstacles`); fields are made anew in parts.
+- **Buildings** block cells while playing (`NavObstacles`); fields are made anew in parts,
+  800 cells a step for all of them together (S3-05). Who is caught on a corner is pushed to its cell's middle.
 - **Orders** `move`, `patrol`, `hold` and `stop`.
 
 ## Non-goals
@@ -53,4 +54,5 @@ fields being made; desktop 500 units 1 ms. No garbage per step. At most 16 field
 `GroupMoveTest` (1, 2, 3, 5, 6), `FormationTest` (4), an allocation test and a benchmark.
 
 ## Risks and questions
-The number of units is what S3-05 finds. If the phone manages fewer, the demos get smaller armies there.
+- S3-05 moved 200 units on the phone in 1.1 ms a step, 4.0 ms at worst, so the worst step has nothing to spare.
+- In S3-05 those who walk against each other could stand in each other up to half their width. Criterion 3 is stricter.

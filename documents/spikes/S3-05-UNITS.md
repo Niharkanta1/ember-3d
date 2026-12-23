@@ -3,7 +3,7 @@
 - Time box: 2 days
 - Phase: start of Phase 9
 - Related spec/ADR: F3-018 and F3-080 (instancing), F3-036 (culling), F3-067 (animation), ADR3-011, S3-07, F3-101
-- Status: planned 2026-12-23, for the developer's review; not run
+- Status: run 2026-12-23 on desktop and the phone (release build); finding proposed
 
 ## Question
 Can the phone draw and move 200 animated units, and the development PC 500, at 60 frames a second? Yes or no, with
@@ -37,8 +37,69 @@ engine's modules, no download.
 Blending between baked clips, layers, ragdolls and things in the hand for units; combat; fog of war.
 
 ## Finding
-Not run yet.
+**Yes, for both.** The phone draws and moves 200 baked units at 60 frames a second in every view, with a shadow map. The
+desktop needs about 0.3 ms a frame for 500.
+
+![Baked units left, the engine's animators right; near and middle view](S3-05-desktop.png)
+
+**Phone** (RMX3461, Adreno 642L, *Medium*: scale 0.75; 200 units; pictures at the display):
+
+| Way, view, seconds | Over 20 ms | CPU a frame, median / 95% | Draw calls | Seen at most |
+|---|---|---|---|---|
+| Baked, middle, 30 | 0.06% | 5.0 / 6.4 ms | 3 | 135 |
+| Baked, middle, shadow, 30 | 0% | 5.6 / 6.4 ms | 3 + 3 | 146 |
+| Baked, near and far, with and without shadow, 8 each | 0% | 4.6 to 5.8 ms | 2 to 3 | 57 to 200 |
+| Baked, middle, shadow, no detail levels, 8 | **18.6%** | 4.7 / 6.9 ms | 2 | 150 |
+| Engine's animators, middle, 8 | 1.9% | 10.5 / 22.0 ms | 152 | 154 |
+| Engine's animators, middle, shadow, 8 | **28.2%** | 10.7 / 29.2 ms | 152 | 154 |
+| Engine's animators, far, shadow, 8 | 6.7% | 10.8 / 27.7 ms | 200 | 200 |
+| Baked, 500 units, three views, shadow, 8 each | 0% | 5.4 to 6.1 ms | 2 to 3 | 75 to 408 |
+| Baked, 500 units, all in one crowd, shadow, 8 | **9.9%** | 6.3 / 9.9 ms | 3 | 500 |
+
+The median was 16.7 ms in every row. An empty field takes 4.3 ms of CPU. The GPU's times (10 to 14 ms) say little, as
+the phone lowers its clock when it has time to spare.
+
+**Desktop** (RTX 4070, *High*, 500 units, shadow): baked 0.21 to 0.28 ms a frame, animators 1.2 to 2.4 ms.
+
+**Moving,** two groups of 100 towards each other through a gap of 4 m, 1 m cells, 128 x 128:
+
+| | Median | 99% | Worst |
+|---|---|---|---|
+| Phone, fields made with 4000 cells a step each | 0.92 ms | 2.1 ms | **11.8 ms** |
+| Phone, 1000 cells | 0.97 ms | 2.4 ms | **5.7 ms** |
+| Phone, 400 cells | 1.07 ms | 2.2 ms | 4.0 ms |
+| Desktop, 200 units | 0.04 ms | 0.13 ms | 1.1 ms |
+| Desktop, 500 units | 0.10 ms | 0.27 ms | 0.5 ms |
+
+On the desktop all units arrived in 20 of 20 starts, 200 within 19 s and 500 within 25 s.
+
+**Success, one by one**
+- Phone, drawing: met.
+- Phone, moving: met with 400 cells a step for each field, with nothing to spare at worst (3.98 ms). Two fields were
+  made at a time, not four. A new field is then ready after about 0.7 s; until then the old one serves.
+- Desktop: met.
+- Looks: poses are alike in pictures side by side. The developer has not judged them.
+
+**Surprises**
+- **30 poses a second are too few for quick clips:** corners are up to 37 mm off in the chop, 5 mm in walking. With 60
+  it is 5 mm and 1 mm, for twice a small texture (0.1 MB for three clips of 20 bones).
+- **Detail levels matter most on the phone,** more than draw calls. The dummy has 3760 triangles.
+- **Models simplified by a script look blotchy,** as the pictures show. Simpler models have to be made.
+- **Units got caught on corners:** a flow field goes from cell to cell and knows no width. Pushing them to their cell's
+  middle solved it.
+- Mixing two poses costs the phone nothing that could be measured.
+- Baking three clips took the phone 0.15 s.
+
+**Not checked:** how it looks on the phone's screen; memory freed again after an Android context loss; garbage; heat
+over minutes. The units' shadow map was drawn for its cost but not laid on the ground, as the engine leaves instanced
+models out of its own; F3-143 has to add that. Those who walk against each other may stand in each other up to half
+their width; how often they do was not counted (F3-146, criterion 3).
 
 ## Consequences
-Decides how F3-143 draws, how many units F3-146 and F3-151 promise, and whether outlines are possible for units.
-If A fails: B with fewer units, 60 on the phone, and F3-143 becomes detail levels only.
+- **F3-143** goes on as planned, with 60 poses a second and at most 1000 triangles for the middle level.
+- **F3-146** goes on with flow fields: 800 cells a step for all fields together, as measured with two, and the push off
+  corners.
+- **F3-151** keeps 200 units on the phone and 500 on the desktop. Up to 500 hold on the phone too, unless they all stand
+  in view.
+- Outlines stay off for units; they were not measured.
+- The spike's code (`demos/spike-s3-05`) stays apart and is not merged into the engine.
