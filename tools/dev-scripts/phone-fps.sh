@@ -12,7 +12,8 @@ sdk=${ANDROID_HOME:-$(sed -n 's/^sdk.dir=//p' local.properties | sed 's/\\:/:/; 
 adb="$sdk/platform-tools/adb.exe"
 package=${EMBER_PACKAGE:-dev.ember3d.demo.fps}   # phone-rpg.sh runs demo-rpg3d through here
 results=/sdcard/Android/data/$package/files/results.txt
-apk=demos/${EMBER_DEMO:-demo-fps}/android/build/outputs/apk/debug/android-debug.apk
+build=${EMBER_BUILD:-debug}   # or release, as players get it (demo-strategy)
+apk=demos/${EMBER_DEMO:-demo-fps}/android/build/outputs/apk/$build/android-$build.apk
 "$adb" install -r "$(cygpath -wa "$apk")" < /dev/null | tail -1
 "$adb" shell am force-stop $package < /dev/null
 "$adb" shell rm -f $results < /dev/null

@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "Strategy demo",
+  "core": ":demos:demo-strategy:core",
+  "project": "dev.ember3d.demo.strategy.StrategyProject",
+  "startMap": "map.fords"
+}

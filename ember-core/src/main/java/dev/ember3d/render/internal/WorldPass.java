@@ -1473,7 +1473,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             clearGroups();
             decalPool.clear();   // decals belong to the world they were placed in (F3-018)
             if (frame.shade != null) {
-                frame.shade.clear();
+                frame.shade.worldChanged();
             }
             for (int i = 0; i < billboards.size; i++) {
                 billboards.get(i).source().clear();   // and so do particles (F3-031)

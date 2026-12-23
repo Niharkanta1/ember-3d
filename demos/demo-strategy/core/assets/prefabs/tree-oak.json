@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.tree-oak", "material": "material.team", "instanced": true },
+  "Team": { "id": -1 },
+  "Selectable": { "kind": "wood", "radius": 0.8, "height": 2.4, "priority": 0 },
+  "ResourceNode": { "kind": "wood", "left": 120, "places": 3, "radius": 0.45, "vanishes": true }
+ }
+}

@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.range", "material": "material.team", "instanced": true },
+  "Health": { "max": 600, "destroyOnDeath": true },
+  "Team": { "id": 1 },
+  "Building": { "type": "range" },
+  "Selectable": { "kind": "range", "radius": 1.8, "height": 2.8, "priority": 0 },
+  "Armour": { "kind": "stone" },
+  "Sight": { "radius": 10 },
+  "Production": {}
+ }
+}

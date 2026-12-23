@@ -43,5 +43,6 @@ tasks.named('test') {
     inputs.dir(rootProject.file('demos/demo-fps/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(rootProject.file('demos/demo-rpg3d/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(rootProject.file('demos/demo-racing/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.file('demos/demo-strategy/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.property('writeLevels', System.getenv('EMBER_WRITE_LEVELS') ?: '')
 }

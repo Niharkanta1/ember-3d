@@ -1,5 +1,6 @@
 package dev.ember3d.kit.strategy;
 
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Array;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.EntityRef;
@@ -36,6 +37,14 @@ public final class Production {
     /** Whether one is ready and waits until the team has room for it. */
     public boolean waiting() {
         return waiting;
+    }
+
+    /** Where new units go, as x and z; false if they stay beside the building. */
+    public boolean place(Vector2 out) {
+        if (hasPlace) {
+            out.set(placeX, placeZ);
+        }
+        return hasPlace;
     }
 
     void giveAllBack(Stock stock) {

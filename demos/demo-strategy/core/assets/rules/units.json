@@ -1,0 +1,7 @@
+{ "version": 1,
+  "units": {
+    "worker": { "prefab": "prefab.worker", "price": { "wood": 30 }, "seconds": 9 },
+    "swordsman": { "prefab": "prefab.swordsman", "price": { "wood": 20, "gold": 20 }, "seconds": 11 },
+    "archer": { "prefab": "prefab.archer", "price": { "wood": 35, "gold": 10 }, "seconds": 11 },
+    "rider": { "prefab": "prefab.rider", "price": { "wood": 40, "gold": 45 }, "seconds": 15 },
+    "ram": { "prefab": "prefab.ram", "price": { "wood": 80, "gold": 30 }, "seconds": 18, "room": 2 } } }

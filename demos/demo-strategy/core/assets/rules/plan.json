@@ -1,0 +1,4 @@
+{ "version": 1, "main": "keep", "worker": "worker", "workers": 22, "house": "house",
+  "gather": { "wood": 3, "gold": 2 },
+  "build": ["house", "barracks", "store", "range", "tower", "stable", "barracks", "store", "tower"],
+  "army": { "swordsman": 4, "archer": 3, "rider": 2, "ram": 1 }, "attackWith": 8, "more": 4 }

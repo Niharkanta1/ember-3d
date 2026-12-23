@@ -423,10 +423,24 @@ anyway. They cast shadows when `renderer.graphics().instancedShadows` is on (*Hi
 
 **Team colours:** `Model.tint` multiplies the model's colours, on parts whose material sets `"tinted": 1` (`ember.toon`,
 `ember.pbr`, `ember.unlit`, and shaders with the feature `tinted`). Instanced copies each have their own.
+With `"tinted": 2` only a part takes the colour: the alpha of each vertex colour says how much, 0 for skin and iron, 1
+for a tunic or a flag, and the picture stays solid. One model and one draw call then serve all teams.
 
 **Detail by distance:** `DetailLevels` beside an instanced `Model` names a `middle` and a `far` model and the sizes on
 the screen below which they are drawn. `tools/dev-scripts/unit_levels.py` makes both from a glTF file in Blender.
 On a phone this is what lets hundreds of units through; aim at 1000 triangles for the middle one and 300 for the far.
+
+Without values of its own a model changes at 20% and 8% of the screen's height; `middleBelow` and `farBelow` change it.
+On a phone, 200 units drew in time only with 30% and 14% (`demo-strategy`).
+
+**Dark ground, as in a fog of war:** `renderer.groundShade()` darkens the world by a grid seen from above, one byte a
+cell, eased over time. `kit.strategy`'s `FogOfWar.shade` fills it (chapter 09).
+```java
+GroundShade shade = context.renderer().groundShade();
+shade.set(-48f, -48f, 96, 96, 1f);                    // corner, cells, metres a cell; in Scene.enter
+shade.cells().put(cellZ * 96 + cellX, (byte) 90);     // 0 black, 255 as it is
+shade.changed();
+```
 
 **Hundreds of animated units:** see chapter 02, "Crowds".
 

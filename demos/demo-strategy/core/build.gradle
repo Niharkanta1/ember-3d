@@ -1,0 +1,13 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Strategy demo (F3-151): a match against the computer on two maps; shared by all launchers.'
+
+dependencies {
+    api project(':ember-core')
+    implementation project(':kits:kit-gameplay')
+    testImplementation testFixtures(project(':ember-core'))
+    testImplementation libs.gdx.backend.headless   // the match without a window
+    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+}

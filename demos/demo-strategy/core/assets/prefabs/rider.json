@@ -1,0 +1,17 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.72, 0.72, 0.72] },
+  "Model": { "asset": "model.rider", "material": "material.team", "instanced": true },
+  "BakedAnimator": { "clip": "Idle" },
+  "Health": { "max": 90, "destroyOnDeath": true },
+  "Team": { "id": 1 },
+  "Selectable": { "kind": "rider", "radius": 0.72, "height": 1.7, "priority": 2 },
+  "Unit": { "speed": 5.2, "radius": 0.62, "rank": 0 },
+  "OrderQueue": {},
+  "Armour": { "kind": "iron" },
+  "Sight": { "radius": 13 },
+  "UnitFighter": { "weapon": "spear", "damage": 13, "every": 1.2, "range": 0.9, "strikeAfter": 0.4 },
+  "DetailLevels": { "middle": "model.rider-middle", "far": "model.rider-far", "middleBelow": 0.3, "farBelow": 0.14 }
+ }
+}

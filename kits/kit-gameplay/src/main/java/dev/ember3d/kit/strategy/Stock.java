@@ -50,6 +50,11 @@ public final class Stock {
         return taken;
     }
 
+    /** Makes it this much, whatever there is room for: for the start of a game or a saved one. */
+    public void set(String kind, int amount) {
+        change(kind, Math.max(0, amount) - get(kind));
+    }
+
     public boolean has(Price price) {
         return missing(price) == null;
     }

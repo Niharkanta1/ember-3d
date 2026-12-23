@@ -1,0 +1,19 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.72, 0.72, 0.72] },
+  "Model": { "asset": "model.swordsman", "material": "material.team", "instanced": true },
+  "BakedAnimator": { "clip": "Idle" },
+  "Health": { "max": 60, "destroyOnDeath": true },
+  "Team": { "id": 1 },
+  "Selectable": { "kind": "soldier", "radius": 0.52, "height": 1.7, "priority": 2 },
+  "Unit": { "speed": 3.3, "radius": 0.42, "rank": 0 },
+  "OrderQueue": {},
+  "Armour": { "kind": "iron" },
+  "Sight": { "radius": 11 },
+  "UnitFighter": { "weapon": "sword", "damage": 9, "every": 1, "strikeAfter": 0.4 },
+  "DetailLevels": {
+   "middle": "model.swordsman-middle", "far": "model.swordsman-far", "middleBelow": 0.3, "farBelow": 0.14
+  }
+ }
+}

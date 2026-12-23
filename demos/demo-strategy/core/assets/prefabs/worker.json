@@ -1,0 +1,18 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.72, 0.72, 0.72] },
+  "Model": { "asset": "model.worker", "material": "material.team", "instanced": true },
+  "BakedAnimator": { "clip": "Idle" },
+  "Health": { "max": 25, "destroyOnDeath": true },
+  "Team": { "id": 1 },
+  "Selectable": { "kind": "worker", "radius": 0.52, "height": 1.7, "priority": 1 },
+  "Unit": { "speed": 3.3, "radius": 0.42, "rank": 0 },
+  "OrderQueue": {},
+  "Armour": { "kind": "cloth" },
+  "Sight": { "radius": 11 },
+  "Gatherer": { "most": 10, "seconds": 0.8 },
+  "Builder": {},
+  "DetailLevels": { "middle": "model.worker-middle", "far": "model.worker-far", "middleBelow": 0.3, "farBelow": 0.14 }
+ }
+}

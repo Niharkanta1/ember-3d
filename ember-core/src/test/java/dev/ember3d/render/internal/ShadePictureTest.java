@@ -49,4 +49,14 @@ class ShadePictureTest {
         assertThat(shade.active()).isFalse();
         assertThatThrownBy(() -> shade.set(0f, 0f, 0, 4, 1f)).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void aSceneThatSetsItOnEnteringKeepsItWhenItsWorldIsDrawnFirst() {
+        shade.set(0f, 0f, 4, 4, 1f);
+        shade.worldChanged();
+        assertThat(shade.active()).as("set since the last frame").isTrue();
+        shade.advance(0.016f);
+        shade.worldChanged();
+        assertThat(shade.active()).as("of the world before").isFalse();
+    }
 }

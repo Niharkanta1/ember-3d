@@ -339,6 +339,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("strategy".equals(System.getProperty("ember.checks.part"))) {   // F3-151, criterion 2; F3-148, criterion 5
+            strategyMaps();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("make-fps".equals(System.getProperty("ember.checks.part"))) {   // after demo-fps's make_level.py
             depot(true);
             then(() -> Gdx.app.exit());
@@ -2258,6 +2263,40 @@ public final class EditorChecks {
             picture("racing-" + map + "-played", 360);
             after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
             after(20, () -> { });
+        }
+    }
+
+    /** Both maps of the strategy demo open without problems and play. */
+    private void strategyMaps() {
+        open("demo-strategy");
+        for (String map : new String[] {"fords", "pass"}) {
+            steps.add(new Step(() -> frames >= 60 && program.host() != null && program.activeId() != null, () ->
+                    program.activate("map." + map)));
+            after(60, () -> expect(program.host().tools().editing() && ("map." + map).equals(program.activeId())
+                    && mapProblems().isEmpty() && mapWarnings().isEmpty(), map + " opens: " + mapProblems()
+                    + mapWarnings()));
+            after(3, () -> program.host().inside(() -> program.host().tools().selectObject("keep-1")));
+            after(3, () -> command("scene.frame"));
+            picture("strategy-" + map, 40);
+            after(3, () -> command("scene.frameAll"));
+            picture("strategy-" + map + "-all", 40);
+            if (map.equals("fords")) {   // one more place for gold, by hand; it is played with it and not saved
+                add("prefab.gold", -22f, -30f);
+                after(5, () -> expect(program.host().tools().objects().size() == 210 && mapProblems().isEmpty(),
+                        "gold by hand: " + program.host().tools().objects().size()
+                        + " objects, " + mapProblems()));
+                picture("strategy-gold", 10);
+            }
+            after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+            steps.add(new Step(() -> frames > 900 || frames > 3 && program.play().isShown(), () -> { }));
+            after(60, () -> expect(program.play().isRunning(), map + " must play: " + program.play().error()));
+            picture("strategy-" + map + "-played", 200);
+            after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+            after(20, () -> { });
+            if (map.equals("fords")) {
+                after(3, () -> command("edit.undo"));
+                after(5, () -> expect(program.host().tools().objects().size() == 209, "taken back"));
+            }
         }
     }
 

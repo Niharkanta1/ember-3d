@@ -21,7 +21,11 @@ with open(sys.argv[1], encoding="utf-8", errors="replace") as file:
 pictures = sorted(pictures)
 
 windows, lines = {}, []
-for line in sys.stdin.read().splitlines():
+told = sys.stdin.read().splitlines()
+if ONE and "done" in told and not any("median" in line for line in told):   # a run that measures nothing
+    print("\n".join(told))
+    sys.exit(0)
+for line in told:
     window = re.match(r"window (\S+) (\d+) (\d+)", line)
     if window:
         windows[window[1]] = int(window[2]), int(window[3])

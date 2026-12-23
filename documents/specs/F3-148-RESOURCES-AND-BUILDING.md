@@ -81,3 +81,4 @@ these components. The times on the phone are measured there too.
 - **Inside a system** the world attaches components only after that system. So a new unit gets its first order in the
   next step, and a site its first look; a computer player can build from a system. A unit's prefab must have a `Unit`.
 - **`StartPlace`** marks where a team begins. The game puts its first building and units there.
+- **Criterion 5 (2026-12-23):** `phone-strategy.sh build` builds barracks and makes five swordsmen by touch alone (F3-151).

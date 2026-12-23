@@ -1,0 +1,17 @@
+{ "version": 1, "resources": ["wood", "gold"],
+  "buildings": {
+    "keep": { "prefab": "prefab.keep", "size": [5, 5], "price": { "wood": 400, "gold": 200 }, "seconds": 60,
+              "makes": ["worker"], "stores": ["wood", "gold"], "room": 10 },
+    "house": { "prefab": "prefab.house", "size": [3, 3], "price": { "wood": 40 }, "seconds": 12, "room": 8 },
+    "store": { "prefab": "prefab.store", "size": [3, 2], "price": { "wood": 60 }, "seconds": 15,
+               "stores": ["wood", "gold"] },
+    "barracks": { "prefab": "prefab.barracks", "size": [4, 4], "price": { "wood": 120 }, "seconds": 25,
+                  "makes": ["swordsman"] },
+    "range": { "prefab": "prefab.range", "size": [4, 3], "price": { "wood": 130 }, "seconds": 25,
+               "needs": ["barracks"], "makes": ["archer"] },
+    "stable": { "prefab": "prefab.stable", "size": [4, 4], "price": { "wood": 150, "gold": 60 }, "seconds": 30,
+                "needs": ["barracks"], "makes": ["rider", "ram"] },
+    "tower": { "prefab": "prefab.tower", "size": [2, 2], "price": { "wood": 60, "gold": 60 }, "seconds": 25,
+               "needs": ["barracks"] },
+    "wall": { "prefab": "prefab.wall", "price": { "wood": 6 }, "seconds": 4, "line": true, "slope": 1.2 },
+    "gate": { "prefab": "prefab.gate", "size": [3, 1], "price": { "wood": 40 }, "seconds": 10 } } }

@@ -228,10 +228,21 @@ vec4 getBaseColor()
 #endif
 
 #ifdef colorFlag
-    baseColor *= v_color;
+    baseColor.rgb *= v_color.rgb;
+#if defined(emberTintFlag)
+    baseColor.a *= u_tinted > 1.0 ? 1.0 : v_color.a;   // there the alpha is the share of the tint
+#else
+    baseColor.a *= v_color.a;
+#endif
 #endif
 #ifdef emberTintFlag
-    baseColor.rgb *= mix(vec3(1.0), EMBER_TINT, clamp(u_tinted, 0.0, 1.0));   // Model.tint (F3-143)
+    float tinted = clamp(u_tinted, 0.0, 1.0);   // Model.tint (F3-143)
+#ifdef colorFlag
+    if (u_tinted > 1.0) {   // at 2 the vertex colour's alpha says how much of the tint a part takes (F3-151)
+        tinted = mix(1.0, v_color.a, min(u_tinted - 1.0, 1.0));
+    }
+#endif
+    baseColor.rgb *= mix(vec3(1.0), EMBER_TINT, tinted);
 #endif
     return baseColor;
 }

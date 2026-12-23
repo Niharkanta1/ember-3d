@@ -80,6 +80,21 @@ public final class ProductionSystem extends EntitySystem {
         return true;
     }
 
+    /** Puts back a queue that was paid before, for a saved game; {@code progress} of the first, 0 to 1. */
+    public void restore(int building, Iterable<String> units, float progress) {
+        Buildings.Placed p = buildings.placed(building);
+        if (p == null || p.production == null) {
+            return;
+        }
+        p.production.queue.clear();
+        for (String unit : units) {
+            if (p.production.queue.size < Production.MOST) {
+                p.production.queue.add(buildings.types().unit(unit));
+            }
+        }
+        p.production.progress = Math.max(0f, Math.min(1f, progress));
+    }
+
     /** Takes one out of the queue; its price comes back, less the share that is made already. */
     public boolean cancel(int building, int index) {
         Buildings.Placed p = buildings.placed(building);

@@ -151,7 +151,7 @@
 | F3-148 | Resources, building and production (`F3-148-RESOURCES-AND-BUILDING.md`) | 9 | `kit.strategy` | Implemented 2026-12-23 |
 | F3-149 | Colonists, jobs and time controls (`F3-149-JOBS-AND-TIME.md`) | 9 | `kit.strategy`, `kit.common` | Implemented 2026-12-23 |
 | F3-150 | A computer player (`F3-150-COMMANDER.md`) | 9 | `kit.strategy` | Implemented 2026-12-23 |
-| F3-151 | `demo-strategy` and its budgets (`F3-151-DEMO-STRATEGY.md`) | 9 | `demos/demo-strategy` | Ready (approved 2026-12-23) |
+| F3-151 | `demo-strategy` and its budgets (`F3-151-DEMO-STRATEGY.md`) | 9 | `demos/demo-strategy` | Implemented 2026-12-23 |
 | F3-152 | `demo-sim` and its budgets (`F3-152-DEMO-SIM.md`) | 9 | `demos/demo-sim` | Ready (approved 2026-12-23) |
 
 ## Game design specs

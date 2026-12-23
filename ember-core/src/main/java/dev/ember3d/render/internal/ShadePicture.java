@@ -31,6 +31,7 @@ final class ShadePicture implements GroundShade, TextureData, Disposable {
     private boolean moving;
     private boolean dirty;
     private boolean active;
+    private boolean fresh;
     private Texture texture;
 
     @Override
@@ -56,6 +57,7 @@ final class ShadePicture implements GroundShade, TextureData, Disposable {
         moving = false;
         dirty = true;
         active = true;
+        fresh = true;
     }
 
     @Override
@@ -94,8 +96,16 @@ final class ShadePicture implements GroundShade, TextureData, Disposable {
         return active;
     }
 
+    /** Another world is drawn: off, unless its scene has set it since the last frame, while it was entered. */
+    void worldChanged() {
+        if (!fresh) {
+            clear();
+        }
+    }
+
     /** Eases for one frame. */
     void advance(float delta) {
+        fresh = false;
         if (!active || !moving) {
             return;
         }

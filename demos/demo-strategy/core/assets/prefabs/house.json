@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.house", "material": "material.team", "instanced": true },
+  "Health": { "max": 300, "destroyOnDeath": true },
+  "Team": { "id": 1 },
+  "Building": { "type": "house" },
+  "Selectable": { "kind": "house", "radius": 1.3, "height": 2.6, "priority": 0 },
+  "Armour": { "kind": "stone" },
+  "Sight": { "radius": 8 }
+ }
+}

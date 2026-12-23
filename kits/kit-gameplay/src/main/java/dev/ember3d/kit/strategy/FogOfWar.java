@@ -198,7 +198,7 @@ public final class FogOfWar {
         }
         finishPass();
         showOthers();
-        if (shade != null) {
+        if (shade != null && shade.active()) {
             paint();
             shade.finish();
         }
@@ -254,7 +254,7 @@ public final class FogOfWar {
         if (step % PASS == 0) {
             finishPass();
             showOthers();
-            if (shade != null && shadedVersion != version) {
+            if (shade != null && shade.active() && shadedVersion != version) {
                 paint();
             }
         }

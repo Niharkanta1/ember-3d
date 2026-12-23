@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.barracks", "material": "material.team", "instanced": true },
+  "Health": { "max": 700, "destroyOnDeath": true },
+  "Team": { "id": 1 },
+  "Building": { "type": "barracks" },
+  "Selectable": { "kind": "barracks", "radius": 1.9, "height": 3, "priority": 0 },
+  "Armour": { "kind": "stone" },
+  "Sight": { "radius": 10 },
+  "Production": {}
+ }
+}

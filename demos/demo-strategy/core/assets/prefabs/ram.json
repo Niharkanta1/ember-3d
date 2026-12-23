@@ -1,0 +1,16 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.85, 0.85, 0.85] },
+  "Model": { "asset": "model.ram", "material": "material.team", "instanced": true },
+  "BakedAnimator": { "clip": "Idle" },
+  "Health": { "max": 160, "destroyOnDeath": true },
+  "Team": { "id": 1 },
+  "Selectable": { "kind": "ram", "radius": 0.9, "height": 1.7, "priority": 2 },
+  "Unit": { "speed": 2.2, "radius": 0.8, "rank": 2 },
+  "OrderQueue": {},
+  "Armour": { "kind": "wood" },
+  "Sight": { "radius": 8 },
+  "UnitFighter": { "weapon": "ram", "damage": 32, "every": 2, "range": 0.9, "look": 9, "strikeAfter": 0.6 }
+ }
+}

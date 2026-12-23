@@ -1,0 +1,22 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.gate", "material": "material.team", "instanced": true },
+  "Health": { "max": 500, "destroyOnDeath": true },
+  "Team": { "id": 1 },
+  "Building": { "type": "gate" },
+  "Selectable": { "kind": "gate", "radius": 1.4, "height": 3, "priority": 0 },
+  "Armour": { "kind": "stone" },
+  "Sight": { "radius": 6 }
+ },
+ "children": [
+  {
+   "name": "doors",
+   "components": {
+    "Transform": {},
+    "Model": { "asset": "model.gate-doors", "material": "material.team", "instanced": true }
+   }
+  }
+ ]
+}

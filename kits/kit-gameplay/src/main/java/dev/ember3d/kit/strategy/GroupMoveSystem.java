@@ -496,6 +496,11 @@ public final class GroupMoveSystem extends EntitySystem {
     /** Once its field is made: a goal nobody can reach is changed for the nearest place, bad places are moved. */
     private void check(Group g) {
         g.checked = true;
+        for (int k = 0; k < g.members.size; k++) {   // the way round is longer than the line it was measured by so far
+            Unit u = unit[g.members.get(k)];
+            u.best = Float.MAX_VALUE;
+            u.bestAge = 0f;
+        }
         int first = g.members.first();
         if (!g.beside && !g.way.field.reachable(x[first], z[first])) {
             if (nearestReachable(x[first], z[first], g.goalX, g.goalZ)) {

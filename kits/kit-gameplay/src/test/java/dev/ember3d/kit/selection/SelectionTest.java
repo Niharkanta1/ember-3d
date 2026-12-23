@@ -9,6 +9,7 @@ import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.Ray;
 import com.badlogic.gdx.utils.GdxNativesLoader;
+import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.JsonReader;
 import dev.ember3d.core.Phase;
 import dev.ember3d.core.internal.GameLoop;
@@ -22,6 +23,7 @@ import dev.ember3d.input.internal.DefaultInput;
 import dev.ember3d.input.internal.GdxInputSource;
 import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.Team;
+import dev.ember3d.render.Model;
 import org.junit.jupiter.api.Test;
 
 /** Choosing units (F3-145, criteria 1 and 2), and mouse and fingers (criterion 5) with real input events. */
@@ -251,5 +253,25 @@ class SelectionTest {
         src.touchUp(to[0], to[1], 0, Buttons.LEFT);
         frames(2);
         assertThat(chosen()).containsExactly(a, b);
+    }
+
+    @Test
+    void ringsLieUnderTheSelectedAndNoOther() {
+        world.addSystem(new SelectionRings(world, selection, controls, time, "ring", null));
+        int one = world.create();
+        world.add(one, new Transform()).teleport(3f, 1f, 2f);
+        world.add(one, new Selectable());
+        world.add(one, new Team()).id = 1;
+        selection.set(one);
+        world.runPhase(Phase.LATE, time);
+        world.runPhase(Phase.LATE, time);
+        IntArray rings = world.family(Model.class, Transform.class).entities();
+        assertThat(rings.size).isEqualTo(1);
+        int ring = rings.first();
+        assertThat(world.get(ring, Model.class).visible).isTrue();
+        assertThat(world.get(ring, Transform.class).position.x).isEqualTo(3f);
+        selection.clear();
+        world.runPhase(Phase.LATE, time);
+        assertThat(world.get(ring, Model.class).visible).isFalse();
     }
 }

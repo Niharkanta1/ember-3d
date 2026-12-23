@@ -101,6 +101,20 @@ class GroupMoveTest {
         }
     }
 
+    /** The way is three times the straight line, and leads away from the goal for long (F3-151). */
+    @Test
+    void aLongWayRoundIsNotGivenUp() {
+        StrategyWorld w = new StrategyWorld(100).ready();
+        w.wall(0, 50, 92, 50);
+        IntArray all = troop(w, 8, 12f, 44f, new Random(5));
+        w.orders.give(all, Order.at(Order.MOVE, 12f, 56f), false);
+        walk(w, all, 6000, "round");
+        assertThat(w.failed.size).isZero();
+        for (int i = 0; i < 8; i++) {
+            assertThat(w.distance(all.get(i), 12f, 56f)).isLessThan(5f);
+        }
+    }
+
     @Test
     void whatCannotBeReachedEndsBesideIt() {
         for (int n : new int[] {1, 12}) {

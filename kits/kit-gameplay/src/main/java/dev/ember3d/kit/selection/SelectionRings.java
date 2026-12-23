@@ -2,6 +2,7 @@ package dev.ember3d.kit.selection;
 
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Vector3;
+import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.camera.CameraGround;
 import dev.ember3d.core.Phase;
@@ -32,16 +33,21 @@ public final class SelectionRings extends EntitySystem {
     private final Time time;
     private final String asset;
     private final String material;
-    private final IntArray rings = new IntArray();
+    private final Array<Model> rings = new Array<>();
+    private final Array<Transform> places = new Array<>();
     private final Vector3 at = new Vector3();
     private CameraGround ground;
     private Order marked;
     private float markLeft;
 
-    /** @param controls whose orders are marked; null for none */
+    /**
+     * @param controls whose orders are marked; null for none
+     * @param asset a flat ring 1 m across
+     * @param material one that takes a tint; null for the ring's own
+     */
     public SelectionRings(World world, Selection selection, SelectionControls controls, Time time, String asset,
             String material) {
-        super(Phase.LATE, world.family());
+        super(Phase.LATE, world.family(Selectable.class));   // it asks the selection, not the family
         this.selection = Objects.requireNonNull(selection, "selection");
         this.controls = controls;
         this.time = Objects.requireNonNull(time, "time");
@@ -88,24 +94,23 @@ public final class SelectionRings extends EntitySystem {
             show(used++, at, size * (0.4f + 0.6f * Math.max(0f, markLeft / markSeconds)), fight ? enemy : order);
         }
         for (int i = used; i < rings.size; i++) {
-            world().get(rings.get(i), Model.class).visible = false;
+            rings.get(i).visible = false;
         }
     }
 
     private void show(int index, Vector3 where, float size, Color color) {
         if (index == rings.size) {
             int e = world().create();
-            world().add(e, new Transform());
+            places.add(world().add(e, new Transform()));   // kept, as they are attached only after this system
             Model m = world().add(e, new Model(asset));
             m.material = material;
             m.instanced = true;
-            rings.add(e);
+            rings.add(m);
         }
-        int e = rings.get(index);
-        Model m = world().get(e, Model.class);
+        Model m = rings.get(index);
         m.visible = true;
         m.tint.set(color);
-        Transform t = world().get(e, Transform.class);
+        Transform t = places.get(index);
         t.scale.set(size, 1f, size);
         t.teleport(where.x, where.y + 0.06f, where.z);
     }

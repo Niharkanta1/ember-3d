@@ -163,6 +163,20 @@ public final class Buildings extends EntitySystem {
         return e;
     }
 
+    /**
+     * Puts a site there for nothing that is built so far already, whatever {@link #check} says: for a saved game.
+     *
+     * @param progress 0 to below 1
+     */
+    public int placeSite(BuildingType type, int cellX, int cellZ, int quarterTurns, int team, float progress) {
+        int e = put(type, cellX, cellZ, quarterTurns, team);
+        Placed p = meet(e, type, team, cellX, cellZ, quarterTurns);
+        p.site = world().add(e, new Construction());
+        p.site.progress = MathUtils.clamp(progress, 0f, 0.999f);
+        startSite(e, p);
+        return e;
+    }
+
     /** Components are attached after the system that runs, if one does: nothing here may ask for them. */
     private int put(BuildingType type, int cellX, int cellZ, int quarterTurns, int team) {
         float x = middle(cellX, type.width(quarterTurns), grid.originX());
@@ -248,6 +262,26 @@ public final class Buildings extends EntitySystem {
                 out.add(e);
             }
         }
+    }
+
+    /** Takes all buildings away at once, without ruins, prices or events: before those of a saved game are put. */
+    public void clear() {
+        meetNew();
+        for (int i = 0; i < all.size; i++) {
+            Placed p = all.get(i);
+            close(p, false);
+            if (p.finished) {
+                for (ObjectIntMap.Entry<String> more : new ObjectIntMap.Entries<>(p.type.limits())) {
+                    stocks.of(p.team).raiseLimit(more.key, -more.value);
+                }
+            }
+            int e = p.ref.entity(world());
+            if (e != World.NONE) {
+                world().destroy(e);
+            }
+        }
+        all.clear();
+        byEntity.clear();
     }
 
     /** Its type; null for an entity that is no building. */
@@ -396,6 +430,10 @@ public final class Buildings extends EntitySystem {
         site.work = 0f;
         site.working = 0;
         if (site.progress >= 1f) {
+            Health h = world().get(entity, Health.class);
+            if (h != null) {   // the last part of a point, so that nobody has to look for a damage that never was
+                h.current = Math.min(h.max, h.current + Math.round(site.healthLeft));
+            }
             world().remove(entity, Construction.class);
             p.site = null;
             finish(entity, p);

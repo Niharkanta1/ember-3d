@@ -1,0 +1,18 @@
+{ "version": 1,
+  "contexts": {
+    "gameplay": {
+      "actions": { "order": ["MOUSE_RIGHT"], "add": ["L_SHIFT", "R_SHIFT"], "drag": ["MOUSE_MIDDLE"],
+                   "attack": ["F"], "patrol": ["G"], "hold": ["H"], "stop": ["X"], "build": ["B"], "turn": ["R"],
+                   "home": ["SPACE"], "army": ["TAB"], "idle": ["I"], "ctrl": ["L_CTRL", "R_CTRL"],
+                   "group1": ["1"], "group2": ["2"], "group3": ["3"], "group4": ["4"], "group5": ["5"],
+                   "group6": ["6"], "group7": ["7"], "group8": ["8"], "group9": ["9"],
+                   "pause": ["ESCAPE", "BACK", "PAD_START"] },
+      "axes": {
+        "camera": { "left": ["A", "LEFT"], "right": ["D", "RIGHT"], "up": ["W", "UP"], "down": ["S", "DOWN"] },
+        "swing": { "negative": ["Q"], "positive": ["E"] } } },
+    "ui": {
+      "actions": { "ui_confirm": ["ENTER", "SPACE", "PAD_A"], "ui_back": ["ESCAPE", "BACK", "PAD_B"] },
+      "axes": { "ui_nav": { "left": ["LEFT", "A", "PAD_LEFT", "PAD_LSTICK_LEFT"],
+                            "right": ["RIGHT", "D", "PAD_RIGHT", "PAD_LSTICK_RIGHT"],
+                            "up": ["UP", "W", "PAD_UP", "PAD_LSTICK_UP"],
+                            "down": ["DOWN", "S", "PAD_DOWN", "PAD_LSTICK_DOWN"] } } } } }
