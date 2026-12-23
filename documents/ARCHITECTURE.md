@@ -40,7 +40,7 @@ flowchart TD
 | `kit-gameplay` | Kit | No | Feature packages (below), usable in any combination | in place (`kit.common`, I3-080; `kit.character`, I3-340; `kit.combat`, I3-350; `kit.ai`, I3-360); more packages per phase |
 | `ember-physics` | Optional | No | Rigid bodies, triggers, character and vehicle physics through Jolt (xJolt); no xJolt types in its API; Android minSdk 29, set by the build for every game whose core uses it | rigid bodies in place (I3-700, F3-060), rays, casts, overlaps, zones and hits (I3-710, F3-061), bodies from levels and maps (I3-720, F3-062), joints and movers (I3-730, F3-063), capsules for characters (I3-740, F3-064), water (I3-870, F3-082), ragdolls (I3-930, F3-089); the rest with Phase 5 (ADR3-005) |
 | `ember-nav` | Optional | No | Navigation meshes, path queries and crowds through recast4j; no recast4j types in its API; Android minSdk 24, set by the build for every game whose core uses it | building, tiles, saved bytes, the nav worker and drawing in place (I3-1000, F3-095), path queries (I3-1010, F3-096), crowds (I3-1020, F3-097), changes and streaming (I3-1030, F3-098), input from levels and maps, baked files (I3-1040, F3-099) (ADR3-008) |
-| `kit-physics` | Bridge | No | `kit.character`, `kit.combat`, `kit.common`'s hits and triggers, `kit.ai`'s sight, and `kit.vehicle` on `ember-physics` | characters (I3-740, F3-064), shots, hits and aiming over heights (I3-880, F3-084), enemies' sight (I3-890, F3-085) breakable props (I3-910, F3-087) and explosions (I3-920, F3-088) in place; vehicles planned |
+| `kit-physics` | Bridge | No | `kit.character`, `kit.combat`, `kit.common`'s hits and triggers, `kit.ai`'s sight, and `kit.vehicle` on `ember-physics` | characters (I3-740, F3-064), shots, hits and aiming over heights (I3-880, F3-084), enemies' sight (I3-890, F3-085) breakable props (I3-910, F3-087) and explosions (I3-920, F3-088) , and vehicles (I3-1410, F3-138) in place |
 | `kit-nav` | Bridge | No | `kit.procgen`'s ground and `kit.ai` on `ember-nav` | navmeshes on generated ground (I3-1040, F3-099) and `kit.ai`'s walkers, alone and in crowds (I3-1050, F3-100) in place |
 | `games/<name>` | Game | — | A real game: core, desktop, android (ADR3-009) | planned (the first game, Phase 2) |
 | `demos/<name>` | Demo | — | Small feature demos per phase | `demo-empty` in place (I3-090); the others per phase |
@@ -88,7 +88,7 @@ Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-0
 | `kit.equipment` | Equipping items that change stats | `kit.common`, `kit.inventory`, `kit.stats` | 7 |
 | `kit.travel` | Exits from map to map: zones that change the scene (F3-126) | `kit.common` | 7 |
 | `kit.quests`, `kit.dialogue` (Ink) | Quests, dialogue with camera framing | `kit.common` | 7 |
-| `kit.vehicle` | Vehicle tuning and AI drivers (physics in `kit-physics`) | `kit.common` | 8 |
+| `kit.vehicle` | Cars, tracks, races, drivers and their camera (the wheels turn in `kit-physics`) | `kit.common` | 8 |
 | `kit.selection` | Selection, orders, formations, fog of war, resources, placement | `kit.common` | 9 |
 
 ## Dependency rules

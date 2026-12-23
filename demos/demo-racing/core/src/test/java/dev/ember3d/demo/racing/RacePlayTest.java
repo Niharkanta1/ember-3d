@@ -18,6 +18,8 @@ import dev.ember3d.kit.vehicle.RaceSystem;
 import dev.ember3d.kit.vehicle.Racer;
 import dev.ember3d.kit.vehicle.Vehicle;
 import dev.ember3d.save.SaveData;
+import dev.ember3d.save.internal.FileSaveStore;
+import dev.ember3d.save.internal.MemorySaveFiles;
 import java.util.Locale;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -100,8 +102,9 @@ class RacePlayTest extends HeadlessDemo {
 
     @Test
     void theBestTimeAndTheChoicesAreKept() {   // criterion 3
-        SaveData settings = new SaveData();
-        Records records = new Records(settings);
+        MemorySaveFiles files = new MemorySaveFiles();
+        FileSaveStore store = new FileSaveStore(files, 1, 1, () -> 0L);
+        Records records = new Records(store.settings());
         assertThat(records.best(Setup.PASS)).isZero();
         assertThat(records.lap(Setup.PASS, 31.5f)).isTrue();
         assertThat(records.lap(Setup.PASS, 32f)).as("slower").isFalse();
@@ -109,7 +112,9 @@ class RacePlayTest extends HeadlessDemo {
         Setup chosen = new Setup(Setup.PASS, 2, 5, 0, true);
         records.choose(chosen);
 
-        Records again = new Records(SaveData.parse(settings.toJson()));
+        store.flush();
+
+        Records again = new Records(new FileSaveStore(files, 1, 1, () -> 0L).settings());   // after a restart
         assertThat(again.best(Setup.PASS)).isEqualTo(31.5f);
         assertThat(again.best(Setup.HARBOUR)).as("each track has its own").isZero();
         assertThat(again.chosen(false)).isEqualTo(chosen);

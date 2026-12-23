@@ -289,7 +289,7 @@ final class RaceScene extends Scene {
             RacingDemo.out.accept(times.window(RacingDemo.run));
             RacingDemo.out.accept(times.line(RacingDemo.run));
         }
-        if (measured && ("crowd".equals(RacingDemo.run) || finished > RESULT_AFTER + 1f)) {
+        if (measured && ("crowd".equals(RacingDemo.run) || finished > RESULT_AFTER + 3f)) {
             RacingDemo.out.accept("done");
             times = null;
             Gdx.app.exit();

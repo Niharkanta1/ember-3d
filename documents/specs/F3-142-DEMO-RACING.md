@@ -1,7 +1,8 @@
 # F3-142 — `demo-racing`: two tracks
 
-- Status: Written 2026-12-23 for Phase 8 under the developer's standing approval ("proceed with the implementation
-  without the approval. choose recommended defaults", 2026-12-23); not reviewed by them yet
+- Status: Implemented 2026-12-23. Written and implemented under the developer's standing approval
+  ("proceed with the implementation without the approval. choose recommended defaults", 2026-12-23); not reviewed by
+  them yet
 - Phase: 8
 - Module / package: `demos/demo-racing`
 - Depends on: F3-138 to F3-141, F3-117 (level scenes)
@@ -38,3 +39,31 @@ the start (`crowd`) and over a lap of each track. Loading a track: at most 5 s o
 
 ## Tests
 `RacePlayTest` (1 without a window, 3, 4), the editor check part `racing` (2), the runs (5).
+
+## Implementation notes (2026-12-23)
+![Pine Pass from the cockpit](F3-142-pass.png)
+
+**On the phone** (RMX3461, *Medium*, six cars, 30 s after 3 s; `tools/dev-scripts/phone-racing.sh`):
+
+| Run | Median | Over 20 ms, at the display | Own work, median / 99% |
+|---|---|---|---|
+| `crowd` | 16.7 ms | 0.06% | 14.1 / 19.1 ms |
+| `harbour` | 16.7 ms | 0.06% | 14.4 / 19.0 ms |
+| `pass` | 16.7 ms | 0.06% | 14.2 / 19.7 ms |
+
+All budgets met. Pine Pass is ready 0.8 s after its scene begins. The work of a frame is near the limit, so there is
+little room for more on *Medium*.
+
+| Criterion | State |
+|---|---|
+| 1 A script drives to the result | Done: both tracks, on the desktop, on the phone and without a window |
+| 2 The editor | Done: check part `racing` opens both without problems and plays them |
+| 3 The best time is kept | Done: `RacePlayTest`, with a second store on the same files |
+| 4 Fingers | Done: `RacePlayTest`, with and without the gas button |
+| 5 Budgets | Met |
+
+- **Engine change:** `Audio.setLoop`, and `SoundEmitter.volume` and `pitch` now count while the sound plays. Before,
+  they counted only when it began; an engine that follows its revs was not possible.
+- **Tracks** are 695 and 710 m long, a lap takes 25 to 32 s.
+- **`make_tracks.py`** writes a map anew and keeps only its points (`../guide/editor/tracks.md`, section 2).
+- **Sounds** are made by script and have been checked by nobody's ear yet; nor has it been judged how the cars feel.

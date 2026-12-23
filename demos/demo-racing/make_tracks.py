@@ -176,8 +176,8 @@ def points_of(name):
         return TRACKS[name]
     with open(path, encoding="utf-8") as f:
         objects = json.load(f)["objects"]
-    out = [(o["set"]["TrackPoint.order"], (*o["position"], o["set"].get("TrackPoint.halfWidth", 5.0)))
-           for o in objects if o.get("prefab") == "prefab.track-point"]
+    points = [(o.get("set", {}), o["position"]) for o in objects if o.get("prefab") == "prefab.track-point"]
+    out = [(s.get("TrackPoint.order", 0), (*at, s.get("TrackPoint.halfWidth", 5.0))) for s, at in points]
     return [p for _, p in sorted(out)]
 
 

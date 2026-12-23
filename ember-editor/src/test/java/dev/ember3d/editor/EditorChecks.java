@@ -2250,6 +2250,8 @@ public final class EditorChecks {
             after(3, () -> program.host().inside(() -> program.host().tools().selectObject("point-08")));
             after(3, () -> command("scene.frame"));
             picture("racing-" + map, 40);
+            after(3, () -> command("scene.frameAll"));
+            picture("racing-" + map + "-all", 40);
             after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
             steps.add(new Step(() -> frames > 900 || frames > 3 && program.play().isShown(), () -> { }));
             after(60, () -> expect(program.play().isRunning(), map + " must play: " + program.play().error()));

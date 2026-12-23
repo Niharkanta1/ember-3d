@@ -137,7 +137,12 @@
 | F3-134 | Quests (`F3-134-QUESTS.md`) | 7c | `kit.quests`, editor | Implemented 2026-12-23 |
 | F3-135 | Things in the hand, and equipment (`F3-135-EQUIPMENT.md`) | 7c | `ember.animation`, `kit.equipment` | Implemented 2026-12-23 |
 | F3-136 | A clock, and people with a day (`F3-136-SCHEDULES.md`) | 7c | `kit.common`, `kit.ai`, editor | Implemented 2026-12-23 |
-| F3-137 | `demo-rpg3d`: a village, a crypt, a quest (`F3-137-DEMO-RPG.md`) | 7c | `demos/demo-rpg3d` | Implemented 2026-12-23 on the desktop; phone open |
+| F3-137 | `demo-rpg3d`: a village, a crypt, a quest (`F3-137-DEMO-RPG.md`) | 7c | `demos/demo-rpg3d` | Implemented 2026-12-23 |
+| F3-138 | Vehicles on ray-cast wheels (`F3-138-VEHICLES.md`) | 8 | `kit.vehicle`, `kit.physics` | Implemented 2026-12-23; not reviewed yet |
+| F3-139 | Tracks, checkpoints and laps (`F3-139-TRACKS-AND-LAPS.md`) | 8 | `kit.vehicle` | Implemented 2026-12-23; not reviewed yet |
+| F3-140 | Drivers (`F3-140-DRIVERS.md`) | 8 | `kit.vehicle` | Implemented 2026-12-23; not reviewed yet |
+| F3-141 | The camera of a car (`F3-141-VEHICLE-CAMERA.md`) | 8 | `kit.vehicle` | Implemented 2026-12-23; not reviewed yet |
+| F3-142 | `demo-racing`: two tracks (`F3-142-DEMO-RACING.md`) | 8 | `demos/demo-racing` | Implemented 2026-12-23; not reviewed yet |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

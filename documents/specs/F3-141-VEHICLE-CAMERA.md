@@ -1,7 +1,8 @@
 # F3-141 — The camera of a car
 
-- Status: Written 2026-12-23 for Phase 8 under the developer's standing approval ("proceed with the implementation
-  without the approval. choose recommended defaults", 2026-12-23); not reviewed by them yet
+- Status: Implemented 2026-12-23. Written and implemented under the developer's standing approval
+  ("proceed with the implementation without the approval. choose recommended defaults", 2026-12-23); not reviewed by
+  them yet
 - Phase: 8
 - Module / package: `kit.vehicle`
 - Depends on: F3-066 (`CameraProbe`), F3-024 (`CameraShake`)
@@ -30,3 +31,8 @@ Replays, cameras beside the track, split screen (views exist: ADR3-013), mirrors
 
 ## Tests
 `VehicleCameraTest` in `kit-gameplay` (1, 2, 4), with a probe (3).
+
+## Implementation notes (2026-12-23)
+- As specified; the shake is `VehicleCamera.shake`, since that of `kit.common` belongs to its own cameras.
+- Tests: `VehicleCameraTest` (5). Seen in `demo-racing` from behind and from the cockpit; the look back and the view
+  from the bonnet are only tested.

@@ -1,7 +1,8 @@
 # F3-138 — Vehicles on ray-cast wheels
 
-- Status: Written 2026-12-23 for Phase 8 under the developer's standing approval ("proceed with the implementation
-  without the approval. choose recommended defaults", 2026-12-23); not reviewed by them yet
+- Status: Implemented 2026-12-23. Written and implemented under the developer's standing approval
+  ("proceed with the implementation without the approval. choose recommended defaults", 2026-12-23); not reviewed by
+  them yet
 - Phase: 8
 - Module / package: `kit.vehicle` (data, controls), `kit.physics` (the wheels)
 - Depends on: F3-060, F3-061 (bodies, rays), F3-105 (prefab children)
@@ -60,3 +61,14 @@ Six cars: 0.6 ms a step on the phone, 24 rays, no garbage per step.
 
 ## Risks
 How it feels is judged by playing; the numbers are data for that reason.
+
+## Implementation notes (2026-12-23)
+- **Wheels of our own,** not Jolt's vehicle constraint (ADR3-005 left that to this phase): one ray, one spring and one
+  push a wheel. So grip, surfaces and the numbers in the editor are ours, and nothing of xJolt shows.
+- **Cost:** six cars with their drivers, the race and the physics of a whole track take 0.045 ms a step on the desktop
+  (`DriverTest`).
+- **`RigidBody.linearDamping` must be 0** on a car, or it stays below `topSpeed`: the engine's push fades out towards
+  it.
+- **A prefab's child has its `position` beside `components`.** In a `Transform` it is overwritten: all wheels are then
+  in the middle and the car jumps and does not turn. No message says so.
+- Tests: `VehicleTest` (6).

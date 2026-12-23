@@ -34,7 +34,7 @@ Where this record says gdx-bullet or `ember-bullet`, this now holds:
   appears in their API, so that jolt-jni can replace xJolt if its upkeep (one developer) ends.
 - **Android:** games that use `ember-physics` need minSdk 29 (ADR3-004, amendment). Everything else stays on 23.
 - **No worker threads:** contact callbacks crash with them, and on the phone they do not make the step faster.
-- **Vehicles** use Jolt's vehicle constraint, to be checked in Phase 8.
+- **Vehicles** use wheels of our own on rays, not Jolt's vehicle constraint (decided in Phase 8, 2026-12-23, F3-138).
 
 Numbers and traps: `../spikes/S3-02-PHYSICS.md`.
 

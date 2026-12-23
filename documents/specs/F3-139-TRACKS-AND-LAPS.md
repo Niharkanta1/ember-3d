@@ -1,7 +1,8 @@
 # F3-139 — Tracks, checkpoints and laps
 
-- Status: Written 2026-12-23 for Phase 8 under the developer's standing approval ("proceed with the implementation
-  without the approval. choose recommended defaults", 2026-12-23); not reviewed by them yet
+- Status: Implemented 2026-12-23. Written and implemented under the developer's standing approval
+  ("proceed with the implementation without the approval. choose recommended defaults", 2026-12-23); not reviewed by
+  them yet
 - Phase: 8
 - Module / package: `kit.vehicle`
 - Depends on: F3-138, F3-062 (levels), F3-063 (`PathPoint` as the pattern)
@@ -53,3 +54,8 @@ Six racers: 0.05 ms a step on the phone; no garbage.
 
 ## Tests
 `TrackTest`, `RaceTest` in `kit-gameplay` (1 to 4); the editor's check part of the demo (5).
+
+## Implementation notes (2026-12-23)
+- As specified. The editor draws a track as soon as it has no mistakes; a mistake is named by `Track.read` when the map
+  is played, not in the Map panel.
+- Tests: `TrackTest` (4), `RaceTest` (4), and `demo-racing`'s with whole races.

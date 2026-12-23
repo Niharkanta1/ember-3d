@@ -1,7 +1,8 @@
 # F3-140 — Drivers
 
-- Status: Written 2026-12-23 for Phase 8 under the developer's standing approval ("proceed with the implementation
-  without the approval. choose recommended defaults", 2026-12-23); not reviewed by them yet
+- Status: Implemented 2026-12-23. Written and implemented under the developer's standing approval
+  ("proceed with the implementation without the approval. choose recommended defaults", 2026-12-23); not reviewed by
+  them yet
 - Phase: 8
 - Module / package: `kit.vehicle`
 - Depends on: F3-138, F3-139
@@ -33,3 +34,18 @@ Five drivers: 0.1 ms a step on the phone; no garbage.
 
 ## Tests
 `DriverTest` in the demo's core: it needs a track and physics.
+
+## Implementation notes (2026-12-23)
+All criteria pass in `demo-racing`'s `DriverTest`, without a window:
+
+| Skill | Three laps, Harbour Ring | Three laps, Pine Pass | Put back |
+|---|---|---|---|
+| 0 | 93.4 s | 100.5 s | 0 |
+| 0.25 | 87.9 s | 94.2 s | 0 |
+| 0.5 | 83.4 s | 89.1 s | 0 |
+| 0.75 | 79.6 s | 85.0 s | 0 |
+| 1 | 76.4 s | 81.6 s | 0 |
+
+- **Six together** come round on both tracks, nobody put back.
+- **`keepUp`:** ahead of a slower player by 208 m after three laps with 0, by 42 m with 1.
+- **Added:** `Driver.helped`, how often a driver was put back.
