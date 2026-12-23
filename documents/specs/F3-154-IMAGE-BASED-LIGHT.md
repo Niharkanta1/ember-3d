@@ -41,6 +41,7 @@ each of the frames in which it is made again. 16 probes: at most 50 MB.
 
 ## Fallback
 On `LOW_POLY` the two ambient colours of F3-072 stay; probes are ignored without a warning.
+F3-167 measures a small cube of the sky on the phone.
 
 ## Acceptance criteria
 1. Balls of roughness 0 to 1 and metal 0 and 1 agree with a Blender render of the same sky within a set tolerance.

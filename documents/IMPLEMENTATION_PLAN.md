@@ -674,6 +674,7 @@ it chooses how many lights are drawn. Phones and `LOW_POLY` keep what they have;
 | I3-1610 Light and reflections from the surroundings | F3-154 | Ready | I3-1600 |
 | I3-1620 Shadows near and far, and shadows of lamps | F3-155 | Ready | S3-06 |
 | I3-1630 Many lights at once | F3-156 | Ready | S3-06, I3-1600 |
+| I3-1635 Fog that catches the light, and a night sky | F3-166 | Ready for review | I3-1600, I3-1620, I3-1630 |
 | I3-1640 Darker corners: ambient occlusion | F3-157 | Ready | I3-1610, I3-1620 |
 | I3-1650 Smooth edges, depth of field and motion blur | F3-158 | Ready | I3-1600, I3-1640 |
 | I3-1660 Large scenes: simpler models far away, and nothing drawn behind walls | F3-159 | Ready | I3-1640 |
@@ -684,5 +685,6 @@ it chooses how many lights are drawn. Phones and `LOW_POLY` keep what they have;
 | I3-1710 `demo-tps`: a third-person shooter on the desktop | F3-164 | Ready | I3-1600 to I3-1690 |
 | I3-1720 `demo-fps-hd`: the Depot again, semirealistic | F3-165 | Ready | I3-1600 to I3-1670, I3-1700 |
 | G3-10 Guide chapter `10-semirealistic.md` | — | To be written; the exit gate | I3-1710, I3-1720 |
+| I3-1730 A dark mood on phones: measure first, then build what fits | F3-167 | Ready for review; later, not in the gate | I3-1635, the phone |
 
 I3-1680 and I3-1690 (aiming and cover) need nothing of the new look and can be done beside it.

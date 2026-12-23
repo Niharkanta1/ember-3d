@@ -195,7 +195,8 @@ ADR3-014, approved 2026-12-22).
 
 ## Phase 10 — Semirealistic (desktop)
 - **The high-quality desktop pipeline:** IBL from HDR environments, cascaded shadows, SSAO, bloom, tone mapping,
-  colour grading, anti-aliasing, LOD and occlusion, the clustered or deferred lighting decision (S3-06).
+  colour grading, anti-aliasing, LOD and occlusion, the clustered or deferred lighting decision (S3-06),
+  fog that catches the light and a night sky (F3-166).
 - **The third-person shooter's cover and aiming, and weapon models in the FPS.**
 
 **Exit gate:**
@@ -203,4 +204,5 @@ ADR3-014, approved 2026-12-22).
 - Guide chapter `10-semirealistic.md`.
 
 ## Later candidates
+The dark mood of Phase 10 on phones, as far as a measurement allows (F3-167).
 Co-op (local first, then online), terrain streaming for large worlds, Vulkan.

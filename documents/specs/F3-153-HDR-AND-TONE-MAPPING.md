@@ -40,6 +40,7 @@ Output to HDR screens, lens flares, film grain.
 
 ## Fallback
 On `LOW_POLY` `stops` multiplies the light, and tone mapping, table and `automatic` do nothing, with one warning in dev.
+Whether phones can have a simple version is measured in F3-167.
 
 ## Acceptance criteria
 1. A lamp of intensity 20 blooms and keeps its colour; a white wall in the sun does not bloom.

@@ -21,7 +21,7 @@ Sixty lamps in a hall light everything they reach. Nobody counts lights per obje
 - The editor's light count of the Map panel shows the fullest block; `guide/editor/environment.md`.
 
 ## Non-goals
-Area lights, light through coloured glass, volumetric light beyond F3-124's cones.
+Area lights, light through coloured glass, fog that catches the light (F3-166).
 
 ## API sketch
 ```java
@@ -36,7 +36,8 @@ Everything else stays: `PointLight`, `SpotLight` and `DirectionalLight` are used
 60 lights: at most 2 ms GPU more than 8, and 0.4 ms CPU for the lists. 256 lights: at most 1 ms CPU. No garbage.
 
 ## Fallback
-`LOW_POLY` keeps its fixed slots; its shader variants do not change.
+`LOW_POLY` keeps its fixed slots; its shader variants do not change. F3-167 measures more lamps on
+the phone.
 
 ## Acceptance criteria
 1. A floor of one single mesh with 60 lamps above it is lit by all of them.

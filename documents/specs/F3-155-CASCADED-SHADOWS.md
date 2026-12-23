@@ -38,7 +38,8 @@ Four cascades of 2048 and 8 spots: at most 1.8 ms GPU and 1.2 ms CPU with 300 ca
 drawn into it.
 
 ## Fallback
-`LOW_POLY` keeps the one map of F3-013. `castsShadows` on lamps does nothing there.
+`LOW_POLY` keeps the one map of F3-013. `castsShadows` on lamps does nothing there; F3-167
+measures the shadow of one lamp on the phone.
 
 ## Acceptance criteria
 1. A walk and a slow turn show no swimming edges; judged on a difference of pictures with the camera moved by one texel.

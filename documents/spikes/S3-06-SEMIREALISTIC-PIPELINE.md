@@ -110,7 +110,8 @@ own work per object. So the limits of F3-153 to F3-158 (7.9 ms together) stay as
 limit for each block, only one for all together; the spec is changed.
 
 ## A dark scene (2026-12-23, asked for by the developer)
-Can the planned pipeline draw a night with mood, as Unity and Godot do? **Yes, with two things that no spec has yet.**
+Can the planned pipeline draw a night with mood, as Unity and Godot do? **Yes, with two things that no spec had: they
+are now in F3-166.**
 `gradlew :demos:spike-s3-06:run -Pdo=night` draws a ruined temple: moon, 33 lamps, wet stone, fog, 4x MSAA. Every model
 and texture is made by script. Bottom right is the same view without fog.
 
@@ -128,8 +129,8 @@ and texture is made by script. Bottom right is the same view without fog.
 | Exposure, tone mapping | Exposure only | F3-153 |
 | Global and local settings | Yes: environment files and areas (F3-124), which blend | the new values join them |
 | Linear light | Yes, in each shader; turned to screen colours at its end, and fog comes after that | F3-153: turned once, after fog and tone mapping |
-| **Fog that lamps and moon light up** | **Only cones for lamps (F3-074)** | **missing** |
-| **Moon, stars, clouds** | **Only as a picture** | **missing** |
+| **Fog that lamps and moon light up** | **Only cones for lamps (F3-074)** | F3-166 |
+| **Moon, stars, clouds** | **Only as a picture** | F3-166 |
 
 - **Lit fog** marches 40 steps along each ray at half size and asks the cascades and the lists of lamps (B). It cost
   0.9 ms. Lamps shine through walls in it, until they cast shadows (F3-155).
