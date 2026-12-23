@@ -8,7 +8,7 @@ import java.util.List;
  * The conversation that runs now (F3-132): what is said, by whom, and what can be answered.
  * <p>Whose line it is comes from the story: {@code #speaker:name} or {@code Name: text}. {@code player} is the one who
  * began, {@code other} the one spoken to, and the name of a {@link Talker} is theirs. A line without a speaker is a
- * narrator's.
+ * narrator's. For the player's name to be shown, give them a {@link Talker} with a name and without a story.
  */
 @PublicApi
 public final class Talk {
@@ -24,6 +24,7 @@ public final class Talk {
     private final int actor;
     private final int other;
     private String text = "";
+    private int lines;
     private String speaker = "";
     private int speaking = World.NONE;
     private List<String> choices = List.of();
@@ -99,12 +100,18 @@ public final class Talk {
         talks.end(this);
     }
 
+    /** Counts what was shown; {@link TalkCamera} compares it. */
+    int lines() {
+        return lines;
+    }
+
     /** Whether there is something new to show; false at the end. */
     boolean advance(int choice) {
         if (choice >= 0) {
             choices = List.of();
             story.choose(choice);
         }
+        lines++;
         while (story.canContinue()) {
             story.next();
             if (!story.text().isBlank()) {
@@ -124,6 +131,6 @@ public final class Talk {
         speaking = name.isEmpty() ? World.NONE : name.equals(PLAYER) || talks.isCalled(actor, name) ? actor
                 : name.equals(OTHER) || talks.isCalled(other, name) ? other : World.NONE;
         String own = speaking == World.NONE ? "" : talks.nameOf(speaking);
-        speaker = own.isEmpty() ? name : own;
+        speaker = !own.isEmpty() ? own : name.equals(PLAYER) || name.equals(OTHER) ? "" : name;
     }
 }

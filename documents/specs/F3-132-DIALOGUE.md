@@ -115,5 +115,5 @@ The tests use Ember2D's compiled stories, so they do not need `inklecate`.
   step. Tried with a stand-in for `inklecate`, as the program is not on this computer.
 - **Left for I3-1400,** the first game with conversations: the editor check part `people` in a window with pictures for
   the guide page, and criterion 6, the release build on the phone. blade-ink needed no R8 rules in Ember2D.
-- **Checked:** 3,085 tests, 0 failed, 6 skipped; the build logic's 8; the module checks; four Android debug builds; R8 on
-  demo-physics, which has the library but no conversation; all editor checks in a window.
+- **Checked:** 3,085 tests, 0 failed, 6 skipped; the build logic's 8; the module checks; four Android debug builds; R8
+  on demo-physics, which has the library but no conversation; all editor checks in a window.

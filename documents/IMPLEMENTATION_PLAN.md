@@ -618,8 +618,8 @@ other (`ARCHITECTURE.md`, rule 7): the game joins them with a line each, and `de
 | Task | Spec | Status | Needs |
 |---|---|---|---|
 | I3-1350 Conversations in Ink | F3-132 | Done 2026-12-23; window and phone with I3-1400 | — |
-| I3-1360 The camera of a conversation | F3-133 | Next | I3-1350 |
-| I3-1370 Quests | F3-134 | Planned | — |
+| I3-1360 The camera of a conversation | F3-133 | Done 2026-12-23 | I3-1350 |
+| I3-1370 Quests | F3-134 | Next | — |
 | I3-1380 Things in the hand, and equipment | F3-135 | Planned | — |
 | I3-1390 A clock, and people with a day | F3-136 | Planned | I3-1350 (`Busy`) |
 | I3-1400 `demo-rpg3d` and its budgets | F3-137 | Planned | all above; `inklecate` |

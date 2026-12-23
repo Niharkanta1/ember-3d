@@ -13,4 +13,6 @@ public final class Talker {
     public String name = "";
     /** Turns to whoever talks to it; false for a notice board. */
     public boolean turns = true;
+    /** Where its eyes are above its feet, metres, for {@link TalkCamera}; 0: as high as that camera says. */
+    public float eyeHeight;
 }

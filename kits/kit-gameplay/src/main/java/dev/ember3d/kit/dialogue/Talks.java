@@ -2,6 +2,8 @@ package dev.ember3d.kit.dialogue;
 
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
+import dev.ember3d.animation.AnimationLayer;
+import dev.ember3d.animation.Animator;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.assets.AssetReloaded;
 import dev.ember3d.assets.Assets;
@@ -33,6 +35,7 @@ import java.util.Objects;
  * While they talk both are {@link Busy} and look at each other; the world goes on. There is one runner for each story,
  * so what one person is told, another can know; {@link #save} keeps them all. {@code flag(name)} and {@code
  * setFlag(name, value)} are there for every story and read and write the {@link WorldFlags}.
+ * <p>The tag {@code #anim:Cheer} plays a clip of the speaker once.
  * <p>Whoever has an {@link Intent} is turned through it, others by their transform.
  */
 @PublicApi
@@ -205,10 +208,22 @@ public final class Talks extends EntitySystem {
             return;   // a function of the story ended it
         }
         if (more) {
+            gesture(talk);
             events.publish(new TalkLine(talk.speaking(), talk.text()));
         } else {
             end(talk);
         }
+    }
+
+    /** Plays the clip of a line's {@code #anim:} tag, once and over what the speaker does. */
+    private void gesture(Talk talk) {
+        String clip = talk.tag("anim");
+        int who = talk.speaking() == World.NONE ? talk.other() : talk.speaking();
+        if (clip == null || !world().isAlive(who) || !world().has(who, Animator.class)) {
+            return;
+        }
+        AnimationLayer layer = world().get(who, AnimationLayer.class);
+        (layer == null ? world().add(who, new AnimationLayer()) : layer).play(clip);
     }
 
     void end(Talk talk) {

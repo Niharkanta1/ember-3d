@@ -14,6 +14,7 @@ There is no demo with conversations yet: `demo-rpg3d` (I3-1400) will be the one 
    | `story` | The compiled story; the field offers the project's stories |
    | `knot` | Where in the story it begins: a knot (`smith`) or a stitch in one (`smith.shop`). The field offers those of the story. Empty: the story goes on from where it stands, once |
    | `name` | The name shown over the text, or a string ID for several languages. Lines of a speaker of this name are theirs |
+   | `eyeHeight` | How high its eyes are, metres, for the camera; 0 for the height that the game uses for all |
    | `turns` | They turn to whoever talks to them. Turn it off for a notice board |
 
 3. **Add component > Interactable**, with a `prompt` such as `Talk` and a `range` in metres. Without it only the game's
@@ -64,6 +65,9 @@ Smith: Swords, mostly.
 
 - **Who speaks:** `Name: text`, or the tag `#speaker:name`. `player` and `other` are the one who began and the one
   spoken to, so several people can share a knot. A line without a speaker is a narrator's.
+- **`#shot:close`** on a line asks for a camera shot: `shoulder`, `close`, `both` or `wide`. Without it the first line
+  is seen from the side, the others past the listener at the speaker.
+- **`#anim:Cheer`** plays a clip of the speaker once.
 - **`#leave`** on a line: the player may walk away there with *Back*.
 - **`flag` and `setFlag`** read and write the game's world flags. The two functions at the end let the story run in
   Inky; the game puts its own in their place. A game can add more, such as `give(item)`.
@@ -93,6 +97,14 @@ context.events().on(Interacted.class, i -> talks.start(i.actor(), i.target()));
 ```
 
 - The keys come from the input context `ui` with `ui_confirm`, `ui_nav` and `ui_back`, which menus use too.
+- **The camera:** `TalkCamera`, added after the game's camera system, shows whoever speaks and comes back afterwards:
+  ```java
+  world().addSystem(new TalkCamera(world(), talks, context.renderer().camera(), context.time(), probe)
+          .free(() -> rig.enabled = false, () -> rig.enabled = true));
+  ```
+  `probe` is the one of the follow camera. Set `eyeHeight` to that of your figures, and leave characters out of
+  `probeMask`.
+- **The player's name** is shown when the player has a `Talker` with a `name` and no story.
 - `talks.save(data)` and `talks.load(data)` keep what was said, for all stories together.
 - While they talk both have the component `Busy`: brains, walkers and the player's controls rest. Your own systems can
   ask for it as well.
