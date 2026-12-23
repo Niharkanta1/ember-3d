@@ -1,6 +1,6 @@
 # F3-153 — Light brighter than white: HDR, exposure and tone mapping
 
-- Status: Ready for review; written 2026-12-23, not reviewed by the developer yet
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 10
 - Module / package: `ember.render`
 - Depends on: S3-06, F3-014 (post effects), F3-124 (environments)

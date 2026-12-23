@@ -1,6 +1,6 @@
 # F3-160 — Materials with textures, and where they come from
 
-- Status: Ready for review; written 2026-12-23, not reviewed by the developer yet
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 10
 - Module / package: `tools/asset-tools`, `ember.assets`, `ember.render`, editor
 - Depends on: F3-011, F3-107 (material editor), F3-154

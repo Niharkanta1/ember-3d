@@ -1,6 +1,6 @@
 # F3-165 — `demo-fps-hd`: the Depot again, semirealistic
 
-- Status: Ready for review; written 2026-12-23, not reviewed by the developer yet
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 10
 - Module / package: `demos/demo-fps-hd`
 - Depends on: F3-131 (demo-fps), F3-153 to F3-160, F3-163

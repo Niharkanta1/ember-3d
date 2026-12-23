@@ -1,6 +1,6 @@
 # F3-162 — Taking cover
 
-- Status: Ready for review; written 2026-12-23, not reviewed by the developer yet
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 10
 - Module / package: `kit.character`, `kit.ai`
 - Depends on: F3-130 (cover and squads), F3-161

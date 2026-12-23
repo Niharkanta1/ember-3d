@@ -1,6 +1,6 @@
 # F3-154 — Light and reflections from the surroundings
 
-- Status: Ready for review; written 2026-12-23, not reviewed by the developer yet
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 10
 - Module / package: `ember.render`, `ember.assets`
 - Depends on: S3-06, F3-153, F3-072 (sky)

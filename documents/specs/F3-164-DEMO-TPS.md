@@ -1,6 +1,6 @@
 # F3-164 — `demo-tps`: a third-person shooter on the desktop
 
-- Status: Ready for review; written 2026-12-23, not reviewed by the developer yet
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 10
 - Module / package: `demos/demo-tps`
 - Depends on: F3-153 to F3-162, F3-117 (level scenes), F3-083 (levels of graphics)

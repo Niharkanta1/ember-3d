@@ -1,6 +1,6 @@
 # F3-159 — Large scenes: simpler models far away, and nothing drawn behind walls
 
-- Status: Ready for review; written 2026-12-23, not reviewed by the developer yet
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 10
 - Module / package: `ember.render`, `ember.scene3d`, `tools/asset-tools`
 - Depends on: F3-036 (culling), F3-143 (detail levels), F3-157

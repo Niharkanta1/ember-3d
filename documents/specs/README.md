@@ -153,19 +153,19 @@
 | F3-150 | A computer player (`F3-150-COMMANDER.md`) | 9 | `kit.strategy` | Implemented 2026-12-23 |
 | F3-151 | `demo-strategy` and its budgets (`F3-151-DEMO-STRATEGY.md`) | 9 | `demos/demo-strategy` | Implemented 2026-12-23 |
 | F3-152 | `demo-sim` and its budgets (`F3-152-DEMO-SIM.md`) | 9 | `demos/demo-sim` | Implemented 2026-12-23 |
-| F3-153 | Light brighter than white: HDR, exposure and tone mapping (`F3-153-HDR-AND-TONE-MAPPING.md`) | 10 | `ember.render` | Ready for review (2026-12-23) |
-| F3-154 | Light and reflections from the surroundings (`F3-154-IMAGE-BASED-LIGHT.md`) | 10 | `ember.render`, `ember.assets` | Ready for review (2026-12-23) |
-| F3-155 | Shadows near and far, and shadows of lamps (`F3-155-CASCADED-SHADOWS.md`) | 10 | `ember.render` | Ready for review (2026-12-23) |
-| F3-156 | Many lights at once (`F3-156-MANY-LIGHTS.md`) | 10 | `ember.render` | Ready for review (2026-12-23) |
-| F3-157 | Darker corners: ambient occlusion (`F3-157-AMBIENT-OCCLUSION.md`) | 10 | `ember.render` | Ready for review (2026-12-23) |
-| F3-158 | Smooth edges, depth of field and motion blur (`F3-158-ANTI-ALIASING-AND-LENS.md`) | 10 | `ember.render` | Ready for review (2026-12-23) |
-| F3-159 | Large scenes: simpler models far away, and nothing drawn behind walls (`F3-159-LARGE-SCENES.md`) | 10 | `ember.render`, `ember.scene3d`, `tools/asset-tools` | Ready for review (2026-12-23) |
-| F3-160 | Materials with textures, and where they come from (`F3-160-PBR-CONTENT.md`) | 10 | `tools/asset-tools`, `ember.assets`, `ember.render`, editor | Ready for review (2026-12-23) |
-| F3-161 | Aiming over the shoulder (`F3-161-THIRD-PERSON-AIM.md`) | 10 | `ember.camera`, `ember.animation`, `kit.character`, `kit.combat` | Ready for review (2026-12-23) |
-| F3-162 | Taking cover (`F3-162-PLAYER-COVER.md`) | 10 | `kit.character`, `kit.ai` | Ready for review (2026-12-23) |
-| F3-163 | Weapons close to the eye (`F3-163-HD-VIEW-MODELS.md`) | 10 | `ember.camera`, `kit.combat` | Ready for review (2026-12-23) |
-| F3-164 | `demo-tps`: a third-person shooter on the desktop (`F3-164-DEMO-TPS.md`) | 10 | `demos/demo-tps` | Ready for review (2026-12-23) |
-| F3-165 | `demo-fps-hd`: the Depot again, semirealistic (`F3-165-DEMO-FPS-HD.md`) | 10 | `demos/demo-fps-hd` | Ready for review (2026-12-23) |
+| F3-153 | Light brighter than white: HDR, exposure and tone mapping (`F3-153-HDR-AND-TONE-MAPPING.md`) | 10 | `ember.render` | Ready (approved 2026-12-23) |
+| F3-154 | Light and reflections from the surroundings (`F3-154-IMAGE-BASED-LIGHT.md`) | 10 | `ember.render`, `ember.assets` | Ready (approved 2026-12-23) |
+| F3-155 | Shadows near and far, and shadows of lamps (`F3-155-CASCADED-SHADOWS.md`) | 10 | `ember.render` | Ready (approved 2026-12-23) |
+| F3-156 | Many lights at once (`F3-156-MANY-LIGHTS.md`) | 10 | `ember.render` | Ready (approved 2026-12-23) |
+| F3-157 | Darker corners: ambient occlusion (`F3-157-AMBIENT-OCCLUSION.md`) | 10 | `ember.render` | Ready (approved 2026-12-23) |
+| F3-158 | Smooth edges, depth of field and motion blur (`F3-158-ANTI-ALIASING-AND-LENS.md`) | 10 | `ember.render` | Ready (approved 2026-12-23) |
+| F3-159 | Large scenes: simpler models far away, and nothing drawn behind walls (`F3-159-LARGE-SCENES.md`) | 10 | `ember.render`, `ember.scene3d`, `tools/asset-tools` | Ready (approved 2026-12-23) |
+| F3-160 | Materials with textures, and where they come from (`F3-160-PBR-CONTENT.md`) | 10 | `tools/asset-tools`, `ember.assets`, `ember.render`, editor | Ready (approved 2026-12-23) |
+| F3-161 | Aiming over the shoulder (`F3-161-THIRD-PERSON-AIM.md`) | 10 | `ember.camera`, `ember.animation`, `kit.character`, `kit.combat` | Ready (approved 2026-12-23) |
+| F3-162 | Taking cover (`F3-162-PLAYER-COVER.md`) | 10 | `kit.character`, `kit.ai` | Ready (approved 2026-12-23) |
+| F3-163 | Weapons close to the eye (`F3-163-HD-VIEW-MODELS.md`) | 10 | `ember.camera`, `kit.combat` | Ready (approved 2026-12-23) |
+| F3-164 | `demo-tps`: a third-person shooter on the desktop (`F3-164-DEMO-TPS.md`) | 10 | `demos/demo-tps` | Ready (approved 2026-12-23) |
+| F3-165 | `demo-fps-hd`: the Depot again, semirealistic (`F3-165-DEMO-FPS-HD.md`) | 10 | `demos/demo-fps-hd` | Ready (approved 2026-12-23) |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

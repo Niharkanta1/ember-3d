@@ -3,7 +3,7 @@
 - Time box: 3 days
 - Phase: start of Phase 10
 - Related spec/ADR: ADR3-001, ADR3-004, ADR3-011, F3-011, F3-013, F3-014, F3-083
-- Status: planned 2026-12-23; not reviewed by the developer yet
+- Status: run 2026-12-23 on the reference PC; the finding waits for the developer
 
 ## Question
 Which way of lighting do we take on the desktop, and does all of it fit into 8 ms of GPU time at 2560 x 1440 on the
@@ -51,4 +51,60 @@ times come from GPU timers, as frame rates say nothing on this card.
 Ray tracing, global illumination, Vulkan, compute shaders (GL 3.3 has none), the phone.
 
 ## Finding
-Not run yet.
+**B, clustered forward.** With 68 lamps and everything on it takes 1.6 ms of GPU time, and 2.1 ms with 4x MSAA. It is
+as fast as C or faster up to 68 lamps, and keeps the engine's shaders. Proposed as ADR3-015.
+
+Measured 2026-12-23: RTX 4070, driver 617.42, 2560 x 1440, no game beside it; 352 things, 1.76 million triangles, 10
+skinned figures; a camera run of 300 frames, three rounds in turn, which agree within 0.02 ms.
+
+| Way | GPU median | GPU 99% | Shadow | First pass | Occlusion | Light | Post | CPU median | CPU 99% |
+|---|---|---|---|---|---|---|---|---|---|
+| A, 8 lamps | 1.41 | 1.66 | 0.50 | 0.11 | 0.31 | 0.39 | 0.11 | 0.30 | 0.51 |
+| A, 68 lamps (most are missing) | 1.46 | 1.64 | 0.51 | 0.11 | 0.31 | 0.42 | 0.11 | 0.41 | 0.56 |
+| **B, 8 lamps** | 1.43 | 1.60 | 0.50 | 0.11 | 0.31 | 0.40 | 0.11 | 0.27 | 0.39 |
+| **B, 68 lamps** | 1.57 | 1.78 | 0.51 | 0.11 | 0.31 | 0.54 | 0.11 | 0.40 | 0.66 |
+| B, 256 lamps | 2.06 | 2.24 | 0.51 | 0.11 | 0.31 | 1.02 | 0.11 | 0.75 | 1.10 |
+| B with 4x MSAA, 8 lamps | 1.90 | 2.12 | 0.51 | 0.34 | 0.31 | 0.64 | 0.11 | 0.26 | 0.35 |
+| **B with 4x MSAA, 68 lamps** | 2.07 | 2.36 | 0.51 | 0.34 | 0.31 | 0.81 | 0.11 | 0.39 | 0.55 |
+| C, 8 lamps | 1.51 | 1.62 | 0.51 | 0.41 | 0.31 | 0.20 | 0.11 | 0.24 | 0.31 |
+| C, 68 lamps | 1.64 | 1.76 | 0.51 | 0.41 | 0.31 | 0.31 | 0.11 | 0.37 | 0.49 |
+| C, 256 lamps | 2.05 | 2.20 | 0.51 | 0.41 | 0.31 | 0.71 | 0.11 | 0.74 | 0.98 |
+| Every pixel asks all 68 lamps | 2.17 | 2.46 | 0.51 | 0.11 | 0.31 | 1.15 | 0.11 | 0.42 | 0.55 |
+
+All in ms. Light includes sky, glass and the MSAA resolve.
+
+**Against what was asked**
+- 8 ms GPU and 4 ms CPU: 1.6 and 0.4 (B, 68 lamps). 60 lamps more cost 0.14 ms, at most 2 were allowed.
+- MSAA 4x costs 0.5 ms. Making the lists takes the CPU 0.15 ms for 68 lamps and 0.51 ms for 256.
+- Occlusion with its first pass costs 0.42 ms, but takes 0.26 ms off the light pass, which draws each pixel once.
+
+**What must change in the engine**
+
+| | A | B | C |
+|---|---|---|---|
+| PBR, toon, terrain | nothing | the loop over lamps in `lights.glsl` | each writes targets; toon steps go to the light pass |
+| A game's own shaders | nothing | nothing, if they use that chunk | rewritten: they may no longer decide their colour |
+| Skinning, instancing | nothing | nothing | nothing (they only move vertices) |
+| Transparent things | nothing | the same shader | a forward way with lists besides |
+| MSAA | works | works | every sample would have to be lit |
+
+This table comes from reading the engine's shaders. The spike tried skinning, glass and PBR, not toon or instancing.
+
+**Pictures**
+- **B is right:** at five places, with 68 and with 256 lamps, its picture is the same in every pixel as one in which
+  each pixel asks every lamp. So no light can jump or be cut off at the edge of a block.
+- **A is not enough:** with 8 lamps it is the same as B; with 68 the big floor loses most of its lamps, and 9 to 26% of
+  the pixels differ visibly.
+- **C looks like B:** on average 0.1 to 0.2 of 255 apart, at most 20, from the rounding of its targets.
+- No line is seen where one cascade changes into the next, at the five places.
+
+How it was built: one module, `demos/spike-s3-06`, instead of `core` and `desktop`, without the engine's renderer, so
+only the ways of lighting differ. It draws into a hidden target. The small Radeon could not be chosen without changing
+a setting of Windows and is not measured.
+
+**What the numbers do not say:** the scene has little hidden behind other things, four materials, and shaders with
+nothing else in them. Shadows of lamps, probes, contact shadows and automatic exposure are not in it, nor the engine's
+own work per object. So the limits of F3-153 to F3-158 (7.9 ms together) stay as they are, as limits and not as aims.
+
+**For F3-156:** with 256 lamps in one hall a block holds up to 71, more than the 32 the spec allowed. The lists need no
+limit for each block, only one for all together; the spec is changed.

@@ -1,6 +1,6 @@
 # F3-163 — Weapons close to the eye
 
-- Status: Ready for review; written 2026-12-23, not reviewed by the developer yet
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 10
 - Module / package: `ember.camera`, `kit.combat`
 - Depends on: F3-128 (view model), F3-129, F3-154, F3-161 (limb IK)

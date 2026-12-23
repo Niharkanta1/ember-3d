@@ -17,6 +17,7 @@
 | D3-012 | Android sound effects and music are driven from one worker thread | Accepted (2026-12-15, session approval) | `adr/ADR3-012-ANDROID-SOUND-THREAD.md` |
 | D3-013 | The map and prefab editor comes before Phase 5, inside the game's dev build; maps are JSON files | Accepted (developer, 2026-12-15) | `adr/ADR3-013-EDITOR-FIRST-PART.md` |
 | D3-014 | The editor is a program of the engine that loads games and demos; tiles and terrain are files of their own | Accepted (developer, 2026-12-22) | `adr/ADR3-014-EDITOR.md` |
+| D3-015 | Clustered forward lighting on the semirealistic tier | Proposed (2026-12-23, after S3-06) | `adr/ADR3-015-CLUSTERED-FORWARD.md` |
 
 ## Dependency register
 Only these may appear in `gradle/libs.versions.toml`. Anything else needs an ADR and the developer's approval.

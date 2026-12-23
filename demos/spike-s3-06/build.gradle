@@ -1,0 +1,22 @@
+plugins {
+    id 'application'
+}
+
+description = 'Spike S3-06 (the semirealistic pipeline: forward, clustered, deferred; throwaway).'
+
+dependencies {
+    implementation project(':ember-desktop')
+    implementation libs.gdx.backend.lwjgl3
+}
+
+application {
+    mainClass = 'dev.ember3d.spike.s306.PipelineSpike'
+}
+
+// gradlew :demos:spike-s3-06:run -Pdo=shots|times [-Psize=2560x1440] [-Pframes=600]
+tasks.named('run', JavaExec) {
+    systemProperty 'spike.do', findProperty('do') ?: 'shots'
+    systemProperty 'spike.size', findProperty('size') ?: '2560x1440'
+    systemProperty 'spike.frames', findProperty('frames') ?: '600'
+    systemProperty 'spike.out', layout.buildDirectory.dir('spike').get().asFile.absolutePath
+}

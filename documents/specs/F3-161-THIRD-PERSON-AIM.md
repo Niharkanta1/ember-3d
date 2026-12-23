@@ -1,6 +1,6 @@
 # F3-161 — Aiming over the shoulder
 
-- Status: Ready for review; written 2026-12-23, not reviewed by the developer yet
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 10
 - Module / package: `ember.camera`, `ember.animation`, `kit.character`, `kit.combat`
 - Depends on: F3-066 (follow camera), F3-067 (animation), F3-129 (weapons)

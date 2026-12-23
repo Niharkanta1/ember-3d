@@ -1,6 +1,6 @@
 # F3-155 — Shadows near and far, and shadows of lamps
 
-- Status: Ready for review; written 2026-12-23, not reviewed by the developer yet
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 10
 - Module / package: `ember.render`
 - Depends on: S3-06, F3-013, F3-073

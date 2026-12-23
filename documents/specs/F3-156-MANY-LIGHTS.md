@@ -1,6 +1,6 @@
 # F3-156 — Many lights at once
 
-- Status: Ready for review; written 2026-12-23, not reviewed by the developer yet
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 10
 - Module / package: `ember.render`
 - Depends on: S3-06, F3-013, F3-153
@@ -10,13 +10,13 @@
 Sixty lamps in a hall light everything they reach. Nobody counts lights per object any more.
 
 ## Scope
-- **The way that S3-06 chooses.** This spec is written for clustered forward (B) and is changed if the spike says
-  otherwise.
+- **Clustered forward,** as S3-06 found (ADR3-015).
 - **Blocks:** the view is cut into 16 x 9 x 24 blocks. Each frame the CPU lists the lights of each block into textures
   (GL 3.3 has neither compute shaders nor storage buffers).
 - **All shaders with the feature `lit`** read the list through the same chunk, `ember/lights.glsl`: PBR, toon, terrain,
   and those of games, without a change to their files.
-- **Up to 256 lights** in view, 32 in a block. If there are more, the weakest go first, and dev says so once.
+- **Up to 256 lights** in view, and 131 072 entries in all lists together; no limit for one block (S3-06 counted 71).
+  If there are more, the weakest go first, and dev says so once.
 - **Lights by real units** as a choice: `lumens` for lamps, `lux` for the sun; `range` follows from it.
 - The editor's light count of the Map panel shows the fullest block; `guide/editor/environment.md`.
 
