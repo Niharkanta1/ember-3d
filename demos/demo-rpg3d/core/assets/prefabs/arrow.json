@@ -2,9 +2,6 @@
  "version": 1,
  "components": {
   "Transform": {},
-  "Model": {
-   "asset": "model.arrow",
-   "material": "material.tiles"
-  }
+  "Model": { "asset": "model.arrow", "material": "material.tiles" }
  }
 }

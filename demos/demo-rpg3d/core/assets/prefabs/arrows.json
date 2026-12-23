@@ -2,12 +2,7 @@
  "version": 1,
  "components": {
   "Transform": {},
-  "Model": {
-   "asset": "model.arrows",
-   "material": "material.tiles"
-  },
-  "Pickup": {
-   "item": "arrow"
-  }
+  "Model": { "asset": "model.arrows", "material": "material.tiles" },
+  "Pickup": { "item": "arrow" }
  }
 }

@@ -2,32 +2,14 @@
  "version": 1,
  "components": {
   "Transform": {},
-  "Model": {
-   "asset": "model.logs",
-   "material": "material.tiles"
-  },
-  "EffectSource": {
-   "effect": "effect.campfire"
-  }
+  "Model": { "asset": "model.logs", "material": "material.tiles" },
+  "EffectSource": { "effect": "effect.campfire" }
  },
  "children": [
   {
    "name": "light",
-   "position": [
-    0,
-    0.8,
-    0
-   ],
-   "components": {
-    "PointLight": {
-     "color": "#ff9a4a",
-     "intensity": 8,
-     "range": 8
-    },
-    "Flicker": {
-     "amount": 0.25
-    }
-   }
+   "position": [0, 0.8, 0],
+   "components": { "PointLight": { "color": "#ff9a4a", "intensity": 8, "range": 8 }, "Flicker": { "amount": 0.25 } }
   }
  ]
 }

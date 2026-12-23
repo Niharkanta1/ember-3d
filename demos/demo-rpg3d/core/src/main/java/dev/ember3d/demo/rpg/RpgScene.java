@@ -1,5 +1,6 @@
 package dev.ember3d.demo.rpg;
 
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
@@ -42,6 +43,11 @@ final class RpgScene extends Scene {
     private static final int SLOT = 0;
     private static final float LIES = 2.6f;
     private static final float COVER_FADE = 0.4f;
+    /** How long a run leaves a screen open. */
+    private static final float LOOKS = 1.5f;
+
+    /** When the player went through a door, to say how long it took. */
+    private static long left;
 
     private String map;
     private SaveData data;
@@ -54,6 +60,10 @@ final class RpgScene extends Scene {
     private FollowCamera camera;
     private long begun;
     private Screens screens;
+    /** Null when a person plays. */
+    private Run run;
+    private FrameTimes times;
+    private float looked;
     private Table cover;
     private boolean caught;
     private boolean asked;
@@ -193,6 +203,7 @@ final class RpgScene extends Scene {
     }
 
     private Scene leave(String to, String where) {
+        left = System.nanoTime();
         SaveData all = place.save();
         for (String each : new String[] {"x", "y", "z"}) {
             all.remove(each);
@@ -236,12 +247,31 @@ final class RpgScene extends Scene {
             fight(input);
         }
         screens.update();
+        if (run != null) {
+            looked = screens.open() ? looked + context().time().unscaledDelta() : 0f;
+            if (looked > LOOKS) {          // the smith's wares, after the talk
+                screens.close();
+            }
+            run.update(delta);
+            measure();
+        }
         fallen(context().time().unscaledDelta());
         place.update();
         if (daylight != null) {
             daylight.update(delta);
         }
         hud.update(playing);
+    }
+
+    private void measure() {
+        boolean enough = times.add(context().lastFrameWorkMillis());
+        if (enough && run.played()) {
+            RpgDemo.out.accept(times.window(RpgDemo.run));
+            RpgDemo.out.accept(times.line(RpgDemo.run));
+            RpgDemo.out.accept("done");
+            run = null;
+            Gdx.app.exit();
+        }
     }
 
     /** Menus and conversations have the keys to themselves. */
@@ -302,6 +332,15 @@ final class RpgScene extends Scene {
         world().add(place.player, new CharacterControls());
         camera.target = world().ref(place.player);
         stand();
+        if (RpgDemo.run != null) {
+            if (left != 0L) {
+                RpgDemo.out.accept(String.format(Locale.ROOT, "%s: %.1f s after the door", map,
+                        (System.nanoTime() - left) / 1e9));
+            }
+            run = new Run(world(), place, RpgDemo.run);
+            context().time().setTimeScale(Float.parseFloat(System.getProperty("speed", "1")));
+            times = new FrameTimes();
+        }
         context().renderer().materials().warmUp(world());
         cover.addAction(Actions.sequence(Actions.fadeOut(COVER_FADE), Actions.removeActor()));
     }

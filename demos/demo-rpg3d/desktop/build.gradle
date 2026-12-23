@@ -51,7 +51,7 @@ tasks.named('run', JavaExec) {
     mainClass = 'dev.ember3d.demo.rpg.desktop.DevLauncher'
     systemProperty 'ember.devMode', 'true'
     // -Drun=walk|talk|fight|day: a script plays, and the log has the frame times.
-    ['run', 'shots', 'shotDir', 'hour', 'view', 'map', 'screen', 'lang'].each { name ->
+    ['run', 'shots', 'shotDir', 'hour', 'view', 'map', 'screen', 'lang', 'speed'].each { name ->
         if (System.getProperty(name) != null) {
             systemProperty name, System.getProperty(name)
         }

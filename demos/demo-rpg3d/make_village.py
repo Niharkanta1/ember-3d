@@ -1,7 +1,12 @@
 """Makes Brook Hollow, the village of the RPG demo (F3-137): its land, houses, things, people, their days and the map.
 Run it in this folder: python make_village.py
 
-It writes over the village. Bake the navmesh afterwards: gradlew bakeNavMeshes -Pgame=demo-rpg3d
+It writes over the village. All steps, from the repository's folder where nothing else is said:
+1. python make_village.py, then python make_crypt.py (in this folder)
+2. only for another crypt: gradlew :ember-editor:runChecks -Ppart=make-rpg
+3. python make_crypt.py finish (in this folder)
+4. EMBER_WRITE_LEVELS=1 gradlew :ember-devtools:test --tests *DemoLevelFilesTest --rerun (as the editor saves them)
+5. gradlew bakeNavMeshes -Pgame=demo-rpg3d, and python make_village.py manifest for new files
 """
 import json
 import math

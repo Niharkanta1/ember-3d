@@ -2,35 +2,8 @@
  "version": 1,
  "components": {
   "Transform": {},
-  "Model": {
-   "asset": "model.tree-broadleaf"
-  },
-  "RigidBody": {
-   "type": "STATIC",
-   "shape": "BOX",
-   "halfExtents": [
-    0.25,
-    1.5,
-    0.25
-   ],
-   "offset": [
-    0,
-    1.5,
-    0
-   ]
-  },
-  "MeshObstacle": {
-   "shape": "BOX",
-   "halfSize": [
-    0.3,
-    1.5,
-    0.3
-   ],
-   "offset": [
-    0,
-    1.5,
-    0
-   ]
-  }
+  "Model": { "asset": "model.tree-broadleaf" },
+  "RigidBody": { "type": "STATIC", "shape": "BOX", "halfExtents": [0.25, 1.5, 0.25], "offset": [0, 1.5, 0] },
+  "MeshObstacle": { "shape": "BOX", "halfSize": [0.3, 1.5, 0.3], "offset": [0, 1.5, 0] }
  }
 }

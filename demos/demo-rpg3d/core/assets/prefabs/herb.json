@@ -2,12 +2,7 @@
  "version": 1,
  "components": {
   "Transform": {},
-  "Model": {
-   "asset": "model.herb",
-   "material": "material.tiles"
-  },
-  "Pickup": {
-   "item": "herb"
-  }
+  "Model": { "asset": "model.herb", "material": "material.tiles" },
+  "Pickup": { "item": "herb" }
  }
 }

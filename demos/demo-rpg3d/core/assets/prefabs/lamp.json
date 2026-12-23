@@ -2,35 +2,14 @@
  "version": 1,
  "components": {
   "Transform": {},
-  "Model": {
-   "asset": "model.lamp",
-   "material": "material.tiles"
-  }
+  "Model": { "asset": "model.lamp", "material": "material.tiles" }
  },
  "children": [
-  {
-   "name": "bulb",
-   "components": {
-    "Model": {
-     "asset": "model.bulb",
-     "material": "material.panes"
-    }
-   }
-  },
+  { "name": "bulb", "components": { "Model": { "asset": "model.bulb", "material": "material.panes" } } },
   {
    "name": "light",
-   "position": [
-    0.44,
-    1.85,
-    0
-   ],
-   "components": {
-    "PointLight": {
-     "color": "#ffc27a",
-     "intensity": 0,
-     "range": 8
-    }
-   }
+   "position": [0.44, 1.85, 0],
+   "components": { "PointLight": { "color": "#ffc27a", "intensity": 0, "range": 8 } }
   }
  ]
 }

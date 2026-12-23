@@ -3,7 +3,8 @@
 Tasks with steps are written in a JSON file. The game counts what happens, and the editor looks for mistakes. There is
 no panel for quests; you write the file in a text editor.
 
-There is no demo with quests yet: `demo-rpg3d` (I3-1400) will be the one to try.
+**To try it:** `demo-rpg3d` has two in `quests/hollow.quests.json`: one with a choice and two ends, and a small one that
+pays with coins. The stories in `assets-src/demo-rpg3d/ink` begin them and take them on.
 
 ## Write a quest
 Make `quests/village.quests.json` in the game's assets and put it into the manifest as type `json`, say with the ID

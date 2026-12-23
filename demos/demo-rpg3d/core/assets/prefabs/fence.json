@@ -2,36 +2,8 @@
  "version": 1,
  "components": {
   "Transform": {},
-  "Model": {
-   "asset": "model.fence",
-   "material": "material.tiles"
-  },
-  "RigidBody": {
-   "type": "STATIC",
-   "shape": "BOX",
-   "halfExtents": [
-    1,
-    0.5,
-    0.06
-   ],
-   "offset": [
-    0,
-    0.5,
-    0
-   ]
-  },
-  "MeshObstacle": {
-   "shape": "BOX",
-   "halfSize": [
-    1.05,
-    0.5,
-    0.11
-   ],
-   "offset": [
-    0,
-    0.5,
-    0
-   ]
-  }
+  "Model": { "asset": "model.fence", "material": "material.tiles" },
+  "RigidBody": { "type": "STATIC", "shape": "BOX", "halfExtents": [1, 0.5, 0.06], "offset": [0, 0.5, 0] },
+  "MeshObstacle": { "shape": "BOX", "halfSize": [1.05, 0.5, 0.11], "offset": [0, 0.5, 0] }
  }
 }

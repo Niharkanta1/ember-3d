@@ -2,36 +2,8 @@
  "version": 1,
  "components": {
   "Transform": {},
-  "Model": {
-   "asset": "model.crypt-gate",
-   "material": "material.tiles"
-  },
-  "RigidBody": {
-   "type": "STATIC",
-   "shape": "BOX",
-   "halfExtents": [
-    3.2,
-    2.4,
-    0.2
-   ],
-   "offset": [
-    0,
-    2.4,
-    -0.8
-   ]
-  },
-  "MeshObstacle": {
-   "shape": "BOX",
-   "halfSize": [
-    3.3,
-    2,
-    0.3
-   ],
-   "offset": [
-    0,
-    2,
-    -0.8
-   ]
-  }
+  "Model": { "asset": "model.crypt-gate", "material": "material.tiles" },
+  "RigidBody": { "type": "STATIC", "shape": "BOX", "halfExtents": [3.2, 2.4, 0.2], "offset": [0, 2.4, -0.8] },
+  "MeshObstacle": { "shape": "BOX", "halfSize": [3.3, 2, 0.3], "offset": [0, 2, -0.8] }
  }
 }

@@ -10,9 +10,9 @@ run=${1:-fight}
 [ $# -gt 1 ] && export ANDROID_SERIAL=$2
 sdk=${ANDROID_HOME:-$(sed -n 's/^sdk.dir=//p' local.properties | sed 's/\\:/:/; s/\\\\/\//g')}
 adb="$sdk/platform-tools/adb.exe"
-package=dev.ember3d.demo.fps
+package=${EMBER_PACKAGE:-dev.ember3d.demo.fps}   # phone-rpg.sh runs demo-rpg3d through here
 results=/sdcard/Android/data/$package/files/results.txt
-apk=demos/demo-fps/android/build/outputs/apk/debug/android-debug.apk
+apk=demos/${EMBER_DEMO:-demo-fps}/android/build/outputs/apk/debug/android-debug.apk
 "$adb" install -r "$(cygpath -wa "$apk")" < /dev/null | tail -1
 "$adb" shell am force-stop $package < /dev/null
 "$adb" shell rm -f $results < /dev/null

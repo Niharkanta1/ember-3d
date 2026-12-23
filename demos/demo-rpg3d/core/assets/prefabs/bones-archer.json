@@ -1,111 +1,48 @@
 {
  "version": 1,
  "components": {
-  "Transform": {
-   "scale": [
-    0.75,
-    0.75,
-    0.75
-   ]
-  },
-  "Model": {
-   "asset": "model.dummy",
-   "material": "material.bones"
-  },
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.dummy", "material": "material.bones" },
   "Animator": {},
-  "AnimationStates": {
-   "states": "asm.villager"
-  },
+  "AnimationStates": { "states": "asm.villager" },
   "CharacterAnimation": {},
-  "AnimationLayer": {
-   "mask": "upper"
-  },
-  "CapsuleBody": {
-   "radius": 0.4,
-   "height": 2.2667,
-   "layer": 2
-  },
-  "CharacterController": {
-   "speed": 2.9,
-   "turnSpeed": 480
-  },
+  "AnimationLayer": { "mask": "upper" },
+  "CapsuleBody": { "radius": 0.4, "height": 2.2667, "layer": 2 },
+  "CharacterController": { "speed": 2.9, "turnSpeed": 480 },
   "Intent": {},
   "Walker": {},
-  "Team": {
-   "id": 2
-  },
+  "Team": { "id": 2 },
   "Hurtbox": {},
-  "HitFlash": {
-   "color": "#ff5040ff"
-  },
-  "Health": {
-   "max": 5,
-   "invulnerableSeconds": 0.15
-  },
-  "Senses": {
-   "range": 13,
-   "fieldOfView": 200,
-   "eyeHeight": 1.4,
-   "interval": 0.2,
-   "memorySeconds": 6
-  },
-  "Fighter": {
-   "clip": "2H_Ranged_Shoot",
-   "clipSpeed": 0.7,
-   "damage": 3,
-   "rest": 1.9,
-   "shoots": true
-  },
-  "Brain": {
-   "state": "guard"
-  },
+  "HitFlash": { "color": "#ff5040ff" },
+  "Health": { "max": 5, "invulnerableSeconds": 0.15 },
+  "Senses": { "range": 13, "fieldOfView": 200, "eyeHeight": 1.4, "interval": 0.2, "memorySeconds": 6 },
+  "Fighter": { "clip": "2H_Ranged_Shoot", "clipSpeed": 0.7, "damage": 3, "rest": 1.9, "shoots": true },
+  "Brain": { "state": "guard" },
   "Weapon": {
-   "projectile": "prefab.arrow",
-   "speed": 15,
-   "range": 24,
-   "gravity": 0,
-   "radius": 0.08,
-   "muzzleHeight": 1.2,
-   "muzzleDistance": 0.7,
-   "knockback": 0.5,
-   "mask": -5
+   "projectile": "prefab.arrow", "speed": 15, "range": 24, "gravity": 0, "radius": 0.08, "muzzleHeight": 1.2,
+   "muzzleDistance": 0.7, "knockback": 0.5, "mask": -5
   }
  },
  "children": [
   {
    "name": "clothes",
    "components": {
-    "Model": {
-     "asset": "model.wear-bones",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "chest"
-    }
+    "Model": { "asset": "model.wear-bones", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "chest" }
    }
   },
   {
    "name": "hair",
    "components": {
-    "Model": {
-     "asset": "model.hair-archer",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "head"
-    }
+    "Model": { "asset": "model.hair-archer", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "head" }
    }
   },
   {
    "name": "tool",
    "components": {
-    "Model": {
-     "asset": "model.held-bow",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "handslot.l"
-    }
+    "Model": { "asset": "model.held-bow", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "handslot.l" }
    }
   }
  ]

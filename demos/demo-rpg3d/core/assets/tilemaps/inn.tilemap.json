@@ -1,11 +1,33 @@
 { "version": 1, "set": "tileset.stone",
   "groups": { "f": "floor", "w": "wall" },
   "storeys": [
-  { "storey": 0, "cells": ["ffffff", "ffffff", "ffffff", "ffffff", "ffffff"],
-    "walls-x": ["wwwwww", "", "", "", "", "wwwwww"],
-    "walls-z": ["w.....w", "w.....w", "w.....w", "w.....w", "w.....w"],
+  { "storey": 0, "x": 0, "z": 0,
+    "cells": [
+      "ffffff.",
+      "ffffff.",
+      "ffffff.",
+      "ffffff.",
+      "ffffff.",
+      "......." ],
+    "walls-x": [
+      "wwwwww.",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      "wwwwww." ],
+    "walls-z": [
+      "w.....w",
+      "w.....w",
+      "w.....w",
+      "w.....w",
+      "w.....w",
+      "......." ],
     "fixed": [
-      {"x": 3, "z": 5, "wall": "x", "piece": "door"},
-      {"x": 1, "z": 5, "wall": "x", "piece": "window"}, {"x": 5, "z": 5, "wall": "x", "piece": "window"},
-      {"x": 1, "z": 0, "wall": "x", "piece": "window"}, {"x": 4, "z": 0, "wall": "x", "piece": "window"},
-      {"x": 0, "z": 2, "wall": "z", "piece": "window"}, {"x": 6, "z": 3, "wall": "z", "piece": "window"} ] } ] }
+      { "x": 1, "z": 0, "wall": "x", "piece": "window" },
+      { "x": 4, "z": 0, "wall": "x", "piece": "window" },
+      { "x": 1, "z": 5, "wall": "x", "piece": "window" },
+      { "x": 3, "z": 5, "wall": "x", "piece": "door" },
+      { "x": 5, "z": 5, "wall": "x", "piece": "window" },
+      { "x": 0, "z": 2, "wall": "z", "piece": "window" },
+      { "x": 6, "z": 3, "wall": "z", "piece": "window" } ] } ] }

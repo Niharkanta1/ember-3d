@@ -1,83 +1,33 @@
 {
  "version": 1,
  "components": {
-  "Transform": {
-   "scale": [
-    0.55,
-    0.55,
-    0.55
-   ]
-  },
-  "Model": {
-   "asset": "model.dummy"
-  },
+  "Transform": { "scale": [0.55, 0.55, 0.55] },
+  "Model": { "asset": "model.dummy" },
   "Animator": {},
-  "AnimationStates": {
-   "states": "asm.villager"
-  },
+  "AnimationStates": { "states": "asm.villager" },
   "CharacterAnimation": {},
-  "CapsuleBody": {
-   "radius": 0.4,
-   "height": 2.2667,
-   "layer": 2
-  },
-  "CharacterController": {
-   "speed": 2.4,
-   "turnSpeed": 420
-  },
+  "CapsuleBody": { "radius": 0.4, "height": 2.2667, "layer": 2 },
+  "CharacterController": { "speed": 2.4, "turnSpeed": 420 },
   "Intent": {},
   "Walker": {},
-  "Brain": {
-   "state": "day"
-  },
-  "Schedule": {
-   "id": "child"
-  },
-  "Talker": {
-   "story": "ink.hollow",
-   "knot": "child",
-   "name": "Pip",
-   "eyeHeight": 1.1
-  },
-  "Interactable": {
-   "prompt": "talk",
-   "range": 2.4,
-   "promptHeight": 1.52
-  }
+  "Brain": { "state": "day" },
+  "Schedule": { "id": "child" },
+  "Talker": { "story": "ink.hollow", "knot": "child", "name": "Pip", "eyeHeight": 1.1 },
+  "Interactable": { "prompt": "talk", "range": 2.4, "promptHeight": 1.52 }
  },
  "children": [
   {
    "name": "clothes",
    "components": {
-    "Model": {
-     "asset": "model.wear-child",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "chest",
-     "offset": [
-      0,
-      0,
-      0
-     ]
-    }
+    "Model": { "asset": "model.wear-child", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "chest", "offset": [0, 0, 0] }
    }
   },
   {
    "name": "hair",
    "components": {
-    "Model": {
-     "asset": "model.hair-child",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "head",
-     "offset": [
-      0,
-      0,
-      0
-     ]
-    }
+    "Model": { "asset": "model.hair-child", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "head", "offset": [0, 0, 0] }
    }
   }
  ]

@@ -2,41 +2,9 @@
  "version": 1,
  "components": {
   "Transform": {},
-  "Model": {
-   "asset": "model.gate",
-   "material": "material.tiles"
-  },
-  "RigidBody": {
-   "type": "KINEMATIC",
-   "shape": "BOX",
-   "halfExtents": [
-    0.8,
-    1.15,
-    0.08
-   ],
-   "offset": [
-    0,
-    1.15,
-    0
-   ]
-  },
-  "MeshObstacle": {
-   "shape": "BOX",
-   "halfSize": [
-    0.8500000000000001,
-    1.15,
-    0.13
-   ],
-   "offset": [
-    0,
-    1.15,
-    0
-   ]
-  },
-  "Interactable": {
-   "prompt": "open",
-   "range": 2,
-   "promptHeight": 1.6
-  }
+  "Model": { "asset": "model.gate", "material": "material.tiles" },
+  "RigidBody": { "type": "KINEMATIC", "shape": "BOX", "halfExtents": [0.8, 1.15, 0.08], "offset": [0, 1.15, 0] },
+  "MeshObstacle": { "shape": "BOX", "halfSize": [0.8500000000000001, 1.15, 0.13], "offset": [0, 1.15, 0] },
+  "Interactable": { "prompt": "open", "range": 2, "promptHeight": 1.6 }
  }
 }

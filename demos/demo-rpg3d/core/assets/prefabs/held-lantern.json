@@ -1,45 +1,15 @@
 {
  "version": 1,
  "components": {
-  "Transform": {
-   "scale": [
-    1.3,
-    1.3,
-    1.3
-   ]
-  },
-  "Model": {
-   "asset": "model.lantern",
-   "material": "material.tiles"
-  }
+  "Transform": { "scale": [1.3, 1.3, 1.3] },
+  "Model": { "asset": "model.lantern", "material": "material.tiles" }
  },
  "children": [
-  {
-   "name": "flame",
-   "components": {
-    "Model": {
-     "asset": "model.flame",
-     "material": "material.lamp"
-    }
-   }
-  },
+  { "name": "flame", "components": { "Model": { "asset": "model.flame", "material": "material.lamp" } } },
   {
    "name": "light",
-   "position": [
-    0,
-    0.3,
-    0
-   ],
-   "components": {
-    "PointLight": {
-     "color": "#ffc27a",
-     "intensity": 10,
-     "range": 9
-    },
-    "Flicker": {
-     "amount": 0.1
-    }
-   }
+   "position": [0, 0.3, 0],
+   "components": { "PointLight": { "color": "#ffc27a", "intensity": 10, "range": 9 }, "Flicker": { "amount": 0.1 } }
   }
  ]
 }

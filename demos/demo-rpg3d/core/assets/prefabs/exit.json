@@ -3,23 +3,9 @@
  "components": {
   "Transform": {},
   "RigidBody": {
-   "type": "STATIC",
-   "trigger": true,
-   "shape": "BOX",
-   "halfExtents": [
-    1.1,
-    1.2,
-    0.4
-   ],
-   "offset": [
-    0,
-    1.2,
-    0
-   ]
+   "type": "STATIC", "trigger": true, "shape": "BOX", "halfExtents": [1.1, 1.2, 0.4], "offset": [0, 1.2, 0]
   },
-  "TriggerZone": {
-   "team": 1
-  },
+  "TriggerZone": { "team": 1 },
   "MapExit": {}
  }
 }

@@ -1,98 +1,44 @@
 {
  "version": 1,
  "components": {
-  "Transform": {
-   "scale": [
-    0.75,
-    0.75,
-    0.75
-   ]
-  },
-  "Model": {
-   "asset": "model.dummy"
-  },
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.dummy" },
   "Animator": {},
-  "AnimationStates": {
-   "states": "asm.villager"
-  },
+  "AnimationStates": { "states": "asm.villager" },
   "CharacterAnimation": {},
-  "CapsuleBody": {
-   "radius": 0.4,
-   "height": 2.2667,
-   "layer": 1
-  },
+  "CapsuleBody": { "radius": 0.4, "height": 2.2667, "layer": 1 },
   "Intent": {},
-  "CharacterController": {
-   "speed": 4.6
-  },
-  "Jump": {
-   "height": 1.0
-  },
+  "CharacterController": { "speed": 4.6 },
+  "Jump": { "height": 1 },
   "Interactor": {},
   "Inventory": {},
   "Equipment": {},
   "Stats": {},
   "Collector": {},
-  "Team": {
-   "id": 1
-  },
-  "Health": {
-   "max": 20,
-   "invulnerableSeconds": 0.4
-  },
+  "Team": { "id": 1 },
+  "Health": { "max": 20, "invulnerableSeconds": 0.4 },
   "Hurtbox": {},
-  "HitFlash": {
-   "color": "#ff5040ff"
-  },
-  "AnimationLayer": {
-   "mask": "upper"
-  },
+  "HitFlash": { "color": "#ff5040ff" },
+  "AnimationLayer": { "mask": "upper" },
   "Fighter": {},
   "Weapon": {
-   "projectile": "prefab.arrow",
-   "speed": 24,
-   "range": 40,
-   "gravity": 4,
-   "radius": 0.08,
-   "muzzleHeight": 1.25,
-   "muzzleDistance": 0.7,
-   "knockback": 1,
-   "mask": -3
+   "projectile": "prefab.arrow", "speed": 24, "range": 40, "gravity": 4, "radius": 0.08, "muzzleHeight": 1.25,
+   "muzzleDistance": 0.7, "knockback": 1, "mask": -3
   }
  },
  "children": [
   {
    "name": "clothes",
    "components": {
-    "Model": {
-     "asset": "model.wear-player",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "chest",
-     "offset": [
-      0,
-      0,
-      0
-     ]
-    }
+    "Model": { "asset": "model.wear-player", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "chest", "offset": [0, 0, 0] }
    }
   },
   {
    "name": "hair",
    "components": {
-    "Model": {
-     "asset": "model.hair-player",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "head",
-     "offset": [
-      0,
-      0,
-      0
-     ]
-    }
+    "Model": { "asset": "model.hair-player", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "head", "offset": [0, 0, 0] }
    }
   }
  ]

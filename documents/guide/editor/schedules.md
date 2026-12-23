@@ -4,7 +4,8 @@ The smith works in the morning, sits in the inn in the evening and sleeps at nig
 the game takes him there. There is no panel for schedules: you write the file in a text editor, put the places into maps
 here, and the editor looks for mistakes.
 
-There is no demo with schedules yet: `demo-rpg3d` (I3-1400) will be the one to try.
+**To try it:** the eight people of `demo-rpg3d` have theirs in `schedules/`. Play the map `hollow` with **F5** and press
+`T` to let an hour pass. The days of the miller, the child and the guard change with the end of the main quest.
 
 ## 1. Write a schedule
 Make `schedules/smith.schedule.json` in the game's assets and put it into the manifest as type `json`:

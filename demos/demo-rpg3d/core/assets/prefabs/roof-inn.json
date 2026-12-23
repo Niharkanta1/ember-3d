@@ -2,9 +2,6 @@
  "version": 1,
  "components": {
   "Transform": {},
-  "Model": {
-   "asset": "model.roof-inn",
-   "material": "material.tiles"
-  }
+  "Model": { "asset": "model.roof-inn", "material": "material.tiles" }
  }
 }

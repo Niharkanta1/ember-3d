@@ -11,7 +11,10 @@ public final class RpgDemo {
     public static final String NAME = "demo-rpg3d";
     static final String VILLAGE = "map.hollow";
 
-    /** What a script plays: {@code walk}, {@code talk}, {@code fight} or {@code day}; null: a person plays. */
+    /**
+     * What a script plays: {@code walk}, {@code talk}, {@code fight}, {@code day} or {@code quest};
+     * null: a person plays.
+     */
     public static String run;
     /** Where a run's lines go. */
     public static Consumer<String> out = line -> { };
@@ -37,7 +40,8 @@ public final class RpgDemo {
         config.saveSlots = 1;
         // a run or a picture always begins anew; a person goes on where they were
         boolean anew = run != null || System.getProperty("view") != null || System.getProperty("map") != null;
-        config.firstScene = () -> anew ? mapScene(System.getProperty("map", VILLAGE))
+        String first = run != null ? Run.map(run) : System.getProperty("map", VILLAGE);
+        config.firstScene = () -> anew ? mapScene(first)
                 : new RpgScene(null, null, "player");
         return config;
     }

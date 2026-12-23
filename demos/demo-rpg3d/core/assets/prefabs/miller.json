@@ -1,83 +1,33 @@
 {
  "version": 1,
  "components": {
-  "Transform": {
-   "scale": [
-    0.75,
-    0.75,
-    0.75
-   ]
-  },
-  "Model": {
-   "asset": "model.dummy"
-  },
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.dummy" },
   "Animator": {},
-  "AnimationStates": {
-   "states": "asm.villager"
-  },
+  "AnimationStates": { "states": "asm.villager" },
   "CharacterAnimation": {},
-  "CapsuleBody": {
-   "radius": 0.4,
-   "height": 2.2667,
-   "layer": 2
-  },
-  "CharacterController": {
-   "speed": 1.6,
-   "turnSpeed": 420
-  },
+  "CapsuleBody": { "radius": 0.4, "height": 2.2667, "layer": 2 },
+  "CharacterController": { "speed": 1.6, "turnSpeed": 420 },
   "Intent": {},
   "Walker": {},
-  "Brain": {
-   "state": "day"
-  },
-  "Schedule": {
-   "id": "miller"
-  },
-  "Talker": {
-   "story": "ink.hollow",
-   "knot": "miller",
-   "name": "Oswin",
-   "eyeHeight": 1.5
-  },
-  "Interactable": {
-   "prompt": "talk",
-   "range": 2.4,
-   "promptHeight": 1.9999999999999998
-  }
+  "Brain": { "state": "day" },
+  "Schedule": { "id": "miller" },
+  "Talker": { "story": "ink.hollow", "knot": "miller", "name": "Oswin", "eyeHeight": 1.5 },
+  "Interactable": { "prompt": "talk", "range": 2.4, "promptHeight": 1.9999999999999998 }
  },
  "children": [
   {
    "name": "clothes",
    "components": {
-    "Model": {
-     "asset": "model.wear-miller",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "chest",
-     "offset": [
-      0,
-      0,
-      0
-     ]
-    }
+    "Model": { "asset": "model.wear-miller", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "chest", "offset": [0, 0, 0] }
    }
   },
   {
    "name": "hair",
    "components": {
-    "Model": {
-     "asset": "model.hair-miller",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "head",
-     "offset": [
-      0,
-      0,
-      0
-     ]
-    }
+    "Model": { "asset": "model.hair-miller", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "head", "offset": [0, 0, 0] }
    }
   }
  ]

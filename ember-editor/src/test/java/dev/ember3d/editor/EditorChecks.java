@@ -329,6 +329,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("rpg".equals(System.getProperty("ember.checks.part"))) {   // F3-137, criterion 4
+            villageAndCrypt();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("make-fps".equals(System.getProperty("ember.checks.part"))) {   // after demo-fps's make_level.py
             depot(true);
             then(() -> Gdx.app.exit());
@@ -2226,6 +2231,54 @@ public final class EditorChecks {
         picture("fps-played", 60);
         after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
         after(20, () -> { });
+    }
+
+    /** Both maps of the RPG demo open without problems and play; and its people as the guide shows them. */
+    private void villageAndCrypt() {
+        open("demo-rpg3d");
+        String[] maps = {"hollow", "crypt"};
+        for (String map : maps) {
+            steps.add(new Step(() -> frames >= 60 && program.host() != null && program.activeId() != null, () ->
+                    program.activate("map." + map)));
+            after(60, () -> expect(program.host().tools().editing() && ("map." + map).equals(program.activeId())
+                    && mapProblems().isEmpty() && mapWarnings().isEmpty(), map + " opens: " + mapProblems()
+                    + mapWarnings()));
+            after(3, () -> command("panel.navigation"));
+            after(20, () -> expect(program.navPanel().baked() == NavPanel.Baked.CURRENT, map + " is baked, "
+                    + program.navPanel().baked()));
+            after(3, () -> command("panel.navigation"));
+            picture("rpg-" + map, 20);
+            if ("hollow".equals(map)) {
+                people();
+            }
+            after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+            steps.add(new Step(() -> frames > 900 || frames > 3 && program.play().isShown(), () -> { }));
+            steps.add(new Step(() -> frames > 900 || frames > 3 && steered(), () -> expect(program.play().isRunning()
+                    && steered(), map + " must play: " + program.play().error())));
+            picture("rpg-" + map + "-played", 60);
+            after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+            after(20, () -> { });
+        }
+    }
+
+    /** Somebody to talk to, in the Object panel; and a knot that the story does not have (F3-132). */
+    private void people() {
+        after(3, () -> program.host().inside(() -> program.host().tools().selectObject("smith")));
+        after(3, () -> command("scene.frame"));
+        picture("people-object", 40);
+        after(3, () -> program.host().inside(() -> program.host().tools().overrideForCheck("smith",
+                "{ \"Talker.knot\": \"nobody\" }")));
+        after(90, () -> expect(mapWarnings().stream().anyMatch(w -> w.contains("nobody")), "the Map panel must name "
+                + "the missing knot: " + mapWarnings()));
+        picture("people-warning", 5);
+        after(3, () -> command("edit.undo"));
+        after(90, () -> expect(mapWarnings().isEmpty(), "undone: " + mapWarnings()));
+    }
+
+    private List<String> mapWarnings() {
+        List<String> out = new ArrayList<>();
+        inEditor(e -> out.addAll(e.warningsForCheck()));
+        return out;
     }
 
     /** Whether the first-person demo has loaded all: its player listens to the keys from then on. */

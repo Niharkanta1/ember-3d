@@ -1,6 +1,7 @@
 # F3-137 — `demo-rpg3d`: a village, a crypt, a quest
 
-- Status: Approved 2026-12-23 with its defaults ("Approve, start")
+- Status: Implemented 2026-12-23 on the desktop; the phone's runs are open. Approved 2026-12-23 with its defaults
+  ("Approve, start")
 - Phase: 7c
 - Module / package: `demos/demo-rpg3d`
 - Depends on: F3-132 to F3-136, F3-109 and F3-111 (tiles, dungeons), F3-113 (terrain), F3-117 (level scenes), F3-126
@@ -59,3 +60,46 @@ the runs (6).
 1. Is a sword fight written in the demo enough, or do you want close combat (combos, block, stagger) as a kit feature
    now? Default: in the demo; the roadmap does not name it.
 2. No experience and levels: right? Default: yes, equipment is the only way to get stronger.
+
+## Implementation notes (I3-1400, 2026-12-23)
+- **How it is made:** `make_village.py` and `make_crypt.py` write everything but the stories, items, quests and texts;
+  the first one's head lists the steps. The crypt comes from the editor's dungeon builder with seed 5
+  (`runChecks -Ppart=make-rpg`): nine rooms, fifteen of the bones and the Warden, two chests. The script then adds what
+  only this story has: the way out, the lantern, and what is in the chests.
+- **Stories** are in `assets-src/demo-rpg3d/ink`, compiled with `:demos:demo-rpg3d:core:compileInk`.
+- **A schedule's entry may be a door alone** (`by` without `place`): indoors. Added to `DayPlan` and its guide page.
+- **Fighting is the demo's own** (question 1): `Fighter` says how somebody strikes, `FightSystem` switches a `Hitbox`
+  by the events `swing` and `swung` of `dummy.clips.json` (`release` for the bow), `Foes` are the brains, of which two
+  strike at once. The shield is `Health.damageMultiplier` 0 while whoever strikes is in front. Armour takes from each
+  blow, but never all of it.
+- **`Place` has no picture:** the map, its people, story and fights run without a window, so the tests play the game
+  itself. `Pilot` walks, talks and fights for the tests and for the runs alike. Without a window no animation runs, so
+  the tests' `ClipEvents` tells the clips' events in their time.
+- **The game stands still behind a screen,** so what is put on there counts at once only through `Stats.preview`;
+  `Stats.value` follows when the game goes on.
+- **Saving:** by hand in the pause menu, and at each door. The game goes on from the save when it is started; a damaged
+  one falls back to the backup. Enemies that fell stay away; the others stand at their places again. Who falls wakes up
+  in the village with all they had; this is not saved by itself.
+- **A thing moved by the game needs a `KINEMATIC` body.** The gate's was `STATIC` and stayed where it was.
+- **One run more than planned,** `quest`: the main quest from the first word to the end in the real game, with the time
+  each door takes.
+
+**Measured on the desktop** (180 Hz display, *High*, 30 s each):
+
+| Run | Median | 99% below | Over 20 ms | Own work, median |
+|---|---|---|---|---|
+| `walk`, at noon, all eight out | 5.6 ms | 5.8 ms | 0% | 0.4 ms |
+| `fight`, the Warden and three more | 5.6 ms | 5.9 ms | 0% | 0.6 ms |
+| `talk` | 5.6 ms | 5.8 ms | 0.02% (one of 27.8 ms) | 0.4 ms |
+| `day`, in half a minute | 5.6 ms | 6.0 ms | 0% | 0.5 ms |
+
+From the village into the crypt: 0.4 s after the door, in a run at four times the speed.
+
+**Criteria:** 1 on the desktop: both ends without a window (`QuestRunTest`), giving it back in the real game too
+(`--run quest`). 2: twelve saves (`SaveAnywhereTest`). 3: `QuestRunTest`. 4: editor check part `rpg`. 5: `StoryTest`.
+**Open: all that needs the phone,** as none was attached: one end of the quest, the budgets of criterion 6, and the
+conversations of F3-132. `tools/dev-scripts/phone-rpg.sh quest`, `walk`, `fight` and `talk` do it.
+
+**Checked:** 3,181 tests, 0 failed, 6 skipped; the module and release checks; five Android debug builds; the editor's window
+checks and the part `rpg`. The window checks failed once from the moment their window no longer got the keys, and passed
+when run again without a change.

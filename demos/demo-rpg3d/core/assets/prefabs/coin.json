@@ -2,12 +2,7 @@
  "version": 1,
  "components": {
   "Transform": {},
-  "Model": {
-   "asset": "model.coin",
-   "material": "material.tiles"
-  },
-  "Pickup": {
-   "item": "coin"
-  }
+  "Model": { "asset": "model.coin", "material": "material.tiles" },
+  "Pickup": { "item": "coin" }
  }
 }

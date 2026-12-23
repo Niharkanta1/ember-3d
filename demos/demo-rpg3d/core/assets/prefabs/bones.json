@@ -1,98 +1,44 @@
 {
  "version": 1,
  "components": {
-  "Transform": {
-   "scale": [
-    0.75,
-    0.75,
-    0.75
-   ]
-  },
-  "Model": {
-   "asset": "model.dummy",
-   "material": "material.bones"
-  },
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.dummy", "material": "material.bones" },
   "Animator": {},
-  "AnimationStates": {
-   "states": "asm.villager"
-  },
+  "AnimationStates": { "states": "asm.villager" },
   "CharacterAnimation": {},
-  "AnimationLayer": {
-   "mask": "upper"
-  },
-  "CapsuleBody": {
-   "radius": 0.4,
-   "height": 2.2667,
-   "layer": 2
-  },
-  "CharacterController": {
-   "speed": 3.4,
-   "turnSpeed": 480
-  },
+  "AnimationLayer": { "mask": "upper" },
+  "CapsuleBody": { "radius": 0.4, "height": 2.2667, "layer": 2 },
+  "CharacterController": { "speed": 3.4, "turnSpeed": 480 },
   "Intent": {},
   "Walker": {},
-  "Team": {
-   "id": 2
-  },
+  "Team": { "id": 2 },
   "Hurtbox": {},
-  "HitFlash": {
-   "color": "#ff5040ff"
-  },
-  "Health": {
-   "max": 7,
-   "invulnerableSeconds": 0.15
-  },
-  "Senses": {
-   "range": 13,
-   "fieldOfView": 200,
-   "eyeHeight": 1.4,
-   "interval": 0.2,
-   "memorySeconds": 6
-  },
-  "Fighter": {
-   "damage": 2,
-   "rest": 1.3,
-   "reach": 1.0
-  },
-  "Brain": {
-   "state": "guard"
-  }
+  "HitFlash": { "color": "#ff5040ff" },
+  "Health": { "max": 7, "invulnerableSeconds": 0.15 },
+  "Senses": { "range": 13, "fieldOfView": 200, "eyeHeight": 1.4, "interval": 0.2, "memorySeconds": 6 },
+  "Fighter": { "damage": 2, "rest": 1.3, "reach": 1 },
+  "Brain": { "state": "guard" }
  },
  "children": [
   {
    "name": "clothes",
    "components": {
-    "Model": {
-     "asset": "model.wear-bones",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "chest"
-    }
+    "Model": { "asset": "model.wear-bones", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "chest" }
    }
   },
   {
    "name": "hair",
    "components": {
-    "Model": {
-     "asset": "model.hair-bones",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "head"
-    }
+    "Model": { "asset": "model.hair-bones", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "head" }
    }
   },
   {
    "name": "tool",
    "components": {
-    "Model": {
-     "asset": "model.held-knife",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "handslot.r"
-    }
+    "Model": { "asset": "model.held-knife", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "handslot.r" }
    }
   }
  ]

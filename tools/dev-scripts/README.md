@@ -10,6 +10,7 @@ scripts are `run-desktop.bat`, `run-emulator.bat` and `run-phone.bat` at the rep
 | `run-android.sh` | Installs a debug APK on the phone (`$ANDROID_SERIAL` or a serial) or a fresh `ember-api23` emulator, starts it, screenshots it |
 | `phone-budgets.sh` | Plays `demo-editor`'s three levels on a phone by a script and holds the times at which pictures reached the display against F3-117's limits (`phone_budgets.py` does the sums) |
 | `phone-fps.sh` | The same for `demo-fps`: one scripted run, `range`, `fight` (default) or `walk`, against F3-131's limits |
+| `phone-rpg.sh` | The same for `demo-rpg3d`: `walk`, `talk`, `fight` (default), `day`, or `quest`, which plays the main quest to its end and says how long each door took |
 | `capture-window.ps1` | Screenshots a window by title (works behind other windows) and closes it unless `-KeepOpen` |
 | `make_window_masks.py` | Writes the two see-through window masks into `ember-core`'s resources (F3-081) |
 | `crop.ps1` | Cuts rectangles from a screenshot into one small image (for example the debug overlay and the caption's last lines) |

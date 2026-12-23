@@ -22,6 +22,7 @@ class DemoLevelFilesTest {
     void eachFileOpensAndSavesWithoutADifference() throws IOException {
         assertThat(files("demo-editor")).isGreaterThan(25);
         assertThat(files("demo-fps")).isGreaterThan(15);
+        assertThat(files("demo-rpg3d")).isGreaterThan(40);
     }
 
     private static int files(String demo) throws IOException {

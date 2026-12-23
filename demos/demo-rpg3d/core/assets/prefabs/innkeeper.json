@@ -1,100 +1,40 @@
 {
  "version": 1,
  "components": {
-  "Transform": {
-   "scale": [
-    0.74,
-    0.74,
-    0.74
-   ]
-  },
-  "Model": {
-   "asset": "model.dummy"
-  },
+  "Transform": { "scale": [0.74, 0.74, 0.74] },
+  "Model": { "asset": "model.dummy" },
   "Animator": {},
-  "AnimationStates": {
-   "states": "asm.villager"
-  },
+  "AnimationStates": { "states": "asm.villager" },
   "CharacterAnimation": {},
-  "CapsuleBody": {
-   "radius": 0.4,
-   "height": 2.2667,
-   "layer": 2
-  },
-  "CharacterController": {
-   "speed": 1.9,
-   "turnSpeed": 420
-  },
+  "CapsuleBody": { "radius": 0.4, "height": 2.2667, "layer": 2 },
+  "CharacterController": { "speed": 1.9, "turnSpeed": 420 },
   "Intent": {},
   "Walker": {},
-  "Brain": {
-   "state": "day"
-  },
-  "Schedule": {
-   "id": "innkeeper"
-  },
-  "Talker": {
-   "story": "ink.hollow",
-   "knot": "innkeeper",
-   "name": "Hedda",
-   "eyeHeight": 1.48
-  },
-  "Interactable": {
-   "prompt": "talk",
-   "range": 3.2,
-   "promptHeight": 1.976
-  }
+  "Brain": { "state": "day" },
+  "Schedule": { "id": "innkeeper" },
+  "Talker": { "story": "ink.hollow", "knot": "innkeeper", "name": "Hedda", "eyeHeight": 1.48 },
+  "Interactable": { "prompt": "talk", "range": 3.2, "promptHeight": 1.976 }
  },
  "children": [
   {
    "name": "clothes",
    "components": {
-    "Model": {
-     "asset": "model.wear-innkeeper",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "chest",
-     "offset": [
-      0,
-      0,
-      0
-     ]
-    }
+    "Model": { "asset": "model.wear-innkeeper", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "chest", "offset": [0, 0, 0] }
    }
   },
   {
    "name": "hair",
    "components": {
-    "Model": {
-     "asset": "model.hair-innkeeper",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "head",
-     "offset": [
-      0,
-      0,
-      0
-     ]
-    }
+    "Model": { "asset": "model.hair-innkeeper", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "head", "offset": [0, 0, 0] }
    }
   },
   {
    "name": "tool",
    "components": {
-    "Model": {
-     "asset": "model.tool-spoon",
-     "material": "material.tiles"
-    },
-    "BoneAttachment": {
-     "bone": "handslot.r",
-     "offset": [
-      0,
-      0,
-      0
-     ]
-    }
+    "Model": { "asset": "model.tool-spoon", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "handslot.r", "offset": [0, 0, 0] }
    }
   }
  ]

@@ -3,7 +3,12 @@
 Somebody in a map to whom the player can talk. What they say is written in **Ink**, a language for branching stories,
 with its own free editor, Inky. In the map you only choose the story and the place in it.
 
-There is no demo with conversations yet: `demo-rpg3d` (I3-1400) will be the one to try, and pictures come with it.
+**To try it:** open the project `demo-rpg3d` and its map `hollow`, click the smith, and look at **Talker** and
+**Interactable** in the Object panel. **F5** plays the map; his forge is right of the square.
+
+![The smith in the Object panel, with Talker and Interactable at the end](img/people-object.png)
+
+![A conversation in the inn](img/people-talk.png)
 
 ## Make somebody talk
 1. Put the person into the map: a prefab, or any object.
