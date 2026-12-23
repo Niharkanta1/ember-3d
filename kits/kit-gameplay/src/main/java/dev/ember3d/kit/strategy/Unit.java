@@ -32,6 +32,8 @@ public final class Unit {
     public State state = State.STANDING;
     /** Runtime: a share of {@link #speed}, for the weak or the loaded. */
     public float pace = 1f;
+    /** Runtime: others walk through it, such as somebody asleep in a house or busy at a bench. */
+    public boolean aside;
 
     // Runtime state of GroupMoveSystem.
     boolean started;

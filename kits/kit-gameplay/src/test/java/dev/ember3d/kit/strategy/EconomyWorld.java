@@ -44,11 +44,27 @@ final class EconomyWorld {
     final ProductionSystem production;
 
     EconomyWorld() {
+        this(BUILDINGS, UNITS);
+        addSystems();
+    }
+
+    /** Without its systems, so that others can come first. */
+    EconomyWorld(String buildingsJson, String unitsJson) {
         files.put("keep", "{ version: 1, components: { Health: { max: 500 }, Selectable: { kind: keep } } }");
         files.put("house", "{ version: 1, components: { Health: { max: 100 }, Selectable: { kind: house } } }");
         files.put("worker", "{ version: 1, components: { Health: { max: 20 }, Selectable: {}, Unit: {}, "
                 + "OrderQueue: {}, Gatherer: { seconds: 0.2 }, Builder: {} } }");
         files.put("soldier", "{ version: 1, components: { Health: { max: 40 }, Selectable: {}, Unit: {} } }");
+        String house = "Health: { max: 100 }, Selectable: { kind: house, priority: 0 }";
+        files.put("store", "{ version: 1, components: { " + house + " } }");
+        files.put("hut", "{ version: 1, components: { " + house + ", Comfort: { places: 2 } } }");
+        files.put("fire", "{ version: 1, components: { " + house
+                + ", Comfort: { need: JOY, places: 6, perHour: 0.5 } } }");
+        files.put("field", "{ version: 1, components: { " + house + ", Workplace: { recipe: wheat, until: 40 } } }");
+        files.put("bakery", "{ version: 1, components: { " + house + ", Workplace: { recipe: bread, until: 40 } } }");
+        files.put("mill", "{ version: 1, components: { " + house + ", Workplace: { recipe: plank } } }");
+        files.put("colonist", "{ version: 1, components: { Health: { max: 20, destroyOnDeath: true }, "
+                + "Selectable: {}, Unit: {}, Colonist: {} } }");
         ComponentRegistry registry = new ComponentRegistry();
         registry.register(Health.class, Health::new).register(Team.class, Team::new);
         dev.ember3d.kit.selection.SelectionKit.register(registry);
@@ -62,12 +78,15 @@ final class EconomyWorld {
                     default -> throw new UnsupportedOperationException(method.toString());
                 });
         prefabs = new PrefabLibrary(registry, assets, w.events);
-        types = StrategyTypes.parse(new JsonReader().parse(BUILDINGS), "buildings.json",
-                new JsonReader().parse(UNITS), "units.json", prefabs::contains);
+        types = StrategyTypes.parse(new JsonReader().parse(buildingsJson), "buildings.json",
+                new JsonReader().parse(unitsJson), "units.json", prefabs::contains);
         buildings = new Buildings(w.world, w.grid, prefabs, w.events, types, stocks);
         gathering = new GatherSystem(w.world, w.orders, w.moving, buildings, stocks);
         building = new BuildSystem(w.world, w.orders, w.moving, buildings);
         production = new ProductionSystem(w.world, prefabs, w.events, stocks, buildings, w.orders);
+    }
+
+    void addSystems() {
         w.world.addSystem(health);
         w.world.addSystem(buildings);
         w.world.addSystem(gathering);

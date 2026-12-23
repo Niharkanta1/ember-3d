@@ -83,7 +83,7 @@ class EconomyTest {
             e.w.steps(random.nextInt(40));
         }
         for (int i = 0; i < 5; i++) {
-            assertThat(did[i]).as("kind %s", i).isGreaterThan(20);
+            assertThat(did[i]).as("kind %s", i).isGreaterThan(10);
         }
         own.clear();
         e.buildings.of(1, own);

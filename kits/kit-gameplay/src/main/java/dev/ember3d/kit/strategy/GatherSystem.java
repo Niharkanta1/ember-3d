@@ -202,7 +202,8 @@ public final class GatherSystem extends EntitySystem {
         float dz = at.z - z;
         float near = n.radius + REACH;
         g.busy = true;
-        if (dx * dx + dz * dz <= near * near) {
+        boolean behind = behind(e, g, node, (float) Math.sqrt(dx * dx + dz * dz) - near);
+        if (dx * dx + dz * dz <= near * near || behind) {
             g.state = Gatherer.State.WORKING;
             moving.stand(e, at.x, at.z);
             g.worked += delta;
@@ -226,6 +227,13 @@ public final class GatherSystem extends EntitySystem {
         }
     }
 
+    /** Whether it is as near as those who stand in front let it. */
+    private boolean behind(int e, Gatherer g, int place, float gap) {
+        boolean there = g.goal == place && gap < 2f && moving.arrived(e);
+        g.goal = place;
+        return there;
+    }
+
     private void bring(int e, Gatherer g, float x, float z, float delta) {
         Team team = world().get(e, Team.class);
         int side = team == null ? 0 : team.id;
@@ -236,7 +244,9 @@ public final class GatherSystem extends EntitySystem {
             moving.stand(e, Float.NaN, Float.NaN);
             return;
         }
-        if (buildings.gap(store, x, z) <= REACH) {
+        float gap = buildings.gap(store, x, z);
+        boolean behind = behind(e, g, store, gap - REACH);
+        if (gap <= REACH || behind) {
             g.carried -= stocks.of(side).add(g.kind, g.carried);
             if (g.carried == 0) {
                 g.kind = "";
@@ -309,6 +319,7 @@ public final class GatherSystem extends EntitySystem {
         g.worked = 0f;
         if (g.busy) {
             g.busy = false;
+            g.goal = World.NONE;
             moving.release(e);
         }
     }

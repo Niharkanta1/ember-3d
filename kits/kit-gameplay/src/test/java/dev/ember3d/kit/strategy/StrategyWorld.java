@@ -56,6 +56,14 @@ class StrategyWorld {
         }
     }
 
+    /** Steps of the simulation, whatever the speed; frames of the loop are cut as needed. */
+    void ticks(long n) {
+        long to = time.fixedTick() + n;
+        while (time.fixedTick() < to) {
+            loop.frame();
+        }
+    }
+
     void steps(int n) {
         for (int i = 0; i < n; i++) {
             loop.frame();

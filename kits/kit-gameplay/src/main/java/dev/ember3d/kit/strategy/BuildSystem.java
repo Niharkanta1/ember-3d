@@ -75,7 +75,10 @@ public final class BuildSystem extends EntitySystem {
         }
         Transform at = world().get(site, Transform.class);
         b.busy = true;
-        if (buildings.gap(site, t.position.x, t.position.z) <= REACH) {
+        float gap = buildings.gap(site, t.position.x, t.position.z);
+        boolean behind = b.goal == site && gap < REACH + 2f && moving.arrived(e);   // others stand in front
+        b.goal = site;
+        if (gap <= REACH || behind) {
             moving.stand(e, at.position.x, at.position.z);
             buildings.work(site, delta * b.speed);
         } else if (buildings.beside(site, t.position.x, t.position.z, spot)) {
@@ -93,6 +96,7 @@ public final class BuildSystem extends EntitySystem {
     private void stop(int e, Builder b) {
         if (b.busy) {
             b.busy = false;
+            b.goal = World.NONE;
             moving.release(e);
         }
     }

@@ -195,4 +195,38 @@ class GroupMoveTest {
         assertThat(w.distance(e, 10f, 50f)).isLessThan(0.3f);
         assertThat(w.done.size).isEqualTo(1);
     }
+
+    /** Found by a village of F3-149: some leaned on the corner of a house for hours. */
+    @Test
+    void nobodyIsCaughtOnTheCornersOfAVillage() {
+        StrategyWorld v = new StrategyWorld(40);
+        v.ready();
+        java.util.Random random = new java.util.Random(7);
+        for (int i = 0; i < 40; i++) {
+            int x = 3 + 4 * random.nextInt(8) + random.nextInt(2);
+            int z = 3 + 4 * random.nextInt(8) + random.nextInt(2);
+            v.wall(x, z, x + 1 + random.nextInt(2), z + 1);
+        }
+        for (int i = 0; i < 12; i++) {
+            int e = v.unit(1.5f, 1.5f + 3 * i);
+            int caught = 0;
+            for (int walk = 0; walk < 40; walk++) {
+                int x = 1 + random.nextInt(38);
+                int z = 1 + random.nextInt(38);
+                if (!v.grid.isWalkable(x, z)) {
+                    continue;
+                }
+                v.moving.walk(e, x + 0.5f, z + 0.5f, 0.3f);
+                int s = 0;
+                for (; s < 1200 && !v.moving.arrived(e) && v.u(e).state != Unit.State.STUCK; s++) {
+                    v.steps(1);
+                }
+                if (!v.moving.arrived(e)) {
+                    caught++;
+                }
+            }
+            assertThat(caught).isZero();
+            v.world.destroy(e);
+        }
+    }
 }

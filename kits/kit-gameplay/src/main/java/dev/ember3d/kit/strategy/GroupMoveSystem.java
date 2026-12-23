@@ -736,8 +736,11 @@ public final class GroupMoveSystem extends EntitySystem {
         while (u.leg < u.path.size()) {
             dx = u.path.x(u.leg) - x[i];
             dz = u.path.z(u.leg) - z[i];
-            float near = u.leg == u.path.size() - 1 ? 0.15f : 0.5f;
-            if (dx * dx + dz * dz > near * near) {
+            float d2 = dx * dx + dz * dz;
+            // it cuts a corner only where it can see the next one: else it would walk into the wall between
+            boolean passed = d2 <= 0.15f * 0.15f || d2 <= 0.25f && u.leg < u.path.size() - 1
+                    && clear(x[i], z[i], u.path.x(u.leg + 1), u.path.z(u.leg + 1), margin(u));
+            if (!passed) {
                 way.set(dx, dz).nor();
                 return true;
             }
@@ -884,7 +887,11 @@ public final class GroupMoveSystem extends EntitySystem {
             u.ownBest = d;
             u.ownAge = 0f;
         } else {
+            boolean fresh = u.ownAge <= 2f;
             u.ownAge += delta;
+            if (fresh && u.ownAge > 2f && u.path != null) {   // pushed off its way: a new one
+                u.path.clear();
+            }
         }
         u.state = u.ownAge > 2f ? Unit.State.STUCK : Unit.State.WALKING;
         if (u.ownAge > 12f) {
@@ -914,7 +921,7 @@ public final class GroupMoveSystem extends EntitySystem {
         for (int cz = Math.max(0, bz - 1); cz <= Math.min(down - 1, bz + 1); cz++) {
             for (int cx = Math.max(0, bx - 1); cx <= Math.min(across - 1, bx + 1); cx++) {
                 for (int o = head[cz * across + cx]; o >= 0; o = next[o]) {
-                    if (o == i) {
+                    if (o == i || unit[o].aside) {
                         continue;
                     }
                     float dx = x[i] - x[o];
@@ -1039,14 +1046,19 @@ public final class GroupMoveSystem extends EntitySystem {
         if (fits(x[i] + dx, z[i], m)) {
             x[i] += dx;
         } else {   // caught on a corner: towards the middle of its cell
-            dz += Math.signum(grid.centerZ(grid.cellZ(z[i])) - z[i]) * 0.02f;
+            float ahead = x[i] + Math.signum(dx) * (m + Math.abs(dx));
+            if (grid.isWalkable(grid.cellX(ahead), grid.cellZ(z[i]))) {
+                dz += Math.signum(grid.centerZ(grid.cellZ(z[i])) - z[i]) * 0.02f;
+            }
             u.velocityX = 0f;
         }
         if (fits(x[i], z[i] + dz, m)) {
             z[i] += dz;
         } else {
             float side = Math.signum(grid.centerX(grid.cellX(x[i])) - x[i]) * 0.02f;
-            x[i] += fits(x[i] + side, z[i], m) ? side : 0f;
+            float ahead = z[i] + Math.signum(dz) * (m + Math.abs(dz));
+            boolean corner = grid.isWalkable(grid.cellX(x[i]), grid.cellZ(ahead));
+            x[i] += corner && fits(x[i] + side, z[i], m) ? side : 0f;
             u.velocityZ = 0f;
         }
     }

@@ -12,4 +12,5 @@ public final class Builder {
     int serial = -1;
     boolean busy;
     float wait;
+    int goal = -1;
 }

@@ -656,7 +656,7 @@ units the phone can carry. `kit.selection` picks and orders; a new `kit.strategy
 | I3-1530 Groups that walk, and formations | F3-146 | Implemented 2026-12-23 | S3-05, I3-1520 |
 | I3-1540 Units that fight, and the fog of war | F3-147 | Implemented 2026-12-23 | I3-1530 |
 | I3-1550 Resources, building and production | F3-148 | Implemented 2026-12-23 | I3-1530 |
-| I3-1560 Colonists, jobs and time controls | F3-149 | Ready | I3-1550 |
+| I3-1560 Colonists, jobs and time controls | F3-149 | Implemented 2026-12-23 | I3-1550 |
 | I3-1570 A computer player | F3-150 | Ready | I3-1540, I3-1550 |
 | I3-1580 `demo-strategy` and its budgets | F3-151 | Ready | I3-1500, I3-1570 |
 | I3-1590 `demo-sim` and its budgets | F3-152 | Ready | I3-1500, I3-1560 |

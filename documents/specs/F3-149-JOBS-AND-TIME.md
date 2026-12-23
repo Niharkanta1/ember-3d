@@ -1,6 +1,6 @@
 # F3-149 — Colonists, jobs and time controls
 
-- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
+- Status: Implemented 2026-12-23
 - Phase: 9
 - Module / package: `kit.strategy`, `kit.common`
 - Depends on: F3-136 (clock, schedules), F3-148
@@ -60,3 +60,26 @@ frame, so the whole simulation must stay within 3 ms a step there. The engine ca
 ## Risks and questions
 - Criterion 4 needs everything to run in fixed steps and take its random numbers from one seeded source.
 - **Proposed default:** who starves gets weak and works slowly, and leaves after two days; nobody dies of it.
+
+## Implementation notes (2026-12-23)
+All criteria are done: 1 and 3 in `JobBoardTest`, 2 and 4 in `ColonyTest`, 5 in `GameSpeedTest`. The times on the phone
+are measured with `demo-sim` (F3-152).
+
+- **`ColonistSystem`** lets the people live; `JobBoard` only knows what is to be done, and serves one team. The clock
+  belongs to the former.
+- **Recipes and food** are in a file of the game (`WorkTypes`): what goes in, what comes out, the kind of work.
+- **The player marks trees and rocks** (`JobBoard.mark`); fields and workshops put up their work by themselves, and
+  stop when the stores have `until` of what they make.
+- **Goods** for a building are paid from the stock when it is placed, as in F3-148; nobody carries them to the site.
+  Goods for workplaces are carried from the store, and what is made there is carried back.
+- **Whoever dies or leaves** drops what they carry as a `Heap`, and the job is free again. So nothing is lost: over ten
+  days with four deaths, 250 wood became 250 planks.
+- **Work comes in short pieces:** one round of a recipe, one load, 15 s of building. Between two pieces a colonist looks
+  after themselves and after the priorities again. Nobody is called away in the middle.
+- **`Comfort`** is a bed or a fire: a need, places, and how fast it fills. Without a bed they sleep on the ground, half
+  as well, and a notice says so.
+- **`GameSpeed`** goes back by one when more than a tenth of the steps of 2 s was dropped (`Time.droppedFixedSteps`).
+  Pause menus keep `Time.setPaused` for themselves.
+- **Walking, found here:** units cut the corners of their way too early and could lean on a house for good. Now they cut
+  a corner only when they see the next one, and look for a new way when they are stuck for 2 s. Who works or sleeps is
+  `Unit.aside`: others walk through, or one person at a bench would close a lane.

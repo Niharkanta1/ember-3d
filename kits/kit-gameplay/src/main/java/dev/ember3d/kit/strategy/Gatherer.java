@@ -29,6 +29,7 @@ public final class Gatherer {
     float worked;
     float wait;
     boolean busy;
+    int goal = -1;
     final Array<EntityRef> skip = new Array<>(4);
 
     /** The node it works at or goes to, or null. */

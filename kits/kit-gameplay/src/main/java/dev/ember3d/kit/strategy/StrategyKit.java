@@ -21,6 +21,10 @@ public final class StrategyKit {
                 .register(ResourceNode.class, ResourceNode::new)
                 .register(Gatherer.class, Gatherer::new)
                 .register(Production.class, Production::new)
-                .register(StartPlace.class, StartPlace::new);
+                .register(StartPlace.class, StartPlace::new)
+                .register(Colonist.class, Colonist::new)
+                .register(Workplace.class, Workplace::new)
+                .register(Comfort.class, Comfort::new)
+                .register(Heap.class, Heap::new);
     }
 }
