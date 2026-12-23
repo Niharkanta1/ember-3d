@@ -68,6 +68,9 @@ include 'demos:demo-ground:android'
 include 'demos:demo-tiles:core'      // tile maps: a house and a city of tiles (I3-1170, F3-109)
 include 'demos:demo-tiles:desktop'
 include 'demos:demo-tiles:android'
+include 'demos:demo-editor:core'     // Phase 7 exit demo: levels made in the editor (I3-1250, F3-117)
+include 'demos:demo-editor:desktop'
+include 'demos:demo-editor:android'
 include 'demos:demo-navmesh:core'    // Phase 6 exit demo: navmeshes, crowds, streaming (I3-1060, F3-101)
 include 'demos:demo-navmesh:desktop'
 include 'demos:demo-navmesh:android'

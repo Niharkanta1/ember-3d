@@ -1,0 +1,13 @@
+{
+  "version": 4,
+  "objects": [
+    { "name": "room", "properties": { "room": "vault", "width": 6, "depth": 5 } },
+    { "name": "way-in", "position": [6, 0, 9], "rotation": [0, 0, 0], "properties": { "socket": "door" } },
+    { "name": "chest", "prefab": "prefab.chest", "position": [5, 0, 0.2] },
+    { "name": "pillar-1", "model": "model.pillar", "collider": "box", "position": [1, 0, 3] },
+    { "name": "pillar-2", "model": "model.pillar", "collider": "box", "position": [9, 0, 3] }
+  ],
+  "tiles": [
+    { "name": "vault", "map": "tilemap.vault", "position": [-1, 0, -1] }
+  ]
+}

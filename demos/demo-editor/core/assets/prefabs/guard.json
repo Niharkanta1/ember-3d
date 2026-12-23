@@ -1,0 +1,16 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.pawn-guard", "material": "material.tiles" },
+  "CapsuleBody": { "radius": 0.35, "height": 1.6, "layer": 2 },
+  "CharacterController": { "speed": 3 },
+  "Intent": {},
+  "Team": { "id": 2 },
+  "Health": { "max": 1 },
+  "Senses": { "range": 11, "fieldOfView": 140, "eyeHeight": 1.4, "mask": 1, "interval": 0.2, "memorySeconds": 3 },
+  "Brain": {},
+  "Walker": { "speed": 1, "arrivalDistance": 0.6 },
+  "Trail": { "style": "trail.guard", "offset": [0, 1.2, -0.25] }
+ }
+}

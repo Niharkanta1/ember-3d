@@ -220,6 +220,7 @@ public final class ManifestTool {
         String lower = file.toLowerCase(Locale.ROOT);
         String ext = extension(lower);
         if (path.equals(MANIFEST) || ext.isEmpty() || IGNORED.contains(ext) || waitingType(path) != null
+                || lower.endsWith(".graph.json")   // the editor's; the game reads the shader made of it (F3-119)
                 || lower.startsWith("ofl")
                 || lower.startsWith("license") || lower.startsWith("licence")) {
             return null;

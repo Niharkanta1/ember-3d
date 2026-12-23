@@ -1,0 +1,34 @@
+{
+  "version": 4,
+  "environment": "env.house",
+  "objects": [
+    { "name": "start", "spawn": "player", "position": [17, 0.05, 32], "rotation": [180, 0, 0], "scale": 1 },
+    { "name": "guard-hall", "prefab": "prefab.guard", "position": [17, 0.05, 17], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "guard-cellar", "prefab": "prefab.guard", "position": [15, -2.95, 16], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "round-hall", "spawn": "round", "position": [18, 0, 19], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "round-stairs", "spawn": "round", "position": [23, 3, 17], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "round-cellar", "spawn": "round", "position": [17, -3, 20], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "lamp-door", "prefab": "prefab.lamp", "position": [19.2, 0, 27], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "lamp-hall", "prefab": "prefab.lamp", "position": [13, 0, 15], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "lamp-stairs", "prefab": "prefab.lamp", "position": [21, 0, 25], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "lamp-above", "prefab": "prefab.lamp", "position": [21, 3, 15], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "lamp-cellar", "prefab": "prefab.lamp", "position": [21, -3, 25], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "lamp-den", "prefab": "prefab.lamp", "position": [13, -3, 15], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "fire", "prefab": "prefab.fire", "position": [10, 0, 31], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "barrel-1", "prefab": "prefab.barrel", "position": [27, -3, 15], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "barrel-2", "prefab": "prefab.barrel", "position": [26.2, -3, 14.8], "rotation": [40, 0, 0], "scale": 1 },
+    { "name": "switch", "prefab": "prefab.lever",
+      "properties": { "switch": "switch.house", "told": "A gate opens upstairs" }, "position": [26, -3, 23], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "gate", "prefab": "prefab.gate",
+      "properties": { "lock": "switch.house" }, "position": [20, 3, 17], "rotation": [90, 0, 0], "scale": 1 },
+    { "name": "treasure", "prefab": "prefab.beacon",
+      "properties": { "goal": "You have found what the house hides" }, "position": [15, 3, 19], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "monitor", "model": "model.screen",
+      "properties": { "monitor": "camera" }, "position": [17, 0.9, 14.25], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "camera",
+      "properties": { "looks": "switch" }, "position": [21, -0.7, 18], "rotation": [0, 0, 0], "scale": 1 }
+  ],
+  "tiles": [
+    { "name": "house", "map": "tilemap.house" }
+  ]
+}

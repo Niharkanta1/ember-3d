@@ -149,7 +149,8 @@ record ShaderGraph(boolean post, String light, List<Node> nodes, List<Link> link
                 out.append(", \"values\": { ");
                 String comma = "";
                 for (Map.Entry<String, List<Float>> v : n.values().entrySet()) {
-                    out.append(comma).append(PrefabFiles.quoted(v.getKey())).append(": ").append(v.getValue().size() == 1
+                    out.append(comma).append(PrefabFiles.quoted(v.getKey())).append(": ")
+                            .append(v.getValue().size() == 1
                             ? text(v.getValue().get(0)) : text(v.getValue()));
                     comma = ", ";
                 }

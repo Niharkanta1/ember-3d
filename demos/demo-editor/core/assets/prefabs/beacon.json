@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.beacon", "material": "material.beacon" }
+ },
+ "children": [
+  { "name": "chest", "components": { "Model": { "asset": "model.chest", "material": "material.tiles" } } }
+ ]
+}

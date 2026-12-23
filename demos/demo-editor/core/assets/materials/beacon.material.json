@@ -1,0 +1,1 @@
+{ "version": 1, "shader": "shader.graph-hologram", "blend": "alpha", "depthWrite": false, "queue": 2 }

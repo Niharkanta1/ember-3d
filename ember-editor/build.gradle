@@ -16,6 +16,7 @@ dependencies {
     implementation project(':tools:asset-tools')   // the manifest and importing (F3-106)
     implementation libs.imgui.lwjgl3
     runtimeOnly libs.xjolt.desktop
+    testImplementation libs.gdx.backend.headless   // maps without a window (F3-117)
 }
 
 // The window's icon (F3-054), as every game has it.

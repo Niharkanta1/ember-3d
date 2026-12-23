@@ -1,0 +1,5 @@
+{ "meshes": [
+  { "level": "maps/house.map.json", "settings": { "cellSize": 0.2, "cellHeight": 0.1, "agentHeight": 1.7, "agentClimb": 0.5, "tileSize": 16 } },
+  { "level": "maps/crypt.map.json", "settings": { "cellSize": 0.2, "cellHeight": 0.1, "agentHeight": 1.7, "agentClimb": 0.5, "tileSize": 16 } },
+  { "level": "maps/valley.map.json", "settings": { "cellSize": 0.2, "cellHeight": 0.1, "agentHeight": 1.7, "agentClimb": 0.5, "tileSize": 16 } }
+] }

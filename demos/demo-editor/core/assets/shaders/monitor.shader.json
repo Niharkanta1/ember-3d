@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "glsl.monitor.frag",
+  "features": [],
+  "params": {
+    "screen": { "type": "texture", "default": null },
+    "corner": { "type": "vec3", "default": [0, 0, 0] },
+    "across": { "type": "vec3", "default": [1, 0, 0] },
+    "height": { "type": "float", "default": 1 },
+    "lines": { "type": "float", "default": 90 }
+  },
+  "fallback": "ember.unlit"
+}

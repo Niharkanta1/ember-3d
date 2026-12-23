@@ -262,4 +262,36 @@ class NavLevelInputTest {
                 fine / 1e6);
         assertThat(best + fine).isLessThan(50_000_000L);
     }
+
+    /** A doorway or floor that lies exactly on the top of a wall below stays a way (F3-117). */
+    @Test
+    void aFloorOnABlockedWallIsAWay() {
+        for (float high : new float[] {3f, 0.4f}) {
+            NavInput input = new NavInput();
+            wall(input, 4f, 6f, high);
+            TestLevel.floor(input, 0f, 0f, 0f, 10f, 10f);
+            if (high == 3f) {
+                TestLevel.floor(input, 0f, high, 0f, 4f, 10f);
+                TestLevel.floor(input, 4f, high, 3f, 6f, 7f);
+                TestLevel.floor(input, 6f, high, 0f, 10f, 10f);
+            }
+            MeshProbe probe = new MeshProbe(build(input, 0f).detour());
+            assertThat(probe.on(5f, 0f, 5f)).as("in the wall of %s m", high).isFalse();
+            assertThat(probe.reaches(2f, 0f, 5f, 8f, 0f, 5f)).as("through the wall of %s m", high).isFalse();
+            if (high == 3f) {
+                assertThat(probe.reaches(2f, high, 5f, 8f, high, 5f)).as("over the wall").isTrue();
+                assertThat(probe.on(5f, high, 1f)).as("on its bare top").isFalse();
+            } else {
+                assertThat(probe.on(5f, high, 5f)).as("on the low block").isFalse();
+            }
+        }
+    }
+
+    private static void wall(NavInput input, float x0, float x1, float high) {
+        float[] corners = {x0, 0f, 0f, x1, 0f, 0f, x1, 0f, 10f, x0, 0f, 10f,
+                x0, high, 0f, x1, high, 0f, x1, high, 10f, x0, high, 10f};
+        int[] sides = {0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6, 0, 5, 1, 0, 4, 5, 1, 6, 2, 1, 5, 6, 2, 7, 3, 2, 6, 7,
+                3, 4, 0, 3, 7, 4};
+        input.addSolid(corners, 8, sides, sides.length, new Matrix4(), NavAreas.NONE);
+    }
 }

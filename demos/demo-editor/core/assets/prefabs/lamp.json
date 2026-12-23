@@ -1,0 +1,15 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.lamp", "material": "material.tiles" }
+ },
+ "children": [
+  { "name": "bulb", "components": { "Model": { "asset": "model.bulb", "material": "material.lamp" } } },
+  {
+   "name": "light",
+   "position": [0, 1.9, 0],
+   "components": { "PointLight": { "color": "#ffc27a", "intensity": 9, "range": 7 }, "Flicker": { "amount": 0.2 } }
+  }
+ ]
+}

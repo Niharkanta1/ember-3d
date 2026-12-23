@@ -187,6 +187,8 @@ class EditorProgram extends ApplicationAdapter {
     private final ImBoolean buildOpen;
     private final ImBoolean logOpen;
     private final ImBoolean keysOpen;
+    private final ImBoolean navOpen;
+    private final NavPanel navPanel = new NavPanel(action -> chosen = () -> inGame(action));   // F3-117
     private int shownLines;
 
     /** Where a project's copies of unsaved files are; the scripted checks have their own place. */
@@ -209,6 +211,7 @@ class EditorProgram extends ApplicationAdapter {
         workspace.panels.of("Assets", true);
         buildOpen = workspace.panels.of("Build", true);
         keysOpen = workspace.panels.of("Keys", false);
+        navOpen = workspace.panels.of(NavPanel.NAME, false);
         browserOpen = workspace.panels.of(AssetBrowser.NAME, true);
         browser = new AssetBrowser(new ForBrowser(), workspace);
         addCommands();
@@ -396,6 +399,7 @@ class EditorProgram extends ApplicationAdapter {
         } catch (RuntimeException | LinkageError e) {
             LOG.error("The open file could not be kept", e);
         }
+        navPanel.clear();
         lastClasses = host.close();
         host = null;
         pressedIn = null;
@@ -683,6 +687,11 @@ class EditorProgram extends ApplicationAdapter {
         });
         keysPanel.follow(keysOpen.get());
         panel("Keys", keysOpen, keysPanel::draw);
+        if (host != null) {
+            inGame(() -> navPanel.follow(host, project.assets(), navOpen.get()));
+            ImGui.setNextWindowSize(360f, 520f, ImGuiCond.FirstUseEver);
+            panel(NavPanel.NAME, navOpen, () -> inGame(navPanel::draw));
+        }
         if (host != null && gameChosen) {
             inGame(() -> host.tools().drawScene());
             play.inside(() -> play.game().tools().draw());
@@ -700,6 +709,11 @@ class EditorProgram extends ApplicationAdapter {
         question();
         foundQuestion();
         newGame();
+    }
+
+    /** For the scripted checks. */
+    NavPanel navPanel() {
+        return navPanel;
     }
 
     /** Calls the game's tools; an exception ends the game. */
@@ -769,7 +783,7 @@ class EditorProgram extends ApplicationAdapter {
             commands.add(c.id().startsWith("panel.") ? c : c.through(this::inGame));
         }
         addPlayCommands();
-        for (String name : List.of("Log", "Build", "Keys", AssetBrowser.NAME)) {
+        for (String name : List.of("Log", "Build", "Keys", AssetBrowser.NAME, NavPanel.NAME)) {
             ImBoolean open = workspace.panels.of(name, true);
             commands.add(new Command("panel." + name.toLowerCase(Locale.ROOT).replace(' ', '-'), "Window", name,
                     "Opens or closes the panel " + name, List.of(), panels, always, open::get,
@@ -1687,7 +1701,7 @@ class EditorProgram extends ApplicationAdapter {
         }
         for (String name : List.of("Inspector", "Inspector###editorInspector", "Object###editorObject",
                 "Components###editorComponents", "Place###editorPlace", "Lighting", "Shaders", "Camera",
-                "Animation")) {
+                "Animation", NavPanel.NAME)) {
             imgui.internal.ImGui.dockBuilderDockWindow(name, right);
         }
         for (String name : List.of("Log", AssetBrowser.NAME, "Assets", "Build", "Keys", "Frame", "Events",

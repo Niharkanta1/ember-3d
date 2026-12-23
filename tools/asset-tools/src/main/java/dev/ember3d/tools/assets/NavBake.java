@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 
 /**
@@ -159,17 +160,16 @@ final class NavBake {
         return null;
     }
 
-    /** A manifest of just the level and the models a map names, in one group. */
+    /** What a map can name that says nothing about its ground, or that cannot be read without a window. */
+    private static final Set<String> NOT_READ = Set.of("prefab", "environment", "material", "texture", "sound", "music",
+            "shader", "glsl", "effect", "trail", "font", "skin", "atlas", "dungeon");
+
+    /** A manifest of just the level and what it names: models, tile maps with their sets, a terrain; in one group. */
     private static String needed(Path assetsDir, JsonValue manifest, JsonValue level) throws IOException {
         Map<String, JsonValue> entries = new TreeMap<>();
         entries.put(level.getString("id"), level);
-        if ("json".equals(level.getString("type"))) {
-            JsonValue map = json(assetsDir.resolve(level.getString("path")));
-            need(manifest, map.getString("base", null), entries);
-            JsonValue objects = map.get("objects");
-            for (JsonValue v = objects == null ? null : objects.child; v != null; v = v.next) {
-                need(manifest, v.getString("model", null), entries);
-            }
+        if (level.getString("path").endsWith(".json")) {
+            need(assetsDir, manifest, json(assetsDir.resolve(level.getString("path"))), entries);
         }
         JsonValue list = new JsonValue(JsonValue.ValueType.array);
         for (JsonValue entry : entries.values()) {
@@ -186,10 +186,22 @@ final class NavBake {
         return out.toJson(JsonWriter.OutputType.json);
     }
 
-    private static void need(JsonValue manifest, String id, Map<String, JsonValue> entries) {
-        JsonValue entry = id == null ? null : entry(manifest, id);
-        if (entry != null) {   // the loader reports one that is missing
-            entries.put(id, entry);
+    /** Every asset ID in the file, and those in the files they stand for; the loader reports one that is missing. */
+    private static void need(Path assetsDir, JsonValue manifest, JsonValue json, Map<String, JsonValue> entries)
+            throws IOException {
+        for (JsonValue v = json.child; v != null; v = v.next) {
+            if (v.isObject() || v.isArray()) {
+                need(assetsDir, manifest, v, entries);
+            }
+            JsonValue entry = v.isString() && v.asString().contains(".") ? entry(manifest, v.asString()) : null;
+            if (entry == null || NOT_READ.contains(entry.getString("type"))
+                    || entries.put(entry.getString("id"), entry) != null) {
+                continue;
+            }
+            String path = entry.getString("path");
+            if (path.endsWith(".json")) {
+                need(assetsDir, manifest, json(assetsDir.resolve(path)), entries);
+            }
         }
     }
 

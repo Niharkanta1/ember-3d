@@ -6,6 +6,7 @@ import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.PixmapIO;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.math.Vector3;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.LogLevel;
 import dev.ember3d.desktop.DesktopLogging;
@@ -315,6 +316,26 @@ public final class EditorChecks {
         }
         if ("graphs".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-119
             graphs();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("make-levels".equals(System.getProperty("ember.checks.part"))) {   // what only the editor can make of them
+            makeLevels();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("rooms".equals(System.getProperty("ember.checks.part"))) {   // rooms and places in their games
+            roomsAndPlaces();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("budgets".equals(System.getProperty("ember.checks.part"))) {   // EQ-01 to EQ-04, as a table
+            budgets();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("nav".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-117
+            navigation();
             then(() -> Gdx.app.exit());
             return;
         }
@@ -1686,6 +1707,261 @@ public final class EditorChecks {
         cleanTiles();
     }
 
+    // ---- Navmeshes (F3-117) ----
+
+    private void nav(Runnable action) {
+        after(3, () -> program.host().inside(action));
+    }
+
+    private void navBuilt() {
+        steps.add(new Step(() -> frames > 900 || frames > 3 && !program.navPanel().isBuilding(), () ->
+                expect(program.navPanel().problem() == null && program.navPanel().mesh() != null
+                        && program.navPanel().mesh().polygonCount() > 5, "the mesh is built: "
+                        + program.navPanel().problem())));
+    }
+
+    /**
+     * The house's mesh is built and shown, a way up its stairs is found, a link is made with two clicks, it is baked.
+     */
+    private void navigation() {
+        yard("{ \"name\": \"player\", \"prefab\": \"prefab.player\", \"position\": [19, 0.05, 28.4] } ], "
+                + "\"tiles\": [ { \"name\": \"house\", \"map\": \"tilemap.house\" }");
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.check-yard")));
+        after(20, () -> command("panel.navigation"));
+        nav(() -> {
+            program.navPanel().settings().cellSize = 0.2f;
+            program.navPanel().settings().agentHeight = 1.7f;
+            program.host().tools().selectObject("player");
+            program.navPanel().build(false);
+        });
+        after(3, () -> key(GLFW.GLFW_KEY_HOME, 0));
+        after(3, () -> command("scene.grid"));
+        navBuilt();
+        nav(() -> {
+            program.navPanel().testWay(new Vector3(15f, 0f, 17f), new Vector3(15f, 3f, 17f));
+            expect(program.navPanel().way().size() > 2 && !program.navPanel().way().partial(),
+                    "a way leads up the stairs: " + program.navPanel().way().size());
+        });
+        picture("nav-way", 20);
+        after(3, () -> stepsBefore = program.openFile().steps());
+        nav(() -> program.navPanel().newLink());
+        clickAt(500f, 420f);
+        clickAt(640f, 420f);
+        after(5, () -> {
+            expect(program.openFile().steps() == stepsBefore + 1, "two clicks make a link, one step: "
+                    + program.openFile().steps());
+            program.host().inside(() -> expect(program.host().tools().marked("navLink").size() == 1,
+                    "the link is in the map"));
+        });
+        nav(() -> program.navPanel().moveEnd(program.host().tools().marked("navLink").get(0).number(), "end"));
+        clickAt(700f, 380f);
+        picture("nav-link", 10);
+        after(3, () -> expect(program.openFile().steps() == stepsBefore + 2, "an end is moved with a click"));
+        after(3, () -> command("file.save"));
+        nav(() -> program.navPanel().build(true));
+        navBuilt();
+        after(10, () -> {
+            expect(program.navPanel().baked() == NavPanel.Baked.CURRENT, "it is baked");
+            expect(java.nio.file.Files.exists(tiled("maps/check-yard.navmesh")), "the file is there");
+            expect(read(tiled("nav/bake.json")).contains("maps/check-yard.map.json"), "the task knows it");
+        });
+        after(3, () -> command("edit.undo"));
+        after(3, () -> command("file.save"));
+        after(10, () -> expect(program.navPanel().baked() == NavPanel.Baked.OLD, "the map has changed since: "
+                + program.navPanel().baked()));
+        picture("nav-old", 5);
+        after(3, () -> command("panel.navigation"));
+        after(3, () -> command("scene.grid"));
+        cleanTiles();
+    }
+
+    /** The room section with Ember Shooter, whose rooms are models, and the place section with Tumble Valley. */
+    private void roomsAndPlaces() {
+        Path shooter = repo.resolve("games/ember-shooter/core/assets");
+        Path made = shooter.resolve("rooms/check-room.map.json");
+        then(() -> {
+            before105 = read(shooter.resolve("manifest.json"));
+            write(made,
+                    "{ \"version\": 1, \"base\": \"room.hall\", \"objects\": [] }".getBytes(StandardCharsets.UTF_8));
+            write(shooter.resolve("manifest.json"), before105.replaceFirst("\"assets\": \\[", "\"assets\": [ { \"id\": "
+                    + "\"map.check-room\", \"path\": \"rooms/check-room.map.json\", \"type\": \"json\", "
+                    + "\"group\": \"global\" },").getBytes(StandardCharsets.UTF_8));
+        });
+        open("ember-shooter");
+        steps.add(new Step(() -> frames >= 60 && program.host() != null && program.host().tools().editing(),
+                () -> program.activate("map.check-room")));
+        sections("map.check-room", "room-section");
+        then(() -> {
+            write(shooter.resolve("manifest.json"), before105.getBytes(StandardCharsets.UTF_8));
+            delete(made);
+        });
+        open("tumble-valley");
+        steps.add(new Step(() -> frames >= 60 && program.host() != null && program.host().tools().editing(),
+                () -> program.activate("map.start")));
+        sections("map.start", "place-section");
+        after(3, () -> inEditor(e -> {
+            List<String> said = e.checkPlaceForCheck();
+            expect(said.isEmpty(), "the valley's start is well on its ground: " + said);
+        }));
+    }
+
+    private void sections(String id, String picture) {
+        after(40, () -> {
+            expect(id.equals(program.activeId()) && mapProblems().isEmpty(), id + " opens: " + program.activeId() + " "
+                    + mapProblems());
+            inEditor(e -> expect(e.sectionsForCheck(), id + " is a room or a place"));
+            ImGui.setWindowFocus("Map###editorMap");   // its tab must be in front to be drawn
+        });
+        picture(picture, 20);
+    }
+
+    private static void delete(Path file) {
+        try {
+            Files.deleteIfExists(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    private final List<String> table = new ArrayList<>();
+    private double took;
+
+    private void budget(String id, String what, double millis, double most) {
+        boolean held = millis <= most;
+        table.add(String.format(Locale.ROOT, "| %s | %s | %.1f ms | %.1f ms | %s |", id, what, millis, most,
+                held ? "held" : "**missed**"));
+        expect(held, id + ", " + what + ": " + millis + " ms, at most " + most);
+    }
+
+    /** The budgets of EDITOR_REQUIREMENTS.md, section 6, that a run can measure (F3-117); writes budgets.md. */
+    private void budgets() {
+        StringBuilder many = new StringBuilder("{ \"name\": \"player\", \"spawn\": \"player\", "
+                + "\"position\": [0, 0, 90] }");
+        for (int i = 1; i < 5000; i++) {
+            many.append(", { \"name\": \"barrel-").append(i)
+                    .append("\", \"prefab\": \"prefab.barrel\", \"position\": [")
+                    .append((i % 100 - 50) * 1.5f).append(", 0, ").append((i / 100 - 25) * 1.5f).append("] }");
+        }
+        yard(many.toString());
+        steps.add(new Step(() -> program.activeId() != null && program.host().tools().editing(), () ->
+                budget("EQ-04", "a built project opens", millis(), 10_000)));
+        after(60, () -> {
+            begin();
+            program.activate("map.check-yard");
+        });
+        steps.add(new Step(() -> "map.check-yard".equals(program.activeId()) && frames >= 2, () -> {
+            took = millis();
+            expect(program.host().tools().objects().size() == 5000, "5000 objects, not "
+                    + program.host().tools().objects().size());
+            budget("EQ-03", "a map of 5 000 objects opens", took, 3000);
+        }));
+        after(5, () -> key(GLFW.GLFW_KEY_HOME, 0));
+        after(60, () -> framesFrom = System.nanoTime());
+        after(200, () -> budget("EQ-01", "a frame with 5 000 objects", (System.nanoTime() - framesFrom) / 2e8, 16.7));
+        picture("budget-objects", 5);
+        after(3, () -> program.host().inside(() -> {
+            program.host().tools().selectObject("barrel-7");
+            program.host().tools().editorForCheck().setForCheck("RigidBody", "mass", 30f);
+        }));
+        after(5, () -> {
+            expect(program.openFile().unsaved(), "there is something to save");
+            begin();
+            command("file.save");
+        });
+        steps.add(new Step(() -> frames > 600 || !program.openFile().unsaved(), () -> {
+            budget("EQ-03", "and is saved", millis(), 1000);
+            expect(yardText().contains("30"), "with what was changed");
+        }));
+        budgetOfPlaying("the map of 5 000 objects");
+        after(20, () -> program.activate("map.house"));
+        after(60, () -> { });
+        budgetOfPlaying("the map of a house");
+        after(20, () -> program.activate("map.check-yard"));
+        after(20, () -> inEditor(e -> e.createTerrainForCheck("check-hills", 512, 1f)));
+        steps.add(new Step(() -> frames >= 300 || "terrain.check-hills".equals(program.activeId()), () ->
+                expect("terrain.check-hills".equals(program.activeId()), "a new terrain must open")));
+        after(30, () -> inEditor(e -> e.lookForCheck(-30f, -35f)));
+        after(60, () -> framesFrom = System.nanoTime());
+        after(200, () -> budget("EQ-01", "a frame with a terrain of 512 × 512 m",
+                (System.nanoTime() - framesFrom) / 2e8, 16.7));
+        after(5, () -> inEditor(e -> {   // each of its strokes also ends, and all objects follow the ground
+            double worst = e.terrainTimesForCheck()[0];
+            table.add(String.format(Locale.ROOT,
+                    "| | the same as a whole stroke, 5 000 objects set on the ground again "
+                    + "(worst of 20) | %.1f ms | | |", worst));
+        }));
+        after(5, () -> program.activate("map.check-yard"));
+        after(20, () -> key(GLFW.GLFW_KEY_A, 0));
+        after(5, () -> command("edit.delete"));
+        after(20, () -> {
+            expect(program.host().tools().objects().size() <= 1, "all are deleted but the ground, not "
+                    + program.host().tools().objects().size());
+            program.activate("terrain.check-hills");
+        });
+        after(30, () -> inEditor(e ->
+                budget("EQ-02", "a dab of 20 m is seen (worst of 20)", e.terrainTimesForCheck()[0], 33)));
+        after(5, () -> write(out.resolve("budgets.md"), ("| | What | Measured | At most | |\n|---|---|---|---|---|\n"
+                + String.join("\n", table) + "\n").getBytes(StandardCharsets.UTF_8)));
+        cleanTiles();
+    }
+
+    private void budgetOfPlaying(String what) {
+        then(() -> {
+            begin();
+            key(GLFW.GLFW_KEY_F5, 0);
+        });
+        steps.add(new Step(() -> frames > 900 || frames > 3 && program.play().isShown(), () -> {
+            expect(program.play().isRunning(), "it must play: " + program.play().error());
+            budget("EQ-04", "playing " + what + " begins", millis(), 3000);
+        }));
+        after(30, () -> {
+            begin();
+            key(GLFW.GLFW_KEY_F5, 0);
+        });
+        steps.add(new Step(() -> frames > 300 || frames > 1 && !program.play().isRunning(), () ->
+                budget("EQ-04", "and comes back", millis(), 1000)));
+    }
+
+    /** After demos/demo-editor/make_levels.py: the crypt's map, the valley's plants, and the navmeshes. */
+    private void makeLevels() {
+        open("demo-editor");
+        steps.add(new Step(() -> frames >= 60 && program.host() != null && program.activeId() != null, () ->
+                program.activate("dungeon.crypt")));
+        after(30, () -> inEditor(e -> e.dungeonForCheck("generate", "", 3)));
+        after(5, () -> inEditor(e -> e.dungeonForCheck("map", "crypt", 0)));
+        after(30, () -> command("file.saveAll"));
+        after(5, () -> {   // the map has the light that was shown, that of the start map
+            Path map = tiled("../../../demo-editor/core/assets/maps/crypt.map.json");
+            write(map, read(map).replace("env.house", "env.crypt").getBytes(StandardCharsets.UTF_8));
+        });
+        steps.add(new Step(() -> frames >= 400 || frames > 30 && "map.crypt".equals(program.activeId()), () ->
+                program.activate("terrain.valley")));
+        after(90, () -> inEditor(e -> {
+            e.terrainForCheck("plant", 0);
+            e.terrainForCheck("plant", 1);
+            say("%.0f trees", e.terrainForCheck("trees"));
+        }));
+        after(10, () -> command("file.saveAll"));
+        after(30, () -> command("panel.navigation"));
+        for (String map : List.of("map.house", "map.crypt", "map.valley")) {
+            after(30, () -> program.activate(map));
+            after(60, () -> expect(program.host().tools().editing() && map.equals(program.activeId())
+                    && mapProblems().isEmpty(), map + " opens: " + mapProblems()));
+            nav(() -> {
+                program.navPanel().settings().cellSize = 0.2f;
+                program.navPanel().settings().agentHeight = 1.7f;
+                program.navPanel().settings().tileSize = 16f;
+                program.navPanel().settings().cellHeight = 0.1f;
+                program.navPanel().settings().agentClimb = 0.5f;
+                program.navPanel().build(true);
+            });
+            navBuilt();
+            after(5, () -> expect(program.navPanel().baked() == NavPanel.Baked.CURRENT, map + " is baked"));
+        }
+        after(5, () -> command("panel.navigation"));
+    }
+
     // ---- Shader graphs (F3-119) ----
 
     private void graph(String what, String name, String value) {
@@ -2123,6 +2399,7 @@ public final class EditorChecks {
                     "shaders/check-rock.frag", "shaders/check-rock.vert", "shaders/check-haze.graph.json",
                     "shaders/check-haze.shader.json", "shaders/check-haze.frag", "shaders/check-ink.graph.json",
                     "shaders/check-ink.shader.json", "shaders/check-ink.frag", "textures/fx-rock.png",
+                    "maps/check-yard.navmesh", "nav/bake.json", "nav",
                     "effects/check-camp.effect.json", "effects/check-blast.effect.json",
                     "trails/check-sword.trail.json", "trails/check-bolt.trail.json", "effects", "trails",
                     "textures/fx-smoke.png", "textures/fx-flash.png")) {

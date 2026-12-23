@@ -36,3 +36,9 @@ tasks.register('runSmoke', JavaExec) {
         jvmArgs '-XstartOnFirstThread'
     }
 }
+
+// DemoLevelFilesTest reads demo-editor's levels, and writes them when asked to.
+tasks.named('test') {
+    inputs.dir(rootProject.file('demos/demo-editor/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.property('writeLevels', System.getenv('EMBER_WRITE_LEVELS') ?: '')
+}

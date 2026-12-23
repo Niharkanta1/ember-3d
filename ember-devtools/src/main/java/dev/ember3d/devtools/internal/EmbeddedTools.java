@@ -3,6 +3,7 @@ package dev.ember3d.devtools.internal;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.app.EmberGame;
 import dev.ember3d.app.GameProject;
 import dev.ember3d.app.Scene;
@@ -28,6 +29,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -252,6 +254,50 @@ public final class EmbeddedTools {
     /** Whether the open file is an effect or a trail. */
     public boolean showsEffect() {
         return state.editor.showsEffect();
+    }
+
+    /** Shows what the program adds to maps; null for nothing. */
+    public void extra(MapExtra extra) {
+        state.editor.extra(extra);
+    }
+
+    /**
+     * The next click in the scene gives a point instead of selecting; Escape ends it.
+     *
+     * @param hint what the status line says meanwhile
+     */
+    public void askPoint(String hint, Consumer<Vector3> then) {
+        state.editor.askPoint(hint, then);
+    }
+
+    /** Whether a click is waited for. */
+    public boolean asksPoint() {
+        return state.editor.asksPoint();
+    }
+
+    /** The objects of the open map that have a property, such as {@code navLink}; none without a map. */
+    public List<MapExtra.Marked> marked(String property) {
+        return state.editor.marked(property);
+    }
+
+    /** Puts an object without a look into the open map, one undo step, and selects it. */
+    public void addMarker(String name, Vector3 position, JsonValue properties) {
+        state.editor.addMarker(name, position, properties);
+    }
+
+    /** Changes the properties of an object of the open map, one undo step. */
+    public void setProperties(int number, String label, JsonValue properties) {
+        state.editor.setProperties(number, label, properties);
+    }
+
+    /** The open map as it is now, another object after each change; only to be compared. Null without a map. */
+    public Object mapState() {
+        return state.editor.mapState();
+    }
+
+    /** The open map as it would be saved now; null without one. */
+    public String mapText() {
+        return state.editor.mapText();
     }
 
     /** Whether a shader graph is open (F3-119), which has a ground of its own beside the scene. */

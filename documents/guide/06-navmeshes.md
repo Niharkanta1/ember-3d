@@ -99,6 +99,8 @@ The demo's ledge of 1 m has a `drop` link, so agents go down there and use the r
 with `bothWays`. A map object gives both ends as properties instead: `"start": [0, 3, 0]`, `"end": [2, 0, 0]`.
 
 ## 5. Baking
+The editor makes meshes too, without writing this file by hand: see [Navigation](editor/navigation.md).
+
 `nav/bake.json` in the game's assets names the levels and the walker the mesh is for:
 ```json
 { "meshes": [

@@ -1,0 +1,42 @@
+{ "version": 1, "kind": "surface", "light": "none",
+  "nodes": [
+    { "id": 1, "type": "output.surface", "at": [0, 0] },
+    { "id": 2, "type": "multiply", "at": [-200, 0] },
+    { "id": 3, "type": "saturate", "at": [-200, 86] },
+    { "id": 4, "type": "add", "at": [-600, 0] },
+    { "id": 5, "type": "param.color", "at": [-400, 0], "values": { "value": [0.25, 0.85, 1] }, "words": { "name": "color" } },
+    { "id": 6, "type": "fresnel", "at": [-800, 0], "values": { "power": 2 } },
+    { "id": 7, "type": "multiply", "at": [-800, 168], "values": { "b": 0.35 } },
+    { "id": 8, "type": "smoothstep", "at": [-1000, 0], "values": { "from": 0.3, "to": 0.7 } },
+    { "id": 9, "type": "fract", "at": [-1200, 0] },
+    { "id": 10, "type": "add", "at": [-1400, 0] },
+    { "id": 11, "type": "multiply", "at": [-1600, 0] },
+    { "id": 12, "type": "param.number", "at": [-1800, 104], "values": { "value": 14 }, "words": { "name": "lines" } },
+    { "id": 13, "type": "split", "at": [-1800, 0] },
+    { "id": 14, "type": "position", "at": [-2000, 0] },
+    { "id": 15, "type": "multiply", "at": [-1600, 86], "values": { "b": -0.7 } },
+    { "id": 16, "type": "time", "at": [-1800, 172] },
+    { "id": 17, "type": "add", "at": [-400, 150], "values": { "b": 0.45 } }
+  ],
+  "links": [
+    [2, "out", 1, "color"],
+    [3, "out", 1, "alpha"],
+    [5, "color", 2, "a"],
+    [17, "out", 2, "b"],
+    [4, "out", 17, "a"],
+    [4, "out", 3, "x"],
+    [6, "out", 4, "a"],
+    [7, "out", 4, "b"],
+    [8, "out", 7, "a"],
+    [9, "out", 8, "x"],
+    [10, "out", 9, "x"],
+    [11, "out", 10, "a"],
+    [15, "out", 10, "b"],
+    [13, "y", 11, "a"],
+    [12, "out", 11, "b"],
+    [14, "world", 13, "x"],
+    [16, "out", 15, "a"]
+  ],
+  "notes": [
+    { "text": "Hologram: lines that run down, brighter at the edge. For a material that blends", "at": [-2020, -50, 2200, 308] }
+  ] }

@@ -24,6 +24,7 @@ import dev.ember3d.core.Log;
 import dev.ember3d.data.PrefabException;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
+import dev.ember3d.devtools.internal.MapExtra;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.procgen.DungeonLayout;
@@ -153,6 +154,9 @@ public final class Editor {
     private DungeonEditor dungeon;     // F3-112
     private EffectEditor effect;       // F3-122
     private GraphEditor graph;         // F3-119
+    private MapExtra extra;            // what the program adds to maps (F3-117)
+    private Consumer<Vector3> askedPoint;
+    private String askedHint;
     private GraphTypes graphTypes;
     /** Shaders with changes that no file has; materials show them while their tab is open. */
     private final Set<String> shownGraphs = new HashSet<>();
@@ -629,6 +633,9 @@ public final class Editor {
 
     /** What the mouse and keys do now, for the status line. */
     public String hint() {
+        if (map != null && askedPoint != null) {
+            return askedHint + "; Escape ends it";
+        }
         if (map != null && map.isPlacing()) {
             return "Click puts one down; Escape ends placing";
         }
@@ -743,8 +750,11 @@ public final class Editor {
         add(out, editor, "edit.unlockAll", "Edit", "Unlock all", "Every object can be clicked again", List.of(),
                 panels, Editor::hasMap, null, e -> e.map.unlockAll());
         add(out, editor, "edit.stopPlacing", "Edit", "Stop placing", "Ends putting down objects with each click",
-                List.of(Key.of(Input.Keys.ESCAPE)), panels, e -> e.hasMap() && e.map.isPlacing(), null,
-                e -> e.map.stopPlacing());
+                List.of(Key.of(Input.Keys.ESCAPE)), panels, e -> e.hasMap() && (e.map.isPlacing()
+                || e.askedPoint != null), null, e -> {
+                    e.askedPoint = null;
+                    e.map.stopPlacing();
+                });
         for (Tool tool : Tool.values()) {
             TransformTool.Kind kind = TransformTool.Kind.valueOf(tool.name());
             int key = tool == Tool.MOVE ? Input.Keys.G : tool == Tool.ROTATE ? Input.Keys.R : Input.Keys.S;
@@ -1100,6 +1110,16 @@ public final class Editor {
             int at = last + i * Integer.signum(by);
             once(() -> environment.moveEffect(at, Integer.signum(by)));
         }
+    }
+
+    /** For the scripted checks: opens the room and place sections; whether the open map is one of them. */
+    public boolean sectionsForCheck() {
+        return map.sectionsForCheck();
+    }
+
+    /** For the scripted checks: what the check of the open place says. */
+    public List<String> checkPlaceForCheck() {
+        return map.placeForCheck();
     }
 
     /** For the scripted checks: begins to place a light or an area, as the Add list does. */
@@ -4193,6 +4213,65 @@ public final class Editor {
         }
     }
 
+    // ---- What the program adds (F3-117) ----
+
+    public void extra(MapExtra shown) {
+        extra = shown;
+    }
+
+    public void askPoint(String hint, Consumer<Vector3> then) {
+        askedHint = hint;
+        askedPoint = then;
+    }
+
+    public boolean asksPoint() {
+        return askedPoint != null;
+    }
+
+    /** The surface under the pointer, or the grid's plane; null for neither. */
+    private Vector3 pointed() {
+        ray.set(tools.ray(ImGui.getMousePosX() - view.x(), ImGui.getMousePosY() - view.y()));
+        SurfacePick.Hit hit = surfaces().nearest(ray, e -> true);
+        return hit != null ? new Vector3(hit.point()) : ray.direction.y < -0.001f && ray.origin.y > 0f
+                ? ray.getEndPoint(new Vector3(), -ray.origin.y / ray.direction.y) : null;
+    }
+
+    public List<MapExtra.Marked> marked(String property) {
+        List<MapExtra.Marked> out = new ArrayList<>();
+        for (MapDocument.Item item : map == null ? List.<MapDocument.Item>of() : map.document().state().items()) {
+            JsonValue its = MapDocument.value(item.json(), "properties");
+            int entity = map.entity(item.number());
+            if (its != null && its.isObject() && MapDocument.value(its, property) != null && entity != World.NONE) {
+                Transform t = world.get(entity, Transform.class);
+                if (t != null) {
+                    out.add(new MapExtra.Marked(item.number(), item.name(), world.transforms().getWorldMatrix(entity,
+                            new Matrix4()), its));
+                }
+            }
+        }
+        return out;
+    }
+
+    public void addMarker(String name, Vector3 at, JsonValue properties) {
+        if (map != null) {
+            once(() -> map.addMarker(name, at, properties));
+        }
+    }
+
+    public void setProperties(int number, String label, JsonValue properties) {
+        if (map != null) {
+            once(() -> map.setProperties(number, label, properties));
+        }
+    }
+
+    public Object mapState() {
+        return map == null ? null : map.document().state();
+    }
+
+    public String mapText() {
+        return map == null ? null : map.document().text().get();
+    }
+
     // ---- Shapes in the world ----
 
     private void shapes() {
@@ -4209,6 +4288,9 @@ public final class Editor {
                 debug.line(cx + i, cz - GRID_LINES, cx + i, cz + GRID_LINES, gridColor(cx + i));
                 debug.line(cx - GRID_LINES, cz + i, cx + GRID_LINES, cz + i, gridColor(cz + i));
             }
+        }
+        if (map != null && extra != null) {
+            extra.shapes(debug);
         }
         if (map != null) {
             map.shapes();
@@ -4303,7 +4385,14 @@ public final class Editor {
                 fly.zoom(io.getMouseWheel());
             }
             if (!onHandle && !flying && !taken && ImGui.isMouseClicked(0)) {
-                if (map != null && map.isPlacing()) {
+                if (map != null && askedPoint != null) {
+                    Vector3 at = pointed();
+                    if (at != null) {
+                        Consumer<Vector3> then = askedPoint;
+                        askedPoint = null;
+                        then.accept(at);   // it may ask for the next one
+                    }
+                } else if (map != null && map.isPlacing()) {
                     once(map::place);
                 } else {
                     pick();

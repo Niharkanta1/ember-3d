@@ -104,6 +104,8 @@ final class DungeonPlay implements Disposable {
         settings.cellSize = 0.2f;
         settings.agentHeight = 1.7f;
         settings.tileSize = 16f;
+        settings.cellHeight = 0.1f;   // stairs of 0.25 m a step, whichever way they turn (F3-117)
+        settings.agentClimb = 0.5f;
         float cell = build.tiles().cellSize();
         mesh = new NavMesh(settings, new BoundingBox(new Vector3(-1f, -2f, -1f), new Vector3(
                 layout.width() * cell + 1f, layout.storeys() * build.tiles().storeyHeight() + 1f,

@@ -1,0 +1,25 @@
+{ "version": 1, "set": "tileset.stone",
+  "groups": { "f": "floor", "w": "wall" },
+  "storeys": [
+  { "storey": 0, "x": 0, "z": 0,
+    "cells": [
+      "ffffff.",
+      "ffffff.",
+      "ffffff.",
+      "ffffff.",
+      "ffffff.",
+      "......." ],
+    "walls-x": [
+      "wwwwww.",
+      ".......",
+      ".......",
+      ".......",
+      ".......",
+      "www.ww." ],
+    "walls-z": [
+      "w.....w",
+      "w.....w",
+      "w.....w",
+      "w.....w",
+      "w.....w",
+      "......." ] } ] }

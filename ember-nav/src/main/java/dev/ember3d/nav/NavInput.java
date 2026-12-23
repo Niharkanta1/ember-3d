@@ -85,8 +85,12 @@ public final class NavInput {
         addTriangles(vertices, vertexCount, indices, indexCount, transform, area);
         for (NavSolids.Solid solid : NavSolids.find(data.vertices.items, first / 3, vertexCount,
                 data.triangles.items, firstIndex, indexCount)) {
-            float top = area == NavAreas.NONE ? solid.maxY() : solid.maxY() - UNDER_TOP;
-            if (area == NavAreas.NONE || solid.flatTop() && top - solid.minY() >= UNDER_TOP) {
+            // The top itself is as its triangles say, so that a floor or a doorway that lies on a wall stays.
+            float top = solid.maxY() - UNDER_TOP;
+            boolean high = top - solid.minY() >= UNDER_TOP;
+            if (area == NavAreas.NONE) {
+                markPrism(solid.outline(), solid.minY(), high ? top : solid.maxY(), NavAreas.NONE);
+            } else if (solid.flatTop() && high) {
                 markPrism(solid.outline(), solid.minY(), top, NavAreas.NONE);
             }
         }

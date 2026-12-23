@@ -1,0 +1,21 @@
+{
+  "version": 5,
+  "environment": "env.valley-day",
+  "objects": [
+    { "name": "start", "spawn": "player", "position": [1, -0.01, 8], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "fire", "prefab": "prefab.fire", "position": [-3, -0.06, 5], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "guard", "prefab": "prefab.guard", "position": [10, 2.39, 62], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "round-1", "spawn": "round", "position": [27, 0, 50], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "round-2", "spawn": "round", "position": [-14, 9.06, 69], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "lamp-path", "prefab": "prefab.lamp", "position": [20, 0, 31], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "lamp-bend", "prefab": "prefab.lamp", "position": [29, 0, 46], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "lamp-door", "prefab": "prefab.lamp", "position": [-28.4, 13.94, 86.6], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "lamp-hut", "prefab": "prefab.lamp", "position": [-27, 14, 95], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "view", "prefab": "prefab.beacon",
+      "properties": { "goal": "You have reached the hut on the hill" }, "position": [-30, 14, 93], "rotation": [0, 0, 0], "scale": 1 }
+  ],
+  "tiles": [
+    { "name": "hut", "map": "tilemap.hut", "position": [-34, 14, 88] }
+  ],
+  "terrain": { "map": "terrain.valley" }
+}

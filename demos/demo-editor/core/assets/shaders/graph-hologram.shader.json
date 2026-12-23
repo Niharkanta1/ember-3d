@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "glsl.graph-hologram.frag",
+  "features": ["instanced", "skinned", "fog", "seeThrough"],
+  "params": {
+    "color": { "type": "color", "default": "#40d9ffff" },
+    "lines": { "type": "float", "default": 14.0 }
+  },
+  "tiers": ["LOW_POLY", "SEMIREALISTIC"],
+  "fallback": "ember.unlit"
+}

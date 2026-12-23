@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.logs", "material": "material.tiles" },
+  "EffectSource": { "effect": "effect.campfire" }
+ }
+}

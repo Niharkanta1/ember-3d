@@ -122,6 +122,7 @@ final class MapEditor {
     private final PrefabPanel components;
     private final IntMap<String> shapeProblems;   // by entity, why its shape cannot be drawn (F3-062)
     private final float cell;        // the game's room cells in metres, 0 for none (F3-059)
+    private boolean openSections;
     private final PlacePanel place;  // a hand-made place on generated ground (F3-090)
     private final HierarchyPanel hierarchy;
     private final Scene scene;
@@ -431,7 +432,21 @@ final class MapEditor {
         return MapRoom.snapped(before, after, view.baseRoom(), cell);
     }
 
+    /** For the scripted checks: opens the sections of rooms and places; false when nothing belongs there. */
+    boolean sectionsForCheck() {
+        openSections = true;
+        return MapRoom.of(document.state(), view.baseRoom()) != null || document.state().place() != null;
+    }
+
+    /** For the scripted checks: what the check of an open place says. */
+    List<String> placeForCheck() {
+        return place.check();
+    }
+
     private void roomSection() {
+        if (openSections) {
+            ImGui.setNextItemOpen(true);
+        }
         if (!ImGui.collapsingHeader("Room for the world generator###mapRoom")) {
             return;
         }
@@ -940,6 +955,25 @@ final class MapEditor {
         changes.change("terrain", "Add the terrain", state -> state.with(made));
     }
 
+    /** An object without a look, for what the program adds (F3-117). */
+    void addMarker(String name, Vector3 at, JsonValue properties) {
+        JsonValue keys = new JsonValue(JsonValue.ValueType.object);
+        JsonValue position = new JsonValue(JsonValue.ValueType.array);
+        for (float each : new float[] {at.x, at.y, at.z}) {
+            position.addChild(new JsonValue(Math.round(each * 1000f) / 1000f));
+        }
+        keys.addChild("position", position);
+        keys.addChild("properties", properties);
+        MapDocument.Item made = document.make(MapDocument.freeName(document.state(), view.baseNames(), name), keys);
+        changes.change("marker", "Add " + name, state -> state.with(made));
+        selectAdded(List.of(made));
+    }
+
+    void setProperties(int number, String label, JsonValue properties) {
+        changes.change("properties" + number, label, state -> state.with(state.item(number).with("properties",
+                properties)));
+    }
+
     private boolean hasTerrainSelected() {
         return selected.stream().anyMatch(n -> tree().item(n) != null
                 && tree().item(n).kind().equals(MapDocument.TERRAIN));
@@ -1283,6 +1317,10 @@ final class MapEditor {
                 }
             }
             roomSection();
+            if (openSections) {
+                ImGui.setNextItemOpen(true);
+                openSections = false;
+            }
             place.section();
             mapDock = ImGui.getWindowDockID();
         }

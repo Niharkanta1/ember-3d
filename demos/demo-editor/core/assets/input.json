@@ -1,0 +1,9 @@
+{ "version": 1,
+  "contexts": {
+    "gameplay": {
+      "actions": { "back": ["ESCAPE", "BACK", "PAD_B"] },
+      "axes": {
+        "move": { "left": ["A", "LEFT", "PAD_LSTICK_LEFT"], "right": ["D", "RIGHT", "PAD_LSTICK_RIGHT"],
+                  "up": ["W", "UP", "PAD_LSTICK_UP"], "down": ["S", "DOWN", "PAD_LSTICK_DOWN"] } } } },
+  "touchControls": {
+    "joystick": { "axis": "move", "x": 110, "y": 150, "radius": 64 } } }
