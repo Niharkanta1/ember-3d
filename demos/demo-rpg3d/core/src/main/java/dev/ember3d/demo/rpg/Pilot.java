@@ -44,6 +44,19 @@ class Pilot {
         return steps.isEmpty();
     }
 
+    /** How many steps are left. */
+    int left() {
+        return steps.size();
+    }
+
+    /** Leaves out what has been done, for a game that was loaded. */
+    Pilot skip(int done) {
+        for (int i = 0; i < done; i++) {
+            steps.remove();
+        }
+        return this;
+    }
+
     /** Each step or frame, when no system runs. */
     void update(float delta) {
         waited += delta;

@@ -69,6 +69,12 @@ abstract class PlayedPlace extends HeadlessDemo {
         open(map, all, arrival);
     }
 
+    /** As the pause menu loads it: where the player stood. */
+    void load(SaveData saved) throws InterruptedException {
+        SaveData all = SaveData.parse(saved.toJson());
+        open(all.getString("map", ""), all, "player");
+    }
+
     void step() {
         world.runPhase(Phase.FIXED, time);
         events.beginFrame();

@@ -6,7 +6,7 @@
   "light": "Light",
   "locked": "It is locked. The key must be somewhere.",
   "unlocked": "The key fits.",
-  "got": "{1} × {0}",
+  "got": "{0}: {1}",
   "saved": "Saved",
   "notSaved": "That could not be saved",
   "fell": "You fell. The village has carried you home.",
@@ -78,5 +78,15 @@
   "quest.herbs.pick": "Hedda needs moonwort. It grows at the edge of the village.",
   "quest.herbs.pick.herbs": "Pick moonwort",
   "quest.herbs.bring": "You have enough moonwort for a pot of stew.",
-  "quest.herbs.bring.given": "Bring it to Hedda in the inn"
+  "quest.herbs.bring.given": "Bring it to Hedda in the inn",
+  "map.hollow": "Brook Hollow",
+  "map.crypt": "The Old Crypt",
+  "menu.wait": "Wait for an hour",
+  "menu.touch": "Move the buttons",
+  "menu.sure": "Begin again? The saved game stays until you save.",
+  "yes": "Yes",
+  "no": "No",
+  "quality.low": "low",
+  "quality.medium": "medium",
+  "quality.high": "high"
 } }

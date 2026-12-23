@@ -34,6 +34,7 @@ import dev.ember3d.kit.stats.StatsSystem;
 import dev.ember3d.save.SaveData;
 import dev.ember3d.save.WorldFlags;
 import dev.ember3d.scene3d.LevelNode;
+import java.util.List;
 import java.util.function.Consumer;
 
 /**
@@ -200,8 +201,9 @@ final class Story {
         return true;
     }
 
+    /** Also right after a change and while the game stands still, when no system has worked it out yet. */
     float stat(String attribute) {
-        return world.get(place.player, Stats.class).value(attribute);
+        return world.get(place.player, Stats.class).preview(attribute, List.of(), List.of());
     }
 
     // ---- Things of the map ---------------------------------------------------------------------------------------

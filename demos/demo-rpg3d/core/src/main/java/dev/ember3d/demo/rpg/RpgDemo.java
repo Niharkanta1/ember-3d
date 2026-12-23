@@ -33,7 +33,12 @@ public final class RpgDemo {
         config.components = new RpgComponents();
         config.defaultShader = "ember.toon";
         config.inputBindings = "input.rpg";
-        config.firstScene = () -> mapScene(System.getProperty("map", VILLAGE));
+        config.saveFolder = NAME;
+        config.saveSlots = 1;
+        // a run or a picture always begins anew; a person goes on where they were
+        boolean anew = run != null || System.getProperty("view") != null || System.getProperty("map") != null;
+        config.firstScene = () -> anew ? mapScene(System.getProperty("map", VILLAGE))
+                : new RpgScene(null, null, "player");
         return config;
     }
 }

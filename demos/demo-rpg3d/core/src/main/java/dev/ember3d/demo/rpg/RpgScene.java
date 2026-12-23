@@ -1,21 +1,34 @@
 package dev.ember3d.demo.rpg;
 
+import com.badlogic.gdx.scenes.scene2d.actions.Actions;
+import com.badlogic.gdx.scenes.scene2d.ui.Label;
+import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import dev.ember3d.animation.AnimationLayer;
+import dev.ember3d.animation.AnimationStates;
 import dev.ember3d.animation.AnimationStatesSystem;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
+import dev.ember3d.app.Transition;
 import dev.ember3d.camera.FollowCamera;
 import dev.ember3d.camera.FollowCameraSystem;
 import dev.ember3d.core.Log;
 import dev.ember3d.ecs.Transform;
+import dev.ember3d.input.Input;
 import dev.ember3d.kit.character.CharacterAnimationSystem;
 import dev.ember3d.kit.character.CharacterControls;
 import dev.ember3d.kit.character.CharacterControlsSystem;
+import dev.ember3d.kit.common.Intent;
 import dev.ember3d.kit.dialogue.TalkCamera;
 import dev.ember3d.kit.dialogue.TalkView;
 import dev.ember3d.kit.physics.PhysicsCameraProbe;
 import dev.ember3d.kit.travel.MapExitSystem;
 import dev.ember3d.particles.EffectSourceSystem;
+import dev.ember3d.render.GraphicsLevel;
+import dev.ember3d.save.LoadResult;
 import dev.ember3d.save.SaveData;
+import dev.ember3d.save.SaveResult;
+import dev.ember3d.save.SlotMeta;
+import dev.ember3d.save.SlotState;
 import java.util.Locale;
 
 /**
@@ -26,8 +39,12 @@ final class RpgScene extends Scene {
 
     private static final Log LOG = Log.get("demo");
 
-    private final String map;
-    private final SaveData data;
+    private static final int SLOT = 0;
+    private static final float LIES = 2.6f;
+    private static final float COVER_FADE = 0.4f;
+
+    private String map;
+    private SaveData data;
     private final String arrival;
     private Place place;
     /** Null under the ground. */
@@ -36,9 +53,20 @@ final class RpgScene extends Scene {
     private Hud hud;
     private FollowCamera camera;
     private long begun;
+    private Screens screens;
+    private Table cover;
     private boolean caught;
+    private boolean asked;
+    /** Seconds since the player fell; below 0 while they stand. */
+    private float fallen = -1f;
+    private boolean leaving;
 
-    /** @param data what the player brings, or null for a new game */
+    /**
+     * A map.
+     *
+     * @param map null for where the saved game is, or a new one if there is none
+     * @param data what the player brings, or null for a new game
+     */
     RpgScene(String map, SaveData data, String arrival) {
         this.map = map;
         this.data = data;
@@ -48,6 +76,13 @@ final class RpgScene extends Scene {
     @Override
     protected void enter(EngineContext context) {
         begun = System.nanoTime();
+        context.time().setPaused(false);
+        if (map == null) {
+            settle(context);
+            data = saved(context);
+            map = data == null ? RpgDemo.VILLAGE : data.getString("map", RpgDemo.VILLAGE);
+        }
+        cover(context);
         if (data == null) {
             context.flags().clear();
         }
@@ -72,12 +107,99 @@ final class RpgScene extends Scene {
         hud = new Hud(world(), context, ui(), place);
         place.story.say = hud::say;
         new TalkView(ui(), place.story.talks, context.events());
+        screens = new Screens(context, ui(), place, new Menu());
+        place.story.trade = () -> screens.show(Screens.Screen.TRADE);
+        turn(context.saves().settings().getInt(Screens.TURN, Screens.USUAL_TURN));
+        ui().stage().addActor(cover);
+    }
+
+    /** What the player chose before. */
+    private static void settle(EngineContext context) {
+        String level = context.saves().settings().getString(Screens.QUALITY, "");
+        for (GraphicsLevel each : GraphicsLevel.values()) {
+            if (each.name().equals(level)) {
+                context.renderer().setGraphicsLevel(each);
+            }
+        }
+    }
+
+    private void turn(int percent) {
+        FollowCamera usual = new FollowCamera();
+        camera.lookSpeed = usual.lookSpeed * percent / 100f;
+        camera.dragSpeed = usual.dragSpeed * percent / 100f;
+    }
+
+    /** The name of the place, until it is there. */
+    private void cover(EngineContext context) {
+        cover = new Table(ui().skin());
+        cover.setFillParent(true);
+        cover.setBackground(ui().skin().newDrawable("white", 0.05f, 0.06f, 0.09f, 1f));
+        cover.add(new Label(context.strings().get(map), ui().skin(), "title"));
+    }
+
+    // ---- Saving --------------------------------------------------------------------------------------------------
+
+    /** The saved game, or the one before it if that is damaged; null if there is none. */
+    private static SaveData saved(EngineContext context) {
+        LoadResult last = context.saves().load(SLOT);
+        if (!last.ok() && last.state() != SlotState.EMPTY) {
+            last = context.saves().loadBackup(SLOT);
+        }
+        return last.ok() ? last.data() : null;
+    }
+
+    private void save(SaveData all, boolean tell) {
+        SaveResult result = context().saves().save(SLOT, new SlotMeta(all.getString("map", map), 0f, ""), all);
+        if (!result.ok()) {
+            LOG.warn("Not saved: " + result.error());
+        }
+        if (tell || !result.ok()) {
+            hud.say(context().strings().get(result.ok() ? "saved" : "notSaved"));
+        }
+    }
+
+    private void go(Scene next) {
+        screens.close();
+        context().scenes().replace(next, Transition.fade(0.5f));
+    }
+
+    /** What the pause menu asks for. */
+    private final class Menu implements Screens.Game {
+
+        @Override
+        public void save() {
+            RpgScene.this.save(place.save(), true);
+        }
+
+        @Override
+        public boolean canLoad() {
+            return saved(context()) != null;
+        }
+
+        @Override
+        public void load() {
+            go(new RpgScene(null, null, "player"));
+        }
+
+        @Override
+        public void begin() {
+            go(new RpgScene(RpgDemo.VILLAGE, null, "player"));
+        }
+
+        @Override
+        public void turning(int percent) {
+            turn(percent);
+        }
     }
 
     private Scene leave(String to, String where) {
         SaveData all = place.save();
         for (String each : new String[] {"x", "y", "z"}) {
             all.remove(each);
+        }
+        all.set("map", to).set("arrival", where);
+        if (RpgDemo.run == null) {
+            save(all, false);
         }
         return new RpgScene(to, all, where);
     }
@@ -90,19 +212,82 @@ final class RpgScene extends Scene {
             }
             begin();
         }
-        boolean playing = place.story.talks.current() == null;
+        Input input = context().input();
+        boolean talking = place.story.talks.current() != null;
+        if (!talking && !screens.open() && fallen < 0f) {
+            if (input.justPressed("pause")) {
+                screens.show(Screens.Screen.PAUSE);
+            } else if (input.justPressed("bag")) {
+                screens.show(Screens.Screen.BAG);
+            } else if (input.justPressed("wait")) {
+                place.waitUntil((place.clock.hour() + 1f) % 24f);
+            } else if (input.justPressed("eat")) {
+                place.story.eat();
+            }
+        }
+        boolean playing = !talking && !screens.open();
+        ask(!playing);
+        context().time().setPaused(screens.open());
         if (caught != playing) {
             caught = playing;
-            context().input().setMouseCaught(playing);
+            input.setMouseCaught(playing);
         }
-        if (playing && context().input().justPressed("wait")) {
-            place.waitUntil((place.clock.hour() + 1f) % 24f);
+        if (playing && RpgDemo.run == null) {
+            fight(input);
         }
+        screens.update();
+        fallen(context().time().unscaledDelta());
         place.update();
         if (daylight != null) {
             daylight.update(delta);
         }
         hud.update(playing);
+    }
+
+    /** Menus and conversations have the keys to themselves. */
+    private void ask(boolean menus) {
+        if (asked != menus) {
+            asked = menus;
+            if (menus) {
+                context().input().pushContext("ui");
+            } else {
+                context().input().popContext();
+            }
+        }
+    }
+
+    private void fight(Input input) {
+        Fighter f = world().get(place.player, Fighter.class);
+        f.strike |= input.justPressed("strike");
+        f.dodge |= input.justPressed("dodge");
+        f.block = input.pressed("block") && place.story.worn().wears("shield");
+    }
+
+    /** Who falls wakes up in the village, with all that they had. */
+    private void fallen(float delta) {
+        if (fallen < 0f) {
+            if (place.fell()) {
+                fallen = 0f;
+                world().remove(place.player, CharacterControls.class);
+                Intent wish = world().get(place.player, Intent.class);
+                wish.moveX = 0f;
+                wish.moveZ = 0f;
+                world().get(place.player, AnimationLayer.class).clip = null;
+                world().get(place.player, AnimationStates.class).set("dead", true);
+                hud.say(context().strings().get("fell"));
+            }
+            return;
+        }
+        fallen += delta;
+        if (fallen > LIES && !leaving) {
+            leaving = true;
+            SaveData all = place.save();
+            for (String each : new String[] {"x", "y", "z", "health"}) {
+                all.remove(each);
+            }
+            all.set("map", RpgDemo.VILLAGE);
+            go(new RpgScene(RpgDemo.VILLAGE, all, "player"));
+        }
     }
 
     private void begin() {
@@ -118,14 +303,30 @@ final class RpgScene extends Scene {
         camera.target = world().ref(place.player);
         stand();
         context().renderer().materials().warmUp(world());
+        cover.addAction(Actions.sequence(Actions.fadeOut(COVER_FADE), Actions.removeActor()));
     }
 
-    /** For pictures of a dev run: {@code -Dhour=20 -Dview=x,z,yaw,pitch,distance[,somebody to talk to]}. */
+    /** For pictures of a dev run: {@code -Dhour=20 -Dview=x,z,yaw,pitch,distance[,somebody to talk to]},
+     * {@code -Dscreen=BAG}, {@code -Dlang=de}. */
     private void stand() {
         String hour = System.getProperty("hour");
         if (hour != null) {
             place.clock.set(1, Float.parseFloat(hour));
             place.schedules.settle();
+        }
+        String lang = System.getProperty("lang");
+        if (lang != null) {
+            context().strings().setLanguage(lang);
+        }
+        String asked = System.getProperty("screen");
+        if (asked != null) {        // with something to show
+            for (String each : new String[] {"coin", "sword", "shield", "cap", "coat"}) {
+                place.story.give(each, "coin".equals(each) ? 40 : 1);
+            }
+            place.story.gear.equip(place.player, "shield");
+            place.story.quests.start("lantern");
+            place.story.quests.start("herbs");
+            timers().after(1f, () -> screens.show(Screens.Screen.valueOf(asked)));
         }
         String view = System.getProperty("view");
         if (view == null) {
@@ -148,6 +349,8 @@ final class RpgScene extends Scene {
     @Override
     protected void exit() {
         context().input().setMouseCaught(false);
+        ask(false);
+        context().time().setPaused(false);
         if (place != null) {
             place.dispose();
         }

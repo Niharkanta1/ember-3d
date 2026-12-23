@@ -61,7 +61,7 @@ final class FightSystem extends EntitySystem {
         Fighter f = world().get(entity, Fighter.class);
         Intent in = world().get(entity, Intent.class);
         f.since += delta;
-        if (world().has(entity, Busy.class)) {
+        if (world().has(entity, Busy.class) || world().get(entity, Health.class).dead) {
             f.strike = false;
             f.dodge = false;
             return;

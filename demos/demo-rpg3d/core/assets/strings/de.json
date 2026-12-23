@@ -6,7 +6,7 @@
   "light": "Anzünden",
   "locked": "Verschlossen. Der Schlüssel muss irgendwo sein.",
   "unlocked": "Der Schlüssel passt.",
-  "got": "{1} × {0}",
+  "got": "{0}: {1}",
   "saved": "Gespeichert",
   "notSaved": "Das ließ sich nicht speichern",
   "fell": "Du bist gefallen. Das Dorf hat dich heimgetragen.",
@@ -78,5 +78,15 @@
   "quest.herbs.pick": "Hedda braucht Mondraute. Sie wächst am Rand des Dorfes.",
   "quest.herbs.pick.herbs": "Pflücke Mondraute",
   "quest.herbs.bring": "Du hast genug Mondraute für einen Topf Eintopf.",
-  "quest.herbs.bring.given": "Bring sie Hedda ins Gasthaus"
+  "quest.herbs.bring.given": "Bring sie Hedda ins Gasthaus",
+  "map.hollow": "Bachgrund",
+  "map.crypt": "Die alte Gruft",
+  "menu.wait": "Eine Stunde warten",
+  "menu.touch": "Knöpfe verschieben",
+  "menu.sure": "Neu beginnen? Der Spielstand bleibt, bis du speicherst.",
+  "yes": "Ja",
+  "no": "Nein",
+  "quality.low": "niedrig",
+  "quality.medium": "mittel",
+  "quality.high": "hoch"
 } }

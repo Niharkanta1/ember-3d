@@ -71,7 +71,7 @@ final class Hud {
         all.add(arrows).left().padTop(4f);
         news.setFillParent(true);
         news.setTouchable(Touchable.disabled);
-        news.top().padTop(46f);
+        news.top().padTop(8f);
         prompt = new InteractionPrompt(ui.skin(), context.input(), context.strings());
         ui.stage().addActor(all);
         ui.stage().addActor(marker);
@@ -87,6 +87,7 @@ final class Hud {
         label.addAction(Actions.sequence(Actions.delay(LINE_SECONDS), Actions.fadeOut(0.4f, Interpolation.fade),
                 Actions.run(() -> news.removeActor(label, false)), Actions.removeActor()));
         news.add(label).padBottom(2f).row();
+        news.toFront();
     }
 
     /** @param playing nothing is before the game, no conversation and no screen */
