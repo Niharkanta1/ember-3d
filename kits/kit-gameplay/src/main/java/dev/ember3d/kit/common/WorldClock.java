@@ -18,7 +18,8 @@ import java.util.Objects;
  * and stands still while the game is paused. {@link HourBegan} says when an hour begins.
  *
  * <pre>{@code
- * WorldClock clock = world().addSystem(new WorldClock(world(), context.time(), context.events()));
+ * WorldClock clock = new WorldClock(world(), context.time(), context.events());
+ * world().addSystem(clock);
  * clock.light(context.renderer().environment(), 6f, "env.day", 20f)
  *      .light(context.renderer().environment(), 19f, "env.night", 30f);
  * clock.set(1, 17.5f);

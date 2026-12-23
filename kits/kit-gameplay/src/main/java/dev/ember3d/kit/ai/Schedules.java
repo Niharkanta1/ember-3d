@@ -28,7 +28,8 @@ import java.util.Objects;
  * before the {@link BrainSystem}, whose {@link Brains#schedule} state takes them there.
  *
  * <pre>{@code
- * Schedules schedules = world().addSystem(new Schedules(world(), context.assets(), clock, flags)).nav(backend);
+ * Schedules schedules = new Schedules(world(), context.assets(), clock, flags).nav(backend);
+ * world().addSystem(schedules);
  * brains.state("day", Brains.schedule(schedules, null));
  * schedules.settle();      // in enter, when the map is loaded and the clock is set
  * }</pre>

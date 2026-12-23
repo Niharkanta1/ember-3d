@@ -78,6 +78,12 @@ public final class VehicleSystem extends EntitySystem {
         }
         Vehicle v = world().get(car, Vehicle.class);
         VehicleControl c = world().get(car, VehicleControl.class);
+        if (v.stop) {
+            v.stop = false;
+            v.steered = 0f;
+            physics.setVelocity(car, 0f, 0f, 0f);
+            physics.setSpin(car, 0f, 0f, 0f);
+        }
         Transform t = world().get(car, Transform.class);
         t.getUp(up);
         t.getForward(ahead);

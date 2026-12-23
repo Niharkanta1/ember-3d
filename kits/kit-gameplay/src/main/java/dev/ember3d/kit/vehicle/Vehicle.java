@@ -43,6 +43,8 @@ public final class Vehicle {
     public float airLevel = 1.5f;
     /** Gears, for {@link #revs} only: it changes them by itself and loses nothing. */
     public int gears = 5;
+    /** Set it to take all its speed and spin away, for example after moving it; the next step does it and clears it. */
+    public boolean stop;
 
     /** Written: metres a second ahead; below 0 it goes back. */
     public float speed;

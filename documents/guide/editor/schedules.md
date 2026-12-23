@@ -67,10 +67,12 @@ is then away.
 ```java
 AiKit.register(registry);                                              // with the other components
 
-WorldClock clock = world().addSystem(new WorldClock(world(), context.time(), context.events()));
+WorldClock clock = new WorldClock(world(), context.time(), context.events());
+world().addSystem(clock);
 clock.light(context.renderer().environment(), 6f, "env.day", 20f)      // over 20 seconds
         .light(context.renderer().environment(), 19f, "env.night", 30f);
-Schedules schedules = world().addSystem(new Schedules(world(), context.assets(), clock, flags)).nav(backend);
+Schedules schedules = new Schedules(world(), context.assets(), clock, flags).nav(backend);
+world().addSystem(schedules);
 world().addSystem(new BrainSystem(world()).state("day", Brains.schedule(schedules, null)));
 // ... then the walkers, characters and physics
 clock.load(data);                                                      // or clock.set(1, 8f)

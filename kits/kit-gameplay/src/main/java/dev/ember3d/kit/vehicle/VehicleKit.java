@@ -16,5 +16,8 @@ public final class VehicleKit {
         registry.register(VehicleControl.class, VehicleControl::new);
         registry.register(PlayerDriver.class, PlayerDriver::new);
         registry.register(Surface.class, Surface::new);
+        registry.register(TrackPoint.class, TrackPoint::new);
+        registry.register(Racer.class, Racer::new);
+        registry.registerDrawing(TrackPoint.class, new TrackPointDrawing());
     }
 }
