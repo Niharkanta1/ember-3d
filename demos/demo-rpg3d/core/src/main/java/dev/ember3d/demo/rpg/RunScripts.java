@@ -21,6 +21,11 @@ final class RunScripts {
         p.walk("crypt");
     }
 
+    /** Three people in turn; only the smith has something to choose. */
+    static void talks(Pilot p) {
+        p.talk("smith", 0).talk("guard").talk("baker");
+    }
+
     /** The key, the chests, the Warden and the lantern, and back up. */
     static void crypt(Pilot p) {
         p.use("chest").use("chest-2");

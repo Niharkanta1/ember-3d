@@ -31,6 +31,9 @@ for _ in $(seq 1 60); do
     lines=$("$adb" shell cat $results < /dev/null 2> /dev/null | tr -d '\r' || true)
     case "$lines" in *done*) break ;; esac
     if ! "$adb" shell dumpsys window < /dev/null | grep mCurrentFocus | grep -q $package; then
+        # It closes itself when it is done, maybe between the two looks.
+        lines=$("$adb" shell cat $results < /dev/null 2> /dev/null | tr -d '\r' || true)
+        case "$lines" in *done*) break ;; esac
         echo "The demo is not in front (phone locked, or it stopped)."
         break
     fi

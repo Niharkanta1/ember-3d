@@ -6,8 +6,8 @@ remember, and things to wear. The worked example is `demo-rpg3d`; in section 3 y
 You need the editor ([chapter 07](07-editor.md)), brains and stats ([chapter 02](02-collision-combat-and-ai.md)),
 characters on physics ([chapter 05](05-physics-and-platformers.md)) and navmeshes ([chapter 06](06-navmeshes.md)).
 
-> **Status:** written for Phase 7c (G3-7c) from the delivered code and `demo-rpg3d`. Scripts played the demo through on
-> the desktop. It has not run on a phone, and nobody has judged yet how it plays by hand.
+> **Status:** written for Phase 7c (G3-7c) from the delivered code and `demo-rpg3d`. Scripts played the demo through
+> on the desktop and on a phone. Nobody has judged yet how it plays by hand.
 > Approved by the developer on 2026-12-23.
 
 ![Brook Hollow in the evening](../specs/G3-7c-village.png)
@@ -256,4 +256,5 @@ bash tools/dev-scripts/phone-rpg.sh fight
 - **Fighting is simple:** no combos and no aiming at one enemy. The balance was only tried by a script.
 - **No experience and levels.** Better things are the only way to get stronger.
 - **Quests and schedules have no panel** in the editor; it only checks their files.
-- **Not measured on a phone.** The limit is 60 frames a second in the village at noon and in the crypt's largest fight.
+- **The Warden's fight has little to spare on the test phone:** it holds 60 frames a second, but with more enemies at
+  once it may not.

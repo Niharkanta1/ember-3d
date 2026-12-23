@@ -37,6 +37,17 @@ class QuestRunTest extends PlayedPlace {
                 .equals(after.get(who).split("@")[1]))).as("who is elsewhere").contains("miller");
     }
 
+    /** The run "talk", twice, as it goes round while it is measured. */
+    @Test
+    void threePeopleAreTalkedToAgainAndAgain() throws InterruptedException {
+        open(RpgDemo.VILLAGE, 12f);
+        for (int i = 0; i < 2; i++) {
+            Pilot pilot = new Pilot(world, place);
+            RunScripts.talks(pilot);
+            play(pilot, 200f);
+        }
+    }
+
     /** What each says first, and where they are, at a quarter to one. */
     private Map<String, String> atNoon() {
         place.clock.set(3, 12.75f);

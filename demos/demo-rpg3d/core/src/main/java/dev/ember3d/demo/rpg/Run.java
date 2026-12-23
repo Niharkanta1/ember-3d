@@ -14,6 +14,8 @@ final class Run {
     private static final int MUCH = 500;
     /** A day in half a minute. */
     private static final float DAY_IN_HALF_A_MINUTE = 48f;      // minutes in a second
+    /** Long enough to see each line and its shot. */
+    private static final float LINE = 1.5f;
     private static final String[] ROUND = {"mill-near", "crypt", "forge-near", "field-near", "square"};
 
     private final World world;
@@ -30,6 +32,7 @@ final class Run {
         pilot = new Pilot(world, place);
         switch (name) {
             case "walk", "talk" -> {
+                pilot.lineSeconds = LINE;
                 place.clock.set(1, 12f);
                 place.schedules.settle();
             }
@@ -54,7 +57,7 @@ final class Run {
                         pilot.walk(each);
                     }
                 }
-                case "talk" -> pilot.talk("smith", 0).talk("guard", 0).talk("baker", 0);
+                case "talk" -> RunScripts.talks(pilot);
                 case "day" -> pilot.walk("well").walk("stall-front").walk("square");
                 default -> { }
             }

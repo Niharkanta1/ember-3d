@@ -1,6 +1,6 @@
 # F3-137 — `demo-rpg3d`: a village, a crypt, a quest
 
-- Status: Implemented 2026-12-23 on the desktop; the phone's runs are open. Approved 2026-12-23 with its defaults
+- Status: Implemented 2026-12-23 on the desktop and on the phone. Approved 2026-12-23 with its defaults
   ("Approve, start")
 - Phase: 7c
 - Module / package: `demos/demo-rpg3d`
@@ -90,15 +90,34 @@ the runs (6).
 |---|---|---|---|---|
 | `walk`, at noon, all eight out | 5.6 ms | 5.8 ms | 0% | 0.4 ms |
 | `fight`, the Warden and three more | 5.6 ms | 5.9 ms | 0% | 0.6 ms |
-| `talk` | 5.6 ms | 5.8 ms | 0.02% (one of 27.8 ms) | 0.4 ms |
+| `talk` | 5.6 ms | 5.8 ms | 0.02% (one of 28.1 ms) | 0.4 ms |
 | `day`, in half a minute | 5.6 ms | 6.0 ms | 0% | 0.5 ms |
 
 From the village into the crypt: 0.4 s after the door, in a run at four times the speed.
 
 **Criteria:** 1 on the desktop: both ends without a window (`QuestRunTest`), giving it back in the real game too
 (`--run quest`). 2: twelve saves (`SaveAnywhereTest`). 3: `QuestRunTest`. 4: editor check part `rpg`. 5: `StoryTest`.
-**Open: all that needs the phone,** as none was attached: one end of the quest, the budgets of criterion 6, and the
-conversations of F3-132. `tools/dev-scripts/phone-rpg.sh quest`, `walk`, `fight` and `talk` do it.
+**On the phone** (RMX3461, the graphics level it chose itself, 2026-12-23), 30 s each, by display times; the limits
+are 16.7 ms and 1%:
+
+| Run | Median | Over 20 ms | Longest | Own work, median |
+|---|---|---|---|---|
+| `walk` | 16.7 ms | 0.00% | 17.5 ms | 14.3 ms |
+| `fight` | 16.7 ms | 0.84% | 33.6 ms | 14.7 ms |
+| `talk` | 16.7 ms | 0.06% | 49.9 ms | 14.4 ms |
+| `quest` | 16.7 ms | 0.06% | 33.7 ms | 14.2 ms |
+
+Doors: 1.4 s into the crypt, 3.5 s back into the village. The first start took 6.5 s to the village. The quest was
+played to the end where the miller gets his lantern (criterion 1). **All budgets are met (criterion 6);** the fight has
+little to spare. Conversations, choices and the smith's wares were seen on the phone's screen, played by the script,
+not with a finger.
+
+**Two mistakes in the runs, not in the game:** `talk` asked the guard and the baker for a choice they do not have, and
+stopped there; and it skipped every line in one frame, so that it measured walking. Lines now stay 1.5 s, and both
+tables have the new numbers for `talk`. `phone-fps.sh` could take a game that had just finished for one that stopped.
+
+**Seen on the phone, left as it is:** the engine's touch buttons have nearly black labels, hard to read in the crypt,
+and "Jump" is wider than its button. Somebody who stands between the camera and the two who talk hides them.
 
 **Checked:** 3,181 tests, 0 failed, 6 skipped; the module and release checks; five Android debug builds; the editor's window
 checks and the part `rpg`. The window checks failed once from the moment their window no longer got the keys, and passed

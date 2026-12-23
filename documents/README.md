@@ -280,11 +280,11 @@ Also: `PROJECT_STRUCTURE.md` (where things go), `TRANSFER.md` (what came from Em
   weapons that hit at once with ammunition and recoil (F3-129), cover and squads (F3-130), and `demo-fps` (F3-131) with
   guide chapter `guide/07b-first-person.md` are done; the phone plays it through at 60 fps
   (`tools/dev-scripts/phone-fps.sh`). **Still open for the gate:** the developer's reading and playing.
-  Next: Phase 7c, the 3D RPG: its specs F3-132 to F3-137 are approved; conversations in
-  Ink (I3-1350), their camera (I3-1360), quests (I3-1370), things in the hand
-  and equipment (I3-1380), the clock and schedules (I3-1390) are done, and `demo-rpg3d` (I3-1400) plays through on the
-  desktop. **Open:** its runs on the phone (`tools/dev-scripts/phone-rpg.sh`); no phone was attached. The guide
-  chapter `guide/07c-rpg.md` (G3-7c) is approved (2026-12-23). **Still open for the gate:** the runs on the phone.
+- **Phase 7c, the 3D RPG (2026-12-23), its gate met:** conversations in Ink (F3-132) and their camera (F3-133), quests
+  (F3-134), things in the hand and equipment (F3-135), the clock and schedules (F3-136), and `demo-rpg3d` (F3-137) with
+  guide chapter `guide/07c-rpg.md`, approved. A script plays the main quest on the desktop and on the phone; the phone
+  holds 60 fps in all runs (`tools/dev-scripts/phone-rpg.sh`). Nobody has judged yet how it plays by hand.
+  Next: Phase 8, racing; its specs are to be written.
 - **Next:** the developer's own full run of the slice, needed before Phase 4 is complete. G3-4 (guide chapter `04-making-a-game.md`) written and approved by the developer 2026-12-15. I3-600 (the vertical slice, F3-053) implemented 2026-12-15. I3-590 (phone budgets, F3-052, ADR3-012) implemented 2026-12-15: 60 FPS on the phone in the walk and the Warden fight. I3-580 (menus, settings and sound, F3-051) implemented 2026-12-15. I3-570 (run structure, F3-050) implemented 2026-12-15. I3-560 (the boss, F3-049) implemented 2026-12-15. I3-550 (weapons and upgrades, F3-048) implemented 2026-12-15. I3-520 (stats, F3-045), I3-530 (inventory, F3-046) and I3-540 (interaction, F3-047) done 2026-12-15. I3-510 (the game module `games/ember-shooter`, F3-044) and I3-505 (the default app icon, F3-054) done 2026-12-15; outlines for F3-045 to F3-053 written 2026-12-15 for review together. I3-500 (the vertical slice's scope, GD3-001) approved 2026-12-14; Phase 4 approved 2026-12-14. I3-470 (`demo-world`, F3-043; phone frame drops deferred, F3-043 risk 6), I3-460 (minimap, F3-042), I3-450 (rooms, doors, transitions, F3-041), I3-440 (world persistence, F3-040), I3-430 (sector streaming, F3-039), I3-420 (seeded generator, F3-038) and I3-410 (Blender add-on, F3-037) are done (2026-12-14). GD3-001's questions are answered (2026-12-14). Still open with the developer: whether
   `demos/spike-s3-07` is removed now that `demo-arena` replaces it, and whether `demos/spike-s3-08` is kept.
 
