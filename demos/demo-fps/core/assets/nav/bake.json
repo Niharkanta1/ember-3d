@@ -1,0 +1,3 @@
+{ "meshes": [
+  { "level": "maps/depot.map.json", "settings": { "cellSize": 0.2, "cellHeight": 0.1, "agentHeight": 1.7, "agentClimb": 0.5, "tileSize": 16 } }
+] }

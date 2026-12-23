@@ -13,19 +13,26 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * The levels of demo-editor are as the editor saves them (F3-117, criterion 2): each opens and saves without a
- * difference. With {@code EMBER_WRITE_LEVELS=1} it saves them so, after {@code make_levels.py}.
+ * The levels of demo-editor and demo-fps are as the editor saves them (F3-117, criterion 2; F3-131): each opens and
+ * saves without a difference. With {@code EMBER_WRITE_LEVELS=1} it saves them so, after {@code make_levels.py}.
  */
 class DemoLevelFilesTest {
 
-    private static final Path ASSETS = Path.of("..", "demos", "demo-editor", "core", "assets");
-
     @Test
     void eachFileOpensAndSavesWithoutADifference() throws IOException {
+        assertThat(files("demo-editor")).isGreaterThan(25);
+        assertThat(files("demo-fps")).isGreaterThan(15);
+    }
+
+    private static int files(String demo) throws IOException {
+        Path assets = Path.of("..", "demos", demo, "core", "assets");
         int seen = 0;
         for (String folder : List.of("maps", "tilemaps", "tilesets", "dungeons", "environments", "materials", "prefabs",
                 "effects", "trails")) {
-            try (Stream<Path> files = Files.list(ASSETS.resolve(folder))) {
+            if (!Files.isDirectory(assets.resolve(folder))) {
+                continue;
+            }
+            try (Stream<Path> files = Files.list(assets.resolve(folder))) {
                 for (Path file : files.filter(f -> f.toString().endsWith(".json")).toList()) {
                     String before = Files.readString(file, StandardCharsets.UTF_8).replace("\r\n", "\n");
                     String after = saved(folder, new JsonReader().parse(before));
@@ -38,7 +45,7 @@ class DemoLevelFilesTest {
                 }
             }
         }
-        assertThat(seen).isGreaterThan(25);
+        return seen;
     }
 
     private static String saved(String folder, JsonValue json) {

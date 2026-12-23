@@ -1,0 +1,21 @@
+{ "version": 1,
+  "contexts": {
+    "gameplay": {
+      "actions": {
+        "fire": ["MOUSE_LEFT", "PAD_R2"], "aim": ["MOUSE_RIGHT", "PAD_L2"], "jump": ["SPACE", "PAD_A"],
+        "crouch": ["L_CTRL", "C", "PAD_B"], "reload": ["R", "PAD_X"], "next": ["Q", "PAD_Y"],
+        "weapon1": ["1"], "weapon2": ["2"], "weapon3": ["3"], "pause": ["ESCAPE", "BACK", "PAD_START"] },
+      "axes": {
+        "move": { "left": ["A", "PAD_LSTICK_LEFT"], "right": ["D", "PAD_LSTICK_RIGHT"],
+                  "up": ["W", "PAD_LSTICK_UP"], "down": ["S", "PAD_LSTICK_DOWN"] },
+        "look": { "left": ["LEFT", "PAD_RSTICK_LEFT"], "right": ["RIGHT", "PAD_RSTICK_RIGHT"],
+                  "up": ["UP", "PAD_RSTICK_UP"], "down": ["DOWN", "PAD_RSTICK_DOWN"] } } } },
+  "touchControls": {
+    "joystick": { "axis": "move", "mode": "floating" },
+    "buttons": [ { "action": "fire", "label": "Fire", "x": 70, "y": 150, "radius": 44 },
+                 { "action": "aim", "label": "Aim", "x": 170, "y": 160, "radius": 32 },
+                 { "action": "jump", "label": "Jump", "x": 70, "y": 58, "radius": 32 },
+                 { "action": "crouch", "label": "Duck", "x": 150, "y": 70, "radius": 32 },
+                 { "action": "reload", "label": "Load", "x": 60, "y": 240, "radius": 28 },
+                 { "action": "next", "label": "Gun", "x": 130, "y": 232, "radius": 28 },
+                 { "action": "pause", "label": "II", "x": 40, "y": -40, "radius": 24 } ] } }

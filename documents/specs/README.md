@@ -131,7 +131,7 @@
 | F3-128 | View models: hands and weapons before the camera (`F3-128-VIEW-MODEL.md`) | 7b | `ember-core` (`ember.render`, `ember.camera`) | Implemented 2026-12-23, not reviewed |
 | F3-129 | Hitscan weapons, ammunition and recoil (`F3-129-HITSCAN-WEAPONS.md`) | 7b | `kit-gameplay` (`kit.combat`) | Implemented 2026-12-23, not reviewed |
 | F3-130 | Cover and squads (`F3-130-COVER-AND-SQUADS.md`) | 7b | `kit-gameplay` (`kit.ai`) | Implemented 2026-12-23, not reviewed |
-| F3-131 | `demo-fps`: a low-poly first-person level (`F3-131-DEMO-FPS.md`) | 7b | `demos/demo-fps` | Ready 2026-12-23, not reviewed |
+| F3-131 | `demo-fps`: a low-poly first-person level (`F3-131-DEMO-FPS.md`) | 7b | `demos/demo-fps` | Implemented 2026-12-23, not reviewed |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

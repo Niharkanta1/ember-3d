@@ -1,0 +1,1 @@
+{ "radius": 4, "push": 420, "upward": 0.35, "damage": 110, "effect": "effect.blast", "sound": "sfx.hit", "shake": 0.5 }

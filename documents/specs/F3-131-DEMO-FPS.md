@@ -1,7 +1,7 @@
 # F3-131 — `demo-fps`: a low-poly first-person level
 
-- Status: Ready 2026-12-23: written for Phase 7b under the developer's standing approval ("proceed with implementation
-  dont wait for approval. take best default for any approvals", 2026-12-23); not reviewed by them yet
+- Status: Implemented 2026-12-23. Written for Phase 7b under the developer's standing approval ("proceed with
+  implementation dont wait for approval. take best default for any approvals", 2026-12-23); not reviewed by them yet
 - Phase: 7b
 - Module / package: `demos/demo-fps`
 - Depends on: F3-127 to F3-130, F3-109 (tiles), F3-108 (play), F3-117 (level scenes)
@@ -38,3 +38,40 @@ A story, saving, several levels, multiplayer, sounds beyond those the repository
 
 ## Risks
 Touch controls for shooting are hard: a light aim help for touch only (`aimHelp`), off with mouse and stick.
+
+## Implementation notes (I3-1340, 2026-12-23)
+- **The level** is written by `demos/demo-fps/make_level.py` (models too), saved as the editor saves it
+  (`DemoLevelFilesTest`), and its navmesh is baked by the editor (`runChecks -Ppart=make-fps`). Run them in this order
+  after a change: `make_level.py`, `make-fps`, `make_level.py` (for the manifest), the test with `EMBER_WRITE_LEVELS=1`.
+- `DepotPlay` plays it without a window; `DepotScene`, `Eyes` and `Hud` are what a person sees; `Pilot` and `RangeRun`
+  are the scripts. The player recovers after 5 s without a hit.
+- The four places where this demo changed other code: one who looks out of cover and sees nobody for 0.8 s hides again,
+  so that others get their turn (`CoverStates`); the editor's checks have the parts `fps` and `make-fps`;
+  `DemoLevelFilesTest` reads both demos; `phone_budgets.py` also judges a single run.
+
+**Found on the way**
+- A ragdoll starts from the drawn pose. Without a window the dead kept their capsule and stood in the way unseen: one
+  scripted fight in about fifteen never ended. The demo now takes the capsule away at once.
+- Targets and drums had `Health` and no `Hurtbox`, so shots passed through them. `RangeTest` has both now.
+- The toon shader's rim light draws a bright ring on floors and walls seen from inside; the level's material has it off.
+
+**Checked**
+1. `DepotTest`: from the start over the switch to the way out, without soldiers; the run `walk` does it in a window.
+   **On the phone: not run,** it was locked.
+2. `DepotFightTest`. In a longer series the script won 15 of 16 fights from cover and none of 10 in the open. No two
+   fights are the same (the navmesh is worked on in the background), so the test may try three times from cover.
+3. `runChecks -Ppart=fps`: opens without problems, its navmesh is current, F5 plays it.
+4. **Desktop,** development PC, 1280 x 720, 30 s or more each. The screen's rate held all runs at 5.6 ms a frame
+   (180 Hz), so the 4 ms are shown for the program's own work only, not for the graphics card's:
+
+| Run | Own work, median | 99% below | Longest frame | Over 20 ms |
+|---|---|---|---|---|
+| `range` (91 hits on the targets) | 0.3 ms | 0.6 ms | 10.2 ms | 0% |
+| `walk`, played to its goal | 0.2 ms | 0.5 ms | 9.3 ms | 0% |
+| `fight`, played to its goal | 0.3 ms | 0.8 ms | 13.2 ms | 0% |
+
+- F3-127, criterion 5: in a picture looking down, the player's shadow is there and the body is not.
+
+**Not checked:** everything on the phone: criterion 1 there, its budgets, touch and `aimHelp`, the time of the near
+layer (F3-128) and of cover (F3-130). `tools/dev-scripts/phone-fps.sh` is written but has not run once. Nobody has
+played the demo by hand, so how aiming, recoil and the soldiers feel is open.

@@ -1,0 +1,15 @@
+plugins {
+    alias(libs.plugins.android.application)
+}
+
+description = 'First-person demo (F3-131): Android launcher.'
+
+ext.emberApp = [
+        namespace    : 'dev.ember3d.demo.fps.android',
+        applicationId: 'dev.ember3d.demo.fps',
+        core         : ':demos:demo-fps:core',
+        components   : 'dev.ember3d.demo.fps.FpsComponents',
+        assets       : 'demos/demo-fps/core/assets',
+        extraNatives : [],
+]
+apply from: rootProject.file('gradle/ember-android-app.gradle')

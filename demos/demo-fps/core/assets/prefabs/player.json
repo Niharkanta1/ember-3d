@@ -1,0 +1,18 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.dummy" },
+  "Animator": {},
+  "AnimationStates": { "states": "asm.soldier" },
+  "CharacterAnimation": {},
+  "AnimationLayer": { "mask": "upper" },
+  "CapsuleBody": { "radius": 0.4, "height": 2.2667, "layer": 1 },
+  "CharacterController": { "speed": 4.6 },
+  "Jump": { "height": 1 },
+  "Crouch": { "height": 1.05, "speedShare": 0.5 },
+  "Team": { "id": 1 },
+  "Hurtbox": {},
+  "Health": { "max": 100, "invulnerableSeconds": 0 }
+ }
+}

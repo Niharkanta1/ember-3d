@@ -324,6 +324,16 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("make-fps".equals(System.getProperty("ember.checks.part"))) {   // after demo-fps's make_level.py
+            depot(true);
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("fps".equals(System.getProperty("ember.checks.part"))) {   // F3-131, criterion 3
+            depot(false);
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("guide".equals(System.getProperty("ember.checks.part"))) {   // the example of guide chapter 07
             firstHouse();
             then(() -> Gdx.app.exit());
@@ -2158,18 +2168,54 @@ public final class EditorChecks {
             after(30, () -> program.activate(map));
             after(60, () -> expect(program.host().tools().editing() && map.equals(program.activeId())
                     && mapProblems().isEmpty(), map + " opens: " + mapProblems()));
-            nav(() -> {
-                program.navPanel().settings().cellSize = 0.2f;
-                program.navPanel().settings().agentHeight = 1.7f;
-                program.navPanel().settings().tileSize = 16f;
-                program.navPanel().settings().cellHeight = 0.1f;
-                program.navPanel().settings().agentClimb = 0.5f;
-                program.navPanel().build(true);
-            });
-            navBuilt();
+            bake();
             after(5, () -> expect(program.navPanel().baked() == NavPanel.Baked.CURRENT, map + " is baked"));
         }
         after(5, () -> command("panel.navigation"));
+    }
+
+    /** The mesh that the demos' walkers use, into the project. */
+    private void bake() {
+        nav(() -> {
+            program.navPanel().settings().cellSize = 0.2f;
+            program.navPanel().settings().agentHeight = 1.7f;
+            program.navPanel().settings().tileSize = 16f;
+            program.navPanel().settings().cellHeight = 0.1f;
+            program.navPanel().settings().agentClimb = 0.5f;
+            program.navPanel().build(true);
+        });
+        navBuilt();
+    }
+
+    /** The first-person demo's level opens without problems and is played with F5. */
+    private void depot(boolean bakes) {
+        open("demo-fps");
+        steps.add(new Step(() -> frames >= 60 && program.host() != null && program.activeId() != null, () ->
+                program.activate("map.depot")));
+        after(60, () -> expect(program.host().tools().editing() && "map.depot".equals(program.activeId())
+                && mapProblems().isEmpty(), "the Depot opens: " + mapProblems()));
+        after(3, () -> command("panel.navigation"));
+        if (bakes) {
+            bake();
+        }
+        after(20, () -> expect(program.navPanel().baked() == NavPanel.Baked.CURRENT, "the Depot is baked, "
+                + program.navPanel().baked()));
+        after(3, () -> command("panel.navigation"));
+        picture("fps-map", 20);
+        after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+        steps.add(new Step(() -> frames > 900 || frames > 3 && program.play().isShown(), () -> { }));
+        steps.add(new Step(() -> frames > 900 || frames > 3 && steered(), () -> expect(program.play().isRunning()
+                && steered(), "it must play: " + program.play().error())));
+        picture("fps-played", 60);
+        after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+        after(20, () -> { });
+    }
+
+    /** Whether the first-person demo has loaded all: its player listens to the keys from then on. */
+    private boolean steered() {
+        World world = program.play().isRunning() ? playedWorld() : null;
+        int player = world == null ? World.NONE : world.findByName("player");
+        return player != World.NONE && world.has(player, dev.ember3d.kit.character.CharacterControls.class);
     }
 
     // ---- Shader graphs (F3-119) ----

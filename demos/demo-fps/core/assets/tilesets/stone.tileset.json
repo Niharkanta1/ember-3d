@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "cell": 2,
+  "storey": 3,
+  "material": "material.tiles",
+  "groups": [
+    { "name": "floor", "kind": "floor", "pieces": [
+      { "role": "middle", "model": "model.floor", "weight": 4 },
+      { "role": "middle", "model": "model.floor-cracked", "turn": "any" } ] },
+    { "name": "grass", "kind": "floor", "pieces": [
+      { "role": "middle", "model": "model.grass", "weight": 3 },
+      { "role": "middle", "model": "model.grass-tuft", "turn": "any" } ] },
+    { "name": "stairs", "kind": "floor", "collider": "mesh", "pieces": [
+      { "role": "middle", "name": "stairs", "model": "model.stairs", "size": [1, 2], "opens": true } ] },
+    { "name": "wall", "kind": "wall", "pieces": [
+      { "role": "straight", "model": "model.wall" },
+      { "role": "end", "model": "model.post" },
+      { "role": "corner", "model": "model.post" },
+      { "role": "tee", "model": "model.post" },
+      { "role": "cross", "model": "model.post" },
+      { "role": "door", "name": "door", "model": "model.door", "collider": "mesh" },
+      { "role": "window", "name": "window", "model": "model.window", "collider": "mesh" } ] },
+    { "name": "rock", "kind": "block", "pieces": [
+      { "model": "model.rock" } ] }
+  ]
+}

@@ -1,11 +1,13 @@
-"""Holds what phone-budgets.sh collected against F3-117's limits; used by it only.
+"""Holds what phone-budgets.sh and phone-fps.sh collected against F3-117's and F3-131's limits.
 
-Reads demo-editor's results from the standard input and the display's times from the file named first.
+With a second argument it is one run, which need not reach a goal. Reads the demo's results from the standard input
+and the display's times from the file named first.
 """
 import re
 import sys
 
-LEVELS = 3
+ONE = len(sys.argv) > 2
+LEVELS = 1 if ONE else 3
 MEDIAN = 16.8   # milliseconds
 LONG = 20.0
 LATE = 1.0   # per cent of the pictures
@@ -37,7 +39,7 @@ for line in lines:
         continue
     late = sum(g > LONG for g in gaps)
     median = gaps[len(gaps) // 2]
-    held = median <= MEDIAN and late * 100 / len(gaps) <= LATE and "played to its goal" in line
+    held = median <= MEDIAN and late * 100 / len(gaps) <= LATE and (ONE or "played to its goal" in line)
     good &= held
     print(f"{'ok    ' if held else 'MISSED'}  {line}\n        display: median {median:.1f} ms, "
           f"{late} of {len(gaps)} pictures ({late * 100 / len(gaps):.2f}%) took over {LONG:.0f} ms, "

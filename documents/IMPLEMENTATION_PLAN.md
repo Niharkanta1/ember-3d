@@ -605,7 +605,7 @@ implementation dont wait for approval. take best default for any approvals"); th
 | I3-1310 View models | F3-128 | Done 2026-12-23 | I3-1300 |
 | I3-1320 Hitscan weapons, ammunition, recoil | F3-129 | Done 2026-12-23 | I3-1300 |
 | I3-1330 Cover and squads | F3-130 | Done 2026-12-23 | — |
-| I3-1340 `demo-fps` and its budgets | F3-131 | Next | I3-1310, I3-1320, I3-1330 |
-| G3-7b Guide chapter `07b-first-person.md` | — | Planned; the exit gate | I3-1340 |
+| I3-1340 `demo-fps` and its budgets | F3-131 | Done on desktop 2026-12-23; phone open | I3-1310, I3-1320, I3-1330 |
+| G3-7b Guide chapter `07b-first-person.md` | — | Written 2026-12-23, not read by the developer; the gate waits for that and the phone | I3-1340 |
 
 **Working cheaply:** as in Phase 7; the demo's level is made in the editor's formats and models by script.

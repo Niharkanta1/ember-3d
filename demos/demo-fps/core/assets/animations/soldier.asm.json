@@ -1,0 +1,112 @@
+{
+ "version": 1,
+ "parameters": {
+  "speed": "float",
+  "rise": "float",
+  "grounded": "bool",
+  "land": "trigger",
+  "crouch": "bool"
+ },
+ "initial": "move",
+ "states": {
+  "move": {
+   "blend": "speed",
+   "clips": [
+    {
+     "at": 0,
+     "clip": "Idle"
+    },
+    {
+     "at": 1.05,
+     "clip": "Walking_A",
+     "speed": 1.86
+    },
+    {
+     "at": 3.19,
+     "clip": "Running_A",
+     "speed": 0.9
+    },
+    {
+     "at": 5.25,
+     "clip": "Running_A",
+     "speed": 1.55
+    }
+   ]
+  },
+  "rise": {
+   "clip": "Jump_Start",
+   "loop": false,
+   "fade": 0.05
+  },
+  "fall": {
+   "clip": "Jump_Idle"
+  },
+  "land": {
+   "clip": "Jump_Land",
+   "loop": false,
+   "fade": 0.05
+  },
+  "crouch": {
+   "clip": "Sit_Floor_Idle",
+   "fade": 0.15
+  }
+ },
+ "transitions": [
+  {
+   "from": [
+    "move",
+    "land"
+   ],
+   "to": "crouch",
+   "when": "crouch && speed < 0.3"
+  },
+  {
+   "from": "crouch",
+   "to": "move",
+   "when": "!crouch || speed > 0.5"
+  },
+  {
+   "from": [
+    "rise",
+    "fall"
+   ],
+   "to": "land",
+   "when": "land"
+  },
+  {
+   "from": [
+    "rise",
+    "fall"
+   ],
+   "to": "move",
+   "when": "grounded"
+  },
+  {
+   "from": [
+    "move",
+    "land"
+   ],
+   "to": "rise",
+   "when": "!grounded && rise > 0.5"
+  },
+  {
+   "from": [
+    "move",
+    "land"
+   ],
+   "to": "fall",
+   "when": "!grounded",
+   "after": 0.08
+  },
+  {
+   "from": "rise",
+   "to": "fall",
+   "when": "finished || rise < 0"
+  },
+  {
+   "from": "land",
+   "to": "move",
+   "when": "finished || speed > 1"
+  }
+ ]
+}

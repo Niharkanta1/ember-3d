@@ -15,6 +15,8 @@ final class CoverStates {
     private static final float WALKS = 8f;
     /** Between two looks whether it is hidden. */
     private static final float LOOKS = 0.2f;
+    /** Out for so long without seeing the enemy it hides again, and others may shoot. */
+    private static final float LOOKS_OUT = 0.8f;
     /** Between two looks for cover, and so often before it fights in the open. */
     private static final float AGAIN = 0.3f;
     private static final int TRIES = 4;
@@ -217,7 +219,7 @@ final class CoverStates {
                 u.peeking = true;
                 u.sees = false;
                 u.time = 0f;
-            } else if (u.peeking && u.time >= u.peekSeconds) {
+            } else if (u.peeking && (u.time >= u.peekSeconds || !u.sees && u.time >= LOOKS_OUT)) {
                 u.peeking = false;
                 u.time = 0f;
                 u.shotFrom = u.sees ? u.shotFrom + 1 : Math.max(1, u.peeks);   // nothing to shoot at from here

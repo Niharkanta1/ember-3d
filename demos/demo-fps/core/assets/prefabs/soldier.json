@@ -1,0 +1,30 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.dummy" },
+  "Animator": {},
+  "AnimationStates": { "states": "asm.soldier" },
+  "CharacterAnimation": {},
+  "AnimationLayer": { "mask": "upper" },
+  "CapsuleBody": { "radius": 0.4, "height": 2.2667, "layer": 2 },
+  "CharacterController": { "speed": 4.2, "turnSpeed": 540 },
+  "Intent": {},
+  "Walker": {},
+  "Crouch": { "height": 1, "speedShare": 0.5 },
+  "Team": { "id": 2 },
+  "Hurtbox": {},
+  "HitParts": { "names": ["body", "head"], "from": [0, 1.2], "to": [1.2, 2.2], "factors": [1, 2] },
+  "HitFlash": { "color": "#ff5040ff" },
+  "Health": { "max": 100, "invulnerableSeconds": 0 },
+  "Senses": { "range": 32, "fieldOfView": 150, "eyeHeight": 1.5, "interval": 0.15, "memorySeconds": 7 },
+  "Weapon": {
+   "hitscan": true, "damage": 5, "rate": 5, "range": 60, "radius": 0, "spread": 3.4, "muzzleHeight": 1.4,
+   "muzzleDistance": 0.3, "push": 15, "knockback": 0, "loudness": 0, "falloffStart": 15, "falloffEnd": 40,
+   "falloffDamage": 0.5, "impactEffect": "effect.hit", "fireSound": "sfx.enemy-shot"
+  },
+  "Recoil": { "spreadPerShot": 0.35, "maxSpread": 3, "recovery": 5 },
+  "CoverUser": {},
+  "Brain": { "state": "guard" }
+ }
+}
