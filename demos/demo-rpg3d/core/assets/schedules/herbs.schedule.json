@@ -1,0 +1,6 @@
+{ "version": 1, "id": "herbs", "day": [
+  {"from": "07:30", "place": "herb-garden", "clip": "PickUp"},
+  {"from": "12:00", "place": "bench-well", "clip": "Sit_Chair_Idle"},
+  {"from": "14:00", "place": "herb-garden", "clip": "PickUp"},
+  {"from": "17:00", "place": "square"},
+  {"from": "20:00", "by": "door-herbs"} ] }

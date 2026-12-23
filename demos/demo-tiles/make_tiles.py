@@ -27,8 +27,8 @@ def text(path, content):
         f.write(content)
 
 
-def model(name, boxes):
-    """Boxes of (low corner, high corner, colour); the undersides are left out where flat on the ground."""
+def model(name, boxes, faces=()):
+    """Boxes of (low corner, high corner, colour), and flat faces of (corners against the clock, colour)."""
     pos, nor, col, idx = [], [], [], []
     for low, high, colour in boxes:
         for axis in range(3):
@@ -47,6 +47,17 @@ def model(name, boxes):
                     col.append(list(colour) + [1.0])
                 quad = (0, 1, 2, 0, 2, 3) if side else (0, 2, 1, 0, 3, 2)
                 idx += [first + i for i in quad]
+    for corners, colour in faces:
+        (ax, ay, az), (bx, by, bz), (cx, cy, cz) = corners[:3]
+        ux, uy, uz, vx, vy, vz = bx - ax, by - ay, bz - az, cx - ax, cy - ay, cz - az
+        normal = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
+        length = sum(v * v for v in normal) ** .5
+        first = len(pos)
+        for p in corners:
+            pos.append(list(p))
+            nor.append([v / length for v in normal])
+            col.append(list(colour) + [1.0])
+        idx += [first + i for k in range(1, len(corners) - 1) for i in (0, k, k + 1)]
     n = len(pos)
     data = b"".join(struct.pack("<3f", *p) for p in pos) + b"".join(struct.pack("<3f", *p) for p in nor)
     data += b"".join(struct.pack("<4f", *c) for c in col) + b"".join(struct.pack("<H", i) for i in idx)

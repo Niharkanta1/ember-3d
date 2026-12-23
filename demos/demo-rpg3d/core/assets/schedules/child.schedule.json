@@ -1,0 +1,7 @@
+{ "version": 1, "id": "child", "day": [
+  {"from": "07:00", "place": "well"},
+  {"from": "09:00", "place": "forge-near", "clip": "Cheer"},
+  {"from": "11:00", "place": "stall-front"},
+  {"from": "13:00", "place": "field-near"},
+  {"from": "16:00", "place": "square", "clip": "Cheer"},
+  {"from": "19:30", "by": "door-baker"} ] }

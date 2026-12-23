@@ -24,7 +24,7 @@ Make `schedules/smith.schedule.json` in the game's assets and put it into the ma
 | `clip` | An animation that loops while he is there. Optional |
 | `if`, `unless` | The name of a world flag that must be true, or must not be. So a quest can change somebody's day |
 | `days` | Only on these days of a week: 1 to 7. Day 1 of the game is a 1, day 8 as well |
-| `by` | For a place in another map: the spawn point he leaves by, and comes back by. Without it he vanishes where he stands |
+| `by` | For a place in another map: the spawn point he leaves by, and comes back by. Without it he vanishes where he stands. With `by` and no `place` he is indoors: gone through that door until the next entry |
 
 When two entries are due, the later one in the file counts.
 

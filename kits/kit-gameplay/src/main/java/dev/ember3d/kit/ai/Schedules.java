@@ -228,7 +228,7 @@ public final class Schedules extends EntitySystem {
         if (due != s.due) {
             free(s);
             s.due = due;
-            s.place = due == null ? null : place(due.place());
+            s.place = due == null || due.place().isEmpty() ? null : place(due.place());
             s.here = s.place != null;
             s.there = false;
             s.leaving = false;

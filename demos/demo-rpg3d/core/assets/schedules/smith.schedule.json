@@ -1,0 +1,6 @@
+{ "version": 1, "id": "smith", "day": [
+  {"from": "06:30", "place": "forge", "clip": "1H_Melee_Attack_Chop"},
+  {"from": "12:00", "place": "bench-well", "clip": "Sit_Chair_Idle"},
+  {"from": "13:00", "place": "forge", "clip": "1H_Melee_Attack_Chop"},
+  {"from": "18:00", "place": "inn-seat", "clip": "Sit_Chair_Idle"},
+  {"from": "22:00", "by": "door-smith"} ] }

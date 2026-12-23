@@ -1,0 +1,7 @@
+{ "version": 1, "id": "guard", "day": [
+  {"from": "03:00", "place": "gate"},
+  {"from": "06:00", "by": "door-guard"},
+  {"from": "12:00", "place": "gate"},
+  {"from": "15:00", "place": "square"},
+  {"from": "18:00", "place": "gate"},
+  {"from": "23:00", "place": "well"} ] }

@@ -1,0 +1,7 @@
+{ "version": 1, "id": "miller", "day": [
+  {"from": "06:00", "place": "mill-yard", "clip": "Use_Item"},
+  {"from": "11:00", "place": "stall-front"},
+  {"from": "12:30", "place": "mill-yard", "clip": "Interact"},
+  {"from": "17:30", "place": "well"},
+  {"from": "19:00", "place": "inn-seat", "clip": "Sit_Chair_Idle"},
+  {"from": "21:30", "by": "door-mill"} ] }

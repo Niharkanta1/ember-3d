@@ -1,0 +1,90 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    0.7,
+    0.7,
+    0.7
+   ]
+  },
+  "Model": {
+   "asset": "model.dummy"
+  },
+  "Animator": {},
+  "AnimationStates": {
+   "states": "asm.villager"
+  },
+  "CharacterAnimation": {},
+  "CapsuleBody": {
+   "radius": 0.4,
+   "height": 2.2667,
+   "layer": 2
+  },
+  "CharacterController": {
+   "speed": 1.5,
+   "turnSpeed": 420
+  },
+  "Intent": {},
+  "Walker": {},
+  "Brain": {
+   "state": "day"
+  },
+  "Schedule": {
+   "id": "herbs"
+  }
+ },
+ "children": [
+  {
+   "name": "clothes",
+   "components": {
+    "Model": {
+     "asset": "model.wear-herbs",
+     "material": "material.tiles"
+    },
+    "BoneAttachment": {
+     "bone": "chest",
+     "offset": [
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "name": "hair",
+   "components": {
+    "Model": {
+     "asset": "model.hair-herbs",
+     "material": "material.tiles"
+    },
+    "BoneAttachment": {
+     "bone": "head",
+     "offset": [
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  },
+  {
+   "name": "tool",
+   "components": {
+    "Model": {
+     "asset": "model.tool-basket",
+     "material": "material.tiles"
+    },
+    "BoneAttachment": {
+     "bone": "handslot.r",
+     "offset": [
+      0,
+      0,
+      0
+     ]
+    }
+   }
+  }
+ ]
+}

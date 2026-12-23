@@ -1,0 +1,6 @@
+{ "version": 1, "id": "baker", "day": [
+  {"from": "05:00", "by": "door-baker"},
+  {"from": "08:00", "place": "stall", "clip": "Use_Item"},
+  {"from": "16:00", "place": "square"},
+  {"from": "18:00", "place": "inn-seat", "clip": "Sit_Chair_Idle"},
+  {"from": "20:30", "by": "door-baker"} ] }

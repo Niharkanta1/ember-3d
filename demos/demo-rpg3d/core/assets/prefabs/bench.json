@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {
+   "asset": "model.bench",
+   "material": "material.tiles"
+  }
+ }
+}

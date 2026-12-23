@@ -16,8 +16,8 @@ import java.util.List;
  * }</pre>
  * A {@code place} is the tag of a spawn point. {@code if} and {@code unless} name world flags that are true or false.
  * {@code days} are 1 to 7, the days of a week that begins on day 1. Whoever leaves the map for a place in another one
- * goes to the spawn point {@code by} first and comes back there. The last entry of a day lasts until the first of the
- * next.
+ * goes to the spawn point {@code by} first and comes back there; with {@code by} alone they are
+ * indoors, out of sight. The last entry of a day lasts until the first of the next.
  */
 @PublicApi
 public final class DayPlan {
@@ -81,8 +81,8 @@ public final class DayPlan {
                 wrong.add(where + ": " + v.getString("from") + " is earlier than the entry before; put them in order");
             }
             String place = v.getString("place", "");
-            if (place.isBlank()) {
-                wrong.add(where + " needs a place, the tag of a spawn point");
+            if (place.isBlank() && v.getString("by", "").isBlank()) {
+                wrong.add(where + " needs a place, the tag of a spawn point, or by, the door they go in by");
             }
             out.add(new Entry(Math.max(from, 0), place, v.getString("clip", ""), v.getString("if", ""),
                     v.getString("unless", ""), v.getString("by", ""), days(v.get("days"), where, wrong)));
@@ -133,7 +133,9 @@ public final class DayPlan {
     public List<String> places() {
         List<String> out = new ArrayList<>();
         for (Entry each : entries) {
-            out.add(each.place());
+            if (!each.place().isEmpty()) {
+                out.add(each.place());
+            }
         }
         return out;
     }

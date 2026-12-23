@@ -1,0 +1,5 @@
+{ "version": 1, "id": "innkeeper", "day": [
+  {"from": "07:00", "place": "inn-bar", "clip": "Use_Item"},
+  {"from": "11:30", "place": "well", "clip": "Interact"},
+  {"from": "13:00", "place": "inn-bar", "clip": "Use_Item"},
+  {"from": "23:30", "by": "inn-back"} ] }
