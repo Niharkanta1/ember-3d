@@ -163,6 +163,7 @@ public final class SceneLights implements Disposable {
         gatherSpots(world, alpha, devMode);
         DirectionalLight level = directional.size == 0 ? null : directional.first();
         stage.resolve(level == null ? null : level.direction, level == null ? null : level.color);
+        scale(stage.lightScale());
         float[] v = stage.look.v;
         if (stage.look.sun) {   // the default sun, or the environment's, which shines beside the level's lights
             sun.direction.set(v[EnvironmentStage.SUN_DIRECTION], v[EnvironmentStage.SUN_DIRECTION + 1],
@@ -181,6 +182,11 @@ public final class SceneLights implements Disposable {
         float bright = v[EnvironmentStage.AMBIENT_INTENSITY];
         ambient.color.set(v[EnvironmentStage.AMBIENT_SKY], v[EnvironmentStage.AMBIENT_SKY + 1],
                 v[EnvironmentStage.AMBIENT_SKY + 2], 1f).mul(bright);
+        if (stage.unlimited()) {   // Color cuts off at 1
+            ambient.color.r = v[EnvironmentStage.AMBIENT_SKY] * bright;
+            ambient.color.g = v[EnvironmentStage.AMBIENT_SKY + 1] * bright;
+            ambient.color.b = v[EnvironmentStage.AMBIENT_SKY + 2] * bright;
+        }
         ambient.color.a = 1f;
         below.set((v[EnvironmentStage.AMBIENT_GROUND] - v[EnvironmentStage.AMBIENT_SKY]) * bright,
                 (v[EnvironmentStage.AMBIENT_GROUND + 1] - v[EnvironmentStage.AMBIENT_SKY + 1]) * bright,
@@ -218,6 +224,22 @@ public final class SceneLights implements Disposable {
             env.set(shadowBias);
         } else {
             env.remove(PBRFloatAttribute.ShadowBias);
+        }
+    }
+
+    /** The level's own lights brighter or darker (F3-153); they were gathered anew for this. */
+    private void scale(float by) {
+        if (by == 1f) {
+            return;
+        }
+        for (int i = 0; i < directional.size; i++) {
+            ((DirectionalLightEx) directional.get(i)).intensity *= by;
+        }
+        for (int i = 0; i < points.size; i++) {
+            points.get(i).intensity *= by;
+        }
+        for (int i = 0; i < spots.size; i++) {
+            spots.get(i).intensity *= by;
         }
     }
 

@@ -315,6 +315,7 @@ code. `demo-shaders` has two complete examples: `shaders/water.*` (a lit surface
 | `features` | what the shader supports: `lit`, `skinned`, `instanced`, `shadowed`, `fog`, `transparent`, `sceneDepth` (reads the scene's depth), `seeThrough` (the see-through window opens it; brings the parameter `seeThrough`), `tinted` (takes on `Model.tint`; brings the parameter `tinted`), `post` (a post effect). The engine compiles a variant per combination it needs. |
 | `params` | parameters with a `type` and a `default`; materials and `MaterialParams` set them |
 | `tiers` | the quality tiers the shader is for |
+| `hdr` | `true` for a post effect that works on light on `SEMIREALISTIC`: it runs before the tone map and reads and writes colours above 1; `ember/exposure.glsl` has `ember_toLight` and `ember_toScreen` for them (inside `#ifdef EMBER_HDR`) |
 | `fallback` | the shader used in release builds if this one fails to compile (else `ember.unlit`) |
 
 Register both files in the manifest:

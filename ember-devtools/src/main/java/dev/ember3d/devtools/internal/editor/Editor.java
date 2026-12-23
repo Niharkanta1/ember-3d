@@ -1112,6 +1112,11 @@ public final class Editor {
         }
     }
 
+    /** For the scripted checks: sets the open environment's tone map. */
+    public void toneMapForCheck(String name) {
+        once(() -> environment.setToneMap(name));
+    }
+
     /** For the scripted checks: opens the room and place sections; whether the open map is one of them. */
     public boolean sectionsForCheck() {
         return map.sectionsForCheck();

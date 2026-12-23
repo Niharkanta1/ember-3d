@@ -36,7 +36,7 @@ class GdxRendererTest {
         GL20 recording = HeadlessGdx.recorder(GL20.class, (name, args) -> gl.add(name + Arrays.toString(args)));
         Gdx.gl = recording;
         Gdx.gl20 = recording;
-        renderer = new GdxRenderer(QualityTier.SEMIREALISTIC, new Color(0.25f, 0.5f, 0.75f, 1f),
+        renderer = new GdxRenderer(QualityTier.LOW_POLY, new Color(0.25f, 0.5f, 0.75f, 1f),
                 HeadlessGdx.stub(Batch.class));
         renderer.resize(800, 600);
     }
@@ -120,7 +120,7 @@ class GdxRendererTest {
 
     @Test
     void tierAndDrawCallsAndNoRendererWithoutOpenGl() {
-        assertThat(renderer.qualityTier()).isEqualTo(QualityTier.SEMIREALISTIC);
+        assertThat(renderer.qualityTier()).isEqualTo(QualityTier.LOW_POLY);
         assertThat(renderer.renderCallsLastFrame()).isZero();
         Gdx.gl = null;
         assertThat(GdxRenderer.create(QualityTier.LOW_POLY, Color.BLACK)).isNull();

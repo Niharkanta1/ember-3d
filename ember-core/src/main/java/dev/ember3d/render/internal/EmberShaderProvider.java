@@ -55,6 +55,7 @@ final class EmberShaderProvider extends PBRShaderProvider {
         if (renderable.environment != null && renderable.environment.has(AmbientBelowAttribute.TYPE)) {
             prefix += "#define ambientBelowFlag\n";   // F3-072
         }
+        prefix += library.hdr() ? MaterialLibrary.HDR_DEFINE : "";   // F3-153
         prefix += ExtrasAttribute.defines(extras(renderable));
         int window = window(renderable);   // F3-081
         if (window == WINDOW_DIRECT || depthPass) {

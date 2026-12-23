@@ -62,7 +62,7 @@ Base package `dev.ember3d`; short form `ember.core` and so on.
 | `ember.debug` | Debug overlay (F3); 3D debug drawing added in Phase 1 | carried over; 3D lines, boxes, spheres, axes and rays since I3-200 (F3-020) |
 | `ember.data` | Component registry, prefabs, Vector3/Quaternion field kinds, keep rules, component schema; level words and drawings that modules add to components (F3-062) | ported (I3-030, done) |
 | `ember.app` | Composition root: `EmberGame`, `EngineContext`, `EngineConfig`, scenes, engine settings | ported (I3-040, done) |
-| `ember.render` | The shader and material system (ADR3-011): shader assets, GLSL chunks, materials, frame graph, post effects, effects library; models and scenes (gdx-gltf), shading models (PBR and `TOON`, ADR3-010), outlines, lights, shadows, decals, instancing, environment (sky, IBL, fog), LOD, culling, render passes, post-processing | minimal `Renderer` (camera, clear, screen, tier) since I3-040; `Model` and the world pass since I3-100 (F3-010); picking with rays since I3-200 (F3-020); sky and environment files since I3-792 (F3-072), low fog, soft shadows and `GroundShadow` since I3-794 (F3-073); `Flicker` and `LightCone` since I3-796 (F3-074); several cameras (`RenderViews`) since I3-1152 (F3-123); post effects and days in environment files, `EnvironmentArea` since I3-1155 (F3-124); `DetailLevels` and `Model.tint` since I3-1500 (F3-143); the rest planned (Phase 1, 10) |
+| `ember.render` | The shader and material system (ADR3-011): shader assets, GLSL chunks, materials, frame graph, post effects, effects library; models and scenes (gdx-gltf), shading models (PBR and `TOON`, ADR3-010), outlines, lights, shadows, decals, instancing, environment (sky, IBL, fog), LOD, culling, render passes, post-processing | minimal `Renderer` (camera, clear, screen, tier) since I3-040; `Model` and the world pass since I3-100 (F3-010); picking with rays since I3-200 (F3-020); sky and environment files since I3-792 (F3-072), low fog, soft shadows and `GroundShadow` since I3-794 (F3-073); `Flicker` and `LightCone` since I3-796 (F3-074); several cameras (`RenderViews`) since I3-1152 (F3-123); post effects and days in environment files, `EnvironmentArea` since I3-1155 (F3-124); `DetailLevels` and `Model.tint` since I3-1500 (F3-143); `Exposure` and `ToneMap` since I3-1600 (F3-153); the rest planned (Phase 1, 10) |
 | `ember.camera` | Camera rigs: top-down, orbit, follow, first person, side view, RTS; shake; collision through a probe interface | top-down, orbit and shake since I3-190 (F3-019); follow, side view, zones and the probe since I3-760 (F3-066); first person since F3-127, strategy since I3-1510 (F3-144) |
 | `ember.collision` | Planar collision on the XZ plane: shapes with height ranges, spatial grid, layers, triggers, kinematic movement, casts (ADR3-005) | since I3-300 (F3-023) |
 | `ember.navgrid` | Walkability grids with heights and links, A\* paths, flow fields, obstacles (ADR3-008) | since I3-310 (F3-025); heights I3-900 (F3-086) |
@@ -135,8 +135,9 @@ fixed step), `UPDATE`, `LATE` (cameras), `RENDER`. Rendering then does:
    read the depth buffer in place where the GPU allows it, else a copy blitted before their first draw.
 3. **Post-processing:** the game's chain of post effects (`renderer.postEffects()`, F3-014): built-in glow,
    pixelation, colour grading, vignette and fade, and the game's own post shaders. While an effect is on, the world
-   pass draws into a scene target (colour and depth) made on demand; the last effect writes the window. Later:
-   screen-space edges (F3-015), anti-aliasing, SSAO on the semirealistic tier.
+   pass draws into a scene target (colour and depth) made on demand; the last effect writes the window.
+   On `SEMIREALISTIC` the scene target holds light brighter than white (F3-153): effects for light come first, then
+   exposure and tone map, which always run, then all other effects. Later: anti-aliasing, SSAO on that tier.
 4. **The UI:** Scene2D, the transition and the debug overlay, on top and never post-processed.
 
 The semirealistic tier may later move to clustered forward or deferred lighting (spike S3-06).

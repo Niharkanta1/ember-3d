@@ -54,6 +54,8 @@ public final class EnvironmentValues {
     public final Color fogLowColor = new Color(0f, 0f, 0f, 0f);
     /** 1: no sunlight in a shadow, 0: no shadow (F3-073). */
     public float shadowStrength = 1f;
+    /** How bright the picture is taken, in stops (F3-153): +1 is twice as bright, -1 half; see {@link Exposure}. */
+    public float stops;
     /** Grading: multiplies the picture's brightness; 1 changes nothing. */
     public float exposure = 1f;
     /** Grading: 1 changes nothing, above 1 is stronger. */

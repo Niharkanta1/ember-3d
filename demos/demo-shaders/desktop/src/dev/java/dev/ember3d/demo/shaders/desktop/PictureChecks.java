@@ -15,6 +15,7 @@ import dev.ember3d.app.EngineConfig;
 import dev.ember3d.demo.shaders.ShadersDemo;
 import dev.ember3d.desktop.DesktopGraphics;
 import dev.ember3d.render.Environments;
+import dev.ember3d.render.QualityTier;
 import java.lang.management.ManagementFactory;
 import java.lang.reflect.Proxy;
 import java.util.Map;
@@ -22,9 +23,8 @@ import java.util.TreeMap;
 
 /**
  * Pictures of the demo that come out the same in every run (F3-123): the clock moves 1/60 s a frame, and what flies at
- * random is off. {@code gradlew :demos:demo-shaders:desktop:runPictures -Pout=folder} writes them;
- * two folders can then be
- * compared.
+ * random is off. {@code gradlew :demos:demo-shaders:desktop:runPictures -Pout=folder} writes them,
+ * with {@code -Ptier=SEMIREALISTIC} those of the other tier; two folders can then be compared.
  */
 public final class PictureChecks extends ApplicationAdapter {
 
@@ -59,6 +59,7 @@ public final class PictureChecks extends ApplicationAdapter {
         window.useVsync(false);
         EngineConfig config = ShadersDemo.config(false);
         config.devMode = true;
+        config.qualityTier = QualityTier.valueOf(args[1]);
         DesktopGraphics.configure(window, config);
         new Lwjgl3Application(new PictureChecks(new EmberGame(config), args[0]), window);
     }

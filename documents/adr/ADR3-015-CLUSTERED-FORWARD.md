@@ -1,6 +1,6 @@
 # ADR3-015: Clustered forward lighting on the semirealistic tier
 
-- Status: Proposed; waits for the developer
+- Status: Accepted (developer, 2026-12-23)
 - Date: 2026-12-23
 - Amends: ADR3-001 (lights for each object), ADR3-004 (tiers). Evidence: `spikes/S3-06-SEMIREALISTIC-PIPELINE.md`
 

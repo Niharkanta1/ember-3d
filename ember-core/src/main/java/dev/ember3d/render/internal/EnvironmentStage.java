@@ -12,10 +12,12 @@ import dev.ember3d.assets.internal.ShaderFiles.ShaderFile;
 import dev.ember3d.core.Log;
 import dev.ember3d.render.EnvironmentValues;
 import dev.ember3d.render.Environments;
+import dev.ember3d.render.Exposure;
 import dev.ember3d.render.GraphicsLevel;
 import dev.ember3d.render.Lighting;
 import dev.ember3d.render.PostEffect;
 import dev.ember3d.render.QualityTier;
+import dev.ember3d.render.ToneMap;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -63,7 +65,17 @@ public final class EnvironmentStage implements Environments {
     /** These two change at the start of a blend: moving the map's edge on each frame would make shadows swim. */
     static final int SHADOW_DISTANCE = 46;
     static final int SHADOW_SOFTNESS = 47;
-    static final int COUNT = 48;
+    /** Exposure and tone map (F3-153); the shares of automatic, neutral, filmic and the table go from 0 to 1. */
+    static final int STOPS = 48;
+    static final int AUTOMATIC = 49;
+    static final int AUTO_MIN = 50;
+    static final int AUTO_MAX = 51;
+    static final int TO_BRIGHT = 52;
+    static final int TO_DARK = 53;
+    static final int NEUTRAL = 54;
+    static final int FILMIC = 55;
+    static final int TABLE_SHARE = 56;
+    static final int COUNT = 57;
 
     /** Pictures a sky can be mixed of: a blend between two, and a third when it is turned around on the way. */
     static final int MAX_PICTURES = 3;
@@ -82,6 +94,8 @@ public final class EnvironmentStage implements Environments {
         boolean sun;
         boolean fog;
         boolean grade;
+        /** The table of colours that {@link #TABLE_SHARE} is of, or null (F3-153). */
+        String table;
         /** Shadows go to light at the edge of their map (F3-073). */
         boolean shadowFade;
         final SkyPicture[] pictures = new SkyPicture[MAX_PICTURES];
@@ -148,6 +162,7 @@ public final class EnvironmentStage implements Environments {
             sun = o.sun;
             fog = o.fog;
             grade = o.grade;
+            table = o.table;
             shadowFade = o.shadowFade;
             clearPictures();
             for (int i = 0; i < o.pictureCount; i++) {
@@ -204,6 +219,11 @@ public final class EnvironmentStage implements Environments {
     }
 
     private final Lighting lighting;
+    /** The game's own exposure (F3-153), under what the files say. */
+    private final Exposure exposure = new Exposure();
+    private boolean brightReported;
+    /** What the level's own lights are multiplied by (F3-153); 1 where the picture is exposed at its end. */
+    private float lightScale = 1f;
     private final Color clearColor;
     private final Supplier<Assets> assets;
     private final BooleanSupplier devMode;
@@ -566,6 +586,11 @@ public final class EnvironmentStage implements Environments {
                 && !"texture".equals(a.type(read.sky.picture()))) {
             problems.add("sky: \"picture\" names '" + read.sky.picture() + "', which is no texture of the manifest");
         }
+        if (read != null && read.exposure != null && read.exposure.table() != null
+                && !"texture".equals(a.type(read.exposure.table()))) {
+            problems.add("exposure: \"table\" names '" + read.exposure.table()
+                    + "', which is no texture of the manifest");
+        }
         if (read != null && read.day != null) {
             for (EnvironmentFile.Time time : read.day.times()) {
                 if (!"environment".equals(a.type(time.environment()))) {
@@ -624,6 +649,56 @@ public final class EnvironmentStage implements Environments {
             if (!noSkyReported) {
                 noSkyReported = true;
                 LOG.warn("Fog is to have the sky's colour (Lighting.fogSky), and there is no sky; it has its own");
+            }
+        }
+        lightScale = 1f;
+        if (tier == QualityTier.LOW_POLY) {
+            exposeLight();
+        }
+    }
+
+    /** The game's own exposure (F3-153). */
+    Exposure exposure() {
+        return exposure;
+    }
+
+    /** What the level's own lights are multiplied by this frame (F3-153), after {@link #resolve}. */
+    float lightScale() {
+        return lightScale;
+    }
+
+    /** Whether ambient light may be brighter than 1: always, but for LOW_POLY without stops, as before F3-153. */
+    boolean unlimited() {
+        return tier != QualityTier.LOW_POLY || lightScale != 1f;
+    }
+
+    /** Without a bright picture that is exposed at its end, the stops go into the light itself (F3-153). */
+    private void exposeLight() {
+        float[] v = look.v;
+        if (!brightReported && devMode.getAsBoolean()
+                && (v[AUTOMATIC] > 0f || v[TABLE_SHARE] > 0f || v[FILMIC] > 0f || v[NEUTRAL] < 1f)) {
+            brightReported = true;
+            LOG.warn("Automatic exposure, tone maps and the table of colours do nothing on LOW_POLY; "
+                    + "only the stops do");
+        }
+        if (v[STOPS] == 0f) {
+            return;
+        }
+        lightScale = (float) Math.pow(2.0, v[STOPS]);
+        plain = false;
+        v[SUN_INTENSITY] *= lightScale;
+        v[AMBIENT_INTENSITY] *= lightScale;
+        if (look.sky) {   // without one the clear colour is behind everything, and it is no light
+            for (int i = SKY_TOP; i < SKY_TOP + 9; i++) {
+                v[i] *= lightScale;
+            }
+            for (int i = 0; i < 3; i++) {
+                v[FOG_COLOR + i] *= lightScale;
+                v[FOG_LOW_COLOR + i] *= lightScale;
+            }
+            v[SUN_GLOW] *= lightScale;
+            for (int i = 0; i < look.pictureCount; i++) {
+                look.weights[i] *= lightScale;
             }
         }
     }
@@ -810,6 +885,15 @@ public final class EnvironmentStage implements Environments {
         v[SHADOW_STRENGTH] = lighting.shadowStrength;
         v[SHADOW_DISTANCE] = lighting.shadowDistance != 0f ? lighting.shadowDistance : levelShadowDistance;
         v[SHADOW_SOFTNESS] = lighting.shadowSoftness;
+        v[STOPS] = exposure.stops;
+        v[AUTOMATIC] = exposure.automatic ? 1f : 0f;
+        v[AUTO_MIN] = exposure.min;
+        v[AUTO_MAX] = exposure.max;
+        v[TO_BRIGHT] = exposure.toBright;
+        v[TO_DARK] = exposure.toDark;
+        toneMap(v, exposure.toneMap);
+        out.table = exposure.table;
+        v[TABLE_SHARE] = exposure.table == null ? 0f : 1f;
         out.shadowFade = false;
         out.clearPictures();
         out.clearAir();
@@ -899,6 +983,19 @@ public final class EnvironmentStage implements Environments {
                 }
             }
         }
+        if (f.exposure != null) {
+            v[STOPS] = f.exposure.stops();
+            v[AUTOMATIC] = f.exposure.automatic() ? 1f : 0f;
+            v[AUTO_MIN] = f.exposure.min();
+            v[AUTO_MAX] = f.exposure.max();
+            v[TO_BRIGHT] = f.exposure.toBright();
+            v[TO_DARK] = f.exposure.toDark();
+            out.table = f.exposure.table();
+            v[TABLE_SHARE] = out.table == null ? 0f : 1f;
+        }
+        if (f.toneMap != null) {
+            toneMap(v, f.toneMap);
+        }
         if (f.grade != null) {
             out.grade = true;
             v[EXPOSURE] = f.grade.exposure();
@@ -906,6 +1003,11 @@ public final class EnvironmentStage implements Environments {
             v[SATURATION] = f.grade.saturation();
             System.arraycopy(f.grade.tint(), 0, v, TINT, 3);
         }
+    }
+
+    private static void toneMap(float[] v, ToneMap map) {
+        v[NEUTRAL] = map == ToneMap.NEUTRAL ? 1f : 0f;
+        v[FILMIC] = map == ToneMap.FILMIC ? 1f : 0f;
     }
 
     /** The texture when it can be drawn now, else null. */
@@ -938,6 +1040,14 @@ public final class EnvironmentStage implements Environments {
         out.v[SHADOW_DISTANCE] = b.v[SHADOW_DISTANCE];
         out.v[SHADOW_SOFTNESS] = b.v[SHADOW_SOFTNESS];
         out.shadowFade = a.shadowFade || b.shadowFade;
+        String table = a.table;
+        if (a.table == null || b.table == null || a.table.equals(b.table)) {
+            table = a.table == null ? b.table : a.table;
+        } else {   // one goes, then the other comes: only one is drawn
+            out.v[TABLE_SHARE] = Math.abs(1f - 2f * t);
+            table = t < 0.5f ? a.table : b.table;
+        }
+        out.table = table;
         out.sky = a.sky || b.sky;
         out.sun = a.sun || b.sun;
         out.fog = a.fog || b.fog;
@@ -1066,6 +1176,7 @@ public final class EnvironmentStage implements Environments {
         values.fogStart = v[FOG_START];
         values.fogEnd = v[FOG_END];
         values.exposure = v[EXPOSURE];
+        values.stops = v[STOPS];
         values.contrast = v[CONTRAST];
         values.saturation = v[SATURATION];
         values.fogSky = v[FOG_SKY];
@@ -1096,6 +1207,7 @@ public final class EnvironmentStage implements Environments {
         v[FOG_START] = e.fogStart;
         v[FOG_END] = e.fogEnd;
         v[EXPOSURE] = e.exposure;
+        v[STOPS] = e.stops;
         v[CONTRAST] = e.contrast;
         v[SATURATION] = e.saturation;
         v[FOG_SKY] = e.fogSky;

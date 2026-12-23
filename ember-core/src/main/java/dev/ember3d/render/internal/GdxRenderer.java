@@ -386,6 +386,11 @@ public final class GdxRenderer implements Renderer, Disposable {
     }
 
     @Override
+    public dev.ember3d.render.Exposure exposure() {
+        return environment.exposure();
+    }
+
+    @Override
     public Environments environment() {
         return environment;
     }

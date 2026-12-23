@@ -3,6 +3,16 @@
 // Changes: low fog and fog in the sky's colour (F3-073); without their defines it compiles to what it was.
 #include "ember/env.glsl"
 
+// How fog lies over a colour; both as on the screen. On bright targets (F3-153) light is mixed, not screen colours.
+vec3 ember_fogMix(vec3 color, vec3 fog, float share)
+{
+#ifdef EMBER_HDR
+	return pow(mix(pow(max(color, vec3(0.0)), vec3(2.2)), pow(max(fog, vec3(0.0)), vec3(2.2)), share), vec3(1.0 / 2.2));
+#else
+	return mix(color, fog, share);
+#endif
+}
+
 #ifdef emberFogSkyFlag
 #include "ember/sky.glsl"
 uniform float u_emberFogSky;   // how much of the sky's colour the distance fog has
@@ -15,7 +25,11 @@ vec3 ember_skyBehind()
 #ifdef GAMMA_CORRECTION
 	c = pow(c, vec3(1.0 / GAMMA_CORRECTION));
 #endif
+#ifdef EMBER_HDR
+	return c;
+#else
 	return min(c, vec3(1.0));
+#endif
 }
 #endif
 
@@ -52,7 +66,7 @@ vec3 ember_applyFog(vec3 color)
 #ifdef emberFogSkyFlag
 	low = mix(low, sky, u_emberFogLowColor.a);
 #endif
-	color = mix(color, low, ember_lowFog());
+	color = ember_fogMix(color, low, ember_lowFog());
 #endif
 #ifdef fogFlag
 	float eyeDistance = length(u_cameraPosition.xyz - v_position);
@@ -64,9 +78,9 @@ vec3 ember_applyFog(vec3 color)
 	float fog = min(1.0, eyeDistance * eyeDistance * u_cameraPosition.w);
 #endif
 #ifdef emberFogSkyFlag
-	return mix(color, mix(u_fogColor.rgb, sky, u_emberFogSky), fog * u_fogColor.a);
+	return ember_fogMix(color, mix(u_fogColor.rgb, sky, u_emberFogSky), fog * u_fogColor.a);
 #else
-	return mix(color, u_fogColor.rgb, fog * u_fogColor.a);
+	return ember_fogMix(color, u_fogColor.rgb, fog * u_fogColor.a);
 #endif
 #else
 	return color;

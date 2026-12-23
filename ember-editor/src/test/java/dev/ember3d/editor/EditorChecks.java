@@ -1201,6 +1201,29 @@ public final class EditorChecks {
             String text = program.host().tools().editorForCheck().environmentForCheck();
             expect(text.contains("\"version\": 2") && text.indexOf("ember.glow") < text.indexOf("ember.vignette"),
                     "bloom must come first: " + text);
+            inEditor(e -> e.setForCheck("exposure", "stops", 0.5f));   // F3-153
+            inEditor(e -> e.toneMapForCheck("filmic"));
+        });
+        after(5, () -> {
+            String text = program.host().tools().editorForCheck().environmentForCheck();
+            expect(light().stops == 0.5f && text.contains("\"toneMap\": \"filmic\""),
+                    "exposure and tone map must be set: " + light().stops + ", " + text);
+        });
+        for (boolean down : new boolean[] {false, true, false}) {   // the header of the exposure
+            after(3, () -> pointer(1450f, 601f, down));
+        }
+        picture("environment-exposure", 10);
+        after(3, () -> program.commands().find("edit.undo").run().run());
+        after(5, () -> program.commands().find("edit.undo").run().run());
+        after(5, () -> {
+            String text = program.host().tools().editorForCheck().environmentForCheck();
+            expect(light().stops == 0f && !text.contains("toneMap") && !text.contains("exposure"),
+                    "both must be undone: " + light().stops + ", " + text);
+            program.commands().find("edit.redo").run().run();
+        });
+        after(5, () -> program.commands().find("edit.redo").run().run());
+        after(5, () -> {
+            expect(light().stops == 0.5f, "and done again: " + light().stops);
             program.activate("map.yard");   // which shows it, unsaved
         });
         after(20, () -> {
@@ -1218,6 +1241,7 @@ public final class EditorChecks {
         after(3, () -> {
             Environments played = program.play().game().game().context().renderer().environment();
             expect(played.values().fogEnd == 30f, "the game must have what was saved: " + played.values().fogEnd);
+            expect(played.values().stops == 0.5f, "with its exposure: " + played.values().stops);
             walkerTo(-14f, 0.6f, 13f);
         });
         picture("cave-played", 90);

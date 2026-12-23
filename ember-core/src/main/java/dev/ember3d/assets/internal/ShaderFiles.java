@@ -28,6 +28,12 @@ public final class ShaderFiles {
     /** The feature of a post effect shader (F3-014); it cannot be combined with another. */
     public static final String POST = "post";
 
+    /**
+     * The key of a post effect that runs before the tone mapping (F3-153), where screen colours may be above 1; on
+     * tiers without tone mapping it changes nothing.
+     */
+    private static final String HDR = "hdr";
+
     /** The feature of a material shader that reads the scene depth behind it (F3-016): {@code u_sceneDepth}. */
     public static final String SCENE_DEPTH = "sceneDepth";
 
@@ -47,14 +53,15 @@ public final class ShaderFiles {
     public static final Set<String> TIERS = Set.of("LOW_POLY", "SEMIREALISTIC");
 
     private static final Set<String> SHADER_KEYS = Set.of("version", "vertex", "fragment", "features", "params",
-            "tiers", "fallback");
+            "tiers", "fallback", HDR);
     private static final Set<String> MATERIAL_KEYS = Set.of("version", "shader", "params", "blend", "cull",
             "depthTest", "depthWrite", "queue");
     /**
      * Names of the engine's uniforms without {@code u_}: the header's built-ins and every uniform of the engine chunks
      * ({@code ember/shaders}). A parameter with one of these names would declare its uniform twice.
      */
-    public static final Set<String> ENGINE_UNIFORMS = Set.of("time", "deltaTime", "screenSize", "cameraNearFar",
+    public static final Set<String> ENGINE_UNIFORMS = Set.of("emberStops", "emberAutoShare", "emberAdapted",
+            "emberAdaptRange", "time", "deltaTime", "screenSize", "cameraNearFar",
             "modelFlash", "modelTint", "emberPoses", "emberPoseFirst", "sceneDepth", "ambientBelow", "emberFogSky", "emberFogLow", "emberFogLowColor", "emberShade", "emberShadeArea",
             "emberShadowStrength", "wind", "emberWindow", "emberWindowStyle", "emberWindowMask",
             "emberSkyTop", "emberSkyHorizon", "emberSkyGround", "emberToSun", "emberSunColor", "emberSunShape",
@@ -113,7 +120,7 @@ public final class ShaderFiles {
 
     /** A parsed shader file. GLSL IDs are manifest {@code glsl} IDs or engine chunks ({@code ember/...}). */
     public record ShaderFile(String id, String vertex, String fragment, Set<String> features, List<Param> params,
-            Set<String> tiers, String fallback) {
+            Set<String> tiers, String fallback, boolean hdr) {
 
         /** The parameter of this name, or null. */
         public Param param(String name) {
@@ -175,6 +182,12 @@ public final class ShaderFiles {
         if (features.contains(POST) && features.size() > 1) {
             problems.add(where + ": features: \"post\" (a post effect) cannot be combined with other features");
         }
+        JsonValue hdr = root.get(HDR);
+        if (hdr != null && !hdr.isBoolean()) {
+            problems.add(where + ": hdr: must be true or false");
+        } else if (hdr != null && hdr.asBoolean() && !features.contains(POST)) {
+            problems.add(where + ": hdr: is for post effects (features: \"post\")");
+        }
         if (root.has("tiers") && tiers.isEmpty()) {
             problems.add(where + ": tiers: list at least one tier");
         }
@@ -213,7 +226,8 @@ public final class ShaderFiles {
             return null;
         }
         return new ShaderFile(id, vertex, fragment, Collections.unmodifiableSet(features),
-                Collections.unmodifiableList(params), Collections.unmodifiableSet(tiers), fallback);
+                Collections.unmodifiableList(params), Collections.unmodifiableSet(tiers), fallback,
+                hdr != null && hdr.isBoolean() && hdr.asBoolean());
     }
 
     /** Parses a material file; problems are added with {@code where} in front, and null is returned if there are any. */

@@ -1,6 +1,6 @@
 # F3-166 — Fog that catches the light, and a night sky
 
-- Status: Ready for review; written 2026-12-23, not reviewed by the developer yet
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 10
 - Module / package: `ember.render`, editor
 - Depends on: F3-153 (HDR), F3-155 (cascades, lamps with shadows), F3-156 (lists of lamps), F3-072, F3-124

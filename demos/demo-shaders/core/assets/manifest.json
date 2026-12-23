@@ -27,6 +27,7 @@
     { "id": "shader.monitor", "path": "shaders/monitor.shader.json", "type": "shader", "group": "global" },
     { "id": "material.monitor", "path": "materials/monitor.material.json", "type": "material", "group": "global" },
     { "id": "texture.lava", "path": "textures/lava.png", "type": "texture", "group": "global" },
+    { "id": "texture.table-cold", "path": "textures/table-cold.png", "type": "texture", "group": "global" },
     { "id": "texture.scorch", "path": "textures/scorch.png", "type": "texture", "group": "global" },
     { "id": "effect.campfire", "path": "effects/campfire.effect.json", "type": "effect", "group": "global" },
     { "id": "effect.blast", "path": "effects/blast.effect.json", "type": "effect", "group": "global" },

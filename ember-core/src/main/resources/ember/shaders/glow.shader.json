@@ -5,6 +5,7 @@
   "features": [
     "post"
   ],
+  "hdr": true,
   "params": {
     "threshold": {
       "type": "float",

@@ -91,10 +91,18 @@ final class EnvironmentEditor {
             new Field("softness", "softness", "whole", 0, 0, 2, 1, "0 to 2; soft ones take longer to draw"),
             between("distance", "distance", 40, 1, 10_000, 0.5, "metres from the camera; fewer are sharper"),
             number("strength", "strength", 1, 1, 0.01, "how dark they are")};
-    private static final Field[] GRADE = {number("exposure", "exposure", 1, 100, 0.01, "how bright all of it is"),
+    private static final Field[] GRADE = {number("exposure", "brightness", 1, 100, 0.01, "all colours are multiplied by it"),
             number("contrast", "contrast", 1, 100, 0.01, "between dark and bright"),
             number("saturation", "saturation", 1, 100, 0.01, "0 is grey"),
             colour("tint", "tint", "all colours are multiplied by it")};
+    private static final Field[] EXPOSURE = {
+            between("stops", "stops", 0, -20, 20, 0.02, "+1 is twice as bright, -1 half")};
+    private static final Field[] AUTOMATIC = {
+            between("min", "least", -4, -20, 20, 0.02, "the least it may choose, in stops; for bright places"),
+            between("max", "most", 4, -20, 20, 0.02, "the most it may choose, in stops; less keeps a night dark"),
+            number("toBright", "to light", 3, 1000, 0.02, "stops a second it gets used to more light"),
+            number("toDark", "to dark", 1, 1000, 0.02, "stops a second it gets used to the dark")};
+    private static final List<String> TONE_MAPS = List.of("", "none", "neutral", "filmic");
     private static final Field[] WIND = {between("yaw", "blows to", 0, -360, 360, 0.5, "in degrees; 0 is +Z"),
             number("speed", "speed", 2, 1000, 0.05, "metres per second"),
             number("gusts", "gusts", 0.3, 1, 0.01, "how much of it comes and goes")};
@@ -326,7 +334,8 @@ final class EnvironmentEditor {
                     "{ \"sky\": \"#bcd6f0\", \"ground\": \"#8a7a66\", \"intensity\": 0.5 }");
             fog();
             part("shadows", "Shadows", SHADOWS, "{ \"softness\": 1 }");
-            part("grade", "Exposure and colours", GRADE, "{ \"exposure\": 1 }");
+            exposure();
+            part("grade", "Colours", GRADE, "{ \"contrast\": 1 }");
             post();
             air();
             part("wind", "Wind", WIND, "{ \"yaw\": 0, \"speed\": 2 }");
@@ -388,6 +397,58 @@ final class EnvironmentEditor {
             ImGui.textDisabled("not in this file");
         }
         return open && now != null;
+    }
+
+    /** How bright the picture is taken, and the tone map (F3-153), which is a value of the file and no part. */
+    private void exposure() {
+        if (header("exposure", "Exposure", "{ \"stops\": 0 }")) {
+            ImGui.pushID("exposure");
+            fields("exposure", EXPOSURE);
+            JsonValue now = EnvironmentDocument.value(document.content(), "exposure", "automatic");
+            boolean on = now != null && now.isBoolean() && now.asBoolean();
+            if (ImGui.checkbox("by itself", on)) {
+                changes.change("exposure.automatic", "Change exposure by itself", root -> EnvironmentDocument.with(root,
+                        "exposure", "automatic", on ? null : new JsonValue(true)));
+            }
+            ImGui.setItemTooltip("Follows how bright the picture is, as an eye does; the stops are added");
+            if (on) {
+                fields("exposure", AUTOMATIC);
+            }
+            JsonValue written = EnvironmentDocument.value(document.content(), "exposure", "table");
+            String id = texts.pick("exposure.table", "colour table", written == null ? "" : written.asString(),
+                    "texture", null, () -> { });
+            if (id != null) {
+                changes.change("exposure.table", "Change exposure table", root -> EnvironmentDocument.with(root,
+                        "exposure", "table", id.isBlank() ? null : new JsonValue(id.trim())));
+            }
+            ImGui.popID();
+        }
+        JsonValue written = document.part("toneMap");
+        String now = written != null && written.isString() ? written.asString() : "";
+        if (ImGui.beginCombo("tone map", toneMap(now))) {
+            for (String each : TONE_MAPS) {
+                if (ImGui.selectable(toneMap(each), each.equals(now)) && !each.equals(now)) {
+                    setToneMap(each);
+                }
+            }
+            ImGui.endCombo();
+        }
+        ImGui.setItemTooltip("How light that is brighter than white ends up on the screen");
+        if (renderer.qualityTier() == QualityTier.LOW_POLY && (!now.isEmpty()
+                || EnvironmentDocument.value(document.content(), "exposure", "automatic") != null
+                || EnvironmentDocument.value(document.content(), "exposure", "table") != null)) {
+            ImGui.textColored(1f, 0.8f, 0.3f, 1f, "SEMIREALISTIC only");
+            ImGui.setItemTooltip("This game is LOW_POLY: only the stops do something in it");
+        }
+    }
+
+    private static String toneMap(String name) {
+        return name.isEmpty() ? "the game's" : name;
+    }
+
+    void setToneMap(String name) {
+        changes.change("toneMap", "Change tone map", root -> EnvironmentDocument.withPart(root, "toneMap",
+                name.isEmpty() ? null : new JsonValue(name)));
     }
 
     private static JsonValue parse(String json) {

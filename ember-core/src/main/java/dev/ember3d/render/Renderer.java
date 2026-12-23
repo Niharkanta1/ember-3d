@@ -68,6 +68,12 @@ public interface Renderer {
     /** The quality tier the game runs with ({@code EngineConfig.qualityTier}). */
     QualityTier qualityTier();
 
+    /**
+     * How bright the picture is taken, by itself or as told, and how bright colours end up on the screen (F3-153).
+     * An environment file's {@code "exposure"} and {@code "toneMap"} are used in place of these.
+     */
+    Exposure exposure();
+
     /** Materials and shaders (F3-011): asset materials, materials made in code, and shader warm-up. */
     Materials materials();
 

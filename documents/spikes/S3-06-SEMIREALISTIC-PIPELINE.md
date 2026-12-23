@@ -3,7 +3,7 @@
 - Time box: 3 days
 - Phase: start of Phase 10
 - Related spec/ADR: ADR3-001, ADR3-004, ADR3-011, F3-011, F3-013, F3-014, F3-083
-- Status: run 2026-12-23 on the reference PC; the finding waits for the developer
+- Status: run 2026-12-23 on the reference PC; finding accepted by the developer 2026-12-23
 
 ## Question
 Which way of lighting do we take on the desktop, and does all of it fit into 8 ms of GPU time at 2560 x 1440 on the
@@ -52,7 +52,7 @@ Ray tracing, global illumination, Vulkan, compute shaders (GL 3.3 has none), the
 
 ## Finding
 **B, clustered forward.** With 68 lamps and everything on it takes 1.6 ms of GPU time, and 2.1 ms with 4x MSAA. It is
-as fast as C or faster up to 68 lamps, and keeps the engine's shaders. Proposed as ADR3-015.
+as fast as C or faster up to 68 lamps, and keeps the engine's shaders. Decided in ADR3-015.
 
 Measured 2026-12-23: RTX 4070, driver 617.42, 2560 x 1440, no game beside it; 352 things, 1.76 million triangles, 10
 skinned figures; a camera run of 300 frames, three rounds in turn, which agree within 0.02 ms.

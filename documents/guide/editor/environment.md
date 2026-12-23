@@ -26,7 +26,8 @@ it. Grey values are not in the file either: they are the standard ones. Right cl
 | **Light without a sun** | What lights the shadows: one colour from above, one from below |
 | **Fog** | Where it begins and ends. **the sky's colour** hides the edge of the world. **fog on the ground** lies in hollows |
 | **Shadows** | How soft and dark, and up to where. A shorter distance makes them sharper |
-| **Exposure and colours** | How bright, how much contrast and colour, and a tint. It is done last |
+| **Exposure** | How bright the picture is taken, and the **tone map**; see below |
+| **Colours** | Brightness, contrast, colour and a tint. It is done last |
 | **Post effects** | See below |
 | **In the air** | Leaves, rain, snow or dust round the camera |
 | **Wind** | What bends grass and carries what is in the air |
@@ -36,6 +37,29 @@ it. Grey values are not in the file either: they are the standard ones. Right cl
 1. Choose **Scene > Turn the sun**, or tick **turn it by dragging in the view** under *Sun*.
 2. Drag in the scene: sideways turns it, up and down raises and lowers it. A yellow line points to it.
 3. Choose it again when you are done. One drag is one step to undo.
+
+## Exposure and tone map
+Light can be brighter than white: a lamp, the sun, a sunlit wall seen from a cave. In a **semirealistic** game the
+picture is drawn with all of that light, and these values decide what the screen shows of it.
+
+| Value | What it does |
+|---|---|
+| **stops** | How bright the picture is taken: +1 is twice as bright, -1 half |
+| **by itself** | Follows how bright the picture is, as an eye gets used to light and dark. The stops are added |
+| **least**, **most** | How far it may go. A small **most** keeps a night dark |
+| **to light**, **to dark** | How fast, in stops a second |
+| **colour table** | A picture that turns each colour into another, for a mood |
+| **tone map** | *neutral* keeps colours; *filmic* has more contrast and white lamps; *none* cuts off at white. *the game's* leaves it to the code |
+
+![Exposure and tone map in the panel](img/environment-exposure.png)
+
+**Make a table of colours**
+1. Take [table-neutral.png](img/table-neutral.png), which changes nothing (1024 x 32 pixels).
+2. Lay it over a screenshot of your game in a paint program, change the colours of both, and save the table alone.
+3. Import it as a texture and choose it here.
+
+**In a low poly game** only the stops work: they make the lights brighter or darker. The panel then says
+**SEMIREALISTIC only** beside the rest.
 
 ## Post effects
 They change the finished picture, one after the other, from the top of the list down.
@@ -58,6 +82,10 @@ They change the finished picture, one after the other, from the top of the list 
 The order matters. Scanlines before the bloom shine; after it they are dark lines over the shine.
 
 ![A game's own scanlines before the bloom; the vignette is for PCs only](img/environment-effects.png)
+
+**In a semirealistic game** the bloom works on light: only what is brighter than white shines, in five sizes from close
+to wide. It always runs before the tone map, and the other effects after it. An own effect that is to work on light too
+has `"hdr": true` in its shader file.
 
 **What a phone runs.** Behind each effect is the time it takes on your PC. Phones start at the graphics level *Medium*,
 PCs at *High*. With **runs** set to *at High only*, phones leave the effect out, and it says **PC only** in yellow. The
@@ -116,6 +144,8 @@ Try it in the Physics demo: play `map.yard` and walk into the brick-coloured hut
 ```java
 renderer.environment().show("env.cave", 2f);    // in 2 seconds, with its effects
 renderer.environment().setHour(20f);            // of an environment with a day
+renderer.exposure().automatic = true;           // where the file says nothing about it
+renderer.exposure().toneMap = ToneMap.FILMIC;
 ```
 Effects that a game adds with `postEffects().add(...)` run after those of the file.
 
@@ -139,3 +169,5 @@ Effects that a game adds with `postEffects().add(...)` run after those of the fi
 | An own effect is not in the list | Its shader has no `"features": ["post"]`, or is not in the manifest |
 | An area does nothing in the game | The game has no `EnvironmentAreaSystem` |
 | The bloom shines everywhere | Raise its **threshold**, or lower the sun's strength |
+| Nothing shines in a semirealistic game | The lamp is not brighter than white: give its `ember.emissive` material a strength of 5 or more |
+| White is a little grey | The *neutral* tone map keeps room for what is brighter; *none* does not |

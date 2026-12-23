@@ -85,7 +85,7 @@ class ShaderFilesTest {
 
         assertThat(bad).isNull();
         assertThat(problems).containsExactly(
-                "bad.shader.json: unknown field \"colour\" (expected fallback, features, fragment, params, tiers, "
+                "bad.shader.json: unknown field \"colour\" (expected fallback, features, fragment, hdr, params, tiers, "
                         + "version, vertex)",
                 "bad.shader.json: version 2 is not supported (expected 1)",
                 "bad.shader.json: \"vertex\" must be an ID",

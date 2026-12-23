@@ -4,6 +4,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.internal.ShaderFiles;
 import dev.ember3d.assets.internal.ShaderFiles.ParamType;
+import dev.ember3d.render.ToneMap;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -51,6 +52,10 @@ final class EnvironmentFile {
     record Wind(float x, float z, float gusts) {
     }
 
+    /** How bright the picture is taken (F3-153), as {@code Exposure}; {@code table} may be null. */
+    record Exposed(float stops, boolean automatic, float min, float max, float toBright, float toDark, String table) {
+    }
+
     record Grade(float exposure, float contrast, float saturation, float[] tint) {
     }
 
@@ -74,6 +79,9 @@ final class EnvironmentFile {
     final Ambient ambient;
     final Fog fog;
     final Grade grade;
+    /** Null when the file says nothing, as the tone map. */
+    final Exposed exposure;
+    final ToneMap toneMap;
     final Shadows shadows;
     /** Empty without any; null when the file says nothing. */
     final List<Air> air;
@@ -86,13 +94,16 @@ final class EnvironmentFile {
     /** Null for a file that is the same at any hour. */
     final Day day;
 
-    private EnvironmentFile(Sky sky, Sun sun, Ambient ambient, Fog fog, Grade grade, Shadows shadows,
+    private EnvironmentFile(Sky sky, Sun sun, Ambient ambient, Fog fog, Grade grade, Exposed exposure,
+            ToneMap toneMap, Shadows shadows,
             List<Air> air, Wind wind, boolean hasPost, List<Post> post, List<String> postProblems, Day day) {
         this.sky = sky;
         this.sun = sun;
         this.ambient = ambient;
         this.fog = fog;
         this.grade = grade;
+        this.exposure = exposure;
+        this.toneMap = toneMap;
         this.shadows = shadows;
         this.air = air;
         this.wind = wind;
@@ -115,6 +126,8 @@ final class EnvironmentFile {
         Part ambient = null;
         Part fog = null;
         Part grade = null;
+        Part exposure = null;
+        JsonValue toneMap = null;
         Part shadows = null;
         JsonValue air = null;
         Part wind = null;
@@ -129,13 +142,17 @@ final class EnvironmentFile {
                 case "ambient" -> ambient = new Part(v, problems, "sky", "ground", "intensity");
                 case "fog" -> fog = new Part(v, problems, "color", "start", "end", "low");
                 case "grade" -> grade = new Part(v, problems, "exposure", "contrast", "saturation", "tint");
+                case "exposure" -> exposure = new Part(v, problems, "stops", "automatic", "min", "max", "toBright",
+                        "toDark", "table");
+                case "toneMap" -> toneMap = v;
                 case "shadows" -> shadows = new Part(v, problems, "softness", "distance", "strength");
                 case "air" -> air = v;
                 case "wind" -> wind = new Part(v, problems, "yaw", "speed", "gusts");
                 case "post" -> post = v;
                 case "day" -> day = new Part(v, problems, "length", "start", "times");
                 default -> problems.add("unknown key \"" + v.name
-                        + "\" (known: version, sky, sun, ambient, fog, grade, shadows, air, wind, post, day)");
+                        + "\" (known: version, sky, sun, ambient, fog, grade, exposure, toneMap, "
+                        + "shadows, air, wind, post, day)");
             }
         }
         if (version == null || !version.isLong()) {
@@ -154,12 +171,44 @@ final class EnvironmentFile {
                 grade == null ? null : new Grade(grade.number("exposure", 1f, 0f, 100f),
                         grade.number("contrast", 1f, 0f, 100f), grade.number("saturation", 1f, 0f, 100f),
                         grade.color("tint", false)),
+                exposure == null ? null : exposure(exposure),
+                toneMap == null ? null : toneMap(toneMap, problems),
                 shadows == null ? null : shadows(shadows),
                 air == null ? null : air(air, problems),
                 wind == null ? null : wind(wind),
                 post != null, post == null ? List.of() : post(post, postProblems), postProblems,
                 day == null ? null : day(day));
         return problems.size() > before ? null : file;
+    }
+
+    private static Exposed exposure(Part p) {
+        JsonValue automatic = p.value("automatic");
+        if (automatic != null && !automatic.isBoolean()) {
+            p.problem("\"automatic\" must be true or false");
+        }
+        float min = p.number("min", -4f, -20f, 20f);
+        float max = p.number("max", 4f, -20f, 20f);
+        if (min > max) {
+            p.problem("\"min\" (" + Part.text(min) + ") must not be above \"max\" (" + Part.text(max) + ")");
+        }
+        JsonValue table = p.value("table");
+        if (table != null && (!table.isString() || table.asString().isBlank())) {
+            p.problem("\"table\" must be the asset ID of a texture");
+            table = null;
+        }
+        return new Exposed(p.number("stops", 0f, -20f, 20f), automatic != null && automatic.isBoolean()
+                && automatic.asBoolean(), min, max, p.number("toBright", 3f, 0f, 1000f),
+                p.number("toDark", 1f, 0f, 1000f), table == null ? null : table.asString());
+    }
+
+    private static ToneMap toneMap(JsonValue v, List<String> problems) {
+        for (ToneMap map : ToneMap.values()) {
+            if (v.isString() && v.asString().equals(map.name().toLowerCase(java.util.Locale.ROOT))) {
+                return map;
+            }
+        }
+        problems.add("\"toneMap\" must be \"none\", \"neutral\" or \"filmic\"");
+        return null;
     }
 
     private static Sky sky(Part p) {

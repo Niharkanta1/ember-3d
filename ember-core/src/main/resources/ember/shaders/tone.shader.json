@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "vertex": "ember/post.vert",
+  "fragment": "ember/tone.frag",
+  "features": [
+    "post"
+  ],
+  "hdr": true,
+  "params": {
+    "neutral": {
+      "type": "float",
+      "default": 1
+    },
+    "filmic": {
+      "type": "float",
+      "default": 0
+    },
+    "table": {
+      "type": "texture",
+      "default": null
+    },
+    "tableShare": {
+      "type": "float",
+      "default": 0
+    }
+  },
+  "tiers": [
+    "SEMIREALISTIC"
+  ]
+}

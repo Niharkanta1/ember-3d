@@ -1,6 +1,6 @@
 # F3-167 — A dark mood on phones, as far as the phone allows
 
-- Status: Ready for review; written 2026-12-23, not reviewed by the developer yet
+- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
 - Phase: 10, later; not part of the gate G3-10
 - Module / package: `ember.render`
 - Depends on: F3-153, F3-156, F3-166, F3-083 (graphics levels)

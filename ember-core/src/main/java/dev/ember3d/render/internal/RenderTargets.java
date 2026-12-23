@@ -22,6 +22,7 @@ final class RenderTargets implements Disposable {
 
     /** Frames a target may go unused before it is disposed. */
     static final int IDLE_FRAMES = 120;
+    static final int BLOOM_SIZES = 5;
 
     private static final Log LOG = Log.get("render");
 
@@ -37,9 +38,17 @@ final class RenderTargets implements Disposable {
         int height;
         int lastUsed;
 
+        /** Whether its colours can go above 1: half floats (F3-153). */
+        boolean bright;
+
         Target(String name, boolean depth) {
+            this(name, depth, false);
+        }
+
+        Target(String name, boolean depth, boolean bright) {
             this.name = name;
             this.depth = depth;
+            this.bright = bright;
         }
 
         /** Binds the frame buffer and sets the viewport to its size. */
@@ -63,10 +72,30 @@ final class RenderTargets implements Disposable {
     final Target glowB = new Target("glow B", false);
     /** The scene depth copied for shaders that read it (F3-016); laid out as the scene target. */
     final Target depthCopy = new Target("scene depth copy", true);
-    private final Array<Target> all = Array.with(scene, pingA, pingB, lowA, lowB, glowA, glowB, depthCopy);
+    /** For effects before the tone mapping (F3-153), which take and give more than white. */
+    final Target brightA = new Target("post bright A", false, true);
+    final Target brightB = new Target("post bright B", false, true);
+    /** The sizes of the bloom, each half of the one before. */
+    final Target[] bloom = new Target[BLOOM_SIZES];
+    final Target measured = new Target("brightness", false, true);
+    /** One pixel each: the exposure found by itself, of the last frame and of this one. */
+    final Target adaptedA = new Target("exposure A", false, true);
+    final Target adaptedB = new Target("exposure B", false, true);
+    private final Array<Target> all = Array.with(scene, pingA, pingB, lowA, lowB, glowA, glowB, depthCopy, brightA,
+            brightB, measured, adaptedA, adaptedB);
     private int frame;
     private boolean depthTextures = true;
+    private boolean halfFloats = true;
     private Texture white;
+
+    /** @param bright whether the scene's colours may go above 1 (F3-153) */
+    RenderTargets(boolean bright) {
+        scene.bright = bright;
+        for (int i = 0; i < BLOOM_SIZES; i++) {
+            bloom[i] = new Target("bloom " + i, false, true);
+            all.add(bloom[i]);
+        }
+    }
 
     /** The target at {@code width} x {@code height}, created or re-sized as needed, marked used this frame. */
     Target use(Target t, int width, int height) {
@@ -135,10 +164,25 @@ final class RenderTargets implements Disposable {
     private void create(Target t, int width, int height) {
         t.width = width;
         t.height = height;
+        if (t.bright && halfFloats) {
+            try {
+                build(t, width, height);
+                return;
+            } catch (IllegalStateException e) {
+                halfFloats = false;
+                depthTextures = true;   // it may be the colours that were refused
+                LOG.warn("Render target '" + t.name + "' with half floats rejected by the driver (" + e.getMessage()
+                        + "); colours end at white");
+            }
+        }
+        build(t, width, height);
+    }
+
+    private void build(Target t, int width, int height) {
         if (t.depth && depthTextures) {
             try {
                 GLFrameBuffer.FrameBufferBuilder b = new GLFrameBuffer.FrameBufferBuilder(width, height);
-                b.addBasicColorTextureAttachment(Pixmap.Format.RGBA8888);
+                color(b, t);
                 b.addDepthTextureAttachment(GL30.GL_DEPTH_COMPONENT24, GL20.GL_UNSIGNED_INT);
                 t.buffer = b.build();
                 t.color = t.buffer.getTextureAttachments().get(0);
@@ -153,13 +197,21 @@ final class RenderTargets implements Disposable {
             }
         }
         GLFrameBuffer.FrameBufferBuilder b = new GLFrameBuffer.FrameBufferBuilder(width, height);
-        b.addBasicColorTextureAttachment(Pixmap.Format.RGBA8888);
+        color(b, t);
         if (t.depth) {
             b.addDepthRenderBuffer(GL20.GL_DEPTH_COMPONENT16);
         }
         t.buffer = b.build();
         t.color = t.buffer.getColorBufferTexture();
         t.depthTexture = null;
+    }
+
+    private void color(GLFrameBuffer.FrameBufferBuilder b, Target t) {
+        if (t.bright && halfFloats) {
+            b.addColorTextureAttachment(GL30.GL_RGBA16F, GL20.GL_RGBA, GL20.GL_FLOAT);
+        } else {
+            b.addBasicColorTextureAttachment(Pixmap.Format.RGBA8888);
+        }
     }
 
     private static void free(Target t) {

@@ -1,6 +1,6 @@
 # F3-153 — Light brighter than white: HDR, exposure and tone mapping
 
-- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
+- Status: Implemented 2026-12-23
 - Phase: 10
 - Module / package: `ember.render`
 - Depends on: S3-06, F3-014 (post effects), F3-124 (environments)
@@ -55,3 +55,46 @@ Whether phones can have a simple version is measured in F3-167.
 ## Risks and questions
 - Effects written by games expect 0 to 1. **Proposed default:** they run after the tone mapping unless their file says
   `"hdr": true`.
+
+## Implementation notes (2026-12-23)
+**Built:** `Exposure`, `ToneMap`, `renderer.exposure()`; `RGBA16F` scene target on `SEMIREALISTIC` (RGBA8 with a warning
+if a driver refuses it); the internal effect `ember.tone` (`tone.frag`: exposure, tone map, table in one pass);
+bloom in five sizes; `exposure` and `toneMap` in environment files, blended like everything else there; the parts
+**Exposure** and **tone map** in the editor's panel (its old part "Exposure and colours" is now "Colours").
+
+**How it works**
+- The scene target keeps screen colours (gamma 2.2) and only lets them go above 1. So the games' own shaders and all
+  blending stay as they are. Effects for light decode with `ember_toLight` (`ember/exposure.glsl`).
+- Order on `SEMIREALISTIC`: effects with `"hdr": true` (`ember.glow` has it), tone map, the other effects, grading. The
+  tone map always runs, so there the world is always drawn into the scene target.
+- Fog is mixed as light on `SEMIREALISTIC`, not as screen colours, and the sky behind it is not cut off at 1.
+- Automatic exposure measures 32 x 32 fields and adapts one pixel, all on the graphics card. Nothing is read back.
+- Bloom starts at twice `threshold`, after the exposure: with the standard 0.75 at 1.5, above a white wall in the sun.
+- On `LOW_POLY` the stops multiply sun, ambient light, sky, fog and the level's lights. Emission stays.
+
+**Deviations**
+1. The brightness is not read into Java a frame later but used on the graphics card. So `ExposureTest` tests files,
+   blends, order and `LOW_POLY`, and criterion 2 is checked with real pictures by `runHdrChecks`.
+2. Added: `EnvironmentValues.stops`, `Exposure.reset()`, the tasks `runHdrChecks` and `runPictures -Ptier=...`.
+3. The table's PNG is read by its pixels, so its texture filter does not matter. Another size than 1024 x 32 is left out
+   with a message.
+
+**Checked** (`gradlew :demos:demo-shaders:desktop:runHdrChecks`, all passed)
+| Criterion | Result |
+|---|---|
+| 1 | Beside a lamp of strength 20 the sky goes from (130, 176, 219) to (246, 204, 205); its middle is (255, 240, 233), nearly white with an orange shine. The white wall adds 0 of 255 around it |
+| 2 | From the hall into the yard: settled after 1.62 s, no step back |
+| 3 | The nine pictures of `demo-shaders` are the same files, byte by byte, as before the change |
+| 4 | The UI has the same colour with every tone map, a table and a stop less |
+| 5 | Editor check part `environment`: set, undone, done again, saved, played (`demo-physics`, which is `LOW_POLY`: the tone map is checked in the file, not in the picture) |
+
+**Time** (RTX 4070, 2560 x 1440, 3 x 300 frames): the whole frame of a nearly empty yard takes 0.43 ms with
+automatic exposure and bloom, 0.29 ms with the tone map alone. Budget: 0.8 ms.
+
+**Open**
+- What was just white (255) is 239 with `NEUTRAL`, as its curve keeps room for brighter light.
+- `demo-ground` and `demo-navmesh` run on `SEMIREALISTIC` and so look a little different; nobody has judged them yet.
+- Only criterion 3's demo was compared by pictures; the other demos share its shaders.
+- Not measured on the small Radeon.
+- Full suite: 3,335 tests, 2 failed under load, `GroundTeamsTest` (waits 3 s) and `HouseTest` (0.5 s limit); both passed
+  when run alone. Eight Android builds, all editor checks and the two 5,000-object speed checks passed.

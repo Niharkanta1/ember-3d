@@ -49,6 +49,10 @@ public final class MaterialLibrary implements Materials {
     static final String LIGHT_CONE_SHADER = "ember.light_cone";
     /** The internal shader of particles with soft edges (F3-120). */
     static final String PARTICLE_SHADER = "ember.particle";
+    /** The internal effect of exposure, tone mapping and table (F3-153). */
+    static final String TONE_SHADER = "ember.tone";
+    /** What a stage gets where colours may be brighter than white (F3-153). */
+    static final String HDR_DEFINE = "#define EMBER_HDR\n";
     /** The last fallback of every shader. */
     static final String LAST_FALLBACK = "ember.unlit";
 
@@ -95,6 +99,11 @@ public final class MaterialLibrary implements Materials {
     public MaterialLibrary(QualityTier tier, boolean devMode) {
         this.tier = Objects.requireNonNull(tier, "tier");
         this.devMode = devMode;
+    }
+
+    /** Whether the scene's colours may be brighter than white (F3-153). */
+    boolean hdr() {
+        return tier != QualityTier.LOW_POLY;
     }
 
     /** The quality tier shaders are chosen for. */
@@ -327,7 +336,8 @@ public final class MaterialLibrary implements Materials {
         if (Gdx.gl == null) {
             return null;
         }
-        String prefix = Glsl.versionPrefix() + (post ? "" : "#define normalFlag\n#define textureFlag\n");
+        String prefix = Glsl.versionPrefix() + (hdr() && (!post || file.hdr()) ? HDR_DEFINE : "")
+                + (post ? "" : "#define normalFlag\n#define textureFlag\n");
         com.badlogic.gdx.graphics.glutils.ShaderProgram program =
                 new com.badlogic.gdx.graphics.glutils.ShaderProgram(prefix + vs.text, prefix + fs.text);
         try {
@@ -761,7 +771,7 @@ public final class MaterialLibrary implements Materials {
         }
         if (!BUILT_IN.contains(id) && !BUILT_IN_POST.contains(id) && !id.equals(ERROR_SHADER)
                 && !id.equals(OUTLINE_SHADER) && !id.equals(LIGHT_CONE_SHADER)
-                && !id.equals(PARTICLE_SHADER)) {
+                && !id.equals(PARTICLE_SHADER) && !id.equals(TONE_SHADER)) {
             return null;
         }
         String path = GlslAssembler.CHUNK_PREFIX + id.substring("ember.".length()) + ".shader.json";
