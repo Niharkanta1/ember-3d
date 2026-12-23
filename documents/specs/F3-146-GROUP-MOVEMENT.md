@@ -1,0 +1,56 @@
+# F3-146 — Groups that walk, and formations
+
+- Status: Draft 2026-12-23, for the developer's review
+- Phase: 9
+- Module / package: `kit.strategy`
+- Depends on: S3-05, F3-086 (flow fields over heights), F3-145
+- Tasks: I3-1530
+
+## Goal
+Two hundred units walk where they are sent, around buildings and past each other, and stand in order when they arrive.
+
+## Scope
+- **`Unit`** (component): speed, radius, turning; written: velocity, whether it stands, walks or is stuck.
+- **`GroupMoveSystem`:** one flow field for all who go to the same place, kept in a pool and dropped when unused;
+  neighbours keep apart by a spatial grid; who stands makes way for who walks; places on the ground's height.
+  It writes the `Transform`: units have no physics body.
+- **Formations:** `LINE`, `BLOCK`, `WEDGE`, `LOOSE`. Each unit gets the free place nearest to it, so ways do not cross;
+  shooters stand behind. On the way the group goes as fast as its slowest, if the order says so.
+- **Arriving:** a group is there when most are and the rest can get no nearer; nobody pushes for a point for ever.
+- **Buildings** block cells while playing (`NavObstacles`); fields are made anew in parts.
+- **Orders** `move`, `patrol`, `hold` and `stop`.
+
+## Non-goals
+Ships and aircraft, units in several storeys, squads as one thing that cannot be split, steering of vehicles.
+
+## Decision: flow fields on a grid, not the navmesh crowd
+The navmesh crowd takes the phone 4.8 ms a step for 50 agents (F3-101), and each has a way of its own. A flow field is
+made once for a whole group. The navmesh stays the better choice for few characters in buildings with storeys.
+
+## API sketch
+```java
+@PublicApi public final class Unit { public float speed = 3.5f, radius = 0.4f, turnRate = 540f; ... }
+@PublicApi public final class GroupMoveSystem extends EntitySystem {
+    public GroupMoveSystem(World world, NavGrid grid, EventBus events);
+    public int send(IntArray units, float x, float z, Formation formation, float yaw);   // makes a field: not constant
+}
+@PublicApi public enum Formation { LINE, BLOCK, WEDGE, LOOSE }
+```
+
+## Performance
+Phone, a map of 128 x 128 m with cells of 1 m: 200 units at most 2 ms a step in the middle and 4 ms at worst, with four
+fields being made; desktop 500 units 1 ms. No garbage per step. At most 16 fields at once.
+
+## Acceptance criteria
+1. 100 units through a gap of 4 m all arrive, in 20 of 20 random starts.
+2. Two groups of 50 walk through each other and both arrive.
+3. No two stand in each other by more than 20% of their radius for longer than 1 s.
+4. In formation, 95% stand within 0.5 m of their place, turned the way asked for.
+5. A building put in their way is walked round; a place that cannot be reached ends the order beside it.
+6. The same start and orders give the same end on one computer, step by step.
+
+## Tests
+`GroupMoveTest` (1, 2, 3, 5, 6), `FormationTest` (4), an allocation test and a benchmark.
+
+## Risks and questions
+The number of units is what S3-05 finds. If the phone manages fewer, the demos get smaller armies there.

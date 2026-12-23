@@ -143,6 +143,16 @@
 | F3-140 | Drivers (`F3-140-DRIVERS.md`) | 8 | `kit.vehicle` | Implemented 2026-12-23; not reviewed yet |
 | F3-141 | The camera of a car (`F3-141-VEHICLE-CAMERA.md`) | 8 | `kit.vehicle` | Implemented 2026-12-23; not reviewed yet |
 | F3-142 | `demo-racing`: two tracks (`F3-142-DEMO-RACING.md`) | 8 | `demos/demo-racing` | Implemented 2026-12-23; not reviewed yet |
+| F3-143 | Many animated models at once, and detail by distance (`F3-143-UNIT-CROWDS.md`) | 9 | `ember.render`, `ember.animation` | Draft 2026-12-23; not reviewed yet |
+| F3-144 | The camera of a strategy game (`F3-144-STRATEGY-CAMERA.md`) | 9 | `ember.camera`, `ember.input` | Draft 2026-12-23; not reviewed yet |
+| F3-145 | Selection and orders (`F3-145-SELECTION-AND-ORDERS.md`) | 9 | `kit.selection` | Draft 2026-12-23; not reviewed yet |
+| F3-146 | Groups that walk, and formations (`F3-146-GROUP-MOVEMENT.md`) | 9 | `kit.strategy` | Draft 2026-12-23; not reviewed yet |
+| F3-147 | Units that fight, and the fog of war (`F3-147-UNIT-COMBAT-AND-FOG.md`) | 9 | `kit.strategy`, `ember.render` | Draft 2026-12-23; not reviewed yet |
+| F3-148 | Resources, building and production (`F3-148-RESOURCES-AND-BUILDING.md`) | 9 | `kit.strategy` | Draft 2026-12-23; not reviewed yet |
+| F3-149 | Colonists, jobs and time controls (`F3-149-JOBS-AND-TIME.md`) | 9 | `kit.strategy`, `kit.common` | Draft 2026-12-23; not reviewed yet |
+| F3-150 | A computer player (`F3-150-COMMANDER.md`) | 9 | `kit.strategy` | Draft 2026-12-23; not reviewed yet |
+| F3-151 | `demo-strategy` and its budgets (`F3-151-DEMO-STRATEGY.md`) | 9 | `demos/demo-strategy` | Draft 2026-12-23; not reviewed yet |
+| F3-152 | `demo-sim` and its budgets (`F3-152-DEMO-SIM.md`) | 9 | `demos/demo-sim` | Draft 2026-12-23; not reviewed yet |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

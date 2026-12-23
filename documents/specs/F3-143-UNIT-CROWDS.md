@@ -1,0 +1,62 @@
+# F3-143 — Many animated models at once, and detail by distance
+
+- Status: Draft 2026-12-23, for the developer's review
+- Phase: 9
+- Module / package: `ember.render`, `ember.animation`
+- Depends on: S3-05, F3-018 (instancing), F3-036 (culling), F3-067 (animation)
+- Tasks: I3-1500
+
+## Goal
+Hundreds of animated characters and buildings for the price of a few draw calls, with the components games use already.
+
+## Scope
+- **`Model.instanced` for skinned models:** those with a **`BakedAnimator`** are drawn together, one instanced draw per
+  model part and detail level. Others are drawn as today.
+- **`BakedAnimator`** (component): clip, time, speed, loop; written: finished. It shows one clip at a time and changes
+  from one to the next at once.
+- **Baking** when the model is loaded, in memory: every clip named in the asset's manifest entry, as bone matrices in a
+  texture. No new file format.
+- **`tint` per copy:** a team's colour, on the parts whose material says so.
+- **`DetailLevels`** (component): up to three models, each with the size on screen below which the next one is taken,
+  and a size below which nothing is drawn. It changes back a little later than it changes, so nothing flickers.
+- **Culling** copy by copy; shadows for instanced models by *Medium* and *High*.
+
+## Non-goals
+Blending clips, animation layers, `PoseOverride`, ragdolls and bone attachments on baked models: a unit that needs one
+of them has a usual `Animator`. Making the simpler models: that is the asset's job. Hiding what stands behind things.
+
+## API sketch
+```java
+@PublicApi public final class BakedAnimator {
+    public String clip;
+    public float time, speed = 1f;
+    public boolean loop = true;
+    public void play(String clip, boolean loop);
+}
+@PublicApi public final class DetailLevels {
+    public String middle, far;                       // model assets; null leaves the level out
+    /** Shares of the screen's height. */
+    public float middleBelow = 0.15f, farBelow = 0.06f, goneBelow = 0.01f;
+}
+```
+
+## Performance
+- Phone: 200 units in the middle view within the budgets of S3-05; at most 12 draw calls for one model with three
+  levels and its shadow. Writing the copies: 0.7 ms a frame.
+- Memory: at most 4 MB for a model of 48 bones with 20 s of clips. No garbage per frame.
+
+## Acceptance criteria
+1. A baked pose is within 1 cm of the usual animator's at 20 times in each of three clips, for every vertex.
+2. 200 units of two models take at most 24 draw calls, shadow included.
+3. Each copy shows its own clip, time and tint; a unit out of view costs no copy.
+4. The detail level follows the size on screen and does not change to and fro at the limit.
+5. After an Android context loss everything looks as before.
+6. The components are in the editor's inspector with help, and in its guide pages.
+
+## Tests
+`BakedClipsTest` (1), `UnitDrawTest` (2, 3), `DetailLevelsTest` (4), headless with a recording GL; the phone by hand
+(5); the editor's component check (6).
+
+## Risks and questions
+- Depends on S3-05. If it answers no, this spec is cut down to `DetailLevels`.
+- **Proposed default:** no outlines on baked units, as each doubles the draws and vertices.
