@@ -146,7 +146,7 @@
 | F3-143 | Many animated models at once, and detail by distance (`F3-143-UNIT-CROWDS.md`) | 9 | `ember.render`, `ember.animation` | Implemented 2026-12-23 |
 | F3-144 | The camera of a strategy game (`F3-144-STRATEGY-CAMERA.md`) | 9 | `ember.camera`, `ember.input` | Implemented 2026-12-23 |
 | F3-145 | Selection and orders (`F3-145-SELECTION-AND-ORDERS.md`) | 9 | `kit.selection` | Implemented 2026-12-23 |
-| F3-146 | Groups that walk, and formations (`F3-146-GROUP-MOVEMENT.md`) | 9 | `kit.strategy` | Ready (approved 2026-12-23) |
+| F3-146 | Groups that walk, and formations (`F3-146-GROUP-MOVEMENT.md`) | 9 | `kit.strategy` | Implemented 2026-12-23 |
 | F3-147 | Units that fight, and the fog of war (`F3-147-UNIT-COMBAT-AND-FOG.md`) | 9 | `kit.strategy`, `ember.render` | Ready (approved 2026-12-23) |
 | F3-148 | Resources, building and production (`F3-148-RESOURCES-AND-BUILDING.md`) | 9 | `kit.strategy` | Ready (approved 2026-12-23) |
 | F3-149 | Colonists, jobs and time controls (`F3-149-JOBS-AND-TIME.md`) | 9 | `kit.strategy`, `kit.common` | Ready (approved 2026-12-23) |

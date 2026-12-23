@@ -1,6 +1,6 @@
 # F3-146 — Groups that walk, and formations
 
-- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
+- Status: Implemented 2026-12-23
 - Phase: 9
 - Module / package: `kit.strategy`
 - Depends on: S3-05, F3-086 (flow fields over heights), F3-145
@@ -56,3 +56,24 @@ fields being made; desktop 500 units 1 ms. No garbage per step. At most 16 field
 ## Risks and questions
 - S3-05 moved 200 units on the phone in 1.1 ms a step, 4.0 ms at worst, so the worst step has nothing to spare.
 - In S3-05 those who walk against each other could stand in each other up to half their width. Criterion 3 is stricter.
+
+## Implementation notes (2026-12-23)
+| Criterion | State |
+|---|---|
+| 1 A gap of 4 m | Done: 100 of 100 in 20 of 20 starts, `GroupMoveTest` |
+| 2 Through each other | Done, five starts |
+| 3 Not in each other | Done: checked in each step of the walks above |
+| 4 In formation | Done: each formation with 7 and 40 units, `FormationTest` |
+| 5 Buildings, closed places | Done |
+| 6 The same end | Done |
+
+- **A group is all who carry out the same `Order` object.** `GroupMoveSystem.march` makes one with a formation, a
+  direction and `together`, as slow as the slowest; `send` of the sketch is `orders.give` with it.
+- **Places** are given rank by rank from the front and from left to right within a rank, so ways do not cross. The spec
+  said the nearest free place; one after another that leaves the last ones long ways across.
+- **Order done:** when all are there, or 60% are and nobody came nearer for 1.5 s. Until then those who are there keep
+  their places. After 8 s without any progress it fails, as it does beside a place that is closed off.
+- **Single units** are sent by other systems with `walk`, `stand` and `release`; they find a way of their own, two
+  searches a step. Groups of one or two do the same instead of making a field.
+- **Heights** come from `kit.ai`'s `GroundProbe`. A `NavAgent` makes the fields mind slopes; tried only on level grids.
+- Times: see `FormationTest` on the desktop; the phone is measured in `demo-strategy`.
