@@ -1,7 +1,9 @@
 package dev.ember3d.kit.character;
 
 import com.badlogic.gdx.graphics.Camera;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
+import dev.ember3d.camera.FirstPersonCamera;
 import dev.ember3d.camera.FollowCamera;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.Phase;
@@ -38,6 +40,7 @@ public final class CharacterControlsSystem extends EntitySystem {
     private final Camera camera;
     private final Vector2 axis = new Vector2();
     private final Family rigs;
+    private final Family eyes;
 
     /** {@code camera} is usually {@code context.renderer().camera()}; null is for side views only. */
     public CharacterControlsSystem(World world, Input input, Camera camera) {
@@ -45,6 +48,7 @@ public final class CharacterControlsSystem extends EntitySystem {
         this.input = Objects.requireNonNull(input, "input");
         this.camera = camera;
         this.rigs = world.family(FollowCamera.class);
+        this.eyes = world.family(FirstPersonCamera.class);
     }
 
     @Override
@@ -93,14 +97,26 @@ public final class CharacterControlsSystem extends EntitySystem {
             pressed = false;
             drops = true;
         }
+        Crouch crouch = world().get(entity, Crouch.class);
+        boolean down = crouch != null && crouches(entity, c, crouch);
+        FirstPersonCamera eye = eyes(entity);
         Intent intent = world().get(entity, Intent.class);
         if (intent != null) {
+            intent.crouch = down;
+            if (eye != null) {
+                intent.faceX = MathUtils.sinDeg(eye.yaw);
+                intent.faceZ = MathUtils.cosDeg(eye.yaw);
+            }
             intent.moveX = x;
             intent.moveZ = z;
             intent.jump |= pressed;
             intent.jumpHeld = held;
             intent.drop |= drops;
             return;
+        }
+        if (eye != null) {
+            controller.faceX = MathUtils.sinDeg(eye.yaw);
+            controller.faceZ = MathUtils.cosDeg(eye.yaw);
         }
         controller.moveX = x;
         controller.moveZ = z;
@@ -130,6 +146,26 @@ public final class CharacterControlsSystem extends EntitySystem {
         c.stickAtX = x;
         c.stickAtY = y;
         return false;
+    }
+
+    private boolean crouches(int entity, CharacterControls c, Crouch crouch) {
+        if (!c.locked && has(entity, crouch.action, false)) {
+            crouch.asked = crouch.toggle ? crouch.asked ^ input.justPressed(crouch.action)
+                    : input.pressed(crouch.action);
+        }
+        return crouch.asked;
+    }
+
+    /** The camera that looks through this character's eyes and turns it, or null. */
+    private FirstPersonCamera eyes(int entity) {
+        for (int i = 0; i < eyes.entities().size; i++) {
+            FirstPersonCamera rig = world().get(eyes.entities().get(i), FirstPersonCamera.class);
+            if (rig != null && rig.enabled && rig.faceTarget && rig.target != null
+                    && rig.target.entity(world()) == entity) {
+                return rig;
+            }
+        }
+        return null;
     }
 
     private boolean swings(int entity) {

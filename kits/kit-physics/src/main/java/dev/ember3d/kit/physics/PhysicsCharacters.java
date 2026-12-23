@@ -90,6 +90,11 @@ public final class PhysicsCharacters implements CharacterBackend {
     }
 
     @Override
+    public boolean resize(int entity, float height) {
+        return physics.setCapsuleHeight(entity, height);
+    }
+
+    @Override
     public float maxSlope(int entity) {
         return physics.capsuleMaxSlope(entity);
     }

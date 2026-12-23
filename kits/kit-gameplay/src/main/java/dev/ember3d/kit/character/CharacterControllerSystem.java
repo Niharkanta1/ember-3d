@@ -3,6 +3,7 @@ package dev.ember3d.kit.character;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import dev.ember3d.animation.RootMotion;
+import dev.ember3d.camera.FirstPersonCamera;
 import dev.ember3d.camera.FollowCamera;
 import dev.ember3d.camera.SideCamera;
 import dev.ember3d.core.Log;
@@ -54,6 +55,7 @@ public final class CharacterControllerSystem extends EntitySystem {
     private final Abilities abilities;
     private final Family sides;
     private final Family follows;
+    private final Family eyes;
 
     public CharacterControllerSystem(World world, EventBus events, CharacterBackend backend) {
         super(Phase.FIXED, world.family(Transform.class, CharacterController.class));
@@ -62,6 +64,7 @@ public final class CharacterControllerSystem extends EntitySystem {
         abilities = new Abilities(world, events, backend);
         sides = world.family(SideCamera.class);
         follows = world.family(FollowCamera.class);
+        eyes = world.family(FirstPersonCamera.class);
         events.on(Damaged.class, this::damaged);
     }
 
@@ -98,6 +101,10 @@ public final class CharacterControllerSystem extends EntitySystem {
             c.faceZ = intent.faceZ;
         }
         abilities.step(entity, c, intent, delta);
+        Crouch crouch = world().get(entity, Crouch.class);
+        if (crouch != null) {
+            crouch(entity, crouch, intent != null ? intent.crouch : crouch.asked, delta);
+        }
         RootMotion motion = world().get(entity, RootMotion.class);
         boolean clip = motion != null && motion.active && !c.takes && !c.held;
         if (clip && motion.vertical) {
@@ -126,7 +133,9 @@ public final class CharacterControllerSystem extends EntitySystem {
             if (clip) {
                 follow(c, motion, delta);
             } else {
-                steer(c, stick, stick ? wading(entity, c) : 1f, delta);
+                float share = stick ? wading(entity, c) : 1f;
+                steer(c, stick, crouch != null && crouch.crouched && stick
+                        ? share * MathUtils.clamp(crouch.speedShare, 0f, 1f) : share, delta);
             }
             if (stick) {
                 keepOutOfDeepWater(entity, c, t.position, delta);
@@ -174,11 +183,49 @@ public final class CharacterControllerSystem extends EntitySystem {
         c.yaw = wrap(c.yaw + out.turned);
         t.setRotation(c.yaw, 0f, 0f);
         c.started = true;
-        tellCameras(entity, c, through != World.NONE);
+        tellCameras(entity, c, crouch, through != World.NONE);
+    }
+
+    /** Goes down or up as it wants to and has room (F3-127). */
+    private void crouch(int entity, Crouch crouch, boolean wants, float delta) {
+        if (crouch.refused || !world().has(entity, backend.marker())) {
+            return;
+        }
+        if (wants && !crouch.crouched) {
+            float now = backend.height(entity);
+            float height = Math.max(crouch.height, 2f * backend.radius(entity));
+            if (height >= now) {
+                return;
+            }
+            if (!backend.resize(entity, height)) {
+                crouch.refused = true;
+                LOG.error(name(entity) + " cannot crouch: its " + backend.getClass().getSimpleName()
+                        + " cannot change its height");
+                return;
+            }
+            crouch.stands = now;
+            crouch.crouched = true;
+        } else if (!wants && crouch.crouched && backend.resize(entity, crouch.stands)) {
+            crouch.crouched = false;
+        }
+        float goal = crouch.crouched ? crouch.stands - backend.height(entity) : 0f;
+        float whole = crouch.stands - Math.max(crouch.height, 2f * backend.radius(entity));
+        float most = crouch.seconds > 0f ? Math.max(0f, whole) * delta / crouch.seconds : Float.MAX_VALUE;
+        crouch.lowered += MathUtils.clamp(goal - crouch.lowered, -most, most);
     }
 
     /** What a camera cannot know by itself: whether its target stands, and what carries it (F3-066). */
-    private void tellCameras(int entity, CharacterController c, boolean holds) {
+    private void tellCameras(int entity, CharacterController c, Crouch crouch, boolean holds) {
+        for (int i = 0; i < eyes.entities().size; i++) {
+            FirstPersonCamera rig = world().get(eyes.entities().get(i), FirstPersonCamera.class);
+            if (rig != null && rig.target != null && rig.target.entity(world()) == entity) {
+                rig.targetGrounded = c.grounded;
+                rig.targetCarried.set(c.platformVelocity);
+                if (crouch != null) {
+                    rig.lowered = crouch.lowered;
+                }
+            }
+        }
         for (int i = 0; i < sides.entities().size; i++) {
             SideCamera rig = world().get(sides.entities().get(i), SideCamera.class);
             if (rig != null && rig.target != null && rig.target.entity(world()) == entity) {

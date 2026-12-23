@@ -79,6 +79,15 @@ public interface CharacterBackend {
      */
     boolean follow(int body, Vector3 local, float delta, Vector3 out);
 
+    /**
+     * Makes the character so many metres high, with its feet where they are (F3-127).
+     *
+     * @return false if it has no room for that, or the backend cannot do it; nothing changes then
+     */
+    default boolean resize(int entity, float height) {
+        return false;
+    }
+
     /** Whether the character has room with its feet at a place. */
     boolean fits(int entity, Vector3 feet);
 

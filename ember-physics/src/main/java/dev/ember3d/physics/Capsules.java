@@ -92,6 +92,7 @@ final class Capsules {
     private final Array<Held> all = new Array<>(false, 8);
     private int stamp;
     private final Vector3 position = new Vector3();
+    private final Vector3 stands = new Vector3();
     private final Vector3 scale = new Vector3();
     private final Vector3 asked = new Vector3();
     private final Vector3 other = new Vector3();
@@ -556,10 +557,34 @@ final class Capsules {
     }
 
     /** Whether nothing is where the capsule would stand. */
+    /** False, and nothing changes, if a taller one has no room. */
+    boolean setHeight(Held held, float height, PhysicsScene scene) {
+        if (!(height >= 2f * held.radius)) {
+            throw new IllegalArgumentException("A capsule of radius " + held.radius + " m cannot be " + height
+                    + " m high: at least twice the radius");
+        }
+        if (height == held.height) {
+            return true;
+        }
+        if (height > held.height) {
+            world.transforms().getWorldPosition(held.entity, stands);
+            if (!fits(held, stands, height)) {
+                return false;
+            }
+        }
+        held.component.height *= height / held.height;   // the entity's scale stays
+        refresh(held.entity, scene);
+        return true;
+    }
+
     boolean fits(Held held, Vector3 feet) {
+        return fits(held, feet, held.height);
+    }
+
+    private boolean fits(Held held, Vector3 feet, float height) {
         float gap = Math.min(0.02f, 0.1f * held.radius);
-        position.set(feet.x, feet.y + held.height / 2f, feet.z);
-        physics.overlapCapsule(position, held.radius - gap, held.height - 2f * gap, null, held.component.mask, found);
+        position.set(feet.x, feet.y + height / 2f, feet.z);
+        physics.overlapCapsule(position, held.radius - gap, height - 2f * gap, null, held.component.mask, found);
         for (int i = 0; i < found.size; i++) {
             if (found.get(i) != held.entity && !physics.passes(found.get(i), feet.y + SUNK)) {
                 return false;

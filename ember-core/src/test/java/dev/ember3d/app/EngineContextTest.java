@@ -101,7 +101,8 @@ class EngineContextTest {
 
         assertThat(builder.components().names()).containsExactly("Transform", "Model", "MaterialParams", "DirectionalLight",
                 "PointLight", "SpotLight", "Outline", "GroundShadow", "Flicker", "LightCone", "TopDownCamera", "OrbitCamera", "CameraShake",
-                "FollowCamera", "SideCamera", "CameraZone", "EnvironmentArea", "Collider", "Mover", "Animator",
+                "FollowCamera", "SideCamera", "FirstPersonCamera", "CameraZone", "EnvironmentArea",
+                        "Collider", "Mover", "Animator",
                 "AnimationLayer", "RootMotion",
                 "AnimationStates", "ParticleEmitter", "EffectSource", "Trail", "BladeTrail", "Beam",
                 "SoundEmitter", "LevelNode", "SpawnPoint", "Bolt");

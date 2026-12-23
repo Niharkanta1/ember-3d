@@ -9,6 +9,7 @@ import dev.ember3d.animation.RootMotion;
 import dev.ember3d.audio.SoundEmitter;
 import dev.ember3d.camera.CameraShake;
 import dev.ember3d.camera.CameraZone;
+import dev.ember3d.camera.FirstPersonCamera;
 import dev.ember3d.camera.FollowCamera;
 import dev.ember3d.collision.Collider;
 import dev.ember3d.collision.Mover;
@@ -123,6 +124,7 @@ public final class ComponentRegistry {
         register(CameraShake.class, CameraShake::new);
         register(FollowCamera.class, FollowCamera::new);   // F3-066
         register(SideCamera.class, SideCamera::new);
+        register(FirstPersonCamera.class, FirstPersonCamera::new);   // F3-127
         register(CameraZone.class, CameraZone::new);
         registerDrawing(CameraZone.class, new CameraZoneDrawing());
         register(EnvironmentArea.class, EnvironmentArea::new);   // F3-124

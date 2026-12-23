@@ -1,6 +1,6 @@
 # F3-127 — First-person camera, look and crouching
 
-- Status: Ready 2026-12-23: written for Phase 7b under the developer's standing approval ("proceed with implementation
+- Status: Implemented 2026-12-23. Written for Phase 7b under the developer's standing approval ("proceed with implementation
   dont wait for approval. take best default for any approvals", 2026-12-23); not reviewed by them yet
 - Phase: 7b
 - Module / package: `ember.camera` (the rig), `kit.character` (crouching), `kit-physics` (the capsule's height)
@@ -77,3 +77,23 @@ Below 0.05 ms a frame on desktop; no garbage (allocation test).
 
 ## Risks
 Motion sickness: no bob or roll by default. The developer judges the feel by hand.
+
+## Implementation notes (I3-1300, 2026-12-23)
+- `FirstPersonCameraSystem` has a second constructor with a `RenderView`: only with it are the target's models left out.
+  They go into the layer `hiddenLayer` (31), which the view's mask leaves out, so shadows and other views keep them.
+  This is `hiddenLayer` in place of the sketch's `hideTarget`: `Model.visible = false` would also take the shadow.
+- Steps are told from slopes by their steepness (more than 1.2 m up for a metre of way), and only while the target
+  stands on ground. The eyes follow on a spring that does not swing past: with a plain blend the first frame after a
+  step was 7 cm, above the 6 cm of criterion 2.
+- Looking gets slower with `zoom` by the ratio of the pictures' heights. Pulling against a kick uses it up.
+- `Crouch` is changed by `CharacterControllerSystem` through the new `CharacterBackend.resize`, which
+  `PhysicsCharacters` does with the new `Physics.setCapsuleHeight`: the feet stay, a taller capsule needs room. Backends
+  without it (the default) log once that they cannot crouch.
+- `Intent.crouch` for AI; with `CharacterControls` the action `crouch` may be missing in `input.json`.
+- The editor's picture of a camera also shows `FirstPersonCamera` (guide page `views.md`).
+
+**Deviations:** `hiddenLayer` as said. `lowered`, `targetGrounded` and `targetCarried` are public on the rig, as on
+`FollowCamera`, so that a game without the character kit can write them.
+
+**Checked:** `FirstPersonCameraTest`, `CrouchTest`, `CharacterControlsTest`, `CameraAllocationTest` (no garbage).
+**Not checked here:** criterion 5 in a real picture, and the feel by hand; both with `demo-fps` (F3-131).

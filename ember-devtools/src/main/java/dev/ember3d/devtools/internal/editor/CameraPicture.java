@@ -5,6 +5,7 @@ import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.Ray;
 import dev.ember3d.camera.CameraZone;
+import dev.ember3d.camera.FirstPersonCamera;
 import dev.ember3d.camera.FollowCamera;
 import dev.ember3d.camera.OrbitCamera;
 import dev.ember3d.camera.SideCamera;
@@ -34,7 +35,8 @@ final class CameraPicture {
     static boolean shows(World world, int e) {
         return e != World.NONE && world.has(e, Transform.class) && (world.has(e, CameraZone.class)
                 || world.has(e, FollowCamera.class) || world.has(e, OrbitCamera.class)
-                || world.has(e, TopDownCamera.class) || world.has(e, SideCamera.class));
+                || world.has(e, TopDownCamera.class) || world.has(e, SideCamera.class)
+                || world.has(e, FirstPersonCamera.class));
     }
 
     /**
@@ -50,6 +52,7 @@ final class CameraPicture {
         OrbitCamera orbit = world.get(e, OrbitCamera.class);
         TopDownCamera top = world.get(e, TopDownCamera.class);
         SideCamera side = world.get(e, SideCamera.class);
+        FirstPersonCamera eyes = world.get(e, FirstPersonCamera.class);
         if (zone != null) {
             world.transforms().getWorldMatrix(e, new com.badlogic.gdx.math.Matrix4()).getScale(size);
             float bottom = focus.y - size.y / 2f;
@@ -70,6 +73,9 @@ final class CameraPicture {
         } else if (top != null) {
             look(world, top.target, top.focusOffset);
             aim(out, top.yaw, top.pitch, top.distance, top.fieldOfView);
+        } else if (eyes != null) {
+            look(world, eyes.target, new Vector3(0f, eyes.eyeHeight, 0f));
+            aim(out, eyes.yaw, -eyes.pitch, 0f, eyes.fieldOfView);
         } else {
             look(world, side.target, new Vector3(0f, side.height, 0f));
             boolean flat = side.axis.x == 0f && side.axis.z == 0f;

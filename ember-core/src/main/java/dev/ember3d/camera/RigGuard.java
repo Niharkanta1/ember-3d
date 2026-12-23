@@ -17,6 +17,7 @@ final class RigGuard {
     private final Family orbit;
     private final Family follow;
     private final Family side;
+    private final Family first;
     private boolean warned;
 
     RigGuard(World world) {
@@ -25,6 +26,7 @@ final class RigGuard {
         this.orbit = world.family(OrbitCamera.class);
         this.follow = world.family(FollowCamera.class);
         this.side = world.family(SideCamera.class);
+        this.first = world.family(FirstPersonCamera.class);
     }
 
     /** How messages name an entity. */
@@ -59,6 +61,12 @@ final class RigGuard {
         }
         for (int i = 0; i < side.entities().size; i++) {
             SideCamera rig = world.get(side.entities().get(i), SideCamera.class);
+            if (rig != null && rig.enabled) {
+                enabled++;
+            }
+        }
+        for (int i = 0; i < first.entities().size; i++) {
+            FirstPersonCamera rig = world.get(first.entities().get(i), FirstPersonCamera.class);
             if (rig != null && rig.enabled) {
                 enabled++;
             }

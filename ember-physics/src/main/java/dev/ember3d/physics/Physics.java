@@ -641,6 +641,18 @@ public final class Physics implements Disposable {
         return capsules.fits(capsule(entity, "capsuleFits"), feet);
     }
 
+    /**
+     * Makes the entity's capsule so many metres high, with its feet where they are (F3-127): crouching and standing up.
+     * Its {@link CapsuleBody#height} is changed too.
+     *
+     * @return false, and nothing changes, if a taller one has no room there
+     * @throws IllegalArgumentException if it would be lower than twice its radius
+     */
+    public boolean setCapsuleHeight(int entity, float height) {
+        scene();
+        return capsules.setHeight(capsule(entity, "setCapsuleHeight"), height, scene);
+    }
+
     /** The radius of the entity's capsule in metres, with the scale of its {@code Transform}. */
     public float capsuleRadius(int entity) {
         scene();

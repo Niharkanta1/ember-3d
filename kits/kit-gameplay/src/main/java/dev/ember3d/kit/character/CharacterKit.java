@@ -22,6 +22,7 @@ public final class CharacterKit {
                 .register(Jump.class, Jump::new)
                 .register(WallMoves.class, WallMoves::new)
                 .register(LedgeGrab.class, LedgeGrab::new)
+                .register(Crouch.class, Crouch::new)
                 .register(CharacterAnimation.class, CharacterAnimation::new)
                 .register(FallOut.class, FallOut::new)
                 .register(Pit.class, Pit::new);

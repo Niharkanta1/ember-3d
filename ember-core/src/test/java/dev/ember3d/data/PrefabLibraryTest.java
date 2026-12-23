@@ -100,7 +100,8 @@ class PrefabLibraryTest {
         assertThat(registry.names())
                 .containsExactly("Transform", "Model", "MaterialParams", "DirectionalLight", "PointLight", "SpotLight",
                         "Outline", "GroundShadow", "Flicker", "LightCone", "TopDownCamera", "OrbitCamera", "CameraShake",
-                        "FollowCamera", "SideCamera", "CameraZone", "EnvironmentArea", "Collider", "Mover", "Animator",
+                        "FollowCamera", "SideCamera", "FirstPersonCamera", "CameraZone", "EnvironmentArea",
+                        "Collider", "Mover", "Animator",
                         "AnimationLayer", "RootMotion", "AnimationStates", "ParticleEmitter",
                         "EffectSource", "Trail", "BladeTrail", "Beam", "SoundEmitter", "Kitchen", "Walker", "Glider",
                                 "Health",
@@ -234,7 +235,7 @@ class PrefabLibraryTest {
         assertThat(e.problems()).containsExactly(
                 "prefabs/broken.json: unknown field \"extra\" (expected version, components, children)",
                 "prefabs/broken.json: unknown component \"Ghost\" (registered: [Transform, Model, MaterialParams, "
-                        + "DirectionalLight, PointLight, SpotLight, Outline, GroundShadow, Flicker, LightCone, TopDownCamera, OrbitCamera, CameraShake, FollowCamera, SideCamera, "
+                        + "DirectionalLight, PointLight, SpotLight, Outline, GroundShadow, Flicker, LightCone, TopDownCamera, OrbitCamera, CameraShake, FollowCamera, SideCamera, FirstPersonCamera, "
                         + "CameraZone, EnvironmentArea, Collider, Mover, Animator, AnimationLayer, RootMotion, "
                         + "AnimationStates, ParticleEmitter, EffectSource, Trail, BladeTrail, Beam, SoundEmitter, "
                         + "Kitchen, Walker, Glider, Health, Coin])",

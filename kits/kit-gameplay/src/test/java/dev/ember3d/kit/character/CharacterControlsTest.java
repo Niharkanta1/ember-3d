@@ -1,9 +1,12 @@
 package dev.ember3d.kit.character;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 
 import com.badlogic.gdx.Input.Keys;
+import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.utils.JsonReader;
+import dev.ember3d.camera.FirstPersonCamera;
 import dev.ember3d.core.LogConfig;
 import dev.ember3d.core.LogLevel;
 import dev.ember3d.core.Phase;
@@ -73,6 +76,50 @@ class CharacterControlsTest {
         frame();
         assertThat(c.jumpAsked).as("no step has run").isTrue();
         assertThat(c.jumpHeld).isFalse();
+    }
+
+    @Test
+    void itWalksAndFacesWhereItsEyesLook() {   // F3-127, criterion 1
+        World seen = new World(false);
+        PerspectiveCamera camera = new PerspectiveCamera();
+        camera.direction.set(1f, 0f, 0f);   // yaw 90
+        seen.addSystem(new CharacterControlsSystem(seen, input, camera));
+        int body = seen.create();
+        seen.add(body, c);
+        seen.add(body, controls);
+        FirstPersonCamera eyes = seen.add(seen.create(), new FirstPersonCamera());
+        eyes.yaw = 90f;
+        eyes.target = seen.ref(body);
+        src.keyDown(Keys.W);
+        input.beginFrame();
+        seen.runPhase(Phase.INPUT, time);
+        assertThat(c.moveX).isCloseTo(1f, within(1e-3f));
+        assertThat(c.moveZ).isCloseTo(0f, within(1e-3f));
+        assertThat(c.faceX).isCloseTo(1f, within(1e-3f));
+        assertThat(c.faceZ).isCloseTo(0f, within(1e-3f));
+    }
+
+    @Test
+    void crouchingIsHeldOrSwitched() {   // F3-127
+        input.setBindings(InputBindings.parse(new JsonReader().parse(BINDINGS.replace("\"drop\"", "\"crouch\"")),
+                "input.json"));
+        Crouch crouch = world.add(hero, new Crouch());
+        Intent intent = world.add(hero, new Intent());
+        src.keyDown(Keys.C);
+        frame();
+        assertThat(intent.crouch).isTrue();
+        src.keyUp(Keys.C);
+        frame();
+        assertThat(intent.crouch).isFalse();
+        crouch.toggle = true;
+        src.keyDown(Keys.C);
+        frame();
+        src.keyUp(Keys.C);
+        frame();
+        assertThat(intent.crouch).as("still down").isTrue();
+        src.keyDown(Keys.C);
+        frame();
+        assertThat(intent.crouch).isFalse();
     }
 
     @Test

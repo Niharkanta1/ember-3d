@@ -31,4 +31,6 @@ public final class Intent {
      * whoever acts on it (F3-065).
      */
     public boolean drop;
+    /** Crouches while true (F3-127). */
+    public boolean crouch;
 }

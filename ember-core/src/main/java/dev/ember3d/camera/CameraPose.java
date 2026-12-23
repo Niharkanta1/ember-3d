@@ -28,8 +28,7 @@ final class CameraPose {
      */
     void place(PerspectiveCamera camera, Vector3 focus, float yaw, float pitch, float distance, float fieldOfView,
             float pixelSnap, CameraShake shake) {
-        float cosPitch = MathUtils.cosDeg(pitch);
-        direction.set(MathUtils.sinDeg(yaw) * cosPitch, -MathUtils.sinDeg(pitch), MathUtils.cosDeg(yaw) * cosPitch).nor();
+        direction(yaw, pitch, direction);
         right.set(direction).crs(Vector3.Y).nor();     // yaw 0 looks along +Z: right is -X
         up.set(right).crs(direction).nor();
         if (pixelSnap > 0f && camera.viewportHeight > 0f) {
@@ -54,6 +53,13 @@ final class CameraPose {
         camera.direction.set(direction);
         camera.fieldOfView = fieldOfView;
         camera.update();
+    }
+
+    /** The way that a camera looks: {@code pitch} below 0 is up. */
+    static Vector3 direction(float yaw, float pitch, Vector3 out) {
+        float cosPitch = MathUtils.cosDeg(pitch);
+        return out.set(MathUtils.sinDeg(yaw) * cosPitch, -MathUtils.sinDeg(pitch), MathUtils.cosDeg(yaw) * cosPitch)
+                .nor();
     }
 
     /** The view direction of the last {@link #place} call. */

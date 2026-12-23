@@ -37,7 +37,7 @@ With one view the looks are in the *View* menu. **Z** goes to the next look in t
 
 Choose an object that says where a camera stands. Its picture appears at the lower right of the scene and follows
 what you change in the **Object** panel. This works for objects with `CameraZone`, `FollowCamera`, `OrbitCamera`,
-`TopDownCamera` or `SideCamera`.
+`TopDownCamera`, `SideCamera` or `FirstPersonCamera`.
 
 For a camera zone, the picture looks at a player standing below the middle of the zone. What the zone leaves open, such
 as its direction, is taken from the game's camera.
