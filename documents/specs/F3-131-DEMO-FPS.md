@@ -92,3 +92,14 @@ Touch controls for shooting are hard: a light aim help for touch only (`aimHelp`
 **Not checked:** the time of the near layer (F3-128) and of cover (F3-130) by themselves, only within the whole frame;
 `aimHelp`; how aiming, recoil and the soldiers feel in the hand. A player who stands still at the start is shot within
 seconds, which may be too hard.
+
+**`DepotFightTest` failed now and then (looked into 2026-12-23)**
+- **Seen:** the player in the open of the yard ended with health 100 and three soldiers left, as if nobody had
+  attacked.
+- **Cause:** luck, no fault of the soldiers. They attack in every run. The player sometimes shoots the nearest squad
+  first and is healed by the end, since the other squad stays at its post. A fight depends on the shots' spread,
+  which is random, and on how many frames loading took, which shifts when each soldier looks. Of 40 seeds run twice, 9 had as
+  many loading frames both times, and all 9 gave the same fight to the frame.
+- **How often:** in series of 80 fights the player outlived the yard 3 to 6 times and the hall once. The "none of 10"
+  above was too short a series.
+- **Now:** the test asks for four lost fights before four outlived ones. The soldiers are as they were.

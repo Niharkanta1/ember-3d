@@ -30,23 +30,36 @@ class DepotFightTest extends PlayedDepot {
 
     @Test
     void whoStandsInTheOpenOfTheYardFalls() throws InterruptedException {
-        begin();
-        place(23f, 0.05f, 13.5f);
-        standsAndFalls();
+        mostlyFalls(23f, 13.5f);
     }
 
     @Test
     void whoStandsInTheOpenOfTheHallFalls() throws InterruptedException {
-        begin();
-        place(24f, 0.05f, 40f);
-        standsAndFalls();
+        mostlyFalls(24f, 40f);
     }
 
-    private void standsAndFalls() throws InterruptedException {
-        Pilot pilot = new Pilot(play, false);
-        pilot.begin();
-        float seconds = finish(pilot, 90f);
-        System.out.println("F3-131: in the open: " + seconds + " s, " + now());
-        assertThat(play.lost).as(now()).isTrue();
+    /**
+     * Four of up to seven fights: by luck of the shots the player beats the nearest squad about once in twenty, and is
+     * well again by the end, as the other squad stays at its post.
+     */
+    private void mostlyFalls(float x, float z) throws InterruptedException {
+        int fallen = 0;
+        int standing = 0;
+        while (fallen < 4) {
+            begin();
+            place(x, 0.05f, z);
+            Pilot pilot = new Pilot(play, false);
+            pilot.begin();
+            float seconds = finish(pilot, 40f);
+            System.out.println("F3-131: in the open: " + seconds + " s, " + now());
+            if (play.lost) {
+                fallen++;
+            } else {
+                standing++;
+            }
+            assertThat(standing).as("fights the player outlived, against " + fallen + " lost; the last: " + now())
+                    .isLessThan(4);
+            close();
+        }
     }
 }
