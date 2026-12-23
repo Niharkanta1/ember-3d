@@ -17,9 +17,10 @@ import dev.ember3d.kit.common.WorldClock;
 import java.util.Objects;
 
 /**
- * Lets every {@link Colonist} live (F3-149), in fixed steps: needs fall with the hours of the {@link WorldClock}; who
- * is hungry eats from the stores, who is tired goes to bed, and everybody else takes the best job of the {@link JobBoard}.
- * Add it after the board and before {@link GroupMoveSystem}. It uses no chance, so the same steps end the same.
+ * Lets every {@link Colonist} live (F3-149), in fixed steps: needs fall with the hours of the {@link WorldClock};
+ * who is hungry eats from the stores, who is tired goes to bed, and everybody else takes the best job of the
+ * {@link JobBoard}. Add it after the board and before {@link GroupMoveSystem}. It uses no chance, so the same steps
+ * end the same.
  */
 @PublicApi
 public final class ColonistSystem extends EntitySystem {

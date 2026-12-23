@@ -33,11 +33,11 @@ final class EconomyWorld {
               "soldier": { "prefab": "soldier", "price": { "gold": 9, "wood": 5 }, "seconds": 3, "room": 2 } } }""";
 
     final ObjectMap<String, String> files = new ObjectMap<>();
-    final StrategyWorld w = new StrategyWorld(60);
-    final HealthSystem health = new HealthSystem(w.world, w.events);
+    final StrategyWorld w;
+    final HealthSystem health;
     final PrefabLibrary prefabs;
     final StrategyTypes types;
-    final Stocks stocks = new Stocks(w.events);
+    final Stocks stocks;
     final Buildings buildings;
     final GatherSystem gathering;
     final BuildSystem building;
@@ -50,6 +50,13 @@ final class EconomyWorld {
 
     /** Without its systems, so that others can come first. */
     EconomyWorld(String buildingsJson, String unitsJson) {
+        this(buildingsJson, unitsJson, 60);
+    }
+
+    EconomyWorld(String buildingsJson, String unitsJson, int size) {
+        w = new StrategyWorld(size);
+        health = new HealthSystem(w.world, w.events);
+        stocks = new Stocks(w.events);
         files.put("keep", "{ version: 1, components: { Health: { max: 500 }, Selectable: { kind: keep } } }");
         files.put("house", "{ version: 1, components: { Health: { max: 100 }, Selectable: { kind: house } } }");
         files.put("worker", "{ version: 1, components: { Health: { max: 20 }, Selectable: {}, Unit: {}, "
@@ -65,6 +72,29 @@ final class EconomyWorld {
         files.put("mill", "{ version: 1, components: { " + house + ", Workplace: { recipe: plank } } }");
         files.put("colonist", "{ version: 1, components: { Health: { max: 20, destroyOnDeath: true }, "
                 + "Selectable: {}, Unit: {}, Colonist: {} } }");
+        String[][] stone = {{"keep", "1500"}, {"house", "300"}, {"barracks", "600"}, {"store", "300"}};
+        for (String[] s : stone) {
+            files.put("b." + s[0], "{ version: 1, components: { Health: { max: " + s[1] + ", destroyOnDeath: true }, "
+                    + "Selectable: { kind: " + s[0] + ", radius: 1.6, priority: 0 }, Armour: { kind: stone }, "
+                    + "Sight: { radius: 11 } } }");
+        }
+        files.put("b.tower", "{ version: 1, components: { Health: { max: 400, destroyOnDeath: true }, "
+                + "Selectable: { kind: tower, radius: 1, priority: 0 }, Armour: { kind: stone }, "
+                + "Sight: { radius: 13 }, UnitFighter: { weapon: arrow, damage: 9, range: 9, look: 10, every: 1.2, "
+                + "shotSpeed: 16 } } }");
+        String unit = "destroyOnDeath: true }, OrderQueue: {}, Sight: { radius: 11 }, ";
+        files.put("u.worker", "{ version: 1, components: { Health: { max: 25, " + unit
+                + "Selectable: { kind: worker }, Unit: { speed: 3.4 }, Armour: { kind: cloth }, "
+                + "Gatherer: {}, Builder: {} } }");
+        files.put("u.soldier", "{ version: 1, components: { Health: { max: 60, " + unit
+                + "Selectable: { kind: soldier, priority: 2 }, Unit: { speed: 3.4 }, Armour: { kind: iron }, "
+                + "UnitFighter: { weapon: sword, damage: 9 } } }");
+        files.put("u.archer", "{ version: 1, components: { Health: { max: 35, " + unit
+                + "Selectable: { kind: archer, priority: 2 }, Unit: { speed: 3.5, rank: 1 }, Armour: { kind: cloth }, "
+                + "UnitFighter: { weapon: arrow, damage: 7, range: 7, look: 10, every: 1.2, shotSpeed: 16 } } }");
+        files.put("u.ram", "{ version: 1, components: { Health: { max: 140, " + unit
+                + "Selectable: { kind: ram, priority: 2 }, Unit: { speed: 2.4, radius: 0.7, rank: 2 }, "
+                + "Armour: { kind: iron }, UnitFighter: { weapon: ram, damage: 30, every: 2, range: 0.9 } } }");
         ComponentRegistry registry = new ComponentRegistry();
         registry.register(Health.class, Health::new).register(Team.class, Team::new);
         dev.ember3d.kit.selection.SelectionKit.register(registry);

@@ -178,11 +178,14 @@ public final class GatherSystem extends EntitySystem {
             if (n == null) {
                 if (g.carried > 0 && !full) {   // the last of it
                     g.state = Gatherer.State.BRINGING;
+                    world().get(e, Unit.class).aside = false;
                 } else if (anyLeft(e, g, x, z)) {   // all are taken: until somebody leaves
                     g.wait = 0.5f;
                     g.state = Gatherer.State.WAITING;
-                    g.busy = true;
-                    moving.stand(e, Float.NaN, Float.NaN);
+                    g.busy = false;   // in nobody's way
+                    g.goal = World.NONE;
+                    moving.release(e);
+                    world().get(e, Unit.class).aside = true;
                 } else {
                     stop(e, g);
                     if (g.skip.isEmpty()) {
@@ -195,6 +198,7 @@ public final class GatherSystem extends EntitySystem {
             }
             n.workers++;
             g.worked = 0f;
+            world().get(e, Unit.class).aside = false;
         }
         int node = g.node.entity(world());
         world().transforms().getWorldPosition(node, at);
@@ -314,6 +318,9 @@ public final class GatherSystem extends EntitySystem {
     }
 
     private void stop(int e, Gatherer g) {
+        if (g.state == Gatherer.State.WAITING) {
+            world().get(e, Unit.class).aside = false;
+        }
         g.state = Gatherer.State.NOTHING;
         g.node = null;
         g.worked = 0f;
