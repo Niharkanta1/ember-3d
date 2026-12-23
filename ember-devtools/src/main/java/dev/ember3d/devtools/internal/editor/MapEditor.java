@@ -141,6 +141,7 @@ final class MapEditor {
     private final Exits exits;
     private final People people;
     private final Quests quests;
+    private final DayPlans dayPlans;
     private boolean askForTarget;
     private LightCount lights;
     /** Why the environment cannot be shown, or null. */
@@ -211,6 +212,7 @@ final class MapEditor {
         this.exits = new Exits(context.assets(), previews);
         this.people = new People(context.assets());
         this.quests = new Quests(context.assets(), exits);
+        this.dayPlans = new DayPlans(context.assets(), quests);
         components.names = this::names;
     }
 
@@ -328,6 +330,7 @@ final class MapEditor {
                         List<String> found = exits.check(whole, document.id());
                         found.addAll(people.check(whole, document.id()));
                         found.addAll(quests.check(whole, document.id()));
+                        found.addAll(dayPlans.check(whole, document.id()));
                         warnings = List.copyOf(found);
                     }));
             all.addAll(roomProblems());
@@ -344,7 +347,7 @@ final class MapEditor {
         return problems;
     }
 
-    /** What may be wrong with exits (F3-126), people (F3-132) and quests (F3-134); the map can be played all the same. */
+    /** What may be wrong with exits (F3-126), people (F3-132, F3-136) and quests (F3-134); the map can be played. */
     List<String> warnings() {
         return warnings;
     }
@@ -355,6 +358,9 @@ final class MapEditor {
     private List<String> names(PrefabDocument of, String component, String field) {
         if (component.equals(People.COMPONENT)) {
             return people.offers(field, of);
+        }
+        if (component.equals(DayPlans.COMPONENT)) {
+            return field.equals("id") ? dayPlans.ids() : null;
         }
         if (!component.equals(Exits.COMPONENT)) {
             return null;

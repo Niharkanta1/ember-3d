@@ -38,7 +38,7 @@ public final class Brains {
         walker(world, entity).stop();
     }
 
-    private static Walker walker(World world, int entity) {
+    static Walker walker(World world, int entity) {
         Walker w = world.get(entity, Walker.class);
         if (w == null) {
             throw new IllegalStateException("Entity " + entity + " \"" + world.name(entity) + "\" has no Walker");
@@ -47,7 +47,7 @@ public final class Brains {
     }
 
     /** Whether to change over to {@code onSight}. */
-    private static boolean sees(World world, int entity, String onSight) {
+    static boolean sees(World world, int entity, String onSight) {
         Senses s = onSight == null ? null : world.get(entity, Senses.class);
         return s != null && s.aware;
     }
@@ -207,6 +207,17 @@ public final class Brains {
             String onGiveUp) {
         return new CoverStates.Search(Objects.requireNonNull(nav, "nav"), squads, seconds, seed,
                 Objects.requireNonNull(onSight, "onSight"), Objects.requireNonNull(onGiveUp, "onGiveUp"));
+    }
+
+    /**
+     * Lives its day (F3-136): walks to where its {@link Schedule} says, looks as the spawn point does and plays the
+     * clip, on an {@code AnimationLayer} over the whole body. Changing to another state, or a conversation, interrupts
+     * it; afterwards it goes on with what is due then.
+     *
+     * @param onSight as in {@link #patrol}
+     */
+    public static AiState schedule(Schedules schedules, String onSight) {
+        return new ScheduleState(Objects.requireNonNull(schedules, "schedules"), onSight);
     }
 
     /** Whether it has stood long enough to go on. */

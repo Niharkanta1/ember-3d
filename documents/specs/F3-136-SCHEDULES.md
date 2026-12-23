@@ -1,6 +1,6 @@
 # F3-136 — A clock, and people with a day
 
-- Status: Approved 2026-12-23 with its defaults ("Approve, start")
+- Status: Implemented 2026-12-23 (I3-1390); approved 2026-12-23 with its defaults ("Approve, start")
 - Phase: 7c
 - Module / package: `kit.common` (`WorldClock`), `kit.ai` (schedules)
 - Depends on: F3-030 (brains), F3-100 (walkers), F3-098 (doors and links), F3-072 and F3-124 (environments)
@@ -78,3 +78,34 @@ check part `people` (6), the phone (5).
 
 ## Questions
 1. Is one game minute a real second, a day of 24 minutes, right? Default: yes; it is one number.
+
+## Implementation notes (I3-1390, 2026-12-23)
+- **`WorldClock` takes the `Time`,** as other systems do that work on no entity. It begins on day 1 at 8. Setting it
+  sends no `HourBegan`.
+- **`Schedules` is a system,** before the brains: it knows what is due, gives out seats, and takes people away and back.
+  It looks once a game minute, and once a second when the clock stands, for a flag may have changed. `nav(backend)` has
+  further people stand only where one can walk to.
+- **`DayPlan`** is the file, public for the editor. Added to it: `days` (1 to 7 of a week from day 1) for the conditions
+  by day, and `by`, the spawn point where somebody leaves the map and comes back. Without `by` they would vanish in the
+  middle of the village.
+- **Away** means that the entity and its children have no components but `Schedule` and `LevelNode`, as in an
+  `EntityPool`. Brains, bodies and pictures need no rule of their own. One comes back in a step, when nobody is in the
+  way.
+- **Seats** are side by side, 0.9 m apart. Who stands near plays no clip. When a seat gets free, whoever has waited
+  longest takes it.
+- **The clip** plays on the entity's `AnimationLayer` over the whole body, so it works over a state machine too. When a
+  line of a conversation plays a clip (`#anim`), somebody who sits stands from then until the conversation ends.
+- **`settle`** leaves out whoever is `Busy`. A character that already walked turns to
+  where it should look within a fraction of a second; one that was just loaded looks there at once.
+- **Criterion 1:** twelve people in a village of two houses; the last is at their place 1.3 game hours after the time.
+  Measured over ten days, nine of them at four times the speed, for which people walk no faster.
+- **Criterion 2** compares the places' tags. Who has which seat can differ after a flag has changed.
+- **Criterion 5, on the phone (debug build),** a whole step with physics while all twelve walk: 0.31 ms (95 %: 0.54 ms)
+  with walkers alone. The schedules and brains are 0.02 ms of it. **In a crowd of `ember-nav` it is 1.1 ms, over the
+  limit:** the crowd alone takes 0.8 ms, and 0.6 ms at its lowest quality. The ten days pass without a crowd, so
+  villages should do without.
+- **`VillageDayTest`** stands in demo-fps, which has a navmesh and physics, until `demo-rpg3d` has a village of its own.
+- **The editor** checks files and people and offers the schedules' IDs, tested without a window
+  (`DayPlansCheckTest`). The check part `people` in a window comes with I3-1400, which has the first people to show.
+- **Checked:** 3,161 tests, 0 failed, 6 skipped; the module checks; four Android debug builds; the editor's window
+  checks. The measurement on the phone came from a scene put into demo-fps for the time of the test.

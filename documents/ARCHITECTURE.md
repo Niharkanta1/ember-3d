@@ -77,10 +77,10 @@ Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-0
 
 | Package | Responsibility | May depend on (besides `ember-core`) | Phase |
 |---|---|---|---|
-| `kit.common` | Health, damage, triggers, pools, spawners, hit feedback; shared events and small component interfaces | — | 0 (port, I3-080) |
+| `kit.common` | Health, damage, triggers, pools, spawners, hit feedback, the world's clock (F3-136); shared events and small component interfaces | — | 0 (port, I3-080) |
 | `kit.character` | Character movement modes (top-down, later side view, third and first person) and abilities (dodge, later jumps, wall jumps, ledges) | `kit.common` | 2, 5 |
 | `kit.combat` | Weapons, projectiles and fire patterns, hits, damage zones, knockback, recoil | `kit.common` | 2 |
-| `kit.ai` | Perception, state machines and behaviour trees, swarm movement, walkers on any `NavBackend` (F3-100), cover and squads (F3-130) | `kit.common` | 2, 6 |
+| `kit.ai` | Perception, state machines and behaviour trees, swarm movement, walkers on any `NavBackend` (F3-100), cover and squads (F3-130), people with a day (F3-136) | `kit.common` | 2, 6 |
 | `kit.procgen` | Seeded room-graph generation from room modules, sectors, layout rules (ADR3-006); dungeons of tiles (F3-111) | `kit.common` | 3 |
 | `kit.stats` | Attributes and modifiers (upgrades, buffs) | `kit.common` | 4 |
 | `kit.inventory` | Items, pickups, loot tables, containers | `kit.common` | 4 |

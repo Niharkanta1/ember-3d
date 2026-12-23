@@ -2957,8 +2957,10 @@ public final class Editor {
                     this::changeComponents);
             prefabPanel.pictures = pictures();
             People people = new People(context.assets());
+            DayPlans dayPlans = new DayPlans(context.assets(), null);
             prefabPanel.names = (document, component, field) -> component.equals(People.COMPONENT)
-                    ? people.offers(field, document) : null;
+                    ? people.offers(field, document)
+                    : component.equals(DayPlans.COMPONENT) && field.equals("id") ? dayPlans.ids() : null;
         }
         return schema;
     }

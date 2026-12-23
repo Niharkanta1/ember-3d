@@ -64,7 +64,7 @@ final class Quests {
     }
 
     /** Whether some map has a spawn point of this tag; also when it cannot be known. */
-    private boolean place(String tag, World world, String map) {
+    boolean place(String tag, World world, String map) {
         if (has(exits.arrivals(world, map), tag)) {
             return true;
         }
