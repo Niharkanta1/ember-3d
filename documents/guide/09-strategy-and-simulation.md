@@ -7,8 +7,9 @@ against you. The worked examples are `demo-strategy`, a match against the comput
 You need maps ([chapter 07](07-editor.md)). How maps for these games are made is in the editor's pages
 [Strategy maps](editor/strategy.md) and [Colony maps](editor/colony.md).
 
-> **Status:** written for Phase 9 (G3-9) from the delivered code and the two demos. **Not read by the developer yet.**
+> **Status:** written for Phase 9 (G3-9) from the delivered code and the two demos.
 > Both games were played by scripts, on the desktop and on a phone; nobody has played them by hand.
+> The developer approved the chapter on 2026-12-23.
 
 ## 1. Play them first
 ```powershell

@@ -660,4 +660,4 @@ units the phone can carry. `kit.selection` picks and orders; a new `kit.strategy
 | I3-1570 A computer player | F3-150 | Implemented 2026-12-23 | I3-1540, I3-1550 |
 | I3-1580 `demo-strategy` and its budgets | F3-151 | Implemented 2026-12-23 | I3-1500, I3-1570 |
 | I3-1590 `demo-sim` and its budgets | F3-152 | Implemented 2026-12-23 | I3-1500, I3-1560 |
-| G3-9 Guide chapter `09-strategy-and-simulation.md` | — | Written 2026-12-23, **not read by the developer yet**; the exit gate | I3-1580, I3-1590 |
+| G3-9 Guide chapter `09-strategy-and-simulation.md` | — | Approved 2026-12-23; **the gate is met** | I3-1580, I3-1590 |

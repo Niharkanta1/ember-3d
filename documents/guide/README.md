@@ -17,6 +17,6 @@ One chapter per phase gate, written from the delivered code and demos and approv
 | [`07b-first-person.md`](07b-first-person.md) | 7b | Written 2026-12-23 (G3-7b); the developer has not read it yet |
 | [`07c-rpg.md`](07c-rpg.md) | 7c | Approved (G3-7c, 2026-12-23) |
 | [`08-racing.md`](08-racing.md) | 8 | Approved (G3-8, 2026-12-23) |
-| [`09-strategy-and-simulation.md`](09-strategy-and-simulation.md) | 9 | Written 2026-12-23, not read by the developer yet (G3-9) |
+| [`09-strategy-and-simulation.md`](09-strategy-and-simulation.md) | 9 | Approved (G3-9, 2026-12-23) |
 
 The editor has pages of its own in [`editor/`](editor/README.md), kept up to date with every change to it.
