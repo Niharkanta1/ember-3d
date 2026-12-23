@@ -1,22 +1,22 @@
 # F3-138 — Vehicles on ray-cast wheels
 
-- Status: Written 2026-12-23 for Phase 8 under the developer's standing approval ("proceed with the implementation without
-  the approval. choose recommended defaults", 2026-12-23); not reviewed by them yet
+- Status: Written 2026-12-23 for Phase 8 under the developer's standing approval ("proceed with the implementation
+  without the approval. choose recommended defaults", 2026-12-23); not reviewed by them yet
 - Phase: 8
 - Module / package: `kit.vehicle` (data, controls), `kit.physics` (the wheels)
 - Depends on: F3-060, F3-061 (bodies, rays), F3-105 (prefab children)
 - Tasks: I3-1410
 
 ## Goal
-A car is a prefab: a dynamic body with wheels as children. It drives, brakes, slides and lands believably, is tuned with a
-few numbers in the editor, and is steered by a person, a script or a driver through the same component.
+A car is a prefab: a dynamic body with wheels as children. It drives, brakes, slides and lands believably, is tuned with
+a few numbers in the editor, and is steered by a person, a script or a driver through the same component.
 
 ## Scope
 - **`Vehicle`** (component): power, top speed, brakes, steering angle at rest and at top speed, downforce, how far it
   leans; written: speed, gear and revs for sound, wheels on the ground, sliding.
 - **`Wheel`** (component of a child entity): radius, spring travel, stiffness, damping, grip, whether it steers, drives
-  and has the hand brake; written: on the ground, load, slip, contact point and normal. Its `Transform` is where it hangs
-  at rest; the system moves and turns it for the picture.
+  and has the hand brake; written: on the ground, load, slip, contact point and normal. Its `Transform` is where it
+  hangs at rest; the system moves and turns it for the picture.
 - **`VehicleControl`** (component): throttle, brake, steer, hand brake, each -1 or 0 to 1. The brake drives backwards
   once the car stands.
 - **`VehicleControlsSystem`:** a person's input for the car with `PlayerDriver`; steering is eased for keys.
@@ -25,11 +25,12 @@ few numbers in the editor, and is steered by a person, a script or a driver thro
 - **`Surface`** (component of a ground body): `grip` and `drag`, so grass slows and ice slides.
 
 ## Non-goals
-Gearboxes one shifts by hand, damage to the body, trailers, tracks and motorcycles, tyre wear, a simulation of real cars.
+Gearboxes one shifts by hand, damage to the body, trailers, tracks and motorcycles, tyre wear, a simulation of real
+cars.
 
 ## Decision: our own wheels, not Jolt's vehicle constraint
-ADR3-005 left this to be checked. xJolt 5.3 has `WheeledVehicleController`, but it needs a listener and a tester of its own
-kept alive in native memory, more xJolt types behind `ember-physics`, and tuning by engine curves and differentials.
+ADR3-005 left this to be checked. xJolt 5.3 has `WheeledVehicleController`, but it needs a listener and a tester of its
+own kept alive in native memory, more xJolt types behind `ember-physics`, and tuning by engine curves and differentials.
 Four rays and forces over the public `Physics` API give the arcade handling the roadmap asks for, and can be read and
 changed. The constraint stays possible later behind the same components.
 

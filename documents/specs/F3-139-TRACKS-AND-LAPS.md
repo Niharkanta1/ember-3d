@@ -1,27 +1,28 @@
 # F3-139 — Tracks, checkpoints and laps
 
-- Status: Written 2026-12-23 for Phase 8 under the developer's standing approval ("proceed with the implementation without
-  the approval. choose recommended defaults", 2026-12-23); not reviewed by them yet
+- Status: Written 2026-12-23 for Phase 8 under the developer's standing approval ("proceed with the implementation
+  without the approval. choose recommended defaults", 2026-12-23); not reviewed by them yet
 - Phase: 8
 - Module / package: `kit.vehicle`
 - Depends on: F3-138, F3-062 (levels), F3-063 (`PathPoint` as the pattern)
 - Tasks: I3-1420
 
 ## Goal
-A closed track is a row of points in a map. From it come laps that cannot be shortened, places, times, the way back after
-an accident, and what drivers need to know.
+A closed track is a row of points in a map. From it come laps that cannot be shortened, places, times, the way back
+after an accident, and what drivers need to know.
 
 ## Scope
 - **`TrackPoint`** (component of map objects): track name, order, half width. The editor draws the middle line and both
   edges, and says when something is wrong.
-- **`Track`:** a closed smooth curve through the points, sampled every metre: place, direction, width and bend at a distance;
-  the nearest distance for a place, looked for near the last one.
+- **`Track`:** a closed smooth curve through the points, sampled every metre: place, direction, width and bend at a
+  distance; the nearest distance for a place, looked for near the last one.
 - **`Racer`** (component): written: distance, lap, place, times, wrong way, finished.
 - **`RaceSystem`:** countdown (cars held), checkpoints as equal parts of the track that must be passed in order, laps,
   places, finish; `putBack` onto the track; events `RaceStarted`, `LapDone`, `RaceFinished`, `WrongWay`.
 
 ## Non-goals
-Open tracks from A to B, forks, championships over several races, ghosts, saving more than a best time (the game does it).
+Open tracks from A to B, forks, championships over several races, ghosts, saving more than a best time (the game does
+it).
 
 ## API sketch
 ```java
