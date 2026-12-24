@@ -59,6 +59,7 @@ final class EmberShader extends PBRShader {
     final int window;
     /** Writes only the depth of a {@link EmberShaderProvider#WINDOW_SPLIT} part. */
     final boolean depthOnly;
+    private Surroundings.Places surroundings;
     private int uWindow;
     private int uWindowStyle;
     private int uWindowMask;
@@ -100,6 +101,7 @@ final class EmberShader extends PBRShader {
         uWindow = program.fetchUniformLocation("u_emberWindow", false);
         uWindowStyle = program.fetchUniformLocation("u_emberWindowStyle", false);
         uWindowMask = program.fetchUniformLocation("u_emberWindowMask", false);
+        surroundings = new Surroundings.Places(program);
         fogSky = (extras & ExtrasAttribute.FOG_SKY) != 0 ? new SkyUniforms(program) : null;
         paramLocations = new int[params.size()];
         for (int i = 0; i < paramLocations.length; i++) {
@@ -216,6 +218,10 @@ final class EmberShader extends PBRShader {
         if (uWindowMask >= 0) {
             Texture mask = provider.frame.window.mask;
             program.setUniformi(uWindowMask, context.textureBinder.bind(mask != null ? mask : provider.white()));
+        }
+        if (surroundings.used() && provider.frame.surroundings != null) {
+            provider.frame.surroundings.set(program, surroundings,
+                    a == null ? null : a.lights != null ? a.lights.probes : a.probes, context);
         }
         if (uShade >= 0 && provider.frame.shade != null) {
             program.setUniformi(uShade, context.textureBinder.bind(provider.frame.shade.texture()));

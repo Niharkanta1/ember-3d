@@ -799,7 +799,8 @@ final class PrefabPanel {
 
     private boolean isOfKind(String id, String kind) {
         return assets.contains(id) && (kind == null
-                || (kind.equals("prefab") ? Editor.isPrefab(assets, id) : kind.equals(assets.type(id))));
+                || (kind.equals("probe") ? ProbeTools.isPicture(assets, id)
+                : kind.equals("prefab") ? Editor.isPrefab(assets, id) : kind.equals(assets.type(id))));
     }
 
     /** The kind of asset a text field names, judged by its name; null when it is not known to name one. */
@@ -808,6 +809,9 @@ final class PrefabPanel {
         if (name.equals("model") || component.equals("Model") && name.equals("asset")
                 || component.equals("DetailLevels")) {
             return "model";
+        }
+        if (component.equals("ReflectionProbe") && name.equals("picture")) {
+            return "probe";
         }
         for (String kind : new String[] {"material", "environment", "sound", "music", "prefab"}) {
             if (name.contains(kind)) {

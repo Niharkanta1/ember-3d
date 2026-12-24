@@ -235,6 +235,9 @@ public final class ManifestTool {
         } else if (ext.equals("navmesh")) {
             type = "binary";   // written by bakeNavMeshes (F3-099)
             id = "nav." + name(file, ".navmesh");
+        } else if (path.toLowerCase(Locale.ROOT).endsWith(".probe.hdr")) {
+            type = "binary";   // the picture of a reflection probe, taken by the editor (F3-154)
+            id = "probe." + name(file, ".probe.hdr");
         } else if (path.startsWith("prefabs/") && ext.equals("json")) {
             type = "prefab";
             id = path.substring("prefabs/".length(), path.length() - ".json".length());
@@ -302,7 +305,7 @@ public final class ManifestTool {
             String top = topFolder(path);
             id = (music ? "music" : top == null || top.equals("sfx") || top.equals("sounds") ? "sfx" : singular(top))
                     + "." + rest(path, music ? "music" : top);
-        } else if (IMAGES.contains(ext)) {
+        } else if (IMAGES.contains(ext) || ext.equals("hdr")) {   // .hdr: a sky (F3-154)
             type = "texture";
             id = generalId(path);
         } else {

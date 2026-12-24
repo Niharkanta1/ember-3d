@@ -319,6 +319,15 @@ class ComponentSchemaTest {
                  "help": "how far outside it begins" },
                       "priority": { "kind": "int", "default": 0, "help": "the higher one lies over the others" }
                     },
+                    "ReflectionProbe": {
+                      "size": { "kind": "vector3", "default": [10, 4, 10], "min": 0, "unit": "m",\
+                 "help": "from side to side; best where the walls are" },
+                      "margin": { "kind": "float", "default": 1, "min": 0, "unit": "m",\
+                 "help": "over how much it changes to the next one" },
+                      "intensity": { "kind": "float", "default": 1, "min": 0, "help": "times its light and reflections" },
+                      "picture": { "kind": "string", "default": "",\
+                 "help": "a picture taken by the editor; empty: taken when the map is loaded" }
+                    },
                     "Collider": {
                       "shape": { "kind": "enum", "values": ["CIRCLE", "BOX", "POLYGON"], "default": "CIRCLE" },
                       "radius": { "kind": "float", "default": 0.5, "min": 0, "unit": "m", "help": "of a CIRCLE" },

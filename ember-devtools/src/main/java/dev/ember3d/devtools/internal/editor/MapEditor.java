@@ -22,6 +22,7 @@ import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.travel.MapExit;
 import dev.ember3d.kit.travel.MapExitSystem;
+import dev.ember3d.render.QualityTier;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.scene3d.LevelLoader;
 import dev.ember3d.scene3d.LevelNode;
@@ -74,6 +75,9 @@ final class MapEditor {
         /** Asks for a name and makes a prefab of the selection. */
         void makePrefab();
 
+        /** Takes the picture of the selected reflection probe into a file (F3-154). */
+        void takeProbe();
+
         /** Writes changes of the main object into its prefab: the keys of its {@code set} that fit. */
         void applyToPrefab(Predicate<String> keys);
 
@@ -99,6 +103,8 @@ final class MapEditor {
     private static final Map<String, String> MADE = new LinkedHashMap<>();
     /** Lights are put down so many metres above what was clicked. */
     private static final float LIGHT_HEIGHT = 2.5f;
+    /** And probes, so that their box stands on it. */
+    private static final float PROBE_HEIGHT = 1.5f;
 
     static {
         MADE.put("(point light)", "\"set\": { \"PointLight.intensity\": 10, \"PointLight.range\": 8 }");
@@ -106,6 +112,7 @@ final class MapEditor {
                 + "\"set\": { \"SpotLight.intensity\": 25, \"SpotLight.range\": 10 }");
         MADE.put("(sun light)", "\"rotation\": [30, 50, 0], \"set\": { \"DirectionalLight.intensity\": 3 }");
         MADE.put("(environment area)", "\"set\": { \"EnvironmentArea.halfSize\": [5, 3, 5] }");
+        MADE.put("(reflection probe)", "\"set\": { \"ReflectionProbe.size\": [6, 3, 6] }");
     }
     private static final String NEW_TILES = "(new tile map)";
     private static final Set<String> NOT_MADE_BY_WORDS = Set.of("Transform", "Model", "LevelNode", "SpawnPoint");
@@ -139,6 +146,7 @@ final class MapEditor {
     private List<String> problems = List.of();
     private List<String> warnings = List.of();   // of exits; the map can be played all the same (F3-126)
     private final Exits exits;
+    private final ProbeTools probes;
     private final People people;
     private final Quests quests;
     private final DayPlans dayPlans;
@@ -209,6 +217,7 @@ final class MapEditor {
         this.scene = scene;
         this.hierarchy = new HierarchyPanel(this, previews, changes);
         this.components = new PrefabPanel(context.assets(), schema, null, this::changeComponents);
+        this.probes = new ProbeTools(context.assets(), renderer);
         this.exits = new Exits(context.assets(), previews);
         this.people = new People(context.assets());
         this.quests = new Quests(context.assets(), exits);
@@ -272,6 +281,9 @@ final class MapEditor {
     /** The editor has closed or opens something else. */
     void leave() {
         stopPlacing();
+        if (world != null) {
+            probes.clear(world);
+        }
         place.leave();
         if (view != null) {
             view.clear();
@@ -1075,7 +1087,7 @@ final class MapEditor {
     void placeMade(String what) {
         startPlacing(new JsonReader().parse("{ " + MADE.get(what) + " }"),
                 what.substring(1, what.length() - 1).replace(' ', '-'));
-        raised = what.endsWith("light)") ? LIGHT_HEIGHT : 0f;
+        raised = what.endsWith("light)") ? LIGHT_HEIGHT : what.endsWith("probe)") ? PROBE_HEIGHT : 0f;
     }
 
     World world() {
@@ -1185,7 +1197,7 @@ final class MapEditor {
     private boolean isNotGhost(int entity) {
         for (int e = entity; e != World.NONE; e = world.has(e, Transform.class) ? world.transforms().getParent(e)
                 : World.NONE) {
-            if (e == ghost) {
+            if (e == ghost || probes.isBall(e)) {
                 return false;
             }
         }
@@ -1231,6 +1243,7 @@ final class MapEditor {
     void shapes() {
         roomShapes();
         place.shapes();
+        probes.follow(world, placing != null || selected.size() != 1 ? World.NONE : mainEntity());
         int main = mainEntity();
         IntArray entities = selectedEntities();
         for (int i = 0; i < Math.min(entities.size, MAX_BOXES); i++) {
@@ -1429,6 +1442,9 @@ final class MapEditor {
                 }
                 ImGui.separator();
                 exitSection();
+                if (!several) {
+                    probeSection();
+                }
                 if (tiles) {
                     ImGui.beginDisabled(several);
                     if (ImGui.button("Edit tiles")) {
@@ -1573,6 +1589,12 @@ final class MapEditor {
         });
     }
 
+    void moveTo(float x, float y, float z) {
+        int number = main().number();
+        changes.change("move " + number, "Move " + what(), state -> state.withAll(
+                List.of(state.item(number).withNumbers("position", x, y, z))));
+    }
+
     /** A property with fixed values, or none. */
     private void word(String key, List<String> values) {
         String now = main().text(key);
@@ -1601,6 +1623,39 @@ final class MapEditor {
     }
 
     // ---- Overrides ----
+
+    /** The picture of a reflection probe, and the ball to look at (F3-154). */
+    private void probeSection() {
+        if (!ProbeTools.isProbe(world, mainEntity())) {
+            return;
+        }
+        boolean flat = renderer.qualityTier() == QualityTier.LOW_POLY;
+        ImGui.beginDisabled(flat);
+        if (ImGui.button("Take its picture")) {
+            scene.takeProbe();
+        }
+        ImGui.setItemTooltip("into a file, which the game reads instead of taking one while it loads the map;\n"
+                + "take it again after the room was changed");
+        ImGui.sameLine();
+        if (ImGui.checkbox("Chrome ball", probes.showsBall)) {
+            showChrome(!probes.showsBall);
+        }
+        ImGui.endDisabled();
+        ImGui.setItemTooltip("shows in the middle of the box what things in it reflect");
+        if (flat) {
+            ImGui.textDisabled("SEMIREALISTIC only: this game does not use it");
+        }
+        ImGui.separator();
+    }
+
+    void showChrome(boolean on) {
+        probes.showsBall = on;
+    }
+
+    /** The picture of the selected probe as a file, or null. */
+    byte[] probePicture() {
+        return probes.picture(world, mainEntity());
+    }
 
     private void prefabButtons(MapDocument.Item item) {
         if (ImGui.button("Make prefab...")) {

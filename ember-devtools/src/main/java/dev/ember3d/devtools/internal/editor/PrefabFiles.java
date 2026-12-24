@@ -172,7 +172,7 @@ final class PrefabFiles {
         SafeWrite.write(inside(assetsDir, path), bytes);
     }
 
-    private static Path inside(Path assetsDir, String path) throws IOException {
+    static Path inside(Path assetsDir, String path) throws IOException {
         Path root = assetsDir.toAbsolutePath().normalize();
         Path file = root.resolve(path).normalize();
         if (!file.startsWith(root) || file.equals(root)) {

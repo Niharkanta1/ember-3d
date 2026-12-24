@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.math.Rectangle;
 import dev.ember3d.core.PublicApi;
+import dev.ember3d.ecs.World;
 
 /**
  * The world renderer (F3-004), available as {@code context.renderer()}. In Phase 0 it owns the world camera and clears
@@ -73,6 +74,21 @@ public interface Renderer {
      * An environment file's {@code "exposure"} and {@code "toneMap"} are used in place of these.
      */
     Exposure exposure();
+
+    /**
+     * Light and reflections from the sky, and the pictures of {@link ReflectionProbe}s (F3-154); on
+     * {@link QualityTier#SEMIREALISTIC} alone.
+     */
+    SkyLight skyLight();
+
+    /**
+     * Takes the picture of a {@link ReflectionProbe} now, as the content of a {@code .probe.hdr} file for its
+     * {@link ReflectionProbe#picture} (F3-154). For editors: it takes up to 30 ms.
+     *
+     * @param probe an entity with a {@code Transform} and a {@code ReflectionProbe}
+     * @return null when it has no size, and on {@link QualityTier#LOW_POLY}
+     */
+    byte[] probePicture(World world, int probe);
 
     /** Materials and shaders (F3-011): asset materials, materials made in code, and shader warm-up. */
     Materials materials();

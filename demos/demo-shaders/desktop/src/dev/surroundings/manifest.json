@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "assets": [
+    {
+      "id": "model.things",
+      "path": "models/things.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "model.plate",
+      "path": "models/plate.gltf",
+      "type": "model",
+      "group": "global"
+    },
+    {
+      "id": "texture.lamps",
+      "path": "textures/lamps.hdr",
+      "type": "texture",
+      "group": "global"
+    },
+    {
+      "id": "texture.damaged",
+      "path": "textures/damaged.hdr",
+      "type": "texture",
+      "group": "global"
+    },
+    {
+      "id": "env.lamps",
+      "path": "environments/lamps.env.json",
+      "type": "environment",
+      "group": "global"
+    },
+    {
+      "id": "env.damaged",
+      "path": "environments/damaged.env.json",
+      "type": "environment",
+      "group": "global"
+    },
+    {
+      "id": "env.morning",
+      "path": "environments/morning.env.json",
+      "type": "environment",
+      "group": "global"
+    },
+    {
+      "id": "env.noon",
+      "path": "environments/noon.env.json",
+      "type": "environment",
+      "group": "global"
+    },
+    {
+      "id": "env.evening",
+      "path": "environments/evening.env.json",
+      "type": "environment",
+      "group": "global"
+    },
+    {
+      "id": "env.night",
+      "path": "environments/night.env.json",
+      "type": "environment",
+      "group": "global"
+    },
+    {
+      "id": "env.day",
+      "path": "environments/day.env.json",
+      "type": "environment",
+      "group": "global"
+    }
+  ]
+}

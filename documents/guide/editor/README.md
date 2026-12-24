@@ -26,6 +26,7 @@ a level and ties the pages together.
 | [The Object panel](inspector.md) | Values of one object or many, help for your own components | I3-1150, 2026-12-22 |
 | [Materials](materials.md) | Changing and making materials on a ball, a cube or a model | I3-1150, 2026-12-22 |
 | [Environment, lights and post effects](environment.md) | Sky, sun, fog, bloom and other effects, lights, areas with their own mood, day and night | I3-1155, 2026-12-22 |
+| [Light and reflections from around](reflections.md) | Reflection probes for rooms, the chrome ball, `.hdr` pictures as sky | I3-1610, 2026-12-24 |
 | [Tile maps](tiles.md) | Painting houses and dungeons: rooms, doors, stairs, storeys, copying and stamps; making a tile set; the files | I3-1180, 2026-12-23 |
 | [Dungeons](dungeons.md) | Throwing dungeons by seed, keeping rooms, drawing them in the plan, turning them into maps; the rules; dungeons in a game | I3-1200, 2026-12-23 |
 | [Terrain](terrain.md) | Making and sculpting a landscape: brushes, stamps, rain, holes; layers, paths and water; grass, trees and painted objects; the files; the ground in a game | I3-1240, 2026-12-23 |

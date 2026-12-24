@@ -671,7 +671,7 @@ it chooses how many lights are drawn. Phones and `LOW_POLY` keep what they have;
 |---|---|---|---|
 | S3-06 The semirealistic pipeline | spike | Run 2026-12-23, finding accepted (`spikes/S3-06-SEMIREALISTIC-PIPELINE.md`) | — |
 | I3-1600 Light brighter than white: HDR, exposure and tone mapping | F3-153 | Implemented 2026-12-23 | S3-06 |
-| I3-1610 Light and reflections from the surroundings | F3-154 | Ready | I3-1600 |
+| I3-1610 Light and reflections from the surroundings | F3-154 | Implemented 2026-12-24 | I3-1600 |
 | I3-1620 Shadows near and far, and shadows of lamps | F3-155 | Ready | S3-06 |
 | I3-1630 Many lights at once | F3-156 | Ready | S3-06, I3-1600 |
 | I3-1635 Fog that catches the light, and a night sky | F3-166 | Ready | I3-1600, I3-1620, I3-1630 |

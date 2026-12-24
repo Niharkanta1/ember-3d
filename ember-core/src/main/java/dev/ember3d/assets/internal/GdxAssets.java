@@ -366,7 +366,9 @@ public final class GdxAssets implements Assets, Disposable {
         } else if (entry.type() == AssetManifest.Type.FREETYPE) {
             m.load(entry.key(), BitmapFont.class, FontLoading.parameters(entry.path(), entry.font()));
         } else if (entry.type() == AssetManifest.Type.TEXTURE) {
-            m.load(entry.path(), Texture.class, new ColourTextures.Parameter());
+            ColourTextures.Parameter colours = new ColourTextures.Parameter();
+            colours.strict = m != manager;   // only being tried, for a hot reload
+            m.load(entry.path(), Texture.class, colours);
         } else if (entry.type() == AssetManifest.Type.MODEL && !bakes(entry).isEmpty()) {
             m.load(entry.path(), SceneAsset.class, new ModelLoading.Baking(bakes(entry)));
         } else {

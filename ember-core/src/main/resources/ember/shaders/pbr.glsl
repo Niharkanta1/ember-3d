@@ -1,7 +1,7 @@
 // Ember3D shader chunk "ember/pbr.glsl" (F3-011): glTF metal-rough PBR lighting, fragment stage.
 // Vendored from gdx-gltf 2.3.0 (pbr.fs.glsl), Copyright mgsx-dev, Apache License 2.0; see NOTICE in this folder.
 // Changes: main() became ember_pbrColor(baseColor); the shadow goes through the hook EMBER_SHADOW_TERM;
-// ambient light comes from EMBER_AMBIENT (F3-072); EMBER_SHADOW_FADE (F3-073).
+// light from the surroundings (F3-154); ambient light comes from EMBER_AMBIENT (F3-072); EMBER_SHADOW_FADE (F3-073).
 #include "ember/functions.glsl"
 
 // force unlitFlag when there is no lighting
@@ -139,7 +139,19 @@ vec3 ember_pbrColor(vec4 baseColor)
 
     // Calculate lighting contribution from image based lighting source (IBL)
 
-#if defined(USE_IBL) && defined(ambientLightFlag)
+#if defined(emberSurroundingsFlag) && !defined(EMBER_DRAWN_LIGHT)
+    vec2 emberReflectance = ember_reflectance(perceptualRoughness, NdotV);
+    float emberAll = emberReflectance.x + emberReflectance.y;
+    // what a rough surface's facets send to each other comes out after more bounces, each with the surface's colour
+    vec3 emberMirror = (specularColor * emberReflectance.x + emberReflectance.y * reflectance90) * specularWeight
+            / (1.0 - specularColor * (1.0 - emberAll));
+    // the matt part gets what is not reflected; diffuseColor has 0.96 of it already
+    float emberMatt = (1.0 - 0.04 * emberReflectance.x - emberReflectance.y) / 0.96;
+    f_diffuse += ember_softLight(n) * diffuseColor * emberMatt;
+    f_specular += ember_reflected(n, reflection, perceptualRoughness) * emberMirror;
+    f_transmission += ember_reflected(-v, -v, perceptualRoughness) * diffuseColor;
+    vec3 ambientColor = vec3(0.0, 0.0, 0.0);
+#elif defined(USE_IBL) && defined(ambientLightFlag)
     PBRLightContribs contribIBL = getIBLContribution(pbrSurface, n, reflection);
     f_diffuse += contribIBL.diffuse * EMBER_AMBIENT(n);
     f_specular += contribIBL.specular * EMBER_AMBIENT(n);

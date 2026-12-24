@@ -60,7 +60,10 @@ public final class ShaderFiles {
      * Names of the engine's uniforms without {@code u_}: the header's built-ins and every uniform of the engine chunks
      * ({@code ember/shaders}). A parameter with one of these names would declare its uniform twice.
      */
-    public static final Set<String> ENGINE_UNIFORMS = Set.of("emberStops", "emberAutoShare", "emberAdapted",
+    public static final Set<String> ENGINE_UNIFORMS = Set.of("emberCubeA", "emberCubeB", "emberShareA",
+            "emberShareB", "emberBoxA", "emberBoxB", "emberMiddleA", "emberMiddleB",
+            "emberPoint", "emberPicture", "emberPart", "emberGamma", "emberSource", "emberRoughness", "emberSize",
+            "emberSamples", "emberLevel", "emberStops", "emberAutoShare", "emberAdapted",
             "emberAdaptRange", "time", "deltaTime", "screenSize", "cameraNearFar",
             "modelFlash", "modelTint", "emberPoses", "emberPoseFirst", "sceneDepth", "ambientBelow", "emberFogSky", "emberFogLow", "emberFogLowColor", "emberShade", "emberShadeArea",
             "emberShadowStrength", "wind", "emberWindow", "emberWindowStyle", "emberWindowMask",

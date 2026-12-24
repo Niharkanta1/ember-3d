@@ -37,6 +37,7 @@ import dev.ember3d.render.MaterialParams;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.Outline;
 import dev.ember3d.render.PointLight;
+import dev.ember3d.render.ReflectionProbe;
 import dev.ember3d.render.SpotLight;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -137,6 +138,8 @@ public final class ComponentRegistry {
         registerDrawing(CameraZone.class, new CameraZoneDrawing());
         register(EnvironmentArea.class, EnvironmentArea::new);   // F3-124
         registerDrawing(EnvironmentArea.class, new EnvironmentAreaDrawing());
+        register(ReflectionProbe.class, ReflectionProbe::new);   // F3-154
+        registerDrawing(ReflectionProbe.class, new ReflectionProbeDrawing());
         register(Collider.class, Collider::new);   // F3-023
         register(Mover.class, Mover::new);
         register(Animator.class, Animator::new);   // F3-026

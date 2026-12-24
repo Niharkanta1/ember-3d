@@ -18,6 +18,7 @@ import dev.ember3d.devtools.internal.editor.PlayedFiles;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.EnvironmentValues;
 import dev.ember3d.render.Environments;
+import dev.ember3d.render.QualityTier;
 import imgui.ImGui;
 import imgui.flag.ImGuiPopupFlags;
 import java.io.IOException;
@@ -291,6 +292,11 @@ public final class EditorChecks {
         }
         if ("environment".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-124
             environments();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("probes".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-154
+            probes();
             then(() -> Gdx.app.exit());
             return;
         }
@@ -1122,6 +1128,108 @@ public final class EditorChecks {
         }
         after(3, () -> pointer(dot[0] + right, dot[1] + down, false));
         after(4, () -> { });
+    }
+
+    private Color centre;
+
+    /** A bit of the chrome ball, beside the arrows in its middle. */
+    private void centre() {
+        float[] at = new float[2];
+        inEditor(e -> System.arraycopy(e.onScreenForCheck(), 0, at, 0, 2));
+        Pixmap shot = Pixmap.createFromFrameBuffer(Math.round(at[0]) - 26,
+                Gdx.graphics.getHeight() - Math.round(at[1]) - 14, 16, 16);
+        centre = new Color(0f, 0f, 0f, 1f);
+        for (int i = 0; i < 256; i++) {
+            Color c = new Color(shot.getPixel(i % 16, i / 16));
+            centre.r += c.r / 256f;
+            centre.g += c.g / 256f;
+            centre.b += c.b / 256f;
+        }
+        shot.dispose();
+    }
+
+    /** F3-154, criterion 4: the yard's cave gets a probe, on the tier that has them. */
+    private void probes() {
+        then(() -> change("config.devMode = devMode;", "config.devMode = devMode; "
+                + "config.qualityTier = dev.ember3d.render.QualityTier.SEMIREALISTIC;"));
+        open("demo-physics");
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.yard")));
+        after(30, () -> {
+            expect(program.host().game().context().renderer().qualityTier() == QualityTier.SEMIREALISTIC,
+                    "the game must run on SEMIREALISTIC");
+            stepsBefore = program.openFile().steps();
+            inEditor(e -> e.placeForCheck("(reflection probe)"));
+        });
+        clickAt(560f, 330f);
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        after(5, () -> {
+            expect(program.openFile().steps() == stepsBefore + 1
+                    && scene().selected().equals(List.of("reflection-probe-1")),
+                    "a click must place a probe: " + scene().selected());
+            inEditor(e -> e.moveForCheck(-14f, 1.2f, 13f));
+        });
+        after(3, () -> program.host().inside(() -> program.host().tools().selectObject("cave-roof")));
+        after(3, () -> key(GLFW.GLFW_KEY_H, 0));   // hidden, to see into the cave
+        after(5, () -> program.host().inside(() -> program.host().tools().selectObject("reflection-probe-1")));
+        after(3, () -> key(GLFW.GLFW_KEY_KP_DECIMAL, 0));
+        for (int i = 0; i < 5; i++) {   // nearer
+            after(3, () -> {
+                long window = ((Lwjgl3Graphics) Gdx.graphics).getWindow().getWindowHandle();
+                var wheel = GLFW.glfwSetScrollCallback(window, null);
+                GLFW.glfwSetScrollCallback(window, wheel);
+                pointer(783f, 400f, false);
+                wheel.invoke(window, 0, 1);
+            });
+        }
+        drag(() -> dotAt(0), 40f, 10f);
+        after(5, () -> {
+            float now = dotAt(0)[2];
+            say("half of the box was dragged from %.2f to %.2f m", dot[2], now);
+            expect(dot[2] == 3f && Math.abs(now - 3f) > 0.05f, "a drag of a dot must change the size: " + now);
+        });
+        picture("probe", 20);
+        after(3, () -> {
+            centre();
+            dot = new float[] {centre.r, centre.g, centre.b};
+            inEditor(e -> e.chromeForCheck(false));
+        });
+        after(5, () -> {
+            float[] ball = dot;
+            centre();
+            float off = Math.abs(ball[0] - centre.r) + Math.abs(ball[1] - centre.g) + Math.abs(ball[2] - centre.b);
+            say("the ball's colour is %.3f off from what is behind it", off);
+            expect(off > 0.1f, "the ball must be where it is looked at");
+            inEditor(e -> e.chromeForCheck(true));
+            inEditor(Editor::takeProbe);
+        });
+        steps.add(new Step(() -> frames >= 400 || frames >= 5 && named(), () -> {
+            expect(named(), "the probe must name its picture");
+            Path file = assets().resolve("probes/yard-reflection-probe-1.probe.hdr");
+            expect(Files.exists(file), "the picture must be a file: " + file);
+            fileBefore = readBytes(file);
+            say("the picture has %d kB", fileBefore.length / 1024);
+        }));
+        picture("probe-taken", 30);
+        after(3, () -> {
+            float[] taken = dot;
+            centre();
+            say("the ball: %.3f %.3f %.3f before, %.3f %.3f %.3f from the file", taken[0], taken[1], taken[2], centre.r,
+                    centre.g, centre.b);
+            expect(Math.abs(taken[0] - centre.r) + Math.abs(taken[1] - centre.g) + Math.abs(taken[2] - centre.b)
+                    < 0.02f, "the picture must look the same from the file");
+            inEditor(Editor::takeProbe);
+        });
+        after(200, () -> {
+            byte[] again = readBytes(assets().resolve("probes/yard-reflection-probe-1.probe.hdr"));
+            expect(Arrays.equals(again, fileBefore), "a second picture of the same room must be the same file");
+        });
+    }
+
+    private boolean named() {
+        String[] picture = new String[1];
+        inEditor(e -> picture[0] = e.probeForCheck());
+        return "probe.yard-reflection-probe-1".equals(picture[0]);
     }
 
     private void environments() {

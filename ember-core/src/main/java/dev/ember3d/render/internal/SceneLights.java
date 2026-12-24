@@ -118,6 +118,10 @@ public final class SceneLights implements Disposable {
     final ExtrasAttribute extras = new ExtrasAttribute();
     /** Whether the renderer's ground shade is on this frame (F3-147). */
     boolean groundShade;
+    /** Whether light comes from the surroundings (F3-154), and how much of the sky's. */
+    private final boolean surroundings;
+    private float skyLight;
+    private final float[] skyMean = new float[3];
     private final AmbientBelowAttribute ambientBelow = new AmbientBelowAttribute();
     /** What ambient light on faces that look down has more than on those that look up (F3-072); may be negative. */
     final Vector3 below = ambientBelow.value;
@@ -130,6 +134,7 @@ public final class SceneLights implements Disposable {
     /** Lights for a tier; {@code shadowFactory} makes the shadow light for a map size (needs OpenGL). */
     public SceneLights(QualityTier tier, IntFunction<DirectionalShadowLight> shadowFactory) {
         this.slots = slots(tier);
+        this.surroundings = tier != QualityTier.LOW_POLY;
         this.shadowFactory = shadowFactory;
     }
 
@@ -191,6 +196,10 @@ public final class SceneLights implements Disposable {
         below.set((v[EnvironmentStage.AMBIENT_GROUND] - v[EnvironmentStage.AMBIENT_SKY]) * bright,
                 (v[EnvironmentStage.AMBIENT_GROUND + 1] - v[EnvironmentStage.AMBIENT_SKY + 1]) * bright,
                 (v[EnvironmentStage.AMBIENT_GROUND + 2] - v[EnvironmentStage.AMBIENT_SKY + 2]) * bright);
+        skyLight = surroundings && stage.look.sky ? v[EnvironmentStage.SKY_LIGHT] : 0f;
+        for (int i = 0; i < 3; i++) {
+            skyMean[i] = (v[EnvironmentStage.SKY_TOP + i] + v[EnvironmentStage.SKY_HORIZON + i]) * 0.5f;
+        }
         env.set(ambient);
         if (below.isZero()) {
             env.remove(AmbientBelowAttribute.TYPE);
@@ -410,9 +419,12 @@ public final class SceneLights implements Disposable {
     }
 
     /** About what a white thing in the open looks like this frame, on the screen's scale (F3-120). */
-    void open(Color out) {
+    void open(Color out, float skyIntensity) {
         out.set(ambient.color.r + below.x * 0.5f, ambient.color.g + below.y * 0.5f, ambient.color.b + below.z * 0.5f,
                 1f);
+        out.r += (skyMean[0] * skyIntensity - out.r) * skyLight;
+        out.g += (skyMean[1] * skyIntensity - out.g) * skyLight;
+        out.b += (skyMean[2] * skyIntensity - out.b) * skyLight;
         for (int i = 0; i < directional.size; i++) {
             com.badlogic.gdx.graphics.g3d.environment.DirectionalLight sun = directional.get(i);
             float part = 0.3f * (sun instanceof DirectionalLightEx ? ((DirectionalLightEx) sun).intensity : 1f);
@@ -571,6 +583,9 @@ public final class SceneLights implements Disposable {
             if (softness > 0 || extras.shadowStrength < 1f || look.shadowFade) {
                 bits |= ExtrasAttribute.SHADOW_FADE;
             }
+        }
+        if (surroundings) {
+            bits |= ExtrasAttribute.SURROUNDINGS;
         }
         if (groundShade) {
             bits |= ExtrasAttribute.GROUND_SHADE;

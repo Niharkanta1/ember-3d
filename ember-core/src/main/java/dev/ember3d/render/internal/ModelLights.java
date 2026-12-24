@@ -16,6 +16,8 @@ final class ModelLights {
     final Environment environment = new Environment();
     final PointLightsAttribute points = new PointLightsAttribute();
     final SpotLightsAttribute spots = new SpotLightsAttribute();
+    /** The reflection probes it is in (F3-154). */
+    final ProbeChoice probes = new ProbeChoice();
     /** Bounding sphere in model space. */
     float localX;
     float localY;

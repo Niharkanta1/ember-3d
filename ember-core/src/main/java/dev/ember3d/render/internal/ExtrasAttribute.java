@@ -21,6 +21,9 @@ final class ExtrasAttribute extends Attribute {
     /** The ground shade is on (F3-147). */
     static final int GROUND_SHADE = 64;
 
+    /** Light and reflections from the surroundings (F3-154). */
+    static final int SURROUNDINGS = 128;
+
     /** Pictures the fog reads; with fewer in the sky the rest have weight 0, so a blend compiles nothing. */
     static final int FOG_PICTURE_COUNT = 2;
 
@@ -66,6 +69,9 @@ final class ExtrasAttribute extends Attribute {
         int softness = bits / SOFTNESS & 3;
         if (softness > 0) {
             b.append("#define EMBER_SHADOW_SOFTNESS ").append(softness).append('\n');
+        }
+        if ((bits & SURROUNDINGS) != 0) {
+            b.append("#define emberSurroundingsFlag\n");
         }
         if ((bits & GROUND_SHADE) != 0) {
             b.append("#define emberGroundShadeFlag\n");

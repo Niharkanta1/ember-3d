@@ -154,7 +154,7 @@
 | F3-151 | `demo-strategy` and its budgets (`F3-151-DEMO-STRATEGY.md`) | 9 | `demos/demo-strategy` | Implemented 2026-12-23 |
 | F3-152 | `demo-sim` and its budgets (`F3-152-DEMO-SIM.md`) | 9 | `demos/demo-sim` | Implemented 2026-12-23 |
 | F3-153 | Light brighter than white: HDR, exposure and tone mapping (`F3-153-HDR-AND-TONE-MAPPING.md`) | 10 | `ember.render` | Implemented 2026-12-23 |
-| F3-154 | Light and reflections from the surroundings (`F3-154-IMAGE-BASED-LIGHT.md`) | 10 | `ember.render`, `ember.assets` | Ready (approved 2026-12-23) |
+| F3-154 | Light and reflections from the surroundings (`F3-154-IMAGE-BASED-LIGHT.md`) | 10 | `ember.render`, `ember.assets` | Implemented 2026-12-24 |
 | F3-155 | Shadows near and far, and shadows of lamps (`F3-155-CASCADED-SHADOWS.md`) | 10 | `ember.render` | Ready (approved 2026-12-23) |
 | F3-156 | Many lights at once (`F3-156-MANY-LIGHTS.md`) | 10 | `ember.render` | Ready (approved 2026-12-23) |
 | F3-157 | Darker corners: ambient occlusion (`F3-157-AMBIENT-OCCLUSION.md`) | 10 | `ember.render` | Ready (approved 2026-12-23) |

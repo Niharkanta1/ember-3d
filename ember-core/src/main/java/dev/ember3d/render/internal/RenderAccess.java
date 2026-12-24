@@ -5,6 +5,7 @@ import dev.ember3d.render.Material;
 import dev.ember3d.render.MaterialParams;
 import dev.ember3d.render.ModelInstances;
 import dev.ember3d.render.PostEffect;
+import dev.ember3d.render.SkyLight;
 
 /**
  * Lets the renderer create {@link Material}s and read the values of materials and {@link MaterialParams}, whose
@@ -41,6 +42,9 @@ public final class RenderAccess {
 
         /** Points an effect at a reloaded shader file (hot reload). */
         void setShader(PostEffect effect, ShaderFile shader);
+
+        /** How often {@code SkyLight.refresh} was called (F3-154). */
+        int refreshes(SkyLight light);
 
         /** The written records of a {@link ModelInstances} (F3-080), positioned at 0 and limited to its count. */
         java.nio.ByteBuffer records(ModelInstances instances);

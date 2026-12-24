@@ -29,6 +29,9 @@ final class FrameUniforms {
     /** The renderer's ground shade (F3-147). */
     ShadePicture shade;
 
+    /** Light and reflections from the surroundings (F3-154). */
+    Surroundings surroundings;
+
     /** This frame's see-through window (F3-081). */
     final WindowFrame window = new WindowFrame();
 

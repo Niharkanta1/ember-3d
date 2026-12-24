@@ -1,0 +1,91 @@
+{
+  "scene": 0,
+  "scenes": [
+    {
+      "nodes": [
+        0
+      ]
+    }
+  ],
+  "nodes": [
+    {
+      "name": "model",
+      "mesh": 0
+    }
+  ],
+  "meshes": [
+    {
+      "primitives": [
+        {
+          "attributes": {
+            "POSITION": 0,
+            "NORMAL": 1
+          },
+          "material": 0
+        }
+      ]
+    }
+  ],
+  "materials": [
+    {
+      "pbrMetallicRoughness": {
+        "baseColorFactor": [
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "metallicFactor": 1.0,
+        "roughnessFactor": 0.5
+      }
+    }
+  ],
+  "asset": {
+    "version": "2.0",
+    "generator": "Ember3D demo-shaders make_models.py"
+  },
+  "buffers": [
+    {
+      "byteLength": 864,
+      "uri": "data:application/octet-stream;base64,zczMvs3MzL7NzEw9zczMPs3MzL7NzEw9zczMPs3MzD7NzEw9zczMvs3MzL7NzEw9zczMPs3MzD7NzEw9zczMvs3MzD7NzEw9zczMPs3MzL7NzEy9zczMvs3MzL7NzEy9zczMvs3MzD7NzEy9zczMPs3MzL7NzEy9zczMvs3MzD7NzEy9zczMPs3MzD7NzEy9zczMvs3MzL7NzEy9zczMvs3MzL7NzEw9zczMvs3MzD7NzEw9zczMvs3MzL7NzEy9zczMvs3MzD7NzEw9zczMvs3MzD7NzEy9zczMPs3MzL7NzEw9zczMPs3MzL7NzEy9zczMPs3MzD7NzEy9zczMPs3MzL7NzEw9zczMPs3MzD7NzEy9zczMPs3MzD7NzEw9zczMvs3MzD7NzEy9zczMvs3MzD7NzEw9zczMPs3MzD7NzEw9zczMvs3MzD7NzEy9zczMPs3MzD7NzEw9zczMPs3MzD7NzEy9zczMvs3MzL7NzEy9zczMPs3MzL7NzEy9zczMPs3MzL7NzEw9zczMvs3MzL7NzEy9zczMPs3MzL7NzEw9zczMvs3MzL7NzEw9AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAIAAAAAAAACAPwAAAIAAAAAAAACAPwAAAIAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAA"
+    }
+  ],
+  "bufferViews": [
+    {
+      "buffer": 0,
+      "byteOffset": 0,
+      "byteLength": 432,
+      "target": 34962
+    },
+    {
+      "buffer": 0,
+      "byteOffset": 432,
+      "byteLength": 432,
+      "target": 34962
+    }
+  ],
+  "accessors": [
+    {
+      "bufferView": 0,
+      "componentType": 5126,
+      "count": 36,
+      "type": "VEC3",
+      "min": [
+        -0.4,
+        -0.4,
+        -0.05
+      ],
+      "max": [
+        0.4,
+        0.4,
+        0.05
+      ]
+    },
+    {
+      "bufferView": 1,
+      "componentType": 5126,
+      "count": 36,
+      "type": "VEC3"
+    }
+  ]
+}

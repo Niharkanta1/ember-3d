@@ -75,7 +75,9 @@ public final class EnvironmentStage implements Environments {
     static final int NEUTRAL = 54;
     static final int FILMIC = 55;
     static final int TABLE_SHARE = 56;
-    static final int COUNT = 57;
+    /** How much of the ambient light is the sky's (F3-154): 1 where a file has a sky, 0 where one has only ambient. */
+    static final int SKY_LIGHT = 57;
+    static final int COUNT = 58;
 
     /** Pictures a sky can be mixed of: a blend between two, and a third when it is turned around on the way. */
     static final int MAX_PICTURES = 3;
@@ -101,6 +103,8 @@ public final class EnvironmentStage implements Environments {
         final SkyPicture[] pictures = new SkyPicture[MAX_PICTURES];
         final float[] weights = new float[MAX_PICTURES];
         int pictureCount;
+        /** The pictures' versions when this look was copied (F3-154). */
+        final int[] versions = new int[MAX_PICTURES];
         /** Effects in the air and how many particles of each (F3-074). */
         final EnvironmentFile.Air[] air = new EnvironmentFile.Air[3 * MAX_AIR];
         final float[] airAmounts = new float[3 * MAX_AIR];
@@ -167,6 +171,7 @@ public final class EnvironmentStage implements Environments {
             clearPictures();
             for (int i = 0; i < o.pictureCount; i++) {
                 add(o.pictures[i], o.weights[i]);
+                versions[i] = o.pictures[i].version;
             }
         }
 
@@ -860,6 +865,7 @@ public final class EnvironmentStage implements Environments {
         color(v, AMBIENT_SKY, lighting.ambientColor);
         color(v, AMBIENT_GROUND, lighting.ambientColor);
         v[AMBIENT_INTENSITY] = lighting.ambientIntensity;
+        v[SKY_LIGHT] = 0f;
         linear(v, FOG_COLOR, fog);
         v[FOG_COLOR + 3] = !lighting.fog ? 0f : lighting.fogColor.a > 0f ? lighting.fogColor.a : 1f;
         v[FOG_START] = lighting.fogStart;
@@ -903,6 +909,9 @@ public final class EnvironmentStage implements Environments {
     private void side(EnvironmentFile f, Shown s, Look out) {
         float[] v = out.v;
         SkyPicture picture = s.picture;
+        if (f.sky != null || f.ambient != null) {
+            v[SKY_LIGHT] = f.sky != null ? 1f : 0f;
+        }
         if (f.sky != null) {
             out.sky = true;
             out.clearPictures();

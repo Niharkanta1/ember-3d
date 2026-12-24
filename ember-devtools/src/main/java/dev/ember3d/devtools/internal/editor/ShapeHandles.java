@@ -13,6 +13,7 @@ import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.EnvironmentArea;
 import dev.ember3d.render.PointLight;
+import dev.ember3d.render.ReflectionProbe;
 import dev.ember3d.render.SpotLight;
 import imgui.ImGui;
 import java.util.ArrayList;
@@ -82,27 +83,37 @@ final class ShapeHandles {
         }
         EnvironmentArea area = world.get(entity, EnvironmentArea.class);
         if (area != null) {
-            for (int side = 0; side < 6; side++) {
-                int axis = side / 2;
-                Vector3 along = new Vector3(place.val[axis * 4], place.val[axis * 4 + 1], place.val[axis * 4 + 2]);
-                float scale = along.len();
-                if (scale == 0f) {
-                    continue;
-                }
-                along.scl((side % 2 == 0 ? 1f : -1f) / scale);
-                float[] half = {area.halfSize.x, area.halfSize.y, area.halfSize.z};
-                out.add(new Dot("EnvironmentArea", "halfSize", at, along, half[axis] * scale, d -> {
-                    float[] now = half.clone();
-                    now[axis] = Math.max(0.1f, d / scale);
-                    JsonValue all = new JsonValue(JsonValue.ValueType.array);
-                    for (float n : now) {
-                        all.addChild(new JsonValue(EnvironmentEditor.shortened(n)));
-                    }
-                    return all;
-                }));
-            }
+            sides(out, place, at, "EnvironmentArea", "halfSize", area.halfSize, 1f);
+        }
+        ReflectionProbe probe = world.get(entity, ReflectionProbe.class);
+        if (probe != null) {
+            sides(out, place, at, "ReflectionProbe", "size", probe.size, 0.5f);
         }
         return out;
+    }
+
+    /** A dot on each side of a box; {@code half} times a value is how far its sides are from the middle. */
+    private static void sides(List<Dot> out, Matrix4 place, Vector3 at, String component, String field, Vector3 values,
+            float half) {
+        for (int side = 0; side < 6; side++) {
+            int axis = side / 2;
+            Vector3 along = new Vector3(place.val[axis * 4], place.val[axis * 4 + 1], place.val[axis * 4 + 2]);
+            float scale = along.len() * half;
+            if (scale == 0f) {
+                continue;
+            }
+            along.nor().scl(side % 2 == 0 ? 1f : -1f);
+            float[] before = {values.x, values.y, values.z};
+            out.add(new Dot(component, field, at, along, before[axis] * scale, d -> {
+                float[] now = before.clone();
+                now[axis] = Math.max(0.1f, d / scale);
+                JsonValue all = new JsonValue(JsonValue.ValueType.array);
+                for (float n : now) {
+                    all.addChild(new JsonValue(EnvironmentEditor.shortened(n)));
+                }
+                return all;
+            }));
+        }
     }
 
     private static JsonValue metres(float d) {

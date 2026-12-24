@@ -25,6 +25,7 @@ vec3 ember_rim(vec3 n, vec3 v, vec3 color, float width, float strength)
 }
 
 #ifndef EMBER_DIFFUSE_TERM
+#define EMBER_DRAWN_LIGHT   // a drawing: the environment's ambient colours, no reflections (ember/surroundings.glsl)
 #define EMBER_DIFFUSE_TERM(NdotL) ember_toonBands((NdotL), u_bands, u_bandSoftness)
 #endif
 #ifndef EMBER_SPECULAR_TERM

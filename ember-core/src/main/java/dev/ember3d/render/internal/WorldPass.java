@@ -366,6 +366,12 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
 
     private final MaterialLibrary library;
     private final SceneLights lights;
+    private final Surroundings surroundings;
+    /** The views of a probe's six sides (F3-154), what waits for its picture, and whether one is being taken. */
+    private final Array<PassView> sides = new Array<>(true, 6);
+    private final PassView middle = new PassView();
+    private final Array<ProbeState> untaken = new Array<>(true, 8);
+    private boolean taking;
     private final EnvironmentStage stage;
     private final SkyDraw sky;
     /** Instanced groups by asset, then by material ("" for none) (F3-018). */
@@ -468,8 +474,14 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         this.lightCones = new LightConeDraw(library);
         this.frame.look = stage.look;
         this.frame.blurs = blurs;
+        this.surroundings = new Surroundings(library.tier() != dev.ember3d.render.QualityTier.LOW_POLY, library::glsl);
+        this.frame.surroundings = surroundings;
         this.lights = new SceneLights(library.tier(), size -> new SunShadow(size, size));
         library.setWarmUp(this::warmUp);
+    }
+
+    Surroundings surroundings() {
+        return surroundings;
     }
 
     /** The renderer's see-through window (F3-081); none without this call. */
@@ -531,6 +543,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
      */
     void draw(World world, Assets assets, PassView lead, Array<PassView> others, Lighting lighting, Color clearColor,
             float alpha, float delta, Runnable beforeColors) {
+        if (!taking && Gdx.gl != null) {
+            takeProbes(world, assets, lead, lighting, clearColor);
+        }
         this.lead = lead;
         this.alpha = alpha;
         if (others != this.others) {
@@ -572,6 +587,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             lights.groundShade = frame.shade.active();
         }
         lights.update(world, alpha, lighting, camera, clearColor, library.devMode(), scenes.environment, stage);
+        surroundings.sky(stage.look, taking);
         extras();
         DirectionalShadowLight shadowLight = lights.shadowLightThisFrame();
         if (shadowLight != null) {
@@ -591,6 +607,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             int entity = entities.get(i);
             Model model = world.get(entity, Model.class);
             boolean near = model.layer == nearLayer;
+            if (near && taking) {
+                continue;
+            }
             if (model.instanced && model.node == null && !near
                     && addInstance(entity, model, modelStamp(), stamp, alpha)) {
                 if (others.size > 0 && model.visible) {
@@ -599,7 +618,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
                 continue;
             }
             Drawn drawn = instances.update(entity, model, this);
-            if (drawn == null || !parts(entity, drawn, model, stamp) || !model.visible) {
+            if (drawn == null || !parts(entity, drawn, model, stamp) || !model.visible || taking && drawn.skinned) {
                 continue;
             }
             Matrix4 m = drawn.scene.modelInstance.transform;
@@ -609,6 +628,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             ml.x = scale.x;
             ml.y = scale.y;
             ml.z = scale.z;
+            surroundings.choose(ml.x, ml.y, ml.z, ml.probes);
             if (near) {   // right before the camera, and nowhere else
                 animate(entity, drawn, true);
                 updated.add(drawn.scene);
@@ -692,11 +712,102 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         if (lead.colors) {
             drawColors(lead, delta);
         } else {
-            for (int i = 0; i < billboards.size; i++) {   // the particles move all the same
+            for (int i = 0; i < billboards.size && !taking; i++) {   // the particles move all the same
                 billboards.get(i).prepare(delta, camera, libraryStamp, assets.generation(), false);
             }
         }
         drawCalls = drawnCalls;
+    }
+
+    /** How often the light goes from wall to wall in a probe's picture, plus one. */
+    private static final int BOUNCES = 2;
+
+    /**
+     * Takes the pictures of probes that have none (F3-154): all around from the middle, of what stands still. The first
+     * time a room has no light but its lamps, the sun and what shines in; then it has that of the first picture.
+     */
+    private void takeProbes(World world, Assets assets, PassView shown, Lighting lighting, Color clearColor) {
+        surroundings.gather(world);
+        surroundings.pending(assets, untaken);
+        if (untaken.size == 0) {
+            return;
+        }
+        long start = System.nanoTime();
+        java.util.function.Supplier<com.badlogic.gdx.graphics.Texture> depths = frame.sceneDepth;
+        java.util.function.BooleanSupplier ready = frame.sceneDepthReady;
+        frame.sceneDepth = () -> null;
+        frame.sceneDepthReady = () -> false;
+        taking = true;
+        try {
+            for (int bounce = 0; bounce < BOUNCES; bounce++) {
+                for (int i = 0; i < untaken.size; i++) {
+                    take(untaken.get(i), world, assets, shown, lighting, clearColor);
+                }
+            }
+        } finally {
+            taking = false;
+            frame.sceneDepth = depths;
+            frame.sceneDepthReady = ready;
+        }
+        LOG.info("Took the pictures of " + untaken.size + " reflection probes in "
+                + (System.nanoTime() - start) / 1_000_000 + " ms");
+    }
+
+    /** At the places of the last step: in a map's first frame there is none before it to come from. */
+    private void take(ProbeState probe, World world, Assets assets, PassView shown, Lighting lighting,
+            Color clearColor) {
+        while (sides.size < 6) {
+            PassView v = new PassView();
+            v.camera = new PerspectiveCamera();
+            sides.add(v);
+        }
+        for (int side = 0; side < 6; side++) {
+            PassView v = sides.get(side);
+            v.camera.near = 0.05f;
+            v.camera.far = shown.camera.far;
+            Surroundings.aim(v.camera, probe.middle, side);
+            v.width = Math.round(v.camera.viewportWidth);
+            v.height = Math.round(v.camera.viewportHeight);
+        }
+        middle.camera = sides.get(3).camera;   // down: the shadow map lies around the room
+        middle.colors = false;
+        middle.width = sides.get(3).width;
+        middle.height = sides.get(3).height;
+        draw(world, assets, middle, sides, lighting, clearColor, 1f, 0f, null);
+        for (int side = 0; side < 6; side++) {
+            surroundings.beginPicture(clearColor);
+            drawView(sides.get(side));
+            surroundings.endPicture(side);
+        }
+        surroundings.finish(probe);
+        endViews();
+    }
+
+    /** The picture of an entity's probe as a file for {@code ReflectionProbe.picture}, taken now; null without one. */
+    byte[] probeFile(World world, int entity, Assets assets, PassView shown, Lighting lighting, Color clearColor) {
+        dev.ember3d.render.ReflectionProbe wanted = world.get(entity, dev.ember3d.render.ReflectionProbe.class);
+        String had = wanted == null ? null : wanted.picture;
+        if (wanted == null || !surroundings.on()) {
+            return null;
+        }
+        wanted.picture = "";
+        try {
+            surroundings.gather(world);
+            ProbeState probe = surroundings.of(wanted);
+            if (probe == null) {
+                return null;
+            }
+            if (probe.cube != null) {   // it must not see itself in its walls
+                probe.cube.dispose();
+                probe.cube = null;
+            }
+            untaken.clear();
+            probe.refresh = -1;
+            takeProbes(world, assets, shown, lighting, clearColor);
+            return probe.cube == null ? null : surroundings.file();
+        } finally {
+            wanted.picture = had;
+        }
     }
 
     /** Once a frame. */
@@ -816,10 +927,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         boolean sceneDepth = v.readsSceneDepth;
         boolean soft = softParticles && (library.depthFetch()
                 || v.drewSceneDepth && frame.sceneDepthReady.getAsBoolean());
-        for (int i = 0; i < billboards.size; i++) {
+        for (int i = 0; i < billboards.size && !taking; i++) {
             BillboardDraw b = billboards.get(i);
             if (effects != null && delta > 0f) {
-                lights.open(openLight);
+                lights.open(openLight, Math.max(0f, surroundings.light.intensity));
                 b.source().light(openLight.r, openLight.g, openLight.b);
             }
             if (b.prepare(delta, camera, libraryStamp, assets.generation(), soft)) {
@@ -827,7 +938,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
                 sceneDepth |= softParticles && b.wantsDepth();   // as for the light cones below
             }
         }
-        if (lightCones.prepare(world, alpha, lights, v.culling, libraryStamp,
+        if (!taking && lightCones.prepare(world, alpha, lights, v.culling, libraryStamp,
                 library.depthFetch() || v.drewSceneDepth && frame.sceneDepthReady.getAsBoolean())) {
             providers.add(lightCones);
             sceneDepth = true;   // from the next frame on there is a copy to read, where one is needed
@@ -839,6 +950,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         if (unlit) {
             lights.setUnlit(true);
         }
+        surroundings.setUnlit(unlit);
         sorter.unlit = unlit;
         if (wire) {
             wireframe.accept(true);
@@ -925,7 +1037,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             return false;   // the usual path reports it
         }
         boolean baked = place == null && animator != null && animator.baked(world, entity);
-        InstancedGroup group = group(entity, model, model.asset, baked, generation, stamp);
+        if (taking && (baked || place != null)) {
+            return true;   // it moves (F3-154)
+        }
+        InstancedGroup group = group(entity, model, model.asset, baked, generation, stamp, null);
         if (group == null) {
             return true;
         }
@@ -965,7 +1080,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             }
             String asset = DetailChoice.asset(details);
             InstancedGroup level = asset == null || asset.equals(model.asset) ? null
-                    : group(entity, model, asset, baked, generation, stamp);
+                    : group(entity, model, asset, baked, generation, stamp, null);
             if (level != null && !level.perEntity) {   // else its own model, after a message
                 group = level;
                 row = baked ? animator.bakedRow(entity, group.clips, false) : 0f;
@@ -976,7 +1091,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             // A shadow does not show the difference, and on phones it costs as much as the model.
             String simpler = details == null ? null : DetailChoice.shadowAsset(details);
             InstancedGroup caster = simpler == null ? null
-                    : group(entity, model, simpler, baked, generation, stamp);
+                    : group(entity, model, simpler, baked, generation, stamp, null);
             float pose = row;
             if (caster == null || caster.perEntity) {
                 caster = group;
@@ -995,6 +1110,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             view.culling.skipped();
             return true;
         }
+        ProbeState probe = surroundings.main(x, y, z);
+        if (probe != null) {   // things in a room have a draw of their own (F3-154)
+            InstancedGroup inRoom = group(entity, model, group.asset, baked, generation, stamp, probe);
+            group = inRoom == null || inRoom.perEntity ? group : inRoom;
+        }
         if (group.count == 0) {
             activeGroups.add(group);
         }
@@ -1006,7 +1126,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
      * The group of an asset with the model's material, ready to take copies; null when it cannot be drawn (release
      * builds, after logging).
      */
-    private InstancedGroup group(int entity, Model model, String asset, boolean baked, int generation, int stamp) {
+    private InstancedGroup group(int entity, Model model, String asset, boolean baked, int generation, int stamp,
+            ProbeState probe) {
         ObjectMap<String, ObjectMap<String, InstancedGroup>> all = baked ? bakedGroups : groups;
         ObjectMap<String, InstancedGroup> byMaterial = all.get(asset);
         if (byMaterial == null) {
@@ -1014,10 +1135,17 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             all.put(asset, byMaterial);
         }
         String materialKey = model.material == null ? "" : model.material;
+        materialKey = probe == null ? materialKey : probe.key(materialKey);
         InstancedGroup group = byMaterial.get(materialKey);
         if (group == null) {
             group = new InstancedGroup(asset, model.material, baked);
             byMaterial.put(materialKey, group);
+        }
+        if (group.probe != probe) {
+            group.probe = probe;
+            for (int i = 0; group.template != null && i < group.template.parts.size; i++) {
+                group.template.parts.get(i).probes = probe == null ? null : probe.alone;
+            }
         }
         if (group.generation != generation) {
             int reloads = assets.generation();
@@ -1058,6 +1186,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             a.flash = null;
             a.tint = null;
             a.lights = null;   // the sun, ambient light and fog only
+            a.probes = group.probe == null ? null : group.probe.alone;
             if (!a.entry.file.features().contains("instanced")) {
                 library.report("instanced-shader:" + group.asset + ":" + a.entry.id, "Model '" + group.asset
                         + "' is instanced, but its shader '" + a.entry.id + "' does not list the feature \"instanced\";"
@@ -1606,7 +1735,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         for (int level = 0; level < 3; level++) {
             String asset = level == 0 ? model.asset : d == null ? null : level == 1 ? d.middle : d.far;
             InstancedGroup group = asset == null ? null
-                    : group(entity, model, asset, baked, modelStamp(), libraryStamp);
+                    : group(entity, model, asset, baked, modelStamp(), libraryStamp, null);
             if (group != null && group.perEntity) {
                 if (level == 0) {
                     return false;
@@ -1917,6 +2046,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             scenes.environment.clear();   // the shadow light is the lights' to dispose
         }
         lights.dispose();
+        surroundings.dispose();
         sky.dispose();
         groundShadows.dispose();
         lightCones.dispose();

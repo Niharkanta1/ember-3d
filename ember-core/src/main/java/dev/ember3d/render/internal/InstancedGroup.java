@@ -51,6 +51,8 @@ final class InstancedGroup implements Disposable {
     int shadowCount;
     /** For entities whose poses come from {@link #clips} (F3-143). */
     final boolean baked;
+    /** The reflection probe all its copies are in (F3-154); null for the sky. */
+    ProbeState probe;
     /** The model's baked clips; null for one that is not {@link #baked}, or has none. */
     BakedClips clips;
     private final Array<BakedPart> bakedParts = new Array<>(false, 4);

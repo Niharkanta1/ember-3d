@@ -24,6 +24,8 @@ final class EmberMaterialAttribute extends Attribute {
     int stateVersion = -1;
     /** The model's own lights (F3-013), or null. */
     ModelLights lights;
+    /** The reflection probe of models drawn together (F3-154); null for the sky, and with {@link #lights}. */
+    ProbeChoice probes;
     /** The model's flash colour (F3-016, {@code Model.flash}), read every draw; null draws no flash. */
     com.badlogic.gdx.graphics.Color flash;
     /** {@code Model.tint} (F3-143), read every draw; null for white. */
@@ -60,6 +62,7 @@ final class EmberMaterialAttribute extends Attribute {
         a.queue = queue;
         a.stateVersion = stateVersion;
         a.lights = lights;
+        a.probes = probes;
         a.flash = flash;
         a.tint = tint;
         a.smoothWindow = smoothWindow;

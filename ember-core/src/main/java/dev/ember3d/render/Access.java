@@ -38,6 +38,11 @@ final class Access implements RenderAccess.Hooks {
     }
 
     @Override
+    public int refreshes(SkyLight light) {
+        return light.refreshes;
+    }
+
+    @Override
     public PostEffect newPostEffect(ShaderFile shader) {
         return new PostEffect(shader);
     }

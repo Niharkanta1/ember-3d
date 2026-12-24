@@ -87,7 +87,9 @@ public final class Importer {
 
     private static final Set<String> GLTF = Set.of("gltf", "glb");
     private static final Set<String> BLENDER = Set.of("fbx", "obj");
-    private static final Set<String> PICTURES = Set.of("png", "jpg", "jpeg");
+    /** A sky with light brighter than white (F3-154). */
+    private static final String HDR = "hdr";
+    private static final Set<String> PICTURES = Set.of("png", "jpg", "jpeg", HDR);
     private static final Set<String> SOUNDS = Set.of("ogg", "wav");
     /** Pictures that a model may name; Blender turns those the engine cannot read into PNG. */
     private static final Set<String> TEXTURES = Set.of("png", "jpg", "jpeg", "tga", "tif", "tiff", "bmp", "psd");
@@ -245,7 +247,7 @@ public final class Importer {
                     }
                 }
             } else if (PICTURES.contains(ext)) {
-                if (javax.imageio.ImageIO.read(source.toFile()) == null) {
+                if (ext.equals(HDR) ? !isRadiance(source) : javax.imageio.ImageIO.read(source.toFile()) == null) {
                     throw new IOException("it is no picture that can be read");
                 }
             } else {
@@ -255,6 +257,12 @@ public final class Importer {
             done(plan, report, List.of());
         } catch (IOException | RuntimeException e) {
             failed(source, message(e));
+        }
+    }
+
+    private static boolean isRadiance(Path file) throws IOException {
+        try (java.io.InputStream in = Files.newInputStream(file)) {
+            return new String(in.readNBytes(2), java.nio.charset.StandardCharsets.US_ASCII).equals("#?");
         }
     }
 

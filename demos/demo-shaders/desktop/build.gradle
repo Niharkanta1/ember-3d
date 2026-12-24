@@ -100,3 +100,15 @@ tasks.register('runHdrChecks', JavaExec) {
     args project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
             project.findProperty('size') ?: ''
 }
+
+// Light and reflections from the surroundings (F3-154): gradlew runSurroundingsChecks [-Pout=<absolute folder>], or
+// -Psize=2560x1440 for its time. Its assets are written by make_surroundings.py and render_surroundings.py.
+tasks.register('runSurroundingsChecks', JavaExec) {
+    group = 'verification'
+    description = 'Checks the light and the reflections of the sky and of reflection probes against Blender.'
+    classpath = sourceSets.dev.runtimeClasspath
+    mainClass = 'dev.ember3d.demo.shaders.desktop.SurroundingsChecks'
+    args file('src/dev/surroundings').absolutePath,
+            project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
+            project.findProperty('size') ?: ''
+}

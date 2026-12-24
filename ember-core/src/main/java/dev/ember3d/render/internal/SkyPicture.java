@@ -4,6 +4,8 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.TextureData;
 import com.badlogic.gdx.utils.GdxRuntimeException;
+import dev.ember3d.assets.internal.HdrData;
+import dev.ember3d.assets.internal.HdrFile;
 import dev.ember3d.core.Log;
 
 /**
@@ -29,6 +31,8 @@ final class SkyPicture {
     /** The texture of this frame; null while it is not loaded. */
     Texture texture;
     private Texture measured;
+    /** Another number for each texture it had, so that what is made of it can follow (F3-154). */
+    int version;
     private boolean missingReported;
 
     SkyPicture(String id, float turn) {
@@ -39,6 +43,10 @@ final class SkyPicture {
     /** Takes this frame's texture, null when it is not loaded. */
     void use(Texture now) {
         texture = now;
+        if (now != null && now == measured && average == DRAWN) {
+            texture = null;
+            return;
+        }
         if (now == null) {
             if (!missingReported) {
                 missingReported = true;
@@ -52,6 +60,11 @@ final class SkyPicture {
             return;
         }
         measured = now;
+        version++;
+        if (now.getTextureData() instanceof HdrData hdr) {
+            bright(hdr);
+            return;
+        }
         now.setWrap(Texture.TextureWrap.Repeat, Texture.TextureWrap.ClampToEdge);
         now.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);
         if (now.getWidth() != 2 * now.getHeight()) {
@@ -59,6 +72,49 @@ final class SkyPicture {
                     + "; a picture all around is twice as wide as high");
         }
         average = read(now.getTextureData());
+    }
+
+    /** The sky that is drawn for a damaged file: a day's, linear, as {@link #average}. */
+    private static final float[] DRAWN = {0.07f, 0.27f, 0.65f, 0.62f, 0.78f, 0.87f, 0.35f, 0.38f, 0.38f};
+
+    /** The averages and the blurred copy of a file with light brighter than white (F3-154), which is read again. */
+    private void bright(HdrData data) {
+        if (!data.damaged()) {
+            data.prepare();
+        }
+        HdrFile file = data.picture();
+        if (file == null) {
+            average = DRAWN;
+            small = null;
+            texture = null;
+            LOG.error("The sky's picture '" + id + "' is damaged; a drawn sky is used in its place");
+            return;
+        }
+        Pixmap p = new Pixmap(SMALL_WIDTH * 4, SMALL_HEIGHT * 4, Pixmap.Format.RGBA8888);
+        for (int y = 0; y < p.getHeight(); y++) {
+            for (int x = 0; x < p.getWidth(); x++) {
+                p.drawPixel(x, y, white(file, x, y, p.getWidth(), p.getHeight()));
+            }
+        }
+        data.forget();
+        small = blurred(p);
+        average = averages(p);
+        p.dispose();
+    }
+
+    /** The mean of up to 16 points of the file, cut off at white: the sun would make all the fog glare. */
+    private static int white(HdrFile file, int x, int y, int width, int height) {
+        float r = 0f;
+        float g = 0f;
+        float b = 0f;
+        for (int i = 0; i < 16; i++) {
+            int fx = Math.min(file.width - 1, (int) ((x + (i % 4 + 0.5f) / 4f) * file.width / width));
+            int fy = Math.min(file.height - 1, (int) ((y + (i / 4 + 0.5f) / 4f) * file.height / height));
+            r += Math.min(1f, file.value(fx, fy, 0));
+            g += Math.min(1f, file.value(fx, fy, 1));
+            b += Math.min(1f, file.value(fx, fy, 2));
+        }
+        return part(r * 4) << 24 | part(g * 4) << 16 | part(b * 4) << 8 | 255;
     }
 
     private float[] read(TextureData data) {

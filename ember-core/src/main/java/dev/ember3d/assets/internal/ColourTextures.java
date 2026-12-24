@@ -23,6 +23,8 @@ final class ColourTextures {
 
     /** Marks a texture of the manifest; its loader reads it in colour. */
     static final class Parameter extends TextureLoader.TextureParameter {
+        /** A damaged .hdr file throws instead of being logged (F3-154). */
+        boolean strict;
     }
 
     /** libGDX's texture loader, which for a {@link Parameter} reads the file through {@link ColourData}. */
@@ -35,7 +37,8 @@ final class ColourTextures {
         @Override
         public void loadAsync(AssetManager manager, String fileName, FileHandle file, TextureParameter parameter) {
             if (parameter instanceof Parameter) {
-                parameter.textureData = new ColourData(file, parameter.genMipMaps);
+                parameter.textureData = HdrData.is(fileName) ? new HdrData(file, ((Parameter) parameter).strict)
+                        : new ColourData(file, parameter.genMipMaps);
             }
             super.loadAsync(manager, fileName, file, parameter);
         }

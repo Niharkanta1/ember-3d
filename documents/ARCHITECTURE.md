@@ -128,7 +128,8 @@ The ArchUnit rules (`ember-core/src/testFixtures/.../EmberArchitectureRules.java
 ## Frame
 As in Ember2D, the loop runs the phases `INPUT`, `FIXED` (collision, physics, character movement, gameplay at a
 fixed step), `UPDATE`, `LATE` (cameras), `RENDER`. Rendering then does:
-1. **Render passes:** shadow maps, reflection probes, the ones a game adds.
+1. **Render passes:** shadow maps, the ones a game adds, and on `SEMIREALISTIC` the surroundings (F3-154): new reflection
+   probes, each six views of the world pass, and the sky's cube, a side a frame while the sky changes.
 2. **The world pass:** opaque objects (with their outline pass, ADR3-010), then sky, then decals, then transparent
    objects and instanced projectiles. gdx-gltf's shaders render it (PBR or `TOON`), with forward lighting and a light
    budget per object. Transparent materials whose shader reads the scene depth (feature `sceneDepth`, F3-016: water)

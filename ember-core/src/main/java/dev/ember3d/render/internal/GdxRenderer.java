@@ -391,6 +391,16 @@ public final class GdxRenderer implements Renderer, Disposable {
     }
 
     @Override
+    public byte[] probePicture(World world, int probe) {
+        return worldPass().probeFile(world, probe, materials.assets(), lead.pass, lighting, clearColor);
+    }
+
+    @Override
+    public dev.ember3d.render.SkyLight skyLight() {
+        return worldPass().surroundings().light;
+    }
+
+    @Override
     public Environments environment() {
         return environment;
     }

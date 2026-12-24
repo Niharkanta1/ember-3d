@@ -1,9 +1,10 @@
 // Ember3D shader chunk "ember/lights.glsl" (F3-011).
 // Vendored from gdx-gltf 2.3.0 (net/mgsx/gltf/shaders/pbr/lights.glsl), Copyright mgsx-dev, Apache License 2.0;
-// see NOTICE in this folder. Changes: includes its dependencies; shading hooks EMBER_DIFFUSE_TERM and EMBER_SPECULAR_TERM; ember_diffuseLight is new, its ambient light from EMBER_AMBIENT (F3-072).
+// see NOTICE in this folder. Changes: includes its dependencies; shading hooks EMBER_DIFFUSE_TERM and EMBER_SPECULAR_TERM; ember_diffuseLight is new, its ambient light from EMBER_AMBIENT (F3-072) or the surroundings (F3-154).
 #include "ember/material.glsl"
 #include "ember/env.glsl"
 #include "ember/shadows.glsl"
+#include "ember/surroundings.glsl"
 
 // Shading hooks (Ember3D): a shading model defines these before including this chunk (see ember/toon.glsl).
 // EMBER_DIFFUSE_TERM(NdotL): the light's cosine term; EMBER_SPECULAR_TERM(x): the specular BRDF term.
@@ -322,7 +323,9 @@ vec3 ember_diffuseLight(vec3 n)
 	}
 #endif
 	light /= M_PI;
-#ifdef ambientLightFlag
+#if defined(emberSurroundingsFlag) && !defined(EMBER_DRAWN_LIGHT)
+	light += ember_softLight(n);
+#elif defined(ambientLightFlag)
 	light += EMBER_AMBIENT(n);
 #endif
 	return light;

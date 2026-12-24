@@ -38,6 +38,7 @@ import dev.ember3d.render.PickHit;
 import dev.ember3d.render.PointLight;
 import dev.ember3d.render.PostEffect;
 import dev.ember3d.render.PostEffects;
+import dev.ember3d.render.ReflectionProbe;
 import dev.ember3d.render.RenderLook;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.render.SpotLight;
@@ -1146,6 +1147,29 @@ public final class Editor {
         return new float[] {view.x() + at.x, view.y() + at.y, dots.get(index).distance()};
     }
 
+    /** For the scripted checks: what picture the selected reflection probe names, or null. */
+    public String probeForCheck() {
+        ReflectionProbe probe = map == null || map.mainEntity() == World.NONE ? null
+                : world.get(map.mainEntity(), ReflectionProbe.class);
+        return probe == null ? null : probe.picture;
+    }
+
+    /** For the scripted checks: the chrome ball in a reflection probe comes or goes. */
+    public void chromeForCheck(boolean on) {
+        map.showChrome(on);
+    }
+
+    /** For the scripted checks: where the selected object is on the window. */
+    public float[] onScreenForCheck() {
+        Vector2 at = tools.onScreen(world.transforms().getWorldPosition(map.mainEntity(), new Vector3()));
+        return new float[] {view.x() + at.x, view.y() + at.y};
+    }
+
+    /** For the scripted checks: moves the selected object. */
+    public void moveForCheck(float x, float y, float z) {
+        once(() -> map.moveTo(x, y, z));
+    }
+
     /** For the scripted checks: how many point lights there are and reach the object lit by most. */
     public int[] lightsForCheck() {
         LightCount lights = map.lightCount();
@@ -1478,6 +1502,7 @@ public final class Editor {
         views.placeCamera(world, selected(), surfaces(), gameDirection, gameFieldOfView);
         shapes();
         waitForPrefab();
+        waitForProbe();
     }
 
     void assetReloaded(AssetReloaded event) {
@@ -3354,6 +3379,63 @@ public final class Editor {
         }
     }
 
+    /** A probe whose picture was written and is not known to the game yet. */
+    private record Taken(String id, int object, float[] left) {
+    }
+
+    private Taken taken;
+
+    /** Takes the picture of the selected reflection probe into a file and has the probe name it (F3-154). */
+    public void takeProbe() {
+        if (map == null || map.main() == null || assetsDir() == null) {
+            saveError = assetsDir() == null ? cannotSave() : saveError;
+            return;
+        }
+        map.follow();
+        byte[] picture = map.probePicture();
+        if (picture == null) {
+            saveError = "No picture could be taken of " + map.main().name();
+            return;
+        }
+        ReflectionProbe probe = world.get(map.mainEntity(), ReflectionProbe.class);
+        String name = ProbeTools.name(MapDocument.stem(map.document().id()), map.main().name());
+        boolean again = ProbeTools.isPicture(context.assets(), probe.picture);
+        String id = again ? probe.picture : "probe." + name;
+        String path = again ? context.assets().path(id) : ProbeTools.FOLDER + name + ProbeTools.END;
+        try {
+            SafeWrite.write(PrefabFiles.inside(assetsDir(), path), picture);
+            PrefabFiles.addToManifest(assetsDir(), context.config().assetManifest, id, path, "binary");
+        } catch (IOException e) {
+            LOG.error("Cannot write " + path, e);
+            saveError = "Not written: " + e.getMessage();
+            return;
+        }
+        LOG.info("Took the picture of " + map.main().name() + ": " + path);
+        taken = new Taken(id, map.main().number(), new float[] {LOAD_SECONDS});
+    }
+
+    private void waitForProbe() {
+        if (taken == null || map == null) {
+            return;
+        }
+        Taken now = taken;
+        if (context.assets().contains(now.id()) && context.assets().isLoaded(now.id())) {
+            taken = null;
+            finishChange();
+            map.select(now.object(), false);
+            if (map.main() != null && map.mainEntity() != World.NONE
+                    && !now.id().equals(world.get(map.mainEntity(), ReflectionProbe.class).picture)) {
+                once(() -> map.setValue("ReflectionProbe", "picture", new JsonValue(now.id())));
+            }
+            return;
+        }
+        now.left()[0] -= context.time().unscaledDelta();
+        if (now.left()[0] < 0f) {
+            taken = null;
+            saveError = "The game did not load " + now.id() + "; is hot reload on?";
+        }
+    }
+
     private void waitForPrefab() {
         if (making == null || map == null) {
             return;
@@ -3445,6 +3527,11 @@ public final class Editor {
                     @Override
                     public void makePrefab() {
                         Editor.this.settle(Editor.this::askForPrefabName);
+                    }
+
+                    @Override
+                    public void takeProbe() {
+                        Editor.this.settle(Editor.this::takeProbe);
                     }
 
                     @Override
