@@ -336,6 +336,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("look".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-171
+            looks();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("greybox".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-170
             greybox();
             then(() -> Gdx.app.exit());
@@ -2457,6 +2462,29 @@ public final class EditorChecks {
         after(3, () -> program.host().inside(() -> program.host().tools().selectObject(object)));
         after(5, this::lookAtAll);   // choosing has gone near to it
         after(5, () -> { });
+    }
+
+    /** The same map in every theme, in large letters and in ImGui's own (F3-171). */
+    private void looks() {
+        open("demo-editor");
+        steps.add(new Step(() -> frames >= 60 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.greybox")));
+        after(30, this::lookAtAll);
+        choose("wall-middle");
+        for (Theme theme : Theme.ALL) {
+            after(5, () -> command("theme." + theme.id()));
+            after(5, () -> expect(program.workspace().theme.equals(theme.id()) && isOn("theme." + theme.id()),
+                    theme.id() + " must be on"));
+            picture("look-" + theme.id(), 5);
+        }
+        after(5, () -> command("theme.ember"));
+        after(5, () -> program.workspace().scale(150));
+        picture("look-large", 10);
+        after(5, () -> program.workspace().scale(100));
+        after(5, () -> command("window.systemLetters"));
+        picture("look-letters", 10);
+        after(5, () -> command("window.systemLetters"));
+        picture("look-again", 10);
     }
 
     /** A floor, two walls, a table and a crate; everything is placed at them by the mouse. */

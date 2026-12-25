@@ -1,6 +1,8 @@
 # The workspace: panels, tabs, commands, keys and the log
 
-![A map open beside a prefab, with an object selected through a line of the log](img/workspace-window.png)
+![A map with a wall selected](img/look-ember.png)
+
+Other pictures of this guide show the older look; the panels are the same.
 
 ## The window
 | Part | What it is |
@@ -9,7 +11,7 @@
 | **Scene**, in the middle | The map or prefab you edit |
 | **Game**, beside it while you play | The running game, with its own buttons ([Playing](play.md)); or [on a phone](play-on-device.md) |
 | Tabs in the Scene | The open maps, prefabs and models. A dot means changes that are not saved |
-| Toolbar in the Scene | The commands used most. Blue is switched on. The small bar over the picture has the snap steps |
+| Toolbar in the Scene | The commands used most, as icons; rest the mouse on one for its name and key. A tinted one is switched on. The small bar over the picture has the snap steps |
 | Left | **[Hierarchy](hierarchy.md)** and **Map** (or **Objects**), and **Open**. While the Game panel is chosen: **Entities** and **Time** |
 | Right | What is selected: **Object**, **Components** or **Inspector**; and **Place**, to add things to a map |
 | Below | **Log**, **Assets**, **Build**, and **Uses** once you [ask for it](code.md) |
@@ -22,6 +24,15 @@
 - **Back to the start:** *Window > Reset layout* puts every panel back and opens the standard ones.
 
 The panels, the text size and the size of the window are the same at the next start, for all projects.
+
+## Colours and letters
+![Graphite, Midnight, Forest and Daylight](img/look-themes.png)
+
+1. Open *Window > Theme* and click a theme. There are six; **High contrast** is for tired eyes and bad screens.
+2. Or press **F3** and type `theme`.
+
+The editor uses your system's letters. Switch *Window > Letters of the system* off for the narrow ones of before. Icons come from Windows;
+on macOS and Linux the toolbar has words.
 
 ## The Open panel
 Everything you can edit is here in groups: **Recent** (the last 8), **Maps**, **Prefabs**, **Materials** and **Models**.

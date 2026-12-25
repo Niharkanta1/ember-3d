@@ -13,6 +13,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.devtools.internal.editor.TileState.Fixed;
 import dev.ember3d.devtools.internal.editor.TileState.Place;
 import dev.ember3d.devtools.internal.editor.TileStroke.Hit;
@@ -778,7 +779,7 @@ final class TileMapEditor {
     }
 
     private static void red(String text) {
-        ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+        Tones.PROBLEM.push();
         ImGui.textWrapped(text);
         ImGui.popStyleColor();
     }

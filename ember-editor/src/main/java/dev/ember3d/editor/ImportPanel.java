@@ -1,6 +1,7 @@
 package dev.ember3d.editor;
 
 import dev.ember3d.core.Log;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.tools.assets.BlenderFinder;
 import dev.ember3d.tools.assets.Importer;
 import imgui.ImGui;
@@ -209,7 +210,7 @@ final class ImportPanel {
         }
         if (Importer.needBlender(files)) {
             if (blender == null) {
-                ImGui.textColored(1f, 0.6f, 0.3f, 1f, "FBX and OBJ need Blender, which was not found");
+                Tones.WARNING.text("FBX and OBJ need Blender, which was not found");
             } else {
                 ImGui.textDisabled("Blender: " + blender);
             }
@@ -234,7 +235,7 @@ final class ImportPanel {
             ImGui.text(now);
         }
         if (problem != null) {
-            ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.45f, 0.4f, 1f);
+            Tones.PROBLEM.push();
             ImGui.textWrapped(problem);
             ImGui.popStyleColor();
         }
@@ -301,13 +302,13 @@ final class ImportPanel {
         ImGui.text(report == null || report.clips().isEmpty() ? "" : String.valueOf(report.clips().size()));
         ImGui.tableNextColumn();
         if (!item.ok()) {
-            ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.45f, 0.4f, 1f);
+            Tones.PROBLEM.push();
             ImGui.textWrapped(item.problem());
             ImGui.popStyleColor();
         }
         item.notes().forEach(ImGui::textWrapped);
         if (report != null) {
-            ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.8f, 0.3f, 1f);
+            Tones.WARNING.push();
             report.warnings().forEach(ImGui::textWrapped);
             ImGui.popStyleColor();
         }

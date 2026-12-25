@@ -13,6 +13,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.core.Log;
 import dev.ember3d.debug.DebugOverlay;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Renderer;
@@ -817,7 +818,7 @@ final class Greybox {
         }
         ImGui.setItemTooltip("Without it, everything goes through it");
         if (refused != null) {
-            ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+            Tones.PROBLEM.push();
             ImGui.textWrapped(refused);
             ImGui.popStyleColor();
         }
@@ -832,7 +833,8 @@ final class Greybox {
         ImGui.pushID(index);
         float[] four = {o.get("at").getFloat(0), o.get("at").getFloat(1), o.get("size").getFloat(0),
             o.get("size").getFloat(1)};
-        ImGui.setNextItemWidth(ImGui.getFontSize() * 14f);
+        ImGui.setNextItemWidth(Math.max(8f * ImGui.getFontSize(), Math.min(14f * ImGui.getFontSize(),
+                ImGui.getContentRegionAvailX() - 2.4f * ImGui.getFontSize())));
         if (ImGui.dragFloat4("##opening", four, 0.05f, -1000f, 1000f, "%.2f")) {
             change(item, "opening " + index, s -> {
                 JsonValue to = s.get("openings").get(index);

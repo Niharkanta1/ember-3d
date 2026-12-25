@@ -37,6 +37,10 @@ final class Workspace {
     final LayoutFile layout;
     final KeysFile keys;
     int scale = 100;
+    /** The colours, by {@link Theme#id()} (F3-171). */
+    String theme = Theme.ALL.get(0).id();
+    /** Whether the panels have the system's letters; else those of ImGui. */
+    boolean systemLetters = true;
     int width = 1600;
     int height = 900;
     boolean maximised;
@@ -64,6 +68,8 @@ final class Workspace {
         JsonValue json = read(file);
         if (json != null) {
             scale(json.getInt("scale", scale));
+            theme = Theme.of(json.getString("theme", theme)).id();
+            systemLetters = json.getBoolean("systemLetters", true);
             width = Math.max(640, json.getInt("width", width));
             height = Math.max(400, json.getInt("height", height));
             maximised = json.getBoolean("maximised", false);
@@ -141,6 +147,8 @@ final class Workspace {
         JsonValue json = new JsonValue(JsonValue.ValueType.object);
         json.addChild("version", new JsonValue(1));
         json.addChild("scale", new JsonValue(scale));
+        json.addChild("theme", new JsonValue(theme));
+        json.addChild("systemLetters", new JsonValue(systemLetters));
         json.addChild("width", new JsonValue(width));
         json.addChild("height", new JsonValue(height));
         json.addChild("maximised", new JsonValue(maximised));

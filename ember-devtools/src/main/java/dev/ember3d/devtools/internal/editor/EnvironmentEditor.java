@@ -10,6 +10,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Environments;
@@ -363,7 +364,7 @@ final class EnvironmentEditor {
             }
             part("occlusion", "Dark corners", OCCLUSION, "{ \"radius\": 0.6, \"strength\": 1 }");
             if (renderer.qualityTier() == QualityTier.LOW_POLY && document.part("occlusion") != null) {
-                ImGui.textColored(1f, 0.8f, 0.3f, 1f, "SEMIREALISTIC only");
+                Tones.WARNING.text("SEMIREALISTIC only");
                 ImGui.setItemTooltip("This game is LOW_POLY: import its models with \"dark corners\"");
             }
             part("moon", "Moon", MOON, "{ \"yaw\": 200, \"pitch\": 25, \"color\": \"#c8d8ff\", \"intensity\": 0.8 }");
@@ -385,7 +386,7 @@ final class EnvironmentEditor {
 
     private static void red(String text) {
         if (text != null) {
-            ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+            Tones.PROBLEM.push();
             ImGui.textWrapped(text);
             ImGui.popStyleColor();
         }
@@ -485,7 +486,7 @@ final class EnvironmentEditor {
 
     /** A part that this LOW_POLY game does not draw (F3-167). */
     private static void notAsked(String part, String more) {
-        ImGui.textColored(1f, 0.8f, 0.3f, 1f, "off: " + part);
+        Tones.WARNING.text("off: " + part);
         ImGui.setItemTooltip("This game is LOW_POLY and does not draw it now. Turn it on in the menu Phone, or with\n"
                 + "config.features.add(RenderFeature." + part + ") in the game's code, " + more);
     }
@@ -804,7 +805,7 @@ final class EnvironmentEditor {
         String ms = took < 0f ? "" : String.format(Locale.ROOT, "%.2f ms", took);
         ImGui.sameLine();
         if (on && !onPhone(entry, renderer.qualityTier())) {
-            ImGui.textColored(1f, 0.8f, 0.3f, 1f, "PC only");
+            Tones.WARNING.text("PC only");
             ImGui.setItemTooltip("Phones leave it out, see \"runs\". It takes " + ms + " on this PC");
         } else {
             ImGui.textDisabled(on ? ms : "off");

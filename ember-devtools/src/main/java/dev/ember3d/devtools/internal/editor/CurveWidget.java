@@ -20,7 +20,6 @@ final class CurveWidget {
 
     private static final float NEAR = 9f;
     private static final float HEIGHT = 90f;
-    private static final int TEXT = 0xffb0b0b0;
 
     private String held;       // the widget whose point the mouse has
     private int point;
@@ -95,10 +94,10 @@ final class CurveWidget {
         ImDrawList list = ImGui.getWindowDrawList();
         list.addRectFilled(x0, y0, x0 + width, y0 + HEIGHT, ImGui.getColorU32(ImGuiCol.FrameBg), 3f);
         for (int i = 1; i < 4; i++) {
-            list.addLine(x0 + width * i / 4f, y0, x0 + width * i / 4f, y0 + HEIGHT, 0x18ffffff);
+            list.addLine(x0 + width * i / 4f, y0, x0 + width * i / 4f, y0 + HEIGHT, ImGui.getColorU32(ImGuiCol.Border));
         }
         float zero = y0 + high / (high - low) * HEIGHT;
-        list.addLine(x0, zero, x0 + width, zero, 0x40ffffff);
+        list.addLine(x0, zero, x0 + width, zero, ImGui.getColorU32(ImGuiCol.TextDisabled));
         int line = ImGui.getColorU32(ImGuiCol.PlotLines);
         float lastX = x0;
         float lastY = y0 + (high - points.get(0).value()) / (high - low) * HEIGHT;
@@ -115,7 +114,7 @@ final class CurveWidget {
             float y = y0 + (high - points.get(i).value()) / (high - low) * HEIGHT;
             list.addCircleFilled(x, y, i == lit ? 5f : 3.5f, i == lit ? 0xffffffff : line);
         }
-        list.addText(x0 + 4f, y0 + 2f, TEXT, String.format(Locale.ROOT, "%.4g", high));
+        list.addText(x0 + 4f, y0 + 2f, ImGui.getColorU32(ImGuiCol.TextDisabled), String.format(Locale.ROOT, "%.4g", high));
     }
 
     private List<Point> menu(String id, List<Point> points) {

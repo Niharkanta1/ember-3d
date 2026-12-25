@@ -1,6 +1,7 @@
 package dev.ember3d.editor;
 
 import dev.ember3d.core.Log;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.tools.assets.BlenderFinder;
 import dev.ember3d.tools.assets.DetailMaker;
 import imgui.ImGui;
@@ -104,10 +105,10 @@ final class DetailPanel {
         ImGui.setNextItemWidth(14f * ImGui.getFontSize());
         ImGui.sliderFloat("far", far, 1f, 40f, "%.0f %% of the triangles");
         if (replace) {
-            ImGui.textColored(1f, 0.8f, 0.3f, 1f, "It has simpler models already; they are written over");
+            Tones.WARNING.text("It has simpler models already; they are written over");
         }
         if (blender == null) {
-            ImGui.textColored(1f, 0.6f, 0.3f, 1f, "This needs Blender, which was not found");
+            Tones.WARNING.text("This needs Blender, which was not found");
         } else {
             ImGui.textDisabled("Blender: " + blender);
         }
@@ -120,7 +121,7 @@ final class DetailPanel {
         }
         ImGui.endDisabled();
         if (problem != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, problem);
+            Tones.PROBLEM.text(problem);
         }
         ImGui.beginDisabled(isRunning() || blender == null || far[0] >= middle[0]);
         if (ImGui.button(isRunning() ? "Blender is at work...###make" : "Make them###make")) {

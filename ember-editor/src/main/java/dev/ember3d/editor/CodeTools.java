@@ -2,6 +2,7 @@ package dev.ember3d.editor;
 
 import com.badlogic.gdx.Gdx;
 import dev.ember3d.core.Log;
+import dev.ember3d.devtools.internal.Tones;
 import imgui.ImGui;
 import imgui.ImGuiListClipper;
 import imgui.callback.ImListClipperCallback;
@@ -364,7 +365,7 @@ final class CodeTools {
             return;
         }
         if (problem != null) {
-            ImGui.textColored(1f, 0.8f, 0.3f, 1f, problem);
+            Tones.WARNING.text(problem);
         }
         ImGui.text("Open code and text files with");
         CodeEditor.Choice now = choice();

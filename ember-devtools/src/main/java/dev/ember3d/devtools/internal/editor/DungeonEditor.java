@@ -8,6 +8,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.core.Log;
 import dev.ember3d.data.PrefabLibrary;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.procgen.DungeonBuild;
@@ -655,7 +656,7 @@ final class DungeonEditor {
                 ImGui.textDisabled("and " + (wrong.size() - MOST_LINES) + " more");
                 break;
             }
-            ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.5f, 0.4f, 1f);
+            Tones.PROBLEM.push();
             if (ImGui.selectable(p.text() + "##problem" + lines, p.room() >= 0 && p.room() == room)) {
                 look(p.room());
             }
@@ -683,7 +684,7 @@ final class DungeonEditor {
     }
 
     private static void red(String text) {
-        ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+        Tones.PROBLEM.push();
         ImGui.textWrapped(text);
         ImGui.popStyleColor();
     }

@@ -3,6 +3,7 @@ package dev.ember3d.editor;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Texture;
 import dev.ember3d.core.Log;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.tools.assets.Importer;
 import imgui.ImDrawList;
 import imgui.ImGui;
@@ -398,7 +399,7 @@ final class AssetBrowser {
         ImGui.textDisabled(shown.size() + (shown.size() == 1 ? " asset" : " assets"));
         if (!leaks.isEmpty()) {
             ImGui.sameLine();
-            ImGui.textColored(1f, 0.8f, 0.3f, 1f, leaks.size() + " private in use");
+            Tones.WARNING.text(leaks.size() + " private in use");
             if (ImGui.isItemHovered()) {
                 ImGui.setTooltip("Files in git use assets that are not; others will not have them:\n"
                         + String.join("\n", leaks.subList(0, Math.min(MOST_LINES, leaks.size()))));
@@ -406,7 +407,7 @@ final class AssetBrowser {
         }
         if (problem != null) {
             ImGui.sameLine();
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, problem);
+            Tones.PROBLEM.text(problem);
         }
     }
 
@@ -532,8 +533,8 @@ final class AssetBrowser {
         }
         if (asset.isPrivate() || asset.isMissing()) {
             String mark = asset.isMissing() ? "missing" : "private";
-            int colour = asset.isMissing() ? ImGui.getColorU32(1f, 0.45f, 0.4f, 1f)
-                    : ImGui.getColorU32(1f, 0.8f, 0.3f, 1f);
+            int colour = asset.isMissing() ? Tones.PROBLEM.color()
+                    : Tones.WARNING.color();
             draw.addRectFilled(px, py, px + ImGui.calcTextSizeX(mark) + 0.4f * em, py + 1.1f * em,
                     ImGui.getColorU32(0f, 0f, 0f, 0.7f), 3f);
             draw.addText(px + 0.2f * em, py, colour, mark);
@@ -692,7 +693,7 @@ final class AssetBrowser {
                 + (data == 1 ? " file that names it" : " files that name it"));
         List<AssetIndex.Use> others = popupUses.stream().filter(u -> u.kind() != AssetIndex.Kind.DATA).toList();
         if (!others.isEmpty()) {
-            ImGui.textColored(1f, 0.8f, 0.3f, 1f, "The code or a Blender file names it too. Change these by hand,\n"
+            Tones.WARNING.text("The code or a Blender file names it too. Change these by hand,\n"
                     + "or the game may not run:");
             lines(others);
         }
@@ -708,7 +709,7 @@ final class AssetBrowser {
         if (popupUses.isEmpty()) {
             ImGui.textDisabled("No file of the game names it");
         } else {
-            ImGui.textColored(1f, 0.8f, 0.3f, 1f, "It is used in " + popupUses.size() + (popupUses.size() == 1
+            Tones.WARNING.text("It is used in " + popupUses.size() + (popupUses.size() == 1
                     ? " place, which will miss it:" : " places, which will miss it:"));
             lines(popupUses);
         }
@@ -728,7 +729,7 @@ final class AssetBrowser {
 
     private void problemLine() {
         if (popupProblem != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, popupProblem);
+            Tones.PROBLEM.text(popupProblem);
         }
     }
 

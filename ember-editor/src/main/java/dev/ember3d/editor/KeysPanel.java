@@ -1,6 +1,7 @@
 package dev.ember3d.editor;
 
 import com.badlogic.gdx.Input;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.devtools.internal.editor.Command;
 import dev.ember3d.devtools.internal.editor.Commands;
 import dev.ember3d.devtools.internal.editor.Key;
@@ -63,7 +64,7 @@ final class KeysPanel {
         if (choosing != null) {
             ImGui.text("Press the new key for \"" + commands.find(choosing).name() + "\"; Escape leaves it");
         } else if (problem != null) {
-            ImGui.textColored(1f, 0.45f, 0.4f, 1f, problem);
+            Tones.PROBLEM.text(problem);
         } else {
             ImGui.textDisabled("Click a key to change it");
         }

@@ -332,6 +332,21 @@ Raised and approved on 2026-12-26 (F3-170).
 | ED-298 | A shape is replaced by a model or prefab at its place, or written as glTF for Blender | Must |
 | ED-299 | The player's measures are at hand: how high it steps and jumps, how wide it is | Should |
 
+### 5.16 Look, disk space and export
+Ordered by the developer on 2026-12-26 (F3-171 to F3-173).
+| ID | Requirement | Priority |
+|---|---|---|
+| ED-300 | The editor has several colour themes, light and dark, chosen in it and remembered | Must |
+| ED-301 | Text can be read in every theme: a contrast of 4.5 to 1 | Must |
+| ED-302 | Tools and objects have icons where the system has them | Should |
+| ED-303 | Nothing has to be downloaded for the look | Must |
+| ED-304 | The editor shows what takes disk space and cleans it with a button | Must |
+| ED-305 | Old files that can be made again are removed when the editor closes; this can be switched off | Must |
+| ED-306 | Cleaning never touches sources, unsaved work, exports or what the open editor needs | Must |
+| ED-307 | A game is exported from the editor as a Windows program with an .exe that runs without Java | Must |
+| ED-308 | A game is exported from the editor as an Android APK, and as a bundle for a store | Must |
+| ED-309 | An export says where it is, how large it is, and what is missing before it can be published | Must |
+
 ## 6. Quality
 | ID | Requirement | Measured by |
 |---|---|---|

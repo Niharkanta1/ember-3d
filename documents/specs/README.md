@@ -171,6 +171,7 @@
 | F3-168 | From the editor to the code (`F3-168-OPEN-CODE.md`) | 7, later | `ember-editor`, `ember-devtools` | Implemented 2026-12-25; the buttons still to be judged by the developer |
 | F3-169 | Placing by collision, with snapping (`F3-169-COLLISION-PLACEMENT.md`) | 7, later | `ember-devtools` | Implemented 2026-12-26, approved the same day; the result is not reviewed by the developer yet |
 | F3-170 | The greybox builder: level shapes drawn and edited in the editor (`F3-170-GREYBOX-BUILDER.md`) | 7, later | `ember-core` (new `ember.shapes`, `ember.scene3d`), `ember-devtools`, `ember-editor`, `ember-nav`, `ember-physics` | Approved 2026-12-26; I3-1257 to 1259 implemented the same day, not reviewed yet |
+| F3-171 | A modern look for the editor, with colour themes (`F3-171-EDITOR-LOOK.md`) | 7, later | `ember-editor`, `ember-devtools` | Ordered and implemented 2026-12-26, not reviewed yet |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

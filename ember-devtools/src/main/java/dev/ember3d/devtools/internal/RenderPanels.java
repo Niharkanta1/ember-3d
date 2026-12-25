@@ -374,7 +374,7 @@ final class RenderPanels {
                 colour("Low fog colour (alpha 0: the fog's)", l.fogLowColor);
                 String problem = l.problem();
                 if (problem != null) {
-                    ImGui.textColored(1f, 0.4f, 0.4f, 1f, problem);
+                    Tones.PROBLEM.text(problem);
                 }
                 seeThrough(renderer.seeThrough());
                 ImGui.separator();
@@ -467,7 +467,7 @@ final class RenderPanels {
                     }
                     for (String line : lines) {
                         if (line.contains("PROBLEM")) {
-                            ImGui.textColored(1f, 0.4f, 0.4f, 1f, line);
+                            Tones.PROBLEM.text(line);
                         } else {
                             ImGui.text(line);
                         }
@@ -523,7 +523,7 @@ final class RenderPanels {
         try {
             material = renderer.materials().get(model.material);
         } catch (RuntimeException ex) {
-            ImGui.textColored(1f, 0.4f, 0.4f, 1f, ex.getMessage());
+            Tones.PROBLEM.text(ex.getMessage());
             return;
         }
         ImGui.text(model.material + "  (shader " + material.shader() + ")");

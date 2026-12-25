@@ -8,6 +8,7 @@ import dev.ember3d.core.Log;
 import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.devtools.internal.EmbeddedTools;
 import dev.ember3d.devtools.internal.MapExtra;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.nav.NavFilter;
 import dev.ember3d.nav.NavInput;
 import dev.ember3d.nav.NavLinkKind;
@@ -357,8 +358,8 @@ final class NavPanel implements MapExtra {
         ImGui.sameLine();
         switch (unsaved && baked == Baked.CURRENT ? Baked.OLD : baked) {
             case NONE -> ImGui.textDisabled("not baked");
-            case CURRENT -> ImGui.textColored(0.4f, 0.9f, 0.5f, 1f, "baked");
-            case OLD -> ImGui.textColored(1f, 0.7f, 0.3f, 1f, "the baked mesh is out of date");
+            case CURRENT -> Tones.GOOD.text("baked");
+            case OLD -> Tones.WARNING.text("the baked mesh is out of date");
         }
         boolean busy = builder != null;
         ImGui.beginDisabled(busy);
@@ -380,7 +381,7 @@ final class NavPanel implements MapExtra {
             shown = !shown;
         }
         if (problem != null) {
-            ImGui.pushStyleColor(imgui.flag.ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+            Tones.PROBLEM.push();
             ImGui.textWrapped(problem);
             ImGui.popStyleColor();
         }

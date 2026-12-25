@@ -19,6 +19,7 @@ import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.devtools.internal.PrefabJson;
 import dev.ember3d.core.Log;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.travel.MapExit;
@@ -1550,7 +1551,7 @@ final class MapEditor {
             if (!problems.isEmpty() && ImGui.collapsingHeader(problems.size() + " problem(s)###mapProblems",
                     ImGuiTreeNodeFlags.DefaultOpen)) {
                 for (String problem : problems) {
-                    ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+                    Tones.PROBLEM.push();
                     ImGui.textWrapped(problem);
                     ImGui.popStyleColor();
                 }
@@ -1558,7 +1559,7 @@ final class MapEditor {
             if (!warnings.isEmpty() && ImGui.collapsingHeader(warnings.size() + " warning(s)###mapWarnings",
                     ImGuiTreeNodeFlags.DefaultOpen)) {
                 for (String warning : warnings) {
-                    ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.8f, 0.3f, 1f);
+                    Tones.WARNING.push();
                     ImGui.textWrapped(warning);
                     ImGui.popStyleColor();
                 }
@@ -1593,7 +1594,7 @@ final class MapEditor {
             int most = renderer.mostLampsLastFrame();
             String text = "  most on one part of the picture: " + most;
             if (most > LightCount.MANY) {
-                ImGui.textColored(1f, 0.8f, 0.3f, 1f, text + "; shorter ranges make it faster");
+                Tones.WARNING.text(text + "; shorter ranges make it faster");
             } else {
                 ImGui.textDisabled(text);
             }
@@ -1611,7 +1612,7 @@ final class MapEditor {
         String text = "  most on one object: " + count + " " + kind + " (" + (item == null ? "the base"
                 : item.name()) + ")";
         if (count > most) {
-            ImGui.textColored(1f, 0.8f, 0.3f, 1f, text + "; only the " + most + " strongest light it");
+            Tones.WARNING.text(text + "; only the " + most + " strongest light it");
         } else {
             ImGui.textDisabled(text);
         }
@@ -1666,7 +1667,7 @@ final class MapEditor {
                 ImGui.popItemWidth();
                 String problem = shapeProblems.get(view.entity(item.number()));
                 if (problem != null) {
-                    ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+                    Tones.PROBLEM.push();
                     ImGui.textWrapped(problem);
                     ImGui.popStyleColor();
                 }
@@ -1920,7 +1921,7 @@ final class MapEditor {
 
     private void overrides(MapDocument.Item item) {
         if (!loadShown()) {
-            ImGui.textColored(1f, 0.8f, 0.3f, 1f, "The prefab cannot be read");
+            Tones.WARNING.text("The prefab cannot be read");
             return;
         }
         boolean prefab = item.kind().equals("prefab");
@@ -2129,7 +2130,7 @@ final class MapEditor {
         placeInFront = ImGui.begin(PLACE);
         if (placeInFront) {
             if (placing != null) {
-                ImGui.textColored(0.4f, 1f, 0.6f, 1f, "Click in the map; Esc stops");
+                Tones.GOOD.text("Click in the map; Esc stops");
             } else {
                 ImGui.textDisabled("Choose what to place");
             }

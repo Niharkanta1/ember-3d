@@ -5,6 +5,7 @@ import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.debug.DebugOverlay;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.devtools.internal.editor.PlantState.Tree;
 import dev.ember3d.devtools.internal.editor.Scatter.Kind;
 import dev.ember3d.devtools.internal.editor.Scatter.Place;
@@ -802,7 +803,7 @@ final class TerrainPlanting {
     private static void count(String label, int now, int most) {
         String text = label + ": " + now + " of " + most;
         if (now > most) {
-            ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.5f, 0.35f, 1f);
+            Tones.PROBLEM.push();
             ImGui.textWrapped(text);
             ImGui.popStyleColor();
         } else {

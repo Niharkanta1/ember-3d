@@ -25,6 +25,7 @@ import dev.ember3d.data.PrefabException;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.devtools.internal.MapExtra;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.procgen.DungeonLayout;
@@ -2771,7 +2772,7 @@ public final class Editor {
         String over = wrong == null ? overwrites(dungeonMap) : null;
         ImGui.textDisabled(wrong != null ? wrong : "map." + dungeonMap);
         if (over != null) {
-            ImGui.textColored(1f, 0.6f, 0.3f, 1f, over);
+            Tones.WARNING.text(over);
         }
         ImGui.beginDisabled(wrong != null);
         if (ImGui.button(over != null ? "Write over it" : "Create")) {
@@ -3520,7 +3521,7 @@ public final class Editor {
         ImGui.textDisabled(problem != null ? problem : newId(name) + "\n" + PrefabFiles.FOLDER + name + ".json");
         if (nameProblem != null) {
             ImGui.pushTextWrapPos(26f * ImGui.getFontSize());
-            ImGui.textColored(1f, 0.4f, 0.4f, 1f, nameProblem);
+            Tones.PROBLEM.text(nameProblem);
             ImGui.popTextWrapPos();
         }
         ImGui.beginDisabled(problem != null);
@@ -5314,7 +5315,7 @@ public final class Editor {
                 saveState();
             }
             if (changedOnDisk && document != null) {
-                ImGui.textColored(1f, 0.8f, 0.3f, 1f, "Changed on disk");
+                Tones.WARNING.text("Changed on disk");
                 ImGui.sameLine();
                 if (ImGui.button(isFile() ? "Choose..." : "Reopen")) {
                     String asset = document.asset();
@@ -5340,7 +5341,7 @@ public final class Editor {
             ImGui.sameLine();
         }
         if (saveError != null || reason != null) {
-            ImGui.textColored(1f, 0.4f, 0.4f, 1f, saveError != null ? saveError : reason);
+            Tones.PROBLEM.text(saveError != null ? saveError : reason);
         } else {
             ImGui.textDisabled(unsaved() ? isFile() && file().isNew ? "New, not saved yet" : "Not saved"
                     : saved != null ? saved : "No changes");
@@ -5366,7 +5367,7 @@ public final class Editor {
                     + " tile set or dungeon"
                     : "Open: " + document.asset());
             if (error != null) {
-                ImGui.textColored(1f, 0.4f, 0.4f, 1f, "Error:");
+                Tones.PROBLEM.text("Error:");
                 ImGui.textWrapped(error);
             }
             if (!problems.isEmpty() && ImGui.collapsingHeader(problems.size() + " problem(s)###problems")) {

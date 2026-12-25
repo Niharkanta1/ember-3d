@@ -6,6 +6,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.GameProject;
 import dev.ember3d.debug.DebugOverlay;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.procgen.AreaGround;
@@ -307,10 +308,10 @@ final class PlacePanel {
                 ImGui.textDisabled("(checked before the last change)");
             }
             if (checked.isEmpty()) {
-                ImGui.pushStyleColor(ImGuiCol.Text, 0.5f, 1f, 0.5f, 1f);
+                Tones.GOOD.push();
                 ImGui.textWrapped("All well on " + names[theme.get()] + " ground, seed " + seed.get());
             } else {
-                ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+                Tones.PROBLEM.push();
                 for (String line : checked) {
                     ImGui.textWrapped(line);
                 }
