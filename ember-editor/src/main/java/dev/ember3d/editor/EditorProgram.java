@@ -150,6 +150,11 @@ class EditorProgram extends ApplicationAdapter {
     private final CodeTools code;
     private final ImBoolean usesOpen;
     private final DiskPanel disk;
+    private final ExportPanel export;
+    private final ImBoolean exportOpen;
+    private int exportSaves;       // frames until the open files must be saved for it
+    private Export.Target exportTarget;
+    private Export.Target exporting;   // the one that Gradle builds now
     private final ImBoolean diskOpen;
     private int sceneDock;          // where the Scene panel is docked
     private int logDock;            // where the log is docked: a new panel goes beside it
@@ -231,6 +236,8 @@ class EditorProgram extends ApplicationAdapter {
         browser = new AssetBrowser(new ForBrowser(), workspace);
         usesOpen = workspace.panels.of(CodeTools.NAME, false);
         diskOpen = workspace.panels.of(DiskPanel.NAME, false);
+        export = new ExportPanel(repo, target -> inGame(() -> settled(() -> next = () -> startExport(target))));
+        exportOpen = workspace.panels.of(ExportPanel.NAME, false);
         code = new CodeTools(repo, workspace, new ForCode());
         addCommands();
         playPanel = new GamePanel(play, commands, r -> chosen = r, this::activate, this::tooltip,
@@ -471,6 +478,7 @@ class EditorProgram extends ApplicationAdapter {
         firstAsked = false;
         browser.close();
         code.close();
+        export.clear();
         tabs.clear();
         wanted = null;
         sources = null;
@@ -562,6 +570,7 @@ class EditorProgram extends ApplicationAdapter {
         }
         followGradle();
         buildForDevice();
+        buildForExport();
         if (recovery != null && found.isEmpty()) {
             recovery.follow(unsavedDocuments());
         }
@@ -608,7 +617,10 @@ class EditorProgram extends ApplicationAdapter {
         if (result == null) {
             return;
         }
-        if (deviceBuild) {
+        if (exporting != null) {
+            exporting = null;
+            export.built(result, gradle.lines());
+        } else if (deviceBuild) {
             deviceBuild = false;
             if (deviceRun != null) {
                 deviceRun.built(result);
@@ -732,6 +744,8 @@ class EditorProgram extends ApplicationAdapter {
         disk.follow(diskOpen.get());
         ImGui.setNextWindowSize(46f * ImGui.getFontSize(), 22f * ImGui.getFontSize(), ImGuiCond.FirstUseEver);
         panel(DiskPanel.NAME, diskOpen, disk::draw);
+        ImGui.setNextWindowSize(34f * ImGui.getFontSize(), 32f * ImGui.getFontSize(), ImGuiCond.FirstUseEver);
+        panel(ExportPanel.NAME, exportOpen, () -> export.draw(project, unsaved().size(), gradle.isRunning()));
         keysPanel.follow(keysOpen.get());
         panel("Keys", keysOpen, keysPanel::draw);
         if (host != null) {
@@ -815,6 +829,8 @@ class EditorProgram extends ApplicationAdapter {
                 code::openRepository);
         command("project.codeEditor", "Project", "Code editor...", "Chooses the program that code opens in", null,
                 panels, always, code::askForEditor);
+        command("project.export", "Project", "Export...", "Makes a program or phone app of the game for players", null, panels,
+                hasProject, () -> exportOpen.set(true));
         command("project.close", "Project", "Close project", "Back to the list of games and demos", null, panels,
                 hasProject, () -> whenSaved(this::close));
         command("project.exit", "Project", "Exit", "Closes the editor", null, panels, always,
@@ -838,7 +854,7 @@ class EditorProgram extends ApplicationAdapter {
         }
         addPlayCommands();
         for (String name : List.of("Log", "Build", "Keys", AssetBrowser.NAME, CodeTools.NAME, NavPanel.NAME,
-                DiskPanel.NAME)) {
+                DiskPanel.NAME, ExportPanel.NAME)) {
             ImBoolean open = workspace.panels.of(name, true);
             commands.add(new Command("panel." + name.toLowerCase(Locale.ROOT).replace(' ', '-'), "Window", name,
                     "Opens or closes the panel " + name, List.of(), panels, always, open::get,
@@ -1428,6 +1444,40 @@ class EditorProgram extends ApplicationAdapter {
         }
         saveAll();
         deviceSaves = SAVE_FRAMES;
+    }
+
+    /** Leaves a text field in use first, so that its text is saved too. */
+    private void settled(Runnable then) {
+        if (host.tools().editing()) {
+            host.tools().settle(then);
+        } else {
+            then.run();
+        }
+    }
+
+    private void startExport(Export.Target target) {
+        saveAll();
+        exportSaves = SAVE_FRAMES;
+        exportTarget = target;
+    }
+
+    /** An export takes the files on disk: builds once all are saved, which takes the editor some frames. */
+    private void buildForExport() {
+        if (exportSaves == 0) {
+            return;
+        }
+        exportSaves--;
+        if (project == null) {
+            exportSaves = 0;
+            export.fail("The project was closed");
+        } else if (unsaved().isEmpty() && !gradle.isRunning()) {
+            exportSaves = 0;
+            exporting = exportTarget;
+            shownLines = 0;
+            gradle.start(Export.task(project, exportTarget));
+        } else if (exportSaves == 0) {
+            export.fail(gradle.isRunning() ? "Another build is running" : "Not saved: " + String.join(", ", unsaved()));
+        }
     }
 
     /** The device gets the files on disk: builds once all are saved, which takes the editor some frames. */
@@ -2453,6 +2503,10 @@ class EditorProgram extends ApplicationAdapter {
         gl3.shutdown();
         glfw.shutdown();
         ImGui.destroyContext();
+    }
+
+    ExportPanel export() {
+        return export;
     }
 
     DiskPanel disk() {

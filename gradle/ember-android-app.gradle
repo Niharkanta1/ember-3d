@@ -222,3 +222,28 @@ tasks.matching { it.name == 'bundleRelease' || it.name == 'assembleRelease' }.co
         }
     }
 }
+
+// `exportApk` and `exportBundle` (F3-173): the release build under a name for players, in exports/<app folder>/android/
+// of the repository, which is not committed. The APK is for installing by hand, the bundle for Google Play.
+def appFolder = project.projectDir.parentFile
+def projectFile = new File(appFolder, 'project.json')
+def exportName = dev.ember3d.buildlogic.ExportDesktop.fileName(
+        projectFile.isFile() ? new groovy.json.JsonSlurper().parse(projectFile).name : appFolder.name)
+[exportApk: ['assembleRelease', 'apk/release', 'apk'], exportBundle: ['bundleRelease', 'bundle/release', 'aab']].each {
+    taskName, parts ->
+        tasks.register(taskName, Copy) {
+            group = 'distribution'
+            description = "Makes the ${parts[2]} for players in exports/ (F3-173)."
+            dependsOn parts[0]
+            def end = hasUploadKey ? '' : ' test-key'
+            from(layout.buildDirectory.dir("outputs/${parts[1]}")) {
+                include "*.${parts[2]}"
+                rename { "${exportName} ${project.version}${end}.${parts[2]}" }
+            }
+            into rootProject.file("exports/${appFolder.name}/android")
+            outputs.upToDateWhen { false }
+            doLast {
+                println "Exported: ${destinationDir}${File.separator}${exportName} ${project.version}${end}.${parts[2]}"
+            }
+        }
+}

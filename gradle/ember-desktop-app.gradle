@@ -7,6 +7,7 @@
 //
 // It generates the window icons (16 to 256 px) from the app folder's icon.png (the parent of this module) or the
 // Ember3D default, into the classpath folder ember/app-icons/; the launcher calls DesktopWindow.setIcons(window).
+// Its task exportDesktop makes a program for players (F3-173).
 // A game whose core (the sibling module) uses ember-physics also gets the physics library's natives (F3-060).
 // ----------------------------------------------------------------------------------------------------
 
@@ -29,5 +30,31 @@ if (dev.ember3d.buildlogic.ModuleUse.uses(project, "${project.parent.path}:core"
     def libs = project.extensions.getByType(VersionCatalogsExtension).named('libs')
     dependencies {
         runtimeOnly libs.findLibrary('xjolt-desktop').get()
+    }
+}
+
+// `exportDesktop` (F3-173): the game as a program with its own Java, made with the JDK's jpackage; on Windows a folder
+// with an .exe and a zip of it. In exports/<app folder>/<system>/ of the repository, which is not committed.
+def appFolder = project.projectDir.parentFile
+def projectFile = new File(appFolder, 'project.json')
+def appName = projectFile.isFile() ? new groovy.json.JsonSlurper().parse(projectFile).name : appFolder.name
+def packageDesktop = tasks.register('packageDesktop', dev.ember3d.buildlogic.ExportDesktop) {
+    description = 'Makes the program of exportDesktop, when something of it has changed.'
+    dependsOn tasks.matching { it.name == 'verifyReleaseClasspath' }
+    program = appName
+    version = provider { project.version.toString() }
+    mainClass = application.mainClass
+    mainJar = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    libraries.from(configurations.runtimeClasspath)
+    icon = dev.ember3d.buildlogic.AppIcons.sourceFor(appFolder, rootProject.file('assets-src/icons/ember3d.png'))
+    output = rootProject.file("exports/${appFolder.name}/${dev.ember3d.buildlogic.ExportDesktop.system()}")
+    work = layout.buildDirectory.dir('tmp/export')
+}
+tasks.register('exportDesktop') {   // says where it is, also when nothing had changed; the editor reads these lines
+    group = 'distribution'
+    description = 'Makes a program of the game that needs no installed Java: an .exe on Windows (F3-173).'
+    dependsOn packageDesktop
+    doLast {
+        packageDesktop.get().made().each { println "Exported: ${it}" }
     }
 }

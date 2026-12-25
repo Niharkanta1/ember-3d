@@ -4,12 +4,18 @@ import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.stream.Stream;
 import javax.imageio.ImageIO;
@@ -116,6 +122,31 @@ public final class AppIcons {
         Path dir = Files.createDirectories(resources.resolve(WINDOW_FOLDER));
         for (int size : WINDOW_SIZES) {
             png(fit(source, size, CONTENT), dir.resolve("icon-" + size + ".png"));
+        }
+    }
+
+    /** Writes a Windows icon with all {@link #WINDOW_SIZES}, each as a PNG, which Windows reads since Vista (F3-173). */
+    public static void writeIco(BufferedImage source, Path file) throws IOException {
+        List<byte[]> images = new ArrayList<>();
+        for (int size : WINDOW_SIZES) {
+            ByteArrayOutputStream png = new ByteArrayOutputStream();
+            ImageIO.write(fit(source, size, CONTENT), "png", png);
+            images.add(png.toByteArray());
+        }
+        int at = 6 + 16 * images.size();
+        ByteBuffer head = ByteBuffer.allocate(at).order(ByteOrder.LITTLE_ENDIAN);
+        head.putShort((short) 0).putShort((short) 1).putShort((short) images.size());
+        for (int i = 0; i < images.size(); i++) {
+            byte size = (byte) WINDOW_SIZES[i];   // 256 is written as 0
+            head.put(size).put(size).put((byte) 0).put((byte) 0).putShort((short) 1).putShort((short) 32);
+            head.putInt(images.get(i).length).putInt(at);
+            at += images.get(i).length;
+        }
+        try (OutputStream out = Files.newOutputStream(file)) {
+            out.write(head.array());
+            for (byte[] image : images) {
+                out.write(image);
+            }
         }
     }
 

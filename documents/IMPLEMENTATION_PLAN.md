@@ -587,6 +587,7 @@ A program of the engine that opens games and demos, with tile, dungeon and terra
 | I3-1259 Greybox: editing faces, replacing, glTF | F3-170 | ED-294, 298 | **Done 2026-12-26**, not reviewed yet; not in the gate | I3-1258 |
 | I3-1260 The editor's look: themes, letters, icons | F3-171 | ED-300 to 303 | **Done 2026-12-26**, not reviewed yet; not in the gate | I3-1250 |
 | I3-1261 Disk space: a panel, and cleaning at the end | F3-172 | ED-304 to 306 | **Done 2026-12-26**, not reviewed yet; not in the gate | I3-1250 |
+| I3-1262 Export: Windows program, APK and bundle | F3-173 | ED-307 to 309 | **Done 2026-12-26**, not reviewed yet; not in the gate | I3-1250 |
 
 **In steps:** the core (I3-1100 to I3-1165, in the table's order), tiles (I3-1170, I3-1180), dungeons (I3-1190,
 I3-1200), terrain (I3-1210 to I3-1240), particles (I3-1241 to I3-1243), the shader graph (I3-1245), then the demo and the guide. The developer tries each step by hand before the

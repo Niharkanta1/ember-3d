@@ -173,6 +173,7 @@
 | F3-170 | The greybox builder: level shapes drawn and edited in the editor (`F3-170-GREYBOX-BUILDER.md`) | 7, later | `ember-core` (new `ember.shapes`, `ember.scene3d`), `ember-devtools`, `ember-editor`, `ember-nav`, `ember-physics` | Approved 2026-12-26; I3-1257 to 1259 implemented the same day, not reviewed yet |
 | F3-171 | A modern look for the editor, with colour themes (`F3-171-EDITOR-LOOK.md`) | 7, later | `ember-editor`, `ember-devtools` | Ordered and implemented 2026-12-26, not reviewed yet |
 | F3-172 | Disk space: old build files are cleaned (`F3-172-DISK-SPACE.md`) | 7, later | `ember-editor` | Ordered and implemented 2026-12-26, not reviewed yet |
+| F3-173 | Export: a Windows program and an Android app from the editor (`F3-173-EXPORT.md`) | 7, later | `buildSrc`, `gradle/`, `ember-editor` | Ordered and implemented 2026-12-26, not reviewed yet |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

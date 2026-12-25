@@ -341,6 +341,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("export".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-173
+            exports();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("greybox".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-170
             greybox();
             then(() -> Gdx.app.exit());
@@ -2462,6 +2467,24 @@ public final class EditorChecks {
         after(3, () -> program.host().inside(() -> program.host().tools().selectObject(object)));
         after(5, this::lookAtAll);   // choosing has gone near to it
         after(5, () -> { });
+    }
+
+    /** The physics demo as a program and as an app, made by the panel (F3-173). */
+    private void exports() {
+        open("demo-physics");
+        after(60, () -> command("project.export"));
+        picture("export", 20);
+        for (Export.Target target : List.of(Export.Target.PROGRAM, Export.Target.APK)) {
+            after(5, () -> program.export().start(target));
+            after(20, () -> expect(program.export().isRunning(), target + " must be running"));
+            steps.add(new Step(() -> !program.export().isRunning(), () -> {
+                expect(program.export().failed() == null, target + ": " + program.export().failed());
+                expect(program.export().made().size() == (target == Export.Target.PROGRAM ? 2 : 1),
+                        target + " made " + program.export().made());
+                say("exported: %s", program.export().made());
+            }));
+            picture("export-" + target.task, 10);
+        }
     }
 
     /** The same map in every theme, in large letters and in ImGui's own (F3-171). */
