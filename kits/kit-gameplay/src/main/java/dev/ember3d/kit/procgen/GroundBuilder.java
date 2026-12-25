@@ -510,9 +510,12 @@ public final class GroundBuilder implements StagedRoomBuilder {
                     name = "upload";
                 }
                 case COLLISION -> {
-                    collision.create(world, area, row, out);
-                    row++;
-                    if (row >= collision.pieces(area)) {
+                    int pieces = collision.pieces(area);
+                    do {   // within half the budget, as a piece cannot be left half made
+                        collision.create(world, area, row, out);
+                        row++;
+                    } while (row < pieces - 1 && System.nanoTime() - start < budgetNanos / 2);
+                    if (row >= pieces) {
                         rules = scatterer == null || sample ? null : scatterRules.get(area.plan().theme().props());
                         phase = rules != null ? FIELDS : slot.coverRules != null ? GRASS : last();
                         if (rules != null) {

@@ -203,8 +203,8 @@ Also: `PROJECT_STRUCTURE.md` (where things go), `TRANSFER.md` (what came from Em
   compiled at the first break) fixed; the phone rounds are made (2026-12-21), with frame times, the worst frame and
   the `place` step missing their budgets; fixes made the same day and measured on desktop, the phone to be measured
   again. G3-5b (guide chapter
-  `guide/05b-physics-shooter.md`) written and approved by the developer 2026-12-20; Phase 5b is complete once
-  I3-980's phone rounds are in. On 2026-12-20 the developer set the order after Phase 5b: navmeshes (6), the editor with
+  `guide/05b-physics-shooter.md`) written and approved by the developer 2026-12-20; **Phase 5b is complete**
+  since 2026-12-25, when I3-980's phone rounds were in. On 2026-12-20 the developer set the order after Phase 5b: navmeshes (6), the editor with
   tile, dungeon and terrain builders (7), the low-poly FPS (7b), the RPG (7c), then Phases 8 to 10 (`ROADMAP.md`).
   Open with the developer: whether `demos/spike-s3-02` is deleted.
 - **Phase 6 (navmeshes) started 2026-12-21:** spike S3-04 (recast4j) planned in

@@ -1,0 +1,23 @@
+S3-04 on RMX3461, API 33; recast4j 1.5.12; level 772 triangles
+Solo mesh 100 x 100 m at 0.3 m: 1096 ms, 284 polygons, hash 07575daadcfabaed
+Solo mesh 100 x 100 m at 0.2 m: 1515 ms, 283 polygons, hash f3a5b9cc7ae6976f
+Solo mesh 100 x 100 m at 0.3 m: 678 ms, 284 polygons, hash 07575daadcfabaed
+Tiles of 32 m at 0.3 m, main thread: 16 tiles, a tile 68.97 / 89.38 / 89.38 ms, total 738 ms; addTile 0.12 / 0.25 / 0.25 ms; 318 polygons, hash fec15d5cdc122303
+Tiles on a worker thread: a tile 67.39 / 92.51 / 92.51 ms, total 737 ms; same mesh: true
+Generated ground, one 32 m area (65 x 65 heights) at 0.3 m: main 92.92 / 99.12 / 99.12 ms, worker 92.10 / 109.21 / 109.21 ms; hash of 4 areas 930cdfdbcd657ecc
+Generated ground, one 32 m area (65 x 65 heights) at 0.5 m: main 37.59 / 38.99 / 38.99 ms, worker 40.75 / 52.33 / 52.33 ms; hash of 4 areas b55e2f4b02c1e99a
+Behaviour: 20 deg platform yes 25 m, 35 deg yes 25 m, 50 deg partial 28 m, 0.3 m step yes 8 m, 0.6 m step partial 12 m, bridge deck yes 44 m, road under it yes 15 m, upper floor yes 40 m, under it yes 27 m, block top -> west ground yes 10 m by the link
+findPath + corners, 500 random pairs (mean 58 m apart, 4.2 corners): 0.08 / 0.40 / 1.10 ms; about 38 KB allocated a path (random points included)
+findPath + corners, 500 random pairs (mean 58 m apart, 4.2 corners): 0.05 / 0.20 / 1.12 ms; about 35 KB allocated a path (random points included)
+Queries, 1000 each: nearest 0.02 / 0.05 / 0.17 ms, raycast 6.7 m 0.00 / 0.01 / 0.14 ms, moveAlongSurface 0.1 m 0.00 / 0.01 / 0.38 ms
+Sliced findPath, 64 nodes a slice: longest slice of each search 0.04 / 0.22 / 5.21 ms; same as findPath in 100 of 100
+Crate moved, its tile rebuilt and replaced: main thread 77.87 / 83.49 / 83.49 ms, worker 75.74 / 82.64 / 82.64 ms
+Tile cache, 14.4 m tiles: 73 layers, 26 KB compressed, built in 547 ms; a crate moved (obstacle removed and added, tiles rebuilt) 0.78 / 1.21 / 1.21 ms; 331 polygons; the same 14.4 m tile rebuilt from scratch 15.01 / 18.68 / 18.68 ms
+Saved mesh: 40 KB, written in 2 ms, read in 2 ms; same: true
+Crowd medium avoidance, 24 agents, 60 s: a step 3.90 / 6.91 / 14.94 ms; 24632 KB allocated a second; 251 collections, 8686 ms in all (27 ms blocking); within 6 m of the target after 20 s: 48 of 72; 0 agent-seconds stuck
+   frames during it: 16.65 / 18.55 / 27.60 ms, 0.6% over 20 ms
+Crowd medium avoidance, 50 agents, 60 s: a step 4.70 / 10.91 / 24.37 ms; 53527 KB allocated a second; 554 collections, 11644 ms in all (0 ms blocking); within 6 m of the target after 20 s: 86 of 150; 141 agent-seconds stuck
+   frames during it: 16.65 / 19.30 / 29.11 ms, 2.4% over 20 ms
+Crowd low avoidance, 50 agents, 30 s: a step 4.75 / 10.28 / 23.47 ms; 43414 KB allocated a second; 226 collections, 5578 ms in all (0 ms blocking); within 6 m of the target after 20 s: 22 of 100; 39 agent-seconds stuck
+   frames during it: 16.62 / 19.06 / 30.99 ms, 2.2% over 20 ms
+Done.

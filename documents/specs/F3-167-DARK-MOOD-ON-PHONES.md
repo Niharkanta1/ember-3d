@@ -150,8 +150,9 @@ all parts at *High*, both drawn on the PC from the same environment file:
 
 **Other criteria**
 - 4: the nine pictures of `runPictures` are the same to the byte as before, on both tiers. `demo-fps`, `fight`, on the
-  phone: median 16.7 ms, 0 of 1,800 pictures over 20 ms, own work 14.3 ms, as before Phase 10. **Open:** `demo-rpg3d` and
-  `ember-shooter` on the phone; the phone's security check stood in front of the first, the second was not started.
+  phone: median 16.7 ms, 0 of 1,800 pictures over 20 ms, own work 14.3 ms, as before Phase 10; with the finished
+  shaders 0 of 2,088, own work 14.2 ms. Also with them, by display times: `demo-rpg3d` `walk` 4 of 1,796 late (0.22%), `fight` 8 of 1,792 (0.45%; 0.84% on 2026-12-23);
+  `ember-shooter` walk 1 of 3,965, the Warden's room 0 of 3,944; median 16.7 ms in all, drawn as before. Met.
 - 5: `RenderFeatureTest`: a device that cannot goes without, no error. No such phone was at hand.
 
 **Deviations**

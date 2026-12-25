@@ -3,8 +3,8 @@
 - Time box: 1 day
 - Phase: start of Phase 6 (it decides the version, the modules used and the budgets of F3-095 to F3-101)
 - Related spec/ADR: ADR3-008 (navigation), ADR3-004 (platforms), F3-095 to F3-101
-- Status: run 2026-12-21 on desktop and the API 23 and API 24 emulators; the phone rounds are the developer's
-  (`demos/spike-s3-04/phone-rounds.sh`); finding proposed, not yet accepted
+- Status: run 2026-12-21 on desktop and the API 23 and API 24 emulators, 2026-12-25 on the phone, where tile and crowd
+  times miss their limits; finding proposed, not yet accepted
 
 ## Question
 Can recast4j build, query and steer on navmeshes inside Ember3D on desktop and on the phone, in a release (R8) build,
@@ -95,31 +95,31 @@ covers it from 24). The project's lint check (`android-api-check`) passes, as it
 120 KB of dex for recast4j and the spike's code (1.50 MB against `demo-empty`'s 1.38 MB).
 
 **Numbers** (milliseconds; "a / b / c" is median / 95% / worst; desktop: Windows 11, Java 21; emulators: x86_64 on the
-same PC, release build; the phone column is filled from the developer's rounds):
+same PC, release build; the phone column from the rounds below):
 
 | | Desktop | API 24 emulator | Phone |
 |---|---|---|---|
-| Solo mesh, whole level, 0.3 m (second build) | 133 | 408 | |
-| Solo mesh, whole level, 0.2 m | 322 | 1,119 | |
-| A 32 m tile at 0.3 m, main thread | 13.7 / 34.0 / 34.0 | 41.3 / 51.7 / 51.7 | |
-| The same on a worker thread | 11.5 / 16.9 / 16.9 | 43.0 / 57.2 / 57.2 | |
-| `addTile` on the main thread | 0.07 / 0.42 / 0.42 | 0.06 / 0.26 / 0.26 | |
-| One area of generated ground, 0.3 m | 17.7 / 22.9 | 47.6 / 48.9 | |
-| The same at 0.5 m | 7.0 / 13.3 | 24.9 / 25.2 | |
-| Path across the level and its corners (500 pairs, 58 m apart) | 0.02 / 0.09 / 0.18 | 0.04 / 0.19 / 0.79 | |
-| Nearest point / raycast 6.7 m / move along the surface | 0.00 / 0.00 / 0.00 (worst 0.08 / 0.62 / 0.19) | 0.01 / 0.01 / 0.01 (worst 0.17 / 0.18 / 0.29) | |
-| Sliced search, 64 nodes a slice: longest slice | 0.02 / 0.08 / 0.21 | 0.02 / 0.18 / 0.52 | |
-| A crate moved: its 32 m tile rebuilt and replaced | 8.9 / 9.9 | 51.1 / 52.7 | |
-| A crate moved, tile cache (14.4 m tiles) | 0.41 / 1.87 | 0.53 / 0.74 | |
-| The same 14.4 m tile rebuilt from scratch | 2.5 / 2.9 | 11.3 / 12.9 | |
-| Saving: 40 KB, written / read | 2 / 2 | 2 / 2 | |
-| Crowd, 24 agents, medium avoidance: a step | 0.11 / 0.27 / 8.31 | 0.83 / 1.15 / 6.38 | |
-| Crowd, 50 agents, medium: a step | 0.21 / 0.46 / 1.79 | 1.38 / 1.91 / 4.77 | |
-| Crowd, 50 agents, low: a step | 0.13 / 0.22 / 0.76 | 1.14 / 1.70 / 3.35 | |
-| Garbage: a path with its two random points | 43 KB | 38 KB | |
-| Garbage: crowd of 24 / 50 (medium) / 50 (low), a second | 21 / 44 / 34 MB | 28 / 59 / 50 MB | |
-| Collections during the crowd runs | 3 / 7 / 3 in 60, 60, 30 s | 399 / 823 / 331 (none blocking) | |
-| Frames during the crowd runs | — | 16.7 / 17.7 / 28.3, then 16.7 / 17.9 / 18.9 | |
+| Solo mesh, whole level, 0.3 m (second build) | 133 | 408 | 678 to 688 |
+| Solo mesh, whole level, 0.2 m | 322 | 1,119 | 1,471 to 1,515 |
+| A 32 m tile at 0.3 m, main thread | 13.7 / 34.0 / 34.0 | 41.3 / 51.7 / 51.7 | 69 / 86 / 87 |
+| The same on a worker thread | 11.5 / 16.9 / 16.9 | 43.0 / 57.2 / 57.2 | 67 / 93 / 98 |
+| `addTile` on the main thread | 0.07 / 0.42 / 0.42 | 0.06 / 0.26 / 0.26 | 0.12 / 0.23 / 0.25 |
+| One area of generated ground, 0.3 m | 17.7 / 22.9 | 47.6 / 48.9 | 96 / 101 |
+| The same at 0.5 m | 7.0 / 13.3 | 24.9 / 25.2 | 37.5 / 39.0 |
+| Path across the level and its corners (500 pairs, 58 m apart) | 0.02 / 0.09 / 0.18 | 0.04 / 0.19 / 0.79 | 0.05 / 0.23 / 1.24 |
+| Nearest point / raycast 6.7 m / move along the surface | 0.00 / 0.00 / 0.00 (worst 0.08 / 0.62 / 0.19) | 0.01 / 0.01 / 0.01 (worst 0.17 / 0.18 / 0.29) | 0.01 / 0.00 / 0.00 (worst 0.43 / 0.14 / 0.38) |
+| Sliced search, 64 nodes a slice: longest slice | 0.02 / 0.08 / 0.21 | 0.02 / 0.18 / 0.52 | 0.04 / 0.17 / 5.21 |
+| A crate moved: its 32 m tile rebuilt and replaced | 8.9 / 9.9 | 51.1 / 52.7 | 76 / 83 |
+| A crate moved, tile cache (14.4 m tiles) | 0.41 / 1.87 | 0.53 / 0.74 | 0.80 / 1.21 |
+| The same 14.4 m tile rebuilt from scratch | 2.5 / 2.9 | 11.3 / 12.9 | 16.1 / 18.7 |
+| Saving: 40 KB, written / read | 2 / 2 | 2 / 2 | 2 / 1 |
+| Crowd, 24 agents, medium avoidance: a step | 0.11 / 0.27 / 8.31 | 0.83 / 1.15 / 6.38 | 4.00 / 7.04 / 19.55 |
+| Crowd, 50 agents, medium: a step | 0.21 / 0.46 / 1.79 | 1.38 / 1.91 / 4.77 | 4.70 / 10.91 / 25.98 |
+| Crowd, 50 agents, low: a step | 0.13 / 0.22 / 0.76 | 1.14 / 1.70 / 3.35 | 4.75 / 10.49 / 24.40 |
+| Garbage: a path with its two random points | 43 KB | 38 KB | 35 KB |
+| Garbage: crowd of 24 / 50 (medium) / 50 (low), a second | 21 / 44 / 34 MB | 28 / 59 / 50 MB | 24 / 52 / 42 MB |
+| Collections during the crowd runs | 3 / 7 / 3 in 60, 60, 30 s | 399 / 823 / 331 (none blocking) | 250 / 553 / 226 (0 to 32 ms blocking in a run) |
+| Frames during the crowd runs | — | 16.7 / 17.7 / 28.3, then 16.7 / 17.9 / 18.9 | 16.7 / 18.5 / 27.6, then 16.7 / 19.1 / 30.8 |
 
 **What the mesh allows** (the same on desktop and both emulators): the 20 and 35 degree ramps and the 0.3 m step are
 walked; the 50 degree slope and the 0.6 m step are not (partial paths that end below); the bridge's deck and the road
@@ -143,8 +143,14 @@ worker thread equals one built on the main thread; a saved mesh read back is the
 - **Crowds are cheap** in time: 50 agents in 1.4 ms on the emulator. The "stuck" seconds of the 50-agent runs are
   agents crowding round targets on small places (the block's top, the upper floor), not blocked on ramps or the bridge.
 
-**The phone rounds** (the developer's): `./gradlew.bat -q :demos:spike-s3-04:android:assembleRelease`, then
-`demos/spike-s3-04/phone-rounds.sh` (3 rounds of about 3 minutes; lines kept in `spikes/S3-04-runs/`).
+**The phone rounds** (2026-12-25, RMX3461, release build, 3 rounds; lines in `S3-04-runs/`; the column gives the middle
+round's median and 95%, and the worst of all three):
+- **Met:** the same mesh hashes as on desktop; the mesh loads from bytes in 1 to 2 ms (limit 100); a path 0.05 to 0.08 ms
+  median, 1.37 ms worst (1 and 3).
+- **Missed:** a 32 m tile on a worker takes 67 ms, up to 98 (limit 50); a crowd step 4.0 ms for 24 agents (1) and 4.7 ms
+  for 50 (2); 1 to 2% of the frames of the 50-agent runs were over 20 ms.
+- **Garbage:** collections blocked for 0 to 32 ms in a run of 60 s. Single stops were not timed, so the limit of 2 ms
+  is not shown to hold.
 
 ## Consequences
 Proposed, for the developer's decision once the phone rounds are in. Spike code is not merged.

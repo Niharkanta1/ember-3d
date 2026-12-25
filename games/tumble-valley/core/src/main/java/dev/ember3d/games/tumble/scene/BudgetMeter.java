@@ -38,7 +38,7 @@ final class BudgetMeter {
     static final float SLOW_SHARE = 0.01f;
     static final float WORST_FRAME_MS = 50f;
     static final float PHYSICS_MEDIAN_MS = 3.5f;
-    static final float AREA_STEP_MS = 2f;
+    static final float AREA_STEP_MS = 2.5f;
     static final int MOVING_BODIES = 150;
     static final int RAGDOLLS = 3;
     static final int ENEMIES = 24;

@@ -169,7 +169,7 @@ final class FightPilot implements RunPilot {
                 float z = at.z + MathUtils.sin(angle) * r;
                 float y = valley.ground().heightAt(x, z);
                 if (!Float.isNaN(y) && Math.abs(y - at.y) < 3f) {
-                    fights.spawn(data.kind(kind), x, z, -1);
+                    fights.bring(data.kind(kind), x, z, -1);
                     spawned++;
                     break;
                 }

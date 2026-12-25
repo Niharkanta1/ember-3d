@@ -83,6 +83,28 @@ class AreaFightsTest {
     }
 
     @Test
+    void enemiesComeOneAFrameAndCountAtOnce() {
+        AreaFights fights = f.enemies.fights();
+        fights.setEnabled(false);
+        EnemyData data = f.enemies.data();
+        Vector3 at = f.position(f.player);
+        for (int i = 0; i < 5; i++) {
+            fights.bring(data.kind("scuttler"), at.x + 3f, at.z + i, -1);
+        }
+        assertThat(fights.alive()).isEqualTo(5);
+        assertThat(fights.members().size).isZero();
+        for (int i = 1; i <= 5; i++) {
+            f.step();
+            assertThat(fights.members().size).as("after frame %d", i).isEqualTo(i);
+            assertThat(fights.alive()).isEqualTo(5);
+        }
+        fights.bring(data.kind("scuttler"), at.x + 3f, at.z, -1);
+        fights.abandon();
+        f.step();
+        assertThat(fights.alive()).as("who was still to come stays away").isZero();
+    }
+
+    @Test
     void whenAllAreDownTheGatesOpenAndTheAreaStaysCleared() {
         enter(room);
         AreaFights fights = f.enemies.fights();
@@ -154,6 +176,7 @@ class AreaFightsTest {
         }
         assertThat(f.valley.currentArea().room()).as("in area " + r).isEqualTo(r);
         f.seconds(0.2f);
+        assertThat(f.enemies.fights().members().size).as("all have come").isEqualTo(f.enemies.fights().alive());
         assertThat(f.player).isNotEqualTo(World.NONE);
     }
 }

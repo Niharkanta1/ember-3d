@@ -285,7 +285,7 @@ class PhysicsGroundTest {
     }
 
     @Test
-    void everyQuarterOfACellGetsItsOwnHeightFieldOneAStep() {
+    void everyEightMetresGetTheirOwnHeightField() {
         try (Ground g = new Ground()) {
             IntArray bodies = new IntArray();
             SectorLayout layout = generator.generate(SEED, 0, 0);
@@ -300,11 +300,11 @@ class PhysicsGroundTest {
             builder.buildRoom(g.world, layout, room, RoomGrid.placement(layout.worldCellX(room),
                     layout.worldCellZ(room), room.turns(), 32f, new Matrix4()), bodies);
 
-            int pieces = room.module().width() * room.module().depth() * 4;
+            int pieces = room.module().width() * room.module().depth() * 16;
             assertThat(new PhysicsGround(g.physics).pieces(ground.areaAt(layout.worldCellX(room) * 32f,
                     layout.worldCellZ(room) * 32f))).as("and one for the water (F3-082)").isEqualTo(pieces + 1);
             int water = g.world.has(bodies.get(pieces), Water.class) ? 1 : 0;
-            assertThat(bodies.size).as("one body a quarter cell, the water if any and the ground's entity")
+            assertThat(bodies.size).as("one body every 8 m, the water if any and the ground's entity")
                     .isEqualTo(pieces + water + 1);
             for (int i = 0; i < pieces; i++) {
                 RigidBody body = g.world.get(bodies.get(i), RigidBody.class);

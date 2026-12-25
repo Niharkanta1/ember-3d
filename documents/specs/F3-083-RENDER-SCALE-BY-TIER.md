@@ -214,6 +214,9 @@ interleaved rounds):
 - `areasDrawn` is a target: `demo-ground` turns it into a distance, and got 6, 7 and 9–10 areas for 3, 5 and 9.
 - `ragdolls` has no reader until ragdolls are built (I3-890).
 
+**On the phone in a whole game** (F3-094, 2026-12-25, Tumble Valley at 60 pictures a second): `LOW` with 96 moving bodies,
+3 ragdolls and 24 enemies, `MEDIUM` with 85, 3 and 24, `HIGH` with 165, 6 and 24. What the runs reached, not the most.
+
 **Open**
 - Games that leave the shadow settings alone now get the level's: 2048 over 40 m on phones instead of 1024 over 30 m
   (0.4–0.9 ms of GPU time more in the pond view), and 60 m on desktops instead of 30 m, with edges half as fine. The shooter

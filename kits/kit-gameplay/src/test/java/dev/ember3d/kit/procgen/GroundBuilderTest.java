@@ -68,6 +68,38 @@ class GroundBuilderTest {
     }
 
     @Test
+    void piecesOfTheCollisionShareAStepWhileThereIsTimeAndTheLastHasItsOwn() {
+        assertThat(collisionSteps(10_000f)).as("time enough").isEqualTo(2);
+        assertThat(collisionSteps(0.000_001f)).as("no time to share").isEqualTo(5);
+    }
+
+    /** How many steps the collision of the first area takes when it is made in five pieces. */
+    private int collisionSteps(float budget) {
+        List<Integer> made = new ArrayList<>();
+        GroundBuilder own = new GroundBuilder(new MeshAssets(), rule, new Ground(), new GroundCollision() {
+            @Override
+            public int pieces(AreaGround area) {
+                return 5;
+            }
+
+            @Override
+            public void create(World w, AreaGround area, int piece, IntArray out) {
+                made.add(piece);
+            }
+        }, "material.ground");
+        List<String> names = new ArrayList<>();
+        own.setStepBudget(budget);
+        own.setStepListener((name, nanos) -> names.add(name));
+        WorldStreamer stream = new WorldStreamer(new World(false), events, TestGround.generator(), SEED, own,
+                StreamSettings.defaults(GroundRule.CELL_SIZE), () -> clock[0] += 10_000_000L);
+        while (!names.contains("entity")) {
+            stream.update(0f, 0f);
+        }
+        assertThat(made).containsExactly(0, 1, 2, 3, 4);
+        return (int) names.stream().filter("collision"::equals).count();
+    }
+
+    @Test
     void aTightBudgetMakesMoreShorterStepsOfTheSameGround() {
         builder.setStepBudget(0.000_001f);   // one row a step
         RoomLoaded[] made = new RoomLoaded[1];

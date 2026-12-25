@@ -94,7 +94,7 @@
 | F3-091 | The physics shooter: game module and first areas (`F3-091-PHYSICS-SHOOTER-GAME-AND-AREAS.md`) | 5b | `games/tumble-valley` | Implemented 2026-12-20; phone run pending |
 | F3-092 | The physics shooter: enemies and the boss (`F3-092-PHYSICS-SHOOTER-ENEMIES-AND-BOSS.md`) | 5b | `games/tumble-valley` | Implemented 2026-12-20; phone run pending |
 | F3-093 | The physics shooter: weapons, items, menus and saving (`F3-093-PHYSICS-SHOOTER-WEAPONS-ITEMS-MENUS-SAVING.md`) | 5b | `games/tumble-valley` | Implemented 2026-12-20; phone run pending |
-| F3-094 | Phone budgets for the physics shooter (`F3-094-PHYSICS-SHOOTER-PHONE-BUDGETS.md`) | 5b | the game, any module | In progress; phone rounds pending |
+| F3-094 | Phone budgets for the physics shooter (`F3-094-PHYSICS-SHOOTER-PHONE-BUDGETS.md`) | 5b | the game, any module | Done 2026-12-25, measured on the phone |
 | F3-095 | The `ember-nav` module and building navmeshes (`F3-095-NAVMESH-MODULE-AND-BUILDING.md`) | 6 | `ember-nav` (`ember.nav`) | Implemented 2026-12-21 (desktop numbers) |
 | F3-096 | Path queries on navmeshes (`F3-096-NAVMESH-PATH-QUERIES.md`) | 6 | `ember-nav` (`ember.nav`) | Implemented 2026-12-21 (desktop numbers) |
 | F3-097 | Crowds on navmeshes (`F3-097-NAVMESH-CROWDS.md`) | 6 | `ember-nav` (`ember.nav`) | Implemented 2026-12-21 (desktop numbers) |

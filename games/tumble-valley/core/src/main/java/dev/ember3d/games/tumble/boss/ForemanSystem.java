@@ -165,7 +165,7 @@ public final class ForemanSystem extends EntitySystem {
         }
         for (int i = 0; i < data.call && fights.alive() < enemies.maxAlive(); i++) {
             float angle = i * MathUtils.PI2 / data.call;
-            fights.spawn(scuttler, at.x + 3.5f * MathUtils.cos(angle), at.z + 3.5f * MathUtils.sin(angle), -1);
+            fights.bring(scuttler, at.x + 3.5f * MathUtils.cos(angle), at.z + 3.5f * MathUtils.sin(angle), -1);
         }
     }
 

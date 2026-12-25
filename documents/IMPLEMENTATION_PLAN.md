@@ -15,7 +15,7 @@
 | S3-03 | With gdx-gltf: blending two animations and a layer, root motion, and animation events. Cost for 30 skinned characters on the emulator? | 1 day | run 2026-12-16 on desktop and the phone (emulator left out by the developer's choice): yes, with our own pose blender; `spikes/S3-03-ANIMATION.md`, finding proposed |
 | S3-09 | Ragdolls with xJolt: can they drive our skinned glTF models, and what do 6 cost on the phone beside 150 bodies? | 1 day | start of Phase 5b (GD3-002); planned 2026-12-18 (`spikes/S3-09-RAGDOLLS.md`) |
 | S3-10 | Generated ground: time to make an area (heights, mesh, physics collision, 100 props) while playing on the phone; same heights on every device; do props at rest on slopes fall asleep? | 1 day | start of Phase 5b (GD3-002); planned 2026-12-18 (`spikes/S3-10-GENERATED-GROUND.md`) |
-| S3-04 | recast4j: licence, Android build, navmesh build time for a 100×100 m level, path and crowd costs | 1 day | run 2026-12-21 on desktop and the API 23 and 24 emulators (`spikes/S3-04-RECAST4J.md`); phone rounds pending |
+| S3-04 | recast4j: licence, Android build, navmesh build time for a 100×100 m level, path and crowd costs | 1 day | run 2026-12-21 on desktop and the API 23 and 24 emulators (`spikes/S3-04-RECAST4J.md`); phone rounds 2026-12-25: tile and crowd times miss their limits |
 | S3-05 | Instancing, LOD and culling for 500 units in libGDX 3D; what is left on the emulator? | 2 days | run 2026-12-23 on desktop and the phone instead of the emulator: yes; finding accepted by the developer (`spikes/S3-05-UNITS.md`) |
 | S3-06 | The semirealistic desktop pipeline: gdx-gltf forward versus clustered forward or deferred, SSAO and cascaded shadows on GL 3.3 at 2560 x 1440 | 3 days | start of Phase 10; planned 2026-12-23 (`spikes/S3-06-SEMIREALISTIC-PIPELINE.md`) |
 
@@ -415,8 +415,8 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | I3-950 The physics shooter: game module and first areas | F3-091 | Implemented 2026-12-20 as Tumble Valley; the phone run is still to be made | I3-850 to I3-940 |
 | I3-960 The physics shooter: enemies and the boss | F3-092 | Implemented 2026-12-20 (Scuttler, Lobber, Bruiser, the Foreman); the phone run is still to be made | I3-950 |
 | I3-970 The physics shooter: weapons, items, menus and saving | F3-093 | Implemented 2026-12-20 (4 weapons, 15 props, 8 items, upgrades, menus, saving); the phone run is still to be made | I3-950 |
-| I3-980 Phone budgets | F3-094 | In progress: the runs, meter and phone script built 2026-12-20, the desktop misses fixed; phone rounds made 2026-12-21: frame times, worst frame and the `place` step missed; fixed 2026-12-21 and measured on desktop, the phone to be measured again | I3-960, I3-970 |
-| G3-5b Guide chapter 05b | — | Approved as a task 2026-12-18; `guide/05b-physics-shooter.md` written and approved by the developer 2026-12-20; the phase is complete once I3-980's phone rounds are in | I3-980 |
+| I3-980 Phone budgets | F3-094 | Done 2026-12-25: the runs, meter and phone script built 2026-12-20, the desktop misses fixed; phone rounds made 2026-12-21: frame times, worst frame and the `place` step missed; fixed 2026-12-21; phone 2026-12-25: frame times hold by display times, the last two misses fixed and the full rounds made the same day: all held but single area steps of up to 2.21 ms, for which the developer raised the limit from 2 to 2.5 ms | I3-960, I3-970 |
+| G3-5b Guide chapter 05b | — | Approved as a task 2026-12-18; `guide/05b-physics-shooter.md` written and approved by the developer 2026-12-20; I3-980's phone rounds are in since 2026-12-25: **Phase 5b is complete** | I3-980 |
 
 The steps of GD3-002: (1) the spikes and a prototype area for aiming and jumping seen from above; (2) ground, themes,
 scattering and the checks; (3) the shooter's systems on physics, and path finding with heights; (4) props, breaking,

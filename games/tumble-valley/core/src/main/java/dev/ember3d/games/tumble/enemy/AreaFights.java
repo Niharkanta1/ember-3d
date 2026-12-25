@@ -5,6 +5,7 @@ import com.badlogic.gdx.math.RandomXS128;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.Queue;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.EventBus;
@@ -25,6 +26,8 @@ import dev.ember3d.navgrid.NavGrid;
  * arena have none). They come from ground the player can be reached from, off the way between the gates and out of
  * the player's sight, and know where the player is. When the last is down, the gates open and the area is cleared
  * for good ({@code WorldState}, {@link RoomCleared}).
+ *
+ * <p>Enemies come one a frame: making 24 in one took 60 ms on the phone (F3-094).
  *
  * <p>An area's enemies are rolled from the seed and the area, so a valley's fights are the same every time.
  */
@@ -52,8 +55,8 @@ public final class AreaFights {
     private final FlowField ways;
     private final GateBarriers barriers;
     private final Sight sight;
-    private final IntArray unready = new IntArray();
-    private final IntArray unreadyAreas = new IntArray();
+    /** Enemies still to come, first in, first out. */
+    private final Queue<Coming> coming = new Queue<>();
     private final IntArray members = new IntArray();
     private final FloatArray spots = new FloatArray();
     private final FloatArray high = new FloatArray();
@@ -114,7 +117,7 @@ public final class AreaFights {
         RandomXS128 roll = new RandomXS128(valley.seed() * 31L + plan.room() * 1_000_003L);
         int made = 0;
         int guard = 0;
-        while (budget > 0 && members.size < data.maxAlive() && guard++ < 64) {
+        while (budget > 0 && alive() < data.maxAlive() && guard++ < 64) {
             String id = data.pick(plan.theme().id(), roll.nextFloat());
             EnemyKind kind = id == null ? null : data.kind(id);
             if (kind == null || kind.cost() > budget) {
@@ -129,7 +132,7 @@ public final class AreaFights {
             int spot = roll.nextInt(from.size / 3);
             float x = from.get(spot * 3);
             float z = from.get(spot * 3 + 2);
-            for (int i = 0; i < count && members.size < data.maxAlive(); i++) {
+            for (int i = 0; i < count && alive() < data.maxAlive(); i++) {
                 float angle = i * MathUtils.PI2 / Math.max(1, count);
                 float sx = count == 1 ? x : x + SWARM_RING * MathUtils.cos(angle);
                 float sz = count == 1 ? z : z + SWARM_RING * MathUtils.sin(angle);
@@ -137,7 +140,7 @@ public final class AreaFights {
                     sx = x;
                     sz = z;
                 }
-                spawn(kind, sx, sz, plan.room());
+                bring(kind, sx, sz, plan.room());
                 made++;
             }
             budget -= count * kind.cost();
@@ -163,9 +166,15 @@ public final class AreaFights {
 
     /**
      * Brings one enemy of {@code kind} to (x, z) on the ground, knowing where the player is; it counts for the fight
-     * of {@code area} (-1 for none, as the boss's helpers). Returns the entity.
+     * of {@code area} (-1 for none, as the boss's helpers). It comes in one of the next {@linkplain #update() updates},
+     * after those asked for before it, and counts as {@linkplain #alive() alive} from now on.
      */
-    public int spawn(EnemyKind kind, float x, float z, int area) {
+    public void bring(EnemyKind kind, float x, float z, int area) {
+        coming.addLast(new Coming(kind, x, z, area));
+    }
+
+    /** As {@link #bring}, at once; outside the world's systems. Returns the entity. */
+    int spawn(EnemyKind kind, float x, float z, int area) {
         float y = valley.ground().heightAt(x, z);
         int cx = grid.cellX(x);
         int cz = grid.cellZ(z);
@@ -174,13 +183,6 @@ public final class AreaFights {
         }
         int e = prefabs.spawn(world, kind.prefab(), x, y + 0.05f, z);
         Enemy en = world.get(e, Enemy.class);
-        if (en == null) {
-            // spawned while a system runs (the Foreman's call): its components come after it, so it is set up in
-            // the next update
-            unready.add(e);
-            unreadyAreas.add(area);
-            return e;
-        }
         en.area = area;
         alert(e);
         members.add(e);
@@ -271,19 +273,15 @@ public final class AreaFights {
         members.removeValue(enemy);
     }
 
-    /** Each frame: forgets enemies that are gone (fell out of the world) and ends a fight whose enemies are down. */
+    /**
+     * Each frame, outside the world's systems: brings the next enemy, forgets those that are gone (fell out of the
+     * world) and ends a fight whose enemies are down.
+     */
     public void update() {
-        for (int i = 0; i < unready.size; i++) {
-            int e = unready.get(i);
-            Enemy en = world.isAlive(e) ? world.get(e, Enemy.class) : null;
-            if (en != null) {
-                en.area = unreadyAreas.get(i);
-                alert(e);
-                members.add(e);
-            }
+        if (coming.notEmpty()) {
+            Coming next = coming.removeFirst();
+            spawn(next.kind, next.x, next.z, next.area);
         }
-        unready.clear();
-        unreadyAreas.clear();
         for (int i = members.size - 1; i >= 0; i--) {
             int e = members.get(i);
             if (!world.isAlive(e) || !world.has(e, Senses.class)) {
@@ -304,6 +302,9 @@ public final class AreaFights {
             Enemy en = world.get(members.get(i), Enemy.class);
             n += en != null && en.area == area ? 1 : 0;
         }
+        for (Coming c : coming) {
+            n += c.area == area ? 1 : 0;
+        }
         return n;
     }
 
@@ -318,12 +319,12 @@ public final class AreaFights {
         return fighting;
     }
 
-    /** Enemies alive, the boss's helpers included. */
+    /** Enemies alive or about to come, the boss's helpers included. */
     public int alive() {
-        return members.size;
+        return members.size + coming.size;
     }
 
-    /** The enemies alive; read only. */
+    /** The enemies in the world; read only. */
     public IntArray members() {
         return members;
     }
@@ -349,7 +350,12 @@ public final class AreaFights {
             }
         }
         members.clear();
+        coming.clear();
         barriers.open();
         fighting = -1;
+    }
+
+    /** An enemy still to come. */
+    private record Coming(EnemyKind kind, float x, float z, int area) {
     }
 }

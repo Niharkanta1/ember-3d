@@ -188,7 +188,8 @@ the field. A step that runs over budget is logged in dev mode with its name and 
   heights, rims, gates, paths, pads), `AreaGround` (one area's samples), `Ground` (queries over the loaded areas),
   `GroundCollision`, `StagedRoomBuilder` and `GroundBuilder` (the steps and the pool). `WorldStreamer` builds a staged
   room over several frames, one room at a time, and cancels it when the room is unloaded first.
-- `kit-physics`: `PhysicsGround`, static height fields of 33 x 33 samples (a quarter cell), one a step.
+- `kit-physics`: `PhysicsGround`, static height fields of 33 x 33 samples (a quarter cell), one a step
+  (17 x 17 samples, 8 m a side, a few a step since 2026-12-25, F3-094).
 - `demos/demo-ground` (core, desktop, Android "Ground"): the three themes, a capsule with a follow camera, "Camp",
   "New world" and "Measure" (three rounds of 20 areas' length at 8 m/s with each step kind's worst time).
 

@@ -70,7 +70,7 @@ class BudgetMeterTest {
         meter.frame(0, 0, 0, 0, 0);
         meter.saving(800, 7f, 60f);
         ObjectFloatMap<String> steps = new ObjectFloatMap<>();
-        steps.put("mesh", 2.5f);
+        steps.put("mesh", 2.6f);
         String missed = meter.report(new DevRun(DevRun.Kind.FIGHTS, null, false, 0f), GraphicsLevel.MEDIUM, "",
                 steps).get(3);
         assertThat(missed).contains("frame median", "frames over 20 ms", "worst frame", "area step", "moving bodies",

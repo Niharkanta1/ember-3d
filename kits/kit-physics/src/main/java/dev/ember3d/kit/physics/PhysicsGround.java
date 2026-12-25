@@ -13,18 +13,17 @@ import dev.ember3d.physics.Water;
 import java.util.Objects;
 
 /**
- * The collision of generated ground on {@code ember-physics} (F3-078): static height fields (F3-076) of 33 x 33 samples,
- * a quarter of a plan cell (16 m) each, one made a step: Jolt takes milliseconds on the phone to make a whole cell's
- * field. Each body keeps its own copy of its heights. An area with ground below its theme's water level gets one
+ * The collision of generated ground on {@code ember-physics} (F3-078): static height fields (F3-076) of 17 x 17 samples,
+ * 8 m a side each, a few made a step: a field of 16 m took over 2 ms on the phone (F3-094), a whole cell's far more. Each body keeps its own copy of its heights. An area with ground below its theme's water level gets one
  * {@link Water} as well (F3-082); draw it with {@code WaterSurfaces}.
  */
 @PublicApi
 public final class PhysicsGround implements GroundCollision {
 
     /** Samples per side of one piece's height field. */
-    public static final int SAMPLES = Math.round(GroundRule.CELL_SIZE / 2f / GroundRule.SAMPLE_SPACING) + 1;
+    public static final int SAMPLES = Math.round(GroundRule.CELL_SIZE / 4f / GroundRule.SAMPLE_SPACING) + 1;
     /** The side of one piece, in metres. */
-    public static final float PIECE_SIZE = GroundRule.CELL_SIZE / 2f;
+    public static final float PIECE_SIZE = GroundRule.CELL_SIZE / 4f;
 
     /** How far the water reaches below the lowest ground, in metres. */
     private static final float UNDER = 1f;
