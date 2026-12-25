@@ -25,6 +25,7 @@
     }
   },
   "tiers": [
+    "LOW_POLY",
     "SEMIREALISTIC"
   ]
 }

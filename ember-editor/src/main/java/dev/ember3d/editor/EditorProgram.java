@@ -79,7 +79,7 @@ class EditorProgram extends ApplicationAdapter {
     private static final float SCENE_SECONDS = 1f / 15f;
     /** A command of another menu would be reached by its key only; {@code MenusTest} looks for such. */
     static final List<String> MENUS = List.of("Project", "File", "Edit", "Transform", "Scene", "Tiles", "Terrain",
-            "View", "Game", "Window");
+            "View", "Phone", "Game", "Window");
     private static final List<String> OPEN_AT_FIRST = List.of("Entities", "Inspector", "Time", "Assets", "Log",
             "Build", AssetBrowser.NAME);
     /** The toolbar's commands; null leaves a gap. */

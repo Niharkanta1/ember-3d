@@ -32,6 +32,8 @@ for line in told:
     elif "median" in line:
         lines.append(line)
 
+if ONE:
+    LEVELS = max(1, len(lines))   # a long run says one for each minute
 good = len(lines) == LEVELS
 for line in lines:
     begin, end = windows[line.split(":")[0]]
@@ -48,6 +50,9 @@ for line in lines:
     print(f"{'ok    ' if held else 'MISSED'}  {line}\n        display: median {median:.1f} ms, "
           f"{late} of {len(gaps)} pictures ({late * 100 / len(gaps):.2f}%) took over {LONG:.0f} ms, "
           f"longest {gaps[-1]:.1f} ms")
+if ONE and "done" not in told:
+    print("MISSED  the run did not come to its end")
+    good = False
 if len(lines) != LEVELS:
     print(f"MISSED  only {len(lines)} of {LEVELS} levels")
 sys.exit(0 if good else 1)

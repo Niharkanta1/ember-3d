@@ -54,6 +54,7 @@ public final class EditorMain {
         window.setForegroundFPS(vsync ? Lwjgl3ApplicationConfiguration.getDisplayMode().refreshRate + 1 : 0);
         window.setWindowedMode(program.workspace().width, program.workspace().height);
         window.setMaximized(program.workspace().maximised);
+        window.setInitialVisible(!Boolean.getBoolean("ember.editor.hidden"));   // for the checks: nobody can minimise it
         DesktopGraphics.configure(window, new EngineConfig());
         window.setWindowListener(new Lwjgl3WindowAdapter() {
             @Override

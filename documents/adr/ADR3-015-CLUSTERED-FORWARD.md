@@ -16,6 +16,11 @@ that games write themselves (ADR3-011).
 - `LOW_POLY`, and so every phone, keeps the slots.
 - GL 3.3 stays the only thing asked for.
 
+**Amended 2026-12-25 (I3-1730, F3-167),** after the measurement of spike S3-14 on the phone; the developer chose to build
+all measured parts. `LOW_POLY` keeps the slots, unless a game asks for `RenderFeature.MANY_LIGHTS`. Then it uses the
+same lists as `SEMIREALISTIC`, for at most 32 lamps, without the first pass. The spike's tiles of the floor are not
+taken: the blocks of the view work for every camera, and there is one way to keep.
+
 ## Why
 - Its picture is the same in every pixel as with every lamp tested, with 68 and with 256 lamps.
 - 1.57 ms of GPU time with 68 lamps, 2.07 ms with 4x MSAA; deferred takes 1.64 ms without MSAA.

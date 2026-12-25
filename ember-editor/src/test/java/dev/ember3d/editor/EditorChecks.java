@@ -18,7 +18,10 @@ import dev.ember3d.devtools.internal.editor.PlayedFiles;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.EnvironmentValues;
 import dev.ember3d.render.Environments;
+import dev.ember3d.render.GraphicsLevel;
 import dev.ember3d.render.QualityTier;
+import dev.ember3d.render.RenderFeature;
+import dev.ember3d.render.Renderer;
 import imgui.ImGui;
 import imgui.flag.ImGuiPopupFlags;
 import java.io.IOException;
@@ -287,6 +290,11 @@ public final class EditorChecks {
             secondMap();
             manyObjects();
             cameraPicture();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("phone".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-167
+            phone();
             then(() -> Gdx.app.exit());
             return;
         }
@@ -1185,6 +1193,47 @@ public final class EditorChecks {
             centre.b += c.b / 256f;
         }
         shot.dispose();
+    }
+
+    /** F3-167: what a phone draws, and each part of it by itself. */
+    private void phone() {
+        then(() -> change("config.devMode = devMode;", "config.devMode = devMode; config.features.addAll("
+                + "java.util.EnumSet.complementOf(java.util.EnumSet.of(dev.ember3d.render.RenderFeature.COLOR_TABLE)));"));
+        open("demo-physics");
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.yard")));
+        after(30, () -> {
+            Renderer r = program.host().game().context().renderer();
+            r.litFog().enabled = true;
+            r.litFog().thickness = 0.06f;
+            expect(r.has(RenderFeature.LIT_FOG) && !r.has(RenderFeature.COLOR_TABLE), "the game asks for all but one");
+            expect(!program.commands().find("phone.color_table").allowed().getAsBoolean()
+                    && program.commands().find("phone.lit_fog").allowed().getAsBoolean(), "only what the game asks for can be chosen");
+        });
+        picture("phone-all", 20);
+        after(3, () -> command("phone.level"));
+        after(5, () -> expect(program.host().game().context().renderer().graphicsLevel() == GraphicsLevel.MEDIUM,
+                "phones start at Medium"));
+        after(3, () -> command("phone.lit_fog"));
+        after(3, () -> command("phone.sky_light"));
+        after(10, () -> {
+            Renderer r = program.host().game().context().renderer();
+            expect(!r.has(RenderFeature.LIT_FOG) && !r.has(RenderFeature.SKY_LIGHT)
+                    && r.has(RenderFeature.MANY_LIGHTS), "two parts must be off, and no other");
+        });
+        picture("phone-two-off", 20);
+        after(3, () -> command("phone.lit_fog"));
+        after(3, () -> command("phone.sky_light"));
+        after(3, () -> command("phone.level"));
+        after(5, () -> {
+            Renderer r = program.host().game().context().renderer();
+            expect(r.has(RenderFeature.LIT_FOG) && r.has(RenderFeature.SKY_LIGHT)
+                    && r.graphicsLevel() == GraphicsLevel.HIGH, "and on again");
+        });
+        for (boolean down : new boolean[] {false, true, false}) {   // the menu
+            after(3, () -> pointer(588f, 12f, down));
+        }
+        picture("phone-menu", 20);
     }
 
     /** F3-154, criterion 4: the yard's cave gets a probe, on the tier that has them. */

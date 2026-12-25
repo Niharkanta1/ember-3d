@@ -322,7 +322,6 @@ public final class FogChecks extends ApplicationAdapter {
                 }
             }
             darkest = Math.min(darkest, mean);
-            if (most > 2.5f) {System.out.println("DBG "+f+" "+most+" "+when);most=0;} if (f==8||f==9||f==11) shot("dbg"+f);
             before = now;
         }
         expect(most < 2.5f, String.format(Locale.ROOT, "from evening to morning nothing may jump: %.1f of 255 at most from "

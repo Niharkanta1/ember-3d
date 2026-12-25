@@ -75,6 +75,7 @@ Applies to `ember-core`, all kits and demo `core` code. Desktop-only modules (`e
 - No threads except documented asset-loading threads, Android's sound worker (ADR3-012) and `ember-nav`'s nav worker, which builds navmesh tiles from its own input (F3-095).
 - Reflection only through the component registry in `ember.data` (so R8 keep rules can be generated). Do not look up classes by name anywhere else.
 - Any GL object not managed by `AssetManager` (frame buffers, custom meshes, shaders) must be registered for recreation after context loss.
+- Shaders define no macro with empty brackets (`#define name()`): the phone's compiler refuses it, desktop drivers do not (F3-167). Write an empty function.
 - Keep per-frame allocation near zero; garbage collection pauses are more visible on phones.
 - Semirealistic features (quality tier SEMIREALISTIC, ADR3-004) may use desktop GL 3.3+ only if a LOW_POLY path exists or the feature is marked desktop-only in its spec.
 - Never assume a keyboard or mouse: every gameplay action needs a touch binding or on-screen control.

@@ -43,6 +43,9 @@ final class Surroundings implements Disposable {
     static final int SIZE = 256;
     /** Levels 0 to 5 for roughness 0 to 1, the sixth of 4 x 4 points for the light on matt surfaces. */
     static final int LEVELS = 7;
+    /** The same for LOW_POLY (F3-167), whose last level has 4 x 4 points too. */
+    static final int SMALL_SIZE = 64;
+    static final int SMALL_LEVELS = 5;
     /** The world is drawn this much finer than the cube. */
     private static final int FINER = 2;
     /** A change of the sky from one frame to the next that is no slow one: made again at once. */
@@ -60,9 +63,12 @@ final class Surroundings implements Disposable {
     private static final Vector3[] UP = {new Vector3(0f, -1f, 0f), new Vector3(0f, -1f, 0f), new Vector3(0f, 0f, 1f),
         new Vector3(0f, 0f, -1f), new Vector3(0f, -1f, 0f), new Vector3(0f, -1f, 0f)};
 
-    final SkyLight light = new SkyLight();
+    final SkyLight light;
     private final GlslAssembler.Sources sources;
     private final boolean on;
+    private final boolean small;
+    private final int size;
+    private final int levels;
 
     // The probes of this frame, the smallest first.
     private final Array<ProbeState> probes = new Array<>(true, 8);
@@ -98,10 +104,19 @@ final class Surroundings implements Disposable {
     private final int[] keptView = new int[4];
     private final Vector3 right = new Vector3();
 
-    /** @param on false on tiers that keep the ambient colours: then nothing is ever made */
+    /** @param on false where the ambient colours are all there is: then nothing is ever made */
     Surroundings(boolean on, GlslAssembler.Sources sources) {
+        this(on, false, sources, new SkyLight());
+    }
+
+    /** @param small for LOW_POLY (F3-167): a small cube of the sky and no probes */
+    Surroundings(boolean on, boolean small, GlslAssembler.Sources sources, SkyLight light) {
         this.on = on;
+        this.small = small;
+        this.size = small ? SMALL_SIZE : SIZE;
+        this.levels = small ? SMALL_LEVELS : LEVELS;
         this.sources = sources;
+        this.light = light;
     }
 
     boolean on() {
@@ -114,7 +129,7 @@ final class Surroundings implements Disposable {
     void gather(World world) {
         probes.clear();
         frame++;
-        if (!on) {
+        if (!on || small) {
             return;
         }
         if (world != familyOf) {
@@ -320,7 +335,7 @@ final class Surroundings implements Disposable {
                 smaller();
             }
             if (next == null) {
-                next = new SurroundingCube(SIZE, LEVELS, false);
+                next = new SurroundingCube(size, levels, small);
             }
             blurSide(next, step - 6);
         }
@@ -533,7 +548,7 @@ final class Surroundings implements Disposable {
         attach(raw, side, 0);
         program.bind();
         turn(program, side);
-        program.setUniformf(program.fetchUniformLocation("u_emberPoint", false), 1f / SIZE);
+        program.setUniformf(program.fetchUniformLocation("u_emberPoint", false), 1f / size);
         context.begin();
         skyUniforms[pictures].set(program, making, context);
         draw(program);
@@ -560,18 +575,18 @@ final class Surroundings implements Disposable {
 
     private void blurSide(SurroundingCube to, int side) {
         Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
-        for (int level = 0; level < LEVELS; level++) {
-            boolean soft = level == LEVELS - 1;
+        for (int level = 0; level < levels; level++) {
+            boolean soft = level == levels - 1;
             ShaderProgram program = filter(soft ? GATHER : BLUR);
             attach(to, side, level);
             raw.bind();
             program.bind();
             program.setUniformi("u_emberSource", 0);
             if (soft) {
-                program.setUniformf("u_emberLevel", Integer.numberOfTrailingZeros(SIZE / 16));
+                program.setUniformf("u_emberLevel", Integer.numberOfTrailingZeros(size / 16));
             } else {
-                program.setUniformf("u_emberRoughness", level / (LEVELS - 2f));
-                program.setUniformf("u_emberSize", SIZE);
+                program.setUniformf("u_emberRoughness", level / (levels - 2f));
+                program.setUniformf("u_emberSize", size);
                 program.setUniformi("u_emberSamples", Math.min(256, 32 << level));   // the small levels cost next to nothing
             }
             turn(program, side);
@@ -644,7 +659,7 @@ final class Surroundings implements Disposable {
         triangle = new Mesh(true, 3, 0, new VertexAttribute(VertexAttributes.Usage.Position, 2, "a_position"));
         triangle.setVertices(new float[] {-1f, -1f, 3f, -1f, -1f, 3f});
         context = new RenderContext(new DefaultTextureBinder(DefaultTextureBinder.LRU, 1));
-        raw = new SurroundingCube(SIZE, Integer.numberOfTrailingZeros(SIZE) + 1, false);
+        raw = new SurroundingCube(size, Integer.numberOfTrailingZeros(size) + 1, small);
         black = new SurroundingCube(1, 1, true);
         Gdx.gl.glClearColor(0f, 0f, 0f, 1f);
         for (int side = 0; side < 6; side++) {

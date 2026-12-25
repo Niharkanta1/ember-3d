@@ -204,7 +204,8 @@ bash tools/dev-scripts/desktop-budgets.sh demo-fps-hd 2560x1440 HIGH range fight
 | The menu does not hear the keys | The input file needs a context `ui`, and the game `input.pushContext("ui")` |
 
 ## 12. Known limits
-- **Desktop only.** What of it fits a phone is measured later (F3-167).
+- **Desktop only.** A low poly game can ask for the parts that a phone can draw, one by one: see
+  [What a low poly game and a phone show](editor/environment.md#what-a-low-poly-game-and-a-phone-show).
 - **People, weapons and level parts are made by script** in Blender: armoured, without faces. Bought or downloaded models
   can take their place in the prefabs.
 - **One model for each weapon and sight.** Sights are not put on while playing.

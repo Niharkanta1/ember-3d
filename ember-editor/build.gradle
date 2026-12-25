@@ -57,6 +57,7 @@ tasks.register('runChecks', JavaExec) {
     systemProperty 'ember.checks.guess', findProperty('guess') ?: ''
     systemProperty 'ember.checks.phone', findProperty('phone') ?: ''   // -Pphone=<serial>: a real device
     systemProperty 'ember.checks.rounds', findProperty('rounds') ?: '3'   // of playing the map of each project
+    systemProperty 'ember.editor.hidden', findProperty('hidden') ?: 'false'   // -Phidden=true: in no one's way
     systemProperty 'ember.repo', rootDir.absolutePath
     if (System.getProperty('os.name').toLowerCase().contains('mac')) {
         jvmArgs '-XstartOnFirstThread'

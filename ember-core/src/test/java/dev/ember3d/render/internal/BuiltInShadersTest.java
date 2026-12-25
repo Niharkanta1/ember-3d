@@ -94,6 +94,17 @@ class BuiltInShadersTest {
         return Stream.concat(Stream.concat(effects, steps), focus);
     }
 
+    @Test
+    void noMacroHasEmptyBrackets() throws IOException {
+        // The Adreno compiler of the reference phone refuses them, desktop drivers do not (F3-167).
+        Pattern empty = Pattern.compile("^\\s*#\\s*define\\s+\\w+\\(\\s*\\)", Pattern.MULTILINE);
+        try (Stream<Path> files = Files.list(Path.of("src/main/resources/ember/shaders"))) {
+            for (Path file : files.toList()) {
+                assertThat(empty.matcher(Files.readString(file)).find()).as(file.toString()).isFalse();
+            }
+        }
+    }
+
     @TestFactory
     Stream<DynamicTest> everyFragmentInputIsAnOutputOfTheVertexStage() {
         // GLSL ES refuses to link a fragment input that the vertex stage does not declare; desktop drivers allow it.

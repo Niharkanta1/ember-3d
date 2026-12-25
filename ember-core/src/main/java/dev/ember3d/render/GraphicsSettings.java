@@ -1,7 +1,9 @@
 package dev.ember3d.render;
 
 import dev.ember3d.core.PublicApi;
+import java.util.EnumSet;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * What a {@link GraphicsLevel} means (F3-083). {@code renderer.graphics()} returns the live settings of the level in
@@ -42,11 +44,14 @@ public final class GraphicsSettings {
     public int cascades;
     /** Metres from the camera to where the last of them ends; {@link Lighting#shadowDistance} goes first. */
     public float cascadeDistance;
-    /** Lamps that shine in a view on {@code SEMIREALISTIC} (F3-156), 0 to 256; the strongest go first. */
+    /**
+     * Lamps that shine in a view (F3-156), 0 to 256; the strongest go first. On {@code LOW_POLY} for
+     * {@link RenderFeature#MANY_LIGHTS}, at most 32.
+     */
     public int mostLights;
-    /** Spot lights that cast shadows at once on {@code SEMIREALISTIC}, 0 to 8. */
+    /** Spot lights that cast shadows at once, 0 to 8; on {@code LOW_POLY} for {@link RenderFeature#LAMP_SHADOWS}, 0 or 1. */
     public int spotShadows;
-    /** Point lights that do, 0 to 2. */
+    /** Point lights that do on {@code SEMIREALISTIC}, 0 to 2. */
     public int pointShadows;
     /** Instanced models, such as trees, cast shadows. */
     public boolean instancedShadows;
@@ -78,7 +83,8 @@ public final class GraphicsSettings {
 
     /**
      * How finely lit fog (F3-166) is worked out on {@link QualityTier#SEMIREALISTIC}: 1 to 3, in 160 x 90 to 288 x 162
-     * places across the picture; 0 for none.
+     * places across the picture; 0 for none. On {@code LOW_POLY}, for {@link RenderFeature#LIT_FOG}, 1 works it out in
+     * one go and without shadows in it, 2 and 3 in eight steps with the sun's.
      */
     public int litFog;
 
@@ -105,6 +111,13 @@ public final class GraphicsSettings {
      * on the screen, at 0.5 at twice the size.
      */
     public float detail;
+    /**
+     * On {@link QualityTier#LOW_POLY}, which of the parts that {@code EngineConfig.features} asks for are drawn at this
+     * level (F3-167). Take one out to turn it off, put it back to turn it on; read in {@code setGraphicsLevel}. At
+     * first all of them, and at {@link GraphicsLevel#LOW} only those that cost least.
+     */
+    public final Set<RenderFeature> features = EnumSet.noneOf(RenderFeature.class);
+
     /** Whether the GPU is asked what walls hide (F3-159), which is then not drawn; on desktops alone. */
     public boolean occlusionQueries;
 
@@ -204,6 +217,20 @@ public final class GraphicsSettings {
         detail = 1f;
         occlusionQueries = true;
         softParticles = level != GraphicsLevel.LOW;
+        features.clear();
+        if (level == GraphicsLevel.LOW) {
+            features.add(RenderFeature.TONE_MAPPING);
+            features.add(RenderFeature.COLOR_TABLE);
+            features.add(RenderFeature.DARK_CORNERS);
+        } else {
+            features.addAll(EnumSet.allOf(RenderFeature.class));
+        }
+        if (lowPoly) {
+            mostLights = 32;
+            spotShadows = 1;
+            pointShadows = 0;
+            litFog = level == GraphicsLevel.HIGH ? 2 : 1;
+        }
     }
 
     /**
@@ -217,8 +244,8 @@ public final class GraphicsSettings {
         shadowDistance = within(wrong, "shadowDistance", shadowDistance, 1f, 1000f, 30f);
         cascades = Math.round(within(wrong, "cascades", cascades, 1f, 4f, 4f));
         cascadeDistance = within(wrong, "cascadeDistance", cascadeDistance, 1f, 1000f, 100f);
-        mostLights = Math.round(within(wrong, "mostLights", mostLights, 0f, 256f, 128f));
-        spotShadows = Math.round(within(wrong, "spotShadows", spotShadows, 0f, 8f, 4f));
+        mostLights = Math.round(within(wrong, "mostLights", mostLights, 0f, lowPoly ? 32f : 256f, lowPoly ? 32f : 128f));
+        spotShadows = Math.round(within(wrong, "spotShadows", spotShadows, 0f, lowPoly ? 1f : 8f, lowPoly ? 1f : 4f));
         pointShadows = Math.round(within(wrong, "pointShadows", pointShadows, 0f, 2f, 0f));
         grassDensity = within(wrong, "grassDensity", grassDensity, 0f, 1f, 1f);
         grassFadeEnd = within(wrong, "grassFadeEnd", grassFadeEnd, 1f, 1000f, 20f);

@@ -7,6 +7,9 @@
 #if defined(EMBER_SKY_MOON) || defined(EMBER_SKY_CLOUDS)
 #include "ember/night.glsl"
 #endif
+#ifdef emberToneFlag
+#include "ember/tone_curves.glsl"
+#endif
 #ifdef EMBER_SKY_FOG
 uniform HIGH sampler3D u_emberFogCells;   // F3-166: all of it lies before the sky
 uniform vec4 u_emberFogDepth;
@@ -64,5 +67,8 @@ void main()
 	}
 #endif
 	out_FragColor = vec4(pow(max(c, vec3(0.0)), vec3(1.0 / GAMMA_CORRECTION)), 1.0);
+#ifdef emberToneFlag
+	out_FragColor.rgb = ember_toneHere(out_FragColor.rgb);
+#endif
 }
 #endif

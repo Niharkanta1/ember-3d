@@ -32,13 +32,16 @@ import dev.ember3d.particles.EffectSourceSystem;
 import dev.ember3d.particles.TrailSystem;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.EnvironmentAreaSystem;
+import dev.ember3d.render.GraphicsLevel;
 import dev.ember3d.render.GraphicsSettings;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.PickHit;
 import dev.ember3d.render.PointLight;
 import dev.ember3d.render.PostEffect;
 import dev.ember3d.render.PostEffects;
+import dev.ember3d.render.QualityTier;
 import dev.ember3d.render.ReflectionProbe;
+import dev.ember3d.render.RenderFeature;
 import dev.ember3d.render.RenderLook;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.render.SpotLight;
@@ -62,6 +65,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -129,6 +133,10 @@ public final class Editor {
 
     private final EngineContext context;
     private final Renderer renderer;   // null on headless backends
+    /** The graphics level before the phone's was chosen, or null (F3-167). */
+    private GraphicsLevel levelBefore;
+    /** Parts of a dark mood that the user turned off. */
+    private final Set<RenderFeature> partsOff = EnumSet.noneOf(RenderFeature.class);
     private final IntSupplier selection;
     private final IntConsumer select;
     private final GameProject project;   // null: the game says nothing about itself
@@ -876,7 +884,72 @@ public final class Editor {
                 e -> e.toolbarShown = !e.toolbarShown);
         tileCommands(out, editor);
         terrainCommands(out, editor);
+        phoneCommands(out, editor);
         return out;
+    }
+
+    /** What a phone draws of a dark mood, and each part of it by itself (F3-167). */
+    private static void phoneCommands(List<Command> out, Supplier<Editor> editor) {
+        add(out, editor, "phone.level", "Phone", "As a phone draws it", "The scene at the graphics level that phones "
+                + "start with, Medium; for games of the tier LOW_POLY", List.of(), Command.Context.SCENE,
+                Editor::lowPoly, e -> e.levelBefore != null, e -> e.asOnPhones(e.levelBefore == null));
+        for (RenderFeature part : RenderFeature.values()) {
+            String[] text = partText(part);
+            add(out, editor, "phone." + part.name().toLowerCase(Locale.ROOT), "Phone", text[0], text[1]
+                    + "\nGrey: the game does not ask for it, with config.features.add(RenderFeature." + part.name()
+                    + ")", List.of(), Command.Context.SCENE,
+                    e -> e.lowPoly() && (e.renderer.has(part) || !e.renderer.graphics().features.contains(part)),
+                    e -> e.renderer != null && e.renderer.has(part), e -> e.usePart(part, !e.renderer.has(part)));
+        }
+    }
+
+    private static String[] partText(RenderFeature part) {
+        return switch (part) {
+            case TONE_MAPPING -> new String[] {"Tone map", "The curve for bright colours of the environment"};
+            case COLOR_TABLE -> new String[] {"Table of colours", "The environment's table"};
+            case BRIGHT_TARGET -> new String[] {"Brighter than white", "Lamps, sky and glow above white, and exposure "
+                    + "that follows the light"};
+            case LIT_FOG -> new String[] {"Lit fog", "Fog that catches the light of lamps and the sun"};
+            case MANY_LIGHTS -> new String[] {"32 lamps", "All lamps on every object, not only the four nearest"};
+            case LAMP_SHADOWS -> new String[] {"A lamp's shadow", "One spot light with castsShadows"};
+            case SKY_LIGHT -> new String[] {"Light from the sky", "Soft light and reflections of the sky"};
+            case DARK_CORNERS -> new String[] {"Baked dark corners", "Those that the import made"};
+        };
+    }
+
+    private boolean lowPoly() {
+        return toolKeys() && renderer != null && renderer.qualityTier() == QualityTier.LOW_POLY;
+    }
+
+    /** At the level that phones start with, or back at the one before. */
+    private void asOnPhones(boolean on) {
+        if (on == (levelBefore != null)) {
+            return;
+        }
+        usePostEffects(true);   // they belong to a level's settings
+        GraphicsLevel to = on ? GraphicsLevel.MEDIUM : levelBefore;
+        levelBefore = on ? renderer.graphicsLevel() : null;
+        renderer.setGraphicsLevel(to);
+        usePostEffects(postEffects);
+    }
+
+    /** Turns a part off for the editor, or on again; the game's own settings come back when the editor closes. */
+    private void usePart(RenderFeature part, boolean on) {
+        Set<RenderFeature> drawn = renderer.graphics().features;
+        if (on) {
+            drawn.add(part);
+            partsOff.remove(part);
+        } else {
+            drawn.remove(part);
+            partsOff.add(part);
+        }
+        renderer.setGraphicsLevel(renderer.graphicsLevel());
+    }
+
+    private void usePartsAgain() {
+        for (RenderFeature part : List.copyOf(partsOff)) {
+            usePart(part, true);
+        }
     }
 
     private static void tileCommands(List<Command> out, Supplier<Editor> editor) {
@@ -1455,6 +1528,8 @@ public final class Editor {
         renderer.environment().clearOver();
         context.debug().setVisible(gameOverlay);
         usePostEffects(true);
+        usePartsAgain();
+        asOnPhones(false);
         select.accept(World.NONE);
         context.input().releaseAll();   // keys held in the editor must not act in the game
         problems.clear();

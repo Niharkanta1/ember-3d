@@ -2,15 +2,18 @@ package dev.ember3d.app;
 
 import com.badlogic.gdx.graphics.Color;
 import dev.ember3d.assets.AssetOverlay;
+import dev.ember3d.assets.AssetWatcher;
 import dev.ember3d.core.PublicApi;
+import dev.ember3d.data.ComponentSetup;
 import dev.ember3d.render.GraphicsLevel;
 import dev.ember3d.render.QualityTier;
-import dev.ember3d.data.ComponentSetup;
-import dev.ember3d.assets.AssetWatcher;
+import dev.ember3d.render.RenderFeature;
 import dev.ember3d.ui.Insets;
 import dev.ember3d.ui.UiMode;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -69,6 +72,13 @@ public final class EngineConfig {
      * with {@code renderer.setGraphicsLevel}.
      */
     public GraphicsLevel graphicsLevel = null;
+
+    /**
+     * The parts of a dark mood that a {@code LOW_POLY} game wants (F3-167); none at first, which costs nothing and
+     * looks as it always did. The graphics level may leave some out, and a settings menu can turn each of them off:
+     * {@code renderer.graphics().features}. Read once, when the renderer is made.
+     */
+    public final Set<RenderFeature> features = EnumSet.noneOf(RenderFeature.class);
 
     /** The scene started at boot (F-010); null starts no scene. */
     public Supplier<Scene> firstScene;

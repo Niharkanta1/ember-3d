@@ -19,6 +19,7 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.render.Material;
 import dev.ember3d.render.Materials;
 import dev.ember3d.render.QualityTier;
+import dev.ember3d.render.RenderFeature;
 import dev.ember3d.render.SeeThroughWindow;
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -54,6 +55,8 @@ public final class MaterialLibrary implements Materials {
     static final String TONE_SHADER = "ember.tone";
     /** What a stage gets where colours may be brighter than white (F3-153). */
     static final String HDR_DEFINE = "#define EMBER_HDR\n";
+    /** Each surface has the tone curve itself (F3-167). */
+    static final String TONE_DEFINE = "#define emberToneFlag\n";
     /** The last fallback of every shader. */
     static final String LAST_FALLBACK = "ember.unlit";
 
@@ -104,8 +107,27 @@ public final class MaterialLibrary implements Materials {
 
     /** Whether the scene's colours may be brighter than white (F3-153). */
     boolean hdr() {
-        return tier != QualityTier.LOW_POLY;
+        return has(RenderFeature.BRIGHT_TARGET);
     }
+
+    /** Whether a part of the dark mood is built into what is drawn (F3-167); on SEMIREALISTIC each is. */
+    boolean has(RenderFeature feature) {
+        return tier != QualityTier.LOW_POLY || features.contains(feature);
+    }
+
+    /** Whether each surface has the tone curve itself, as nothing after it still has colours above white. */
+    boolean toneInSurface() {
+        return tier == QualityTier.LOW_POLY && has(RenderFeature.TONE_MAPPING) && !hdr();
+    }
+
+    /** The parts that LOW_POLY draws from now on; what was made for others has to be made anew. */
+    void setFeatures(java.util.Set<RenderFeature> next) {
+        features.clear();
+        features.addAll(next);
+        stamp++;
+    }
+
+    private final java.util.Set<RenderFeature> features = java.util.EnumSet.noneOf(RenderFeature.class);
 
     /** The quality tier shaders are chosen for. */
     public QualityTier tier() {

@@ -7,7 +7,8 @@ import dev.ember3d.core.PublicApi;
  * Fog that sun, moon and lamps shine into (F3-166), from {@code renderer.litFog()}; an environment file's
  * {@code "litFog"} is used in its place. Lamps get a glow around them, and light that falls between columns shows as
  * rays. It lies over everything, glass and particles included. A {@link FogVolume} is thicker fog in one place. On
- * {@link QualityTier#LOW_POLY} it does nothing; fog by distance and low fog go on beside it.
+ * {@link QualityTier#LOW_POLY} it is there for games that ask for {@link RenderFeature#LIT_FOG}, without fog volumes;
+ * fog by distance and low fog go on beside it.
  */
 @PublicApi
 public final class LitFog {

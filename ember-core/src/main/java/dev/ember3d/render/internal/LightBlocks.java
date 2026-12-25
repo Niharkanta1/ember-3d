@@ -198,6 +198,11 @@ final class LightBlocks {
         lists();
     }
 
+    /** Which of the first 32 lamps reach a block, a bit for each. */
+    int mask(int block) {
+        return (int) bits[block * WORDS];
+    }
+
     private void strongestFirst(int n) {
         for (int i = 1; i < n; i++) {
             int lamp = order[i];

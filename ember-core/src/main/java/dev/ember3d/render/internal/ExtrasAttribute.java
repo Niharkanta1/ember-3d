@@ -35,6 +35,13 @@ final class ExtrasAttribute extends Attribute {
     /** There is a first pass, for occlusion and contact shadows (F3-157). */
     static final int OCCLUSION = 4096;
 
+    /** On LOW_POLY (F3-167): the sky's small cube is all the surroundings there are. */
+    static final int SMALL_SKY = 8192;
+    /** On LOW_POLY: lamps come in lists. */
+    static final int LAMP_LISTS = 16384;
+    /** On LOW_POLY: one spot light has a shadow. */
+    static final int LAMP_SHADOW = 32768;
+
     /** Pictures the fog reads; with fewer in the sky the rest have weight 0, so a blend compiles nothing. */
     static final int FOG_PICTURE_COUNT = 2;
 
@@ -83,6 +90,15 @@ final class ExtrasAttribute extends Attribute {
         }
         if ((bits & SURROUNDINGS) != 0) {
             b.append("#define emberSurroundingsFlag\n");
+        }
+        if ((bits & SMALL_SKY) != 0) {
+            b.append("#define emberSmallSkyFlag\n");
+        }
+        if ((bits & LAMP_LISTS) != 0) {
+            b.append("#define emberLampsFlag\n#define EMBER_FEW_LAMPS ").append(LampLists.FEW).append('\n');
+        }
+        if ((bits & LAMP_SHADOW) != 0) {
+            b.append("#define emberShadowMapsFlag\n#define EMBER_LAMP_MAPS ").append(ShadowMaps.SMALL_LAMPS).append('\n');
         }
         if ((bits & SHADOW_MAPS) != 0) {
             b.append("#define emberShadowMapsFlag\n#define emberLampsFlag\n");

@@ -46,6 +46,7 @@ final class SkyDraw implements RenderableProvider, Disposable {
         private final int forward;
         private final SkyUniforms uniforms;
         private final int clear;
+        private final int toneAt;
 
         private final NightSky night;
         private final LitFogCells fog;
@@ -56,12 +57,13 @@ final class SkyDraw implements RenderableProvider, Disposable {
             this.stage = stage;
             this.night = night;
             this.fog = fog;
-            String prefix = prefix(kind);
+            String prefix = prefix(kind) + (tone ? MaterialLibrary.TONE_DEFINE : "");
             program = new ShaderProgram(prefix + source(true, sources), prefix + source(false, sources));
             right = program.fetchUniformLocation("u_emberSkyRight", false);
             up = program.fetchUniformLocation("u_emberSkyUp", false);
             forward = program.fetchUniformLocation("u_emberSkyForward", false);
             uniforms = new SkyUniforms(program);
+            toneAt = program.fetchUniformLocation("u_emberTone", false);
             nightPlaces = kind == PLAIN || kind % FOG < MOON ? null : new NightSky.SkyPlaces(program);
             clear = program.fetchUniformLocation("u_emberSkyClear", false);
             fogPlaces = kind < FOG ? null : new LitFogCells.Places(program);
@@ -92,6 +94,10 @@ final class SkyDraw implements RenderableProvider, Disposable {
             program.setUniformf(up, view[Matrix4.M10] * y, view[Matrix4.M11] * y, view[Matrix4.M12] * y);
             program.setUniformf(forward, -view[Matrix4.M20], -view[Matrix4.M21], -view[Matrix4.M22]);
             uniforms.set(program, stage.look, context);
+            if (toneAt >= 0) {
+                program.setUniformf(toneAt, stage.look.v[EnvironmentStage.NEUTRAL],
+                        stage.look.v[EnvironmentStage.FILMIC]);
+            }
             if (clear >= 0) {
                 program.setUniformf(clear, background);
             }
@@ -136,8 +142,12 @@ final class SkyDraw implements RenderableProvider, Disposable {
     private final NightSky night;
     private final LitFogCells fog;
 
+    /** The sky has the tone curve itself (F3-167). */
+    private final boolean tone;
+
     /** {@code fog} is null on a tier without. */
-    SkyDraw(GlslAssembler.Sources sources, EnvironmentStage stage, NightSky night, LitFogCells fog) {
+    SkyDraw(GlslAssembler.Sources sources, EnvironmentStage stage, NightSky night, LitFogCells fog, boolean tone) {
+        this.tone = tone;
         this.sources = sources;
         this.night = night;
         this.fog = fog;

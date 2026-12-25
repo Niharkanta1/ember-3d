@@ -60,6 +60,7 @@ class EmberShaderProvider extends PBRShaderProvider {
             prefix += "#define ambientBelowFlag\n";   // F3-072
         }
         prefix += library.hdr() ? MaterialLibrary.HDR_DEFINE : "";   // F3-153
+        prefix += library.toneInSurface() ? MaterialLibrary.TONE_DEFINE : "";   // F3-167
         prefix += ExtrasAttribute.defines(extras(renderable));
         int window = window(renderable);   // F3-081
         if (window == WINDOW_DIRECT || depthPass) {
@@ -77,6 +78,9 @@ class EmberShaderProvider extends PBRShaderProvider {
         if (fades(renderable)) {
             prefix += "#define emberFadeFlag\n";   // F3-159
         }
+        if (corners(renderable)) {
+            prefix += "#define emberCornersFlag\n";   // F3-167
+        }
         if (!prefix.contains(TEXTURED) && laysPictures(renderable)
                 && renderable.meshPart.mesh.getVertexAttribute(VertexAttributes.Usage.TextureCoordinates) != null) {
             prefix += TEXTURED;   // gdx-gltf asks for the coordinates only for a texture of the model's own (F3-160)
@@ -93,6 +97,12 @@ class EmberShaderProvider extends PBRShaderProvider {
     static boolean fades(Renderable renderable) {
         EmberMaterialAttribute a = (EmberMaterialAttribute) renderable.material.get(EmberMaterialAttribute.TYPE);
         return a != null && a.fade != 0f;
+    }
+
+    /** Whether it is drawn with the dark corners that lie in it (F3-167). */
+    static boolean corners(Renderable renderable) {
+        EmberMaterialAttribute a = (EmberMaterialAttribute) renderable.material.get(EmberMaterialAttribute.TYPE);
+        return a != null && a.corners;
     }
 
     /** The bits of {@link ExtrasAttribute} that the renderable is drawn with. */

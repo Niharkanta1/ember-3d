@@ -42,7 +42,8 @@ public final class Lighting {
     public float shadowBias = DEFAULT_SHADOW_BIAS;
 
     /**
-     * The most point and spot lights that shine in a view on {@code SEMIREALISTIC} (F3-156), 0 to 256. If there are
+     * The most point and spot lights that shine in a view on {@code SEMIREALISTIC} (F3-156), 0 to 256, and on
+     * {@code LOW_POLY} with {@link RenderFeature#MANY_LIGHTS}. If there are
      * more, the weakest and farthest go first. The graphics level has a limit too ({@link GraphicsSettings#mostLights}).
      */
     public int mostLights = 256;

@@ -19,6 +19,7 @@ import dev.ember3d.render.Lighting;
 import dev.ember3d.render.Occlusion;
 import dev.ember3d.render.PostEffect;
 import dev.ember3d.render.QualityTier;
+import dev.ember3d.render.RenderFeature;
 import dev.ember3d.render.ToneMap;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -713,6 +714,13 @@ public final class EnvironmentStage implements Environments {
         return exposure;
     }
 
+    /** Which parts of the dark mood LOW_POLY draws (F3-167). */
+    void setFeatures(java.util.function.Predicate<RenderFeature> features) {
+        this.features = features;
+    }
+
+    private java.util.function.Predicate<RenderFeature> features = f -> false;
+
     /** What the level's own lights are multiplied by this frame (F3-153), after {@link #resolve}. */
     float lightScale() {
         return lightScale;
@@ -720,19 +728,22 @@ public final class EnvironmentStage implements Environments {
 
     /** Whether ambient light may be brighter than 1: always, but for LOW_POLY without stops, as before F3-153. */
     boolean unlimited() {
-        return tier != QualityTier.LOW_POLY || lightScale != 1f;
+        return tier != QualityTier.LOW_POLY || lightScale != 1f || features.test(RenderFeature.TONE_MAPPING)
+                || features.test(RenderFeature.BRIGHT_TARGET);
     }
 
     /** Without a bright picture that is exposed at its end, the stops go into the light itself (F3-153). */
     private void exposeLight() {
         float[] v = look.v;
-        if (!brightReported && devMode.getAsBoolean()
-                && (v[AUTOMATIC] > 0f || v[TABLE_SHARE] > 0f || v[FILMIC] > 0f || v[NEUTRAL] < 1f)) {
+        boolean bright = features.test(RenderFeature.BRIGHT_TARGET);
+        if (!brightReported && devMode.getAsBoolean() && (v[AUTOMATIC] > 0f && !bright
+                || v[TABLE_SHARE] > 0f && !features.test(RenderFeature.COLOR_TABLE)
+                || (v[FILMIC] > 0f || v[NEUTRAL] < 1f) && !features.test(RenderFeature.TONE_MAPPING))) {
             brightReported = true;
-            LOG.warn("Automatic exposure, tone maps and the table of colours do nothing on LOW_POLY; "
-                    + "only the stops do");
+            LOG.warn("On LOW_POLY automatic exposure, tone maps and the table of colours do something only where "
+                    + "EngineConfig.features and the graphics level have BRIGHT_TARGET, TONE_MAPPING and COLOR_TABLE");
         }
-        if (v[STOPS] == 0f) {
+        if (v[STOPS] == 0f || bright) {   // a bright picture is exposed at its end
             return;
         }
         lightScale = (float) Math.pow(2.0, v[STOPS]);

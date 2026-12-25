@@ -36,6 +36,7 @@ import dev.ember3d.render.MaterialParams;
 import dev.ember3d.render.Lighting;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.Outline;
+import dev.ember3d.render.RenderFeature;
 import dev.ember3d.render.RenderLook;
 import dev.ember3d.render.SeeThroughWindow;
 import java.util.Objects;
@@ -453,6 +454,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
     /** Moon, stars and clouds, and on the tier that has it lit fog, else null (F3-166). */
     private final NightSky night;
     private final LitFogCells fog;
+    /** Lit fog over the finished picture, on LOW_POLY where a game asks for it, else null (F3-167). */
+    private final ScreenFog screenFog;
     /** Darker corners and contact shadows, and the pass before the colours (F3-157); null where there is none. */
     private final OcclusionDraw occlusion;
     private FirstPass firstPass;
@@ -554,21 +557,27 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
 
     /** A world pass drawing with the library's shaders and materials, in the environment {@code stage} works out. */
     public WorldPass(MaterialLibrary library, EnvironmentStage stage) {
+        this(library, stage, new dev.ember3d.render.SkyLight());
+    }
+
+    WorldPass(MaterialLibrary library, EnvironmentStage stage, dev.ember3d.render.SkyLight skyLight) {
         this.library = Objects.requireNonNull(library, "library");
         this.stage = Objects.requireNonNull(stage, "stage");
         this.night = new NightSky(stage);
         this.fog = library.tier() == dev.ember3d.render.QualityTier.LOW_POLY ? null
                 : new LitFogCells(stage, night, library::glsl);
+        this.screenFog = fog == null && library.has(RenderFeature.LIT_FOG) ? new ScreenFog(stage, library::glsl) : null;
         this.occlusion = fog == null ? null : new OcclusionDraw(library::glsl);
         this.frame.occlusion = occlusion;
-        this.sky = new SkyDraw(library::glsl, stage, night, fog);
+        this.sky = new SkyDraw(library::glsl, stage, night, fog, library.toneInSurface());
         this.groundShadows = new GroundShadowDraw(library);
         this.lightCones = new LightConeDraw(library);
         this.frame.look = stage.look;
         this.frame.blurs = blurs;
-        this.surroundings = new Surroundings(library.tier() != dev.ember3d.render.QualityTier.LOW_POLY, library::glsl);
+        this.surroundings = new Surroundings(library.has(RenderFeature.SKY_LIGHT),
+                library.tier() == dev.ember3d.render.QualityTier.LOW_POLY, library::glsl, skyLight);
         this.frame.surroundings = surroundings;
-        this.lights = new SceneLights(library.tier(), size -> new SunShadow(size, size));
+        this.lights = new SceneLights(library.tier(), library::has, size -> new SunShadow(size, size));
         this.frame.shadows = lights.maps;
         this.frame.lamps = lights.lamps;
         lights.fog = fog;
@@ -576,6 +585,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         this.frame.fog = fog;
         this.frame.night = night;
         library.setWarmUp(this::warmUp);
+    }
+
+    ScreenFog screenFog() {
+        return screenFog;
     }
 
     Surroundings surroundings() {
@@ -668,6 +681,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             stage.resolve(null, null);
             if (fog != null) {
                 fog.none();
+            }
+            if (screenFog != null) {
+                screenFog.none();
             }
             skyReady = sky.prepare();
             empty = true;
@@ -850,15 +866,12 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         }
         PBRCommon.enableSeamlessCubemaps();   // what SceneManager.render() does, with the passes split
         providers.clear();
+        if (lights.shadowLightThisFrame() != null) {
+            casters(SUN_BIT, providers);
+        }
+        scenes.renderShadows();   // without a sun of its own it only takes the last map out of the environment
         if (lights.maps != null) {
-            scenes.renderShadows();   // it only takes the last map out of the environment
             drawMaps(lights.maps, providers);
-        } else {
-            providers.addAll(shadowCasters);
-            if (shadowGroups.size > 0) {
-                providers.add(instancedShadowCasters);
-            }
-            scenes.renderShadows();
         }
         if (beforeColors != null) {
             beforeColors.run();
@@ -1076,15 +1089,33 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         }
     }
 
+    /** In a mask of passes: the map of the sun on LOW_POLY. Those of {@link ShadowMaps} have the lower bits. */
+    private static final int SUN_BIT = 1 << 30;
+
     /** The passes that something of this size casts a shadow into, one bit each; 0 for none. */
     private int shadowMask(boolean culled, float x, float y, float z, float radius) {
         if (!castNow) {
             return 0;
         }
-        if (lights.maps != null) {
-            return lights.maps.mask(!culled || !lead.culling.isEnabled(), x, y, z, radius);
+        int mask = lights.maps == null ? 0
+                : lights.maps.mask(!culled || !lead.culling.isEnabled(), x, y, z, radius);
+        // LOW_POLY has its one map for the sun beside them
+        return lights.shadowLightThisFrame() != null && (!culled || lead.culling.castsShadow(x, y, z, radius))
+                ? mask | SUN_BIT : mask;
+    }
+
+    /** What casts a shadow into a pass. */
+    private void casters(int bit, Array<RenderableProvider> out) {
+        out.clear();
+        for (int i = 0; i < shadowCasters.size; i++) {
+            if ((casterMasks.get(i) & bit) != 0) {
+                out.add(shadowCasters.get(i));
+            }
         }
-        return !culled || lead.culling.castsShadow(x, y, z, radius) ? 1 : 0;
+        if (shadowGroups.size > 0) {
+            instancedShadowCasters.mask = bit;
+            out.add(instancedShadowCasters);
+        }
     }
 
     /** Draws what casts a shadow into each pass of the frame (F3-155). */
@@ -1098,16 +1129,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
                 continue;
             }
             maps.beginPass(p);
-            providers.clear();
-            for (int i = 0; i < shadowCasters.size; i++) {
-                if ((casterMasks.get(i) & 1 << p) != 0) {
-                    providers.add(shadowCasters.get(i));
-                }
-            }
-            if (shadowGroups.size > 0) {
-                instancedShadowCasters.mask = 1 << p;
-                providers.add(instancedShadowCasters);
-            }
+            casters(1 << p, providers);
             if (providers.size > 0) {
                 scenes.renderDepth(pass.camera);
             }
@@ -1357,11 +1379,18 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         if (lights.maps != null) {
             lights.maps.off = !shadows;
             lights.maps.show = v.look == RenderLook.CASCADES;
+        }
+        if (lights.lamps != null) {
             lights.view(v.camera, unlit, library.devMode());
             if (v == lead && !taking) {
                 fullestBlock = lights.lamps.blocks.fullest;
             }
-            lights.skyIntensity = Math.max(0f, surroundings.light.intensity);
+        }
+        lights.skyIntensity = Math.max(0f, surroundings.light.intensity);
+        if (screenFog != null) {
+            screenFog.follow(v.camera, lights, unlit || wire || taking, shadows);
+        }
+        if (fog != null) {
             fog.draw(v.camera, lights, unlit || taking);
             occlusion.none();
             if (occlusion.on() && !unlit && !wire && !taking && frame.sceneDepthReady.getAsBoolean()) {
@@ -1446,10 +1475,17 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
 
     /** The graphics level's limits for the semirealistic tier's lamps (F3-156) and shadows (F3-155). */
     void setLampLimits(int most, int cascades, int spots, int points, int fogLevel, int occlusionLevel) {
-        if (lights.maps != null) {
+        if (lights.lamps != null) {
+            lights.lamps.levelMost = most;
+        }
+        if (fog != null) {
             fog.level = fogLevel;
             occlusion.level = occlusionLevel;
-            lights.lamps.levelMost = most;
+        }
+        if (screenFog != null) {
+            screenFog.level = fogLevel;
+        }
+        if (lights.maps != null) {
             lights.maps.levelCascades = cascades;
             lights.maps.spotLimit = spots;
             lights.maps.pointLimit = points;
@@ -2447,6 +2483,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
                 a.entry = entry;
                 a.material = material;
                 a.lights = drawn.lights;
+                a.corners = library.has(RenderFeature.DARK_CORNERS) && hasCorners(drawn.asset, m.id)
+                        && (material == null || material.blend() == Material.Blend.OPAQUE);
                 m.set(a);
                 drawn.parts.add(a);
                 drawn.partMaterials.add(m);
@@ -2512,6 +2550,21 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
                     e);
             return null;
         }
+    }
+
+    /** Whether the importer baked dark corners into the parts with this glTF material: {@code extras.ember.corners}. */
+    private static boolean hasCorners(Object asset, String name) {
+        GLTF data = ((SceneAsset) asset).data;
+        if (name == null || data == null || data.materials == null) {
+            return false;
+        }
+        for (GLTFMaterial m : data.materials) {
+            if (name.equals(m.name) && m.extras != null && m.extras.value != null) {
+                JsonValue ember = m.extras.value.get("ember");
+                return ember != null && ember.isObject() && ember.getBoolean("corners", false);
+            }
+        }
+        return false;
     }
 
     /** {@code extras.ember.material} of the asset's glTF materials, by glTF material name. */
@@ -2662,6 +2715,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         night.dispose();
         if (fog != null) {
             fog.dispose();
+        }
+        if (screenFog != null) {
+            screenFog.dispose();
         }
         if (occlusion != null) {
             occlusion.dispose();

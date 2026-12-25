@@ -23,6 +23,7 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.kit.travel.MapExit;
 import dev.ember3d.kit.travel.MapExitSystem;
 import dev.ember3d.render.QualityTier;
+import dev.ember3d.render.RenderFeature;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.scene3d.LevelLoader;
 import dev.ember3d.scene3d.LevelNode;
@@ -1375,7 +1376,7 @@ final class MapEditor {
         }
         ImGui.textDisabled("Lights: " + lights.allPoints() + " point, " + lights.allSpots() + " spot, "
                 + lights.suns() + " sun");
-        if (renderer.qualityTier() != QualityTier.LOW_POLY) {
+        if (renderer.has(RenderFeature.MANY_LIGHTS)) {
             int most = renderer.mostLampsLastFrame();
             String text = "  most on one part of the picture: " + most;
             if (most > LightCount.MANY) {

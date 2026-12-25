@@ -9,7 +9,8 @@ import dev.ember3d.core.PublicApi;
  * to a {@code Transform}. Its light falls off as {@code intensity / (1 + d²)} with the distance {@code d} in metres.
  *
  * <p>On {@code LOW_POLY} each model is lit by the four point lights that reach it most strongly; lights farther than
- * {@link #range} from a model do not light it. Choosing them costs lights × models simple operations per frame. On
+ * {@link #range} from a model do not light it. Choosing them costs lights × models simple operations per frame.
+ * With {@link RenderFeature#MANY_LIGHTS} and on
  * {@code SEMIREALISTIC} every light shines on all it reaches (F3-156), up to {@link Lighting#mostLights} in a view, and
  * fades out over the last part of its range. In prefab JSON:
  * {@code "PointLight": { "color": "#ffb060", "intensity": 8, "range": 6 }}.

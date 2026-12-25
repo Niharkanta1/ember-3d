@@ -170,6 +170,13 @@ public interface Renderer {
     /** The live settings of {@link #graphicsLevel()}, for systems that build or spawn by level; see there. */
     GraphicsSettings graphics();
 
+    /**
+     * Whether a part of a dark mood is drawn on this device, at this graphics level (F3-167): the game asked for it in
+     * {@code EngineConfig.features}, {@link GraphicsSettings#features} leaves it on, and the device can. On
+     * {@link QualityTier#SEMIREALISTIC} only {@link GraphicsSettings} may have turned something off.
+     */
+    boolean has(RenderFeature feature);
+
     /** Draw calls of the world pass in the last frame, not counting the UI and overlays; 0 in Phase 0. */
     int renderCallsLastFrame();
 

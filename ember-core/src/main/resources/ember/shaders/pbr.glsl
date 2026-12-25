@@ -179,6 +179,9 @@ vec3 ember_pbrColor(vec4 baseColor)
     vec3 ambientColor = vec3(0.0, 0.0, 0.0);
 #endif
 
+#if defined(emberCornersFlag) && defined(colorFlag) && !defined(occlusionTextureFlag) && !defined(EMBER_OPEN)
+#define EMBER_OPEN EMBER_CORNERS   // F3-167
+#endif
     // Apply ambient occlusion only to ambient light
 #ifdef emberOcclusionFlag
     float open = ember_open();   // F3-157; of it and the material's own the darker one counts
@@ -242,6 +245,9 @@ vec3 ember_pbrColor(vec4 baseColor)
 
 #if (numSpotLights > 0)
     // Spot lights calculation
+#ifdef EMBER_SPOT_SHADOW
+    ember_findSpotShadow();
+#endif
     for(int i=0 ; i<numSpotLights ; i++){
     	PBRLightContribs contrib = getSpotLightContribution(pbrSurface, u_spotLights[i]);
     	f_diffuse += contrib.diffuse;

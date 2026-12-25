@@ -30,6 +30,7 @@ final class ImportPanel {
     private final ImString into = new ImString(80);
     private final ImFloat scale = new ImFloat(1f);
     private final ImBoolean toBase = new ImBoolean();
+    private final ImBoolean corners = new ImBoolean();
     private final ImBoolean replace = new ImBoolean();
     private final ImBoolean music = new ImBoolean();
     private final ImBoolean colliders = new ImBoolean(true);
@@ -110,7 +111,7 @@ final class ImportPanel {
         Importer.Settings settings;
         try {
             settings = new Importer.Settings(assets, into.get(), scale.get(), toBase.get(), replace.get(),
-                    music.get(), physics && colliders.get(), blender == null ? null : blender.toString());
+                    music.get(), physics && colliders.get(), corners.get(), blender == null ? null : blender.toString());
         } catch (IllegalArgumentException e) {
             problem = e.getMessage();
             return;
@@ -195,6 +196,11 @@ final class ImportPanel {
         ImGui.checkbox("replace files that are there", replace);
         if (has("ogg", "wav")) {
             ImGui.checkbox("sounds are music", music);
+        }
+        if (has("fbx", "obj", "gltf", "glb")) {
+            ImGui.checkbox("dark corners", corners);
+            tip("Works out where a model hides light from itself and bakes it into its vertices, as fine as those are."
+                    + "\nPhones draw it for games that ask for RenderFeature.DARK_CORNERS");
         }
         if (physics && has("fbx", "obj", "gltf", "glb")) {
             ImGui.checkbox("prefabs with colliders", colliders);

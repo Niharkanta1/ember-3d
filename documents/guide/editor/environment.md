@@ -60,8 +60,8 @@ picture is drawn with all of that light, and these values decide what the screen
 2. Lay it over a screenshot of your game in a paint program, change the colours of both, and save the table alone.
 3. Import it as a texture and choose it here.
 
-**In a low poly game** only the stops work: they make the lights brighter or darker. The panel then says
-**SEMIREALISTIC only** beside the rest.
+**In a low poly game** only the stops work, unless the game asks for more: see
+[What a low poly game and a phone show](#what-a-low-poly-game-and-a-phone-show). The panel says which part is **off**.
 
 ## Post effects
 They change the finished picture, one after the other, from the top of the list down.
@@ -144,9 +144,11 @@ A map whose environment has a sun needs no sun light.
 | High | 8 | 2 |
 
 The lights that are bright and near get them; the others shine without. A point light costs as much as six spot lights:
-use a spot light where the light goes one way. In low poly games the box does nothing.
+use a spot light where the light goes one way. In low poly games one spot light can, if the game asks for
+**LAMP_SHADOWS**.
 
-**How many lights in a low poly game.** An object is lit by the strongest few only: 4 point and 2 spot lights. The
+**How many lights in a low poly game.** If it asks for **MANY_LIGHTS**, up to 32 in view, and each shines on everything
+it reaches. Otherwise an object is lit by the strongest few only: 4 point and 2 spot lights. The
 **Map** panel counts the lights and names the object that most of them reach. It turns yellow when there are too many.
 Make ranges shorter, or cut large floors into parts.
 
@@ -212,6 +214,44 @@ ground instead of floating before it. It is on without doing anything; the envir
 It takes away light from the sky and from around only. What the sun or a lamp shines on stays as bright. Something that
 should have none of it, such as a drawn figure, gets a [material](materials.md) with **occlusion** off. Windows, water
 and other things that one sees through have none. At the graphics level *Low* there is none at all.
+
+## What a low poly game and a phone show
+A low poly game draws light as it always did, since that is fast on every phone. The parts of a dark mood are added one
+by one, by name, in the game's code. Each can be turned off again without the others.
+
+| Name in code | In the menu | What it adds |
+|---|---|---|
+| **TONE_MAPPING** | Tone map | The tone map: bright colours do not end flat |
+| **COLOR_TABLE** | Table of colours | The colour table |
+| **BRIGHT_TARGET** | Brighter than white | Light brighter than white, for bloom and for **by itself** under *Exposure* |
+| **LIT_FOG** | Lit fog | Fog that lamps and sun shine into. No fog in one place |
+| **MANY_LIGHTS** | 32 lamps | Up to 32 lamps in view, each on everything it reaches |
+| **LAMP_SHADOWS** | A lamp's shadow | The shadow of one spot light with **castsShadows** |
+| **SKY_LIGHT** | Light from the sky | Soft light and reflections from the sky. Cartoon materials stay as they are |
+| **DARK_CORNERS** | Baked dark corners | Dark corners that were [baked at the import](assets.md#dark-corners-for-phones) |
+
+**See it in the editor**
+1. Open the map or the environment.
+2. Choose **Phone > As a phone draws it**. The view is drawn at the graphics level *Medium*, as phones start.
+3. Take the ticks below it away one by one to see what each part does. A grey one is not asked for by the game.
+4. Close the editor or choose it again to go back. Nothing of this is saved: it is only for looking.
+
+![The Phone menu](img/environment-phone.png)
+
+**Ask for parts in the game,** where its configuration is made:
+```java
+config.features.add(RenderFeature.TONE_MAPPING);
+config.features.add(RenderFeature.LIT_FOG);
+```
+
+**Let the player turn one off,** in a settings menu:
+```java
+renderer.graphics().features.remove(RenderFeature.LIT_FOG);
+renderer.setGraphicsLevel(renderer.graphicsLevel());          // from the next frame on
+```
+At the level *Low* only **TONE_MAPPING**, **COLOR_TABLE** and **DARK_CORNERS** are left. A phone that cannot draw a part
+goes without it. Whether a phone keeps its frame rate with the parts you chose, only the phone can tell
+([Playing on a phone](play-on-device.md)). A semirealistic game has all of it, in its better way, without asking.
 
 ## A night sky
 Works in every game, low poly ones too.
@@ -280,8 +320,8 @@ A foggy night:
 | An area does nothing in the game | The game has no `EnvironmentAreaSystem` |
 | The bloom shines everywhere | Raise its **threshold**, or lower the sun's strength |
 | Nothing shines in a semirealistic game | The lamp is not brighter than white: give its `ember.emissive` material a strength of 5 or more |
-| A lamp casts no shadow | It is a low poly game, **castsShadows** is off, or nearer lights took all places |
+| A lamp casts no shadow | It is a low poly game that does not ask for **LAMP_SHADOWS**, **castsShadows** is off, or nearer lights took all places |
 | A lamp with a shadow lights nothing | It hangs inside its own model: move the light out |
-| No lit fog | It is a low poly game, or nothing shines into it: it takes its light from sun, moon, lamps and *Light without a sun* |
+| No lit fog | It is a low poly game that does not ask for **LIT_FOG**, or nothing shines into it: it takes its light from sun, moon, lamps and *Light without a sun* |
 | The moon gives no light | It stands under or just over the horizon, or its **phase** is near 0 |
 | White is a little grey | The *neutral* tone map keeps room for what is brighter; *none* does not |

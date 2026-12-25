@@ -6,7 +6,8 @@ import dev.ember3d.core.PublicApi;
  * The light and the reflections that come from the sky (F3-154), from {@code renderer.skyLight()}. On {@link
  * QualityTier#SEMIREALISTIC} they take the place of an environment's two ambient colours wherever its file has a sky,
  * except inside a {@link ReflectionProbe} and in an {@link EnvironmentArea} whose file has {@code "ambient"} and no
- * sky, such as a cave. Cartoon shaders keep the ambient colours, and so does all of {@code LOW_POLY}.
+ * sky, such as a cave. Cartoon shaders keep the ambient colours, and so does {@code LOW_POLY},
+ * unless the game asks for {@link RenderFeature#SKY_LIGHT}, which has no reflection probes.
  */
 @PublicApi
 public final class SkyLight {

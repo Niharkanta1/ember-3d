@@ -33,9 +33,19 @@ public final class GltfFile {
      * @param colours three a vertex, or null
      * @param colour the material's colour, red, green, blue, alpha
      * @param image the index of its picture in {@link #images}, or -1
+     * @param material its place in the file's list, or -1
+     * @param mesh the place of its mesh in the file's list, or -1 when it is from no file
+     * @param primitive its place in that mesh
+     * @param skinned whether bones move it
      */
     public record Part(float[] positions, float[] normals, float[] uvs, float[] colours, int[] indices,
-            float[] colour, int image, String node) {
+            float[] colour, int image, String node, int material, int mesh, int primitive, boolean skinned) {
+
+        /** Triangles that are from no file. */
+        public Part(float[] positions, float[] normals, float[] uvs, float[] colours, int[] indices, float[] colour,
+                int image, String node) {
+            this(positions, normals, uvs, colours, indices, colour, image, node, -1, -1, 0, false);
+        }
     }
 
     /** A picture: a file, or the bytes of one that lies in the model. */
@@ -51,6 +61,9 @@ public final class GltfFile {
     public final List<String> clips = new ArrayList<>();
     /** The most bones that a mesh hangs on. */
     public int bones;
+
+    /** The materials that have a vertex colour somewhere whose alpha is not 1. */
+    private final java.util.Set<Integer> ownAlpha = new java.util.HashSet<>();
 
     private final Path file;
     private final JsonValue root;
@@ -138,8 +151,7 @@ public final class GltfFile {
                 bones = Math.max(bones, root.get("skins").get(node.getInt("skin")).get("joints").size);
             }
             // The vertices of a skinned mesh are where its bones have them; its node's place does not count.
-            mesh(root.get("meshes").get(node.getInt("mesh")), skinned ? new Matrix4() : pose,
-                    node.getString("name", ""));
+            mesh(node.getInt("mesh"), skinned ? new Matrix4() : pose, node.getString("name", ""), skinned);
         }
         JsonValue children = node.get("children");
         for (JsonValue c = children == null ? null : children.child; c != null; c = c.next) {
@@ -147,9 +159,12 @@ public final class GltfFile {
         }
     }
 
-    private void mesh(JsonValue mesh, Matrix4 pose, String name) {
+    private void mesh(int index, Matrix4 pose, String name, boolean skinned) {
+        JsonValue mesh = root.get("meshes").get(index);
         Matrix4 turn = new Matrix4(pose).toNormalMatrix();
+        int primitive = -1;
         for (JsonValue p = mesh.get("primitives").child; p != null; p = p.next) {
+            primitive++;
             JsonValue attributes = p.get("attributes");
             if (p.getInt("mode", TRIANGLES) != TRIANGLES || !attributes.has("POSITION")) {
                 continue;
@@ -205,9 +220,15 @@ public final class GltfFile {
                 for (int i = 0; i < colours.length; i++) {
                     colours[i] = read[i / 3 * size + i % 3];
                 }
+                for (int i = 3; size == 4 && i < read.length; i += 4) {
+                    if (read[i] < 0.999f) {
+                        ownAlpha.add(p.getInt("material", -1));
+                        break;
+                    }
+                }
             }
             parts.add(new Part(positions, normals, attributes.has(uv) ? accessor(attributes.getInt(uv), 2) : null,
-                    colours, indices, colour, image, name));
+                    colours, indices, colour, image, name, p.getInt("material", -1), index, primitive, skinned));
         }
     }
 
@@ -284,6 +305,15 @@ public final class GltfFile {
 
     private static float[] floats(JsonValue in, String name, float... standard) {
         return in.has(name) ? in.get(name).asFloatArray() : standard;
+    }
+
+    /** Whether no vertex colour of this material says anything with its alpha. */
+    boolean freeAlpha(int material) {
+        return !ownAlpha.contains(material);
+    }
+
+    java.util.stream.Stream<Part> partsOf(int material) {
+        return parts.stream().filter(p -> p.material() == material);
     }
 
     public int triangles() {

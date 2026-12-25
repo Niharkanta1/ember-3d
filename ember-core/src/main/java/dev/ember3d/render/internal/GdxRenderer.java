@@ -1,5 +1,6 @@
 package dev.ember3d.render.internal;
 
+import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
@@ -22,12 +23,16 @@ import dev.ember3d.render.Materials;
 import dev.ember3d.render.Picking;
 import dev.ember3d.render.PostEffects;
 import dev.ember3d.render.QualityTier;
+import dev.ember3d.render.RenderFeature;
 import dev.ember3d.render.RenderViews;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.render.SeeThroughWindow;
+import dev.ember3d.render.SkyLight;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * The Phase 0 renderer (F3-004): updates the world camera, sets the viewport and clears colour and depth every frame.
@@ -46,6 +51,8 @@ public final class GdxRenderer implements Renderer, Disposable {
     private static final Log LOG = Log.get("render");
     /** Lets {@code sceneDepth} shaders read the depth buffer without a copy (F3-016); most phone GPUs have it. */
     static final String DEPTH_FETCH = "GL_ARM_shader_framebuffer_fetch_depth_stencil";
+    /** OpenGL ES before 3.2 draws into colours above white only with it (F3-167). */
+    private static final String FLOAT_TARGETS = "GL_EXT_color_buffer_float";
 
     private final QualityTier tier;
     private final Color clearColor;
@@ -83,6 +90,12 @@ public final class GdxRenderer implements Renderer, Disposable {
     private int cascades = 4;
     private int spotShadows;
     private int pointShadows;
+    /** What the game asks for, what this device can, and what is drawn of it (F3-167). */
+    private final Set<RenderFeature> asked = EnumSet.noneOf(RenderFeature.class);
+    private final Set<RenderFeature> able = EnumSet.allOf(RenderFeature.class);
+    private final Set<RenderFeature> features = EnumSet.noneOf(RenderFeature.class);
+    private boolean featuresChanged;
+    private final SkyLight skyLight = new SkyLight();
     private boolean instancedShadows;
     private boolean unitShadows;
     private ModelAnimator animator;
@@ -108,6 +121,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         this.window = new SeeThroughWindow(() -> smoothSeeThrough);
         this.environment = new EnvironmentStage(lighting, clearColor, materials::assets, materials::devMode);
         environment.setPostShaders(materials::postShader, tier);
+        environment.setFeatures(materials::has);
         this.post = new PostChain(materials);
         post.setEnvironment(environment);
         post.setSettings(postSettings);
@@ -138,8 +152,81 @@ public final class GdxRenderer implements Renderer, Disposable {
         renderer.materials.setDepthFetch(Gdx.graphics.supportsExtension(DEPTH_FETCH));
         LOG.info("Scene depth for materials: " + (renderer.materials.depthFetch() ? "read in place (" + DEPTH_FETCH
                 + ")" : "copied before transparent draws"));
+        if (tier == QualityTier.LOW_POLY && !floatTargets()) {
+            renderer.unable(RenderFeature.BRIGHT_TARGET);
+            renderer.unable(RenderFeature.SKY_LIGHT);
+        }
         renderer.resize(Gdx.graphics.getBackBufferWidth(), Gdx.graphics.getBackBufferHeight());
         return renderer;
+    }
+
+    /** Whether pictures with colours above white can be drawn into: OpenGL ES has it for sure from 3.2 on. */
+    private static boolean floatTargets() {
+        if (Gdx.app.getType() != Application.ApplicationType.Android) {
+            return true;
+        }
+        com.badlogic.gdx.graphics.glutils.GLVersion v = Gdx.graphics.getGLVersion();
+        return v != null && v.isVersionEqualToOrHigher(3, 2) || Gdx.graphics.supportsExtension(FLOAT_TARGETS);
+    }
+
+    /** This device cannot draw a part (F3-167): games go without it. */
+    void unable(RenderFeature feature) {
+        able.remove(feature);
+        chooseFeatures();
+    }
+
+    /** What the game asks for (F3-167), from {@code EngineConfig.features}. */
+    public void setFeatures(Set<RenderFeature> wanted) {
+        asked.clear();
+        asked.addAll(wanted);
+        chooseFeatures();
+        if (tier == QualityTier.LOW_POLY && !able.containsAll(asked)) {
+            Set<RenderFeature> without = EnumSet.copyOf(asked);
+            without.removeAll(able);
+            LOG.info("This device draws without " + without);
+        }
+    }
+
+    @Override
+    public boolean has(RenderFeature feature) {
+        Objects.requireNonNull(feature, "feature");
+        GraphicsSettings s = graphics();
+        boolean on = tier != QualityTier.LOW_POLY || features.contains(feature);
+        return on && switch (feature) {
+            case LIT_FOG -> s.litFog > 0;
+            case MANY_LIGHTS -> s.mostLights > 0;
+            case LAMP_SHADOWS -> s.spotShadows > 0 || s.pointShadows > 0;
+            default -> true;
+        };
+    }
+
+    /** Works out what is drawn of the parts; what depends on them is made anew before the next frame. */
+    private void chooseFeatures() {
+        if (tier != QualityTier.LOW_POLY) {
+            return;
+        }
+        Set<RenderFeature> next = EnumSet.copyOf(asked);
+        next.retainAll(able);
+        next.retainAll(graphics().features);
+        if (!next.equals(features)) {
+            features.clear();
+            features.addAll(next);
+            featuresChanged = true;
+        }
+    }
+
+    /** Between two frames, as a game may turn a part off in the middle of one. */
+    private void applyFeatures() {
+        if (!featuresChanged) {
+            return;
+        }
+        featuresChanged = false;
+        materials.setFeatures(features);
+        if (worldPass != null) {
+            worldPass.dispose();
+            worldPass = null;
+            worldPass();
+        }
     }
 
     /**
@@ -241,6 +328,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     public void setGraphicsLevel(GraphicsLevel next) {
         level = Objects.requireNonNull(next, "level");
         GraphicsSettings s = settings.computeIfAbsent(next, l -> GraphicsSettings.of(l, tier));
+        chooseFeatures();
         String wrong = s.clamp();
         if (wrong != null && materials.devMode()) {
             LOG.warn(wrong);
@@ -293,6 +381,7 @@ public final class GdxRenderer implements Renderer, Disposable {
      * cannot read the depth buffer in the shader (F3-016).
      */
     public void beginFrame() {
+        applyFeatures();
         views.beginFrame();
         lead = views.lead();
         worldDrawn = false;
@@ -316,6 +405,7 @@ public final class GdxRenderer implements Renderer, Disposable {
             chain.setRenderScale(onScreen ? post.renderScale() : 1f);
         }
         chain.setOutput(view.buffer(), view.x, view.y);
+        chain.setFog(worldPass == null ? null : worldPass.screenFog());
         // A part of the window or a texture gets its picture by way of the scene target: shaders count pixels from 0.
         boolean target = !onScreen || view.isPart() || view.pass.drewSceneDepth && !materials.depthFetch();
         if (!chain.begin(view.pass.width, view.pass.height, clear, target)) {
@@ -405,7 +495,8 @@ public final class GdxRenderer implements Renderer, Disposable {
 
     private WorldPass worldPass() {
         if (worldPass == null) {
-            worldPass = new WorldPass(materials, environment);
+            applyFeatures();
+            worldPass = new WorldPass(materials, environment, skyLight);
             worldPass.setSceneDepth(() -> current.post().sceneDepth(), () -> current.post().hasSceneDepth());
             worldPass.setWireframe(wireframe);
             worldPass.setCondition(condition);
@@ -467,7 +558,7 @@ public final class GdxRenderer implements Renderer, Disposable {
 
     @Override
     public dev.ember3d.render.SkyLight skyLight() {
-        return worldPass().surroundings().light;
+        return skyLight;
     }
 
     @Override

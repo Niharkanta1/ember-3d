@@ -60,7 +60,10 @@ public final class ShaderFiles {
      * Names of the engine's uniforms without {@code u_}: the header's built-ins and every uniform of the engine chunks
      * ({@code ember/shaders}). A parameter with one of these names would declare its uniform twice.
      */
-    public static final Set<String> ENGINE_UNIFORMS = Set.of("emberFade", "emberMulti", "emberMultiCount",
+    public static final Set<String> ENGINE_UNIFORMS = Set.of("emberFogBehind", "emberFogEye", "emberFogForward", "emberFogLamp",
+            "emberFogLampColor", "emberFogLampCone", "emberFogLamps", "emberFogOver", "emberFogPicture", "emberFogSunMap",
+            "emberFogSunMatrix", "emberLampAt", "emberTone",
+            "emberFade", "emberMulti", "emberMultiCount",
             "emberBack", "emberShutter", "emberOcclusionMap", "emberOcclusion", "emberAoLens",
             "emberAoFlat", "emberAoSize", "emberAoNormals", "emberAoTurn", "emberAoDepth", "emberAoAway", "emberAoReach",
             "emberAoFound", "emberAoRadius", "emberAoStrength", "emberAoSun",
@@ -68,7 +71,7 @@ public final class ShaderFiles {
             "emberShareB", "emberBoxA", "emberBoxB", "emberMiddleA", "emberMiddleB",
             "emberPoint", "emberPicture", "emberPart", "emberGamma", "emberSource", "emberRoughness", "emberSize",
             "emberSamples", "emberLevel", "emberSunMap", "emberSun", "emberSunSquare", "emberSunSize", "emberSunShow",
-            "emberLampMap", "emberLamp", "emberLampSquare", "emberLampLens", "emberLampLists", "emberLampData",
+            "emberLampMap", "emberLamp", "emberLampSquare", "emberLampLens", "emberLampLists", "emberLampData", "emberLampPlace", "emberLampColor",
             "emberLampView", "emberLampSlices",
             "emberClouds", "emberCloudMap", "emberCloudShade", "emberCloudHigh", "emberCloudLight", "emberSkyEye",
             "emberToMoon", "emberMoonColor", "emberMoonShape", "emberStarTurn", "emberStars", "emberFogCells",

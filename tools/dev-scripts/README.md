@@ -16,6 +16,7 @@ scripts are `run-desktop.bat`, `run-emulator.bat` and `run-phone.bat` at the rep
 | `phone-strategy.sh` | The same for `demo-strategy`, in its release build: `crowd` (default), 200 units at war, `match`, a whole match, or `build`, a script that uses only touches |
 | `phone-sim.sh` | The same for `demo-sim`, in its release build: `village` (default), 60 people and 60 buildings, saved meanwhile, `speed`, the same three times as fast, or `season`, a script that builds from the start to the first summer |
 | `phone-mood.sh` | Measures on a phone what each part of the dark mood costs (F3-167, step 1), with spike S3-14 in its release build |
+| `phone-mood-engine.sh` | The finished parts of the dark mood on a phone (F3-167): what each costs, each at the display's pace (`-1`), or all of them for some minutes against the budget |
 | `unit_levels.py` | In Blender without a window: makes the whole, middle and far model of an animated unit for `DetailLevels` (F3-143) |
 | `capture-window.ps1` | Screenshots a window by title (works behind other windows) and closes it unless `-KeepOpen` |
 | `make_window_masks.py` | Writes the two see-through window masks into `ember-core`'s resources (F3-081) |

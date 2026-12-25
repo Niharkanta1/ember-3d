@@ -685,6 +685,6 @@ it chooses how many lights are drawn. Phones and `LOW_POLY` keep what they have;
 | I3-1710 `demo-tps`: a third-person shooter on the desktop | F3-164 | Implemented 2026-12-25 | I3-1600 to I3-1690 |
 | I3-1720 `demo-fps-hd`: the Depot again, semirealistic | F3-165 | Implemented 2026-12-25 | I3-1600 to I3-1670, I3-1700 |
 | G3-10 Guide chapter `10-semirealistic.md` | — | Written 2026-12-25; not reviewed by the developer yet; the exit gate | I3-1710, I3-1720 |
-| I3-1730 A dark mood on phones: measure first, then build what fits | F3-167 | Measuring app ready (`demos/spike-s3-14`); its run on the phone is open; not in the gate | I3-1635, the phone |
+| I3-1730 A dark mood on phones: measure first, then build what fits | F3-167 | Done 2026-12-25: all parts, each with a switch, measured on the phone (`demos/spike-s3-14`); not reviewed yet; not in the gate | I3-1635, the phone |
 
 I3-1680 and I3-1690 (aiming and cover) need nothing of the new look and can be done beside it.

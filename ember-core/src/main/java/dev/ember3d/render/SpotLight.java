@@ -7,7 +7,7 @@ import dev.ember3d.core.PublicApi;
 /**
  * A cone of light from its entity's world position along its world forward axis (+Z) (F3-013), for a flashlight or
  * a stage light. A component: add it next to a {@code Transform}. It falls off like a {@link PointLight} and lights
- * models by the same rules, at most two on each with {@code LOW_POLY}. In prefab JSON: {@code "SpotLight": { "intensity": 20, "outerAngle": 25, "innerAngle": 15 }}.
+ * models by the same rules, at most two on each with {@code LOW_POLY} unless the game asks for {@link RenderFeature#MANY_LIGHTS}. In prefab JSON: {@code "SpotLight": { "intensity": 20, "outerAngle": 25, "innerAngle": 15 }}.
  */
 @PublicApi
 public final class SpotLight {
@@ -28,7 +28,8 @@ public final class SpotLight {
     public float innerAngle = 20f;
 
     /**
-     * Whether things cast shadows in this light, on {@code SEMIREALISTIC} (F3-155); on {@code LOW_POLY} it does nothing.
+     * Whether things cast shadows in this light, on {@code SEMIREALISTIC} (F3-155); on {@code LOW_POLY} one lamp
+     * does, with {@link RenderFeature#LAMP_SHADOWS} (F3-167), from 30 cm on.
      * Only the {@code GraphicsSettings.spotShadows} lights that matter most get one.
      * Keep the light outside the lamp's own model: what is farther than 10 cm from it casts one.
      */

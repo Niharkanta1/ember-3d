@@ -114,6 +114,19 @@ def tree(seed):
     return grids
 
 
+def sheet(w, h, side):
+    """The floor (0), the wall behind (1) or the one on the left (2) of a corner, 16 x 16 squares seen from inside."""
+    rows = []
+    for y in range(17):
+        row = []
+        for x in range(17):
+            a, b = (x / 16 - 0.5) * w, y / 16 * h
+            row.append((([a, 0, b - h / 2], [0, 1, 0]), ([a, b, -h / 2], [0, 0, 1]), ([-w / 2, b, a], [1, 0, 0]))[side]
+                       + ([a / 2, b / 2],))
+        rows.append(row)
+    return [rows]
+
+
 def primitive(b, grids):
     at, normals, uvs, corners = [], [], [], []
     for rows in grids:
@@ -256,6 +269,9 @@ def pieces():
              (0.27, 1.5, -1, 0.06, 0.7), (0, 0.9, 1, 0.2, 0.7), (0, 1.5, 1, 0.11, 0.35)]
     return {
         "ground": [(slab(90, 0.4, 110), rocky([0.08, 0.1, 0.09]))],
+        # a corner of a room with a shelf, for runMoodChecks: its vertices are close enough for baked corners
+        "niche": [(sheet(3, 3, 0) + sheet(3, 3, 1) + sheet(3, 3, 2)
+                   + moved(slab(3, 0.15, 0.6), 0, 1.4, -1.2), rocky(STONE))],
         "floor": [(scaled(slab(12, 0.4, 60), 0.25), rocky(STONE, "tiles"))],
         "column": [(ellipsoid(0.55, 3.2, 0.55, 0.08, 1, 40, 24), stone_)],
         "stump": [(ellipsoid(0.55, 1.3, 0.55, 0.2, 1, 40, 20), stone_)],

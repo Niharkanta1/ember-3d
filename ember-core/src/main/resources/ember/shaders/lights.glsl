@@ -294,6 +294,10 @@ PBRLightContribs getSpotLightContribution(PBRSurfaceInfo pbrSurface, SpotLight l
 	float angularAttenuation = saturate(cd * lightAngleScale + lightAngleOffset);
 	angularAttenuation *= angularAttenuation;
 
+#ifdef EMBER_SPOT_SHADOW
+	angularAttenuation *= EMBER_SPOT_SHADOW(light.position);   // F3-167
+#endif
+
 	return getLightContribution(pbrSurface, d, light.color * (angularAttenuation / (1.0 + dist2)));
 }
 #endif
@@ -328,12 +332,18 @@ vec3 ember_diffuseLight(vec3 n)
 	}
 #endif
 #if numSpotLights > 0
+#ifdef EMBER_SPOT_SHADOW
+	ember_findSpotShadow();
+#endif
 	for(int i=0 ; i<numSpotLights ; i++){
 		vec3 d = u_spotLights[i].position - v_position.xyz;
 		float dist2 = dot(d, d);
 		d *= inversesqrt(dist2);
 		float a = saturate(dot(normalize(-u_spotLights[i].direction), d) * u_spotLights[i].exponent + u_spotLights[i].cutoffAngle);
 		vec3 lamp = u_spotLights[i].color * (EMBER_DIFFUSE_TERM(clamp(dot(n, d), 0.0, 1.0)) * a * a / (1.0 + dist2));
+#ifdef EMBER_SPOT_SHADOW
+		lamp *= EMBER_SPOT_SHADOW(u_spotLights[i].position);
+#endif
 		light += lamp;
 	}
 #endif

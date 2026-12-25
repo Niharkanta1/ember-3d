@@ -62,6 +62,7 @@ final class EmberShader extends PBRShader {
     final boolean depthOnly;
     /** For parts that are changing between two levels of detail (F3-159). */
     private final boolean fades;
+    private final boolean corners;
     private int uFade;
     private Surroundings.Places surroundings;
     private ShadowMaps.Places shadows;
@@ -70,6 +71,7 @@ final class EmberShader extends PBRShader {
     private NightSky.CloudPlaces clouds;
     private OcclusionDraw.Places occlusion;
     private int uFogAdds;
+    private int uTone;
     private int uWindow;
     private int uWindowStyle;
     private int uWindowMask;
@@ -86,6 +88,7 @@ final class EmberShader extends PBRShader {
         this.extras = EmberShaderProvider.extras(renderable);
         this.window = provider.window(renderable);
         this.fades = EmberShaderProvider.fades(renderable);
+        this.corners = EmberShaderProvider.corners(renderable);
         this.depthOnly = provider.depthPass;
     }
 
@@ -114,9 +117,12 @@ final class EmberShader extends PBRShader {
         uWindowStyle = program.fetchUniformLocation("u_emberWindowStyle", false);
         uWindowMask = program.fetchUniformLocation("u_emberWindowMask", false);
         surroundings = new Surroundings.Places(program);
-        shadows = (extras & ExtrasAttribute.SHADOW_MAPS) != 0 ? new ShadowMaps.Places(program) : null;
-        lamps = shadows == null ? null : new LampLists.Places(program);
+        shadows = (extras & (ExtrasAttribute.SHADOW_MAPS | ExtrasAttribute.LAMP_SHADOW)) != 0
+                ? new ShadowMaps.Places(program) : null;
+        lamps = (extras & (ExtrasAttribute.SHADOW_MAPS | ExtrasAttribute.LAMP_LISTS)) != 0
+                ? new LampLists.Places(program) : null;
         fog = (extras & ExtrasAttribute.LIT_FOG) != 0 ? new LitFogCells.Places(program) : null;
+        uTone = program.fetchUniformLocation("u_emberTone", false);
         uFogAdds = program.fetchUniformLocation("u_emberFogAdds", false);
         clouds = (extras & ExtrasAttribute.CLOUD_SHADOWS) != 0 ? new NightSky.CloudPlaces(program) : null;
         occlusion = (extras & ExtrasAttribute.OCCLUSION) != 0 ? new OcclusionDraw.Places(program) : null;
@@ -130,7 +136,8 @@ final class EmberShader extends PBRShader {
     @Override
     public boolean canRender(Renderable renderable) {
         EmberMaterialAttribute a = (EmberMaterialAttribute) renderable.material.get(EmberMaterialAttribute.TYPE);
-        return a != null && a.entry == key && fades == (a.fade != 0f) && instanced == EmberShaderProvider.instanced(renderable)
+        return a != null && a.entry == key && fades == (a.fade != 0f) && corners == a.corners
+                && instanced == EmberShaderProvider.instanced(renderable)
                 && baked == (BakedPart.of(renderable) != null)
                 && extras == EmberShaderProvider.extras(renderable)
                 && window == provider.window(renderable) && depthOnly == provider.depthPass
@@ -155,6 +162,9 @@ final class EmberShader extends PBRShader {
                 program.setUniformf(uWind, 0f, 0f, 0f);
             }
         }
+        if (uTone >= 0 && f.look != null) {
+            program.setUniformf(uTone, f.look.v[EnvironmentStage.NEUTRAL], f.look.v[EnvironmentStage.FILMIC]);
+        }
         if (uScreenSize >= 0) {
             program.setUniformf(uScreenSize, f.screenWidth, f.screenHeight);
         }
@@ -171,6 +181,8 @@ final class EmberShader extends PBRShader {
         }
         if (shadows != null && f.shadows != null) {
             f.shadows.begin(program, shadows);
+        }
+        if (lamps != null && f.lamps != null) {
             f.lamps.begin(program, lamps);
         }
         if (fog != null && f.fog != null) {
@@ -256,6 +268,8 @@ final class EmberShader extends PBRShader {
         }
         if (shadows != null && provider.frame.shadows != null) {
             provider.frame.shadows.set(shadows, context);
+        }
+        if (lamps != null && provider.frame.lamps != null) {
             provider.frame.lamps.set(program, lamps, context);
         }
         if (fog != null && provider.frame.fog != null) {

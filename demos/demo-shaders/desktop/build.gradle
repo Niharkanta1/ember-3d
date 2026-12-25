@@ -207,3 +207,20 @@ tasks.register('runSurfaceChecks', JavaExec) {
             project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
             project.findProperty('tier') ?: ''
 }
+
+// The parts of a dark mood that phones draw when a game asks (F3-167): gradlew runMoodChecks [-Pout=<absolute folder>]
+// [-Ptier=SEMIREALISTIC]. In a copy of the assets of runFogChecks whose models have dark corners.
+tasks.register('copyMoodCheck', Sync) {
+    from 'src/dev/fog'
+    into layout.buildDirectory.dir('mood-check')
+}
+tasks.register('runMoodChecks', JavaExec) {
+    group = 'verification'
+    description = 'Checks that each part of a dark mood on LOW_POLY can be turned on and off by itself.'
+    dependsOn ':tools:asset-tools:bakeMoodCheck'
+    classpath = sourceSets.dev.runtimeClasspath
+    mainClass = 'dev.ember3d.demo.shaders.desktop.DarkMoodChecks'
+    args layout.buildDirectory.dir('mood-check').get().asFile.absolutePath,
+            project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
+            project.findProperty('tier') ?: ''
+}

@@ -10,19 +10,20 @@ final class Shaders {
     static final int LAMPS = 32;
 
     static final String SURFACE_VERT = """
-            in vec3 a_position; in vec3 a_normal;
-            uniform mat4 u_model, u_viewProj, u_sunProj, u_lampProj;
+            in vec3 a_position; in vec3 a_normal; in vec4 a_color; in vec4 a_near;
+            uniform mat4 u_viewProj, u_sunProj, u_lampProj;
+            flat out vec4 v_color; flat out vec4 v_near;
             out vec3 v_place; out vec3 v_normal; out vec4 v_sun; out vec4 v_lamp;
             void main() {
-                vec4 p = u_model * vec4(a_position, 1.0);
-                v_place = p.xyz; v_normal = mat3(u_model) * a_normal;
+                vec4 p = vec4(a_position, 1.0);
+                v_place = p.xyz; v_normal = a_normal; v_color = a_color; v_near = a_near;
                 v_sun = u_sunProj * p; v_lamp = u_lampProj * p;
                 gl_Position = u_viewProj * p;
             }""";
 
     static final String SURFACE_FRAG = """
-            uniform vec4 u_color; uniform vec3 u_eye; uniform vec3 u_sunWay;
-            uniform vec4 u_lamps[LAMPS]; uniform vec4 u_lights[LAMPS]; uniform vec4 u_near;
+            flat in vec4 v_color; flat in vec4 v_near; uniform vec3 u_eye; uniform vec3 u_sunWay;
+            uniform vec4 u_lamps[LAMPS]; uniform vec4 u_lights[LAMPS];
             uniform sampler2DShadow u_sunMap;
             #ifdef LAMP_SHADOW
             uniform sampler2DShadow u_lampMap;
@@ -62,9 +63,9 @@ final class Shaders {
                     for (int k = 0; k < 4; k++) { int i = int(four[k] + 0.5); if (i < LAMPS) { light += lamp(i, n); } }
                 }
                 #else
-                for (int k = 0; k < 4; k++) { light += lamp(int(u_near[k]), n); }
+                for (int k = 0; k < 4; k++) { light += lamp(int(v_near[k] + 0.5), n); }
                 #endif
-                vec3 c = u_color.rgb * light + u_color.rgb * u_color.a;
+                vec3 c = v_color.rgb * light + v_color.rgb * v_color.a;
                 #ifdef SKY
                 vec3 back = reflect(normalize(v_place - u_eye), n);
                 c += textureLod(u_sky, back, 2.0).rgb * 0.12;
@@ -77,8 +78,8 @@ final class Shaders {
             }""";
 
     static final String DEPTH_VERT = """
-            in vec3 a_position; uniform mat4 u_model, u_viewProj;
-            void main() { gl_Position = u_viewProj * (u_model * vec4(a_position, 1.0)); }""";
+            in vec3 a_position; uniform mat4 u_viewProj;
+            void main() { gl_Position = u_viewProj * vec4(a_position, 1.0); }""";
     static final String DEPTH_FRAG = "void main() { }";
 
     static final String SCREEN_VERT = """

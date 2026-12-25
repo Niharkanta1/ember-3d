@@ -52,6 +52,8 @@ public final class AssetTools {
                 SurfaceMaker.make(assets, only.isBlank() ? List.of() : List.of(only.split("[, ]+")), o.get("blender"))
                         .forEach(a -> System.out.println("added    " + a));
                 System.out.println("made " + (only.isBlank() ? "all surfaces and skies" : only));
+            } else if (args[0].equals("corners")) {
+                CornerBaker.bakeAll(assets, o.getOrDefault("model", "")).forEach(System.out::println);
             } else if (args[0].equals("detail")) {
                 if (o.getOrDefault("model", "").isBlank()) {
                     throw new IOException("detail needs --model=<ID of a model in the manifest>");
@@ -62,7 +64,7 @@ public final class AssetTools {
                         Boolean.parseBoolean(o.get("replace")), o.get("blender"))
                         .forEach(l -> System.out.println("made     " + l.line()));
             } else {
-                throw new IOException("Unknown command " + args[0] + " (manifest, bake, import, textures, surfaces, detail)");
+                throw new IOException("Unknown command " + args[0] + " (manifest, bake, import, textures, surfaces, detail, corners)");
             }
         } catch (IOException | IllegalArgumentException e) {
             System.err.println(e.getMessage());
@@ -70,7 +72,8 @@ public final class AssetTools {
         }
     }
 
-    /** {@code --from=<file or folder>}, and optionally {@code --into, --scale, --base, --replace, --colliders}. */
+    /** {@code --from=<file or folder>}, and optionally {@code --into, --scale, --base, --replace, --colliders,
+     * --corners}. */
     private static void importFiles(Path assets, Map<String, String> o) throws IOException {
         if (o.getOrDefault("from", "").isBlank()) {
             throw new IOException("import needs --from=<file or folder>");
@@ -78,7 +81,7 @@ public final class AssetTools {
         Importer.Settings settings = new Importer.Settings(assets, o.get("into"),
                 Float.parseFloat(o.getOrDefault("scale", "1")), Boolean.parseBoolean(o.get("base")),
                 Boolean.parseBoolean(o.get("replace")), false, Boolean.parseBoolean(o.get("colliders")),
-                o.get("blender"));
+                Boolean.parseBoolean(o.get("corners")), o.get("blender"));
         Importer.Result result = new Importer(settings, line -> { }, () -> false).run(List.of(Path.of(o.get("from"))));
         for (Importer.Item item : result.items()) {
             System.out.println(item.ok() ? "imported " + item.id() + (item.report() == null ? ""

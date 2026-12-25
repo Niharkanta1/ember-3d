@@ -27,13 +27,17 @@ import java.util.function.Consumer;
 /**
  * A level seen from above by night, drawn off the screen a few times a frame, so that the display's rate does not
  * matter: 12 lamps (32 with lists), 40 figures, 200 walls and boxes, sun or moon with a shadow, bloom. Each part is
- * switched on by itself; three rounds, every second one backwards.
+ * switched on by itself and held against the plain picture just before and after it, as a phone's clock changes; three
+ * rounds, every second one backwards. The level is one mesh, so that the processor has next to nothing to do and the
+ * time is that of the graphics chip.
  */
 public final class Mood extends ApplicationAdapter {
 
     private static final int EACH_FRAME = 4;
     private static final int ROUNDS = 3;
     private static final float WARM_SECONDS = 1f;
+    /** Before the first part, so that the clock has settled. */
+    private static final float FIRST_SECONDS = 10f;
     /** Of the screen's pixels, as {@code GraphicsLevel.MEDIUM} has. */
     private static final float SCALE = 0.75f;
     private static final int SUN_MAP = 2048;
@@ -58,7 +62,10 @@ public final class Mood extends ApplicationAdapter {
     private final Vector3 sunWay = new Vector3(0.45f, -0.8f, 0.4f).nor();
     private final ByteBuffer pixel = BufferUtils.newByteBuffer(4);
     private final List<Part> order = new ArrayList<>();
-    private final float[][] medians = new float[Part.values().length][ROUNDS];
+    private float[] medians;
+    private float[] sent;
+    private float[] sending = new float[1 << 14];
+    private Mesh level;
     private final ShaderProgram[] surface = new ShaderProgram[Part.values().length];
     private final ShaderProgram[] last = new ShaderProgram[Part.values().length];
     private final ShaderProgram[] fog = new ShaderProgram[2];
@@ -92,12 +99,17 @@ public final class Mood extends ApplicationAdapter {
     @Override
     public void create() {
         for (int r = 0; r < ROUNDS; r++) {
-            for (int i = 0; i < Part.values().length; i++) {
-                order.add(Part.values()[r % 2 == 0 ? i : Part.values().length - 1 - i]);
+            for (int i = 1; i < Part.values().length; i++) {
+                order.add(Part.BASE);
+                order.add(Part.values()[r % 2 == 0 ? i : Part.values().length - i]);
             }
         }
+        order.add(Part.BASE);
+        medians = new float[order.size()];
+        sent = new float[order.size()];
         camera = new PerspectiveCamera(45f, 16f, 9f);
         level();
+        level = joined();
         depth = Shaders.make(Shaders.DEPTH_VERT, Shaders.DEPTH_FRAG, null);
         bright = Shaders.make(Shaders.SCREEN_VERT, Shaders.BRIGHT_FRAG, null);
         blur = Shaders.make(Shaders.SCREEN_VERT, Shaders.BLUR_FRAG, null);
@@ -252,6 +264,59 @@ public final class Mood extends ApplicationAdapter {
         return out;
     }
 
+    /** The whole level as one mesh in world space, with colour and nearest lamps at each corner. */
+    private Mesh joined() {
+        int corners = 0;
+        int indices = 0;
+        for (Thing t : things) {
+            corners += t.mesh.getNumVertices();
+            indices += t.mesh.getNumIndices();
+        }
+        if (corners > 65535) {
+            throw new IllegalStateException("too many corners for one mesh: " + corners);
+        }
+        float[] v = new float[corners * 14];
+        short[] index = new short[indices];
+        int at = 0;
+        int first = 0;
+        int next = 0;
+        Vector3 p = new Vector3();
+        for (Thing t : things) {
+            float[] own = new float[t.mesh.getNumVertices() * 6];
+            short[] ownIndex = new short[t.mesh.getNumIndices()];
+            t.mesh.getVertices(own);
+            t.mesh.getIndices(ownIndex);
+            for (int i = 0; i < own.length; i += 6) {
+                p.set(own[i], own[i + 1], own[i + 2]).mul(t.place);
+                at = put(v, at, p.x, p.y, p.z);
+                p.set(own[i + 3], own[i + 4], own[i + 5]).rot(t.place);
+                at = put(v, at, p.x, p.y, p.z);
+                at = put(v, at, t.color.r, t.color.g, t.color.b);
+                v[at++] = t.color.a;
+                for (float lamp : t.near) {
+                    v[at++] = lamp;
+                }
+            }
+            for (short i : ownIndex) {
+                index[next++] = (short) (first + i);
+            }
+            first += own.length / 6;
+        }
+        Mesh out = new Mesh(true, corners, indices, new VertexAttribute(1, 3, "a_position"),
+                new VertexAttribute(8, 3, "a_normal"), new VertexAttribute(2, 4, "a_color"),
+                new VertexAttribute(32, 4, "a_near"));
+        out.setVertices(v);
+        out.setIndices(index);
+        return out;
+    }
+
+    private static int put(float[] to, int at, float x, float y, float z) {
+        to[at] = x;
+        to[at + 1] = y;
+        to[at + 2] = z;
+        return at + 3;
+    }
+
     // ---- textures and targets ----
 
     /** For each of 32 x 32 tiles of the floor, 2 m wide, up to eight lamps that reach it; 255 is none. */
@@ -385,10 +450,7 @@ public final class Mood extends ApplicationAdapter {
         into(map, GL20.GL_DEPTH_BUFFER_BIT);
         depth.bind();
         depth.setUniformMatrix("u_viewProj", proj);
-        for (Thing t : things) {
-            depth.setUniformMatrix("u_model", t.place);
-            t.mesh.render(depth, GL20.GL_TRIANGLES);
-        }
+        level.render(depth, GL20.GL_TRIANGLES);
     }
 
     private void picture(Part part) {
@@ -422,14 +484,7 @@ public final class Mood extends ApplicationAdapter {
             p.setUniformf("u_eye", camera.position);
             bind(3, GL20.GL_TEXTURE_CUBE_MAP, sky, p, "u_sky");
         }
-        for (Thing t : things) {
-            p.setUniformMatrix("u_model", t.place);
-            p.setUniformf("u_color", t.color);
-            if (!part.has(Part.LISTS)) {
-                p.setUniformf("u_near", t.near[0], t.near[1], t.near[2], t.near[3]);
-            }
-            t.mesh.render(p, GL20.GL_TRIANGLES);
-        }
+        level.render(p, GL20.GL_TRIANGLES);
         Gdx.gl.glDisable(GL20.GL_DEPTH_TEST);
         Gdx.gl.glDepthMask(false);
         lens(part, scene);
@@ -509,29 +564,34 @@ public final class Mood extends ApplicationAdapter {
         for (int i = 0; i < EACH_FRAME; i++) {
             picture(part);
         }
+        float handed = (System.nanoTime() - before) / 1e6f / EACH_FRAME;
         Gdx.gl.glReadPixels(0, 0, 1, 1, GL20.GL_RGBA, GL20.GL_UNSIGNED_BYTE, pixel);   // waits until all is drawn
         float took = (System.nanoTime() - before) / 1e6f / EACH_FRAME;
         show();
         time += Gdx.graphics.getDeltaTime();
-        if (time > WARM_SECONDS && count < millis.length) {
+        float warm = step == 0 ? FIRST_SECONDS : WARM_SECONDS;
+        if (time > warm && count < millis.length) {
+            sending[count] = handed;
             millis[count++] = took;
         }
-        if (time > WARM_SECONDS + seconds && count > 0) {
+        if (time > warm + seconds && count > 0) {
             next(part);
         }
     }
 
     private void next(Part part) {
         Arrays.sort(millis, 0, count);
-        medians[part.ordinal()][step / Part.values().length] = millis[count / 2];
-        if (!shots.isEmpty() && step < Part.values().length) {
+        Arrays.sort(sending, 0, count);
+        medians[step] = millis[count / 2];
+        sent[step] = sending[count / 2];
+        if (!shots.isEmpty() && step <= 2 * (Part.values().length - 1)) {
             Gdx.gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, finished.buffer);
             Pixmap p = Pixmap.createFromFrameBuffer(0, 0, finished.width, finished.height);
             PixmapIO.writePNG(Gdx.files.getFileHandle(shots + "/mood-" + part + ".png", Files.FileType.Absolute), p, 6, true);
             p.dispose();
         }
-        out.accept(String.format(Locale.ROOT, "round %d, %s: %.2f ms a picture (%d frames)",
-                step / Part.values().length + 1, part, millis[count / 2], count));
+        out.accept(String.format(Locale.ROOT, "step %d, %s: %.2f ms a picture, %.2f of it sending (%d frames)",
+                step, part, millis[count / 2], sending[count / 2], count));
         count = 0;
         time = 0f;
         step++;
@@ -548,18 +608,32 @@ public final class Mood extends ApplicationAdapter {
 
     private void tell() {
         for (Part p : Part.values()) {
+            float[] all = new float[order.size()];
             float[] more = new float[ROUNDS];
-            for (int r = 0; r < ROUNDS; r++) {
-                more[r] = medians[p.ordinal()][r] - medians[Part.BASE.ordinal()][r];
+            int n = 0;
+            int m = 0;
+            for (int i = 0; i < order.size(); i++) {
+                if (order.get(i) == p) {
+                    all[n++] = medians[i];
+                    if (p != Part.BASE) {
+                        more[m++] = medians[i] - (medians[i - 1] + medians[i + 1]) / 2f;
+                    }
+                }
             }
+            Arrays.sort(all, 0, n);
             Arrays.sort(more);
-            float[] all = medians[p.ordinal()].clone();
-            Arrays.sort(all);
-            out.accept(p == Part.BASE ? String.format(Locale.ROOT, "result BASE: %.2f ms a picture", all[ROUNDS / 2])
+            out.accept(p == Part.BASE ? String.format(Locale.ROOT, "result BASE: %.2f ms a picture (%.2f to %.2f)",
+                    all[n / 2], all[0], all[n - 1])
                     : String.format(Locale.ROOT, "result %s: %.2f ms more (%.2f to %.2f), may cost %.1f ms: %s; %s", p,
                     more[ROUNDS / 2], more[0], more[ROUNDS - 1], p.budget, more[ROUNDS / 2] <= p.budget ? "fits"
                     : "TOO MUCH", p.told));
         }
+        float share = 0f;
+        for (int i = 0; i < sent.length; i++) {
+            share = Math.max(share, sent[i] / medians[i]);
+        }
+        out.accept(String.format(Locale.ROOT, "sending took at most %.0f%% of a picture's time%s", share * 100f,
+                share > 0.5f ? ": THE PROCESSOR MAY BE THE LIMIT, do not trust the numbers" : ""));
         out.accept("done");
     }
 }

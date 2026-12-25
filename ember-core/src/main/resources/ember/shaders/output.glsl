@@ -4,6 +4,9 @@
 #include "ember/env.glsl"
 #include "ember/fog.glsl"
 #include "ember/detail_fade.glsl"
+#ifdef emberToneFlag
+#include "ember/tone_curves.glsl"
+#endif
 
 #ifdef emberGroundShadeFlag
 uniform sampler2D u_emberShade;      // from above, a texel a cell (F3-147)
@@ -42,6 +45,9 @@ void ember_writeColor(vec3 color, vec4 baseColor)
 	out_FragColor = vec4(color, baseColor.a);
 #endif
 	out_FragColor.rgb = ember_applyFog(out_FragColor.rgb);
+#ifdef emberToneFlag
+	out_FragColor.rgb = ember_toneHere(out_FragColor.rgb);   // F3-167
+#endif
 #ifdef blendedFlag
 	out_FragColor.a = baseColor.a * u_opacity;
 #ifdef alphaTestFlag

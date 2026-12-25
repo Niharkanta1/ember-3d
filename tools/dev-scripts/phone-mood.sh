@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Measures on a phone what each part of the dark mood costs (I3-1730, F3-167 step 1): spike S3-14 draws a level by night
-# seen from above, switches the parts on one by one, three rounds, and says what fits. About four minutes.
+# seen from above, switches the parts on one by one, three rounds, and says what fits. About five minutes.
 # The numbers go to build/phone-mood.txt, a picture of each part to build/phone-mood/.
 # Usage: tools/dev-scripts/phone-mood.sh [device]   (default: $ANDROID_SERIAL, or the only one attached)
 # The phone must be unlocked and cool. Build the release APK first:
@@ -17,7 +17,7 @@ apk=demos/spike-s3-14/android/build/outputs/apk/release/android-release.apk
 "$adb" install -r "$(cygpath -wa "$apk")" < /dev/null | tail -1
 "$adb" shell am force-stop $package < /dev/null
 "$adb" shell rm -f $files/results.txt < /dev/null
-"$adb" shell am start -n $package/.android.AndroidLauncher --ez shots true --ef seconds 6 < /dev/null > /dev/null
+"$adb" shell am start -n $package/.android.AndroidLauncher --ez shots true --ef seconds 3 < /dev/null > /dev/null
 mkdir -p build/phone-mood
 lines=""
 for _ in $(seq 1 90); do

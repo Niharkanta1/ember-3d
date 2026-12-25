@@ -66,7 +66,7 @@ class LightBlocksTest {
                 assertThat(listed(block, 1f + i)).as("lamp %d at %s, %s m away", i, at, d).isTrue();
             }
         }
-        assertThat(reached).isGreaterThan(1000);
+        assertThat(reached).isGreaterThan(Math.min(1000, lamps * 8));
     }
 
     private boolean listed(int block, float red) {
@@ -111,6 +111,19 @@ class LightBlocksTest {
         c.update();
 
         checkPoints(c, 200);
+    }
+
+    @Test
+    void theBitsForFewLampsSayTheSameAsTheLists() {
+        checkPoints(view(20f), 32);
+        assertThat(blocks.count).isBetween(8, 32);
+        for (int b = 0; b < LightBlocks.COUNT; b++) {
+            int mask = 0;
+            for (int k = 0; blocks.lamp(b, k) >= 0; k++) {
+                mask |= 1 << blocks.lamp(b, k);
+            }
+            assertThat(blocks.mask(b)).isEqualTo(mask);
+        }
     }
 
     @Test

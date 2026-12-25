@@ -43,6 +43,7 @@ A folder with the pictures of a surface becomes a material: see [Materials](mate
 | **replace files that are there** | Without it, a file that is there already is not touched and is listed as failed |
 | **sounds are music** | They go to `music/` |
 | **prefabs with colliders** | Makes a prefab with a fixed body of each model with a collision mesh: one of the same name in a folder `Collision`, or with `_collision` at the end. Only in games with physics |
+| **dark corners** | Works out where little light gets to and puts it into the model: see [Dark corners for phones](#dark-corners-for-phones) |
 
 Files: glTF and GLB, FBX, OBJ, PNG, JPG, OGG and WAV.
 
@@ -78,6 +79,25 @@ The same from the command line; `-Preplace=true` writes over the files:
 ```powershell
 ./gradlew makeDetail -Pgame=demo-physics -Pmodel=model.dummy -Pmiddle=0.3 -Pfar=0.08
 ```
+
+## Dark corners for phones
+A phone cannot work out dark corners while the game runs. The importer can put them into the model beforehand, which
+costs the phone nothing.
+1. Tick **dark corners** in the import window. Or do it for models that are in the project already:
+```powershell
+./gradlew bakeCorners -Pgame=demo-physics -Pmodel=model.wall
+```
+   Without `-Pmodel` it does all models of the game.
+2. Ask for them in a low poly game: `config.features.add(RenderFeature.DARK_CORNERS)`
+   ([what a phone shows](environment.md#what-a-low-poly-game-and-a-phone-show)).
+
+![Above without, below with dark corners in the model](img/assets-dark-corners.png)
+
+- They are kept at the corners of the triangles, so they are only as fine as the model. A floor of two triangles gets
+  none; cut it into squares of about half a metre.
+- Only the model's own parts make each other dark, not things that are placed beside it.
+- Left out: figures with bones, materials that one sees through, and those with an occlusion picture of their own.
+- Baking a model again works them out anew.
 
 ## Rename
 **Rename...** changes the file's name and ID, and every map, prefab and other data file that names it. The game is then

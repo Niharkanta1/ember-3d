@@ -129,7 +129,10 @@ float ember_shadowFade(float s)
 #endif
 
 #elif defined(emberCascadesFlag)
-#define ember_shadowOne() getShadow()
+float ember_shadowOne()
+{
+	return getShadow();
+}
 #endif //shadowMapFlag
 
 #endif // EMBER_VERTEX

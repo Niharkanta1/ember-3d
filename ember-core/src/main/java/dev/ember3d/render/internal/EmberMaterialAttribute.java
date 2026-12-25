@@ -26,6 +26,8 @@ final class EmberMaterialAttribute extends Attribute {
     ModelLights lights;
     /** The reflection probe of models drawn together (F3-154); null for the sky, and with {@link #lights}. */
     ProbeChoice probes;
+    /** The alpha of its vertex colours has the dark corners that the importer baked (F3-167). */
+    boolean corners;
     /** The model's flash colour (F3-016, {@code Model.flash}), read every draw; null draws no flash. */
     com.badlogic.gdx.graphics.Color flash;
     /** {@code Model.tint} (F3-143), read every draw; null for white. */
@@ -72,6 +74,7 @@ final class EmberMaterialAttribute extends Attribute {
         a.tint = tint;
         a.smoothWindow = smoothWindow;
         a.fade = fade;
+        a.corners = corners;
         a.thing = thing;
         return a;
     }

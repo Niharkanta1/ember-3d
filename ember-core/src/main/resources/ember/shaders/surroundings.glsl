@@ -3,18 +3,26 @@
 // EMBER_ROUGHEST are blurred for roughness 0 to 1; EMBER_SOFT_LEVEL has the light that falls on a matt surface.
 
 #ifdef emberSurroundingsFlag
+#ifdef emberSmallSkyFlag   // LOW_POLY (F3-167): only the sky, in a small cube
+#define EMBER_ROUGHEST 3.0
+#define EMBER_SOFT_LEVEL 4.0
+#else
 #define EMBER_ROUGHEST 5.0
 #define EMBER_SOFT_LEVEL 6.0
+#endif
 
 uniform samplerCube u_emberCubeA;
-uniform samplerCube u_emberCubeB;
 uniform vec4 u_emberShareA;      // weight; times the light; times the reflections; how much of the ambient colours
+#ifndef emberSmallSkyFlag
+uniform samplerCube u_emberCubeB;
 uniform vec4 u_emberShareB;
 uniform mat4 u_emberBoxA;        // from the world into a box from -1 to 1
 uniform mat4 u_emberBoxB;
 uniform vec4 u_emberMiddleA;     // where its picture was taken; w is 1 for a box, 0 for the sky, which is far away
 uniform vec4 u_emberMiddleB;
+#endif
 
+#ifndef emberSmallSkyFlag
 // Where the ray from v_position hits the box, seen from its middle: so a wall's reflection stays at the wall.
 vec3 ember_inBox(vec3 dir, mat4 box, vec4 middle)
 {
@@ -27,26 +35,31 @@ vec3 ember_inBox(vec3 dir, mat4 box, vec4 middle)
 	vec3 far = (sign(d) - p) / d;
 	return v_position + dir * max(min(far.x, min(far.y, far.z)), 0.0) - middle.xyz;
 }
+#endif
 
 vec3 ember_soft(samplerCube cube, vec4 share, vec3 n)
 {
 	return share.x * (textureLod(cube, n, EMBER_SOFT_LEVEL).rgb * share.y + EMBER_AMBIENT(n) * share.w);
 }
 
+#ifndef emberSmallSkyFlag
 vec3 ember_sharp(samplerCube cube, vec4 share, mat4 box, vec4 middle, vec3 dir, float roughness)
 {
 	// a rough surface gathers from all around, for which the box is no better than the direction itself
 	vec3 at = mix(normalize(ember_inBox(dir, box, middle)), dir, roughness * roughness);
 	return share.x * (textureLod(cube, at, roughness * EMBER_ROUGHEST).rgb * share.z + EMBER_AMBIENT(dir) * share.w);
 }
+#endif
 
 // The light from all around on a matt surface with the world normal n.
 vec3 ember_softLight(vec3 n)
 {
 	vec3 light = ember_soft(u_emberCubeA, u_emberShareA, n);
+#ifndef emberSmallSkyFlag
 	if (u_emberShareB.x > 0.0) {
 		light += ember_soft(u_emberCubeB, u_emberShareB, n);
 	}
+#endif
 	return light;
 }
 
@@ -56,11 +69,16 @@ vec3 ember_reflected(vec3 n, vec3 dir, float roughness)
 	// a rough surface sees mostly what is nearer its normal
 	float r2 = roughness * roughness;
 	dir = normalize(mix(dir, n, r2 * r2));
+#ifdef emberSmallSkyFlag
+	return textureLod(u_emberCubeA, dir, roughness * EMBER_ROUGHEST).rgb * u_emberShareA.z
+			+ EMBER_AMBIENT(dir) * u_emberShareA.w;
+#else
 	vec3 light = ember_sharp(u_emberCubeA, u_emberShareA, u_emberBoxA, u_emberMiddleA, dir, roughness);
 	if (u_emberShareB.x > 0.0) {
 		light += ember_sharp(u_emberCubeB, u_emberShareB, u_emberBoxB, u_emberMiddleB, dir, roughness);
 	}
 	return light;
+#endif
 }
 
 // How much of light from everywhere is reflected: x times the colour that a surface reflects straight on, plus y.

@@ -2,30 +2,25 @@
 // in may be brighter than white, what goes out is a picture for the screen.
 
 #include "ember/exposure.glsl"
+#include "ember/tone_curves.glsl"
+
+#ifdef EMBER_LOW_POLY
+#include "ember/fog_over.glsl"
+#endif
 
 varying vec2 v_uv;
 
-// The neutral curve of the Khronos group: colours below 0.76 stay, brighter ones are brought below 1.
-vec3 ember_neutral(vec3 c)
+#ifdef EMBER_LOW_POLY
+// Two reads, with the texture's own filter between red and green.
+vec3 ember_lookUp(vec3 c)
 {
-	float low = min(c.r, min(c.g, c.b));
-	c -= low < 0.08 ? low - 6.25 * low * low : 0.04;
-	float peak = max(c.r, max(c.g, c.b));
-	if (peak < 0.76) {
-		return c;
-	}
-	float to = 1.0 - 0.0576 / (peak - 0.52);
-	c *= to / peak;
-	return mix(c, vec3(to), 1.0 - 1.0 / (0.15 * (peak - to) + 1.0));
+	float b = c.b * 31.0;
+	float slice = floor(b);
+	vec2 at = vec2((c.r * 31.0 + 0.5) / 1024.0, (c.g * 31.0 + 0.5) / 32.0);
+	return mix(texture(u_table, at + vec2(slice / 32.0, 0.0)).rgb,
+			texture(u_table, at + vec2(min(slice + 1.0, 31.0) / 32.0, 0.0)).rgb, b - slice);
 }
-
-// The film curve after Krzysztof Narkowicz's fit of ACES.
-vec3 ember_filmic(vec3 c)
-{
-	c *= 0.6;
-	return clamp(c * (2.51 * c + 0.03) / (c * (2.43 * c + 0.59) + 0.14), 0.0, 1.0);
-}
-
+#else
 vec3 ember_entry(ivec3 at)
 {
 	return texelFetch(u_table, ivec2(at.r + 32 * at.b, at.g), 0).rgb;
@@ -44,10 +39,15 @@ vec3 ember_lookUp(vec3 c)
 			mix(ember_entry(ivec3(a.r, b.gb)), ember_entry(b), t.r), t.g);
 	return mix(low, high, t.b);
 }
+#endif
 
 void main()
 {
-	vec3 light = min(ember_toLight(texture(u_source, v_uv).rgb) * ember_exposure(), vec3(10000.0));
+	vec3 light = ember_toLight(texture(u_source, v_uv).rgb);
+#ifdef EMBER_LOW_POLY
+	light = ember_fogOver(light, v_uv);   // F3-167
+#endif
+	light = min(light * ember_exposure(), vec3(10000.0));
 	vec3 c = max(1.0 - u_neutral - u_filmic, 0.0) * min(light, vec3(1.0));
 	if (u_neutral > 0.0) {
 		c += u_neutral * ember_neutral(light);

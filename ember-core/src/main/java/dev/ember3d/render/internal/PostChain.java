@@ -21,6 +21,8 @@ import dev.ember3d.assets.internal.ShaderFiles.ShaderFile;
 import dev.ember3d.core.Log;
 import dev.ember3d.render.PostEffect;
 import dev.ember3d.render.PostEffects;
+import dev.ember3d.render.QualityTier;
+import dev.ember3d.render.RenderFeature;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -52,6 +54,7 @@ public final class PostChain implements PostEffects, Disposable {
     private static final int UNIT_GLOW = 2;
     private static final int UNIT_ADAPTED = 3;
     private static final int UNIT_PARAMS = 4;
+    private static final int UNIT_FOG = 9;
     /** Fields each way that the brightness is measured in (F3-153). */
     private static final int MEASURED = 32;
 
@@ -76,6 +79,9 @@ public final class PostChain implements PostEffects, Disposable {
         final int adaptRange;
         final int back;
         final int shutter;
+        final int fogPicture;
+        final int fogBehind;
+        final int fogOver;
 
         Program(ShaderEntry entry, ShaderProgram program, String problem) {
             this.entry = entry;
@@ -85,7 +91,7 @@ public final class PostChain implements PostEffects, Disposable {
             params = new int[declared.size()];
             if (program == null) {
                 source = depth = texelSize = time = deltaTime = screenSize = cameraNearFar = glow = blurStep = -1;
-                stops = autoShare = adapted = adaptRange = back = shutter = -1;
+                stops = autoShare = adapted = adaptRange = back = shutter = fogPicture = fogBehind = fogOver = -1;
                 return;
             }
             for (int i = 0; i < params.length; i++) {
@@ -105,6 +111,9 @@ public final class PostChain implements PostEffects, Disposable {
             adapted = program.fetchUniformLocation("u_emberAdapted", false);
             adaptRange = program.fetchUniformLocation("u_emberAdaptRange", false);
             back = program.fetchUniformLocation("u_emberBack", false);
+            fogPicture = program.fetchUniformLocation("u_emberFogPicture", false);
+            fogBehind = program.fetchUniformLocation("u_emberFogBehind", false);
+            fogOver = program.fetchUniformLocation("u_emberFogOver", false);
             shutter = program.fetchUniformLocation("u_emberShutter", false);
         }
     }
@@ -174,6 +183,10 @@ public final class PostChain implements PostEffects, Disposable {
     /** Grades at the end of the chain while the environment asks for it (F3-072). */
     void setEnvironment(EnvironmentStage environment) {
         this.environment = environment;
+    }
+
+    private boolean low() {
+        return library.tier() == QualityTier.LOW_POLY;
     }
 
     void setSettings(PostSettings settings) {
@@ -329,8 +342,9 @@ public final class PostChain implements PostEffects, Disposable {
     /** On bright targets the tone mapping comes after the effects for light and before all others (F3-153). */
     private void planTone() {
         toneIndex = -1;
-        if (!library.hdr() || environment == null) {
-            return;
+        if (environment == null || !library.hdr() && !(library.has(RenderFeature.COLOR_TABLE)
+                && environment.look.table != null && environment.look.v[EnvironmentStage.TABLE_SHARE] > 0f)) {
+            return;   // without bright colours the curve is in each surface (F3-167): only the table comes at the end
         }
         if (tone == null) {
             tone = RenderAccess.hooks().newPostEffect(library.postShader(MaterialLibrary.TONE_SHADER));
@@ -364,6 +378,40 @@ public final class PostChain implements PostEffects, Disposable {
         }
     }
 
+    /** Lit fog that is laid over the picture (F3-167), or null; before {@link #begin}. */
+    void setFog(ScreenFog fog) {
+        this.fog = fog;
+    }
+
+    private ScreenFog fog;
+    /** Its picture in this frame, until the tone mapping has laid it over; or null. */
+    private Texture fogPicture;
+    private Texture fogBehind;
+
+    /** Draws the fog of the view, and lays it over the scene where no tone mapping does; returns the scene then. */
+    private RenderTargets.Target fog(RenderTargets.Target scene) {
+        fogPicture = null;
+        if (fog == null || !fog.on() || scene.depthTexture == null) {
+            return scene;
+        }
+        RenderTargets.Target small = targets.use(targets.fog, (scene.width + ScreenFog.SMALLER - 1) / ScreenFog.SMALLER,
+                (scene.height + ScreenFog.SMALLER - 1) / ScreenFog.SMALLER);
+        small.begin();
+        if (!fog.draw(scene.depthTexture)) {
+            return scene;
+        }
+        drawsLastFrame++;
+        if (toneIndex >= 0 && chosen()[toneIndex] != null) {
+            fogPicture = small.color;
+            fogBehind = scene.depthTexture;
+            return scene;
+        }
+        RenderTargets.Target with = targets.use(targets.fogged, scene.width, scene.height);
+        with.begin();
+        drawsLastFrame++;
+        return fog.over(scene.color, small.color, scene.depthTexture) ? with : scene;
+    }
+
     /** Gives the environment's grading this frame's numbers. */
     private void setGrade() {
         float[] v = environment.look.v;
@@ -376,7 +424,7 @@ public final class PostChain implements PostEffects, Disposable {
     private void setTone() {
         float[] v = environment.look.v;
         String table = environment.look.table;
-        float share = v[EnvironmentStage.TABLE_SHARE];
+        float share = library.has(RenderFeature.COLOR_TABLE) ? v[EnvironmentStage.TABLE_SHARE] : 0f;
         if (table != null && share > 0f) {
             Texture t = library.texture(table);
             if (t == null || t.getWidth() != 1024 || t.getHeight() != 32) {
@@ -384,9 +432,13 @@ public final class PostChain implements PostEffects, Disposable {
                 library.report("tone-table:" + table, "The table of colours '" + table + "' is left out: "
                         + (t == null ? "it is not loaded" : "it must be 1024 x 32 pixels, not " + t.getWidth() + " x "
                         + t.getHeight()));
+            } else if (low()) {
+                t.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear);   // two reads, not eight
             }
         }
-        tone.set("neutral", v[EnvironmentStage.NEUTRAL]).set("filmic", v[EnvironmentStage.FILMIC])
+        boolean curve = library.hdr() && library.has(RenderFeature.TONE_MAPPING);
+        tone.set("neutral", curve ? v[EnvironmentStage.NEUTRAL] : 0f)
+                .set("filmic", curve ? v[EnvironmentStage.FILMIC] : 0f)
                 .set("tableShare", share);
         ParamTable values = RenderAccess.hooks().table(tone);
         if (share > 0f) {
@@ -399,7 +451,7 @@ public final class PostChain implements PostEffects, Disposable {
     /** Finds the exposure by itself (F3-153), on the graphics card: nothing is read back, so nothing waits. */
     private Texture adapt(RenderTargets.Target scene, float delta) {
         float[] v = environment.look.v;
-        if (v[EnvironmentStage.AUTOMATIC] <= 0f) {
+        if (v[EnvironmentStage.AUTOMATIC] <= 0f || !library.hdr()) {
             return null;
         }
         ShaderEntry entry = plannedEntries.get(toneIndex);
@@ -437,9 +489,10 @@ public final class PostChain implements PostEffects, Disposable {
         int w = width;
         int h = height;
         for (int i = 0; i < targets.bloom.length; i++) {
-            RenderTargets.Target to = targets.use(targets.bloom[i], (w + 1) / 2, (h + 1) / 2);
+            int part = i == 0 && low() ? 4 : 2;   // a phone begins with a quarter, as without bright colours
+            RenderTargets.Target to = targets.use(targets.bloom[i], (w + part - 1) / part, (h + part - 1) / part);
             to.begin();
-            draw(i == 0 ? bright : down, effect, from, null, null, 1f / w, 1f / h, 0f, 0f);
+            draw(i == 0 ? bright : down, effect, from, null, null, part / 2 / (float) w, part / 2 / (float) h, 0f, 0f);
             from = to.color;
             w = to.width;
             h = to.height;
@@ -493,7 +546,8 @@ public final class PostChain implements PostEffects, Disposable {
      */
     public boolean begin(int width, int height, Color clearColor, boolean sceneDepth) {
         int effects = plan();
-        active = effects > 0 || settings.samples > 1 && settings.textures != null || sceneDepth || renderScale < 1f;
+        active = effects > 0 || settings.samples > 1 && settings.textures != null || sceneDepth || renderScale < 1f
+                || fog != null && fog.wanted();
         multi = null;
         depthCopied = false;
         sceneWidth = width;
@@ -509,8 +563,12 @@ public final class PostChain implements PostEffects, Disposable {
             sceneWidth = scaledSize(width, renderScale);
             sceneHeight = scaledSize(height, renderScale);
         }
+        if (targets != null && targets.bright != library.hdr()) {   // turned on or off (F3-167)
+            targets.dispose();
+            targets = null;
+        }
         if (targets == null) {
-            targets = new RenderTargets(library.hdr());
+            targets = new RenderTargets(library.hdr(), low());
         }
         targets.use(targets.scene, sceneWidth, sceneHeight);
         multi = pixelIndex >= 0 ? null : targets.multi(settings.samples, settings.textures);   // no soft large pixels
@@ -554,7 +612,7 @@ public final class PostChain implements PostEffects, Disposable {
         RenderTargets.Target scene = targets.scene;
         int to = scene.buffer.getFramebufferHandle();
         multi.copy(to, GL20.GL_DEPTH_BUFFER_BIT);
-        Program p = toneIndex < 0 ? null
+        Program p = toneIndex < 0 || !library.hdr() ? null
                 : internal(resolvePrograms, plannedEntries.get(toneIndex), "ember/resolve.frag");
         if (p == null || p.program == null) {
             multi.copy(to, GL20.GL_COLOR_BUFFER_BIT);
@@ -688,7 +746,8 @@ public final class PostChain implements PostEffects, Disposable {
             adapted = adapt(scene, delta);
         }
         Texture depth = scene.depthTexture != null ? scene.depthTexture : targets.white();
-        Texture input = scene.color;
+        RenderTargets.Target shown = fog(scene);
+        Texture input = shown.color;
         int last = -1;
         Program[] chosen = chosen();
         for (int i = 0; i < planned.size; i++) {
@@ -697,7 +756,7 @@ public final class PostChain implements PostEffects, Disposable {
             }
         }
         if (last < 0) {
-            blit(scene, width, height);   // no effect on, or every one failed: show the scene as it is
+            blit(shown, width, height);   // no effect on, or every one failed: show the scene as it is
         }
         int pass = 0;
         int inputWidth = scene.width;
@@ -722,7 +781,7 @@ public final class PostChain implements PostEffects, Disposable {
             int outHeight = low ? scene.height : height;
             Texture glow = null;
             if (p != errorProgram && entry.file.id().equals(GLOW)) {
-                glow = i < toneIndex ? bloom(effect, entry, input, inputWidth, inputHeight)
+                glow = library.hdr() && i < toneIndex ? bloom(effect, entry, input, inputWidth, inputHeight)
                         : glow(effect, entry, input, inputWidth, inputHeight);
             } else if (p != errorProgram && entry.file.id().equals(FOCUS)) {
                 glow = unsharp(effect, entry, input, depth, inputWidth, inputHeight);
@@ -732,7 +791,7 @@ public final class PostChain implements PostEffects, Disposable {
                 FrameBuffer.unbind();
                 gl.glViewport(outX, outY, width, height);
             } else {
-                to = i < toneIndex ? (pass % 2 == 0 ? targets.brightA : targets.brightB) : low ? (pass % 2 == 0 ? targets.lowA : targets.lowB)
+                to = library.hdr() && i < toneIndex ? (pass % 2 == 0 ? targets.brightA : targets.brightB) : low ? (pass % 2 == 0 ? targets.lowA : targets.lowB)
                         : (pass % 2 == 0 ? targets.pingA : targets.pingB);
                 targets.use(to, outWidth, outHeight).begin();
             }
@@ -846,7 +905,8 @@ public final class PostChain implements PostEffects, Disposable {
         }
         if (p.stops >= 0) {
             float[] v = environment.look.v;
-            p.program.setUniformf(p.stops, v[EnvironmentStage.STOPS]);
+            // without bright colours the stops are in the light itself
+            p.program.setUniformf(p.stops, library.hdr() ? v[EnvironmentStage.STOPS] : 0f);
             p.program.setUniformf(p.autoShare, adapted == null ? 0f : v[EnvironmentStage.AUTOMATIC]);
         }
     }
@@ -866,6 +926,16 @@ public final class PostChain implements PostEffects, Disposable {
             s.setUniformi(p.glow, UNIT_GLOW);
         }
         setExposure(p, adapted);
+        if (p.fogOver >= 0) {
+            if (fogPicture != null) {
+                fog.laid(s, fogPicture, fogBehind, UNIT_FOG);
+            } else {
+                targets.white().bind(UNIT_FOG);
+                s.setUniformi(p.fogPicture, UNIT_FOG);
+                s.setUniformi(p.fogBehind, UNIT_FOG);
+                s.setUniformf(p.fogOver, 0f, 0f, 0f, 0f);
+            }
+        }
         if (p.back >= 0) {
             s.setUniformMatrix(p.back, motion.back);
         }
@@ -993,7 +1063,7 @@ public final class PostChain implements PostEffects, Disposable {
     private Program compile(ShaderEntry entry, GlslAssembler.Result vs, GlslAssembler.Result fs, String problem,
             String name) {
         if (problem == null) {
-            String prefix = Glsl.versionPrefix() + (entry != null && entry.file.hdr() && library.hdr()
+            String prefix = Glsl.versionPrefix() + (low() ? "#define EMBER_LOW_POLY\n" : "") + (entry != null && entry.file.hdr() && library.hdr()
                     ? MaterialLibrary.HDR_DEFINE : "");
             ShaderProgram program = new ShaderProgram(prefix + vs.text, prefix + fs.text);
             if (program.isCompiled()) {

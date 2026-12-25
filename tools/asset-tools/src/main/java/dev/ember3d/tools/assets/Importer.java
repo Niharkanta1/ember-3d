@@ -44,10 +44,17 @@ public final class Importer {
      * @param replace writes over files that are there already
      * @param music sounds are music, played from the file
      * @param colliderPrefabs makes a prefab with a fixed body of every model that has a collision mesh
+     * @param corners bakes the dark corners of models into them, see {@link CornerBaker}
      * @param blender the program that the user chose, or null to look for it
      */
     public record Settings(Path assets, String into, float scale, boolean toBase, boolean replace, boolean music,
-            boolean colliderPrefabs, String blender) {
+            boolean colliderPrefabs, boolean corners, String blender) {
+
+        /** Without dark corners. */
+        public Settings(Path assets, String into, float scale, boolean toBase, boolean replace, boolean music,
+                boolean colliderPrefabs, String blender) {
+            this(assets, into, scale, toBase, replace, music, colliderPrefabs, false, blender);
+        }
 
         public Settings {
             into = into == null ? "" : into.trim().replace('\\', '/').replaceAll("^/+|/+$", "");
@@ -540,6 +547,16 @@ public final class Importer {
     // ---- The manifest and prefabs ----
 
     private void done(Plan plan, ModelReport report, List<String> notes) {
+        if (settings.corners() && report != null && !plan.collision()) {
+            notes = new ArrayList<>(notes);
+            try {
+                int count = CornerBaker.bake(settings.assets().resolve(plan.path()));
+                notes.add(count > 0 ? "dark corners baked into " + count + " vertices"
+                        : "no dark corners: it bends, can be seen through or has a picture of them");
+            } catch (IOException | RuntimeException e) {
+                notes.add("no dark corners: " + message(e));
+            }
+        }
         written.add(plan.path());
         items.put(plan.source(), new Item(plan.source(), null, plan.path(), report, notes, null));
     }

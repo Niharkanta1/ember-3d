@@ -167,7 +167,7 @@
 | F3-164 | `demo-tps`: a third-person shooter on the desktop (`F3-164-DEMO-TPS.md`) | 10 | `demos/demo-tps` | Implemented 2026-12-25 |
 | F3-165 | `demo-fps-hd`: the Depot again, semirealistic (`F3-165-DEMO-FPS-HD.md`) | 10 | `demos/demo-fps-hd` | Implemented 2026-12-25 |
 | F3-166 | Fog that catches the light, and a night sky (`F3-166-LIT-FOG-AND-NIGHT-SKY.md`) | 10 | `ember.render`, editor | Implemented 2026-12-24 |
-| F3-167 | A dark mood on phones, as far as the phone allows (`F3-167-DARK-MOOD-ON-PHONES.md`) | 10, later | `ember.render` | Step 1 ready to run on the phone (spike S3-14, 2026-12-25) |
+| F3-167 | A dark mood on phones, as far as the phone allows (`F3-167-DARK-MOOD-ON-PHONES.md`) | 10, later | `ember.render` | Built 2026-12-25, each part with its switch; measured on the phone; not reviewed yet |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

@@ -82,6 +82,7 @@ public class EmberGame implements ApplicationListener {
             GdxRenderer renderer = GdxRenderer.create(c.qualityTier, c.backgroundColor);
             if (renderer != null) {
                 renderer.setViewCulling(c.viewCulling);
+                renderer.setFeatures(c.features);
                 renderer.setGraphicsLevel(graphicsLevel(c, Gdx.app == null ? null : Gdx.app.getType()));
             }
             return renderer;

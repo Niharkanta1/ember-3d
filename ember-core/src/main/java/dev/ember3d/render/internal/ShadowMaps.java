@@ -24,6 +24,9 @@ final class ShadowMaps implements Disposable {
     static final int POINTS = 2;
     static final int SIDES = 6;
     static final int LAMPS = SPOTS + POINTS * SIDES;
+    /** On LOW_POLY (F3-167): one spot light with a picture of its own, and none for the sun. */
+    static final int SMALL_LAMPS = 1;
+    private static final int SMALL_SIZE = 512;
     /** The lamps' picture: spots in its upper half, 4 x 2; the sides of points in 6 x 2 below. */
     private static final int LAMP_WIDTH = 4096;
     private static final int LAMP_HEIGHT = 2048 + 2 * (4096 / SIDES);
@@ -31,6 +34,8 @@ final class ShadowMaps implements Disposable {
     private static final int SIDE_SIZE = LAMP_WIDTH / SIDES;
     /** Metres: nothing nearer to a lamp casts a shadow, such as its own glass. */
     private static final float LAMP_NEAR = 0.1f;
+    /** The same on LOW_POLY: a phone's depths are less exact, and this makes them finer where people stand. */
+    private static final float SMALL_NEAR = 0.3f;
     /** Points beside a lamp's square that its shadow's soft edge reads. */
     private static final float EDGE = 3f;
     /** The widest half angle a spot light's shadow has, in degrees. */
@@ -49,7 +54,11 @@ final class ShadowMaps implements Disposable {
     final ShadowPlaces spots = new ShadowPlaces(SPOTS);
     final ShadowPlaces points = new ShadowPlaces(POINTS);
     /** The sun's maps, then the spots', then the points' sides: a pass's place here is its bit in a mask. */
-    private final ShadowPass[] passes = new ShadowPass[Cascades.MOST + LAMPS];
+    private final ShadowPass[] passes;
+    private final int lamps;
+    /** Where the spot light of the first place is, so that shaders without lists of lamps know it again. */
+    private final Vector3 firstSpot = new Vector3();
+    private final boolean small;
     private final float[] lampStrength = new float[SPOTS + POINTS];
     /** The graphics level's limits. */
     int levelCascades = 4;
@@ -83,10 +92,22 @@ final class ShadowMaps implements Disposable {
     private final float[] lampLenses = new float[LAMPS * 2];
 
     ShadowMaps() {
+        this(false);
+    }
+
+    /** @param small for LOW_POLY: a single map for a lamp, drawn at a quarter of the size */
+    ShadowMaps(boolean small) {
+        this.small = small;
+        lamps = small ? SMALL_LAMPS : LAMPS;
+        passes = new ShadowPass[Cascades.MOST + lamps];
         System.arraycopy(cascades.passes, 0, passes, 0, Cascades.MOST);
-        for (int i = 0; i < LAMPS; i++) {
+        for (int i = 0; i < lamps; i++) {
             ShadowPass pass = new ShadowPass(new PerspectiveCamera());
             passes[Cascades.MOST + i] = pass;
+            if (small) {
+                pass.size = SMALL_SIZE;
+                continue;
+            }
             int side = i - SPOTS;
             pass.size = side < 0 ? SPOT_SIZE : SIDE_SIZE;
             pass.x = side < 0 ? i % 4 * SPOT_SIZE : side % SIDES * SIDE_SIZE;
@@ -136,6 +157,9 @@ final class ShadowMaps implements Disposable {
 
     /** A spot light in one of its places. */
     void spot(int place, Vector3 position, Vector3 direction, float outerAngle, float range) {
+        if (place == 0) {
+            firstSpot.set(position);
+        }
         float half = (float) Math.tan(Math.toRadians(Math.min(WIDEST, outerAngle)));
         lamp(place, position, direction, half, range, spots.strength(place));
     }
@@ -154,8 +178,8 @@ final class ShadowMaps implements Disposable {
         c.fieldOfView = 2f * (float) Math.toDegrees(Math.atan(wide));
         c.viewportWidth = 1f;
         c.viewportHeight = 1f;
-        c.near = LAMP_NEAR;
-        c.far = Math.max(range, LAMP_NEAR * 2f);
+        c.near = small ? SMALL_NEAR : LAMP_NEAR;
+        c.far = Math.max(range, c.near * 2f);
         c.position.set(position);
         c.direction.set(direction);
         c.up.set(SceneLights.above(direction));
@@ -225,7 +249,8 @@ final class ShadowMaps implements Disposable {
             }
             for (int i = Cascades.MOST; i < passes.length && lampPicture == null; i++) {
                 if (passes[i].draw) {
-                    lampPicture = new ShadowPicture(LAMP_WIDTH, LAMP_HEIGHT);
+                    lampPicture = small ? new ShadowPicture(SMALL_SIZE, SMALL_SIZE)
+                            : new ShadowPicture(LAMP_WIDTH, LAMP_HEIGHT);
                 }
             }
         } catch (RuntimeException e) {
@@ -270,6 +295,7 @@ final class ShadowMaps implements Disposable {
         private final int lamp;
         private final int lampSquare;
         private final int lampLens;
+        private final int lampAt;
 
         Places(ShaderProgram program) {
             sunMap = program.fetchUniformLocation("u_emberSunMap", false);
@@ -280,6 +306,7 @@ final class ShadowMaps implements Disposable {
             lampMap = program.fetchUniformLocation("u_emberLampMap", false);
             lamp = program.fetchUniformLocation("u_emberLamp[0]", false);
             lampSquare = program.fetchUniformLocation("u_emberLampSquare[0]", false);
+            lampAt = program.fetchUniformLocation("u_emberLampAt", false);
             lampLens = program.fetchUniformLocation("u_emberLampLens[0]", false);
         }
     }
@@ -298,10 +325,14 @@ final class ShadowMaps implements Disposable {
         if (p.show >= 0) {
             program.setUniformf(p.show, show ? 1f : 0f);
         }
+        if (p.lampAt >= 0) {   // only LOW_POLY without lists asks
+            boolean there = !off && lampPicture != null && passes[Cascades.MOST].draw;
+            program.setUniformf(p.lampAt, firstSpot.x, firstSpot.y, firstSpot.z, there ? 1f : 0f);
+        }
         if (p.lamp >= 0 && lampPicture != null) {
-            Gdx.gl.glUniformMatrix4fv(p.lamp, LAMPS, false, lampMatrices, 0);
-            Gdx.gl.glUniform4fv(p.lampSquare, LAMPS, lampSquares, 0);
-            Gdx.gl.glUniform2fv(p.lampLens, LAMPS, lampLenses, 0);
+            Gdx.gl.glUniformMatrix4fv(p.lamp, lamps, false, lampMatrices, 0);
+            Gdx.gl.glUniform4fv(p.lampSquare, lamps, lampSquares, 0);
+            Gdx.gl.glUniform2fv(p.lampLens, lamps, lampLenses, 0);
         }
     }
 

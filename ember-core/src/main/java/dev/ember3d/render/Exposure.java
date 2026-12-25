@@ -5,7 +5,8 @@ import dev.ember3d.core.PublicApi;
 /**
  * How bright the picture is taken (F3-153), from {@code renderer.exposure()}; an environment file's {@code "exposure"}
  * is used in its place. On {@link QualityTier#SEMIREALISTIC} lamps, sky and sun may be many times brighter than white,
- * and this decides what of them the screen shows. On {@code LOW_POLY} only {@link #stops} does something.
+ * and this decides what of them the screen shows. On {@code LOW_POLY} only {@link #stops} does something,
+ * unless the game asks for {@link RenderFeature#TONE_MAPPING} and the parts beside it (F3-167).
  */
 @PublicApi
 public final class Exposure {

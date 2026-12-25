@@ -170,15 +170,24 @@ vec3 ember_sunColour()
 #endif // emberCascadesFlag
 
 uniform HIGH sampler2D u_emberLampMap;   // OpenGL ES reads eight bits without it
-uniform mat4 u_emberLamp[20];         // 8 spot lights, then six sides for each of 2 point lights
-uniform vec4 u_emberLampSquare[20];   // corner and side in points, and how much of the shadow there is
-uniform vec2 u_emberLampLens[20];     // depth's change with distance, and the tangent of half the angle
+#ifndef EMBER_LAMP_MAPS
+#define EMBER_LAMP_MAPS 20            // on LOW_POLY 1, for a spot light (F3-167)
+#endif
+uniform mat4 u_emberLamp[EMBER_LAMP_MAPS];         // 8 spot lights, then six sides for each of 2 point lights
+uniform vec4 u_emberLampSquare[EMBER_LAMP_MAPS];   // corner and side in points, and how much of the shadow there is
+uniform vec2 u_emberLampLens[EMBER_LAMP_MAPS];     // depth's change with distance, and the tangent of half the angle
 
 float ember_lampMap(int i, vec3 dx, vec3 dy)
 {
 	vec3 at;
 	vec2 slope;
 	float away;
+#if EMBER_LAMP_MAPS == 1
+	vec4 on = u_emberLamp[0] * vec4(v_position, 1.0);
+	if (on.w <= 0.0 || max(abs(on.x), abs(on.y)) >= on.w) {   // most of a view is outside it
+		return 1.0;
+	}
+#endif
 	ember_onMap(u_emberLamp[i], dx, dy, at, slope, away);
 	vec4 square = u_emberLampSquare[i];
 	vec2 lens = u_emberLampLens[i];
@@ -189,7 +198,19 @@ float ember_lampMap(int i, vec3 dx, vec3 dy)
 	float metre = lens.x / (away * away);        // depth of a metre there
 	float width = 2.0 * away * lens.y;           // metres across the map there
 	float bias = max(0.005, 0.35 * width / square.z) * ember_graze(slope, metre * width) * metre;
+#if EMBER_LAMP_MAPS == 1
+	bias += 5e-5;   // phones keep depths less exactly: the floor would shade itself
+	// four points, half of one to each side, as LOW_POLY has for the sun
+	vec2 p = at.xy * square.z - 0.5;
+	vec2 low = floor(p);
+	vec2 part = p - low;
+	float lit = mix(mix(ember_reaches(u_emberLampMap, square.xy, square.z, low, at, slope, bias),
+			ember_reaches(u_emberLampMap, square.xy, square.z, low + vec2(1.0, 0.0), at, slope, bias), part.x),
+			mix(ember_reaches(u_emberLampMap, square.xy, square.z, low + vec2(0.0, 1.0), at, slope, bias),
+			ember_reaches(u_emberLampMap, square.xy, square.z, low + vec2(1.0), at, slope, bias), part.x), part.y);
+#else
 	float lit = ember_nine(u_emberLampMap, square.xy, square.z, at, slope, bias);
+#endif
 #ifdef EMBER_SHADOW_STEPPED
 	lit = step(0.5, lit);
 #endif
@@ -200,9 +221,32 @@ float ember_lampMap(int i, vec3 dx, vec3 dy)
 // the lamp to this point.
 float ember_lampShadow(int place, vec3 d, vec3 dx, vec3 dy)
 {
+#if EMBER_LAMP_MAPS > 8
 	if (place >= 8) {
 		vec3 a = abs(d);
 		place += a.x >= a.y && a.x >= a.z ? (d.x > 0.0 ? 0 : 1) : a.y >= a.z ? (d.y > 0.0 ? 2 : 3) : d.z > 0.0 ? 4 : 5;
 	}
+#endif
 	return ember_lampMap(place, dx / max(length(dx), 1e-9), dy / max(length(dy), 1e-9));
 }
+
+#if !defined(emberLampsFlag) && EMBER_LAMP_MAPS == 1
+uniform vec4 u_emberLampAt;   // the place of the spot light that has the shadow; w: 1 when there is one
+
+float ember_oneShadow;        // its shadow here, looked up before the loop: inside it phones take far longer
+
+void ember_findSpotShadow()
+{
+	vec3 dx = dFdx(v_position);
+	vec3 dy = dFdy(v_position);
+	ember_oneShadow = u_emberLampAt.w < 0.5 ? 1.0 : ember_lampShadow(0, vec3(0.0), dx, dy);
+}
+
+// The shadow of a spot light of a model's slots, which is known by its place.
+float ember_spotShadow(vec3 place)
+{
+	vec3 d = place - u_emberLampAt.xyz;
+	return dot(d, d) > 1e-6 ? 1.0 : ember_oneShadow;
+}
+#define EMBER_SPOT_SHADOW(place) ember_spotShadow(place)
+#endif

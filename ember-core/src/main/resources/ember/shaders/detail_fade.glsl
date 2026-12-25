@@ -18,5 +18,7 @@ void ember_detailFade()
 		discard;
 }
 #else
-#define ember_detailFade()
+void ember_detailFade()   // no macro: some phones take none with empty brackets
+{
+}
 #endif

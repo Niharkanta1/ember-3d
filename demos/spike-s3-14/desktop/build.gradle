@@ -16,5 +16,6 @@ application {
 
 // gradlew :demos:spike-s3-14:desktop:run [-Pseconds=1] [-Pshots=<absolute folder>]
 tasks.named('run', JavaExec) {
-    args findProperty('seconds') ?: '1', findProperty('shots') ?: ''
+    args findProperty('seconds') ?: '1', findProperty('shots') ?: '', findProperty('engine') ?: '', file('../core/assets').absolutePath,
+            findProperty('only') ?: ''
 }

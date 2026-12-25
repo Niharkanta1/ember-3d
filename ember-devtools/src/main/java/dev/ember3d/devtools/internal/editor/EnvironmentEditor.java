@@ -17,6 +17,7 @@ import dev.ember3d.render.GraphicsLevel;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.PostEffect;
 import dev.ember3d.render.QualityTier;
+import dev.ember3d.render.RenderFeature;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelLoader;
@@ -356,13 +357,14 @@ final class EnvironmentEditor {
                     "{ \"sky\": \"#bcd6f0\", \"ground\": \"#8a7a66\", \"intensity\": 0.5 }");
             fog();
             part("litFog", "Lit fog", LIT_FOG, "{ \"thickness\": 0.05, \"height\": 3 }");
-            if (renderer.qualityTier() == QualityTier.LOW_POLY && document.part("litFog") != null) {
-                ImGui.textColored(1f, 0.8f, 0.3f, 1f, "SEMIREALISTIC only");
-                ImGui.setItemTooltip("This game is LOW_POLY: use Fog and its fog on the ground");
+            if (renderer.qualityTier() == QualityTier.LOW_POLY && document.part("litFog") != null
+                    && !renderer.has(RenderFeature.LIT_FOG)) {
+                notAsked("LIT_FOG", "or use Fog and its fog on the ground");
             }
             part("occlusion", "Dark corners", OCCLUSION, "{ \"radius\": 0.6, \"strength\": 1 }");
             if (renderer.qualityTier() == QualityTier.LOW_POLY && document.part("occlusion") != null) {
                 ImGui.textColored(1f, 0.8f, 0.3f, 1f, "SEMIREALISTIC only");
+                ImGui.setItemTooltip("This game is LOW_POLY: import its models with \"dark corners\"");
             }
             part("moon", "Moon", MOON, "{ \"yaw\": 200, \"pitch\": 25, \"color\": \"#c8d8ff\", \"intensity\": 0.8 }");
             part("stars", "Stars", STARS, "{ \"amount\": 0.6 }");
@@ -468,12 +470,24 @@ final class EnvironmentEditor {
             ImGui.endCombo();
         }
         ImGui.setItemTooltip("How light that is brighter than white ends up on the screen");
-        if (renderer.qualityTier() == QualityTier.LOW_POLY && (!now.isEmpty()
-                || EnvironmentDocument.value(document.content(), "exposure", "automatic") != null
-                || EnvironmentDocument.value(document.content(), "exposure", "table") != null)) {
-            ImGui.textColored(1f, 0.8f, 0.3f, 1f, "SEMIREALISTIC only");
-            ImGui.setItemTooltip("This game is LOW_POLY: only the stops do something in it");
+        if (!now.isEmpty() && !renderer.has(RenderFeature.TONE_MAPPING)) {
+            notAsked("TONE_MAPPING", "for the tone map");
         }
+        if (EnvironmentDocument.value(document.content(), "exposure", "table") != null
+                && !renderer.has(RenderFeature.COLOR_TABLE)) {
+            notAsked("COLOR_TABLE", "for the table");
+        }
+        if (EnvironmentDocument.value(document.content(), "exposure", "automatic") != null
+                && !renderer.has(RenderFeature.BRIGHT_TARGET)) {
+            notAsked("BRIGHT_TARGET", "for following the light");
+        }
+    }
+
+    /** A part that this LOW_POLY game does not draw (F3-167). */
+    private static void notAsked(String part, String more) {
+        ImGui.textColored(1f, 0.8f, 0.3f, 1f, "off: " + part);
+        ImGui.setItemTooltip("This game is LOW_POLY and does not draw it now. Turn it on in the menu Phone, or with\n"
+                + "config.features.add(RenderFeature." + part + ") in the game's code, " + more);
     }
 
     private static String toneMap(String name) {

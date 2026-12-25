@@ -66,6 +66,28 @@ tasks.register('packTextures', JavaExec) {
     } as CommandLineArgumentProvider)
 }
 
+// ./gradlew bakeCorners -Pgame=my-game [-Pmodel=model.hall]
+tasks.register('bakeCorners', JavaExec) {
+    group = 'ember3d'
+    description = 'Bakes the dark corners of models into them, for RenderFeature.DARK_CORNERS (F3-167). Needs -Pgame.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember3d.tools.assets.AssetTools'
+    workingDir = rootDir
+    def game = providers.gradleProperty('game').orElse('')
+    def model = providers.gradleProperty('model').orElse('')
+    argumentProviders.add({
+        ['corners', "--assets=${assetsOf(game.get())}", "--model=${model.get()}"]
+    } as CommandLineArgumentProvider)
+}
+
+// For :demos:demo-shaders:desktop:runMoodChecks, whose module may not use this one.
+tasks.register('bakeMoodCheck', JavaExec) {
+    dependsOn ':demos:demo-shaders:desktop:copyMoodCheck'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember3d.tools.assets.AssetTools'
+    args 'corners', "--assets=${rootDir}/demos/demo-shaders/desktop/build/mood-check"
+}
+
 // For :demos:demo-shaders:desktop:runSurfaceChecks, whose module may not use this one.
 tasks.register('packSurfaceCheck', JavaExec) {
     dependsOn ':demos:demo-shaders:desktop:copySurfaceCheck'
@@ -108,7 +130,7 @@ tasks.register('makeDetail', JavaExec) {
 }
 
 // ./gradlew importModels -Pgame=my-game -Pfrom=<file or folder> [-Pinto=pack] [-Pscale=0.01] [-Pbase=true]
-//     [-Preplace=true] [-Pcolliders=true] [-Pblender=<path>]
+//     [-Preplace=true] [-Pcolliders=true] [-Pcorners=true] [-Pblender=<path>]
 tasks.register('importModels', JavaExec) {
     group = 'ember3d'
     description = 'Imports models, pictures and sounds into a game, FBX and OBJ through Blender (F3-106).'
@@ -116,7 +138,7 @@ tasks.register('importModels', JavaExec) {
     mainClass = 'dev.ember3d.tools.assets.AssetTools'
     workingDir = rootDir
     def game = providers.gradleProperty('game').orElse('')
-    def given = ['from', 'into', 'scale', 'base', 'replace', 'colliders', 'blender'].collectEntries {
+    def given = ['from', 'into', 'scale', 'base', 'replace', 'colliders', 'corners', 'blender'].collectEntries {
         [it, providers.gradleProperty(it)]
     }
     argumentProviders.add({

@@ -41,6 +41,8 @@ final class RenderTargets implements Disposable {
 
         /** Whether its colours can go above 1: half floats (F3-153). */
         boolean bright;
+        /** Three floats of 10 and 11 bits in place of them (F3-167): half the memory, no alpha, nothing below 0. */
+        boolean small;
 
         Target(String name, boolean depth) {
             this(name, depth, false);
@@ -96,11 +98,29 @@ final class RenderTargets implements Disposable {
     private int multiUsed;
     private boolean multiRefused;
 
-    /** @param bright whether the scene's colours may go above 1 (F3-153) */
+    /** Lit fog on LOW_POLY (F3-167): its light, and what it leaves of what is behind it. */
+    final Target fog = new Target("lit fog", false, true);
+    /** The scene with it, where no tone mapping comes. */
+    final Target fogged = new Target("scene with lit fog", false);
+    /** Whether the scene's colours may go above 1 (F3-153). */
+    final boolean bright;
+
     RenderTargets(boolean bright) {
+        this(bright, false);
+    }
+
+    /** @param small bright colours take as little memory as plain ones, for phones (F3-167) */
+    RenderTargets(boolean bright, boolean small) {
+        this.bright = bright;
         scene.bright = bright;
+        scene.small = small;
+        brightA.small = small;
+        brightB.small = small;
+        all.add(fog);
+        all.add(fogged);
         for (int i = 0; i < BLOOM_SIZES; i++) {
             bloom[i] = new Target("bloom " + i, false, true);
+            bloom[i].small = small;
             all.add(bloom[i]);
         }
     }
@@ -124,7 +144,8 @@ final class RenderTargets implements Disposable {
         if (samples <= 1 || textures == null || multiRefused || scene.depthTexture == null) {
             return null;
         }
-        int format = scene.bright && halfFloats ? GL30.GL_RGBA16F : GL30.GL_RGBA8;
+        int format = !scene.bright || !halfFloats ? GL30.GL_RGBA8 : scene.small ? GL30.GL_R11F_G11F_B10F
+                : GL30.GL_RGBA16F;
         if (multi == null || !multi.is(scene.width, scene.height, samples, format)) {
             freeMulti();
             multi = new Multisampled(scene.width, scene.height, samples, format, textures);
@@ -246,7 +267,9 @@ final class RenderTargets implements Disposable {
     }
 
     private void color(GLFrameBuffer.FrameBufferBuilder b, Target t) {
-        if (t.bright && halfFloats) {
+        if (t.bright && halfFloats && t.small) {
+            b.addColorTextureAttachment(GL30.GL_R11F_G11F_B10F, GL20.GL_RGB, GL20.GL_FLOAT);
+        } else if (t.bright && halfFloats) {
             b.addColorTextureAttachment(GL30.GL_RGBA16F, GL20.GL_RGBA, GL20.GL_FLOAT);
         } else {
             b.addBasicColorTextureAttachment(Pixmap.Format.RGBA8888);
