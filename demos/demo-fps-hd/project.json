@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "name": "First-person demo HD",
+  "core": ":demos:demo-fps-hd:core",
+  "assets": "../fps-common/core/assets",
+  "project": "dev.ember3d.demo.fpshd.FpsHdProject",
+  "startMap": "map.depot"
+}

@@ -49,7 +49,7 @@ abstract class PlayedDock extends HeadlessShooter {
 
     void step(Pilot pilot) {
         if (pilot != null) {
-            pilot.update();
+            pilot.update(1f / 60f);
             sinceThrown += STEP;
             ScriptThrows.update(play, sinceThrown > 3.2f, () -> sinceThrown = 0f);
         }

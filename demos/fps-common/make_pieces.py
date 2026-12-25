@@ -565,7 +565,41 @@ def grenade():
     finish(out, .1)
 
 
+def sandbags():
+    """A wall of sacks, 3 m along x and 1.06 m high."""
+    rnd = random.Random(7)
+    out = []
+    for row in range(7):
+        for i in range(5):
+            w = .6 if row % 2 == 0 or i else .3
+            x = -1.5 + (i * .6 if row % 2 == 0 else max(0, i * .6 - .3))
+            deep = .56 - row * .03
+            o = s.box("sack", (-w / 2 + .004, 0, -deep / 2), (w / 2 - .004, .168, deep / 2), "sack", .07, 3)
+            o.rotation_euler.z = rnd.uniform(-.04, .04)
+            bpy.context.view_layer.update()
+            o.data.transform(o.matrix_world)
+            o.matrix_world.identity()
+            s.moved([o], (x + w / 2, row * .15, rnd.uniform(-.012, .012)))
+            out.append(o)
+        if row % 2:
+            o = s.box("sack", (1.2 + .004, row * .15, -deep / 2), (1.5, row * .15 + .168, deep / 2), "sack", .07, 3)
+            out.append(o)
+    finish(out, .5)
+
+
+def target():
+    """A man's shape of steel to shoot at, 1.75 m high, with a frame behind it."""
+    out = [bar((-.3, .55, -.012), (.3, 1.38, .012), "cont_white", .01), bar((-.13, 1.44, -.012), (.13, 1.75, .012), "cont_white", .03),
+           bar((-.06, 1.36, -.01), (.06, 1.46, .01), "cont_white", .004), bar((-.13, .88, .012), (.13, 1.14, .016), "cont_red", .003),
+           bar((-.055, 1.54, .012), (.055, 1.65, .016), "cont_red", .003)]
+    for x in (-.24, .2):
+        out.append(bar((x, 0, -.06), (x + .04, 1.0, -.014), "steel_dark"))
+        out.append(bar((x, 0, -.4), (x + .04, .04, .3), "steel_dark"))
+    finish(out)
+
+
 PIECES = {
+    "sandbags": sandbags, "target": target,
     "block": block, "stairs": stairs, "rail": rail, "column": column, "truss": truss, "wall": wall, "window": window, "doorway": doorway,
     "gate": gate, "shutter": shutter, "barrier": barrier, "crate": crate, "pallet": pallet, "drum": drum, "reel": reel, "pipes": pipes,
     "mast": mast, "bollard": bollard, "fence": fence, "crane": crane, "hull": hull, "machine": machine, "bench": bench, "shelf": shelf,

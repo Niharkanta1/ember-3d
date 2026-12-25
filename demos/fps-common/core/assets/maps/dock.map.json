@@ -563,6 +563,7 @@
     {"name": "crate-25", "prefab": "prefab.crate", "position": [43.2, 4.2, 65.9], "rotation": [90, 0, 0]},
     {"name": "crate-26", "prefab": "prefab.crate", "position": [48.6, 4.2, 64.2], "rotation": [90, 0, 0]},
     {"name": "switch", "prefab": "prefab.switch", "properties": {"switch": "switch.gate", "told": "told.switch"}, "position": [46.4, 4.2, 61.3], "rotation": [180, 0, 0]},
+    {"name": "container_green-13", "prefab": "prefab.container_green", "position": [6.6, 0.0, 11.0], "rotation": [90, 0, 0]},
     {"name": "start", "spawn": "player", "position": [6.0, 0.05, 4.0]},
     {"name": "yard-guard-1", "prefab": "prefab.guard", "properties": {"squad": 1, "zone": "yard"}, "position": [22.5, 0.05, 21.0], "rotation": [180, 0, 0]},
     {"name": "yard-guard-2", "prefab": "prefab.guard", "properties": {"squad": 1, "zone": "yard"}, "position": [34.0, 0.05, 23.6], "rotation": [200, 0, 0]},

@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.target", "fixed": true},
+  "Hurtbox": {},
+  "Health": {"max": 1000000, "invulnerableSeconds": 0},
+  "HitParts": {"names": ["body", "head"], "from": [0, 1.4], "to": [1.4, 2], "factors": [1, 2]},
+  "RigidBody": {"type": "STATIC", "shape": "BOX", "halfExtents": [0.3, 0.875, 0.05], "offset": [0, 0.875, 0]}
+ }
+}

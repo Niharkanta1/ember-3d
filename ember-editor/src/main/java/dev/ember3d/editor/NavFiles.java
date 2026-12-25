@@ -50,6 +50,7 @@ final class NavFiles {
         for (JsonValue v = objects == null ? null : objects.child; v != null; v = v.next) {
             v.remove("prefab");
             v.remove("set");
+            v.remove("body");   // the word of ember-physics; its module is not asked here
         }
         Assets edited = (Assets) Proxy.newProxyInstance(Assets.class.getClassLoader(), new Class<?>[] {Assets.class},
                 (proxy, method, args) -> {

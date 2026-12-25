@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.lamp"}
+ },
+ "children": [
+  {"name": "light", "position": [0, -0.05, 0], "rotation": [0, 90, 0], "components": {"SpotLight": {"color": "#ffd29a", "intensity": 95, "range": 13, "outerAngle": 62, "innerAngle": 34, "castsShadows": true}}}
+ ]
+}

@@ -62,3 +62,19 @@ The runs of step 1; `RenderFeatureTest` (5); picture tests (4); `tools/dev-scrip
   the table; phones start at `MEDIUM`.
 - Bright targets with blending are not on every OpenGL ES 3.0 device. The engine asks before it uses them.
 - `ADR3-015` keeps slots of lamps on `LOW_POLY`. If lists for tiles win, it gets an amendment for approval.
+
+## Implementation notes (I3-1730, begun 2026-12-25)
+**Step 1 is ready to run; nothing has been measured on a phone yet.** Spike S3-14 (`demos/spike-s3-14`, throwaway) draws
+the scene without the engine: 12 lamps, 40 figures, 200 boxes, a shadow of 2048, bloom, at 0.75 of the screen as
+`MEDIUM` has. Each picture is drawn four times a frame off the screen and waited for, so that the display's rate does not
+hide the cost. Three rounds, the second backwards. On the desktop it runs and every part shows in its picture.
+
+```powershell
+.\gradlew.bat -q --offline :demos:spike-s3-14:android:assembleRelease
+```
+```powershell
+bash tools/dev-scripts/phone-mood.sh
+```
+
+**Left out:** dark corners, which the importer bakes and which cost no time on the phone. The lists of lamps are fixed
+in the spike; making them each frame is work of the processor and comes on top.

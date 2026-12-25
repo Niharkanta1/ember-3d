@@ -12,7 +12,8 @@ public final class FpsDemo {
     public static final String NAME = "demo-fps";
     static final String DEPOT = "map.depot";
 
-    /** What a script plays: {@code range}, {@code fight} or {@code walk}; null: a person plays. */
+    /** What a script plays: {@code range}, {@code fight} or {@code walk}, or {@code look:} and places for pictures
+     * ({@link dev.ember3d.demo.shooter.StillViews}); null: a person plays. */
     public static String run;
     /** Where a run's lines go. */
     public static Consumer<String> out = line -> { };

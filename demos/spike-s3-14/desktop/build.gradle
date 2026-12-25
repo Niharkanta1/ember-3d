@@ -1,0 +1,20 @@
+plugins {
+    id 'application'
+}
+apply from: rootProject.file('gradle/ember-desktop-app.gradle')
+
+description = 'Spike S3-14 (a dark mood on phones, throwaway): desktop, to look at the pictures.'
+
+dependencies {
+    implementation project(':demos:spike-s3-14:core')
+    implementation project(':ember-desktop')
+}
+
+application {
+    mainClass = 'dev.ember3d.spike.s314.desktop.DesktopLauncher'
+}
+
+// gradlew :demos:spike-s3-14:desktop:run [-Pseconds=1] [-Pshots=<absolute folder>]
+tasks.named('run', JavaExec) {
+    args findProperty('seconds') ?: '1', findProperty('shots') ?: ''
+}

@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.sandbags", "fixed": true},
+  "RigidBody": {"type": "STATIC", "shape": "BOX", "halfExtents": [1.5, 0.53, 0.28], "offset": [0, 0.53, 0]},
+  "MeshObstacle": {"shape": "BOX", "halfSize": [1.53, 0.53, 0.31000000000000005], "offset": [0, 0.53, 0]}
+ }
+}

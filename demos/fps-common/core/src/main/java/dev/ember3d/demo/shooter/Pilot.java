@@ -22,6 +22,10 @@ public final class Pilot {
     /** Degrees that shots go aside of one who stands in the open: nobody aims as well as a script. */
     private static final float FROM_THE_HIP = 4f;
 
+    /** Seconds behind the same cover after which it goes on without an end of the fight, and for how long. */
+    private static final float STALEMATE = 25f;
+    private static final float PUSHES = 5f;
+
     /** Hurt below this share of its health it stays hidden for longer. */
     public float careful = 0.45f;
     /** How wide it sees, degrees: a player looks round, and hears who comes. */
@@ -32,6 +36,9 @@ public final class Pilot {
     private final boolean fromCover;
     private final Supplier<Vector3> way;
     private final Vector3 objective = new Vector3();
+    private final Vector3 stood = new Vector3();
+    private float waited;
+    private float pushing;
 
     /** Before the level is loaded, or after; {@link #begin} when it is. */
     public Pilot(LevelPlay play, boolean fromCover) {
@@ -74,7 +81,7 @@ public final class Pilot {
     }
 
     /** Each frame. */
-    public void update() {
+    public void update(float delta) {
         if (play.lost || play.won || !fromCover) {
             return;
         }
@@ -85,6 +92,23 @@ public final class Pilot {
         u.hideSeconds = wounded ? 7f : empty ? 2f : 0.7f;
         if (play.guns[play.gun].ammo.loaded < 12 && !u.peeking) {
             play.guns[play.gun].ammo.reload = true;
+        }
+        pushOn(wounded, delta);
+    }
+
+    /** Two who never hit each other from their covers would stay there for good. */
+    private void pushOn(boolean wounded, float delta) {
+        Vector3 here = play.at(play.player);
+        if (here.dst2(stood) > 9f) {
+            stood.set(here);
+            waited = 0f;
+        }
+        waited += delta;
+        pushing -= delta;
+        if (waited > STALEMATE && !wounded && pushing <= 0f) {
+            waited = 0f;
+            pushing = PUSHES;
+            world.get(play.player, Brain.class).change("pilot-go");
         }
     }
 
@@ -111,7 +135,7 @@ public final class Pilot {
 
             @Override
             public String update(int entity, World w, float delta) {
-                if (w.get(entity, Senses.class).aware) {
+                if (w.get(entity, Senses.class).aware && pushing <= 0f) {
                     return "pilot-cover";
                 }
                 Vector3 now = next();

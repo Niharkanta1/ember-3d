@@ -134,6 +134,9 @@ include 'demos:spike-s3-04:android'
 include 'demos:spike-s3-13:core'      // spike S3-13, tiles, terrain and trees on the phone (throwaway)
 include 'demos:spike-s3-13:desktop'
 include 'demos:spike-s3-13:android'
+include 'demos:spike-s3-14:core'      // spike S3-14, a dark mood on phones, measured first (I3-1730, F3-167; throwaway)
+include 'demos:spike-s3-14:desktop'
+include 'demos:spike-s3-14:android'
 include 'demos:spike-s3-05:core'      // spike S3-05, hundreds of animated units (throwaway)
 include 'demos:spike-s3-05:desktop'
 include 'demos:spike-s3-05:android'

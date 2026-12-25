@@ -139,6 +139,7 @@ final class DockScene extends Scene {
 
     @Override
     protected void update(float delta) {
+        context().renderer().environment().values().stops += graphics.stops();   // on top of what the level says
         if (!ready) {
             ready = play.load();
             if (!ready) {
@@ -153,7 +154,7 @@ final class DockScene extends Scene {
             return;
         }
         if (pilot != null) {
-            pilot.update();
+            pilot.update(delta);
             throwForScript(delta);
         }
         play.update(delta);
@@ -242,6 +243,8 @@ final class DockScene extends Scene {
         graphics.apply(context().renderer());
         graphics.write(context().saves().settings());
         hero.view = graphics.view;
+        context().renderer().camera().fieldOfView = graphics.view;   // seen behind the menu, while the game waits
+        context().renderer().camera().update();
     }
 
     private void language() {

@@ -8,12 +8,14 @@ scripts are `run-desktop.bat`, `run-emulator.bat` and `run-phone.bat` at the rep
 |---|---|
 | `run-desktop.sh` | Runs a desktop module's dev build, waits for its window, screenshots it and closes it |
 | `run-android.sh` | Installs a debug APK on the phone (`$ANDROID_SERIAL` or a serial) or a fresh `ember-api23` emulator, starts it, screenshots it |
+| `desktop-budgets.sh` | Plays the scripted runs of `demo-tps` or `demo-fps-hd` in a window on this PC, by default at 2560x1440 and `HIGH`, and prints the times of frames, processor and graphics card |
 | `phone-budgets.sh` | Plays `demo-editor`'s three levels on a phone by a script and holds the times at which pictures reached the display against F3-117's limits (`phone_budgets.py` does the sums) |
 | `phone-fps.sh` | The same for `demo-fps`: one scripted run, `range`, `fight` (default) or `walk`, against F3-131's limits |
 | `phone-rpg.sh` | The same for `demo-rpg3d`: `walk`, `talk`, `fight` (default), `day`, or `quest`, which plays the main quest to its end and says how long each door took |
 | `phone-racing.sh` | The same for `demo-racing`: `harbour` or `pass`, three laps with six cars, or `crowd` (default), the start |
 | `phone-strategy.sh` | The same for `demo-strategy`, in its release build: `crowd` (default), 200 units at war, `match`, a whole match, or `build`, a script that uses only touches |
 | `phone-sim.sh` | The same for `demo-sim`, in its release build: `village` (default), 60 people and 60 buildings, saved meanwhile, `speed`, the same three times as fast, or `season`, a script that builds from the start to the first summer |
+| `phone-mood.sh` | Measures on a phone what each part of the dark mood costs (F3-167, step 1), with spike S3-14 in its release build |
 | `unit_levels.py` | In Blender without a window: makes the whole, middle and far model of an animated unit for `DetailLevels` (F3-143) |
 | `capture-window.ps1` | Screenshots a window by title (works behind other windows) and closes it unless `-KeepOpen` |
 | `make_window_masks.py` | Writes the two see-through window masks into `ember-core`'s resources (F3-081) |

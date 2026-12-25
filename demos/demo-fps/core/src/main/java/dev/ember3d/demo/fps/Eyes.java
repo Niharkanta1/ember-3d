@@ -94,6 +94,11 @@ final class Eyes {
         show(play.gun);
     }
 
+    /** No weapon in the picture. */
+    void putAway() {
+        world.get(held[shown], Model.class).visible = false;
+    }
+
     private void show(int index) {
         for (int i = 0; i < held.length; i++) {
             world.get(held[i], Model.class).visible = i == index;

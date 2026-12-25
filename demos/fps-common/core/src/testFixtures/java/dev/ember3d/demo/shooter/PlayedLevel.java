@@ -50,7 +50,7 @@ public abstract class PlayedLevel extends HeadlessShooter {
 
     public void step(Pilot pilot) {
         if (pilot != null) {
-            pilot.update();
+            pilot.update(1f / 60f);
         }
         phases();
         play.update(1f / 60f);

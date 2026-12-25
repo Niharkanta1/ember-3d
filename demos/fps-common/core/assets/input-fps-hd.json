@@ -1,0 +1,131 @@
+{
+ "version": 1,
+ "contexts": {
+  "gameplay": {
+   "actions": {
+    "fire": [
+     "MOUSE_LEFT",
+     "PAD_R2"
+    ],
+    "aim": [
+     "MOUSE_RIGHT",
+     "PAD_L2"
+    ],
+    "jump": [
+     "SPACE",
+     "PAD_A"
+    ],
+    "crouch": [
+     "L_CTRL",
+     "C",
+     "PAD_B"
+    ],
+    "reload": [
+     "R",
+     "PAD_X"
+    ],
+    "next": [
+     "Q",
+     "PAD_Y"
+    ],
+    "weapon1": [
+     "1"
+    ],
+    "weapon2": [
+     "2"
+    ],
+    "weapon3": [
+     "3"
+    ],
+    "pause": [
+     "ESCAPE",
+     "BACK",
+     "PAD_START"
+    ],
+    "inspect": [
+     "T",
+     "PAD_R3"
+    ]
+   },
+   "axes": {
+    "move": {
+     "left": [
+      "A",
+      "PAD_LSTICK_LEFT"
+     ],
+     "right": [
+      "D",
+      "PAD_LSTICK_RIGHT"
+     ],
+     "up": [
+      "W",
+      "PAD_LSTICK_UP"
+     ],
+     "down": [
+      "S",
+      "PAD_LSTICK_DOWN"
+     ]
+    },
+    "look": {
+     "left": [
+      "LEFT",
+      "PAD_RSTICK_LEFT"
+     ],
+     "right": [
+      "RIGHT",
+      "PAD_RSTICK_RIGHT"
+     ],
+     "up": [
+      "UP",
+      "PAD_RSTICK_UP"
+     ],
+     "down": [
+      "DOWN",
+      "PAD_RSTICK_DOWN"
+     ]
+    }
+   }
+  },
+  "ui": {
+   "actions": {
+    "ui_confirm": [
+     "ENTER",
+     "SPACE",
+     "PAD_A"
+    ],
+    "ui_back": [
+     "ESCAPE",
+     "PAD_B"
+    ]
+   },
+   "axes": {
+    "ui_nav": {
+     "left": [
+      "LEFT",
+      "A",
+      "PAD_LEFT",
+      "PAD_LSTICK_LEFT"
+     ],
+     "right": [
+      "RIGHT",
+      "D",
+      "PAD_RIGHT",
+      "PAD_LSTICK_RIGHT"
+     ],
+     "up": [
+      "UP",
+      "W",
+      "PAD_UP",
+      "PAD_LSTICK_UP"
+     ],
+     "down": [
+      "DOWN",
+      "S",
+      "PAD_DOWN",
+      "PAD_LSTICK_DOWN"
+     ]
+    }
+   }
+  }
+ }
+}

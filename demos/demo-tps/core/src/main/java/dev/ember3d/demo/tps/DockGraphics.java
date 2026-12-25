@@ -113,6 +113,10 @@ final class DockGraphics {
         s.reset();
         fill(s);
         renderer.setGraphicsLevel(level);
-        renderer.exposure().stops = brightness / 3f;
+    }
+
+    /** How much brighter the player wants it. */
+    float stops() {
+        return brightness / 3f;
     }
 }

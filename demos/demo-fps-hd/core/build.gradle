@@ -5,6 +5,12 @@ plugins {
 description = 'Semirealistic first-person demo (F3-165): the Depot again; shared by all launchers.'
 
 dependencies {
-    api project(':demos:fps-common:core')
+    api project(':demos:fps-common:core')   // what plays: rules, soldiers, scripts, assets
     testImplementation testFixtures(project(':ember-core'))
+    testImplementation testFixtures(project(':demos:fps-common:core'))   // the level without a window
+}
+
+// The assets are those of the module that the shooters share.
+tasks.named('test', Test) {
+    workingDir = rootProject.file('demos/fps-common/core')
 }

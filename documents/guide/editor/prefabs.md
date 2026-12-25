@@ -74,6 +74,20 @@ For **one** value, right click it: **Apply to prefab** or **Back to the prefab's
 - All of this is also in the **Edit** menu and the search (**F3**). They have no keys; give them some in
   [`keys.json`](workspace.md) if you use them often.
 
+## A weapon as its holder sees it
+A prefab with `ViewModel` is drawn before the player's eyes: a weapon, a lamp, a tool.
+
+![A rifle in the prefab editor, seen through its sight](img/held-aimed.png)
+
+1. Open the prefab, for example `prefab.held-rifle-dot`.
+2. In **ViewModel**, press **Look from the hip**. The scene view shows what the player sees while walking.
+3. Drag the dots: *hip* is where the weapon is held. With `ViewSight` there are more: *sight*, *post*, the *distance of
+   the eye* and the *muzzle*.
+4. Press **Look through the sight**. The sight has to be in the middle of the picture; drag its dot until it is.
+5. Press **F5** for the feel: `weight`, `swayTurn`, `swayRoll` and `dip` say how it follows the view.
+
+Moving the camera ends the look. A dot that was dragged is one step of undo, and the number is in the prefab's file.
+
 ## In the file
 ```json
 {

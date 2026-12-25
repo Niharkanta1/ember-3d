@@ -76,7 +76,7 @@ public final class EditorChecks {
     private EditorChecks() throws IOException {
         Files.createDirectories(out);
         for (String own : List.of("layout.ini", "workspace.json", "open-files.json", "open-list.json",
-                "keys.json", "devices.json")) {
+                "keys.json", "devices.json", "marks.json")) {
             Files.deleteIfExists(out.resolve(own));
         }
         projects = new ProjectList(repo, out.resolve("projects.json"));
@@ -168,7 +168,7 @@ public final class EditorChecks {
             Path own = out.resolve("crash");
             Files.createDirectories(own);
             for (String file : List.of("layout.ini", "workspace.json", "open-files.json", "open-list.json",
-                "keys.json", "devices.json")) {
+                "keys.json", "devices.json", "marks.json")) {
                 Files.deleteIfExists(own.resolve(file));
             }
             List<String> command = new ArrayList<>(List.of(
@@ -368,12 +368,27 @@ public final class EditorChecks {
             return;
         }
         if ("make-fps".equals(System.getProperty("ember.checks.part"))) {   // after demo-fps's make_level.py
-            depot(true);
+            depot("demo-fps", "fps", true);
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("make-fps-hd".equals(System.getProperty("ember.checks.part"))) {   // after demo-fps-hd's make_depot.py
+            depot("demo-fps-hd", "fps-hd", true);
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("fps-hd".equals(System.getProperty("ember.checks.part"))) {   // F3-165, criterion 3
+            depot("demo-fps-hd", "fps-hd", false);
             then(() -> Gdx.app.exit());
             return;
         }
         if ("make-tps".equals(System.getProperty("ember.checks.part"))) {   // after demo-tps's make_dock.py
             dock(true);
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("held".equals(System.getProperty("ember.checks.part"))) {   // F3-163: a weapon as its holder sees it
+            heldWeapon();
             then(() -> Gdx.app.exit());
             return;
         }
@@ -383,7 +398,7 @@ public final class EditorChecks {
             return;
         }
         if ("fps".equals(System.getProperty("ember.checks.part"))) {   // F3-131, criterion 3
-            depot(false);
+            depot("demo-fps", "fps", false);
             then(() -> Gdx.app.exit());
             return;
         }
@@ -2443,7 +2458,6 @@ public final class EditorChecks {
         navBuilt();
     }
 
-    /** The first-person demo's level opens without problems and is played with F5. */
     /** The Dry Dock of demo-tps (F3-164): it opens, is baked, and F5 plays it. */
     private void dock(boolean bakes) {
         open("demo-tps");
@@ -2468,8 +2482,24 @@ public final class EditorChecks {
         after(20, () -> { });
     }
 
-    private void depot(boolean bakes) {
-        open("demo-fps");
+    /** The prefab editor looks at a weapon from the hip and through its sight. */
+    private void heldWeapon() {
+        open("demo-tps");
+        steps.add(new Step(() -> frames > 6000 || frames >= 60 && program.host() != null && program.activeId() != null, () ->
+                program.activate("prefab.held-rifle-dot")));
+        after(60, () -> expect("prefab.held-rifle-dot".equals(program.activeId()), "it must open: "
+                + program.activeId()));
+        for (boolean aimed : new boolean[] {false, true}) {
+            after(5, () -> program.host().inside(() -> program.host().tools().editorForCheck().holdForCheck(aimed)));
+            after(20, () -> expect(program.host().tools().editorForCheck().heldDotForCheck(0) != null,
+                    "it has dots to drag"));
+            picture(aimed ? "held-aimed" : "held-hip", 20);
+        }
+    }
+
+    /** The Depot of either first-person demo opens without problems, is baked, and is played with F5. */
+    private void depot(String game, String pictures, boolean bakes) {
+        open(game);
         steps.add(new Step(() -> frames >= 60 && program.host() != null && program.activeId() != null, () ->
                 program.activate("map.depot")));
         after(60, () -> expect(program.host().tools().editing() && "map.depot".equals(program.activeId())
@@ -2481,12 +2511,12 @@ public final class EditorChecks {
         after(20, () -> expect(program.navPanel().baked() == NavPanel.Baked.CURRENT, "the Depot is baked, "
                 + program.navPanel().baked()));
         after(3, () -> command("panel.navigation"));
-        picture("fps-map", 20);
+        picture(pictures + "-map", 20);
         after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
         steps.add(new Step(() -> frames > 900 || frames > 3 && program.play().isShown(), () -> { }));
-        steps.add(new Step(() -> frames > 900 || frames > 3 && steered(), () -> expect(program.play().isRunning()
+        steps.add(new Step(() -> frames > 1500 || frames > 300 && steered(), () -> expect(program.play().isRunning()
                 && steered(), "it must play: " + program.play().error())));
-        picture("fps-played", 60);
+        picture(pictures + "-played", 60);
         after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
         after(20, () -> { });
     }

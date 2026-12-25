@@ -28,7 +28,7 @@ Conventions used everywhere: Y is up, units are metres, angles are degrees, and 
   the Phase 1 exit demo).
 
 Not in this chapter: collision, the player character, particles and positional sound came in Phase 2 (chapter 02).
-Not yet: the semirealistic look (Phase 10; the tier exists, its content does not).
+The semirealistic look is in [chapter 10](10-semirealistic.md).
 
 ## 2. Running the demos
 ```powershell
@@ -632,4 +632,4 @@ scene again; each post effect is a full-screen pass; decals are one call for all
 - Lights beyond the tier's slots are left out.
 - Level entities are flat: the node hierarchy is not kept as `Transform` parents.
 - Components of the `scene3d` package (`LevelNode`, `SpawnPoint`) are not in the component schema output yet.
-- The semirealistic tier has no content of its own until Phase 10.
+- This chapter shows the low-poly look only; [chapter 10](10-semirealistic.md) has the semirealistic one.

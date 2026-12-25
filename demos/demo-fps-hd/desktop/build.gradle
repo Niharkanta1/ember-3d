@@ -51,7 +51,7 @@ tasks.named('run', JavaExec) {
     mainClass = 'dev.ember3d.demo.fpshd.desktop.DevLauncher'
     systemProperty 'ember.devMode', 'true'
     // -Drun=range|fight|walk: a script plays, and the log has the frame times.
-    ['run', 'shots', 'shotDir'].each { name ->
+    ['run', 'shots', 'shotDir', 'size', 'level'].each { name ->
         if (System.getProperty(name) != null) {
             systemProperty name, System.getProperty(name)
         }
@@ -85,4 +85,14 @@ tasks.register('runWeaponChecks', JavaExec) {
     args rootProject.file('demos/fps-common/core/assets').absolutePath,
             project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
             project.findProperty('size') ?: ''
+}
+
+// Keys, buttons, sights and the time from a click to the picture (F3-165): gradlew runFpsHdChecks [-Pout=<absolute folder>].
+tasks.register('runFpsHdChecks', JavaExec) {
+    group = 'verification'
+    description = 'Chooses sights, walks, aims and shoots with keys, and counts the frames from a click to its picture.'
+    classpath = sourceSets.dev.runtimeClasspath
+    mainClass = 'dev.ember3d.demo.fpshd.desktop.FpsHdChecks'
+    args rootProject.file('demos/fps-common/core/assets').absolutePath,
+            project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath
 }

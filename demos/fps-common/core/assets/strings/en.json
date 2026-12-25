@@ -41,5 +41,12 @@
   "value.plain": "simple",
   "value.fine": "fine",
   "sound.master": "Everything",
-  "sound.sfx": "Effects"
+  "sound.sfx": "Effects",
+  "depot.title": "Depot",
+  "depot.begin": "Begin",
+  "depot.sight": "Rifle's sight: {0}",
+  "depot.sight.iron": "notch and post",
+  "depot.sight.dot": "red dot",
+  "depot.sight.scope": "scope, 4x",
+  "depot.goal": "Find the switch upstairs in the hall; the way out is behind it"
 } }

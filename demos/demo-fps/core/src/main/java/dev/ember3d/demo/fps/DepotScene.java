@@ -11,6 +11,7 @@ import dev.ember3d.core.Log;
 import dev.ember3d.demo.shooter.FrameTimes;
 import dev.ember3d.demo.shooter.LevelPlay;
 import dev.ember3d.demo.shooter.Pilot;
+import dev.ember3d.demo.shooter.StillViews;
 import dev.ember3d.kit.ai.CoverDebugView;
 import dev.ember3d.kit.character.CharacterAnimationSystem;
 import dev.ember3d.kit.character.CharacterControls;
@@ -36,6 +37,7 @@ final class DepotScene extends Scene {
     private Hud hud;
     private Pilot pilot;
     private RangeRun range;
+    private StillViews still;
     private FrameTimes times;
     private Table menu;
     private final CoverDebugView debug = new CoverDebugView();
@@ -120,14 +122,19 @@ final class DepotScene extends Scene {
             return;
         }
         if (pilot != null) {
-            pilot.update();
+            pilot.update(delta);
         }
         if (range != null) {
             range.update(delta);
         }
         play.update(delta);
-        eyes.update(delta, pilot != null || range != null);
+        if (still == null) {
+            eyes.update(delta, pilot != null || range != null);
+        }
         hud.update(delta);
+        if (still != null) {
+            still.update(context().renderer().camera(), delta);
+        }
         if (context().debug().isVisible()) {
             debug.draw(context().debug(), world(), play.cover, play.squads);
         }
@@ -152,11 +159,17 @@ final class DepotScene extends Scene {
             }
             if (pilot != null) {
                 pilot.begin();
+            } else if (FpsDemo.run.startsWith("look:")) {
+                still = new StillViews(FpsDemo.run.substring(5));
+                eyes.camera.enabled = false;
             } else {
                 range = new RangeRun(play, eyes);
             }
         }
         eyes.begin();
+        if (still != null) {
+            eyes.putAway();
+        }
         context().renderer().materials().warmUp(world());
     }
 
@@ -175,7 +188,7 @@ final class DepotScene extends Scene {
     /** A run lasts until it is over and there are enough frames. */
     private void measure(float delta) {
         played += delta;
-        boolean over = range != null ? range.done() : play.won || play.lost;
+        boolean over = range != null ? range.done() : still != null || play.won || play.lost;
         boolean enough = times.add(context().lastFrameWorkMillis());
         if (finished || !(over && enough) && played < MOST_SECONDS) {
             return;

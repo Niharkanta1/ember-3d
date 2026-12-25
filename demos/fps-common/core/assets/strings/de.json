@@ -41,5 +41,12 @@
   "value.plain": "einfach",
   "value.fine": "fein",
   "sound.master": "Gesamt",
-  "sound.sfx": "Effekte"
+  "sound.sfx": "Effekte",
+  "depot.title": "Depot",
+  "depot.begin": "Los",
+  "depot.sight": "Visier am Gewehr: {0}",
+  "depot.sight.iron": "Kimme und Korn",
+  "depot.sight.dot": "Rotpunkt",
+  "depot.sight.scope": "Zielfernrohr, 4x",
+  "depot.goal": "Der Schalter ist oben in der Halle, der Ausgang dahinter"
 } }
