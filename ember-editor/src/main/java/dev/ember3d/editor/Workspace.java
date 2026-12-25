@@ -40,6 +40,8 @@ final class Workspace {
     boolean maximised;
     /** The Blender that the user chose for importing; empty looks for it (F3-106). */
     String blender = "";
+    /** What code opens in (F3-168); null for the first that is found. Never read from a file of a project. */
+    CodeEditor.Choice codeEditor;
     /** How large the asset browser shows thumbnails, in percent. */
     int thumbnails = 70;
     private String written;
@@ -60,6 +62,7 @@ final class Workspace {
             height = Math.max(400, json.getInt("height", height));
             maximised = json.getBoolean("maximised", false);
             blender = json.getString("blender", blender);
+            codeEditor = CodeEditor.Choice.read(json.get("codeEditor"));
             thumbnails = Math.max(30, Math.min(100, json.getInt("thumbnails", thumbnails)));
             JsonValue open = json.get("panels");
             for (JsonValue v = open == null ? null : open.child; v != null; v = v.next) {
@@ -90,6 +93,9 @@ final class Workspace {
         json.addChild("height", new JsonValue(height));
         json.addChild("maximised", new JsonValue(maximised));
         json.addChild("blender", new JsonValue(blender));
+        if (codeEditor != null) {
+            json.addChild("codeEditor", codeEditor.toJson());
+        }
         json.addChild("thumbnails", new JsonValue(thumbnails));
         JsonValue open = new JsonValue(JsonValue.ValueType.object);
         panels.all().forEach((name, flag) -> open.addChild(name, new JsonValue(flag.get())));

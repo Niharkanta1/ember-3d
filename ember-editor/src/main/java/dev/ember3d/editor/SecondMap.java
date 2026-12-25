@@ -295,6 +295,28 @@ final class SecondMap {
         }
 
         @Override
+        public boolean isText(String id) {
+            return false;
+        }
+
+        @Override
+        public void openInCodeEditor(String id) {
+        }
+
+        @Override
+        public String codeProblem(String className) {
+            return "It is only looked at here";
+        }
+
+        @Override
+        public void openCode(String className) {
+        }
+
+        @Override
+        public void showUses(String className) {
+        }
+
+        @Override
         public UndoMemory undoMemory() {
             return memory;
         }

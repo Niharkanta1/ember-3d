@@ -3079,6 +3079,7 @@ public final class Editor {
             prefabPanel = new PrefabPanel(context.assets(), schema, new FitWords(context.prefabs().registry()),
                     this::changeComponents);
             prefabPanel.pictures = pictures();
+            prefabPanel.files = files;
             prefabPanel.lookFrom = this::lookAsHolder;
             People people = new People(context.assets());
             DayPlans dayPlans = new DayPlans(context.assets(), null);
@@ -3645,6 +3646,7 @@ public final class Editor {
                 }, project, marks -> files.keepMarks(id, marks), files::changed);
         map.mark(files.marks(id));
         map.pictures(pictures());
+        map.files(files);
         map.enter(world);
         changing = -1;
         changingFrom = null;
@@ -5118,9 +5120,12 @@ public final class Editor {
         if (ImGui.isItemHovered()) {
             ImGui.setTooltip(id + "\n" + assets.path(id));
         }
-        if (isMap(assets, id) && ImGui.beginPopupContextItem()) {
-            if (ImGui.menuItem("Set as start map", "", start, !start)) {
+        if (ImGui.beginPopupContextItem()) {
+            if (isMap(assets, id) && ImGui.menuItem("Set as start map", "", start, !start)) {
                 files.setStartMap(id);
+            }
+            if (ImGui.menuItem("Open in code editor", "", false, files.isText(id))) {
+                files.openInCodeEditor(id);
             }
             ImGui.endPopup();
         }

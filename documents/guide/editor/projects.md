@@ -46,14 +46,16 @@ Everything about editing maps and prefabs is in [chapter 04b](../04b-map-and-pre
 ![The same map being edited: its objects at the left, the handles in the middle](img/projects-editing.png)
 
 ## Change code while the editor is open
-1. Change and save a Java file of the game in your IDE.
+1. Change and save a Java file of the game in your code editor. [From the editor to the code](code.md) says how to get
+   there with a click.
 2. Press **Ctrl + R**. The scene goes on while Gradle builds.
 3. The project is loaded again with the new code. A game that was running has ended: press F5.
 
 What stays: the open maps and prefabs with their changes and undo steps, the selection, and the camera. What
 does not stay: the running game, and moves tried in a glTF level.
 
-If the code does not compile, the scene keeps the last classes and the Build panel shows the error.
+If the code does not compile, the scene keeps the last classes and the Build panel shows the error. Click its file name to
+go to the line.
 
 Changed models, textures, maps, prefabs and shaders need no Ctrl + R: they are taken over when their file is saved, as
 in a dev build. **Changes in the engine or a kit** (`ember-*`, `kits/`) need the editor closed and started again.

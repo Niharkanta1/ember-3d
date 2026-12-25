@@ -15,8 +15,9 @@ final class LogLinks {
      * @param asset the asset's ID; for an object, its map; null for a file
      * @param object the object's name, or null
      * @param file the file, or null
+     * @param line the line of the file, from 1, when it stands after the name; else 0
      */
-    record Link(int from, int to, String asset, String object, Path file) {
+    record Link(int from, int to, String asset, String object, Path file, int line) {
     }
 
     /** What there is in the open project. */
@@ -27,9 +28,12 @@ final class LogLinks {
         Path file(String name);
     }
 
-    // object "a name" or object name; or a word that may be an ID or a file.
+    // object "a name" or object name; or a word that may be an ID or a file; or a whole path with a line after it.
     private static final Pattern PART = Pattern.compile(
-            "\\bobject (?:\"([^\"]+)\"|([A-Za-z0-9_][\\w.-]*))|([A-Za-z0-9_][\\w./\\\\-]*)");
+            "\\bobject (?:\"([^\"]+)\"|([A-Za-z0-9_][\\w.-]*))"
+                    + "|((?:\\b[A-Za-z]:[/\\\\]|(?<![\\w./\\\\:-])/)[^:*?\"<>|]+\\.[a-z]+(?=:\\d)"
+                    + "|[A-Za-z0-9_][\\w./\\\\-]*)");
+    private static final Pattern LINE = Pattern.compile("\\G:(\\d{1,7})(?!\\d)");
 
     private LogLinks() {
     }
@@ -48,15 +52,17 @@ final class LogLinks {
             }
             if (group != 3) {
                 if (map != null) {
-                    out.add(new Link(m.start(group), end, map, word, null));
+                    out.add(new Link(m.start(group), end, map, word, null, 0));
                 }
             } else if (names.isAsset(word)) {
                 map = word;
-                out.add(new Link(m.start(group), end, word, null, null));
+                out.add(new Link(m.start(group), end, word, null, null, 0));
             } else if (word.indexOf('.') > 0) {
                 Path file = names.file(word);
                 if (file != null) {
-                    out.add(new Link(m.start(group), end, null, null, file));
+                    Matcher number = LINE.matcher(line);
+                    int at = number.find(end) ? Integer.parseInt(number.group(1)) : 0;
+                    out.add(new Link(m.start(group), end, null, null, file, at));
                 }
             }
         }

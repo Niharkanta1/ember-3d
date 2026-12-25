@@ -5,6 +5,8 @@ import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.data.ComponentRegistry;
 import dev.ember3d.data.ComponentSchema;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,8 +42,12 @@ final class Schema {
         }
     }
 
-    /** A component; {@code params} means that any key is allowed ({@code MaterialParams}). */
-    record Component(String name, boolean params, List<Field> fields) {
+    /**
+     * A component; {@code params} means that any key is allowed ({@code MaterialParams}).
+     *
+     * @param className of its Java class, which may have another name than the component
+     */
+    record Component(String name, String className, boolean params, List<Field> fields) {
 
         /** The field, or null. */
         Field field(String name) {
@@ -58,6 +64,9 @@ final class Schema {
 
     Schema(ComponentRegistry registry) {
         JsonValue root = new JsonReader().parse(ComponentSchema.json(registry));
+        Map<String, String> classes = new HashMap<>();
+        Iterator<Class<?>> types = registry.types().iterator();   // in the order of the names
+        registry.names().forEach(name -> classes.put(name, types.next().getName()));
         for (JsonValue c = root.get("components").child; c != null; c = c.next) {
             List<Field> fields = new ArrayList<>();
             boolean params = false;
@@ -70,7 +79,7 @@ final class Schema {
                 fields.add(new Field(f.name, f.getString("kind"), values == null ? new String[0] : values.asStringArray(),
                         f.get("default"), Help.of(f)));
             }
-            components.put(c.name, new Component(c.name, params, List.copyOf(fields)));
+            components.put(c.name, new Component(c.name, classes.get(c.name), params, List.copyOf(fields)));
         }
     }
 
@@ -89,7 +98,8 @@ final class Schema {
                     JsonValue v = MapDocument.value(values, f.name());
                     fields.add(v == null ? f : new Field(f.name(), f.kind(), f.values(), v, f.help()));
                 }
-                out.components.put(c.name(), new Component(c.name(), c.params(), List.copyOf(fields)));
+                out.components.put(c.name(), new Component(c.name(), c.className(), c.params(),
+                        List.copyOf(fields)));
             } else {
                 out.components.put(c.name(), c);
             }

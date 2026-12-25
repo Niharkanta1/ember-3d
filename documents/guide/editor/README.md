@@ -17,6 +17,7 @@ a level and ties the pages together.
 | [Tracks](tracks.md) | Points, order and width; building the demo's road again; mistakes | I3-1420, 2026-12-23 |
 | [Strategy maps](strategy.md) | Start places, main houses, gold and trees; rules files; mistakes | I3-1580, 2026-12-23 |
 | [Colony maps](colony.md) | Two places, first buildings, trees and stones; rules files; mistakes | I3-1590, 2026-12-23 |
+| [From the editor to the code](code.md) | Code and Uses of a component, files in your code editor, clickable errors, choosing the code editor | I3-1255, 2026-12-25 |
 | [Undo, saving and recovery](saving.md) | Steps, saving, files changed by something else, after a crash | I3-1110, 2026-12-22 |
 | [The hierarchy and groups](hierarchy.md) | The tree of a map, its filter, groups and parents, copy between maps | I3-1120, 2026-12-22 |
 | [Prefabs with children](prefabs.md) | Building them, making them from a map's objects, changes of one object, parts on bones, unpacking | I3-1380, 2026-12-23 |

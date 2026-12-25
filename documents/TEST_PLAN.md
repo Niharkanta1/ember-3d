@@ -35,6 +35,8 @@
   the reason in the report.
 
 ## Current state (2026-12-21)
+- 3508 JVM tests, 3501 passed, 6 skipped, 1 failed (`gradlew --continue check`, 2026-12-25 after I3-1255): `CodeEditorTest` 4,
+  `CodeIndexTest` 4. The failure is `BlenderImportTest`'s FBX case on a PC whose Blender (4.1) is too old for it.
 - 2368 JVM tests, 2363 passed and 5 skipped (`gradlew -q build`, 2026-12-21 after I3-1060): the new
   `demos/demo-navmesh` 17 (`TowerPathsTest`, `CrowdSceneTest`, `GroundTeamsTest`, `NavDemoAllocationTest`).
 - 2351 JVM tests, 2346 passed and 5 skipped (`gradlew -q build`, 2026-12-21 after I3-1050): `kits/kit-nav` 31

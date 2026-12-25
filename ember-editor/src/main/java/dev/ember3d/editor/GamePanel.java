@@ -25,19 +25,22 @@ final class GamePanel {
     private final Consumer<Runnable> run;
     private final Consumer<String> edit;
     private final Consumer<Command> tooltip;
+    private final Consumer<String> problem;
     private final float[] speed = new float[1];
 
     /**
      * @param run runs what a button stands for
      * @param edit opens a map in a tab
+     * @param problem draws why no game runs, with links to the code
      */
     GamePanel(PlaySession play, Commands commands, Consumer<Runnable> run, Consumer<String> edit,
-            Consumer<Command> tooltip) {
+            Consumer<Command> tooltip, Consumer<String> problem) {
         this.play = play;
         this.commands = commands;
         this.run = run;
         this.edit = edit;
         this.tooltip = tooltip;
+        this.problem = problem;
     }
 
     /** @param frame the colour of the frame round the picture, or 0 for none */
@@ -58,9 +61,7 @@ final class GamePanel {
         view.hovered = false;
         GameHost game = play.game();
         if (game == null) {
-            ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.45f, 0.4f, 1f);
-            ImGui.textWrapped(play.error() == null ? "" : play.error());
-            ImGui.popStyleColor();
+            problem.accept(play.error() == null ? "" : play.error());
         } else {
             if (play.picture() != null) {
                 ImGui.image(play.picture().getTextureObjectHandle(), play.picture().getWidth(),

@@ -27,7 +27,7 @@ class ThumbnailMakerTest {
         long start = System.nanoTime();
         for (String game : List.of("demos/demo-physics", "demos/demo-world", "demos/demo-ground")) {
             Path project = repo.resolve(game);
-            AssetIndex index = AssetIndex.read(project.resolve("core/assets"), null);
+            AssetIndex index = AssetIndex.read(project.resolve("core/assets"), null, List.of());
             ThumbnailMaker maker = new ThumbnailMaker(index, null);
             for (AssetInfo asset : index.all()) {
                 if (!ThumbnailMaker.shows(asset.type())) {
@@ -70,7 +70,7 @@ class ThumbnailMakerTest {
     }
 
     private static void picture(Path assets, Path folder) throws IOException {
-        AssetIndex index = AssetIndex.read(assets, null);
+        AssetIndex index = AssetIndex.read(assets, null, List.of());
         new ThumbnailMaker(index, folder).picture(index.all().get(0));
     }
 

@@ -11,6 +11,7 @@ Every value of what is selected. **N** over the scene hides and shows it.
 - **Dragging stops** at what makes sense, such as 0 for a range. Typing can go beyond.
 - **`...`** beside an asset opens a list with pictures. An asset can also be dragged there from the
   [asset browser](assets.md).
+- **Code** and **Uses** below a component's name lead to [its Java code](code.md).
 
 ## Several objects at once
 Select them, with Shift + click or a box (B). A change goes to all of them and is one undo step.

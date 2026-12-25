@@ -10,6 +10,7 @@ import dev.ember3d.assets.internal.BakedClips;
 import imgui.ImGui;
 import imgui.flag.ImGuiCol;
 import imgui.flag.ImGuiCond;
+import imgui.flag.ImGuiHoveredFlags;
 import imgui.flag.ImGuiKey;
 import imgui.type.ImBoolean;
 import imgui.type.ImDouble;
@@ -99,6 +100,8 @@ final class PrefabPanel {
     List<PrefabDocument> others = List.of();
     /** Null where there are none, as in a game's dev build. */
     Pictures pictures;
+    /** For the buttons to a component's code (F3-168); null in a game's dev build. */
+    OpenFiles files;
     /** Looks at the prefab as whoever holds it does, aimed or not (F3-163); null where that is not offered. */
     Consumer<Boolean> lookFrom;
     Names names = (document, component, field) -> null;
@@ -393,10 +396,23 @@ final class PrefabPanel {
         ImGui.pushID(name);
         ImBoolean keep = new ImBoolean(true);
         boolean open = ImGui.collapsingHeader(type == null ? name + " (unknown)" : name, keep);
+        if (files != null && type != null && ImGui.beginPopupContextItem("code")) {
+            boolean can = files.codeProblem(type.className()) == null;
+            if (ImGui.menuItem("Open its code", "", false, can)) {
+                files.openCode(type.className());
+            }
+            if (ImGui.menuItem("Where it is used", "", false, can)) {
+                files.showUses(type.className());
+            }
+            ImGui.endPopup();
+        }
         if (!keep.get()) {
             changes.change("-" + name, "Remove " + name, document,
                     (d, root) -> d.withoutComponent(root, name));
         } else if (open && type != null && data.isObject()) {
+            if (files != null) {
+                code(type.className());
+            }
             if (fit != null && !fit.values(name).isEmpty()) {
                 fit(document, name);
             }
@@ -429,6 +445,28 @@ final class PrefabPanel {
             }
         }
         ImGui.popID();
+    }
+
+    /** The buttons to a component's Java class and to the code that uses it (F3-168). */
+    private void code(String className) {
+        String problem = files.codeProblem(className);
+        ImGui.beginDisabled(problem != null);
+        if (ImGui.smallButton("Code")) {
+            files.openCode(className);
+        }
+        codeTooltip(problem, "Opens " + className + " in your code editor");
+        ImGui.sameLine();
+        if (ImGui.smallButton("Uses")) {
+            files.showUses(className);
+        }
+        codeTooltip(problem, "Lists the code that uses it");
+        ImGui.endDisabled();
+    }
+
+    private static void codeTooltip(String problem, String text) {
+        if (ImGui.isItemHovered(ImGuiHoveredFlags.AllowWhenDisabled | ImGuiHoveredFlags.DelayShort)) {
+            ImGui.setTooltip(problem == null ? text : problem);
+        }
     }
 
     /** Sets the component's shape from the prefab's model, as the level word does in a map (F3-062). */

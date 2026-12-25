@@ -121,7 +121,7 @@ class RenameUsesTest {
     }
 
     private AssetIndex index() throws IOException {
-        return AssetIndex.read(assets, null);
+        return AssetIndex.read(assets, null, List.of());
     }
 
     private Map<String, String> all() throws IOException {

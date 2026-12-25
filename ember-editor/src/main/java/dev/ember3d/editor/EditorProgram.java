@@ -27,7 +27,9 @@ import dev.ember3d.devtools.internal.editor.Recovery;
 import dev.ember3d.devtools.internal.editor.UndoMemory;
 import imgui.ImGui;
 import imgui.ImGuiIO;
+import imgui.ImGuiListClipper;
 import imgui.ImVec2;
+import imgui.callback.ImListClipperCallback;
 import imgui.flag.ImGuiCol;
 import imgui.flag.ImGuiCond;
 import imgui.flag.ImGuiConfigFlags;
@@ -136,6 +138,8 @@ class EditorProgram extends ApplicationAdapter {
     private final SearchBox search = new SearchBox();
     private final AssetBrowser browser;
     private final ImBoolean browserOpen;
+    private final CodeTools code;
+    private final ImBoolean usesOpen;
     private int sceneDock;          // where the Scene panel is docked
     private int logDock;            // where the log is docked: a new panel goes beside it
     private boolean assetOver;      // an asset is held over the picture
@@ -214,8 +218,11 @@ class EditorProgram extends ApplicationAdapter {
         navOpen = workspace.panels.of(NavPanel.NAME, false);
         browserOpen = workspace.panels.of(AssetBrowser.NAME, true);
         browser = new AssetBrowser(new ForBrowser(), workspace);
+        usesOpen = workspace.panels.of(CodeTools.NAME, false);
+        code = new CodeTools(repo, workspace, new ForCode());
         addCommands();
-        playPanel = new GamePanel(play, commands, r -> chosen = r, this::activate, this::tooltip);
+        playPanel = new GamePanel(play, commands, r -> chosen = r, this::activate, this::tooltip,
+                this::problemText);
         keysPanel = new KeysPanel(commands, workspace.keys);
         this.gradle = new GradleRunner(repo);
         this.openAtStart = openAtStart;
@@ -261,7 +268,7 @@ class EditorProgram extends ApplicationAdapter {
         project = next;
         error = null;
         LOG.info("Opening " + next.name());
-        sources = new SourceFiles(next.assets(), sourceRoots(next));
+        sources = new SourceFiles(next.assets(), sourceRoots(next, List.of()));
         browser.open(next);
         openList = workspace.openList(next.folder());
         deviceSerial = workspace.device(next.folder());
@@ -355,6 +362,7 @@ class EditorProgram extends ApplicationAdapter {
     private void load() {
         endGame();
         error = null;
+        readCode();
         long start = System.nanoTime();
         GameHost started = new GameHost(project, project.sceneSaves(), (int) view.width, (int) view.height);
         started.left = (int) view.x;
@@ -379,6 +387,19 @@ class EditorProgram extends ApplicationAdapter {
             lastClasses = started.close();
             failed(problem);
         }
+    }
+
+    /** Looks again for the Java files the project is made of, which its build has written down (F3-168). */
+    private void readCode() {
+        List<Path> shared = List.of();
+        try {
+            shared = ClasspathFile.read(project.classpathFile()).sources().stream().filter(Files::isDirectory).toList();
+        } catch (IOException e) {
+            LOG.debug("No sources of other modules: " + e.getMessage());   // loading the game says what is wrong
+        }
+        sources = new SourceFiles(project.assets(), sourceRoots(project, shared));
+        browser.sources(shared);
+        code.open(project, shared);
     }
 
     /** Ends the game and keeps what was open in it. */
@@ -436,6 +457,7 @@ class EditorProgram extends ApplicationAdapter {
         openFirst = false;
         firstAsked = false;
         browser.close();
+        code.close();
         tabs.clear();
         wanted = null;
         sources = null;
@@ -591,6 +613,7 @@ class EditorProgram extends ApplicationAdapter {
                 load();
             } else {
                 buildOpen.set(true);
+                toFront(List.of("Build"));   // its lines are links to the mistakes
                 error = "The build failed; the Build panel says why."
                         + (host == null ? "" : " The game goes on with its last classes.");
             }
@@ -634,6 +657,7 @@ class EditorProgram extends ApplicationAdapter {
 
     private void panels() {
         browser.follow();
+        code.follow();
         menuBar();
         if (play.isShown() && !gameWasShown) {
             // before the panels: one that is moved between them is no longer where it began
@@ -681,6 +705,13 @@ class EditorProgram extends ApplicationAdapter {
             browser.draw();
         });
         browser.drawImport();
+        if (logDock != 0) {
+            ImGui.setNextWindowDockID(logDock, ImGuiCond.FirstUseEver);
+        }
+        panel(CodeTools.NAME, usesOpen, () -> {
+            below = CodeTools.NAME;
+            code.draw();
+        });
         panel("Build", buildOpen, () -> {
             below = "Build";
             buildLines();
@@ -709,6 +740,7 @@ class EditorProgram extends ApplicationAdapter {
         question();
         foundQuestion();
         newGame();
+        code.drawQuestion();
     }
 
     /** For the scripted checks. */
@@ -763,6 +795,10 @@ class EditorProgram extends ApplicationAdapter {
         command("project.reload", "Project", "Reload changed code",
                 "Builds the project and starts its game again; open files stay", Key.ctrl(Input.Keys.R),
                 Command.Context.EVERYWHERE, () -> project != null && !gradle.isRunning(), () -> next = this::reload);
+        command("project.code", "Project", "Open code", "Opens the repository in your code editor", null, panels, always,
+                code::openRepository);
+        command("project.codeEditor", "Project", "Code editor...", "Chooses the program that code opens in", null,
+                panels, always, code::askForEditor);
         command("project.close", "Project", "Close project", "Back to the list of games and demos", null, panels,
                 hasProject, () -> whenSaved(this::close));
         command("project.exit", "Project", "Exit", "Closes the editor", null, panels, always,
@@ -771,6 +807,8 @@ class EditorProgram extends ApplicationAdapter {
                 null, panels, () -> project != null && !browser.importing().isRunning(), browser::chooseFiles);
         command("file.saveAll", "File", "Save all", "Writes every open file with changes",
                 Key.ctrlShift(Input.Keys.S), typing, () -> !unsaved().isEmpty(), this::saveAll);
+        command("file.code", "File", "Open in code editor", "Opens the file of the tab in front as text", null, panels,
+                () -> activeId() != null && isText(activeId()), () -> openText(activeId()));
         command("file.close", "File", "Close file", "Closes the tab in front", Key.ctrl(Input.Keys.W), typing,
                 () -> activeId() != null, () -> closeTab(activeId()));
         command("file.next", "File", "Next file", "Shows the next tab", Key.ctrl(Input.Keys.TAB), typing,
@@ -783,7 +821,7 @@ class EditorProgram extends ApplicationAdapter {
             commands.add(c.id().startsWith("panel.") ? c : c.through(this::inGame));
         }
         addPlayCommands();
-        for (String name : List.of("Log", "Build", "Keys", AssetBrowser.NAME, NavPanel.NAME)) {
+        for (String name : List.of("Log", "Build", "Keys", AssetBrowser.NAME, CodeTools.NAME, NavPanel.NAME)) {
             ImBoolean open = workspace.panels.of(name, true);
             commands.add(new Command("panel." + name.toLowerCase(Locale.ROOT).replace(' ', '-'), "Window", name,
                     "Opens or closes the panel " + name, List.of(), panels, always, open::get,
@@ -910,9 +948,90 @@ class EditorProgram extends ApplicationAdapter {
         }
 
         @Override
+        public boolean isText(String id) {
+            return EditorProgram.this.isText(id);
+        }
+
+        @Override
+        public void openInCodeEditor(String id) {
+            openText(id);
+        }
+
+        @Override
+        public String codeProblem(String className) {
+            return code.problem(className);
+        }
+
+        @Override
+        public void openCode(String className) {
+            code.openClass(className);
+        }
+
+        @Override
+        public void showUses(String className) {
+            code.showUses(className);
+        }
+
+        @Override
         public UndoMemory undoMemory() {
             return undoMemory;
         }
+    }
+
+    // ---- Code (F3-168) ----
+
+    private final class ForCode implements CodeTools.Program {
+        @Override
+        public void openAsset(String id) {
+            if (host != null && host.tools().canOpen(id)) {
+                activate(id);
+            } else {
+                openText(id);
+            }
+        }
+
+        @Override
+        public void showUses() {
+            usesOpen.set(true);
+            toFront(List.of(CodeTools.NAME));
+        }
+
+        @Override
+        public void chooseProgram(Consumer<Path> then) {
+            browser.chooseFile("Choose a code editor", null, List.of("exe"), then);
+        }
+    }
+
+    CodeTools code() {
+        return code;
+    }
+
+    /** For the scripted checks: the files that the Build panel's lines, or this text, can open. */
+    List<LogLinks.Link> links(String text) {
+        List<String> lines = text == null ? gradle.lines() : List.of(text.split("\n"));
+        return lines.stream().flatMap(l -> LogLinks.find(l, names).stream()).filter(l -> l.file() != null).toList();
+    }
+
+    private boolean isText(String id) {
+        return SourceFiles.isText(fileOf(id));
+    }
+
+    private void openText(String id) {
+        code.open(fileOf(id), 0);
+    }
+
+    /** Why something does not run, with links to the places it names. */
+    private void problemText(String text) {
+        ImGui.pushStyleColor(ImGuiCol.Text, RED[0], RED[1], RED[2], RED[3]);
+        String[] lines = text.split("\n");
+        for (int i = 0; i < lines.length; i++) {
+            if (LogLinks.find(lines[i], names).stream().anyMatch(l -> l.file() != null)) {
+                LogPanel.linked(lines[i], i, names, this::follow);
+            } else {
+                ImGui.textWrapped(lines[i]);
+            }
+        }
+        ImGui.popStyleColor();
     }
 
     void setStartMap(String id) {
@@ -948,6 +1067,21 @@ class EditorProgram extends ApplicationAdapter {
         @Override
         public void changed(Set<String> ids, Map<String, String> renamed) {
             assetsChanged(ids, renamed);
+        }
+
+        @Override
+        public void showUses(String id) {
+            code.showUses(id, browser.index());
+        }
+
+        @Override
+        public boolean isText(String id) {
+            return EditorProgram.this.isText(id);
+        }
+
+        @Override
+        public void openInCodeEditor(String id) {
+            openText(id);
         }
 
         @Override
@@ -1601,8 +1735,9 @@ class EditorProgram extends ApplicationAdapter {
         }
     };
 
-    private List<Path> sourceRoots(ProjectFile file) {
+    private List<Path> sourceRoots(ProjectFile file, List<Path> shared) {
         List<Path> out = new ArrayList<>(List.of(file.folder()));
+        out.addAll(shared);
         for (String engine : List.of("ember-core", "ember-physics", "ember-nav", "ember-desktop", "kits")) {
             out.add(repo.resolve(engine));
         }
@@ -1619,7 +1754,9 @@ class EditorProgram extends ApplicationAdapter {
             }
             file = sources.find(host.tools().assetPath(link.asset()));
         }
-        if (file != null) {
+        if (file != null && code.canOpen(file)) {
+            code.open(file, link.line());
+        } else if (file != null) {
             Gdx.net.openURI(file.toUri().toString());
         } else {
             LOG.info("The editor cannot open " + link.asset());
@@ -1671,7 +1808,7 @@ class EditorProgram extends ApplicationAdapter {
         String right = (changed == 0 ? "" : changed + " unsaved     ") + Gdx.graphics.getFramesPerSecond() + " fps";
         float end = io.getDisplaySizeX() - ImGui.calcTextSizeX(right) - 8f;
         ImGui.pushClipRect(0f, 0f, end - 16f, io.getDisplaySizeY(), true);
-        ImGui.textDisabled(building ? "Building " + project.name() + "..."
+        ImGui.textDisabled(building ? "Building " + project.name() + "..." : code.note() != null ? code.note()
                 : host == null ? project == null ? "Choose a project" : project.name() + " does not run"
                 : gameChosen ? "The game has the keys. Shift + F1 gives them back, F5 stops"
                 : host.tools().hint());
@@ -1704,7 +1841,7 @@ class EditorProgram extends ApplicationAdapter {
                 "Animation", NavPanel.NAME)) {
             imgui.internal.ImGui.dockBuilderDockWindow(name, right);
         }
-        for (String name : List.of("Log", AssetBrowser.NAME, "Assets", "Build", "Keys", "Frame", "Events",
+        for (String name : List.of("Log", AssetBrowser.NAME, "Assets", "Build", CodeTools.NAME, "Keys", "Frame", "Events",
                 "Debug draw")) {
             imgui.internal.ImGui.dockBuilderDockWindow(name, down);
         }
@@ -1770,6 +1907,15 @@ class EditorProgram extends ApplicationAdapter {
                 }
                 if (ImGui.isItemClicked() && (!tab.id.equals(active) || !host.tools().editing())) {
                     activate(tab.id);
+                }
+                if (ImGui.beginPopupContextItem("tab " + tab.id)) {
+                    if (ImGui.menuItem("Open in code editor", "", false, isText(tab.id))) {
+                        openText(tab.id);
+                    }
+                    if (ImGui.menuItem("Close")) {
+                        stays.set(false);
+                    }
+                    ImGui.endPopup();
                 }
                 if (!stays.get()) {
                     closeTab(tab.id);
@@ -1928,9 +2074,7 @@ class EditorProgram extends ApplicationAdapter {
     private void stopped() {
         ImGui.text(project.name() + " does not run.");
         if (error != null) {
-            ImGui.pushStyleColor(ImGuiCol.Text, RED[0], RED[1], RED[2], RED[3]);
-            ImGui.textWrapped(error);
-            ImGui.popStyleColor();
+            problemText(error);
         }
         if (kept != null && kept.id() != null) {
             ImGui.textWrapped(kept.id() + " is kept" + (kept.unsaved() ? ", with changes that are not saved." : "."));
@@ -1973,9 +2117,12 @@ class EditorProgram extends ApplicationAdapter {
         if (lines.isEmpty()) {
             ImGui.textDisabled("Nothing was built yet: the classes on disk are up to date");
         }
-        for (String line : lines) {
-            ImGui.textUnformatted(line);
-        }
+        ImGuiListClipper.forEach(lines.size(), new ImListClipperCallback() {
+            @Override
+            public void accept(int i) {
+                LogPanel.linked(lines.get(i), i, names, EditorProgram.this::follow);
+            }
+        });
         if (lines.size() != shownLines) {
             shownLines = lines.size();
             ImGui.setScrollHereY(1f);

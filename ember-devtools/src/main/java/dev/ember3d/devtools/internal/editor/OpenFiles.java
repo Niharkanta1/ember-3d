@@ -55,6 +55,21 @@ public interface OpenFiles {
     /** Makes a map the project's start map. */
     void setStartMap(String id);
 
+    /** Whether an asset is a text that {@link #openInCodeEditor} can open (F3-168). */
+    boolean isText(String id);
+
+    /** Opens an asset's file in the user's code editor. */
+    void openInCodeEditor(String id);
+
+    /** Why the Java file of a class cannot be opened, or null; {@code className} as {@link Class#getName()} gives it. */
+    String codeProblem(String className);
+
+    /** Opens the Java file of a class at its declaration. */
+    void openCode(String className);
+
+    /** Lists the code that uses a class. */
+    void showUses(String className);
+
     /** Where the undo steps of all open files count together. */
     UndoMemory undoMemory();
 }

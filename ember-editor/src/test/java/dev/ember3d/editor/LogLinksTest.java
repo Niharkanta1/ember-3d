@@ -23,7 +23,8 @@ class LogLinksTest {
 
         @Override
         public Path file(String name) {
-            return name.equals("Player.java") || name.equals("maps/yard.map.json") ? Path.of(name) : null;
+            return name.startsWith("D:\\my games\\") ? Path.of("whole.java")
+                    : name.startsWith("/home/a b/") ? Path.of("unix.java") : name.equals("Player.java") || name.equals("maps/yard.map.json") ? Path.of(name) : null;
         }
     };
 
@@ -45,6 +46,30 @@ class LogLinksTest {
         assertThat(found("Saved maps/yard.map.json")).containsExactly("maps/yard.map.json -> yard.map.json");
         assertThat(found("must be an object of names; 3.5 s, object 4, an object")).isEmpty();
         assertThat(found("")).isEmpty();
+    }
+
+    @Test
+    void aLineAfterAFileIsTaken() {
+        assertThat(LogLinks.find("at a.Player.jump (Player.java:35)", NAMES).get(0).line()).isEqualTo(35);
+        assertThat(LogLinks.find("see Player.java", NAMES).get(0).line()).isZero();
+        assertThat(LogLinks.find("Player.java:99999999999", NAMES).get(0).line()).as("no line at all").isZero();
+        String windows = "D:\\my games\\a\\Yard.java:12: error: ';' expected";
+        assertThat(found(windows)).containsExactly("D:\\my games\\a\\Yard.java -> whole.java");
+        assertThat(LogLinks.find(windows, NAMES).get(0).line()).isEqualTo(12);
+        assertThat(found("/home/a b/Yard.java:7: error: x")).containsExactly("/home/a b/Yard.java -> unix.java");
+        assertThat(found("e: file:///D:/other/Yard.java")).isEmpty();
+    }
+
+    @Test
+    void aWholePathMustBeInsideTheProjectOrTheEngine(@TempDir Path dir) throws IOException {
+        Path ours = Files.createDirectories(dir.resolve("shared/a")).resolve("A.java");
+        Path other = Files.createDirectories(dir.resolve("other")).resolve("B.java");
+        Files.writeString(ours, "");
+        Files.writeString(other, "");
+        SourceFiles files = new SourceFiles(dir.resolve("assets"), List.of(dir.resolve("shared")));
+        assertThat(files.find(ours.toString())).isEqualTo(ours);
+        assertThat(files.find(other.toString())).isNull();
+        assertThat(files.find(dir.resolve("shared") + "/../other/B.java")).isNull();
     }
 
     @Test

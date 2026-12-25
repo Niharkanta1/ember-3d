@@ -15,6 +15,8 @@ object, and in the game it moves and disappears as one.
    parent.
 5. Save with **Ctrl + S**. Every map and running game with this prefab takes it over.
 
+**Code** and **Uses** below a component's name lead to [its Java code](code.md).
+
 | Do | What happens |
 |---|---|
 | Click a part, in the tree or in the scene | Selects it; its components show below the tree |

@@ -66,9 +66,10 @@ final class AssetIndex {
 
     /**
      * @param project the project's folder, for its Java code; null for none
+     * @param shared sources of other modules that the project is made of (F3-168)
      * @throws IOException when the manifest cannot be read
      */
-    static AssetIndex read(Path assets, Path project) throws IOException {
+    static AssetIndex read(Path assets, Path project, List<Path> shared) throws IOException {
         JsonValue entries;
         try {
             entries = new JsonReader().parse(Files.readString(assets.resolve("manifest.json"))).get("assets");
@@ -100,7 +101,12 @@ final class AssetIndex {
             }
         }
         if (project != null) {
-            out.collectCode(project);
+            out.collectCode(project, project);
+            for (Path folder : shared) {
+                if (!folder.startsWith(project) && Files.isDirectory(folder)) {
+                    out.collectCode(project, folder);
+                }
+            }
         }
         return out;
     }
@@ -173,10 +179,10 @@ final class AssetIndex {
         return key.substring(key.lastIndexOf('.') + 1);   // "Joint.to" of a set
     }
 
-    private void collectCode(Path project) throws IOException {
+    private void collectCode(Path project, Path folder) throws IOException {
         List<Path> java;
-        try (Stream<Path> walk = Files.walk(project)) {
-            java = walk.filter(f -> f.toString().endsWith(".java") && !relative(project, f).contains("build/"))
+        try (Stream<Path> walk = Files.walk(folder)) {
+            java = walk.filter(f -> f.toString().endsWith(".java") && !relative(folder, f).contains("build/"))
                     .sorted().toList();
         }
         for (Path file : java) {

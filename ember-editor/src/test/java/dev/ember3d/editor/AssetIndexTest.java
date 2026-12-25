@@ -45,7 +45,7 @@ class AssetIndexTest {
 
     @Test
     void assetsAreFoundByNameFolderAndType() throws IOException {
-        AssetIndex index = AssetIndex.read(assets, project);
+        AssetIndex index = AssetIndex.read(assets, project, List.of());
         assertThat(index.find("", null)).hasSize(5);
         assertThat(ids(index.find("BOX", null))).containsExactly("model.box");
         assertThat(ids(index.find("prefabs cr", ""))).containsExactly("prefab.crate");
@@ -56,8 +56,25 @@ class AssetIndexTest {
     }
 
     @Test
+    void codeOfOtherModulesOfTheProjectCounts() throws IOException {
+        Path shared = project.resolveSibling(project.getFileName() + "-shared");
+        try {
+            Files.createDirectories(shared.resolve("java"));
+            Files.writeString(shared.resolve("java/Play.java"), "class Play {\n\n String a = \"prefab.crate\";\n}\n");
+            assertThat(AssetIndex.read(assets, project, List.of(shared, project.resolve("core/src/main")))
+                    .usesOf("prefab.crate")).extracting(AssetIndex.Use::toString)
+                    .contains("../" + shared.getFileName() + "/java/Play.java:3")
+                    .filteredOn(u -> u.contains("Game.java")).as("not twice").hasSize(1);
+        } finally {
+            Files.deleteIfExists(shared.resolve("java/Play.java"));
+            Files.deleteIfExists(shared.resolve("java"));
+            Files.deleteIfExists(shared);
+        }
+    }
+
+    @Test
     void usesAreInFilesModelsAndCode() throws IOException {
-        AssetIndex index = AssetIndex.read(assets, project);
+        AssetIndex index = AssetIndex.read(assets, project, List.of());
         assertThat(index.usesOf("prefab.crate")).extracting(AssetIndex.Use::toString).containsExactlyInAnyOrder(
                 "maps/yard.map.json:2", "models/box.gltf", "core/src/main/java/Game.java:2");
         assertThat(index.usesOf("model.box")).containsExactly(
@@ -67,7 +84,7 @@ class AssetIndexTest {
     @Test
     void theNameOfAnObjectIsNoUse() throws IOException {
         // "lamp" is a prefab, an object's name, and what a joint goes to
-        assertThat(AssetIndex.read(assets, project).usesOf("lamp")).containsExactly(
+        assertThat(AssetIndex.read(assets, project, List.of()).usesOf("lamp")).containsExactly(
                 new AssetIndex.Use(AssetIndex.Kind.DATA, "maps/yard.map.json", 3));
     }
 
@@ -75,7 +92,7 @@ class AssetIndexTest {
     void privateAssetsInUseAreNamed() throws Exception {
         assertThat(new ProcessBuilder("git", "init", "-q").directory(project.toFile()).start().waitFor()).isZero();
         write(".gitignore", "core/assets/models/\n");
-        AssetIndex index = AssetIndex.read(assets, project);
+        AssetIndex index = AssetIndex.read(assets, project, List.of());
         assertThat(index.get("model.box").isPrivate()).isTrue();
         assertThat(index.get("prefab.crate").isPrivate()).isFalse();
         assertThat(index.leaks()).containsExactly("prefabs/crate.json uses model.box");
@@ -89,7 +106,7 @@ class AssetIndexTest {
                     + ".png\", \"type\": \"texture\"}");
         }
         write("core/assets/manifest.json", "{ \"version\": 1, \"assets\": [" + String.join(",\n", entries) + "] }");
-        AssetIndex index = AssetIndex.read(assets, project);
+        AssetIndex index = AssetIndex.read(assets, project, List.of());
         long best = Long.MAX_VALUE;
         for (int i = 0; i < 20; i++) {
             long start = System.nanoTime();

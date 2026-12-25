@@ -12,7 +12,7 @@
 | Toolbar in the Scene | The commands used most. Blue is switched on. The small bar over the picture has the snap steps |
 | Left | **[Hierarchy](hierarchy.md)** and **Map** (or **Objects**), and **Open**. While the Game panel is chosen: **Entities** and **Time** |
 | Right | What is selected: **Object**, **Components** or **Inspector**; and **Place**, to add things to a map |
-| Below | **Log**, **Assets**, **Build** |
+| Below | **Log**, **Assets**, **Build**, and **Uses** once you [ask for it](code.md) |
 | Status line | What the mouse does now, how many files are not saved, frames a second |
 
 ## Arrange it
@@ -96,10 +96,11 @@ Underlined words can be clicked:
 |---|---|
 | A map, prefab or model, such as `map.yard` | It opens in a tab |
 | An object: `map.yard, object "crate-1"` | Its map opens, the object is selected and the camera goes to it |
-| Another asset, or a file such as `Player.java` | It opens in the program your computer uses for such files |
+| A file such as `Player.java:12` | It opens in [your code editor](code.md), at that line |
+| Another asset | It opens in the program your computer uses for such files |
 
 ## Where it is kept
-In `.ember3d/editor` in your user folder: `layout.ini` (panels), `workspace.json` (open panels, text size, window),
+In `.ember3d/editor` in your user folder: `layout.ini` (panels), `workspace.json` (open panels, text size, window, code editor),
 `open-files.json` (files of each project), `keys.json` (only the keys you changed), `marks.json`
 (what is hidden and locked in each map), `projects.json` (last projects).
 ```json

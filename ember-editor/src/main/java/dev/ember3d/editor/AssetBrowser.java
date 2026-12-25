@@ -47,7 +47,6 @@ final class AssetBrowser {
     private static final Set<String> VIEWED = Set.of("png", "jpg", "jpeg", "json", "txt", "glsl", "vert", "frag");
     private static final String RENAME = "Rename asset";
     private static final String DELETE = "Delete asset";
-    private static final String USES = "Uses of an asset";
     private static final String DETAIL = "Simpler models";
     private static final long LOOK_AGAIN = 2_000_000_000L;
     private static final int MOST_LINES = 14;
@@ -61,6 +60,14 @@ final class AssetBrowser {
 
         /** Files were renamed or deleted: loads the game again, with the open files under their new names. */
         void changed(Set<String> ids, Map<String, String> renamed);
+
+        /** Shows the uses of an asset in the panel for them (F3-168). */
+        void showUses(String id);
+
+        /** Whether an asset's file is a text for the code editor. */
+        boolean isText(String id);
+
+        void openInCodeEditor(String id);
 
         /** Whether the running game has a component of this name. */
         boolean hasComponent(String name);
@@ -80,10 +87,12 @@ final class AssetBrowser {
     Predicate<Path> trash = AssetFiles::toRecycleBin;
 
     private ProjectFile project;
+    private volatile List<Path> sources = List.of();   // of the other modules it is made of
     private ExecutorService reader;
     private volatile AssetIndex next;    // set by the reader, taken by follow()
     private volatile String nextProblem;
     private volatile boolean looking;
+    private volatile boolean codeChanged;
     private volatile long seen;          // what the files looked like when they were read last
     private long looked;
     private AssetIndex index;
@@ -123,7 +132,15 @@ final class AssetBrowser {
         });
     }
 
+    /** The project was built: the folders its code is in are known, and its code may have changed. */
+    void sources(List<Path> folders) {
+        sources = folders;
+        codeChanged = true;
+        looked = 0;
+    }
+
     void close() {
+        sources = List.of();
         importing.stop();
         if (reader != null) {
             reader.shutdownNow();
@@ -194,8 +211,9 @@ final class AssetBrowser {
     private void look(ProjectFile of) {
         try {
             long now = signature(of.assets());
-            if (now != seen) {
-                next = AssetIndex.read(of.assets(), of.folder());
+            if (now != seen || codeChanged) {
+                codeChanged = false;
+                next = AssetIndex.read(of.assets(), of.folder(), sources);
                 seen = now;
             }
         } catch (IOException | RuntimeException e) {
@@ -233,6 +251,11 @@ final class AssetBrowser {
             folder = "";
         }
         thumbnails.follow(now, project.folder().resolve("build/editor/thumbs"));
+    }
+
+    /** For the scripted checks. */
+    Program program() {
+        return program;
     }
 
     AssetIndex index() {
@@ -557,7 +580,7 @@ final class AssetBrowser {
             open(asset);
         }
         if (ImGui.menuItem("Where it is used...")) {
-            ask(USES);
+            program.showUses(asset.id());
         }
         if (ImGui.menuItem("Rename...", "", false, !asset.isMissing())) {
             askForName(asset.id());
@@ -569,6 +592,9 @@ final class AssetBrowser {
             askForDetail(asset.id());
         }
         ImGui.separator();
+        if (ImGui.menuItem("Open in code editor", "", false, !asset.isMissing() && program.isText(asset.id()))) {
+            program.openInCodeEditor(asset.id());
+        }
         if (ImGui.menuItem("Copy its ID")) {
             ImGui.setClipboardText(asset.id());
         }
@@ -631,7 +657,7 @@ final class AssetBrowser {
             ImGui.openPopup(popup);
             popup = null;
         }
-        for (String each : List.of(RENAME, DELETE, USES, DETAIL)) {
+        for (String each : List.of(RENAME, DELETE, DETAIL)) {
             ImGui.setNextWindowPos(ImGui.getIO().getDisplaySizeX() / 2f, ImGui.getIO().getDisplaySizeY() / 2f,
                     ImGuiCond.Appearing, 0.5f, 0.5f);
             if (ImGui.beginPopupModal(each, ImGuiWindowFlags.AlwaysAutoResize)) {
@@ -641,11 +667,10 @@ final class AssetBrowser {
                 switch (each) {
                     case RENAME -> renameQuestion();
                     case DELETE -> deleteQuestion();
-                    case DETAIL -> {
+                    default -> {
                         detail.draw(project.assets());
                         cancel("Close");
                     }
-                    default -> usesList();
                 }
                 ImGui.endPopup();
             }
@@ -694,21 +719,6 @@ final class AssetBrowser {
         cancel("Keep it");
     }
 
-    private void usesList() {
-        ImGui.text(chosen + (popupUses.isEmpty() ? " is not used by a file of the game" : " is used by:"));
-        lines(popupUses);
-        AssetInfo other = null;
-        for (AssetIndex.Use use : popupUses) {
-            AssetInfo user = use.kind() == AssetIndex.Kind.CODE ? null : index.ofFile(use.file());
-            other = other == null && user != null && OPENED.contains(user.type()) ? user : other;
-        }
-        if (other != null && ImGui.button("Open " + other.id())) {
-            program.open(other.id());
-            ImGui.closeCurrentPopup();
-        }
-        cancel("Close");
-    }
-
     private static void lines(List<AssetIndex.Use> uses) {
         uses.subList(0, Math.min(MOST_LINES, uses.size())).forEach(u -> ImGui.bulletText(u.toString()));
         if (uses.size() > MOST_LINES) {
@@ -742,8 +752,8 @@ final class AssetBrowser {
         program.whenSaved(documents(planned), () -> {
             try {
                 // Read anew: saving has changed files.
-                AssetFiles.Rename rename = AssetFiles.rename(AssetIndex.read(project.assets(), project.folder()), id,
-                        name);
+                AssetFiles.Rename rename = AssetFiles.rename(AssetIndex.read(project.assets(), project.folder(),
+                        sources), id, name);
                 rename.apply();
                 renames.push(rename);
                 LOG.info("Renamed " + id + " to " + rename.newId() + " in " + (rename.texts().size() - 1)
@@ -776,7 +786,7 @@ final class AssetBrowser {
         popupDone = true;
         program.whenSaved(List.of(), () -> {
             try {
-                AssetFiles.delete(AssetIndex.read(project.assets(), project.folder()), id, trash);
+                AssetFiles.delete(AssetIndex.read(project.assets(), project.folder(), sources), id, trash);
                 LOG.info("Moved " + id + " to the recycle bin");
                 after(List.of(id), Map.of(), null);
             } catch (IOException e) {

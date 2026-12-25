@@ -20,7 +20,9 @@ first time. Types without a look of their own, such as sounds, show the type's n
 | Drag it into a map | It stands on the surface under the pointer: ground, a table, a slope. Let go to place it; one undo step |
 | Drag it onto a field of a component | Sets the field, if the type fits: a model on the `asset` of `Model` |
 | Double click it | Opens a map, prefab or model in a tab, a picture or text file in its own program |
-| Right click it | **Open**, **Where it is used...**, **Rename...**, **Delete...**, **Copy its ID**, **Show its folder** |
+| Right click it | **Open**, **Where it is used...**, **Rename...**, **Delete...**, **Open in code editor**, **Copy its ID**, **Show its folder** |
+
+*Where it is used...* lists the files and the code in the panel [Uses](code.md).
 
 Only maps take a drag in the scene. In a prefab, use **Add prefab** or drag onto a field.
 

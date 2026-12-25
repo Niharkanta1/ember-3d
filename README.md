@@ -15,6 +15,8 @@ Prerequisites:
 Examples from the repository root:
 
 ```bat
+run-editor.bat
+run-editor.bat demo-editor
 run-desktop.bat
 run-desktop.bat demo-empty
 run-emulator.bat demo-shaders
@@ -23,6 +25,7 @@ run-phone.bat demo-viewer
 run-phone.bat demo-viewer R58M123456A
 ```
 
+`run-editor.bat` starts the Ember3D editor, with the name of a game or demo that one opened at once.
 `run-emulator.bat` starts `ember-api23` with host GPU rendering and GLES 3 support, then installs and opens the demo.
 `run-phone.bat` installs and opens the demo on the only connected phone, or on the specified adb serial when more
 than one device is connected.

@@ -72,6 +72,10 @@ editor, what the games need at run time to load their results, a demo and the gu
 | ED-011 | A new project is made from the start page (`tools/new-game`) | Could |
 | ED-012 | Files to open are grouped by kind, folder and name, with the last used first; projects by games and demos (added 2026-12-22) | Must |
 | ED-013 | A project opens in the scene, with its last files or its start map; the game runs only when asked (added 2026-12-22) | Must |
+| ED-014 | A component's Java class, and the code that uses the component, open from the component (F3-168, added 2026-12-25) | Must |
+| ED-015 | Every open file and every asset that is text opens in the user's code editor (F3-168) | Must |
+| ED-016 | A place in code that the editor names (build errors, the log, a game's error, uses) opens at its line (F3-168) | Must |
+| ED-017 | The user chooses the code editor; an installed one is found without asking (F3-168) | Should |
 | ED-003 | Panels are docked round the scene view, can be moved, stacked, closed and opened, and stay so between runs; one command brings the first layout back | Must |
 | ED-004 | A menu bar and a toolbar reach every command; each shows its key and a tooltip | Must |
 | ED-005 | Several files are open as tabs, each with its own undo steps and a mark for unsaved changes | Must |

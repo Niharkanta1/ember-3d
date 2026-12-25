@@ -237,6 +237,11 @@ final class MapEditor {
         components.pictures = pictures;
     }
 
+    /** @param files null in a game's dev build */
+    void files(OpenFiles files) {
+        components.files = files;
+    }
+
     MapDocument document() {
         return document;
     }

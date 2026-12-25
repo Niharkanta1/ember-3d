@@ -315,6 +315,22 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("assets".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-106
+            open("demo-physics");
+            assetBrowser();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("code".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-168
+            code();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("code-projects".equals(System.getProperty("ember.checks.part"))) {   // every component has its class
+            codeOfProjects();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("probes".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-154
             probes();
             then(() -> Gdx.app.exit());
@@ -653,7 +669,7 @@ public final class EditorChecks {
         after(10, () -> {
             expect(!isOn("scene.grid"), "Enter in the search must run Grid");
             Log.get("editor").warn("map.yard, object \"" + object + "\": a line to click");
-            program.follow(new LogLinks.Link(0, 0, "map.yard", object, null));
+            program.follow(new LogLinks.Link(0, 0, "map.yard", object, null, 0));
         });
         after(10, () -> expect(program.log().filtered(LogLevel.WARN, "has no object").isEmpty(),
                 "the link must find " + object));
@@ -3880,6 +3896,147 @@ public final class EditorChecks {
 
     /** A model is imported and put into a map by one drag; another gets a new name everywhere, and then its old one. */
     /** A folder of pictures becomes a material, which is shown on ball, cube and cloth (F3-160). */
+    /** From the editor to the code (F3-168). No code editor starts: what it would have been told is written down. */
+    private void code() {
+        List<List<String>> started = new ArrayList<>();
+        then(() -> {
+            program.code().starter = started::add;
+            try {
+                Path stand = Files.writeString(out.resolve("Code.exe"), "");
+                program.code().workspace().codeEditor = CodeEditor.of(stand);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        open("demo-fps-hd");
+        steps.add(new Step(() -> program.host() != null && program.code().index() != null, () -> { }));
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null, () ->
+                program.activate("prefab.depot-player")));
+        String health = "dev.ember3d.kit.common.Health";
+        after(30, () -> {
+            expect("prefab.depot-player".equals(program.activeId()), "the player must be open: " + program.activeId());
+            begin();
+            program.code().openClass(health);
+        });
+        steps.add(new Step(() -> !started.isEmpty(), () -> {
+            say("Code: %s after %d ms", started.get(0), millis());
+            expect(started.get(0).get(2).equals("--goto") && started.get(0).get(3)
+                    .matches(".*[/\\\\]kit[/\\\\]common[/\\\\]Health\\.java:\\d+"), "Code: " + started.get(0));
+            expect(program.code().note() != null && program.code().note().contains("kit-gameplay"),
+                    "a kit's class must say so: " + program.code().note());
+            started.clear();
+            begin();
+            program.code().showUses(health);
+        }));
+        steps.add(new Step(() -> !program.code().lines().isEmpty(), () -> {
+            List<String> lines = program.code().lines();
+            say("Uses: %d places after %d ms: %s", lines.size(), millis(), lines.subList(0, 5));
+            for (String each : List.of("GAME Hud.java", "SHARED LevelPlay.java", "SHARED Pilot.java",
+                    "ENGINE HealthSystem.java")) {
+                expect(lines.stream().anyMatch(l -> l.startsWith(each)), each + " must be there: " + lines);
+            }
+        }));
+        clickWindow(1350f, 375f);   // the header of Health
+        picture("code-uses", 20);
+        clickWindow(1298f, 402f);   // Code
+        steps.add(new Step(() -> !started.isEmpty() || frames > 200, () -> {
+            expect(started.size() == 1 && started.get(0).get(3).contains("Health.java:"), "the button Code: " + started);
+            started.clear();
+        }));
+        then(() -> {
+            String line = program.code().lines().stream().filter(l -> l.startsWith("SHARED LevelPlay")).findFirst()
+                    .orElseThrow().substring("SHARED ".length());
+            program.code().click(line);
+            expect(started.size() == 1 && started.get(0).get(3).endsWith(line), "a click on " + line + ": " + started);
+            started.clear();
+            program.commands().find("file.code").run().run();
+            expect(started.size() == 1 && started.get(0).get(3).endsWith("depot-player.json"), "the file: " + started);
+            started.clear();
+            program.commands().find("project.code").run().run();
+            expect(started.size() == 1 && started.get(0).size() == 2, "the repository: " + started);
+            started.clear();
+            program.code().open(Path.of(System.getProperty("user.home"), ".gitconfig"), 1);
+            program.code().open(repo.resolve("run-editor.bat"), 1);
+            expect(started.isEmpty(), "nothing else may open: " + started);
+            program.browser().program().showUses("prefab.shield");
+        });
+        after(20, () -> {
+            say("Uses of prefab.shield: %s", program.code().lines());
+            expect(program.code().lines().stream().anyMatch(l -> l.startsWith("SHARED")),
+                    "code of fps-common must be there: " + program.code().lines());
+            program.code().askForEditor();
+        });
+        picture("code-editor-question", 10);
+        // What the panel costs with a long list, all groups open.
+        long[] cost = new long[2];
+        then(() -> program.code().showUses("dev.ember3d.ecs.Transform"));
+        steps.add(new Step(() -> program.code().lines().size() > 100, () -> { }));
+        after(10, () -> {   // Uses has come to the front by now
+            program.inBuildPanel = () -> {
+                long start = System.nanoTime();
+                program.code().draw();
+                cost[0] += System.nanoTime() - start;
+                cost[1]++;
+            };
+            ImGui.setWindowFocus("Build");
+        });
+        after(120, () -> {
+            program.inBuildPanel = null;
+            say("the panel with %d places: %.3f ms a frame, %d frames", program.code().lines().size(),
+                    cost[0] / 1e6 / Math.max(1, cost[1]), cost[1]);
+            expect(cost[1] > 60, "the panel must have been drawn");
+        });
+        // The compiler's place, and that of a game's error.
+        open("demo-physics");
+        then(() -> {
+            change("config.devMode = devMode;", "config.devMode = devMode");   // does not compile
+            program.reload();
+        });
+        then(() -> {
+            List<LogLinks.Link> links = program.links(null);
+            expect(links.stream().anyMatch(l -> l.file().equals(source) && l.line() > 0),
+                    "the compiler's line must be a link: " + links);
+            links.stream().filter(l -> l.line() > 0).findFirst().ifPresent(program::follow);
+            say("the compiler's place: %s", started);
+            expect(started.size() == 1 && started.get(0).get(3).matches(".*PhysicsDemo\\.java:\\d+"), "a click: " + started);
+        });
+        picture("code-build-error", 20);
+        fails("setup", "config.devMode = devMode;",
+                "if (devMode) { throw new IllegalStateException(\"broken setup\"); }");
+        then(() -> {
+            List<LogLinks.Link> links = program.links(program.error());
+            expect(links.size() == 1 && links.get(0).file().equals(source) && links.get(0).line() > 0,
+                    "the game's error must be a link: " + program.error() + " " + links);
+        });
+        picture("code-game-error", 5);
+        then(this::putBack);
+    }
+
+    private void codeOfProjects() {
+        for (ProjectFile each : List.copyOf(projects.projects())) {
+            if (each.id().startsWith("spike")) {
+                continue;
+            }
+            open(each.id());
+            steps.add(new Step(() -> frames >= 5 && program.code().index() != null, () -> {
+                expect(program.host() != null, each.id() + " must run: " + program.error());
+                if (program.host() == null) {
+                    return;
+                }
+                List<String> without = new ArrayList<>();
+                List<Class<?>> types = program.host().game().context().prefabs().registry().types();
+                for (Class<?> type : types) {
+                    if (program.code().problem(type.getName()) != null
+                            || program.code().index().declaration(type.getName()).text().isEmpty()) {
+                        without.add(type.getName());
+                    }
+                }
+                say("%s: %d components, without code: %s", each.id(), types.size(), without);
+                expect(without.isEmpty(), each.id() + ": no code for " + without);
+            }));
+        }
+    }
+
     private void surfaces() {
         steps.add(new Step(() -> program.activeId() != null, () -> { }));
         after(30, () -> {
@@ -4012,10 +4169,10 @@ public final class EditorChecks {
         after(5, () -> pointer(program.browser().chosenAt[0], program.browser().chosenAt[1], false));
         after(3, () -> pointer(program.browser().chosenAt[0], program.browser().chosenAt[1], true));
         after(3, () -> pointer(program.browser().chosenAt[0] + 40f, program.browser().chosenAt[1], true));
-        after(3, () -> pointer(1340f, 235f, true));
-        after(3, () -> pointer(1345f, 235f, true));
+        after(3, () -> pointer(1340f, 256f, true));
+        after(3, () -> pointer(1345f, 256f, true));
         picture("field-dragged", 3);
-        then(() -> pointer(1345f, 235f, false));
+        then(() -> pointer(1345f, 256f, false));
         picture("field-dropped", 20);
         then(() -> {
             program.beforePanels = null;

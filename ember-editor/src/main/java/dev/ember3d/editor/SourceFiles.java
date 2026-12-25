@@ -20,6 +20,7 @@ final class SourceFiles {
     /** What a click may open; never anything that could run. */
     private static final Set<String> OPENED = Set.of("java", "json", "txt", "md", "glsl", "vert", "frag", "gltf",
             "png", "jpg", "properties");
+    private static final Set<String> PICTURES = Set.of("png", "jpg");
     private static final Set<String> SKIPPED = Set.of("build", "assets", "node_modules", ".gradle", ".git");
 
     private final Path assets;
@@ -32,11 +33,21 @@ final class SourceFiles {
         this.roots = roots;
     }
 
+    /** Whether it is a text that a code editor may open; only the name is looked at. */
+    static boolean isText(Path file) {
+        String name = file.getFileName().toString();
+        String ending = name.substring(name.lastIndexOf('.') + 1);
+        return OPENED.contains(ending) && !PICTURES.contains(ending);
+    }
+
     /** The file, or null when there is none that may be opened. */
     Path find(String name) {
         String ending = name.substring(name.lastIndexOf('.') + 1);
         if (!OPENED.contains(ending)) {
             return null;
+        }
+        if (name.indexOf(':') == 1 || name.startsWith("/")) {   // a whole path, as the compiler writes it
+            return whole(name);
         }
         if (ending.equals("java")) {
             if (java == null) {
@@ -48,6 +59,16 @@ final class SourceFiles {
         try {
             Path file = assets.resolve(name).normalize();
             return file.startsWith(assets) && Files.isRegularFile(file) ? file : null;
+        } catch (InvalidPathException e) {
+            return null;
+        }
+    }
+
+    private Path whole(String name) {
+        try {
+            Path file = Path.of(name).normalize();
+            boolean ours = file.startsWith(assets) || roots.stream().anyMatch(file::startsWith);
+            return ours && Files.isRegularFile(file) ? file : null;
         } catch (InvalidPathException e) {
             return null;
         }

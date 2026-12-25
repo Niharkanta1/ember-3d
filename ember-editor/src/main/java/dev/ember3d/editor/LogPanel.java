@@ -81,40 +81,45 @@ final class LogPanel {
             case DEBUG -> ImGui.pushStyleColor(ImGuiCol.Text, 0.62f, 0.64f, 0.67f, 1f);
             default -> ImGui.pushStyleColor(ImGuiCol.Text, 0.88f, 0.89f, 0.9f, 1f);
         }
+        linked(line.text(), index, names, clicked);
+        ImGui.popStyleColor();
+    }
+
+    /** One line of text, with what it names to be clicked. {@code index} tells it from the other lines. */
+    static void linked(String line, int index, LogLinks.Names names, Consumer<LogLinks.Link> clicked) {
         ImGui.pushStyleVar(ImGuiStyleVar.ItemSpacing, 0f, ImGui.getStyle().getItemSpacingY());
         ImGui.pushID(index);
         int from = 0;
         boolean first = true;
-        for (LogLinks.Link link : LogLinks.find(line.text(), names)) {
+        for (LogLinks.Link link : LogLinks.find(line, names)) {
             if (link.from() > from) {
                 if (!first) {
                     ImGui.sameLine();
                 }
-                ImGui.textUnformatted(line.text().substring(from, link.from()));
+                ImGui.textUnformatted(line.substring(from, link.from()));
                 first = false;
             }
             if (!first) {
                 ImGui.sameLine();
             }
-            if (ImGui.textLink(line.text().substring(link.from(), link.to()) + "##" + link.from())) {
+            if (ImGui.textLink(line.substring(link.from(), link.to()) + "##" + link.from())) {
                 clicked.accept(link);
             }
             if (ImGui.isItemHovered()) {
-                ImGui.setTooltip(link.file() != null ? "Opens " + link.file()
+                ImGui.setTooltip(link.file() != null ? "Opens " + link.file() + (link.line() > 0 ? ":" + link.line() : "")
                         : link.object() != null ? "Opens " + link.asset() + " and selects " + link.object()
                         : "Opens " + link.asset());
             }
             first = false;
             from = link.to();
         }
-        if (from < line.text().length() || first) {
+        if (from < line.length() || first) {
             if (!first) {
                 ImGui.sameLine();
             }
-            ImGui.textUnformatted(line.text().substring(from));
+            ImGui.textUnformatted(line.substring(from));
         }
         ImGui.popID();
         ImGui.popStyleVar();
-        ImGui.popStyleColor();
     }
 }
