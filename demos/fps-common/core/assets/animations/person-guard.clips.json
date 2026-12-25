@@ -1,0 +1,81 @@
+{
+ "version": 1,
+ "model": "model.person-guard",
+ "masks": {
+  "upper": {
+   "from": [
+    "spine"
+   ]
+  }
+ },
+ "clips": {
+  "Walking_A": {
+   "events": [
+    {
+     "at": 0.02,
+     "name": "step"
+    },
+    {
+     "at": 0.55,
+     "name": "step"
+    }
+   ]
+  },
+  "Running_A": {
+   "events": [
+    {
+     "at": 0.15,
+     "name": "step"
+    },
+    {
+     "at": 0.55,
+     "name": "step"
+    }
+   ]
+  },
+  "Walking_Backwards": {
+   "events": [
+    {
+     "at": 0.1,
+     "name": "step"
+    },
+    {
+     "at": 0.6,
+     "name": "step"
+    }
+   ]
+  },
+  "Running_Strafe_Left": {
+   "events": [
+    {
+     "at": 0.1,
+     "name": "step"
+    },
+    {
+     "at": 0.6,
+     "name": "step"
+    }
+   ]
+  },
+  "Running_Strafe_Right": {
+   "events": [
+    {
+     "at": 0.1,
+     "name": "step"
+    },
+    {
+     "at": 0.6,
+     "name": "step"
+    }
+   ]
+  },
+  "Throw": {
+   "events": [
+    {
+     "at": 0.68,
+     "name": "release"
+    }
+   ]
+  }
+ }
+}

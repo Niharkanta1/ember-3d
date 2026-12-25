@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.tube_lamp"}
+ },
+ "children": [
+  {"name": "light", "position": [0, -0.35, 0], "components": {"PointLight": {"color": "#d8e8ff", "intensity": 22, "range": 9}}}
+ ]
+}

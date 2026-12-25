@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.barrier", "fixed": true},
+  "RigidBody": {"type": "STATIC", "shape": "BOX", "halfExtents": [1, 0.6, 0.2], "offset": [0, 0.6, 0]},
+  "MeshObstacle": {"shape": "BOX", "halfSize": [1.03, 0.6, 0.23], "offset": [0, 0.6, 0]}
+ }
+}

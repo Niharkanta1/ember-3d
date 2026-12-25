@@ -681,7 +681,7 @@ it chooses how many lights are drawn. Phones and `LOW_POLY` keep what they have;
 | I3-1670 Materials with textures, and where they come from | F3-160 | Implemented 2026-12-25 | I3-1610 |
 | I3-1680 Aiming over the shoulder | F3-161 | Implemented 2026-12-25 | — |
 | I3-1690 Taking cover | F3-162 | Implemented 2026-12-25 | I3-1680 |
-| I3-1700 Weapons close to the eye | F3-163 | Ready | I3-1610, I3-1680 |
+| I3-1700 Weapons close to the eye | F3-163 | Implemented 2026-12-25 | I3-1610, I3-1680 |
 | I3-1710 `demo-tps`: a third-person shooter on the desktop | F3-164 | Ready | I3-1600 to I3-1690 |
 | I3-1720 `demo-fps-hd`: the Depot again, semirealistic | F3-165 | Ready | I3-1600 to I3-1670, I3-1700 |
 | G3-10 Guide chapter `10-semirealistic.md` | — | To be written; the exit gate | I3-1710, I3-1720 |

@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.held-pistol-iron"},
+  "Animator": {"clip": "idle"},
+  "ViewModel": {"hip": [0.06, -0.13, 0.42], "muzzle": [0, 0.034, 0.155], "weight": 0.7, "swayTurn": 0.5, "swayRoll": 0.3, "length": 0.6, "kick": 0.03, "kickTurn": 7, "lowerBy": 0.35},
+  "ViewSight": {"kind": "IRON", "place": [0, 0.0515, -0.048], "front": [0, 0.0515, 0.137], "eyeDistance": 0.36},
+  "Weapon": {"hitscan": true, "radius": 0, "loudness": 25, "knockback": 0, "push": 40, "impactEffect": "effect.hit", "damage": 26, "rate": 5.5, "range": 120, "spread": 0.5, "falloffStart": 15, "falloffEnd": 45, "falloffDamage": 0.5, "fireSound": "sfx.pistol"},
+  "Ammo": {"magazine": 14, "loaded": 14, "reserve": -1},
+  "Recoil": {"up": 1.3, "aside": 0.4, "spreadPerShot": 0.8},
+  "ReloadSteps": {"outSeconds": 0.5, "inSeconds": 0.65, "boltSeconds": 0.4}
+ }
+}

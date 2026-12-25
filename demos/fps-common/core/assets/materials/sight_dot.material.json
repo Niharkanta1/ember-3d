@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.sight", "blend": "alpha", "depthWrite": false,
+  "params": { "size": 0.0035, "brightness": 6 } }

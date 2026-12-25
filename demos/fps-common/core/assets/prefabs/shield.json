@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.shield"},
+  "RigidBody": {"type": "KINEMATIC", "shape": "BOX", "halfExtents": [0.42, 0.8, 0.03], "layer": 4}
+ }
+}

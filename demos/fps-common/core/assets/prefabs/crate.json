@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.crate", "fixed": true},
+  "RigidBody": {"type": "STATIC", "shape": "BOX", "halfExtents": [0.62, 0.6, 0.62], "offset": [0, 0.6, 0]},
+  "MeshObstacle": {"shape": "BOX", "halfSize": [0.65, 0.6, 0.65], "offset": [0, 0.6, 0]}
+ }
+}

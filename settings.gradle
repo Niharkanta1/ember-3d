@@ -71,9 +71,14 @@ include 'demos:demo-tiles:android'
 include 'demos:demo-editor:core'     // Phase 7 exit demo: levels made in the editor (I3-1250, F3-117)
 include 'demos:demo-editor:desktop'
 include 'demos:demo-editor:android'
+include 'demos:fps-common:core'     // what the shooters share, with the assets of the semirealistic ones (I3-1700, F3-165)
+include 'demos:demo-fps-hd:core'    // Phase 10 exit demo: the Depot, semirealistic (I3-1720, F3-165)
+include 'demos:demo-fps-hd:desktop'
 include 'demos:demo-fps:core'        // Phase 7b exit demo: a first-person level (I3-1340, F3-131)
 include 'demos:demo-fps:desktop'
 include 'demos:demo-fps:android'
+include 'demos:demo-tps:core'        // Phase 10 demo: a third-person shooter in a shipyard (I3-1710, F3-164)
+include 'demos:demo-tps:desktop'
 include 'demos:demo-rpg3d:core'      // Phase 7c exit demo: a village, a crypt, a quest (I3-1400, F3-137)
 include 'demos:demo-rpg3d:desktop'
 include 'demos:demo-rpg3d:android'

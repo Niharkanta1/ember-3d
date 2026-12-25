@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {"color": "tex.satin_color", "normal": "tex.satin_normalgl", "orm": "tex.satin_orm", "tint": "#5b6068", "metal": 1} }

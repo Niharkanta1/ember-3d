@@ -1,0 +1,10 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {
+    "color": "tex.satin_color",
+    "normal": "tex.satin_normalgl",
+    "orm": "tex.satin_orm",
+    "triplanar": true,
+    "metres": 0.25,
+    "detail": "tex.grain_normalgl",
+    "detailRepeat": 1.0,
+    "detailBump": 0.5 } }

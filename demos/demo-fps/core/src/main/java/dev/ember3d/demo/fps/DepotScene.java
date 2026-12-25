@@ -4,10 +4,13 @@ import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
 import com.badlogic.gdx.scenes.scene2d.utils.ActorGestureListener;
+import dev.ember3d.animation.AnimationStatesSystem;
 import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.Scene;
-import dev.ember3d.animation.AnimationStatesSystem;
 import dev.ember3d.core.Log;
+import dev.ember3d.demo.shooter.FrameTimes;
+import dev.ember3d.demo.shooter.LevelPlay;
+import dev.ember3d.demo.shooter.Pilot;
 import dev.ember3d.kit.ai.CoverDebugView;
 import dev.ember3d.kit.character.CharacterAnimationSystem;
 import dev.ember3d.kit.character.CharacterControls;
@@ -28,7 +31,7 @@ final class DepotScene extends Scene {
     private static final float AGAIN_SECONDS = 2.5f;
 
     private final String map;
-    private DepotPlay play;
+    private LevelPlay play;
     private Eyes eyes;
     private Hud hud;
     private Pilot pilot;
@@ -53,8 +56,8 @@ final class DepotScene extends Scene {
         if (!scripted) {
             world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
         }
-        play = new DepotPlay(world(), context.assets(), context.prefabs(), context.events(), context.time(),
-                context.particles(), context.audio(), map);
+        play = new LevelPlay(world(), context.assets(), context.prefabs(), context.events(), context.time(),
+                context.particles(), context.audio(), map, FpsDemo.cast());
         world().addSystem(new HitFlashSystem(world(), context.events()));
         world().addSystem(new CharacterAnimationSystem(world(), context.events()));
         world().addSystem(new AnimationStatesSystem(world(), context.assets(), context.events()));

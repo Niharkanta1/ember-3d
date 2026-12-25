@@ -1,0 +1,17 @@
+plugins {
+    id 'java-library'
+}
+
+description = 'Third-person demo (F3-164): the Dry Dock, semirealistic; shared by all launchers.'
+
+dependencies {
+    api project(':demos:fps-common:core')   // what plays: rules, soldiers, scripts, assets
+    testImplementation testFixtures(project(':ember-core'))
+    testImplementation testFixtures(project(':demos:fps-common:core'))   // the level without a window
+}
+
+// The assets are those of the module that the shooters share.
+tasks.named('test', Test) {
+    workingDir = rootProject.file('demos/fps-common/core')
+    systemProperty 'dock.tell', System.getProperty('dock.tell', 'false')   // how the script gets on, every 10 s
+}

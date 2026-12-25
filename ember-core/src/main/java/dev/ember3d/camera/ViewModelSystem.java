@@ -30,7 +30,12 @@ public final class ViewModelSystem extends EntitySystem {
     /** Degrees behind the view at most, and metres for each of them. */
     private static final float MOST_SWAY = 6f;
     private static final float SWAY_METRES = 0.005f;
-    private static final float SWAY_BACK = 10f;
+    /** The spring that a weapon of the weight 1 comes after the view with, per second. */
+    private static final float FOLLOW = 20f;
+    /** The springs for a landing and for a wall. */
+    static final float DIP = 12f;
+    private static final float WALL = 14f;
+    private static final float MOST_DOWN = 0.06f;
     /** Metres of a whole bob, both feet, and how far it goes. */
     private static final float STRIDE = 2.6f;
     private static final float BOB_METRES = 0.01f;
@@ -45,6 +50,7 @@ public final class ViewModelSystem extends EntitySystem {
 
     private final PerspectiveCamera camera;
     private final Renderer renderer;
+    private final CameraProbe probe;
     private final Vector3 right = new Vector3();
     private final Vector3 up = new Vector3();
     private final Vector3 place = new Vector3();
@@ -54,9 +60,15 @@ public final class ViewModelSystem extends EntitySystem {
     private boolean warned;
 
     public ViewModelSystem(World world, Renderer renderer) {
+        this(world, renderer, null);
+    }
+
+    /** @param probe finds the walls that weapons with a {@link ViewModel#length} are held away from; may be null */
+    public ViewModelSystem(World world, Renderer renderer, CameraProbe probe) {
         super(Phase.LATE, world.family(ViewModel.class, Transform.class));
         this.renderer = Objects.requireNonNull(renderer, "renderer");
         this.camera = renderer.camera();
+        this.probe = probe;
     }
 
     @Override
@@ -76,16 +88,30 @@ public final class ViewModelSystem extends EntitySystem {
         float swayed = m.sway * loose * SWAY_METRES;
         float bobbed = m.bob * loose * m.strides * BOB_METRES;
         float phase = m.walked / STRIDE * 360f;
-        place.set(m.hip).lerp(m.sight, aimed);
+        ViewSight sight = world().get(entity, ViewSight.class);
+        if (sight == null) {
+            place.set(m.sight);
+        } else {
+            place.set(sight.place.x, -sight.place.y, sight.eyeDistance - sight.place.z);
+        }
+        place.lerp(m.hip, 1f - aimed);
+        wall(m, delta);
+        m.down = MathUtils.clamp(m.down, 0f, MOST_DOWN);
         place.x += m.swayX * swayed + MathUtils.sinDeg(phase) * bobbed;
         place.y += m.swayY * swayed - Math.abs(MathUtils.cosDeg(phase)) * bobbed
-                - MathUtils.clamp(m.lowered, 0f, 1f) * m.lowerBy;
-        place.z -= m.back * m.kick;
+                - MathUtils.clamp(m.lowered, 0f, 1f) * m.lowerBy - m.down;
+        place.z -= m.back * m.kick + m.pushed * m.length * 0.5f;
+        place.y -= m.pushed * m.length * 0.15f;
 
         right.set(ahead).crs(camera.up).nor();
         up.set(right).crs(ahead).nor();
         turn.setFromAxes(-right.x, up.x, ahead.x, -right.y, up.y, ahead.y, -right.z, up.z, ahead.z);
-        turn.mul(extra.set(Vector3.X, -m.back * m.kickTurn * loose + MathUtils.clamp(m.lowered, 0f, 1f) * 25f));
+        if (m.swayTurn != 0f || m.swayRoll != 0f) {
+            turn.mul(extra.set(Vector3.Y, -m.swayX * m.swayTurn * loose));
+            turn.mul(extra.set(Vector3.Z, m.swayX * m.swayRoll * loose));
+        }
+        turn.mul(extra.set(Vector3.X, -m.back * m.kickTurn * loose + MathUtils.clamp(m.lowered, 0f, 1f) * 25f
+                - m.swayY * m.swayTurn * loose - Math.min(1f, m.pushed * 2f) * m.wallTurn));
         Transform t = world().get(entity, Transform.class);
         float x = camera.position.x + right.x * place.x + up.x * place.y + ahead.x * place.z;
         float y = camera.position.y + right.y * place.x + up.y * place.y + ahead.y * place.z;
@@ -101,10 +127,18 @@ public final class ViewModelSystem extends EntitySystem {
             m.lastPitch = pitch;
             m.lastEye.set(eye);
         }
-        float keep = (float) Math.exp(-SWAY_BACK * delta);
-        // Turning right (yaw falls) leaves it at the left of its place.
-        m.swayX = MathUtils.clamp(m.swayX + CameraPose.wrap(yaw - m.lastYaw), -MOST_SWAY, MOST_SWAY) * keep;
-        m.swayY = MathUtils.clamp(m.swayY - (pitch - m.lastPitch), -MOST_SWAY, MOST_SWAY) * keep;
+        if (delta > 0f) {
+            float w = FOLLOW / Math.max(0.1f, m.weight);
+            float yaws = CameraPose.wrap(yaw - m.lastYaw) / delta;
+            float pitches = -(pitch - m.lastPitch) / delta;
+            // Turning right (yaw falls) leaves it at the left of its place.
+            float x = m.swayX;
+            float y = m.swayY;
+            m.swayX = MathUtils.clamp(behind(x, m.turnX, yaws, w, delta), -MOST_SWAY, MOST_SWAY);
+            m.turnX = speed(x, m.turnX, yaws, w, delta);
+            m.swayY = MathUtils.clamp(behind(y, m.turnY, pitches, w, delta), -MOST_SWAY, MOST_SWAY);
+            m.turnY = speed(y, m.turnY, pitches, w, delta);
+        }
         float dx = eye.x - m.lastEye.x;
         float dz = eye.z - m.lastEye.z;
         float way = (float) Math.sqrt(dx * dx + dz * dz);
@@ -123,6 +157,77 @@ public final class ViewModelSystem extends EntitySystem {
         float left = (float) Math.exp(-SPRING * delta);
         m.back = Math.min((m.back + part) * left, 1.5f);
         m.backSpeed = (m.backSpeed - SPRING * part) * left;
+
+        part = (m.downSpeed + DIP * m.down) * delta;
+        left = (float) Math.exp(-DIP * delta);
+        m.down = (m.down + part) * left;
+        m.downSpeed = (m.downSpeed - DIP * part) * left;
+    }
+
+    /**
+     * How far a weapon is behind a view that turned with {@code rate} for {@code t} seconds: a spring that does not swing,
+     * worked out exactly, so that it is the same at any number of frames (F3-163).
+     */
+    private static float behind(float lag, float speed, float rate, float w, float t) {
+        float e = lag - 2f * rate / w;
+        return (e + (rate - speed + w * e) * t) * (float) Math.exp(-w * t) + 2f * rate / w;
+    }
+
+    /** How fast it turns then. */
+    private static float speed(float lag, float speed, float rate, float w, float t) {
+        float e = lag - 2f * rate / w;
+        float d = rate - speed;
+        return rate - (d - w * (d + w * e) * t) * (float) Math.exp(-w * t);
+    }
+
+    /** A wall nearer than the weapon is long pushes it back. */
+    private void wall(ViewModel m, float delta) {
+        if (probe == null || !(m.length > 0f)) {
+            return;
+        }
+        float free = probe.ray(camera.position, camera.direction, m.length, ~0,
+                m.holder == null ? World.NONE : m.holder.entity(world()));
+        float goal = MathUtils.clamp(1f - free / m.length, 0f, 0.8f);
+        float off = m.pushed - goal;
+        float part = (m.pushedSpeed + WALL * off) * delta;
+        float left = (float) Math.exp(-WALL * delta);
+        m.pushed = goal + (off + part) * left;
+        m.pushedSpeed = (m.pushedSpeed - WALL * part) * left;
+    }
+
+    /**
+     * Where a shot goes that one aims with this weapon now (F3-163): from the eyes through the front sight, the dot or the
+     * cross of its {@link ViewSight} as they are seen; without one, or at the hip, along the middle of the picture. Give
+     * it to {@code WeaponSystem.fireAt}. Also writes {@link ViewSight#x} and {@code y}.
+     *
+     * @param direction its length becomes 1
+     */
+    public void aim(int entity, Vector3 from, Vector3 direction) {
+        ViewModel m = world().get(entity, ViewModel.class);
+        if (m == null) {
+            throw new IllegalArgumentException("aim: entity " + entity + " has no ViewModel");
+        }
+        from.set(camera.position);
+        ViewSight s = world().get(entity, ViewSight.class);
+        if (s == null || m.aimed <= 0f && s.kind == ViewSight.Kind.IRON) {
+            direction.set(camera.direction);
+        } else {
+            world().transforms().getWorldMatrix(entity, matrix);
+            if (s.kind == ViewSight.Kind.IRON) {
+                asSeen(direction.set(s.front).mul(matrix));
+                direction.sub(camera.position).nor();
+            } else {   // along the weapon
+                direction.set(matrix.val[Matrix4.M02], matrix.val[Matrix4.M12], matrix.val[Matrix4.M22]).nor();
+            }
+        }
+        if (s != null) {
+            float deep = Math.max(1e-3f, direction.dot(camera.direction));
+            right.set(camera.direction).crs(camera.up).nor();
+            up.set(right).crs(camera.direction).nor();
+            float high = tan(camera.fieldOfView) * deep;
+            s.x = 0.5f + 0.5f * direction.dot(right) / (high * camera.viewportWidth / camera.viewportHeight);
+            s.y = 0.5f + 0.5f * direction.dot(up) / high;
+        }
     }
 
     private void move(ViewModel m, float yaw, float pitch, float delta) {
@@ -139,7 +244,11 @@ public final class ViewModelSystem extends EntitySystem {
             throw new IllegalArgumentException("muzzle: entity " + entity + " has no ViewModel");
         }
         world().transforms().getWorldMatrix(entity, matrix);
-        out.set(m.muzzle).mul(matrix);
+        asSeen(out.set(m.muzzle).mul(matrix));
+    }
+
+    /** From where a point of a weapon is to where the main camera sees it. */
+    private void asSeen(Vector3 out) {
         if (renderer.nearLayer() < 0) {
             return;
         }

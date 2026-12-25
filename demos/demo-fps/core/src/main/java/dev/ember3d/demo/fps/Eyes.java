@@ -8,6 +8,8 @@ import dev.ember3d.camera.FirstPersonCamera;
 import dev.ember3d.camera.FirstPersonCameraSystem;
 import dev.ember3d.camera.ViewModel;
 import dev.ember3d.camera.ViewModelSystem;
+import dev.ember3d.demo.shooter.Gun;
+import dev.ember3d.demo.shooter.LevelPlay;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.input.Input;
@@ -34,7 +36,7 @@ final class Eyes {
     private static final String[] MODELS = {"model.held-pistol", "model.held-rifle", "model.held-launcher"};
 
     final FirstPersonCamera camera;
-    private final DepotPlay play;
+    private final LevelPlay play;
     private final EngineContext context;
     private final World world;
     private final ViewModelSystem views;
@@ -50,7 +52,7 @@ final class Eyes {
     /** Towards whom a finger is helped; off with a mouse and a stick. */
     boolean aimHelp = true;
 
-    Eyes(World world, EngineContext context, DepotPlay play) {
+    Eyes(World world, EngineContext context, LevelPlay play) {
         this.world = world;
         this.context = context;
         this.play = play;

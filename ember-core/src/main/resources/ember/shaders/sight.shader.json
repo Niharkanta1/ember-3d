@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "ember/sight.frag",
+  "features": [
+    "skinned", "instanced", "transparent"
+  ],
+  "params": {
+    "color": { "type": "color", "default": "#ff2a18" },
+    "brightness": { "type": "float", "default": 6 },
+    "at": { "type": "vec2", "default": [0.5, 0.5] },
+    "size": { "type": "float", "default": 0.0035 },
+    "glass": { "type": "color", "default": "#3c5a5c26" }
+  },
+  "tiers": [ "LOW_POLY", "SEMIREALISTIC" ],
+  "fallback": "ember.unlit"
+}

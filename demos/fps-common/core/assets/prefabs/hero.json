@@ -1,0 +1,24 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.person-player"},
+  "Animator": {},
+  "AnimationStates": {"states": "asm.person"},
+  "CharacterAnimation": {},
+  "CapsuleBody": {"radius": 0.3, "height": 1.78, "layer": 1, "mask": -17},
+  "CharacterController": {"speed": 4.6},
+  "Crouch": {"height": 1.2, "speedShare": 0.45},
+  "Team": {"id": 1},
+  "Hurtbox": {},
+  "HitParts": {"names": ["body", "head"], "from": [0, 1.5], "to": [1.5, 1.95], "factors": [1, 1.5]},
+  "Health": {"max": 130, "invulnerableSeconds": 0},
+  "AimBody": {"second": [0.0245, -0.0264, 0.2348], "secondTurn": [-24.04, 65.18, -0.01], "carries": true},
+  "FootIk": {}
+ },
+ "children": [
+  {"name": "rifle", "components": {"Model": {"asset": "model.gun-rifle-dot", "visible": true}, "BoneAttachment": {"bone": "grip.r"}}},
+  {"name": "pistol", "components": {"Model": {"asset": "model.gun-pistol-iron", "visible": false}, "BoneAttachment": {"bone": "grip.r"}}},
+  {"name": "marksman", "components": {"Model": {"asset": "model.gun-marksman-scope", "visible": false}, "BoneAttachment": {"bone": "grip.r"}}}
+ ]
+}

@@ -44,6 +44,11 @@ final class ShapeHandles {
         }
     }
 
+    /** Takes a dot's new value. */
+    interface Change {
+        void accept(String component, String field, JsonValue value);
+    }
+
     private List<Dot> dots = List.of();
     private int taken = -1;
     private int over = -1;
@@ -149,13 +154,14 @@ final class ShapeHandles {
     /**
      * The pointer, once per frame: takes a dot, drags it and lets it go.
      *
+     * @param all the dots there are now
      * @param free whether a press in the view is for this
      * @param step in metres, or 0
      * @return whether the pointer is this one's
      */
-    boolean pointer(MapEditor map, TransformTool.View tools, ViewArea view, boolean free, float step) {
+    boolean pointer(List<Dot> all, Change change, TransformTool.View tools, ViewArea view, boolean free, float step) {
         if (taken < 0) {
-            dots = of(map.world(), map.mainEntity());
+            dots = all;
         }
         float x = ImGui.getMousePosX() - view.x();
         float y = ImGui.getMousePosY() - view.y();
@@ -173,7 +179,7 @@ final class ShapeHandles {
         if (ImGui.getIO().getMouseDeltaX() != 0f || ImGui.getIO().getMouseDeltaY() != 0f) {
             float to = nearest(dot.from, dot.along, tools.ray(x, y));
             to = step > 0f ? Math.round(to / step) * step : to;
-            map.setValue(dot.component, dot.field, dot.value.of(to));
+            change.accept(dot.component, dot.field, dot.value.of(to));
         }
         return true;
     }
@@ -195,11 +201,14 @@ final class ShapeHandles {
 
     /** Draws the dots and what they belong to. */
     void shapes(World world, int entity, PerspectiveCamera camera, DebugOverlay debug) {
-        List<Dot> now = of(world, entity);
+        dots(of(world, entity), camera, debug);
+        LightShapes.draw(world, entity, debug);
+    }
+
+    void dots(List<Dot> now, PerspectiveCamera camera, DebugOverlay debug) {
         for (int i = 0; i < now.size(); i++) {
             Vector3 at = now.get(i).at();
             debug.sphere(at.x, at.y, at.z, camera.position.dst(at) * 0.008f, i == taken || i == over ? TAKEN : DOT);
         }
-        LightShapes.draw(world, entity, debug);
     }
 }

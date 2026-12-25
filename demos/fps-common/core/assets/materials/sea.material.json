@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {"color": "tex.asphalt_color", "normal": "tex.concrete_normalgl", "tint": "#1c2a34", "triplanar": true, "metres": 9, "bump": 0.8, "rough": 0.12} }

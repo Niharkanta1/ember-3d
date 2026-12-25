@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {"color": "tex.polymer_color", "normal": "tex.polymer_normalgl", "orm": "tex.polymer_orm", "tint": "#b01c14"} }

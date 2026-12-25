@@ -1,0 +1,14 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.held-marksman-scope"},
+  "Animator": {"clip": "idle"},
+  "ViewModel": {"hip": [0.09, -0.15, 0.33], "muzzle": [0, 0.042, 0.67], "weight": 1.8, "swayTurn": 0.35, "swayRoll": 0.35, "length": 1.0, "kick": 0.07, "kickTurn": 4, "lowerBy": 0.42},
+  "ViewSight": {"kind": "SCOPE", "zoom": 8, "place": [0, 0.105, -0.056], "eyeDistance": 0.075, "radius": 0.0172},
+  "Weapon": {"hitscan": true, "radius": 0, "loudness": 40, "knockback": 0, "push": 110, "impactEffect": "effect.hit", "damage": 85, "rate": 0.85, "range": 400, "spread": 1.2, "falloffStart": 150, "falloffEnd": 350, "falloffDamage": 0.7, "fireSound": "sfx.marksman"},
+  "Ammo": {"magazine": 5, "loaded": 5, "reserve": 30},
+  "Recoil": {"up": 2.4, "aside": 0.3, "spreadPerShot": 0},
+  "ReloadSteps": {"outSeconds": 0.8, "inSeconds": 1.0, "boltSeconds": 0.9}
+ }
+}

@@ -35,7 +35,8 @@ public final class MaterialLibrary implements Materials {
     /** The built-in shaders, by ID; their files are {@code ember/shaders/<name>.shader.json} on the classpath. */
     public static final List<String> BUILT_IN = List.of("ember.pbr", "ember.toon", "ember.unlit", "ember.emissive",
             "ember.water", "ember.dissolve", "ember.scroll", "ember.rim", "ember.hologram", "ember.grass",
-            "ember.ground", "ember.terrain", "ember.terrain_pbr", "ember.surface", "ember.surface_worn");
+            "ember.ground", "ember.terrain", "ember.terrain_pbr", "ember.surface", "ember.surface_worn",
+            "ember.sight", "ember.scope");
     /** The built-in post effect shaders (F3-014), files as the material shaders'. */
     public static final List<String> BUILT_IN_POST = List.of("ember.glow", "ember.pixelate", "ember.grade",
             "ember.vignette", "ember.fade", "ember.edges", "ember.fxaa", "ember.focus", "ember.motion");

@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.gun-rifle-dot"},
+  "Weapon": {"hitscan": true, "radius": 0, "loudness": 25, "knockback": 0, "push": 40, "impactEffect": "effect.hit", "damage": 18, "rate": 10, "range": 250, "spread": 0.7, "falloffStart": 30, "falloffEnd": 80, "falloffDamage": 0.6, "fireSound": "sfx.rifle"},
+  "Ammo": {"magazine": 30, "loaded": 30, "reserve": 180},
+  "Recoil": {"up": 0.55, "aside": 0.25},
+  "ReloadSteps": {"outSeconds": 0.7, "inSeconds": 0.9, "boltSeconds": 0.55}
+ }
+}

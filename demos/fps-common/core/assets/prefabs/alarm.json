@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.block", "material": "material.lamp_red"}
+ },
+ "children": [
+  {"name": "light", "position": [0, 0, 0.3], "components": {"PointLight": {"color": "#ff3018", "intensity": 7, "range": 8}}}
+ ]
+}

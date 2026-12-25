@@ -264,9 +264,30 @@ def cloth():
     return height, shade(rgb("#c8c5bd"), weave * 0.35 - 0.25 + fuzz * 0.1), 0.95 - weave * 0.05, 0
 
 
+def satin():
+    """Blasted and coated metal of tools and weapons, handled for years; white, a tint gives its colour."""
+    blasted, large = clouds(141, 256, 2), clouds(142, 5, 5)
+    lines = smooth(0.4, 0.6, clouds(143, 6, 5, down=90, rough=0.75)) * smooth(-0.1, 0.4, clouds(144, 5, 3))
+    lines = np.maximum(lines, smooth(0.42, 0.6, clouds(145, 110, 3, down=5)) * smooth(0.0, 0.4, clouds(146, 6, 2)))
+    greasy = smooth(-0.1, 0.5, large)
+    height = blasted * 0.000012 - lines * 0.00002
+    color = shade(rgb("#b9babd"), large * 0.08 + lines * 0.5 + blasted * 0.06)
+    return height, color, 0.44 + greasy * 0.14 + blasted * 0.03 - lines * 0.12, 0.92
+
+
+def polymer():
+    """Rough plastic of grips; white, a tint gives its colour."""
+    number = stones(151, 96)
+    pebbles = smooth(0.05, 0.6, number[1] - number[0])
+    large, scuff = clouds(152, 4, 5), smooth(0.35, 0.7, clouds(153, 9, 5, rough=0.65))
+    height = pebbles * 0.00012 * (1 - scuff * 0.7)
+    return height, shade(rgb("#c4c4c4"), large * 0.07 + scuff * 0.14 - (1 - pebbles) * 0.12), 0.7 - scuff * 0.14, 0
+
+
 SURFACES = {"concrete": (concrete, 3.0), "floor": (floor, 4.0), "brick": (brick, 1.25), "asphalt": (asphalt, 2.0),
             "gravel": (gravel, 2.0), "plaster": (plaster, 3.0), "paint": (paint, 2.0), "rust": (rust, 1.5),
-            "tread": (tread, 1.0), "planks": (planks, 1.2), "tiles": (tiles, 1.6), "cloth": (cloth, 0.25)}
+            "tread": (tread, 1.0), "planks": (planks, 1.2), "tiles": (tiles, 1.6), "cloth": (cloth, 0.25),
+            "satin": (satin, 0.25), "polymer": (polymer, 0.12)}
 
 
 # ---- What is read off the relief ----
@@ -382,7 +403,8 @@ def set_of(name, end=""):
 
 # ---- Skies ----
 
-SKIES = {"day": (42, 0.35), "evening": (4, 1.6), "dusk": (-3.5, 2.2)}      # the sun's height, how hazy it is
+# the sun's height, how hazy it is
+SKIES = {"day": (42, 0.35), "late": (13, 1.2), "evening": (4, 1.6), "dusk": (-3.5, 2.2)}
 
 
 def sky(path, elevation, haze):

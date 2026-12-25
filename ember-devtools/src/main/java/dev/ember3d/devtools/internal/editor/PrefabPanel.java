@@ -99,6 +99,8 @@ final class PrefabPanel {
     List<PrefabDocument> others = List.of();
     /** Null where there are none, as in a game's dev build. */
     Pictures pictures;
+    /** Looks at the prefab as whoever holds it does, aimed or not (F3-163); null where that is not offered. */
+    Consumer<Boolean> lookFrom;
     Names names = (document, component, field) -> null;
     private int changedPart;    // of the vector that was changed last, or -1
 
@@ -397,6 +399,15 @@ final class PrefabPanel {
         } else if (open && type != null && data.isObject()) {
             if (fit != null && !fit.values(name).isEmpty()) {
                 fit(document, name);
+            }
+            if (name.equals("ViewModel") && lookFrom != null) {
+                if (ImGui.button("Look from the hip")) {
+                    lookFrom.accept(false);
+                }
+                ImGui.sameLine();
+                if (ImGui.button("Look through the sight")) {
+                    lookFrom.accept(true);
+                }
             }
             if (type.params()) {
                 for (JsonValue v = data.child; v != null; v = v.next) {

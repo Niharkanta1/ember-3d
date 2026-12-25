@@ -1,6 +1,7 @@
 package dev.ember3d.render.internal;
 
 import dev.ember3d.assets.internal.ShaderFiles.ShaderFile;
+import java.util.regex.Pattern;
 
 /**
  * A shader as the renderer draws it (F3-011): the ID materials name, the shader file drawn (after the tier fallback)
@@ -8,6 +9,9 @@ import dev.ember3d.assets.internal.ShaderFiles.ShaderFile;
  * variants of an old entry never match again.
  */
 final class ShaderEntry {
+
+    /** A parameter's picture that is read by the model's coordinates. */
+    private static final Pattern LAYS = Pattern.compile("texture\\(u_\\w+, [^;]*v_texCoord0");
 
     /** The ID a material or the default shader names. */
     final String id;
@@ -48,7 +52,8 @@ final class ShaderEntry {
         this.problem = problem;
         String v = vertex == null ? "" : vertex.text.replaceAll("//.*", "")
                 .replaceAll("uniform \\w+ u_wind;", "");
-        this.laysPictures = fragment != null && fragment.text.contains("void ember_surface()");
+        this.laysPictures = fragment != null && (fragment.text.contains("void ember_surface()")
+                || LAYS.matcher(fragment.text).find());
         this.moves = v.contains("#define EMBER_VERTEX_OFFSET") || v.contains("u_wind");
         this.joins = problem == null && !moves && !v.contains("#define EMBER_LOCAL") && !v.contains("u_worldTrans[")
                 && !v.contains("u_worldTrans *") && !v.contains("(u_worldTrans)");

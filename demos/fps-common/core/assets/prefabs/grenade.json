@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.grenade"},
+  "RigidBody": {"type": "DYNAMIC", "shape": "SPHERE", "radius": 0.06, "mass": 0.5, "bounce": 0.3, "friction": 0.9, "angularDamping": 0.8, "linearDamping": 0.1, "fast": true, "layer": 5, "mask": 1}
+ }
+}

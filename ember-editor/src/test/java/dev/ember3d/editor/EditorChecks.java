@@ -372,6 +372,16 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("make-tps".equals(System.getProperty("ember.checks.part"))) {   // after demo-tps's make_dock.py
+            dock(true);
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("tps".equals(System.getProperty("ember.checks.part"))) {
+            dock(false);
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("fps".equals(System.getProperty("ember.checks.part"))) {   // F3-131, criterion 3
             depot(false);
             then(() -> Gdx.app.exit());
@@ -2434,6 +2444,30 @@ public final class EditorChecks {
     }
 
     /** The first-person demo's level opens without problems and is played with F5. */
+    /** The Dry Dock of demo-tps (F3-164): it opens, is baked, and F5 plays it. */
+    private void dock(boolean bakes) {
+        open("demo-tps");
+        steps.add(new Step(() -> frames > 6000 || frames >= 60 && program.host() != null && program.activeId() != null, () ->
+                program.activate("map.dock")));
+        after(60, () -> expect(program.host().tools().editing() && "map.dock".equals(program.activeId())
+                && mapProblems().isEmpty(), "the Dry Dock opens: " + mapProblems()));
+        after(3, () -> command("panel.navigation"));
+        if (bakes) {
+            bake();
+        }
+        after(20, () -> expect(program.navPanel().baked() == NavPanel.Baked.CURRENT, "the Dry Dock is baked, "
+                + program.navPanel().baked()));
+        after(3, () -> command("panel.navigation"));
+        picture("tps-map", 40);
+        after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+        steps.add(new Step(() -> frames > 900 || frames > 3 && program.play().isShown(), () -> { }));
+        steps.add(new Step(() -> frames > 1500 || frames > 300 && steered(), () -> expect(program.play().isRunning()
+                && steered(), "it must play: " + program.play().error())));
+        picture("tps-played", 60);
+        after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+        after(20, () -> { });
+    }
+
     private void depot(boolean bakes) {
         open("demo-fps");
         steps.add(new Step(() -> frames >= 60 && program.host() != null && program.activeId() != null, () ->
@@ -3771,7 +3805,7 @@ public final class EditorChecks {
         steps.add(new Step(() -> program.activeId() != null, () -> { }));
         after(30, () -> {
             Path folder = Path.of("build/checks-surface");
-            Path from = Path.of("../demos/demo-tps/core/assets/textures");
+            Path from = Path.of("../demos/fps-common/core/assets/textures");
             try {
                 java.nio.file.Files.createDirectories(folder);
                 for (String[] name : new String[][] {{"brick_Color.jpg", "wall_basecolor.jpg"},

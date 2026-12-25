@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "ember/scope.frag",
+  "features": [ "skinned", "instanced" ],
+  "params": {
+    "picture": { "type": "texture" },
+    "on": { "type": "float", "default": 0 },
+    "eye": { "type": "vec2", "default": [0, 0] },
+    "line": { "type": "float", "default": 0.0035 },
+    "gap": { "type": "float", "default": 0.02 },
+    "color": { "type": "color", "default": "#050505" },
+    "dark": { "type": "color", "default": "#06090c" }
+  },
+  "tiers": [ "LOW_POLY", "SEMIREALISTIC" ],
+  "fallback": "ember.unlit"
+}

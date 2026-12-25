@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.desk", "fixed": true},
+  "RigidBody": {"type": "STATIC", "shape": "BOX", "halfExtents": [0.8, 0.6, 0.4], "offset": [0, 0.6, 0]},
+  "MeshObstacle": {"shape": "BOX", "halfSize": [0.8300000000000001, 0.6, 0.43000000000000005], "offset": [0, 0.6, 0]}
+ }
+}

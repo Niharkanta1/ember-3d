@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {"color": "tex.paint_color", "normal": "tex.paint_normalgl", "orm": "tex.paint_orm", "tint": "#3d5a80", "repeat": [1, 1]} }

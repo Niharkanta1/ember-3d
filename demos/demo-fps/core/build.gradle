@@ -6,12 +6,7 @@ description = 'First-person demo (F3-131): the Depot, a level with squads in cov
 
 dependencies {
     api project(':ember-core')
-    implementation project(':ember-physics')
-    implementation project(':ember-nav')
-    implementation project(':kits:kit-physics')
-    implementation project(':kits:kit-nav')
+    implementation project(':demos:fps-common:core')   // what plays: rules, soldiers, scripts (F3-165)
     testImplementation testFixtures(project(':ember-core'))
-    testImplementation libs.gdx.backend.headless   // the level without a window
-    testRuntimeOnly libs.xjolt.desktop
-    testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+    testImplementation testFixtures(project(':demos:fps-common:core'))   // the level without a window
 }

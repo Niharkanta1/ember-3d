@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {"color": "tex.stripes", "orm": "tex.paint_orm", "normal": "tex.paint_normalgl", "repeat": [2.5, 2.5]} }

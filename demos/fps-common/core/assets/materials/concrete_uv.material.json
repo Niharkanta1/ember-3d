@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {"color": "tex.concrete_color", "normal": "tex.concrete_normalgl", "orm": "tex.concrete_orm", "tint": "#c4c1b8", "repeat": [0.5, 0.5]} }

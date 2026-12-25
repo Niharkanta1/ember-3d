@@ -38,7 +38,8 @@ class EmberShaderProvider extends PBRShaderProvider {
     static final int WINDOW_SPLIT = 2;
     private static final String TEXTURED = "#define textureFlag\n";
     private static final java.util.Set<String> SPLIT = java.util.Set.of("ember.toon", "ember.pbr", "ember.unlit",
-            "ember.surface", "ember.surface_worn");
+            "ember.surface", "ember.surface_worn",
+            "ember.sight", "ember.scope");
     /** Looking for or compiling the depth shader of {@link #WINDOW_SPLIT}. */
     boolean depthPass;
     private Texture white;

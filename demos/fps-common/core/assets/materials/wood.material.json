@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {"color": "tex.planks_color", "normal": "tex.planks_normalgl", "orm": "tex.planks_orm", "tint": "#c8a878", "repeat": [0.7, 0.7]} }

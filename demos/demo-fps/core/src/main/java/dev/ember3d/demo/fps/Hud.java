@@ -10,6 +10,8 @@ import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
+import dev.ember3d.demo.shooter.Gun;
+import dev.ember3d.demo.shooter.LevelPlay;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.EventBus;
 import dev.ember3d.kit.combat.HitscanHit;
@@ -29,7 +31,7 @@ final class Hud {
     private static final float HURT_SECONDS = 1.3f;
     private static final int HURTS = 4;
 
-    private final DepotPlay play;
+    private final LevelPlay play;
     private final Eyes eyes;
     private final Ui ui;
     private final HudBar health;
@@ -48,7 +50,7 @@ final class Hud {
     private final float[] hurtLeft = new float[HURTS];
     private int nextHurt;
 
-    Hud(Ui ui, World world, EventBus events, DepotPlay play, Eyes eyes) {
+    Hud(Ui ui, World world, EventBus events, LevelPlay play, Eyes eyes) {
         this.ui = ui;
         this.play = play;
         this.eyes = eyes;

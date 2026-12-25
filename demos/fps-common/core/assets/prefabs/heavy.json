@@ -1,0 +1,24 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.person-heavy"},
+  "Animator": {},
+  "AnimationStates": {"states": "asm.person"},
+  "CharacterAnimation": {},
+  "CapsuleBody": {"radius": 0.3, "height": 1.85, "layer": 1, "mask": -17},
+  "CharacterController": {"speed": 1.5, "turnSpeed": 50, "takesKnockback": false},
+  "Intent": {},
+  "Walker": {},
+  "Team": {"id": 2},
+  "Hurtbox": {},
+  "HitParts": {"names": ["body", "head"], "from": [0, 1.5], "to": [1.5, 1.95], "factors": [1, 2.2]},
+  "Health": {"max": 240, "invulnerableSeconds": 0},
+  "Senses": {"range": 32, "fieldOfView": 170, "eyeHeight": 1.65, "interval": 0.15, "memorySeconds": 20},
+  "Weapon": {"hitscan": true, "radius": 0, "muzzleHeight": 1.42, "muzzleDistance": 0.75, "push": 15, "knockback": 0, "loudness": 0, "impactEffect": "effect.hit", "damage": 4, "rate": 1.2, "count": 5, "arc": 7, "range": 40, "spread": 1.5, "falloffStart": 8, "falloffEnd": 24, "falloffDamage": 0.3, "fireSound": "sfx.heavy"},
+  "Brain": {"state": "guard"}
+ },
+ "children": [
+  {"name": "gun", "components": {"Model": {"asset": "model.gun-pistol-iron"}, "BoneAttachment": {"bone": "grip.r"}}}
+ ]
+}

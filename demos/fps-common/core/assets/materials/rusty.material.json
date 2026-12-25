@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {"color": "tex.rust_color", "normal": "tex.rust_normalgl", "orm": "tex.rust_orm", "tint": "#c8b0a0", "repeat": [0.7, 0.7]} }

@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.badlogic.gdx.math.RandomXS128;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
+import dev.ember3d.demo.shooter.LevelPlay;
+import dev.ember3d.demo.shooter.PlayedLevel;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.kit.ai.CoverKind;
 import dev.ember3d.kit.character.Crouch;
@@ -18,13 +20,19 @@ import dev.ember3d.kit.physics.PhysicsShots;
 import org.junit.jupiter.api.Test;
 
 /** Finds, takes and keeps to the edges of the Depot's covers (F3-162, criteria 1 and 3). */
-class CoverEdgeTest extends PlayedDepot {
+class CoverEdgeTest extends PlayedLevel {
 
     private PhysicsShots shots;
     private CoverEdges edges;
     private CoverMover mover;
 
     CoverEdgeTest() throws Exception {
+        super(new FpsComponents(), FpsDemo.DEPOT);
+    }
+
+    @Override
+    protected LevelPlay.Cast cast() {
+        return FpsDemo.cast();
     }
 
     private void withCover() throws InterruptedException {

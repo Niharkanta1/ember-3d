@@ -1,0 +1,242 @@
+{
+ "version": 1,
+ "parameters": {
+  "speed": "float",
+  "ahead": "float",
+  "aside": "float",
+  "rise": "float",
+  "grounded": "bool",
+  "land": "trigger",
+  "crouch": "bool"
+ },
+ "initial": "move",
+ "states": {
+  "move": {
+   "blend": "speed",
+   "clips": [
+    {
+     "at": 0,
+     "clip": "Idle"
+    },
+    {
+     "at": 1.7,
+     "clip": "Walking_A"
+    },
+    {
+     "at": 6,
+     "clip": "Running_A",
+     "speed": 0.72
+    }
+   ]
+  },
+  "back": {
+   "blend": "speed",
+   "fade": 0.15,
+   "clips": [
+    {
+     "at": 0.3,
+     "clip": "Idle"
+    },
+    {
+     "at": 1.7,
+     "clip": "Walking_Backwards"
+    },
+    {
+     "at": 3.4,
+     "clip": "Walking_Backwards",
+     "speed": 1.7
+    }
+   ]
+  },
+  "left": {
+   "blend": "speed",
+   "fade": 0.15,
+   "clips": [
+    {
+     "at": 0.3,
+     "clip": "Idle"
+    },
+    {
+     "at": 4,
+     "clip": "Running_Strafe_Left",
+     "speed": 0.75
+    }
+   ]
+  },
+  "right": {
+   "blend": "speed",
+   "fade": 0.15,
+   "clips": [
+    {
+     "at": 0.3,
+     "clip": "Idle"
+    },
+    {
+     "at": 4,
+     "clip": "Running_Strafe_Right",
+     "speed": 0.75
+    }
+   ]
+  },
+  "crouch": {
+   "blend": "speed",
+   "fade": 0.18,
+   "clips": [
+    {
+     "at": 0,
+     "clip": "Crouch_Idle"
+    },
+    {
+     "at": 1.7,
+     "clip": "Crouch_Walk"
+    }
+   ]
+  },
+  "crouch_back": {
+   "blend": "speed",
+   "fade": 0.18,
+   "clips": [
+    {
+     "at": 0.2,
+     "clip": "Crouch_Idle"
+    },
+    {
+     "at": 1.7,
+     "clip": "Crouch_Back"
+    }
+   ]
+  },
+  "rise": {
+   "clip": "Jump_Start",
+   "loop": false,
+   "fade": 0.05
+  },
+  "fall": {
+   "clip": "Jump_Idle"
+  },
+  "land": {
+   "clip": "Jump_Land",
+   "loop": false,
+   "fade": 0.05
+  }
+ },
+ "transitions": [
+  {
+   "from": [
+    "move",
+    "back",
+    "left",
+    "right",
+    "land"
+   ],
+   "to": "crouch",
+   "when": "crouch"
+  },
+  {
+   "from": [
+    "crouch",
+    "crouch_back"
+   ],
+   "to": "move",
+   "when": "!crouch"
+  },
+  {
+   "from": "crouch",
+   "to": "crouch_back",
+   "when": "ahead < -0.5"
+  },
+  {
+   "from": "crouch_back",
+   "to": "crouch",
+   "when": "ahead > -0.3"
+  },
+  {
+   "from": [
+    "rise",
+    "fall"
+   ],
+   "to": "land",
+   "when": "land"
+  },
+  {
+   "from": [
+    "rise",
+    "fall"
+   ],
+   "to": "move",
+   "when": "grounded"
+  },
+  {
+   "from": [
+    "move",
+    "back",
+    "left",
+    "right",
+    "land"
+   ],
+   "to": "rise",
+   "when": "!grounded && rise > 1"
+  },
+  {
+   "from": [
+    "move",
+    "back",
+    "left",
+    "right",
+    "land"
+   ],
+   "to": "fall",
+   "when": "!grounded && rise < -2.5"
+  },
+  {
+   "from": "rise",
+   "to": "fall",
+   "when": "rise < 0"
+  },
+  {
+   "from": "land",
+   "to": "move",
+   "when": "finished"
+  },
+  {
+   "from": [
+    "move",
+    "left",
+    "right"
+   ],
+   "to": "back",
+   "when": "ahead < -0.8"
+  },
+  {
+   "from": [
+    "move",
+    "right"
+   ],
+   "to": "left",
+   "when": "aside < -1.2 && ahead < 1.6 && ahead > -0.8"
+  },
+  {
+   "from": [
+    "move",
+    "left"
+   ],
+   "to": "right",
+   "when": "aside > 1.2 && ahead < 1.6 && ahead > -0.8"
+  },
+  {
+   "from": "back",
+   "to": "move",
+   "when": "ahead > -0.4"
+  },
+  {
+   "from": "left",
+   "to": "move",
+   "when": "aside > -0.7 || ahead > 2.2"
+  },
+  {
+   "from": "right",
+   "to": "move",
+   "when": "aside < 0.7 || ahead > 2.2"
+  }
+ ]
+}

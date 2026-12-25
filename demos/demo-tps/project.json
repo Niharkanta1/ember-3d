@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "name": "Third-person demo",
+  "core": ":demos:demo-tps:core",
+  "assets": "../fps-common/core/assets",
+  "project": "dev.ember3d.demo.tps.TpsProject",
+  "startMap": "map.dock"
+}

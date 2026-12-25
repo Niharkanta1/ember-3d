@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.pipes", "fixed": true},
+  "RigidBody": {"type": "STATIC", "shape": "BOX", "halfExtents": [2.5, 0.62, 0.98], "offset": [0, 0.62, 0]},
+  "MeshObstacle": {"shape": "BOX", "halfSize": [2.53, 0.62, 1.01], "offset": [0, 0.62, 0]}
+ }
+}

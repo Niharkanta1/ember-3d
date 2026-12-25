@@ -1,0 +1,10 @@
+{
+ "radius": 4.5,
+ "damage": 100,
+ "push": 420,
+ "upward": 0.35,
+ "coverShare": 0.1,
+ "effect": "effect.blast",
+ "sound": "sfx.blast",
+ "shake": 0.5
+}

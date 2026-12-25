@@ -63,10 +63,10 @@ Base package `dev.ember3d`; short form `ember.core` and so on.
 | `ember.data` | Component registry, prefabs, Vector3/Quaternion field kinds, keep rules, component schema; level words and drawings that modules add to components (F3-062) | ported (I3-030, done) |
 | `ember.app` | Composition root: `EmberGame`, `EngineContext`, `EngineConfig`, scenes, engine settings | ported (I3-040, done) |
 | `ember.render` | The shader and material system (ADR3-011): shader assets, GLSL chunks, materials, frame graph, post effects, effects library; models and scenes (gdx-gltf), shading models (PBR and `TOON`, ADR3-010), outlines, lights, shadows, decals, instancing, environment (sky, IBL, fog), LOD, culling, render passes, post-processing | minimal `Renderer` (camera, clear, screen, tier) since I3-040; `Model` and the world pass since I3-100 (F3-010); picking with rays since I3-200 (F3-020); sky and environment files since I3-792 (F3-072), low fog, soft shadows and `GroundShadow` since I3-794 (F3-073); `Flicker` and `LightCone` since I3-796 (F3-074); several cameras (`RenderViews`) since I3-1152 (F3-123); post effects and days in environment files, `EnvironmentArea` since I3-1155 (F3-124); `DetailLevels` and `Model.tint` since I3-1500 (F3-143); `Exposure` and `ToneMap` since I3-1600 (F3-153); the rest planned (Phase 1, 10) |
-| `ember.camera` | Camera rigs: top-down, orbit, follow, first person, side view, RTS; shake; collision through a probe interface | top-down, orbit and shake since I3-190 (F3-019); follow, side view, zones and the probe since I3-760 (F3-066); first person since F3-127, strategy since I3-1510 (F3-144), over the shoulder since I3-1680 (F3-161) |
+| `ember.camera` | Camera rigs: top-down, orbit, follow, first person, side view, RTS; shake; collision through a probe interface | top-down, orbit and shake since I3-190 (F3-019); follow, side view, zones and the probe since I3-760 (F3-066); first person since F3-127, strategy since I3-1510 (F3-144), over the shoulder since I3-1680 (F3-161); things held before the eye with sights and a scope (`ViewModel`, `ViewSight`, F3-128, F3-163) |
 | `ember.collision` | Planar collision on the XZ plane: shapes with height ranges, spatial grid, layers, triggers, kinematic movement, casts (ADR3-005) | since I3-300 (F3-023) |
 | `ember.navgrid` | Walkability grids with heights and links, A\* paths, flow fields, obstacles (ADR3-008) | since I3-310 (F3-025); heights I3-900 (F3-086) |
-| `ember.animation` | Skeletal animation playback and cross-fades (Phase 2); layers, state machines, root motion, events (Phase 5) | playback since I3-320 (F3-026), own blender I3-770 (F3-067), layers, root motion and events I3-780 (F3-068), state machines I3-790 (F3-069), a pose taken over by other code (`PoseOverride`, I3-930, F3-089), clips baked into a picture for crowds (`BakedAnimator`, I3-1500, F3-143) |
+| `ember.animation` | Skeletal animation playback and cross-fades (Phase 2); layers, state machines, root motion, events (Phase 5) | playback since I3-320 (F3-026), own blender I3-770 (F3-067), layers, root motion and events I3-780 (F3-068), state machines I3-790 (F3-069), a pose taken over by other code (`PoseOverride`, I3-930, F3-089), clips baked into a picture for crowds (`BakedAnimator`, I3-1500, F3-143), arms and legs that reach a place (`LimbIk`, `Limbs`, I3-1680, F3-161) |
 | `ember.scene3d` | Level and room loading: glTF scene nodes to entities by custom properties, prefabs, colliders, sockets | level loading since I3-210 (F3-021), the environment of levels and maps since I3-792 (F3-072); colliders (Phase 2) and room sockets (Phase 3) planned (ADR3-006) |
 | `ember.tiles` | Tile sets and tile maps: the rules that choose pieces, merged chunk models, joined solids, changes while playing (F3-109) | since I3-1170 |
 | `ember.terrain` | Landscapes from height files: chunk models, layers, holes, questions to the ground, characters without physics on it (F3-113) | since I3-1210 |
@@ -78,8 +78,8 @@ Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-0
 | Package | Responsibility | May depend on (besides `ember-core`) | Phase |
 |---|---|---|---|
 | `kit.common` | Health, damage, triggers, pools, spawners, hit feedback, the world's clock (F3-136); shared events and small component interfaces | — | 0 (port, I3-080) |
-| `kit.character` | Character movement modes (top-down, later side view, third and first person) and abilities (dodge, later jumps, wall jumps, ledges) | `kit.common` | 2, 5 |
-| `kit.combat` | Weapons, projectiles and fire patterns, hits, damage zones, knockback, recoil | `kit.common` | 2 |
+| `kit.character` | Character movement modes (top-down, later side view, third and first person) and abilities (dodge, later jumps, wall jumps, ledges); aiming with the upper body and feet on uneven ground (F3-161) | `kit.common` | 2, 5, 10 |
+| `kit.combat` | Weapons, projectiles and fire patterns, hits, damage zones, knockback, recoil; shots from the shoulder (F3-161), reloading in steps and parts of weapons (F3-163) | `kit.common` | 2, 10 |
 | `kit.ai` | Perception, state machines and behaviour trees, swarm movement, walkers on any `NavBackend` (F3-100), cover and squads (F3-130), people with a day (F3-136) | `kit.common` | 2, 6 |
 | `kit.procgen` | Seeded room-graph generation from room modules, sectors, layout rules (ADR3-006); dungeons of tiles (F3-111) | `kit.common` | 3 |
 | `kit.stats` | Attributes and modifiers (upgrades, buffs) | `kit.common` | 4 |
@@ -110,8 +110,9 @@ Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-0
 8. Optional engine modules (`ember-physics`, `ember-nav`) depend only on `ember-core`. Kit code that needs them goes in
    a bridge module (`kit-physics`, `kit-nav`), as Ember2D's `kit-platformer-box2d`. The kit has an
    interface for it (`CharacterBackend`), which the bridge fulfils and a test can replace.
-9. Games and demos may depend on any engine module and kit. Nothing depends on a game or a demo, with one exception:
-   the cores of demos may use `demos/platformer-common/core`, what both platformer demos share (F3-070).
+9. Games and demos may depend on any engine module and kit. Nothing depends on a game or a demo, with two exceptions:
+   the cores of demos may use `demos/platformer-common/core`, what both platformer demos share (F3-070), and
+   `demos/fps-common/core`, what the shooters share (F3-165).
 10. Android-safe Java only in `ember-core`, the kits and game and demo cores; file access only in `ember.assets` and
     `ember.save`; reflection only in `ember.data`.
 11. `internal` packages are not public API; public types carry `@PublicApi`.

@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.gun-marksman-scope"},
+  "Weapon": {"hitscan": true, "radius": 0, "loudness": 40, "knockback": 0, "push": 110, "impactEffect": "effect.hit", "damage": 85, "rate": 0.85, "range": 400, "spread": 1.2, "falloffStart": 150, "falloffEnd": 350, "falloffDamage": 0.7, "fireSound": "sfx.marksman"},
+  "Ammo": {"magazine": 5, "loaded": 5, "reserve": 30},
+  "Recoil": {"up": 2.4, "aside": 0.3, "spreadPerShot": 0},
+  "ReloadSteps": {"outSeconds": 0.8, "inSeconds": 1.0, "boltSeconds": 0.9}
+ }
+}

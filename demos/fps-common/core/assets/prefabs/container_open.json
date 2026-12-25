@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.container_open", "fixed": true},
+  "RigidBody": {"type": "STATIC", "shape": "MESH", "model": "model.container_open"}
+ },
+ "children": [
+  {"name": "left", "position": [1.2, 1.3, 0.0], "components": {"MeshObstacle": {"shape": "BOX", "halfSize": [0.09, 1.3, 4.1]}}},
+  {"name": "right", "position": [-1.2, 1.3, 0.0], "components": {"MeshObstacle": {"shape": "BOX", "halfSize": [0.09, 1.3, 4.1]}}}
+ ]
+}

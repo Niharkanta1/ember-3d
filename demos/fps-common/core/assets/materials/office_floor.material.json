@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {"color": "tex.tiles_color", "normal": "tex.tiles_normalgl", "orm": "tex.tiles_orm", "tint": "#8f9694", "triplanar": true, "metres": 1.2, "detail": "tex.grain_normalgl", "detailRepeat": 4.8, "detailBump": 0.5} }

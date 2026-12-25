@@ -1,0 +1,27 @@
+plugins {
+    id 'java-library'
+    id 'java-test-fixtures'
+}
+
+description = 'What the shooters share (F3-163 to F3-165): weapons in hand, and the assets of the semirealistic ones.'
+
+// Not the group of the other modules: Gradle would take this 'core' for the 'core' of the demo that uses it.
+group = 'dev.ember3d.demo.shooter'
+base { archivesName = 'fps-common' }   // a package of a demo holds both jars
+
+dependencies {
+    api project(':ember-core')
+    api project(':ember-physics')
+    api project(':ember-nav')
+    api project(':kits:kit-gameplay')
+    api project(':kits:kit-physics')
+    api project(':kits:kit-nav')
+    testImplementation testFixtures(project(':ember-core'))
+    testFixturesApi testFixtures(project(':ember-core'))
+    testFixturesApi libs.gdx.backend.headless   // a level without a window, for the tests of the demos
+    testFixturesImplementation platform(libs.junit.bom)
+    testFixturesImplementation libs.junit.jupiter
+    testFixturesImplementation libs.assertj.core
+    testFixturesRuntimeOnly libs.xjolt.desktop
+    testFixturesRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
+}

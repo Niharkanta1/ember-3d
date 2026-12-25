@@ -1,0 +1,28 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.person-scout"},
+  "Animator": {},
+  "AnimationStates": {"states": "asm.person"},
+  "CharacterAnimation": {},
+  "CapsuleBody": {"radius": 0.3, "height": 1.78, "layer": 1, "mask": -17},
+  "CharacterController": {"speed": 4.4, "turnSpeed": 540},
+  "Intent": {},
+  "Walker": {},
+  "Team": {"id": 2},
+  "Hurtbox": {},
+  "HitParts": {"names": ["body", "head"], "from": [0, 1.5], "to": [1.5, 1.95], "factors": [1, 2.2]},
+  "Crouch": {"height": 1.2, "speedShare": 0.45},
+  "Health": {"max": 70, "invulnerableSeconds": 0},
+  "Senses": {"range": 55, "fieldOfView": 130, "eyeHeight": 1.6, "interval": 0.15, "memorySeconds": 10},
+  "Weapon": {"hitscan": true, "radius": 0, "muzzleHeight": 1.42, "muzzleDistance": 0.45, "push": 15, "knockback": 0, "loudness": 0, "impactEffect": "effect.hit", "damage": 22, "rate": 0.8, "range": 90, "spread": 1.1, "fireSound": "sfx.marksman"},
+  "Recoil": {"spreadPerShot": 0.3, "maxSpread": 3, "recovery": 5},
+  "CoverUser": {"hideSeconds": 2.6, "peekSeconds": 1.9, "peeks": 5},
+  "AimBody": {"second": [0.0245, -0.0264, 0.2348], "secondTurn": [-24.04, 65.18, -0.01], "carries": true},
+  "Brain": {"state": "guard"}
+ },
+ "children": [
+  {"name": "gun", "components": {"Model": {"asset": "model.gun-marksman-scope"}, "BoneAttachment": {"bone": "grip.r"}}}
+ ]
+}

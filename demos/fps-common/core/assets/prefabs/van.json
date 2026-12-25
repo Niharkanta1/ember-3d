@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.van", "fixed": true},
+  "RigidBody": {"type": "STATIC", "shape": "BOX", "halfExtents": [0.97, 1.1, 2.55], "offset": [0, 1.1, 0]},
+  "MeshObstacle": {"shape": "BOX", "halfSize": [1.0, 1.1, 2.5799999999999996], "offset": [0, 1.1, 0]}
+ }
+}

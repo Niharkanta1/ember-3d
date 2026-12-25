@@ -1,0 +1,7 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {
+    "color": "tex.cloth_color",
+    "normal": "tex.cloth_normalgl",
+    "orm": "tex.cloth_orm",
+    "tint": "#24262b",
+    "repeat": [2.5, 2.5] } }

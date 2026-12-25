@@ -3004,6 +3004,7 @@ public final class Editor {
             prefabPanel = new PrefabPanel(context.assets(), schema, new FitWords(context.prefabs().registry()),
                     this::changeComponents);
             prefabPanel.pictures = pictures();
+            prefabPanel.lookFrom = this::lookAsHolder;
             People people = new People(context.assets());
             DayPlans dayPlans = new DayPlans(context.assets(), null);
             prefabPanel.names = (document, component, field) -> component.equals(People.COMPONENT)
@@ -4301,6 +4302,35 @@ public final class Editor {
         });
     }
 
+    /** A dot of a weapon or tool was dragged (F3-163). */
+    private void moveEye(String component, String field, JsonValue value) {
+        changeComponents(component + "." + field, "Change " + component + "." + field, prefab,
+                (d, root) -> d.withValue(root, component, field, value));
+    }
+
+    /** What its holder sees of the open prefab (F3-163), until the camera is moved. */
+    private void lookAsHolder(boolean aimed) {
+        if (HeldShapes.has(world, document.entity(0))) {
+            fly.standAt(HeldShapes.eye(world, document.entity(0), aimed), Vector3.Z);
+            gameView = HeldShapes.FIELD_OF_VIEW;
+        }
+    }
+
+    /** For the scripted checks: looks at the open prefab as its holder does. */
+    public void holdForCheck(boolean aimed) {
+        lookAsHolder(aimed);
+    }
+
+    /** For the scripted checks: where a dot of the open prefab is in the scene view, or null. */
+    public float[] heldDotForCheck(int index) {
+        List<ShapeHandles.Dot> dots = HeldShapes.dots(world, document.entity(0));
+        if (index >= dots.size()) {
+            return null;
+        }
+        Vector2 at = tools.onScreen(dots.get(index).at());
+        return new float[] {view.x() + at.x, view.y() + at.y, dots.get(index).distance()};
+    }
+
     private void lookAsTheGame() {
         fly.standAt(gamePosition, gameDirection);
         gameView = gameFieldOfView;
@@ -4427,6 +4457,9 @@ public final class Editor {
             environment.shapes(debug, renderer.camera(), fly.focus(point));
         } else if (map != null && !map.isPlacing() && handlesShown) {
             shapeHandles.shapes(world, map.mainEntity(), renderer.camera(), debug);
+        } else if (prefab != null && handlesShown && part.isEmpty() && gameView == 0f) {
+            HeldShapes.draw(world, document.entity(0), debug);
+            shapeHandles.dots(HeldShapes.dots(world, document.entity(0)), renderer.camera(), debug);
         }
         if (figure != null) {
             figureShape(debug);
@@ -4492,7 +4525,11 @@ public final class Editor {
                     : tools.ray(ImGui.getMousePosX() - view.x(), ImGui.getMousePosY() - view.y()), free, ctrl(),
                     shift());
         } else if (map != null && !map.isPlacing() && handlesShown) {
-            onHandle |= shapeHandles.pointer(map, tools, view, free, settings.step(TransformTool.Kind.MOVE, ctrl()));
+            onHandle |= shapeHandles.pointer(ShapeHandles.of(world, map.mainEntity()), map::setValue, tools, view, free,
+                    settings.step(TransformTool.Kind.MOVE, ctrl()));
+        } else if (prefab != null && handlesShown && part.isEmpty()) {
+            onHandle |= shapeHandles.pointer(HeldShapes.dots(world, document.entity(0)), this::moveEye, tools, view, free,
+                    0f);
         }
         boolean held = environment != null && environment.isHeld() || tiles != null && tiles.isHeld()
                 || terrain != null && terrain.isHeld() || effect != null && effect.isHeld() || shapeHandles.isHeld()

@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.surface", "blend": "alpha", "depthWrite": false, "cull": "none",
+  "params": {"color": "tex.satin_color", "tint": "#8fa6b038", "rough": 0.08} }

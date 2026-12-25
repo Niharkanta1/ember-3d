@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {"color": "tex.tread_color", "normal": "tex.tread_normalgl", "orm": "tex.tread_orm", "tint": "#808488", "triplanar": true, "metres": 1, "detail": "tex.grain_normalgl", "detailRepeat": 4, "detailBump": 0.5} }

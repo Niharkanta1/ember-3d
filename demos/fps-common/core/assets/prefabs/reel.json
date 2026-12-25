@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.reel", "fixed": true},
+  "RigidBody": {"type": "STATIC", "shape": "BOX", "halfExtents": [0.55, 0.75, 0.75], "offset": [0, 0.75, 0]},
+  "MeshObstacle": {"shape": "BOX", "halfSize": [0.5800000000000001, 0.75, 0.78], "offset": [0, 0.75, 0]}
+ }
+}

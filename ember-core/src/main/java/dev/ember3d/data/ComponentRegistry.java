@@ -21,6 +21,7 @@ import dev.ember3d.camera.SideCamera;
 import dev.ember3d.camera.StrategyCamera;
 import dev.ember3d.camera.TopDownCamera;
 import dev.ember3d.camera.ViewModel;
+import dev.ember3d.camera.ViewSight;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.particles.Beam;
@@ -137,6 +138,7 @@ public final class ComponentRegistry {
         register(StrategyCamera.class, StrategyCamera::new);   // F3-144
         register(ShoulderCamera.class, ShoulderCamera::new);   // F3-161
         register(ViewModel.class, ViewModel::new);
+        register(ViewSight.class, ViewSight::new);
         register(CameraZone.class, CameraZone::new);
         registerDrawing(CameraZone.class, new CameraZoneDrawing());
         register(EnvironmentArea.class, EnvironmentArea::new);   // F3-124

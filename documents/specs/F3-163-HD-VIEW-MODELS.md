@@ -1,6 +1,6 @@
 # F3-163 — Weapons close to the eye
 
-- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
+- Status: Implemented 2026-12-25 (approved 2026-12-23); how it feels is not reviewed by the developer yet
 - Phase: 10
 - Module / package: `ember.camera`, `kit.combat`
 - Depends on: F3-128 (view model), F3-129, F3-154, F3-161 (limb IK)
@@ -57,3 +57,35 @@ The near layer at most 0.8 ms GPU; the scope's second picture at most 2.5 ms, at
 ## Risks and questions
 - **Proposed default:** three weapons made by script in Blender with rounded edges and baked normals: rifle, pistol,
   marksman's rifle. Invented ones, not copies of real makes.
+
+## Implementation notes (I3-1700, 2026-12-25)
+**Made.** `ember.camera`: `ViewModel` with `weight`, `swayTurn`, `swayRoll`, `dip`, `length` (held back from walls) and
+exact springs; `ViewSight` and `ViewSightSystem`; `ViewModelSystem.aim` says where a shot goes. Shaders `ember.sight` and
+`ember.scope`. `kit.combat`: `ReloadSteps` with the event `ReloadStep`, `WeaponPart`, `WeaponParts`. The module
+`demos/fps-common/core` (assets and `WeaponInHands`) with the scripts `make_weapons.py`, `make_sounds.py`, `shapes.py`;
+two new surfaces, `satin` and `polymer`. Prefab editor: *Look from the hip*, *Look through the sight*, dots for hip,
+sight, post, eye distance and muzzle.
+
+**Deviations**
+1. `ViewSight`, not `WeaponSight`: no engine class may be named after a kind of game (ArchitectureTest).
+2. No `motion` asset. The numbers are in the weapon's prefab, where the prefab editor shows and changes them.
+3. One model per weapon and sight (rifle with post, dot or scope; pistol; marksman's rifle with scope) instead of sights
+   put on at run time. `WeaponParts` changes the numbers; the game picks the model.
+4. Rounded edges with weighted normals instead of baked ones; the edges have a brighter metal of their own.
+5. The clip of a step is stretched to the step's seconds. *Put away* is the lowering of the `ViewModel`, without a clip.
+
+**Found on the way.** A shader that reads a picture of its own by the model's coordinates did not compile on a model
+without textures; `ember.scope` was the first such one. The renderer now asks for the coordinates then.
+
+**Checked** (`gradlew :demos:demo-fps-hd:desktop:runWeaponChecks`, `SightTest`, `ViewMotionTest`, `ReloadStepsTest`,
+`HeldShapesTest`; all passed)
+| Criterion | Result |
+|---|---|
+| 1 | `SightTest`: through dot, cross and post within half a pixel at 10, 50 and 200 m while it sways |
+| 2 | Window check: in the wall's shadow the sleeve goes from 95 to 69, the ground from 63 to 37 of 255; a lamp lights it |
+| 3 | `ViewMotionTest`: 1.5% and 1.3% apart between 60 and 180 frames a second |
+| 4 | `ReloadStepsTest` |
+| 5 | `demo-fps`'s tests pass unchanged; the phone was not measured |
+
+RTX 4070, 2560 x 1440: the weapon 0.12 ms (budget 0.8), the scope's picture 0.5 ms more (budget 2.5), in a simple yard;
+the demos measure both in a level.

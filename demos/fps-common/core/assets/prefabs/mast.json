@@ -1,0 +1,12 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.mast", "fixed": true},
+  "RigidBody": {"type": "STATIC", "shape": "BOX", "halfExtents": [0.35, 4, 0.35], "offset": [0, 4, 0]},
+  "MeshObstacle": {"shape": "BOX", "halfSize": [0.38, 4, 0.38], "offset": [0, 4, 0]}
+ },
+ "children": [
+  {"name": "light", "position": [0, 7.6, 0.3], "rotation": [0, 52, 0], "components": {"SpotLight": {"color": "#ffe0b0", "intensity": 95, "range": 32, "outerAngle": 46, "innerAngle": 22, "castsShadows": true}}}
+ ]
+}

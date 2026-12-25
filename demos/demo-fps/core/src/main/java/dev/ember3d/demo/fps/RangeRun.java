@@ -3,6 +3,7 @@ package dev.ember3d.demo.fps;
 import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
+import dev.ember3d.demo.shooter.LevelPlay;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.common.Damaged;
 import java.util.Locale;
@@ -12,7 +13,7 @@ final class RangeRun {
 
     private static final float EACH = 1.6f;
 
-    private final DepotPlay play;
+    private final LevelPlay play;
     private final Eyes eyes;
     private final IntArray targets = new IntArray();
     private final Vector3 eye = new Vector3();
@@ -24,7 +25,7 @@ final class RangeRun {
     private int hits;
     private int damage;
 
-    RangeRun(DepotPlay play, Eyes eyes) {
+    RangeRun(LevelPlay play, Eyes eyes) {
         this.play = play;
         this.eyes = eyes;
         IntArray all = play.level.entities();

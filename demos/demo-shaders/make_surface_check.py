@@ -1,5 +1,5 @@
 """demo-shaders (F3-160): writes the assets of the check runSurfaceChecks, which the demo itself does not need: balls,
-walls and a box with materials of the surfaces that `gradlew makeSurfaces -Pgame=demo-tps` made. 
+walls and a box with materials of the surfaces that `gradlew makeSurfaces -Pgame=fps-common` made. 
 Usage: python make_surface_check.py desktop/src/dev/surfaces; then blender -b --factory-startup -P render_surfaces.py --
 the same folder
 """
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from make_models import Builder, FLOAT, USHORT, box_triangles, flat
 
-FROM = Path(__file__).parent.parent / "demo-tps/core/assets"
+FROM = Path(__file__).parent.parent / "fps-common/core/assets"
 BALLS = ["brick", "tread", "tiles", "rust"]
 
 

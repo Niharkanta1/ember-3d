@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": {"asset": "model.gate"},
+  "RigidBody": {"type": "KINEMATIC", "shape": "BOX", "halfExtents": [4, 2.5, 0.15], "offset": [0, 2.5, 0]},
+  "MeshObstacle": {"shape": "BOX", "halfSize": [4, 2.5, 0.25], "offset": [0, 2.5, 0]}
+ }
+}

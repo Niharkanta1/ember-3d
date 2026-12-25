@@ -1,0 +1,7 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {
+    "color": "tex.polymer_color",
+    "normal": "tex.polymer_normalgl",
+    "orm": "tex.polymer_orm",
+    "tint": "#26272a",
+    "repeat": [2, 2] } }

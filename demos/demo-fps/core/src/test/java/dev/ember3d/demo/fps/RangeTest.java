@@ -1,5 +1,7 @@
 package dev.ember3d.demo.fps;
 
+import dev.ember3d.demo.shooter.LevelPlay;
+import dev.ember3d.demo.shooter.PlayedLevel;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
 
@@ -10,13 +12,19 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** What the weapons do to the targets of the range (F3-131). */
-class RangeTest extends PlayedDepot {
+class RangeTest extends PlayedLevel {
 
     private final List<HitscanHit> hits = new ArrayList<>();
     private final Vector3 eye = new Vector3();
     private final Vector3 to = new Vector3();
 
     RangeTest() throws Exception {
+        super(new FpsComponents(), FpsDemo.DEPOT);
+    }
+
+    @Override
+    protected LevelPlay.Cast cast() {
+        return FpsDemo.cast();
     }
 
     @Test

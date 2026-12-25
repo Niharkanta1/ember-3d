@@ -1,0 +1,2 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {"color": "tex.paint_color", "normal": "tex.paint_normalgl", "orm": "tex.paint_orm", "tint": "#3a4046", "triplanar": true, "metres": 2, "detail": "tex.grain_normalgl", "detailRepeat": 8, "detailBump": 0.5} }

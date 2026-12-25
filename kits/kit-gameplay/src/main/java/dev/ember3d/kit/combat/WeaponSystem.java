@@ -81,13 +81,16 @@ public final class WeaponSystem extends EntitySystem {
         }
         Ammo ammo = world().get(entity, Ammo.class);
         boolean trigger = w.firing || w.asked;
-        if (ammo != null) {
+        ReloadSteps steps = ammo == null ? null : world().get(entity, ReloadSteps.class);
+        if (steps != null) {
+            step(entity, ammo, steps, trigger, delta);
+        } else if (ammo != null) {
             reload(entity, ammo, trigger, delta);
         }
         if (w.burstLeft > 0) {
             w.burstTimer -= delta;
             if (w.burstTimer <= 1e-6f) {
-                if (!takes(entity, ammo)) {
+                if (!takes(entity, ammo, steps)) {
                     w.burstLeft = 0;
                     return;
                 }
@@ -99,7 +102,7 @@ public final class WeaponSystem extends EntitySystem {
         }
         boolean asked = w.asked;
         w.asked = false;
-        if (trigger && w.cooldownLeft <= 1e-6f && w.rate > 0f && takes(entity, ammo)) {
+        if (trigger && w.cooldownLeft <= 1e-6f && w.rate > 0f && takes(entity, ammo, steps)) {
             w.aimed = asked;
             if (asked) {
                 keepToPoint(entity, w);
@@ -124,14 +127,16 @@ public final class WeaponSystem extends EntitySystem {
     }
 
     /** Whether there is a round for a shot; takes it. */
-    private boolean takes(int entity, Ammo ammo) {
+    private boolean takes(int entity, Ammo ammo, ReloadSteps steps) {
         if (ammo == null) {
             return true;
         }
         if (ammo.began && !ammo.singly) {
             return false;
         }
-        if (ammo.loaded > 0) {
+        if (steps != null && steps.uncocked) {
+            ammo.reload |= ammo.auto && ammo.loaded > 0;
+        } else if (ammo.loaded > 0) {
             ammo.loaded--;
             if (ammo.began) {   // rounds put in one by one: the shot stops it
                 stop(ammo);
@@ -142,7 +147,7 @@ public final class WeaponSystem extends EntitySystem {
             ammo.toldEmpty = true;
             projectiles.tell(new MagazineEmpty(entity));
         }
-        if (ammo.auto && ammo.canReload()) {
+        if (ammo.auto && (ammo.canReload() || steps != null && steps.next(ammo) != ReloadSteps.Step.NONE)) {
             ammo.reload = true;
         }
         return false;
@@ -176,6 +181,77 @@ public final class WeaponSystem extends EntitySystem {
             ammo.reloadLeft = Math.max(0f, ammo.reloadSeconds);
         } else {
             stop(ammo);
+        }
+    }
+
+    /** Reloading in steps (F3-163). */
+    private void step(int entity, Ammo ammo, ReloadSteps s, boolean trigger, float delta) {
+        if (!trigger) {
+            ammo.toldEmpty = false;
+        }
+        ReloadSteps.Step next = s.next(ammo);
+        if (!ammo.reload || next == ReloadSteps.Step.NONE) {
+            stop(ammo);
+            s.step = ReloadSteps.Step.NONE;
+            s.left = 0f;
+            return;
+        }
+        if (!ammo.began) {
+            ammo.began = true;
+            float seconds = left(ammo, s, next);
+            projectiles.tell(new Reloading(entity, seconds));
+        }
+        if (s.step != next) {
+            s.step = next;
+            s.left = s.seconds(next);
+            projectiles.tell(new ReloadStep(entity, next, s.left));
+        }
+        s.left -= delta;
+        if (s.left <= 1e-6f) {
+            done(entity, ammo, s);
+        }
+        ammo.reloadLeft = ammo.began ? s.left + left(ammo, s, s.step) - s.seconds(s.step) : 0f;
+    }
+
+    /** The seconds from the beginning of a step to the end of reloading. */
+    private static float left(Ammo ammo, ReloadSteps s, ReloadSteps.Step from) {
+        boolean bolt = s.uncocked || ammo.loaded == 0;
+        return switch (from) {
+            case OUT -> s.outSeconds + s.inSeconds + (bolt ? s.boltSeconds : 0f);
+            case IN -> s.inSeconds + (bolt ? s.boltSeconds : 0f);
+            case BOLT -> s.boltSeconds;
+            case NONE -> 0f;
+        };
+    }
+
+    private void done(int entity, Ammo ammo, ReloadSteps s) {
+        switch (s.step) {
+            case OUT -> {
+                int stays = s.uncocked ? 0 : Math.min(1, ammo.loaded);
+                if (ammo.reserve >= 0) {
+                    ammo.reserve += ammo.loaded - stays;
+                }
+                ammo.loaded = stays;
+                s.uncocked = stays == 0;
+                s.open = true;
+            }
+            case IN -> {
+                int rounds = ammo.reserve >= 0 ? Math.min(ammo.magazine, ammo.reserve) : ammo.magazine;
+                if (ammo.reserve >= 0) {
+                    ammo.reserve -= rounds;
+                }
+                ammo.loaded += rounds;
+                s.uncocked |= ammo.loaded == rounds;   // none was in the barrel
+                s.open = false;
+                projectiles.tell(new Reloaded(entity, rounds));
+            }
+            default -> s.uncocked = false;
+        }
+        if (s.next(ammo) == ReloadSteps.Step.NONE || s.step == ReloadSteps.Step.BOLT
+                || s.step == ReloadSteps.Step.IN && !s.uncocked) {
+            stop(ammo);
+            s.step = ReloadSteps.Step.NONE;
+            s.left = 0f;
         }
     }
 
