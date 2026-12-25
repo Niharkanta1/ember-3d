@@ -36,7 +36,11 @@
 
 ## Current state (2026-12-21)
 - 3508 JVM tests, 3501 passed, 6 skipped, 1 failed (`gradlew --continue check`, 2026-12-25 after I3-1255): `CodeEditorTest` 4,
-  `CodeIndexTest` 4. The failure is `BlenderImportTest`'s FBX case on a PC whose Blender (4.1) is too old for it.
+  `CodeIndexTest` 4. The failure was `BlenderImportTest`'s FBX case with Blender 4.1; it passes with
+  5.3.1 (2026-12-26, `BLENDER` set to its path: without a Blender that is found, that test and one of `DetailMakerTest` are skipped).
+- On a PC with two graphics chips, Java draws on the slower one unless told otherwise. `runLensChecks` crashes in AMD's
+  driver of 2020 (`atio6axx.dll`) and `runLargeChecks` fails twice there; both pass on the same PC's GTX 1650, driver 621.47
+  (2026-12-26). The editor check `views` (5000 objects at 60 fps) fails there too: 29 ms a frame, 34 ms in four views.
 - 2368 JVM tests, 2363 passed and 5 skipped (`gradlew -q build`, 2026-12-21 after I3-1060): the new
   `demos/demo-navmesh` 17 (`TowerPathsTest`, `CrowdSceneTest`, `GroundTeamsTest`, `NavDemoAllocationTest`).
 - 2351 JVM tests, 2346 passed and 5 skipped (`gradlew -q build`, 2026-12-21 after I3-1050): `kits/kit-nav` 31
