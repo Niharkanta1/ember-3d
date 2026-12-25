@@ -25,6 +25,8 @@ first time. Types without a look of their own, such as sounds, show the type's n
 Only maps take a drag in the scene. In a prefab, use **Add prefab** or drag onto a field.
 
 ## Import
+A folder with the pictures of a surface becomes a material: see [Materials](materials.md#make-one-of-pictures).
+
 1. Drop files or a folder from Windows on the editor's window, or press **Import...**.
 2. Check the settings, then press **Import**. You can go on working meanwhile.
 3. Read the report: size in metres, triangles, bones, animation clips and notes. What failed comes first, with its

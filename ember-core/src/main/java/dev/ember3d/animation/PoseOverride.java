@@ -21,4 +21,11 @@ public final class PoseOverride {
 
     /** What poses the model; null: its animation. */
     public PoseSource source;
+    /**
+     * Changes the pose after its animation (F3-161): a back that turns to where the character aims. Called in frames in
+     * which the model is seen or casts a shadow and {@link #source} did not pose it; the {@link Limbs} reach after it.
+     * Here {@link Bones#world} counts what was set in the same call. What it returns does not matter, and it need not call
+     * {@link Bones#apply}. For models with clips and an {@link Animator}.
+     */
+    public PoseSource after;
 }

@@ -19,6 +19,12 @@ public final class HitParts {
     /** The damage is multiplied by this and rounded. */
     public float[] factors = {};
 
+    /**
+     * Shots lower than this do nothing, in metres above its position (F3-162): one who leans out of cover shows only its
+     * upper part, though its capsule reaches the ground. By the game, or by cover.
+     */
+    public float coveredBelow;
+
     /** The number of the part at a height above the target's position, or -1. */
     public int at(float height) {
         if (from.length != names.length || to.length != names.length || factors.length != names.length) {

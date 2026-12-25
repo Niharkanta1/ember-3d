@@ -6,6 +6,8 @@ import com.badlogic.gdx.utils.IntMap;
 import dev.ember3d.animation.AnimationLayer;
 import dev.ember3d.animation.Animator;
 import dev.ember3d.animation.BakedAnimator;
+import dev.ember3d.animation.LimbIk;
+import dev.ember3d.animation.Limbs;
 import dev.ember3d.animation.PoseOverride;
 import dev.ember3d.animation.RootMotion;
 import dev.ember3d.assets.Assets;
@@ -45,6 +47,8 @@ public final class AnimationPlayer implements ModelAnimator {
     private boolean anyLayer;
     private boolean anyMotion;
     private boolean anyOverride;
+    private Family limbs;
+    private boolean anyLimbs;
     /** Clips asked for that are not baked, each reported once. */
     private final Set<String> notBaked = new HashSet<>();
     /** The bones handed to each entity's {@link PoseOverride} (F3-089). */
@@ -72,12 +76,14 @@ public final class AnimationPlayer implements ModelAnimator {
             layers = world.family(AnimationLayer.class);
             motions = world.family(RootMotion.class);
             overrides = world.family(PoseOverride.class);
+            limbs = world.family(Limbs.class);
             notBaked.clear();
             bones.clear();
         }
         anyLayer = layers.entities().size > 0;
         anyMotion = motions.entities().size > 0;
         anyOverride = overrides.entities().size > 0;
+        anyLimbs = limbs.entities().size > 0;
         this.delta = delta;
         this.alpha = alpha;
         controllers.beginFrame(world);
@@ -122,8 +128,43 @@ public final class AnimationPlayer implements ModelAnimator {
             }
         }
         if (seen) {
-            c.show(c.fixed ? alpha : 1f);
+            PoseOverride o = anyOverride ? world.get(entity, PoseOverride.class) : null;
+            Limbs l = anyLimbs ? world.get(entity, Limbs.class) : null;
+            boolean after = o != null && o.after != null || l != null && l.all.size > 0;
+            if (after) {
+                c.unsettle();   // the clip's own pose first, also when nothing moves
+            }
+            if (c.show(c.fixed ? alpha : 1f) && after) {
+                after(entity, instance, c.skeleton, o, l);
+            }
         }
+    }
+
+    /** What comes over the clips (F3-161): {@link PoseOverride#after}, then the {@link Limbs}. */
+    private void after(int entity, ModelInstance instance, Skeleton skeleton, PoseOverride o, Limbs l) {
+        InstanceBones b = bones(entity, instance);
+        b.beginAfter(skeleton);
+        if (o != null && o.after != null) {
+            o.after.pose(entity, b, delta);
+        }
+        for (int i = 0; l != null && i < l.all.size; i++) {
+            LimbIk limb = l.all.get(i);
+            if (!limb.reach(b)) {
+                characters.report(world, entity, "Limbs/" + limb.upper + limb.lower + limb.end + limb.of, "Limbs",
+                        "the model lacks a bone of " + limb.upper + ", " + limb.lower + ", " + limb.end
+                                + (limb.of == null ? "" : ", " + limb.of));
+            }
+        }
+        b.endAfter();
+    }
+
+    private InstanceBones bones(int entity, ModelInstance instance) {
+        InstanceBones b = bones.get(entity);
+        if (b == null || b.instance != instance) {
+            b = new InstanceBones(instance);
+            bones.put(entity, b);
+        }
+        return b;
     }
 
     @Override
@@ -167,11 +208,7 @@ public final class AnimationPlayer implements ModelAnimator {
         if (o == null || o.source == null) {
             return false;
         }
-        InstanceBones b = bones.get(entity);
-        if (b == null || b.instance != instance) {
-            b = new InstanceBones(instance);
-            bones.put(entity, b);
-        }
+        InstanceBones b = bones(entity, instance);
         b.begin();
         return o.source.pose(entity, b, delta);
     }
@@ -184,7 +221,7 @@ public final class AnimationPlayer implements ModelAnimator {
             IntMap.Keys keys = bones.keys();
             while (keys.hasNext) {
                 int entity = keys.next();
-                if (!world.isAlive(entity) || !world.has(entity, PoseOverride.class)) {
+                if (!world.isAlive(entity) || !world.has(entity, PoseOverride.class) && !world.has(entity, Limbs.class)) {
                     keys.remove();
                 }
             }

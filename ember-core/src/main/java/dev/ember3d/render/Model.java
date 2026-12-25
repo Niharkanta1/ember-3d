@@ -36,6 +36,12 @@ public final class Model {
     /** Whether the model is drawn. Hidden models keep their instance, so showing them again is cheap. */
     public boolean visible = true;
     /**
+     * How much of the model is there, from 1 to 0 (F3-161): below 1 it is drawn in that share of its points, so that a
+     * character before the camera fades without being sorted; at 0 it is not drawn. Its shadow stays. Not for models
+     * that are {@link #instanced} or change between {@code DetailLevels} at the moment.
+     */
+    public float shown = 1f;
+    /**
      * Whether the model may be skipped when its bounds are outside the camera's view or the shadow box (F3-036; on
      * by default). Set it to false for a model whose shader moves its vertices far from its bounds (a waving flag, a
      * sky dome), so it does not vanish at the screen's edge.

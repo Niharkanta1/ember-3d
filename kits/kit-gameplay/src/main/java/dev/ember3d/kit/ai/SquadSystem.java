@@ -66,6 +66,7 @@ public final class SquadSystem extends EntitySystem {
         Squad s = of(entity);
         if (s.members.size == 0) {
             s.sinceSeen += delta;
+            s.sinceThrow += delta;
             s.known += delta;
             s.roles -= delta;
         }

@@ -282,6 +282,9 @@ public final class ProjectileSystem extends EntitySystem {
                 part = parts.at(at.y - world().transforms().getWorldPosition(e, stands).y);
             }
             float share = falloff(weapon, hit.distance) * (part < 0 ? 1f : Math.max(0f, parts.factors[part]));
+            if (parts != null && at.y - stands.y < parts.coveredBelow) {
+                share = 0f;
+            }
             int damage = Math.round(weapon.damage * share);
             struck(weapon, owner, e, damage, part < 0 ? "" : parts.names[part], -way.x, -way.y, -way.z);
             if (damage > 0) {

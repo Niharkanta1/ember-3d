@@ -100,7 +100,8 @@ class PrefabLibraryTest {
         assertThat(registry.names())
                 .containsExactly("Transform", "Model", "MaterialParams", "DirectionalLight", "PointLight", "SpotLight",
                         "DetailLevels", "Outline", "GroundShadow", "Flicker", "LightCone", "TopDownCamera", "OrbitCamera", "CameraShake",
-                        "FollowCamera", "SideCamera", "FirstPersonCamera", "StrategyCamera", "ViewModel", "CameraZone",
+                        "FollowCamera", "SideCamera", "FirstPersonCamera", "StrategyCamera", "ShoulderCamera",
+                        "ViewModel", "CameraZone",
                         "EnvironmentArea", "ReflectionProbe", "FogVolume",
                         "Collider", "Mover", "Animator",
                         "BakedAnimator", "AnimationLayer", "BoneAttachment", "RootMotion", "AnimationStates", "ParticleEmitter",
@@ -236,7 +237,7 @@ class PrefabLibraryTest {
         assertThat(e.problems()).containsExactly(
                 "prefabs/broken.json: unknown field \"extra\" (expected version, components, children)",
                 "prefabs/broken.json: unknown component \"Ghost\" (registered: [Transform, Model, MaterialParams, "
-                        + "DirectionalLight, PointLight, SpotLight, DetailLevels, Outline, GroundShadow, Flicker, LightCone, TopDownCamera, OrbitCamera, CameraShake, FollowCamera, SideCamera, FirstPersonCamera, StrategyCamera, ViewModel, "
+                        + "DirectionalLight, PointLight, SpotLight, DetailLevels, Outline, GroundShadow, Flicker, LightCone, TopDownCamera, OrbitCamera, CameraShake, FollowCamera, SideCamera, FirstPersonCamera, StrategyCamera, ShoulderCamera, ViewModel, "
                         + "CameraZone, EnvironmentArea, ReflectionProbe, FogVolume, Collider, Mover, Animator, BakedAnimator, "
                         + "AnimationLayer, "
                         + "BoneAttachment, RootMotion, AnimationStates, ParticleEmitter, EffectSource, Trail, "

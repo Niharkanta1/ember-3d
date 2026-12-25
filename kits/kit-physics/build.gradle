@@ -9,6 +9,8 @@ dependencies {
     api project(':ember-physics')
 
     testImplementation testFixtures(project(':ember-core'))
+    testImplementation libs.gdx.gltf   // a model for the characters' poses (F3-161)
+    testImplementation libs.gdx.backend.headless
     testRuntimeOnly libs.xjolt.desktop
     testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
 }

@@ -12,7 +12,8 @@ public final class CharacterKit {
 
     /**
      * {@link CharacterMotor}, {@link TwinStickControl}, {@link CharacterController}, {@link CharacterControls},
-     * {@link Jump}, {@link WallMoves}, {@link LedgeGrab}, {@link CharacterAnimation}, {@link FallOut}, {@link Pit}.
+     * {@link Jump}, {@link WallMoves}, {@link LedgeGrab}, {@link CharacterAnimation}, {@link AimBody},
+     * {@link FootIk}, {@link FallOut}, {@link Pit}.
      */
     public static void register(ComponentRegistry registry) {
         registry.register(CharacterMotor.class, CharacterMotor::new)
@@ -24,6 +25,8 @@ public final class CharacterKit {
                 .register(LedgeGrab.class, LedgeGrab::new)
                 .register(Crouch.class, Crouch::new)
                 .register(CharacterAnimation.class, CharacterAnimation::new)
+                .register(AimBody.class, AimBody::new)   // F3-161
+                .register(FootIk.class, FootIk::new)
                 .register(FallOut.class, FallOut::new)
                 .register(Pit.class, Pit::new);
     }

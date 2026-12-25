@@ -105,6 +105,9 @@ public final class Weapon {
     float wayX;
     float wayY;
     float wayZ;
+    float pointX;
+    float pointY;
+    float pointZ;
     int burstLeft;
     float burstTimer;
     float spinAngle;

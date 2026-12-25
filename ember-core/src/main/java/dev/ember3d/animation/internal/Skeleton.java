@@ -77,6 +77,13 @@ final class Skeleton {
     void show(Pose p) {
         for (int n = 0; n < local.length; n++) {
             compose(p, n, local[n]);
+        }
+        refresh();
+    }
+
+    /** Works out the nodes and the skin from the nodes' own matrices. */
+    void refresh() {
+        for (int n = 0; n < local.length; n++) {
             int parent = set.parent[n];
             if (parent < 0) {
                 System.arraycopy(local[n], 0, global[n], 0, 16);

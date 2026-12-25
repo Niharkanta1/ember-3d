@@ -30,6 +30,9 @@ public final class Squad {
     /** How long ago, in seconds. */
     public float sinceSeen = Float.MAX_VALUE;
 
+    /** Since one of them threw a grenade. */
+    float sinceThrow = Float.MAX_VALUE;
+
     /** Those alive, in this step. */
     final IntArray members = new IntArray();
     /** For how long the target has been seen without a longer pause. */
@@ -65,6 +68,15 @@ public final class Squad {
 
     public void doneMoving(int member) {
         move.back(member);
+    }
+
+    /** Whether one may throw a grenade now, so many seconds after the last one of the squad; it has thrown it then. */
+    boolean mayThrow(float every) {
+        if (sinceThrow < every) {
+            return false;
+        }
+        sinceThrow = 0f;
+        return true;
     }
 
     /** How many have a permit to shoot. */

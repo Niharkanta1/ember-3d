@@ -103,7 +103,7 @@ public final class CharacterControllerSystem extends EntitySystem {
         abilities.step(entity, c, intent, delta);
         Crouch crouch = world().get(entity, Crouch.class);
         if (crouch != null) {
-            crouch(entity, crouch, intent != null ? intent.crouch : crouch.asked, delta);
+            crouch(entity, crouch, crouch.keepDown || (intent != null ? intent.crouch : crouch.asked), delta);
         }
         RootMotion motion = world().get(entity, RootMotion.class);
         boolean clip = motion != null && motion.active && !c.takes && !c.held;

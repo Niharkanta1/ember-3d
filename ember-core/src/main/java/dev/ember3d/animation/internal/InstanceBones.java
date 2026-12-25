@@ -16,6 +16,11 @@ public final class InstanceBones implements Bones {
     private final ObjectIntMap<String> byName = new ObjectIntMap<>();
     /** The frame in which each bone's model-space pose was last worked out. */
     private int[] stamps;
+    /** By bone, the first one that is not below it: they are numbered from the root down. */
+    private int[] ends;
+    /** {@link #world} counts what was set in this frame. */
+    private boolean live;
+    private Skeleton skeleton;
     private int frame;
     private final Matrix4 inverse = new Matrix4();
     private final Matrix4 m = new Matrix4();
@@ -27,6 +32,28 @@ public final class InstanceBones implements Bones {
         }
         parents = java.util.Arrays.copyOf(parents == null ? new int[0] : parents, nodes.size);
         stamps = new int[nodes.size];
+        ends = new int[nodes.size];
+        for (int i = nodes.size - 1; i >= 0; i--) {
+            ends[i] = Math.max(ends[i], i + 1);
+            if (parents[i] >= 0) {
+                ends[parents[i]] = Math.max(ends[parents[i]], ends[i]);
+            }
+        }
+    }
+
+    /** Starts to change a pose that {@code skeleton} has just shown (F3-161). */
+    void beginAfter(Skeleton skeleton) {
+        this.skeleton = skeleton;
+        live = true;
+        java.util.Arrays.fill(stamps, ++frame);   // all are worked out
+        inverse.set(instance.transform).inv();
+    }
+
+    /** Works out the skin once, after all changes. */
+    void endAfter() {
+        skeleton.refresh();
+        skeleton = null;
+        live = false;
     }
 
     private void add(Node node, int parent) {
@@ -74,6 +101,9 @@ public final class InstanceBones implements Bones {
 
     @Override
     public Matrix4 world(int bone, Matrix4 out) {
+        if (live) {
+            fresh(bone);
+        }
         return out.set(instance.transform).mul(nodes.get(bone).globalTransform);
     }
 
@@ -90,6 +120,9 @@ public final class InstanceBones implements Bones {
             node.localTransform.set(m.set(nodes.get(parent).globalTransform).inv()).mul(node.globalTransform);
         }
         stamps[bone] = frame;
+        if (live) {
+            java.util.Arrays.fill(stamps, bone + 1, ends[bone], 0);
+        }
     }
 
     /** Works out the model-space pose of a bone above one being set, from its own bone above. */
@@ -110,6 +143,9 @@ public final class InstanceBones implements Bones {
 
     @Override
     public void apply() {
+        if (live) {
+            return;
+        }
         instance.calculateTransforms();
     }
 }

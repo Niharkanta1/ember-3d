@@ -1,8 +1,8 @@
 # F3-162 — Taking cover
 
-- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
+- Status: Implemented 2026-12-25, not reviewed by the developer yet; spec approved 2026-12-23 with the proposed defaults
 - Phase: 10
-- Module / package: `kit.character`, `kit.ai`
+- Module / package: `kit.cover`, `kit.character`, `kit.ai`
 - Depends on: F3-130 (cover and squads), F3-161
 - Tasks: I3-1690
 
@@ -55,3 +55,35 @@ Edges for `demo-fps`'s Depot: at most 200 ms when loading, or baked with the nav
 ## Risks and questions
 - How it feels cannot be tested by script; the developer has to play it before `demo-tps` is built on it.
 - **Proposed default:** press once to enter and again to leave; pushing away from the wall leaves too.
+
+## Implementation notes (I3-1690, 2026-12-25)
+**Made.** The package `kit.cover`: `CoverEdge`, `CoverEdges` (finds them from the soldiers' `CoverPoints`), `CoverMover`
+(the player's component), `CoverMoverSystem` (fixed step, before the character controller), `CoverControlsSystem`
+(actions `cover` and `jump`, axis `move`), `CoverKit`. `kit.ai`: `CoverUser.suppressSeconds`, `grenadeAfter`, `grenades`,
+`wantsThrow` and `throwAt`; all off unless set. `kit.character`: `Crouch.keepDown`, `AimBody.lean` and `side`.
+`kit.combat`: `HitParts.coveredBelow`.
+
+**Keys.** A short press takes or leaves cover; held for 0.25 s it runs to the cover that is looked at; `hold` makes it last
+only while the key is down. Pushing away for 0.2 s leaves too. Pushing on at an end for 0.25 s goes round the corner.
+
+**Deviations**
+1. A package of its own instead of `kit.character` and `kit.ai`: those must not use each other, and cover needs both and
+   `kit.combat`. ARCHITECTURE.md rule 7 and its test allow it that.
+2. The edges are felt along the walls from the places that `CoverFinder` found. A wall without such a place has no edge.
+3. Leaning out of high cover, the capsule still reaches the ground. Shots below `coveredBelow` (0.9 m) do nothing then.
+4. `mayFire` holds a shot back that would end in the cover within 2 m, also when the player points at the cover itself.
+5. For blind fire the kit gives the place of the weapon (`blindGun`) and says whether it may fire; how widely it spreads is
+   the weapon's number, set by the game. The game also throws the soldiers' grenades.
+6. No film yet: `demo-tps` is the first game with it, and its runs film it.
+
+**Checked** (`gradlew :demos:demo-fps:core:test :kits:kit-gameplay:test :kits:kit-physics:test`; all passed)
+| Criterion | Result |
+|---|---|
+| 1 | `CoverEdgeTest`, 50 seeded places of the Depot: 21 covers taken, 29 times none |
+| 2 | `CoverFightTest`: no shot hits behind the crates; leaning out legs take no damage and the head does |
+| 3 | `CoverEdgeTest`: along 28 edges both ways and round 20 corners, never more than 8 cm off the line |
+| 4 | `CoverFightTest`: 250 looks from high and low cover, 154 may fire, none hits the cover; 96 are held back |
+| 5 | `DepotFightTest` passes unchanged |
+| 6 | `CoverBreakTest`: free within 0.3 s, hidden and aiming, and walks on |
+
+84 edges of the Depot in 3 to 8 ms (budget 200); looking for a cover 0.013 ms (budget 0.05). How it feels is not judged yet.

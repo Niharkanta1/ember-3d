@@ -1,5 +1,6 @@
 package dev.ember3d.kit.character;
 
+import com.badlogic.gdx.math.MathUtils;
 import dev.ember3d.animation.AnimationStates;
 import dev.ember3d.core.Phase;
 import dev.ember3d.core.PublicApi;
@@ -45,6 +46,10 @@ public final class CharacterAnimationSystem extends EntitySystem {
         }
         CharacterController c = world().get(entity, CharacterController.class);
         set(states, "speed", (float) Math.sqrt(c.velocity.x * c.velocity.x + c.velocity.z * c.velocity.z));
+        float sin = MathUtils.sinDeg(c.yaw);
+        float cos = MathUtils.cosDeg(c.yaw);
+        set(states, "ahead", c.velocity.x * sin + c.velocity.z * cos);
+        set(states, "aside", c.velocity.z * sin - c.velocity.x * cos);
         set(states, "rise", c.velocity.y);
         set(states, "grounded", c.grounded);
         WallMoves walls = world().get(entity, WallMoves.class);

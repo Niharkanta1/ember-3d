@@ -27,10 +27,11 @@ final class Ground implements AutoCloseable {
     final DefaultEventBus events = new DefaultEventBus(true);
     final Physics physics = new Physics(world, noAssets(), events);
     final List<Object> sent = new ArrayList<>();
+    final PhysicsCharacters characters = new PhysicsCharacters(physics);
     private final TimeState time = new TimeState(STEP);
 
     Ground() {
-        world.addSystem(new CharacterControllerSystem(world, events, new PhysicsCharacters(physics)));
+        world.addSystem(new CharacterControllerSystem(world, events, characters));
         world.addSystem(new PhysicsSystem(world, physics));
         events.monitor(sent::add);
     }

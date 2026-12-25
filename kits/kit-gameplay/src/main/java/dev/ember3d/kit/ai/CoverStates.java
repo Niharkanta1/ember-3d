@@ -235,6 +235,20 @@ final class CoverStates {
             u.sees |= in.firing;
             if (in.firing) {
                 aim(entity, world, s, u, in);
+            } else if (u.peeking && u.suppressSeconds > 0f && s.sinceSeen < u.suppressSeconds) {
+                in.firing = true;   // at where it was, to keep it down
+                in.aimX = s.lastX - here.x;
+                in.aimZ = s.lastZ - here.z;
+                in.aimY = threat.y - EYE + u.aimHeight - here.y - s.eyeHeight;
+                u.sees = true;   // that counts as shooting from there
+            }
+            u.throwWait -= delta;
+            if (u.grenadeAfter > 0f && u.grenades > 0 && s.sinceSeen > u.grenadeAfter && u.throwWait <= 0f && !u.wantsThrow
+                    && (squad == null || squad.mayThrow(u.grenadeAfter))) {
+                u.grenades--;
+                u.wantsThrow = true;
+                u.throwAt.set(s.lastX, threat.y - EYE, s.lastZ);
+                u.throwWait = u.grenadeAfter;
             }
             return null;
         }

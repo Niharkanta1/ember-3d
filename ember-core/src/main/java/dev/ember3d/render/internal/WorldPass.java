@@ -769,7 +769,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
                     fade(leaves, -state.shown());
                     fade(show, leaves == null && state.from != DetailChoice.GONE ? 0f : state.shown());
                 } else {
-                    fade(show, 0f);
+                    fade(show, share(model));
                 }
                 if (show == null && leaves == null) {
                     animate(entity, drawn, false);
@@ -780,12 +780,12 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
                     continue;
                 }
             }
-            boolean inLead = lead.showsLayer(model.layer)
+            boolean inLead = lead.showsLayer(model.layer) && model.shown > 0f
                     && (!model.cull || culling.inView(ml.x, ml.y, ml.z, cullRadius));
             boolean inView = inLead;
             for (int v = 0; v < others.size; v++) {
                 PassView other = others.get(v);
-                if (other.showsLayer(model.layer)
+                if (other.showsLayer(model.layer) && model.shown > 0f
                         && (!model.cull || other.culling.inView(ml.x, ml.y, ml.z, cullRadius))
                         && !(other.target != null && showsTarget(drawn, model, other))) {
                     see(other, show, leaves);
@@ -801,6 +801,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             }
             if (inView || casts || drawn.scene.animationController != null) {
                 updated.add(drawn.scene);   // a culled model's clips still advance (F3-036)
+            }
+            if (details == null && drawn.parts.size > 0 && drawn.parts.first().fade != share(model)) {
+                fade(drawn, share(model));
             }
             if (inLead) {
                 see(lead, show, leaves);
@@ -923,6 +926,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             followers.add(own, drawn);
         }
         return drawn;
+    }
+
+    /** What {@link Model#shown} means for the shader: 0 is no fading at all. */
+    private static float share(Model model) {
+        return model.shown < 1f ? Math.max(0.01f, model.shown) : 0f;
     }
 
     private static void fade(Drawn drawn, float share) {
@@ -2212,6 +2220,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             }
             int start = renderables.size;
             drawn.scene.modelInstance.getRenderables(renderables, pool);
+            if (model.shown < 1f) {   // fading is a variant of its own (F3-161)
+                for (int j = start; j < renderables.size; j++) {
+                    fading.add(renderables.get(j));
+                }
+            }
             DetailLevels details = world.get(entity, DetailLevels.class);
             if (details != null) {
                 warmUpLevels(entity, model, details, renderables, fading, pool);

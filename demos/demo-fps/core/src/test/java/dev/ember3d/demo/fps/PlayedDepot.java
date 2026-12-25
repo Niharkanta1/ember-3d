@@ -34,7 +34,7 @@ abstract class PlayedDepot extends HeadlessDemo {
         }
     }
 
-    private void phases() {
+    void phases() {
         world.runPhase(Phase.FIXED, time);
         events.beginFrame();
         events.flush();

@@ -373,11 +373,11 @@ final class Animated implements Playback.Passing {
         settled = false;
     }
 
-    /** Poses the model, at {@code alpha} between the last two steps. */
-    void show(float alpha) {
+    /** Poses the model, at {@code alpha} between the last two steps; false when it keeps the pose it has. */
+    boolean show(float alpha) {
         boolean layered = layer != null && layer.now.a != null && presence - presenceMoved + presence > 0f;
         if (settled || base == null || skeleton.set != base.set || !base.started() && !layered) {
-            return;
+            return false;
         }
         Pose pose = all.scratch.shown;
         if (base.started()) {
@@ -392,5 +392,6 @@ final class Animated implements Playback.Passing {
         }
         skeleton.show(pose);
         settled = !moving;
+        return true;
     }
 }

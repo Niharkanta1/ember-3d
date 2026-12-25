@@ -56,6 +56,9 @@ public final class WeaponSystem extends EntitySystem {
         w.wayX = forward.x / length;
         w.wayY = forward.y / length;
         w.wayZ = forward.z / length;
+        w.pointX = point.x;
+        w.pointY = point.y;
+        w.pointZ = point.z;
         w.asked = true;
     }
 
@@ -98,10 +101,25 @@ public final class WeaponSystem extends EntitySystem {
         w.asked = false;
         if (trigger && w.cooldownLeft <= 1e-6f && w.rate > 0f && takes(entity, ammo)) {
             w.aimed = asked;
+            if (asked) {
+                keepToPoint(entity, w);
+            }
             w.cooldownLeft = 1f / w.rate;
             shoot(entity, w, recoil);
             w.burstLeft = Math.max(1, w.burst) - 1;
             w.burstTimer = Math.max(0f, w.burstInterval);
+        }
+    }
+
+    /** The shooter has moved since {@link #fireAt}: the shot still goes to the point (F3-161). */
+    private void keepToPoint(int entity, Weapon w) {
+        world().transforms().getWorldPosition(entity, position);
+        forward.set(w.pointX, w.pointY, w.pointZ).sub(position).sub(w.gunX, w.gunY, w.gunZ);
+        float length = forward.len();
+        if (length > 0.01f && forward.x * w.wayX + forward.y * w.wayY + forward.z * w.wayZ > 0.7f * length) {
+            w.wayX = forward.x / length;
+            w.wayY = forward.y / length;
+            w.wayZ = forward.z / length;
         }
     }
 

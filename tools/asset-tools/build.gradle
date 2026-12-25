@@ -66,6 +66,14 @@ tasks.register('packTextures', JavaExec) {
     } as CommandLineArgumentProvider)
 }
 
+// For :demos:demo-shaders:desktop:runSurfaceChecks, whose module may not use this one.
+tasks.register('packSurfaceCheck', JavaExec) {
+    dependsOn ':demos:demo-shaders:desktop:copySurfaceCheck'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember3d.tools.assets.AssetTools'
+    args 'textures', "--assets=${rootDir}/demos/demo-shaders/desktop/build/surface-check/textures"
+}
+
 // ./gradlew makeSurfaces -Pgame=my-game [-Ponly=brick,rust,day_sky] [-Pblender=<path>]
 tasks.register('makeSurfaces', JavaExec) {
     group = 'ember3d'

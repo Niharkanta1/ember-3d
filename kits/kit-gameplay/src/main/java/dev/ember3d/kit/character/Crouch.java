@@ -23,6 +23,9 @@ public final class Crouch {
     /** How long the eyes take, in seconds; the capsule changes at once. */
     public float seconds = 0.15f;
 
+    /** Kept down whatever the controls say, by the game or another part of the kit, such as cover (F3-162). */
+    public boolean keepDown;
+
     /** Written: it is down now. */
     public boolean crouched;
     /** Written: how much lower its eyes are now, in metres. */

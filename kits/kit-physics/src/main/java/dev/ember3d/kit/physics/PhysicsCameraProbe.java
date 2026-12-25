@@ -26,4 +26,9 @@ public final class PhysicsCameraProbe implements CameraProbe {
     public float free(Vector3 from, Vector3 direction, float distance, float radius, int mask, int ignore) {
         return physics.sphereCast(from, radius, direction, distance, mask, ignore, hit) ? hit.distance : distance;
     }
+
+    @Override
+    public float ray(Vector3 from, Vector3 direction, float distance, int mask, int ignore) {
+        return physics.raycast(from, direction, distance, mask, ignore, hit) ? hit.distance : distance;
+    }
 }

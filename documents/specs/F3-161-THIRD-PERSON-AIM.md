@@ -1,6 +1,7 @@
 # F3-161 — Aiming over the shoulder
 
-- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
+- Status: Implemented 2026-12-25, approved by the developer 2026-12-23 with the proposed defaults; the result is not
+  reviewed by the developer yet
 - Phase: 10
 - Module / package: `ember.camera`, `ember.animation`, `kit.character`, `kit.combat`
 - Depends on: F3-066 (follow camera), F3-067 (animation), F3-129 (weapons)
@@ -58,3 +59,32 @@ Whole-body IK, motion matching, melee.
 - The dummy has clips for aiming, shooting and reloading with one and two hands, for running sideways and for walking
   backwards, but not for running backwards. **Proposed default:** the walk backwards is played faster and the character
   is slower that way; the clips give the pose, and IK corrects the hands.
+
+## Implementation notes (I3-1680, 2026-12-25)
+**Made.** `ember.camera`: `ShoulderCamera`, `ShoulderCameraSystem`, `CameraProbe.ray`. `ember.animation`: `LimbIk`, the
+component `Limbs` that holds an entity's limbs in their order, `PoseOverride.after` (code that changes the pose after the
+clips). `kit.character`: `AimBody` with `AimBodySystem`, `FootIk` with `FootIkSystem`, the state machine parameters
+`ahead` and `aside`. `kit.combat`: `ShoulderAim`, `AimHelp`. `Model.shown` fades a model in points.
+
+**Deviations**
+1. `LimbIk` is no component, since an entity has one of each kind: `Limbs` is, and holds several.
+2. A limb's target can be in the space of a bone (`of`). So the second hand follows the first exactly, also when an arm is
+   too short for where the weapon should be.
+3. `AimBody` holds the weapon as well: at the shoulder along the aim, and with `carries` before the chest else. The clips
+   alone would leave the hands 8 cm from the grip while running.
+4. `WeaponSystem.fireAt` sends the first shot of a volley to the point it was given, also when the shooter has moved since.
+   Before, it kept the way, and a running shooter missed near things by some centimetres.
+5. A camera ray starts at the shoulder, so that nothing behind the character is aimed at.
+6. The layers for reload, change and hits are the game's: `AnimationLayer` and `AimBody.grip`. `demo-tps` uses them.
+
+**Checked** (`gradlew :ember-core:test :kits:kit-physics:test`; all passed)
+| Criterion | Result |
+|---|---|
+| 1 | `ShoulderAimTest`: standing, running and on a slope of 25 degrees 100 of 100 shots each, 3 to 50 m, within 5 cm of the point under the cross |
+| 2 | `ShoulderAimTest`: the pillar is reported, and hit where the cross says |
+| 3 | `AimBodyTest`: 4.3 mm at most in 400 frames with aiming, kicks, turns, bends and running sideways |
+| 4 | `ShoulderCameraTest`: 6000 frames through 70 walls with both shoulders; no wall within the near plane, and the character is gone before the camera is in it |
+| 5 | `FootIkTest`: 12 stops on stairs of 18 cm and one on a slope of 20 degrees: within 2 cm; less than 1 cm of movement in two seconds |
+
+`LimbIkTest`: 20 characters with four limbs take 0.07 ms a frame more than their clips (budget 0.2) and make no garbage.
+Not run on a phone, and not judged in a game before `demo-tps`.

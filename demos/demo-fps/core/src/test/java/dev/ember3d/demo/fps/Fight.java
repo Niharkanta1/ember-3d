@@ -57,6 +57,8 @@ final class Fight implements AutoCloseable {
     SquadSystem squads;
     NavMeshBackend nav;
     int player;
+    PhysicsCharacters characters;
+    ProjectileSystem projectiles;
     private final TimeState time = new TimeState(STEP);
 
     Fight() {
@@ -107,8 +109,9 @@ final class Fight implements AutoCloseable {
         brains.state("cover", Brains.takeCover(cover, squads, "shoot", "idle"));
         brains.state("flank", Brains.flank(cover, squads, "shoot", "idle"));
         brains.state("shoot", Brains.peekAndShoot(cover, squads, "cover", "flank", "idle"));
+        characters = new PhysicsCharacters(physics);
         HealthSystem health = new HealthSystem(world, events);
-        ProjectileSystem projectiles = new ProjectileSystem(world, time,
+        projectiles = new ProjectileSystem(world, time,
                 new PrefabLibrary(new ComponentRegistry(), noAssets(), events), events,
                 new PhysicsShots(physics), health, null);
         world.addSystem(new PerceptionSystem(world, senses, events));
@@ -118,7 +121,7 @@ final class Fight implements AutoCloseable {
         world.addSystem(new WeaponSystem(world, projectiles));
         world.addSystem(projectiles);
         world.addSystem(health);
-        world.addSystem(new CharacterControllerSystem(world, events, new PhysicsCharacters(physics)));
+        world.addSystem(new CharacterControllerSystem(world, events, characters));
         world.addSystem(new PhysicsSystem(world, physics));
         step();
         finder.scan(new Vector3(), 12f);

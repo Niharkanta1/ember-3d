@@ -9,7 +9,8 @@ import dev.ember3d.core.PublicApi;
  *
  * <ul>
  *   <li>{@code speed} (float): m/s over the ground, without what a platform adds; {@code rise} (float): m/s upwards;
- *       {@code grounded} (bool);</li>
+ *       {@code grounded} (bool); {@code ahead} and {@code aside} (float): m/s to its front and to its right, for one
+ *       that faces another way than it goes (F3-161);</li>
  *   <li>{@code slide} (bool): down a wall, {@link WallMoves}; {@code hang}, {@code climb} (bool) and
  *       {@code climbProgress} (float, 0 to 1): {@link LedgeGrab};</li>
  *   <li>{@code jump}, {@code airJump}, {@code wallJump} (trigger): {@link Jumped};</li>
