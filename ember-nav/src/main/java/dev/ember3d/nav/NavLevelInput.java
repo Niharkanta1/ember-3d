@@ -10,12 +10,14 @@ import dev.ember3d.assets.Assets;
 import dev.ember3d.assets.ModelGeometry;
 import dev.ember3d.assets.ModelNode;
 import dev.ember3d.core.PublicApi;
+import dev.ember3d.data.SolidParts;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Model;
 import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelException;
 import dev.ember3d.scene3d.LevelNode;
 import dev.ember3d.scene3d.MapFile;
+import dev.ember3d.shapes.LevelShape;
 import dev.ember3d.terrain.Terrain;
 import dev.ember3d.terrain.TerrainData;
 import dev.ember3d.terrain.TerrainPlants;
@@ -54,6 +56,8 @@ import java.util.Objects;
  * <p>The tile maps of a level or map (F3-109) come with it: floors as {@code walk}, walls and blocks as {@code block},
  * or as their tile set says. {@link #tileInput} reads those of a level as they are then, and {@link #version} changes
  * with them, so a {@link NavStreamer} follows a wall that is taken away.
+ *
+ * <p>Level shapes (F3-170) are {@code walk} without a word, and {@code nav} says otherwise.
  *
  * <p>So does a terrain (F3-113): walkable ground, by the {@code nav} of the layer that is seen most in a cell where its
  * settings give one ({@code block} is cut out there), without its holes. Its
@@ -153,7 +157,10 @@ public final class NavLevelInput implements NavTileSource {
             }
         }
         for (MapFile.MapObject object : map.objects()) {
-            if (object.prefab() == null) {
+            if (object.shape() != null) {
+                shape(object.where(), object.properties(), object.shape(), "none".equals(object.collider()),
+                        map.worldPose(object, new Matrix4()), reading);
+            } else if (object.prefab() == null) {
                 node(object.where(), object.properties(), object.model(), null,
                         map.worldPose(object, new Matrix4()), null, reading);
             }
@@ -296,15 +303,7 @@ public final class NavLevelInput implements NavTileSource {
                 return;
             }
             int area = nav.equals(NavWord.BLOCK) ? NavAreas.NONE : area(nav);
-            float[] b = parts.boxes();
-            for (int i = 0; i < b.length; i += 6) {
-                box.set(pose).translate(b[i], b[i + 1], b[i + 2]).scale(2f * b[i + 3], 2f * b[i + 4], 2f * b[i + 5]);
-                out.addSolid(CUBE, CUBE.length / 3, CUBE_SIDES, CUBE_SIDES.length, box, area);
-            }
-            if (parts.indices().length > 0) {
-                out.addSolid(parts.vertices(), parts.vertices().length / 3, parts.indices(), parts.indices().length,
-                        pose, area);
-            }
+            solid(parts, pose, area, out);
         });
     }
 
@@ -328,12 +327,59 @@ public final class NavLevelInput implements NavTileSource {
             LevelNode marker = world.get(entity, LevelNode.class);
             String where = marker.level + ", \"" + marker.node + "\"";
             Matrix4 pose = world.transforms().getWorldMatrix(entity, new Matrix4());
-            if ("model".equals(assets.type(marker.level))) {
+            LevelShape shape = level.shape(entity);
+            if (shape != null) {
+                shape(where, marker.properties, shape, level.isAir(entity), pose, reading);
+            } else if ("model".equals(assets.type(marker.level))) {
                 node(where, marker.properties, marker.level, marker.node, pose, marker, reading);
             } else {
                 Model model = world.get(entity, Model.class);
                 node(where, marker.properties, model == null ? null : model.asset, null, pose, null, reading);
             }
+        }
+    }
+
+    /** A level shape (F3-170) is ground and wall without a word; {@code nav} says otherwise. */
+    private void shape(String where, String properties, LevelShape shape, boolean air, Matrix4 pose, Reading reading) {
+        String word = properties.contains("\"nav\"") ? reader.parse(properties).getString(NavWord.KEY, NavWord.WALK)
+                : air ? NavWord.IGNORE : NavWord.WALK;
+        if (word.equals(NavWord.IGNORE)) {
+            return;
+        }
+        if (!NavWord.words().contains(word)) {
+            reading.problems.add(where + ": nav must be one of " + String.join(", ", NavWord.words()) + " (was \""
+                    + word + "\")");
+            return;
+        }
+        SolidParts parts = shape.solids();
+        if (air && !word.equals(NavWord.BLOCK)) {   // marks the ground inside it, as a model without a collider
+            float[] corners = parts.vertices();
+            int[] sides = parts.indices();
+            Matrix4 at = pose;
+            for (int i = 0; i < Math.max(1, parts.boxes().length / 6); i++) {
+                if (parts.boxes().length > 0) {
+                    corners = CUBE;
+                    sides = CUBE_SIDES;
+                    at = boxPose(parts.boxes(), i * 6, pose);
+                }
+                mark(corners, corners.length / 3, sides, at, area(word), reading.input);
+            }
+            return;
+        }
+        solid(parts, pose, word.equals(NavWord.BLOCK) ? NavAreas.NONE : area(word), reading.input);
+    }
+
+    private Matrix4 boxPose(float[] b, int i, Matrix4 pose) {
+        return box.set(pose).translate(b[i], b[i + 1], b[i + 2]).scale(2f * b[i + 3], 2f * b[i + 4], 2f * b[i + 5]);
+    }
+
+    private void solid(SolidParts parts, Matrix4 pose, int area, NavInput out) {
+        for (int i = 0; i < parts.boxes().length; i += 6) {
+            out.addSolid(CUBE, CUBE.length / 3, CUBE_SIDES, CUBE_SIDES.length, boxPose(parts.boxes(), i, pose), area);
+        }
+        if (parts.indices().length > 0) {
+            out.addSolid(parts.vertices(), parts.vertices().length / 3, parts.indices(), parts.indices().length, pose,
+                    area);
         }
     }
 

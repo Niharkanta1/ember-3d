@@ -8,6 +8,7 @@
   {"id": "input.levels", "path": "input.json", "type": "json", "group": "global"},
   {"id": "map.house", "path": "maps/house.map.json", "type": "json", "group": "global"},
   {"id": "map.valley", "path": "maps/valley.map.json", "type": "json", "group": "global"},
+  {"id": "map.greybox", "path": "maps/greybox.map.json", "type": "json", "group": "global"},
   {"id": "map.vault", "path": "maps/vault.map.json", "type": "json", "group": "global"},
   {"id": "material.beacon", "path": "materials/beacon.material.json", "type": "material", "group": "global"},
   {"id": "material.graph-hologram", "path": "materials/graph-hologram.material.json", "type": "material", "group": "global"},

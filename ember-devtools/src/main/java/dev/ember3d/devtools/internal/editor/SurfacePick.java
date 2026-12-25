@@ -18,6 +18,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.IntPredicate;
+import java.util.function.Supplier;
 
 /**
  * Finds the point of a model's surface under the mouse (F3-106), by its triangles; {@link Picking} knows only the boxes
@@ -38,6 +39,7 @@ final class SurfacePick {
     private final Assets assets;
     private final Picking picking;
     private final Map<String, ModelGeometry> geometry = new HashMap<>();
+    private final Map<String, Supplier<TriangleTree>> trees = new HashMap<>();
     private final IntArray entities = new IntArray();
     private final BoundingBox box = new BoundingBox();
     private final Matrix4 pose = new Matrix4();
@@ -140,6 +142,41 @@ final class SurfacePick {
             }
         }
         return found;
+    }
+
+    /** The models that {@code counts} takes, for what is moved among them (F3-169). */
+    Contacts contacts(IntPredicate counts) {
+        List<Contacts.Solid> solids = new ArrayList<>();
+        entities.clear();
+        world.entities(entities);
+        for (int i = 0; i < entities.size; i++) {
+            int e = entities.get(i);
+            Model model = world.has(e, Transform.class) && world.has(e, Model.class) ? world.get(e, Model.class) : null;
+            BoundingBox around = new BoundingBox();
+            Matrix4 at = new Matrix4();
+            if (model != null && model.visible && counts.test(e) && picking.localBounds(world, e, around, at)
+                    && at.det3x3() != 0f) {
+                solids.add(new Contacts.Solid(e, tree(model, around), around, at));
+            }
+        }
+        return new Contacts(solids);
+    }
+
+    /** Sorted when it is first asked for: a large terrain has many parts, and few are near. */
+    private Supplier<TriangleTree> tree(Model model, BoundingBox around) {
+        return trees.computeIfAbsent(model.asset + "|" + model.node, key -> new Supplier<>() {
+            private TriangleTree tree;
+
+            @Override
+            public TriangleTree get() {
+                if (tree == null) {
+                    ModelGeometry read = read(model);
+                    tree = read.indices.length == 0 ? TriangleTree.of(around)
+                            : new TriangleTree(read.vertices, read.indices);
+                }
+                return tree;
+            }
+        });
     }
 
     /** The distance in the world to the nearest triangle on {@code local}, whose place {@code point} gets. */

@@ -152,7 +152,7 @@ class LevelWordTest {
                 "map.x, object \"d\": \"coat\" must be text",
                 "map.x, object \"e\": \"coat\" in \"properties\" belongs to the object itself",
                 "map.x, object \"f\": unknown key \"cote\" (known: name, position, rotation, scale, prefab, spawn, "
-                        + "model, collider, set, properties, parent, attached, coat)");
+                        + "model, shape, seen, collider, set, properties, parent, attached, coat)");
         assertThat(world.entityCount()).isZero();
     }
 

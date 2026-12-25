@@ -147,9 +147,6 @@ final class ShapeReader {
     }
 
     private ShapeData boxes(RigidBody c, Vector3 scale, ShapeData out) {
-        if (c.type != RigidBody.Type.STATIC) {
-            return fail("RigidBody.shape BOXES is only for type STATIC, not " + c.type);
-        }
         float[] given = c.boxes == null ? new float[0] : c.boxes;
         boolean triangles = c.vertices != null && c.indices != null && c.indices.length > 0;
         if (given.length % 6 != 0 || given.length == 0 && !triangles) {
@@ -180,6 +177,35 @@ final class ShapeReader {
             if (out.points == null) {
                 return null;
             }
+        }
+        return c.type == RigidBody.Type.STATIC ? out : moving(out);
+    }
+
+    /** What moves cannot be made of triangles: a hull for each box, and one round all triangles. */
+    private ShapeData moving(ShapeData from) {
+        int boxes = from.boxes.length / 6;
+        int parts = boxes + (from.indices.length > 0 ? 1 : 0);
+        if (parts > MOST_HULLS) {
+            return fail("RigidBody.boxes: a body that moves takes at most " + MOST_HULLS + " parts, not " + parts);
+        }
+        ShapeData out = new ShapeData(ShapeData.Kind.HULLS);
+        out.offsetX = from.offsetX;
+        out.offsetY = from.offsetY;
+        out.offsetZ = from.offsetZ;
+        out.parts = new float[parts][];
+        out.partNames = new String[parts];
+        for (int i = 0; i < boxes; i++) {
+            out.partNames[i] = "box " + i;
+            out.parts[i] = new float[24];
+            for (int j = 0; j < 24; j++) {
+                int axis = j % 3;
+                float half = from.boxes[i * 6 + 3 + axis];
+                out.parts[i][j] = from.boxes[i * 6 + axis] + ((j / 3 >> axis & 1) == 0 ? -half : half);
+            }
+        }
+        if (parts > boxes) {
+            out.partNames[boxes] = "triangles";
+            out.parts[boxes] = from.points;
         }
         return out;
     }

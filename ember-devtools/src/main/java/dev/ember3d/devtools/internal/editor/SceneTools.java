@@ -48,10 +48,19 @@ final class SceneTools implements TransformTool.View {
 
         /** Whether an entity can be stood on and measured. */
         boolean isShown(int entity);
+
+        /**
+         * What finds places for the moved things as they are now (F3-169), or null where that is not known.
+         *
+         * @param at where the main one is
+         * @param own its turn
+         */
+        Placer placer(Vector3 at, Quaternion own);
     }
 
     /** The settings of the toolbar. */
     static final class Settings {
+        final CollideSettings collide;
         boolean snapping;
         /** Snap to the surface under the pointer, not in steps. */
         boolean surfaces;
@@ -62,6 +71,15 @@ final class SceneTools implements TransformTool.View {
         final float[] moveStep = {0.5f};
         final float[] turnStep = {15f};
         final float[] scaleStep = {0.1f};
+
+        Settings(CollideSettings collide) {
+            this.collide = collide;
+        }
+
+        /** How a thing is placed now; with Alt held it goes through others. */
+        Placer.Options placing(float step) {
+            return new Placer.Options(step, collide.distance[0], alt(), slopes, collide.turnToWall);
+        }
 
         /** The step for a kind of change, 0 for none. @param turnedRound Ctrl is held */
         float step(Kind kind, boolean turnedRound) {
@@ -89,6 +107,7 @@ final class SceneTools implements TransformTool.View {
     private Mode mode = Mode.NONE;
     private TransformTool transform;
     private Start start;
+    private Placer placer;   // null while things go through each other
     private PoseChange last;
     private Vector3 heldCorner;   // of the moved things as they were at first, while V is held
     private Vector3 targetCorner;
@@ -138,6 +157,7 @@ final class SceneTools implements TransformTool.View {
         last = null;
         heldCorner = null;
         targetCorner = null;
+        placer = settings.collide.on ? things.placer(start.place(), start.own()) : null;
         transform = new TransformTool(kind, start.pivot(), start.own(), settings.each, this, x, y);
     }
 
@@ -167,6 +187,7 @@ final class SceneTools implements TransformTool.View {
         mode = Mode.NONE;
         if (was == Mode.TRANSFORM) {
             transform = null;
+            placer = null;
             things.end(keep);
         } else if (was == Mode.FLY) {
             Gdx.input.setCursorCatched(false);
@@ -210,6 +231,10 @@ final class SceneTools implements TransformTool.View {
                     end(false);
                 } else {
                     keys();
+                    if (pressed(Input.Keys.END) && push()) {
+                        end(true);
+                        break;
+                    }
                     transform.pointer(x - oldX, y - oldY, shift());
                     transformNow();
                     if (take || click) {
@@ -236,6 +261,9 @@ final class SceneTools implements TransformTool.View {
         for (int i = 0; i < 3; i++) {
             if (pressed(axes[i])) {
                 transform.axis(i, shift());
+                if (placer != null) {
+                    placer.put(start.place());   // along the axis from where it was at first
+                }
             }
         }
         for (int i = 0; i < DIGITS.length; i++) {
@@ -257,7 +285,56 @@ final class SceneTools implements TransformTool.View {
         if (other != null && other != transform.kind()) {   // the same things another way, from where they were
             transform = new TransformTool(other, start.pivot(), start.own(), settings.each, this, x, y);
             heldCorner = null;
+            if (placer != null) {
+                placer.put(start.place());
+            }
         }
+    }
+
+    /** On along the axis to the next thing, to the side the pointer has gone; the nearer one when it has not. */
+    private boolean push() {
+        Placer.Track track = transform.track();
+        if (transform.kind() != Kind.MOVE || track.axis() == null || track.plane()) {
+            return false;
+        }
+        Vector3 moved = last == null ? new Vector3() : last.move();
+        Vector3 at = new Vector3(start.place()).add(moved);
+        Placer from = placer != null ? placer : things.placer(at, start.own());
+        if (from == null || !from.hasShape()) {
+            return false;
+        }
+        float gone = moved.dot(track.axis());
+        Placer.Result there = from.push(new Vector3(track.axis()).scl(gone < 0f ? -1f : 1f), Math.abs(gone) < 0.01f);
+        if (there != null) {
+            last = moved(there);
+            things.change(Kind.MOVE, last);
+        }
+        return there != null;
+    }
+
+    private PoseChange moved(Placer.Result to) {
+        return new PoseChange(new Vector3(to.at()).sub(start.place()), to.turn(), new Vector3(1f, 1f, 1f),
+                new Quaternion(), start.place(), false);
+    }
+
+    /** Where the things go that stop at others; null when the pointer or a typed number says it alone. */
+    private PoseChange collide(float step) {
+        if (placer == null || !settings.collide.on || !placer.hasShape()) {
+            return null;
+        }
+        if (transform.isTyped()) {
+            placer.put(new Vector3(start.place()).add(transform.change(0f).move()));
+            return null;
+        }
+        Placer.Options options = settings.placing(step);
+        SurfacePick.Hit hit = transform.isFree()
+                ? things.surfaces().nearest(ray(transform.x(), transform.y()), this::canStandOn) : null;
+        PoseChange change = moved(hit != null ? placer.rest(hit.point(), hit.normal(), options)
+                : placer.move(new Vector3(start.place()).add(transform.change(step).move()), transform.track(),
+                        options));
+        transform.moveBy(change.move());
+        transform.change(0f);   // for its text
+        return change;
     }
 
     private void transformNow() {
@@ -271,6 +348,12 @@ final class SceneTools implements TransformTool.View {
         } else {
             heldCorner = null;
             targetCorner = null;
+            change = kind == Kind.MOVE ? collide(step) : null;
+            if (change != null) {
+                last = change;
+                things.change(kind, last);
+                return;
+            }
             if (kind == Kind.MOVE && settings.surfaces && snaps && transform.isFree()) {
                 change = ontoSurface();
             } else if (kind == Kind.MOVE && settings.surfaces) {
@@ -421,7 +504,8 @@ final class SceneTools implements TransformTool.View {
     String hint() {
         return switch (mode) {
             case TRANSFORM -> "X Y Z along an axis, with Shift without it; type a number; Ctrl steps, Shift finer"
-                    + (transform.kind() == Kind.MOVE ? ", V corner to corner" : "")
+                    + (transform.kind() == Kind.MOVE ? ", V corner to corner"
+                    + (placer != null ? ", Alt goes through" : "") + ", End on to the next thing" : "")
                     + "; click or Enter takes, right click or Esc drops";
             case BOX -> "Drag a box round objects; Shift adds, Ctrl takes away, Esc ends";
             case FLY -> "The mouse looks, W A S D and Q E fly, Shift faster; click stays here, Esc goes back";
@@ -470,6 +554,10 @@ final class SceneTools implements TransformTool.View {
 
     static boolean ctrl() {
         return Gdx.input.isKeyPressed(Input.Keys.CONTROL_LEFT) || Gdx.input.isKeyPressed(Input.Keys.CONTROL_RIGHT);
+    }
+
+    static boolean alt() {
+        return Gdx.input.isKeyPressed(Input.Keys.ALT_LEFT) || Gdx.input.isKeyPressed(Input.Keys.ALT_RIGHT);
     }
 
     static boolean shift() {

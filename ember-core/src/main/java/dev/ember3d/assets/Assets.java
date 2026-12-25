@@ -79,6 +79,18 @@ public interface Assets {
     }
 
     /**
+     * Registers one model made of several meshes under {@code id} (F3-170), loaded at once, each drawn with its {@link
+     * MeshData#material}; the {@code Model} component then names none. It cannot be rewritten. Makes one GL mesh;
+     * release it with {@link #unload(String)}.
+     *
+     * @throws IllegalArgumentException if the id is taken, a mesh does not fit its counts, or together they have more
+     *     than 65,536 vertices
+     */
+    default void createModel(String id, List<MeshData> parts) {
+        throw new UnsupportedOperationException("these assets cannot make models");
+    }
+
+    /**
      * Rewrites a made model's vertices and indices in its GL mesh; nothing is allocated. Entities that draw the model
      * show the change at once; a {@code Model} component added after the call gets bounds that fit it.
      *

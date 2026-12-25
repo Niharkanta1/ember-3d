@@ -64,6 +64,7 @@ import imgui.type.ImString;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
@@ -242,7 +243,11 @@ public final class Editor {
     private Tool tool = Tool.MOVE;
     private boolean moveAgain;   // a prefab took the place of Move, which the next map gets back
     private boolean worldAxes = true;
-    private final SceneTools.Settings settings = new SceneTools.Settings();
+    private final SceneTools.Settings settings;
+    private Placer placer;                  // while something is moved among others (F3-169)
+    private List<Overlaps.Pair> overlaps = List.of();
+    private int overlapsOf = -1;            // the revision of the map they are of
+    private MapEditor overlapsIn;
     private boolean handlesShown = true;
     private boolean toolbarShown = true;
     private boolean panelShown = true;     // of the selected object
@@ -316,6 +321,7 @@ public final class Editor {
     public Editor(EngineContext context, Renderer renderer, IntSupplier selection, IntConsumer select,
             GameProject project, ViewArea view, OpenFiles files) {
         this.files = files;
+        settings = new SceneTools.Settings(files == null ? new CollideSettings() : files.collide());
         openList = files == null ? new OpenList(() -> { }) : files.openList();
         this.project = project;
         this.whole = Objects.requireNonNull(view, "view");
@@ -804,6 +810,18 @@ public final class Editor {
                 Editor::toolKeys, e -> e.settings.surfaces, e -> e.settings.surfaces = !e.settings.surfaces);
         add(out, editor, "scene.lean", "Scene", "Lean on slopes", "Objects on surfaces lean as those do", List.of(),
                 scene, Editor::toolKeys, e -> e.settings.slopes, e -> e.settings.slopes = !e.settings.slopes);
+        add(out, editor, "scene.collide", "Scene", "Collide",
+                "What is moved or placed stops at other things and lies against them; Alt goes through",
+                List.of(Key.of(Input.Keys.C)), scene, Editor::toolKeys, e -> e.settings.collide.on,
+                e -> e.settings.collide.on = !e.settings.collide.on);
+        add(out, editor, "scene.turnToWall", "Scene", "Turn to the wall",
+                "With Collide, things put against a wall turn their back to it", List.of(), scene, Editor::toolKeys,
+                e -> e.settings.collide.turnToWall,
+                e -> e.settings.collide.turnToWall = !e.settings.collide.turnToWall);
+        add(out, editor, "scene.overlaps", "Scene", "Show overlaps",
+                "Shows in red what stands in something else, and lists it in the Map panel", List.of(), scene,
+                Editor::toolKeys, e -> e.settings.collide.overlaps,
+                e -> e.settings.collide.overlaps = !e.settings.collide.overlaps);
         add(out, editor, "scene.grid", "Scene", "Grid", "Shows the ground grid", List.of(), scene,
                 Editor::toolKeys, e -> e.grid, e -> e.grid = !e.grid);
         add(out, editor, "scene.shapes", "Scene", "Shapes", "Shows colliders and other shapes of the open file",
@@ -4261,6 +4279,7 @@ public final class Editor {
                 }
             }
             moving = null;
+            placer = null;
             finishChange();
         }
 
@@ -4310,6 +4329,12 @@ public final class Editor {
         }
 
         @Override
+        public Placer placer(Vector3 at, Quaternion own) {
+            placer = map == null ? null : Editor.this.placer(moving.all(), at, own, moving.copies() != null);
+            return placer;
+        }
+
+        @Override
         public boolean isShown(int entity) {
             return world.has(entity, Model.class) && world.get(entity, Model.class).visible;
         }
@@ -4342,27 +4367,20 @@ public final class Editor {
         }
     }
 
-    /** Lets each selected object down onto the highest surface below its middle or its corners. */
+    /** Lets each selected object down until it touches something with any part of it (F3-169). */
     private void fall() {
         Map<Integer, Vector3> moves = new LinkedHashMap<>();
         Set<Integer> all = map.tree().withBelow(map.movable());
+        Contacts contacts = surfaces().contacts(e -> map.isSolid(e) && !all.contains(map.number(e)));
         for (int number : map.movable()) {
-            BoundingBox around = new BoundingBox().inf();
-            for (int each : map.tree().withBelow(List.of(number))) {
-                around.ext(extent(map.entity(each), box));
+            SolidShape shape = map.shapeOf(entities(map.tree().withBelow(List.of(number))), Vector3.Zero);
+            if (shape.isEmpty()) {   // a marker or a light: the small box it is shown as
+                shape = new SolidShape(List.of(SolidShape.Box.of(extent(map.entity(number), box), new Matrix4(),
+                        Vector3.Zero)));
             }
-            float highest = -Float.MAX_VALUE;
-            float x = around.getWidth() * 0.45f;
-            float z = around.getDepth() * 0.45f;
-            for (int i = 0; i < 5; i++) {
-                Ray down = new Ray(new Vector3(around.getCenterX() + (i == 4 ? 0f : (i & 1) == 0 ? -x : x),
-                        around.getCenterY(), around.getCenterZ() + (i == 4 ? 0f : (i & 2) == 0 ? -z : z)),
-                        new Vector3(0f, -1f, 0f));
-                SurfacePick.Hit hit = surfaces().nearest(down, e -> !all.contains(map.number(e)));
-                highest = hit == null ? highest : Math.max(highest, hit.point().y);
-            }
-            if (highest > -Float.MAX_VALUE) {
-                moves.put(number, new Vector3(0f, highest - around.min.y, 0f));
+            Placer.Result down = new Placer(shape, contacts, new Vector3(), new Quaternion(), false).fall();
+            if (down != null) {
+                moves.put(number, down.at());
             }
         }
         if (moves.isEmpty()) {
@@ -4439,6 +4457,112 @@ public final class Editor {
             debug.line(x, neck, z, x + side * 0.22f, neck - 0.05f, z, Color.WHITE);
             debug.line(x + side * 0.22f, neck - 0.05f, z, x + side * 0.3f, hip - 0.05f, z, Color.WHITE);
         }
+    }
+
+    // ---- Placing by what is touched (F3-169) ----
+
+    /** How things are placed now, or null when they go through each other. */
+    private Placer.Options placing() {
+        return settings.collide.on ? settings.placing(settings.step(TransformTool.Kind.MOVE, ctrl())) : null;
+    }
+
+    /** @param moved all objects that go together */
+    private Placer placer(Set<Integer> moved, Vector3 at, Quaternion own, boolean copy) {
+        map.follow();   // copies come into the world with it
+        return new Placer(map.shapeOf(entities(moved), at),
+                surfaces().contacts(e -> map.isSolid(e) && !moved.contains(map.number(e))), at, own, copy);
+    }
+
+    private List<Integer> entities(Collection<Integer> numbers) {
+        return numbers.stream().map(map::entity).filter(e -> e != World.NONE).toList();
+    }
+
+    /** The lines of a move, what is in its way, and all that stands in something else. */
+    private void contactShapes(DebugOverlay debug) {
+        if (placer != null) {
+            placer.draw(debug);
+            Set<Integer> moved = moving != null ? moving.all() : map.tree().withBelow(map.movable());
+            SolidShape now = map.shapeOf(entities(moved), Vector3.Zero);
+            if (placer.contacts().overlaps(now, Vector3.Zero, Contacts.SKIN)) {
+                now.draw(debug, Vector3.Zero, Placer.IN_THE_WAY);
+            }
+        }
+        if (!settings.collide.overlaps) {
+            overlapsOf = -1;
+            overlaps = List.of();
+        } else if (changingKey == null && (overlapsOf != map.document().revision() || overlapsIn != map)) {
+            overlapsOf = map.document().revision();
+            overlapsIn = map;
+            overlaps = Overlaps.of(map, surfaces().contacts(map::isSolid));
+        }
+        map.overlaps(overlaps);
+        for (int i = 0; i < Math.min(overlaps.size(), 100); i++) {
+            overlaps.get(i).shape().draw(debug, Vector3.Zero, Placer.IN_THE_WAY);
+        }
+    }
+
+    /** For the scripted checks: how far the selected object is above the next thing. */
+    public double belowForCheck() {
+        Placer.Result down = placer(map.tree().withBelow(map.movable()), new Vector3(), new Quaternion(), false).fall();
+        return down == null ? Double.NaN : -down.at().y;
+    }
+
+    /** For the scripted checks: which objects, or this one, stand more than a millimetre in others. */
+    public List<String> deepForCheck(String only) {
+        map.follow();
+        List<String> out = new ArrayList<>();
+        for (MapDocument.Item item : map.document().state().items()) {
+            if (only != null && !only.equals(item.name())) {
+                continue;
+            }
+            Placer each = placer(Set.of(item.number()), new Vector3(), new Quaternion(), false);
+            if (each.contacts().overlaps(each.shape(), Vector3.Zero, Contacts.SKIN)) {
+                out.add(item.name());
+            }
+        }
+        return out;
+    }
+
+    /** For the scripted checks: what the Map panel lists. */
+    public List<String> overlapsForCheck() {
+        return overlaps.stream().map(Overlaps.Pair::text).toList();
+    }
+
+    /**
+     * For the scripted checks: milliseconds of the start of a move, of the worst of 200 frames of it (after some to
+     * warm up), of the same with 50 objects, and of looking for all overlaps.
+     */
+    public double[] collideTimesForCheck() {
+        double[] out = new double[4];
+        List<Integer> numbers = map.document().state().items().stream().map(MapDocument.Item::number).toList();
+        Placer.Options options = new Placer.Options(0f, 0.25f, false, false, false);
+        for (int round = 0; round < 3; round++) {   // the first ones are slower: Java has not translated them yet
+            for (int many : new int[] {1, 50}) {
+                long from = System.nanoTime();
+                Set<Integer> moved = new HashSet<>(numbers.subList(200, 200 + many));
+                Vector3 at = world.transforms().getWorldPosition(map.entity(numbers.get(200)), new Vector3());
+                Placer each = placer(moved, at, new Quaternion(), false);
+                if (many == 1) {
+                    out[0] = (System.nanoTime() - from) / 1e6;
+                }
+                double worst = 0;
+                for (int i = 0; i < 200; i++) {
+                    from = System.nanoTime();
+                    Vector3 to = new Vector3(at).add((float) Math.sin(i * 0.1) * 4f, 0f, i * 0.05f);
+                    if (i % 2 == 0) {
+                        each.move(to, new Placer.Track(new Vector3(0f, 1f, 0f), true), options);
+                    } else {
+                        each.rest(to, new Vector3(0f, 1f, 0f), options);
+                    }
+                    worst = Math.max(worst, (System.nanoTime() - from) / 1e6);
+                }
+                out[many == 1 ? 1 : 2] = worst;
+            }
+            long from = System.nanoTime();
+            Overlaps.of(map, surfaces().contacts(map::isSolid));
+            out[3] = (System.nanoTime() - from) / 1e6;
+        }
+        return out;
     }
 
     // ---- What the program adds (F3-117) ----
@@ -4524,10 +4648,13 @@ public final class Editor {
             map.shapes();
             if (map.isPlacing() && !view.pointerTaken()) {
                 ray.set(tools.ray(ImGui.getMousePosX() - view.x(), ImGui.getMousePosY() - view.y()));
-                map.movePlacing(ray, settings.step(TransformTool.Kind.MOVE, ctrl()));
+                map.movePlacing(ray, settings.step(TransformTool.Kind.MOVE, ctrl()), placing());
             }
         }
         tools.shapes(debug);
+        if (map != null) {
+            contactShapes(debug);
+        }
         if (effect != null) {
             effect.shapes(debug, renderer.camera());
         } else if (environment != null) {
@@ -4706,7 +4833,7 @@ public final class Editor {
         }
         gameView = views.followHeld(x, y, gameView);
         ray.set(tools.ray(whole.x() + x - view.x(), whole.y() + y - view.y()));
-        map.drag(id, ray, settings.step(TransformTool.Kind.MOVE, ctrl()));
+        map.drag(id, ray, settings.step(TransformTool.Kind.MOVE, ctrl()), placing());
         return null;
     }
 
@@ -4779,10 +4906,13 @@ public final class Editor {
                 dragging = true;
                 changing = item != null || child ? -1 : object;
                 changingFrom = Pose.of(t);
+                placer = settings.collide.on && item != null && tool == Tool.MOVE ? placer(map.tree().withBelow(
+                        map.movable()), new Vector3(t.position), new Quaternion(t.rotation), false) : null;
             }
             HandleMath.decompose(matrix, position, rotation, scale);
             switch (tool) {
-                case MOVE -> t.position.set(position);
+                case MOVE -> t.position.set(placer == null || !placer.hasShape() ? position
+                        : placer.move(position, handleTrack(), settings.placing(0f)).at());
                 case ROTATE -> {
                     if (step > 0f) {
                         HandleMath.snapTurn(changingFrom.rotation(), rotation, step);
@@ -4813,9 +4943,24 @@ public final class Editor {
         return using || ImGuizmo.isOver();
     }
 
+    /** Which arrow or square is held, by where it has taken the thing: along one axis, or two. */
+    private Placer.Track handleTrack() {
+        Vector3 gone = new Vector3(position).sub(changingFrom.x(), changingFrom.y(), changingFrom.z());
+        Quaternion axes = worldAxes ? new Quaternion() : changingFrom.rotation();
+        List<Vector3> with = new ArrayList<>();
+        List<Vector3> without = new ArrayList<>();
+        for (Vector3 axis : List.of(new Vector3(1f, 0f, 0f), new Vector3(0f, 1f, 0f), new Vector3(0f, 0f, 1f))) {
+            axes.transform(axis);
+            (Math.abs(gone.dot(axis)) > 1e-3f ? with : without).add(axis);
+        }
+        return with.size() == 1 ? new Placer.Track(with.get(0), false)
+                : with.size() == 2 ? new Placer.Track(without.get(0), true) : Placer.Track.FREE;
+    }
+
     private void endDrag() {
         if (dragging) {
             dragging = false;
+            placer = null;
             finishChange();
         }
     }
@@ -4942,6 +5087,16 @@ public final class Editor {
             step("m", settings.moveStep, 0.05f, 10f, "%.2f");
             step("deg", settings.turnStep, 1f, 90f, "%.0f");
             step("scale", settings.scaleStep, 0.01f, 1f, "%.2f");
+            if (ImGui.checkbox("Collide", settings.collide.on)) {
+                settings.collide.on = !settings.collide.on;
+            }
+            if (ImGui.isItemHovered()) {
+                ImGui.setTooltip("What is moved or placed stops at other things (C); near: snaps to them from there");
+            }
+            ImGui.sameLine();
+            if (settings.collide.on) {
+                step("near", settings.collide.distance, CollideSettings.LEAST, CollideSettings.MOST, "%.2f");
+            }
             if (!isFile()) {
                 ImGui.textDisabled(levelHistory.changesSinceOpen() + " change(s)");
                 if (ImGui.isItemHovered()) {

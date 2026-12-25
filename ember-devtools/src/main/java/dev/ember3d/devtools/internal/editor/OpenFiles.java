@@ -43,6 +43,9 @@ public interface OpenFiles {
     /** Keeps it in the editor's own files. */
     void keepMarks(String id, ObjectMarks marks);
 
+    /** How things are placed by what they touch (F3-169); always the same object. */
+    CollideSettings collide();
+
     /** Draws an asset's picture this large with ImGui; false when there is none, or not yet (F3-107). */
     boolean picture(String id, float size);
 

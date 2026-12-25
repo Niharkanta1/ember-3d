@@ -160,7 +160,7 @@ class MaterialLibraryTest {
         assertThatThrownBy(() -> library.shaderFile("shader.glass")).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageEndingWith("; built-in shaders: ember.pbr, ember.toon, ember.unlit, ember.emissive, "
                         + "ember.water, ember.dissolve, ember.scroll, ember.rim, ember.hologram, ember.grass, "
-                        + "ember.ground, ember.terrain, ember.terrain_pbr, ember.surface, ember.surface_worn, "
+                        + "ember.ground, ember.greybox, ember.terrain, ember.terrain_pbr, ember.surface, ember.surface_worn, "
                         + "ember.sight, ember.scope");
     }
 

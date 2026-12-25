@@ -108,6 +108,16 @@ final class TransformTool {
         return axis < 0 && typed.isEmpty();
     }
 
+    /** A number was typed: it is exact, whatever is in the way. */
+    boolean isTyped() {
+        return !typed.isEmpty();
+    }
+
+    /** What a move is bound to (F3-169). */
+    Placer.Track track() {
+        return axis < 0 ? Placer.Track.FREE : new Placer.Track(unit(axis), plane);
+    }
+
     /** A digit, a point or a minus, which turns the sign round. */
     void type(char c) {
         if (c == '-') {

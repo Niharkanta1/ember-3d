@@ -19,6 +19,7 @@ import dev.ember3d.devtools.internal.editor.GameValue;
 import dev.ember3d.devtools.internal.editor.Key;
 import dev.ember3d.devtools.internal.editor.Document;
 import dev.ember3d.devtools.internal.editor.KeptFile;
+import dev.ember3d.devtools.internal.editor.CollideSettings;
 import dev.ember3d.devtools.internal.editor.ObjectMarks;
 import dev.ember3d.devtools.internal.editor.OpenFiles;
 import dev.ember3d.devtools.internal.editor.OpenList;
@@ -925,6 +926,11 @@ class EditorProgram extends ApplicationAdapter {
         @Override
         public void keepMarks(String id, ObjectMarks marks) {
             workspace.marks(project.folder(), id, marks);
+        }
+
+        @Override
+        public CollideSettings collide() {
+            return workspace.collide;
         }
 
         @Override

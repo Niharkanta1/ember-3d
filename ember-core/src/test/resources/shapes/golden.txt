@@ -1,0 +1,8 @@
+box 4 x 1 x 2 m: 24 corners, 12 triangles, 7a58e52b
+ramp 2 x 0.3 x 4 m: 18 corners, 8 triangles, 41d356b2
+stairs 2 x 3 x 4 m: 192 corners, 124 triangles, 81949262
+cylinder 0.78 x 3 x 0.78 m: 96 corners, 60 triangles, 284f2576
+arch 3 x 3 x 0.5 m: 132 corners, 84 triangles, dcd3e5b8
+prism 6 x 0.2 x 4 m: 18 corners, 8 triangles, c46116ef
+wall 12 x 3 x 0.2 m: 240 corners, 120 triangles, 3747a75a
+mesh 1 x 1 x 0 m: 8 corners, 4 triangles, 1f0d37eb

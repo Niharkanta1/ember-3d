@@ -326,6 +326,16 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("collide".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-169
+            collide();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("greybox".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-170
+            greybox();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("code-projects".equals(System.getProperty("ember.checks.part"))) {   // every component has its class
             codeOfProjects();
             then(() -> Gdx.app.exit());
@@ -2370,6 +2380,276 @@ public final class EditorChecks {
 
     private final List<String> table = new ArrayList<>();
     private double took;
+
+    // ---- Placing by what is touched (F3-169) ----
+
+    private void mouse(float x, float y, float z, boolean down) {
+        float[][] at = new float[1][];
+        inEditor(e -> at[0] = e.pointForCheck(x, y, z));
+        pointer(at[0][0], at[0][1], down);
+    }
+
+    private void isAt(String what, float x, float y, float z) {
+        isAt(what, x, y, z, 0.0011f);
+    }
+
+    /** @param near less exact where only the pointer says it, which stands on whole pixels */
+    private void isAt(String what, float x, float y, float z, float near) {
+        after(5, () -> {
+            float[] at = scene().position();
+            say("%s: %s at %s", what, scene().selected(), Arrays.toString(at));
+            expect(Math.abs(at[0] - x) < near && Math.abs(at[1] - y) < near && Math.abs(at[2] - z) < near,
+                    what + " must be at " + x + " " + y + " " + z + ", not " + Arrays.toString(at));
+            List<String> deep = new ArrayList<>();
+            inEditor(e -> deep.addAll(e.deepForCheck(null)));
+            expect(deep.isEmpty(), what + ": nothing may stand in anything: " + deep);
+        });
+    }
+
+    /** An asset is dragged from the browser to a place of the world and let go there. */
+    private void dropped(String asset, float x, float y, float z) {
+        for (int i = 0; i < 2; i++) {
+            after(3, () -> {
+                float[][] at = new float[1][];
+                inEditor(e -> at[0] = e.pointForCheck(x, y, z));
+                pointer(at[0][0], at[0][1], false);
+                String why = program.host().tools().dragOver(asset, at[0][0] - program.view().x,
+                        at[0][1] - program.view().y);
+                expect(why == null, "it can be put there: " + why);
+            });
+        }
+        after(3, () -> program.host().inside(() -> program.host().tools().endDragOver(true)));
+    }
+
+    private void lookAtAll() {
+        inEditor(e -> e.lookForCheck(25f, -35f, 0.5f, 0.5f, 0f, 16f));
+    }
+
+    /** A barrel dropped in the middle of the view stands on what is there. */
+    private void onGround(String what) {
+        after(3, () -> pointer(handleX(30), handleY() + 60f, false));
+        for (int i = 0; i < 2; i++) {
+            after(3, () -> program.host().tools().dragOver("prefab.barrel", program.view().width / 2f + 30f,
+                    program.view().height / 2f + 60f));
+        }
+        after(3, () -> program.host().inside(() -> program.host().tools().endDragOver(true)));
+        after(10, () -> {
+            String name = scene().selected().get(0);
+            List<String> deep = new ArrayList<>();
+            double[] below = new double[1];
+            inEditor(e -> {
+                deep.addAll(e.deepForCheck(name));
+                below[0] = e.belowForCheck();
+            });
+            say("on %s: %s at %s, %.4f m above it, in something: %s", what, name,
+                    Arrays.toString(scene().position()), below[0], deep);
+            expect(deep.isEmpty() && Math.abs(below[0]) < 0.002, "it must stand on the " + what);
+        });
+        picture("collide-" + what, 5);
+    }
+
+    private void choose(String object) {
+        after(3, () -> program.host().inside(() -> program.host().tools().selectObject(object)));
+        after(5, this::lookAtAll);   // choosing has gone near to it
+        after(5, () -> { });
+    }
+
+    /** A floor, two walls, a table and a crate; everything is placed at them by the mouse. */
+    private void greybox() {
+        Path file = repo.resolve("demos/demo-editor/core/assets/maps/greybox.map.json");
+        String[] before = {null};
+        open("demo-editor");
+        steps.add(new Step(() -> frames >= 60 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.greybox")));
+        after(30, () -> {
+            expect("map.greybox".equals(program.activeId()), "map.greybox must open: " + program.activeId());
+            before[0] = read(file);
+            lookAtAll();
+        });
+        choose("wall-middle");
+        picture("greybox", 20);
+        isAt("the wall", 0f, 0f, 3f);
+        after(10, () -> pointer(handleX(-300), handleY(), false));   // keys go to what is under the mouse
+        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_Z, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_2, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        isAt("the wall moved", 0f, 0f, 5f);
+        picture("greybox-moved", 10);
+        after(5, () -> command("file.save"));
+        after(20, () -> {
+            String now = read(file);
+            expect(now.contains("\"version\": 6") && !now.equals(before[0]), "it is saved in version 6");
+        });
+        after(5, () -> command("edit.undo"));
+        isAt("undone", 0f, 0f, 3f);
+        after(5, () -> command("file.save"));
+        after(20, () -> {
+            com.badlogic.gdx.utils.JsonReader reader = new com.badlogic.gdx.utils.JsonReader();
+            expect(reader.parse(read(file)).toString().equals(reader.parse(before[0]).toString()),
+                    "every shape is saved as it was read");
+        });
+    }
+
+    private void collide() {
+        Path physics = repo.resolve("demos/demo-physics/core/assets");
+        then(() -> {
+            write(physics.resolve("maps/check-collide.map.json"), """
+                    { "version": 1, "environment": "env.day", "objects": [
+                      { "name": "floor", "model": "model.box", "position": [0, -0.5, 0], "scale": [30, 1, 30] },
+                      { "name": "wall", "model": "model.box", "position": [5.5, 2, 0], "scale": [1, 4, 10] },
+                      { "name": "back", "model": "model.box", "position": [0, 2, -6.5], "scale": [10, 4, 1] },
+                      { "name": "table", "model": "model.table", "position": [-4, 0, 3] },
+                      { "name": "crate-1", "prefab": "prefab.crate", "position": [0, 0.3, 0] }
+                    ] }
+                    """.getBytes(StandardCharsets.UTF_8));
+            String manifest = read(physics.resolve("manifest.json"));
+            write(physics.resolve("manifest.json"), manifest.replaceFirst("\"assets\": \\[", "\"assets\": [ { \"id\": "
+                    + "\"map.check-collide\", \"path\": \"maps/check-collide.map.json\", \"type\": \"json\", "
+                    + "\"group\": \"global\" },").getBytes(StandardCharsets.UTF_8));
+            program.workspace().collide.on = false;
+        });
+        open("demo-physics");
+        steps.add(new Step(() -> frames >= 60 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.check-collide")));
+        after(30, () -> {
+            expect("map.check-collide".equals(program.activeId()), "the map must open: " + program.activeId());
+            lookAtAll();
+        });
+        after(10, () -> pointer(handleX(-300), handleY(), false));
+        after(5, () -> key(GLFW.GLFW_KEY_C, 0));
+        after(5, () -> expect(program.workspace().collide.on && isOn("scene.collide"), "C switches it on"));
+        // Dragged from the browser: on the floor beside the wall, on the table, against the wall.
+        dropped("prefab.crate", 4.9f, 0f, 2f);
+        isAt("a crate dropped at the wall", 4.7f, 0.3f, 2f, 0.06f);
+        dropped("prefab.crate", 5f, 2f, -2f);
+        isAt("a crate against the wall", 4.7f, 2f, -2f, 0.06f);
+        picture("collide-dropped", 5);
+        dropped("prefab.crate", -4f, 0.75f, 3f);
+        after(5, () -> {
+            say("on the table: %s", Arrays.toString(scene().position()));
+            expect(scene().position()[1] > 0.8f, "it stands on the table: " + scene().position()[1]);
+        });
+        // Placed with Shift + A.
+        after(3, () -> inEditor(e -> e.placeForCheck("prefab.crate")));
+        for (boolean down : new boolean[] {false, true, false}) {
+            after(5, () -> mouse(-2f, 0f, -2f, down));
+        }
+        after(5, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        isAt("a crate placed by a click", -2f, 0.3f, -2f, 0.06f);
+        // Copied and pulled: it comes to stand beside the first.
+        choose("crate-1");
+        after(5, () -> mouse(0f, 0.3f, 0f, false));
+        after(5, () -> key(GLFW.GLFW_KEY_D, GLFW.GLFW_MOD_SHIFT));
+        after(5, () -> key(GLFW.GLFW_KEY_X, 0));
+        after(5, () -> mouse(0.3f, 0.3f, 0f, false));
+        picture("collide-copy", 5);
+        after(5, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        isAt("the copy beside the first", 0.6f, 0.3f, 0f);
+        // Along the axis up to the wall, though the pointer is behind it; with Alt through it.
+        after(5, () -> mouse(0.6f, 0.3f, 0f, false));
+        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_X, 0));
+        after(5, () -> mouse(5.6f, 0.3f, 0f, false));
+        after(5, () -> expect(Math.abs(scene().position()[0] - 4.7f) < 0.0011f, "it must wait at the wall: "
+                + scene().position()[0]));
+        picture("collide-wall", 5);
+        after(3, () -> hold(true, GLFW.GLFW_KEY_LEFT_ALT));
+        after(5, () -> expect(scene().position()[0] > 5.2f, "Alt goes through: " + scene().position()[0]));
+        picture("collide-alt", 5);
+        after(3, () -> hold(false, GLFW.GLFW_KEY_LEFT_ALT));
+        after(5, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        isAt("dropped, it is where it was", 0.6f, 0.3f, 0f);
+        // On to the next thing.
+        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_Z, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_END, 0));
+        isAt("pushed back to the wall", 0.6f, 0.3f, -5.7f);
+        after(3, () -> expect(scene().mode().equals("NONE"), "End has taken it: " + scene().mode()));
+        // Freely: it lies against what is under the pointer.
+        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> mouse(5f, 1.5f, 2f, false));
+        after(5, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        isAt("moved freely to the wall", 4.7f, 1.5f, 2f, 0.06f);
+        after(5, () -> key(GLFW.GLFW_KEY_END, 0));
+        isAt("let down on the crate below", 4.7f, 0.9f, 2f, 0.06f);
+        // By the red arrow of the handles.
+        choose("crate-1");
+        after(5, () -> {
+            if (!isOn("scene.handles")) {
+                command("scene.handles");
+            }
+            command("tool.move");
+        });
+        after(5, () -> mouse(-0.6f, 0.3f, 0f, false));   // the arrow points to the camera's side
+        after(5, () -> mouse(-0.6f, 0.3f, 0f, true));
+        for (float x : new float[] {2f, 4f, 6f, 7f}) {
+            after(3, () -> mouse(x, 0.3f, 0f, true));
+        }
+        picture("collide-handle", 5);
+        after(3, () -> mouse(7f, 0.3f, 0f, false));
+        isAt("pulled by its arrow", 4.7f, 0.3f, 0f);
+        // A typed number is exact, and what then stands in the wall is listed.
+        after(3, () -> command("scene.overlaps"));
+        after(10, () -> inEditor(e -> expect(e.overlapsForCheck().isEmpty(), "no overlaps: " + e.overlapsForCheck())));
+        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_X, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_PERIOD, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_3, 0));
+        picture("collide-typed", 5);
+        after(5, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        after(10, () -> inEditor(e -> {
+            say("overlaps: %s", e.overlapsForCheck());
+            expect(Math.abs(scene().position()[0] - 5f) < 0.0011f, "0.3 exactly: " + scene().position()[0]);
+            expect(e.overlapsForCheck().size() == 1 && e.overlapsForCheck().get(0).contains("wall"),
+                    "it stands in the wall: " + e.overlapsForCheck());
+        }));
+        picture("collide-overlaps", 10);
+        after(3, () -> command("scene.overlaps"));
+        after(3, () -> command("scene.collide"));
+        after(3, () -> command("edit.undo"));
+        after(3, () -> command("file.save"));
+        after(20, () -> { });
+        if (System.getProperty("ember.checks.guess", "").equals("short")) {
+            return;
+        }
+        // The budgets, with 5 000 objects.
+        StringBuilder many = new StringBuilder("{ \"name\": \"player\", \"spawn\": \"player\", "
+                + "\"position\": [0, 0, 90] }");
+        for (int i = 1; i < 5000; i++) {
+            many.append(", { \"name\": \"barrel-").append(i)
+                    .append("\", \"prefab\": \"prefab.barrel\", \"position\": [")
+                    .append((i % 100 - 50) * 1.5f).append(", 0, ").append((i / 100 - 25) * 1.5f).append("] }");
+        }
+        yard(many.toString());
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.check-yard")));
+        steps.add(new Step(() -> "map.check-yard".equals(program.activeId()) && frames >= 60, () -> inEditor(e -> {
+            double[] took = e.collideTimesForCheck();
+            budget("F3-169", "a move begins among 5 000 objects", took[0], 50);
+            budget("F3-169", "the worst frame of it", took[1], 2);
+            budget("F3-169", "the same with 50 objects", took[2], 6);
+            budget("F3-169", "all overlaps of 5 000 objects", took[3], 1000);
+            table.forEach(line -> say("%s", line));
+        })));
+        // On tiles and on a terrain, as on objects.
+        after(5, () -> {
+            program.workspace().collide.on = true;
+            program.activate("map.house");
+        });
+        after(60, () -> { });
+        onGround("tiles");
+        after(5, () -> command("edit.undo"));
+        after(5, () -> program.activate("map.check-yard"));
+        after(20, () -> inEditor(e -> e.createTerrainForCheck("check-hills", 256, 1f)));
+        steps.add(new Step(() -> frames >= 300 || "terrain.check-hills".equals(program.activeId()), () -> { }));
+        after(10, () -> program.activate("map.check-yard"));
+        after(30, () -> inEditor(e -> e.lookForCheck(25f, -35f, -100f, 0f, 0f, 16f)));
+        after(10, () -> { });
+        onGround("terrain");
+        after(5, () -> program.workspace().collide.on = false);
+        cleanTiles();
+    }
 
     private void budget(String id, String what, double millis, double most) {
         boolean held = millis <= most;

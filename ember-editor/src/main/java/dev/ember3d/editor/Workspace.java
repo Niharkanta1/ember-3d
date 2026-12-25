@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter;
 import dev.ember3d.devtools.internal.PanelFlags;
+import dev.ember3d.devtools.internal.editor.CollideSettings;
 import dev.ember3d.devtools.internal.editor.ObjectMarks;
 import dev.ember3d.devtools.internal.editor.OpenList;
 import java.io.IOException;
@@ -44,6 +45,8 @@ final class Workspace {
     CodeEditor.Choice codeEditor;
     /** How large the asset browser shows thumbnails, in percent. */
     int thumbnails = 70;
+    /** How things are placed by what they touch (F3-169). */
+    final CollideSettings collide = new CollideSettings();
     private String written;
 
     /** @param dir the user's folder for the editor's own files */
@@ -64,6 +67,13 @@ final class Workspace {
             blender = json.getString("blender", blender);
             codeEditor = CodeEditor.Choice.read(json.get("codeEditor"));
             thumbnails = Math.max(30, Math.min(100, json.getInt("thumbnails", thumbnails)));
+            JsonValue touching = json.get("collide");
+            if (touching != null && touching.isObject()) {
+                collide.on = touching.getBoolean("on", false);
+                collide.turnToWall = touching.getBoolean("turnToWall", false);
+                collide.overlaps = touching.getBoolean("overlaps", false);
+                collide.distance(touching.getFloat("distance", collide.distance[0]));
+            }
             JsonValue open = json.get("panels");
             for (JsonValue v = open == null ? null : open.child; v != null; v = v.next) {
                 panels.of(v.name, v.asBoolean()).set(v.asBoolean());
@@ -97,6 +107,12 @@ final class Workspace {
             json.addChild("codeEditor", codeEditor.toJson());
         }
         json.addChild("thumbnails", new JsonValue(thumbnails));
+        JsonValue touching = new JsonValue(JsonValue.ValueType.object);
+        touching.addChild("on", new JsonValue(collide.on));
+        touching.addChild("turnToWall", new JsonValue(collide.turnToWall));
+        touching.addChild("overlaps", new JsonValue(collide.overlaps));
+        touching.addChild("distance", new JsonValue(collide.distance[0]));
+        json.addChild("collide", touching);
         JsonValue open = new JsonValue(JsonValue.ValueType.object);
         panels.all().forEach((name, flag) -> open.addChild(name, new JsonValue(flag.get())));
         json.addChild("panels", open);

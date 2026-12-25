@@ -36,13 +36,15 @@ public final class MaterialLibrary implements Materials {
     /** The built-in shaders, by ID; their files are {@code ember/shaders/<name>.shader.json} on the classpath. */
     public static final List<String> BUILT_IN = List.of("ember.pbr", "ember.toon", "ember.unlit", "ember.emissive",
             "ember.water", "ember.dissolve", "ember.scroll", "ember.rim", "ember.hologram", "ember.grass",
-            "ember.ground", "ember.terrain", "ember.terrain_pbr", "ember.surface", "ember.surface_worn",
+            "ember.ground", "ember.greybox", "ember.terrain", "ember.terrain_pbr", "ember.surface", "ember.surface_worn",
             "ember.sight", "ember.scope");
     /** The built-in post effect shaders (F3-014), files as the material shaders'. */
     public static final List<String> BUILT_IN_POST = List.of("ember.glow", "ember.pixelate", "ember.grade",
             "ember.vignette", "ember.fade", "ember.edges", "ember.fxaa", "ember.focus", "ember.motion");
     /** The engine's own pictures, the see-through window's masks (F3-081): {@code ember/textures/<name>.png}. */
     static final List<String> BUILT_IN_TEXTURES = List.of(SeeThroughWindow.SOFT_MASK, SeeThroughWindow.LEAFY_MASK);
+    /** The one material that needs no asset, with the shader of the same name (F3-170); level shapes are drawn with it. */
+    static final String GREYBOX = "ember.greybox";
     /** The shader drawn in dev runs where a shader failed. */
     static final String ERROR_SHADER = "ember.error";
     /** The internal shader of the outline pass (F3-015). */
@@ -281,9 +283,17 @@ public final class MaterialLibrary implements Materials {
             return m;
         }
         JsonValue preview = previews.get(materialId);
-        m = read(materialId, preview != null ? preview : require(materialId, "material"));
+        m = read(materialId, preview != null ? preview : materialId.equals(GREYBOX) ? shaderOnly(GREYBOX)
+                : require(materialId, "material"));
         assetMaterials.put(materialId, m);
         return m;
+    }
+
+    private static JsonValue shaderOnly(String shaderId) {
+        JsonValue out = new JsonValue(JsonValue.ValueType.object);
+        out.addChild("version", new JsonValue(1L));
+        out.addChild("shader", new JsonValue(shaderId));
+        return out;
     }
 
     @Override
@@ -409,7 +419,7 @@ public final class MaterialLibrary implements Materials {
 
     private Material read(String materialId, JsonValue json) {
         List<String> problems = new ArrayList<>();
-        String where = materialId.startsWith(EDITOR) ? materialId : assets.path(materialId);
+        String where = materialId.startsWith(EDITOR) || materialId.equals(GREYBOX) ? materialId : assets.path(materialId);
         MaterialFile file = ShaderFiles.material(materialId, json, where, problems);
         if (file == null) {
             throw new IllegalArgumentException("Invalid material '" + materialId + "':\n  " + String.join("\n  ", problems));

@@ -75,8 +75,11 @@ class BoxesTest {
         Vector3 one = new Vector3(1f, 1f, 1f);
         RigidBody body = boxes();
         body.type = RigidBody.Type.DYNAMIC;
+        assertThat(reader.read(body, one).parts).as("a hull for each").hasDimensions(2, 24);
+        body.boxes = new float[65 * 6];
+        java.util.Arrays.fill(body.boxes, 1f);
         assertThat(reader.read(body, one)).isNull();
-        assertThat(reader.error).isEqualTo("RigidBody.shape BOXES is only for type STATIC, not DYNAMIC");
+        assertThat(reader.error).contains("a body that moves takes at most 64 parts, not 65");
         body = boxes();
         body.boxes = new float[5];
         assertThat(reader.read(body, one)).isNull();

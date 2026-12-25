@@ -18,6 +18,7 @@ import dev.ember3d.assets.Assets;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.devtools.internal.PrefabJson;
+import dev.ember3d.core.Log;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.travel.MapExit;
@@ -27,6 +28,7 @@ import dev.ember3d.render.RenderFeature;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.scene3d.LevelLoader;
 import dev.ember3d.scene3d.LevelNode;
+import dev.ember3d.shapes.LevelShape;
 import dev.ember3d.scene3d.RoomModuleException;
 import dev.ember3d.scene3d.RoomModules;
 import imgui.ImGui;
@@ -48,6 +50,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
@@ -175,6 +178,11 @@ final class MapEditor {
     private int ghost = World.NONE;
     private String dragged;         // the asset that is dragged into the view (F3-106)
     private SurfacePick surface;
+    private Placer placer;          // of the ghost while things stop at each other (F3-169)
+    private int placerRevision;
+    private boolean hasRoom;        // the ghost has been where it fits
+    private final Quaternion turn = new Quaternion();
+    private List<Overlaps.Pair> overlaps = List.of();
     private final Vector3 at = new Vector3();
     private final float[] height = new float[1];
 
@@ -1140,14 +1148,103 @@ final class MapEditor {
 
     void stopPlacing() {
         if (ghost != World.NONE) {
-            world.destroy(ghost);
+            view.unload(ghost);
             ghost = World.NONE;
         }
         placing = null;
+        placer = null;
+        turn.idt();
     }
 
-    /** Moves what is being placed under the mouse. {@code step} is the grid in metres, 0 for none. */
-    void movePlacing(Ray ray, float step) {
+    /**
+     * Moves what is being placed so that it lies against what is under the mouse (F3-169).
+     *
+     * @return false when it is nothing that can stop at others
+     */
+    private boolean rest(Ray ray, Placer.Options options) {
+        if (placing == null || options == null || MapRoom.isSocket(document.make("placing", placing))) {
+            return false;
+        }
+        Transform t = world.get(ghost, Transform.class);
+        if (placer == null || placerRevision != document.revision()) {   // also after each that was put down
+            if (surface == null) {
+                surface = new SurfacePick(world, context.assets(), renderer.picking());
+            }
+            t.rotation.idt();
+            placerRevision = document.revision();
+            placer = new Placer(shapeOf(List.of(ghost), t.position), surface.contacts(this::isNotGhost), t.position,
+                    t.rotation, false);
+            hasRoom = false;
+        }
+        if (!placer.hasShape()) {
+            return false;
+        }
+        SurfacePick.Hit hit = surface.nearest(ray, this::isNotGhost);
+        Vector3 point = hit != null ? hit.point() : new Vector3();
+        if (hit == null) {
+            float distance = (height[0] - ray.origin.y) / ray.direction.y;
+            if (!(distance > 0f && distance < FARTHEST)) {
+                return true;   // nothing is under the mouse
+            }
+            ray.getEndPoint(point, distance);
+        }
+        Placer.Result result = placer.rest(point, hit != null ? hit.normal() : Vector3.Y, options);
+        hasRoom |= result.fits();
+        at.set(hasRoom ? result.at() : point);
+        turn.set(result.turn());
+        t.rotation.set(turn);
+        t.teleport(at);
+        return true;
+    }
+
+    /** The boxes of one object in the world, without those of the objects below it. */
+    SolidShape ownShape(int number) {
+        return shapeOf(List.of(entity(number)), Vector3.Zero, e -> number(e) == number);
+    }
+
+    /** The boxes of entities and what is below them, seen from a place. */
+    SolidShape shapeOf(List<Integer> entities, Vector3 from) {
+        return shapeOf(entities, from, e -> true);
+    }
+
+    private SolidShape shapeOf(List<Integer> entities, Vector3 from, IntPredicate counts) {
+        IntArray all = new IntArray();
+        for (int entity : entities) {
+            if (!all.contains(entity)) {
+                all.add(entity);
+            }
+        }
+        for (int i = 0; i < all.size; i++) {   // grows
+            below.clear();
+            world.transforms().getChildren(all.get(i), below);
+            for (int c = 0; c < below.size; c++) {
+                if (!all.contains(below.get(c)) && counts.test(below.get(c)) && !probes.isBall(below.get(c))) {
+                    all.add(below.get(c));
+                }
+            }
+        }
+        return SolidShape.of(world, all, from, renderer.picking(), previews.registry());
+    }
+
+    /** Whether moved things stop at an entity's model. */
+    boolean isSolid(int entity) {
+        return isNotGhost(entity);
+    }
+
+    /** What stands in something else, for the panel. */
+    void overlaps(List<Overlaps.Pair> pairs) {
+        overlaps = pairs;
+    }
+
+    /**
+     * Moves what is being placed under the mouse. {@code step} is the grid in metres, 0 for none.
+     *
+     * @param options how it stops at others, or null when it does not
+     */
+    void movePlacing(Ray ray, float step, Placer.Options options) {
+        if (rest(ray, options)) {
+            return;
+        }
         if (placing == null || Math.abs(ray.direction.y) < 1e-4f) {
             return;
         }
@@ -1186,14 +1283,17 @@ final class MapEditor {
      * Shows a prefab or model where it would be put down: on the surface under the mouse, or on the plane of the Place
      * panel where there is none.
      */
-    void drag(String id, Ray ray, float step) {
+    void drag(String id, Ray ray, float step, Placer.Options options) {
         if (!id.equals(dragged) || placing == null) {
             startPlacing(id);
             dragged = id;
             surface = new SurfacePick(world, context.assets(), renderer.picking());
         }
+        if (rest(ray, options)) {
+            return;
+        }
         if (!surface.find(ray, this::isNotGhost, at)) {
-            movePlacing(ray, step);
+            movePlacing(ray, step, null);
             return;
         }
         if (step > 0f) {
@@ -1231,10 +1331,18 @@ final class MapEditor {
 
     /** Puts one down; placing goes on. */
     void place() {
+        if (placer != null && placer.hasShape() && !hasRoom) {
+            Log.get("editor").info("There is no room for " + placingName + " here");
+            return;
+        }
         String name = MapDocument.freeName(document.state(), view.baseNames(), placingName);
         MapDocument.Item item = document.make(name, placing).withNumbers("position", at.x, at.y, at.z);
-        changes.change("place " + item.number(), "Place " + name, state -> state.with(item));
-        select(item.number(), false);
+        if (!turn.isIdentity()) {
+            item = item.withNumbers("rotation", turn.getYaw(), turn.getPitch(), turn.getRoll());
+        }
+        MapDocument.Item made = item;
+        changes.change("place " + item.number(), "Place " + name, state -> state.with(made));
+        select(made.number(), false);
     }
 
     // ---- The world ----
@@ -1254,6 +1362,9 @@ final class MapEditor {
     /** Boxes around what is selected and what is below it, and the room; the dev tools draw the main one's. */
     void shapes() {
         roomShapes();
+        if (placer != null) {
+            placer.draw(context.debug());
+        }
         place.shapes();
         probes.follow(world, placing != null || selected.size() != 1 ? World.NONE : mainEntity());
         int main = mainEntity();
@@ -1361,6 +1472,14 @@ final class MapEditor {
                     ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.8f, 0.3f, 1f);
                     ImGui.textWrapped(warning);
                     ImGui.popStyleColor();
+                }
+            }
+            if (!overlaps.isEmpty() && ImGui.collapsingHeader(overlaps.size() + " overlap(s)###mapOverlaps",
+                    ImGuiTreeNodeFlags.DefaultOpen)) {
+                for (Overlaps.Pair pair : overlaps) {
+                    if (ImGui.selectable(pair.text() + "##" + pair.a() + "," + pair.b())) {
+                        choose(pair.numbers());
+                    }
                 }
             }
             roomSection();
@@ -1557,6 +1676,14 @@ final class MapEditor {
         }
         if (kind.equals(MapDocument.TERRAIN)) {
             ImGui.text("terrain " + item.text(kind));
+            return;
+        }
+        if (kind.equals(MapDocument.SHAPE)) {
+            LevelShape shape = LevelShape.read(MapDocument.value(item.json(), kind), item.name(), new ArrayList<>());
+            ImGui.text(shape == null ? "a shape that cannot be read" : shape.toString());
+            if (shape != null) {
+                ImGui.textDisabled(String.join(", ", shape.materials()));
+            }
             return;
         }
         String text = components.text("kind", kind.equals("spawn") ? "spawn tag" : kind, item.text(kind));

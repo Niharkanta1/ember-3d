@@ -2,6 +2,7 @@ package dev.ember3d.editor;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.ember3d.devtools.internal.editor.CollideSettings;
 import dev.ember3d.devtools.internal.editor.OpenList;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -23,12 +24,17 @@ class WorkspaceTest {
         first.scale(500);
         first.width = 1200;
         first.maximised = true;
+        first.collide.on = true;
+        first.collide.distance(9f);
         first.saveChanges();
         Workspace second = new Workspace(dir);
         assertThat(second.panels.of("Log", true).get()).isFalse();
         assertThat(second.scale).isEqualTo(Workspace.MOST_SCALE);
         assertThat(second.width).isEqualTo(1200);
         assertThat(second.maximised).isTrue();
+        assertThat(second.collide.on).isTrue();
+        assertThat(second.collide.turnToWall).isFalse();
+        assertThat(second.collide.distance[0]).isEqualTo(CollideSettings.MOST);
     }
 
     @Test

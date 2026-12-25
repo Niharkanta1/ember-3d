@@ -86,3 +86,8 @@ public and the licence keeps source files within the team.
 ## Impacted specifications
 `EDITOR_REQUIREMENTS.md`, `ROADMAP.md`, `IMPLEMENTATION_PLAN.md`, `TECHNICAL_DECISIONS.md`, `ARCHITECTURE.md`,
 `VISION.md`, F3-003 (prefabs), F3-055 to F3-059. New specs F3-102 to F3-124.
+
+## Amendment (the developer, 2026-12-26)
+Simple level shapes are made in the editor (F3-170): boxes, ramps, stairs, walls with openings, and faces that can be
+pulled and cut, to try a level's measures before anything is modelled. Unity's ProBuilder is the example. It replaces "no modelling in
+the editor" for these shapes only; characters, props, UVs by hand, rigging and animation stay in Blender.

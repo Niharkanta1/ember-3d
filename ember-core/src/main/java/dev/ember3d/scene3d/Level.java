@@ -4,6 +4,7 @@ import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.ObjectIntMap;
 import dev.ember3d.core.PublicApi;
 import dev.ember3d.ecs.World;
+import dev.ember3d.shapes.LevelShape;
 import dev.ember3d.terrain.Terrain;
 import dev.ember3d.tiles.TileMap;
 import java.util.Collection;
@@ -28,11 +29,12 @@ public final class Level {
     private final Map<String, String> parents;   // of map objects, by name
     private final Map<String, TileMap> tiles;
     private final Terrain terrain;
+    private final ShapeModels shapes;   // null without any
     private final List<String> problems;
 
     Level(World world, String asset, String environment, IntArray entities, List<LevelNode> markers,
             ObjectIntMap<String> byNode, Map<String, String> parents, Map<String, TileMap> tiles,
-            Terrain terrain, List<String> problems) {
+            Terrain terrain, ShapeModels shapes, List<String> problems) {
         this.world = world;
         this.asset = asset;
         this.environment = environment;
@@ -42,6 +44,7 @@ public final class Level {
         this.parents = parents;
         this.tiles = tiles;
         this.terrain = terrain;
+        this.shapes = shapes;
         this.problems = List.copyOf(problems);
         for (LevelNode marker : markers) {
             marker.owner = this;
@@ -123,6 +126,16 @@ public final class Level {
         return out;
     }
 
+    /** The simple solid that a live entity of this level is (F3-170), or null. */
+    public LevelShape shape(int entity) {
+        return shapes != null && mine(indexOf(entity)) ? shapes.shape(entity) : null;
+    }
+
+    /** Whether the level has a shape there that stops nothing ({@code "collider": "none"}). */
+    public boolean isAir(int entity) {
+        return shape(entity) != null && shapes.isAir(entity);
+    }
+
     /** The terrain of the map (F3-113), or null if it has none. */
     public Terrain terrain() {
         return terrain;
@@ -153,6 +166,9 @@ public final class Level {
             if (mine(i)) {
                 world.destroy(entities.get(i));
             }
+        }
+        if (shapes != null) {
+            shapes.release();
         }
         for (LevelNode marker : markers) {
             marker.owner = null;

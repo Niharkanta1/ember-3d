@@ -6,6 +6,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter;
 import dev.ember3d.core.PublicApi;
+import dev.ember3d.shapes.LevelShape;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -31,12 +32,16 @@ import java.util.Set;
  *
  * <p>Version 5 (F3-113) adds {@code "terrain"}, the map's landscape: {@code { "map": "terrain.hills", "position":
  * [0, 0, 0] }}, its middle; the position is optional.
+ *
+ * <p>Version 6 (F3-170) adds the object's kind {@code "shape"}, a {@link LevelShape}: {@code { "name": "step", "shape":
+ * { "kind": "box", "size": [4, 1, 2] } }}, solid without another word. With it, {@code "collider": "none"} makes it air
+ * and {@code "seen": false} an invisible wall.
  */
 @PublicApi
 public final class MapFile {
 
     /** The version maps are written with. */
-    public static final int VERSION = 5;
+    public static final int VERSION = 6;
     /** The oldest version still read. */
     public static final int OLDEST = 1;
 
@@ -45,9 +50,9 @@ public final class MapFile {
             + "terrain (version 5)";
     private static final String TILE_KEYS = "name, map, position, rotation";
     private static final String OBJECT_KEYS =
-            "name, position, rotation, scale, prefab, spawn, model, collider, set, properties, parent, attached";
+            "name, position, rotation, scale, prefab, spawn, model, shape, seen, collider, set, properties, parent, attached";
     /** Keys of an object that game properties may not repeat, because {@link LevelNode#properties} has both. */
-    private static final Set<String> OWN_KEYS = Set.of("prefab", "spawn", "model", "collider");
+    private static final Set<String> OWN_KEYS = Set.of("prefab", "spawn", "model", "collider", "shape", "seen");
 
     /**
      * The map's terrain (F3-113).
@@ -78,7 +83,7 @@ public final class MapFile {
     }
 
     /**
-     * One placed object; at most one of prefab, spawn and model is not null.
+     * One placed object; at most one of prefab, spawn, model and shape is not null.
      *
      * <p>Position, rotation and scale are relative to the parent, if there is one ({@link MapFile#worldPose}).
      *
@@ -87,11 +92,13 @@ public final class MapFile {
      * @param properties what a glTF node's extras would be, as JSON text
      * @param parent the name of another object of the map (F3-104), or null
      * @param attached whether the entity becomes a child of the parent's, so that it rides along in the game
+     * @param shape a simple solid (F3-170), or null
+     * @param seen whether the shape is drawn
      */
     @PublicApi
     public record MapObject(String name, String where, Vector3 position, Quaternion rotation, Vector3 scale, String prefab,
             String spawn, String model, String collider, Map<String, String> words, Map<String, Object> set,
-            String properties, String parent, boolean attached) {
+            String properties, String parent, boolean attached, LevelShape shape, boolean seen) {
     }
 
     /** Columns of a matrix this far from square stand for a skewed object, which no transform can hold. */
@@ -159,7 +166,7 @@ public final class MapFile {
         Vector3 scale = LevelLoader.scaleOf(pose, new Vector3());
         return new MapObject(o.name(), o.where(), pose.getTranslation(new Vector3()),
                 LevelLoader.rotationOf(pose, scale, new Quaternion()), scale, o.prefab(), o.spawn(), o.model(),
-                o.collider(), o.words(), o.set(), o.properties(), o.parent(), o.attached());
+                o.collider(), o.words(), o.set(), o.properties(), o.parent(), o.attached(), o.shape(), o.seen());
     }
 
     /** Where an object of this map is in the map, its parents' poses included (F3-104); returns {@code out}. */
@@ -168,7 +175,7 @@ public final class MapFile {
         return pose != null ? out.set(pose) : out.set(object.position(), object.rotation(), object.scale());
     }
 
-    /** The version the file was written with: 1 to 4. */
+    /** The version the file was written with: 1 to 6. */
     public int version() {
         return version;
     }
@@ -470,6 +477,8 @@ public final class MapFile {
         String collider = null;
         String parent = null;
         boolean attached = false;
+        LevelShape shape = null;
+        boolean seen = true;
         Map<String, String> words = new LinkedHashMap<>();
         Map<String, Object> set = new LinkedHashMap<>();
         Map<String, JsonValue> properties = new LinkedHashMap<>();
@@ -504,6 +513,22 @@ public final class MapFile {
                     String kind = text(v, where, problems);
                     usable &= kind != null;
                     kinds.put(v.name, kind);
+                }
+                case "shape" -> {
+                    kinds.put(v.name, "");
+                    if (version < 6) {
+                        problems.add(where + ": \"shape\" needs version 6 (the file says " + version + ")");
+                    } else {
+                        shape = LevelShape.read(v, where, problems);
+                    }
+                    usable &= shape != null;
+                }
+                case "seen" -> {
+                    if (v.isBoolean() && json.has("shape")) {
+                        seen = v.asBoolean();
+                    } else {
+                        problems.add(where + ": \"seen\" is for a \"shape\", true or false");
+                    }
                 }
                 case "collider" -> collider = text(v, where, problems);
                 case "set" -> {
@@ -562,7 +587,7 @@ public final class MapFile {
         }
         return new MapObject(name, where, position, rotation, scale, kinds.get("prefab"), kinds.get("spawn"),
                 kinds.get("model"), collider, words, set, flat(kinds, collider, words, set, properties),
-                parent, attached);
+                parent, attached, shape, seen);
     }
 
     /** The object's properties as the extras of a glTF node would hold them, for {@link LevelNode#properties}. */
