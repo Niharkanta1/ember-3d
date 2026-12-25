@@ -41,6 +41,9 @@ final class Workspace {
     String theme = Theme.ALL.get(0).id();
     /** Whether the panels have the system's letters; else those of ImGui. */
     boolean systemLetters = true;
+    /** Whether old build files are removed when the editor closes (F3-172), and after how many days. */
+    boolean cleanAtEnd = true;
+    int cleanDays = 3;
     int width = 1600;
     int height = 900;
     boolean maximised;
@@ -70,6 +73,8 @@ final class Workspace {
             scale(json.getInt("scale", scale));
             theme = Theme.of(json.getString("theme", theme)).id();
             systemLetters = json.getBoolean("systemLetters", true);
+            cleanAtEnd = json.getBoolean("cleanAtEnd", true);
+            cleanDays(json.getInt("cleanDays", cleanDays));
             width = Math.max(640, json.getInt("width", width));
             height = Math.max(400, json.getInt("height", height));
             maximised = json.getBoolean("maximised", false);
@@ -134,6 +139,10 @@ final class Workspace {
         scale = Math.max(LEAST_SCALE, Math.min(MOST_SCALE, percent));
     }
 
+    void cleanDays(int days) {
+        cleanDays = Math.max(1, Math.min(90, days));
+    }
+
     /** Writes the settings when they have changed since the last time. */
     void saveChanges() {
         String now = text();
@@ -149,6 +158,8 @@ final class Workspace {
         json.addChild("scale", new JsonValue(scale));
         json.addChild("theme", new JsonValue(theme));
         json.addChild("systemLetters", new JsonValue(systemLetters));
+        json.addChild("cleanAtEnd", new JsonValue(cleanAtEnd));
+        json.addChild("cleanDays", new JsonValue(cleanDays));
         json.addChild("width", new JsonValue(width));
         json.addChild("height", new JsonValue(height));
         json.addChild("maximised", new JsonValue(maximised));

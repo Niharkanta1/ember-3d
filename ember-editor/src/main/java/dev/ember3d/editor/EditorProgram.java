@@ -149,6 +149,8 @@ class EditorProgram extends ApplicationAdapter {
     private final ImBoolean browserOpen;
     private final CodeTools code;
     private final ImBoolean usesOpen;
+    private final DiskPanel disk;
+    private final ImBoolean diskOpen;
     private int sceneDock;          // where the Scene panel is docked
     private int logDock;            // where the log is docked: a new panel goes beside it
     private boolean assetOver;      // an asset is held over the picture
@@ -228,12 +230,14 @@ class EditorProgram extends ApplicationAdapter {
         browserOpen = workspace.panels.of(AssetBrowser.NAME, true);
         browser = new AssetBrowser(new ForBrowser(), workspace);
         usesOpen = workspace.panels.of(CodeTools.NAME, false);
+        diskOpen = workspace.panels.of(DiskPanel.NAME, false);
         code = new CodeTools(repo, workspace, new ForCode());
         addCommands();
         playPanel = new GamePanel(play, commands, r -> chosen = r, this::activate, this::tooltip,
                 this::problemText);
         keysPanel = new KeysPanel(commands, workspace.keys);
         this.gradle = new GradleRunner(repo);
+        disk = new DiskPanel(repo, workspace, gradle::isRunning);
         this.openAtStart = openAtStart;
         adb = Adb.find(repo, System.getenv());
         view.width = 960f;   // until the panel has been laid out
@@ -725,6 +729,9 @@ class EditorProgram extends ApplicationAdapter {
             below = "Build";
             buildLines();
         });
+        disk.follow(diskOpen.get());
+        ImGui.setNextWindowSize(46f * ImGui.getFontSize(), 22f * ImGui.getFontSize(), ImGuiCond.FirstUseEver);
+        panel(DiskPanel.NAME, diskOpen, disk::draw);
         keysPanel.follow(keysOpen.get());
         panel("Keys", keysOpen, keysPanel::draw);
         if (host != null) {
@@ -830,7 +837,8 @@ class EditorProgram extends ApplicationAdapter {
             commands.add(c.id().startsWith("panel.") ? c : c.through(this::inGame));
         }
         addPlayCommands();
-        for (String name : List.of("Log", "Build", "Keys", AssetBrowser.NAME, CodeTools.NAME, NavPanel.NAME)) {
+        for (String name : List.of("Log", "Build", "Keys", AssetBrowser.NAME, CodeTools.NAME, NavPanel.NAME,
+                DiskPanel.NAME)) {
             ImBoolean open = workspace.panels.of(name, true);
             commands.add(new Command("panel." + name.toLowerCase(Locale.ROOT).replace(' ', '-'), "Window", name,
                     "Opens or closes the panel " + name, List.of(), panels, always, open::get,
@@ -2445,6 +2453,10 @@ class EditorProgram extends ApplicationAdapter {
         gl3.shutdown();
         glfw.shutdown();
         ImGui.destroyContext();
+    }
+
+    DiskPanel disk() {
+        return disk;
     }
 
     PlaySession play() {

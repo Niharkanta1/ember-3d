@@ -2478,6 +2478,10 @@ public final class EditorChecks {
             picture("look-" + theme.id(), 5);
         }
         after(5, () -> command("theme.ember"));
+        after(5, () -> command("panel.disk-space"));
+        steps.add(new Step(() -> !program.disk().isBusy(), () -> say("disk: %s", program.disk().sizes())));
+        picture("disk-space", 10);
+        after(5, () -> command("panel.disk-space"));
         after(5, () -> program.workspace().scale(150));
         picture("look-large", 10);
         after(5, () -> program.workspace().scale(100));
