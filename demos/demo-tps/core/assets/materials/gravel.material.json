@@ -1,0 +1,10 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {
+    "color": "tex.gravel_color",
+    "normal": "tex.gravel_normalgl",
+    "orm": "tex.gravel_orm",
+    "triplanar": true,
+    "metres": 2.0,
+    "detail": "tex.grain_normalgl",
+    "detailRepeat": 8.0,
+    "detailBump": 0.5 } }

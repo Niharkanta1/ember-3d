@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "shader": "ember.surface_worn",
+  "params": {
+    "color": "texture.paint_color",
+    "normal": "texture.paint_normalgl",
+    "orm": "texture.paint_orm",
+    "color2": "texture.rust_color",
+    "normal2": "texture.rust_normalgl",
+    "orm2": "texture.rust_orm",
+    "triplanar": true,
+    "metres": 1.25,
+    "metres2": 1.25,
+    "mask": "texture.worn_mask",
+    "maskMetres": 2,
+    "worn": 1,
+    "edge": 0.05
+  }
+}

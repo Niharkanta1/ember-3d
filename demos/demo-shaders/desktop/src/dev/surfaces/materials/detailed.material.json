@@ -1,0 +1,12 @@
+{
+  "version": 1,
+  "shader": "ember.surface",
+  "params": {
+    "color": "texture.paint_color",
+    "normal": "texture.paint_normalgl",
+    "orm": "texture.paint_orm",
+    "detail": "texture.grain_normalgl",
+    "detailRepeat": 8,
+    "detailBump": 1
+  }
+}

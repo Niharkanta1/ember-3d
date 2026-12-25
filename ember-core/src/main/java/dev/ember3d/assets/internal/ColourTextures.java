@@ -5,6 +5,7 @@ import com.badlogic.gdx.assets.loaders.FileHandleResolver;
 import com.badlogic.gdx.assets.loaders.TextureLoader;
 import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Pixmap;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.TextureData;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 import java.nio.ByteBuffer;
@@ -25,6 +26,8 @@ final class ColourTextures {
     static final class Parameter extends TextureLoader.TextureParameter {
         /** A damaged .hdr file throws instead of being logged (F3-154). */
         boolean strict;
+        /** The graphics card reads BC7 and BC5 (F3-160). */
+        boolean blocks;
     }
 
     /** libGDX's texture loader, which for a {@link Parameter} reads the file through {@link ColourData}. */
@@ -37,10 +40,21 @@ final class ColourTextures {
         @Override
         public void loadAsync(AssetManager manager, String fileName, FileHandle file, TextureParameter parameter) {
             if (parameter instanceof Parameter) {
-                parameter.textureData = HdrData.is(fileName) ? new HdrData(file, ((Parameter) parameter).strict)
+                parameter.textureData = TextureSets.use(fileName) != null
+                        ? new SurfaceData(file, ((Parameter) parameter).blocks)   // F3-160
+                        : HdrData.is(fileName) ? new HdrData(file, ((Parameter) parameter).strict)
                         : new ColourData(file, parameter.genMipMaps);
             }
             super.loadAsync(manager, fileName, file, parameter);
+        }
+
+        @Override
+        public Texture loadSync(AssetManager manager, String fileName, FileHandle file, TextureParameter parameter) {
+            Texture out = super.loadSync(manager, fileName, file, parameter);
+            if (parameter instanceof Parameter && TextureSets.use(fileName) != null) {
+                out.setAnisotropicFilter(SurfaceData.anisotropy());
+            }
+            return out;
         }
     }
 

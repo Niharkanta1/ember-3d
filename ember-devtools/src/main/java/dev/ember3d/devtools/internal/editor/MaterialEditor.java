@@ -30,6 +30,7 @@ final class MaterialEditor {
 
     static final String BALL = "editor.ball";
     static final String CUBE = "editor.cube";
+    static final String CLOTH = "editor.cloth";
     private static final float LABEL_WIDTH = 130f;
 
     private final MaterialDocument document;
@@ -68,6 +69,7 @@ final class MaterialEditor {
         if (!assets.contains(BALL)) {
             assets.createModel(BALL, ball(48, 24));
             assets.createModel(CUBE, cube());
+            assets.createModel(CLOTH, cloth(40, 24));
         }
         int entity = world.create();
         world.setName(entity, document.id());
@@ -76,6 +78,11 @@ final class MaterialEditor {
         model.material = document.id();
         world.add(entity, model);
         return entity;
+    }
+
+    /** What shows the material from now on (scripted checks). */
+    void showOn(String asset) {
+        on = asset;
     }
 
     /** Hands changes to the game's materials; true when the thing must be made again. */
@@ -158,6 +165,10 @@ final class MaterialEditor {
         ImGui.sameLine();
         if (ImGui.radioButton("cube", on.equals(CUBE))) {
             next = CUBE;
+        }
+        ImGui.sameLine();
+        if (ImGui.radioButton("cloth", on.equals(CLOTH))) {
+            next = CLOTH;
         }
         ImGui.pushID("on");
         String model = texts.pick("material on", "model", on.startsWith("editor.") ? "" : on, "model", null, () -> { });
@@ -323,6 +334,39 @@ final class MaterialEditor {
                 out.normals[n * 3 + 2] = axis == 2 ? to : 0f;
             }
             i = quad(out.indices, i, side * 4, side * 4 + 1, side * 4 + 2, side * 4 + 3);
+        }
+        return out;
+    }
+
+    /** A cloth of 1.2 by 1.4 m that hangs in folds, seen from both sides. */
+    static MeshData cloth(int across, int down) {
+        int side = (across + 1) * (down + 1);
+        MeshData out = new MeshData(side * 2, across * down * 12, true);
+        int i = 0;
+        for (int back = 0; back < 2; back++) {
+            for (int y = 0; y <= down; y++) {
+                for (int x = 0; x <= across; x++) {
+                    int n = back * side + y * (across + 1) + x;
+                    float u = (float) x / across;
+                    float v = (float) y / down;
+                    double fold = 0.02 + 0.07 * v;   // deeper towards the free end
+                    double turn = u * Math.PI * 9 + v;
+                    double steep = Math.cos(turn) * fold * Math.PI * 9 / 1.2;
+                    double length = Math.sqrt(1 + steep * steep) * (back == 0 ? 1 : -1);
+                    vertex(out, n, 0f, 0f, 0f, 0f, u * 1.2f, v * 1.4f);
+                    out.positions[n * 3] = (u - 0.5f) * 1.2f;
+                    out.positions[n * 3 + 1] = (1f - v) * 1.4f + 0.05f;
+                    out.positions[n * 3 + 2] = (float) (Math.sin(turn) * fold);
+                    out.normals[n * 3] = (float) (-steep / length);
+                    out.normals[n * 3 + 2] = (float) (1 / length);
+                    if (x < across && y < down) {
+                        int right = n + 1;
+                        int below = n + across + 1;
+                        i = back == 0 ? quad(out.indices, i, below, below + 1, right, n)
+                                : quad(out.indices, i, n, right, below + 1, below);
+                    }
+                }
+            }
         }
         return out;
     }

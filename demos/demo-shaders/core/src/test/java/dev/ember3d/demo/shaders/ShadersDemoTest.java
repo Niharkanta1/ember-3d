@@ -137,6 +137,8 @@ class ShadersDemoTest {
         shownHere.remove("ember.ground");
         shownHere.remove("ember.terrain");       // for landscapes (F3-113), shown by demo-tiles
         shownHere.remove("ember.terrain_pbr");
+        shownHere.remove("ember.surface");       // made of pictures (F3-160), shown by runSurfaceChecks
+        shownHere.remove("ember.surface_worn");
         assertThat(shaders).containsAll(shownHere).contains("shader.water");
         Set<String> effectsHere = new TreeSet<>(MaterialLibrary.BUILT_IN_POST);
         effectsHere.remove("ember.focus");       // semirealistic only (F3-158), shown by runLensChecks

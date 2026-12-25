@@ -1,0 +1,10 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {
+    "color": "tex.brick_color",
+    "normal": "tex.brick_normalgl",
+    "orm": "tex.brick_orm",
+    "triplanar": true,
+    "metres": 1.25,
+    "detail": "tex.grain_normalgl",
+    "detailRepeat": 5.0,
+    "detailBump": 0.5 } }

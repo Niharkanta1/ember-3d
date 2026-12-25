@@ -1,0 +1,5 @@
+{ "version": 1, "shader": "ember.surface", "blend": "alpha", "depthWrite": false,
+  "params": {
+    "color": "tex.puddle_color",
+    "normal": "tex.puddle_normalgl",
+    "orm": "tex.puddle_orm" } }

@@ -45,3 +45,6 @@ assests/prototype-synty/
 # What the editor imports from it
 demos/*/core/assets/synty/
 demos/*/core/assets/prefabs/synty_*.json
+
+# Pictures of surfaces packed for the graphics card (F3-160); made from the pictures beside them by gradlew packTextures
+*.ktx

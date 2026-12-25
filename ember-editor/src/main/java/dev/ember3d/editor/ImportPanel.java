@@ -36,6 +36,7 @@ final class ImportPanel {
 
     private List<Path> dropped = List.of();
     private List<Path> files = List.of();
+    private List<String> surfaces = List.of();
     private Path blender;           // where it is, looked for when files need it
     private String problem;
     private Thread thread;          // while an import runs
@@ -65,6 +66,7 @@ final class ImportPanel {
             files = List.of();
             problem = e.getMessage();
         }
+        surfaces = Importer.surfaces(files);
         findBlender();
         open.set(true);
     }
@@ -174,6 +176,11 @@ final class ImportPanel {
             }
         }
         ImGui.endChild();
+        if (!surfaces.isEmpty()) {
+            ImGui.textWrapped((surfaces.size() == 1 ? "The pictures of a surface become a material: "
+                    : "The pictures of " + surfaces.size() + " surfaces become materials: ")
+                    + String.join(", ", surfaces.subList(0, Math.min(12, surfaces.size()))));
+        }
         ImGui.pushItemWidth(12f * ImGui.getFontSize());
         ImGui.inputTextWithHint("folder", "none", into);
         tip("A folder in the assets for all of this, for example the name of a pack.\nWithout one, files go into"

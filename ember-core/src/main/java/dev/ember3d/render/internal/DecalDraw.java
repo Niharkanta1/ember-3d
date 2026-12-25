@@ -17,7 +17,7 @@ import net.mgsx.gltf.scene3d.attributes.PBRTextureAttribute;
 
 /**
  * Draws the decals of a {@link DecalPool} (F3-018): every live decal written into one dynamic mesh each frame, one
- * renderable per texture, with the built-in {@code ember.unlit} shader, alpha blended, depth test on and depth write
+ * renderable per texture, with the built-in {@code ember.unlit} shader or a material of their own (F3-160), alpha blended, depth test on and depth write
  * off, both faces, in material queue {@link #QUEUE} (after the opaque models, before other transparent ones).
  */
 final class DecalDraw implements RenderableProvider, Disposable {
@@ -27,10 +27,16 @@ final class DecalDraw implements RenderableProvider, Disposable {
     /** The shader decals are drawn with (ADR3-010: unlit). */
     static final String SHADER = "ember.unlit";
 
+    private static final int LIT_FLOATS = DecalPool.VERTEX_FLOATS + 3;
+
     private final MaterialLibrary library;
     private final DecalPool pool;
     private Mesh mesh;
     private int meshCapacity;
+    /** The decals with materials of their own, with normals (F3-160); null until there are some. */
+    private Mesh litMesh;
+    private int litCapacity;
+    private float[] litVertices = new float[0];
     private float[] vertices = new float[0];
     private final Array<Material> materials = new Array<>(true, 4);
     private int materialStamp = Integer.MIN_VALUE;
@@ -63,6 +69,7 @@ final class DecalDraw implements RenderableProvider, Disposable {
             createMesh(capacity);
         }
         mesh.setVertices(vertices, 0, written * 4 * DecalPool.VERTEX_FLOATS);
+        writeLit(capacity);
         if (materialStamp != libraryStamp || materialGeneration != generation) {
             for (Material m : materials) {
                 m.clear();
@@ -78,8 +85,59 @@ final class DecalDraw implements RenderableProvider, Disposable {
         if (mesh != null) {
             mesh.dispose();
         }
-        mesh = new Mesh(false, capacity * 4, capacity * 6, VertexAttribute.Position(),
-                VertexAttribute.TexCoords(0), VertexAttribute.ColorUnpacked());
+        mesh = quads(new Mesh(false, capacity * 4, capacity * 6, VertexAttribute.Position(),
+                VertexAttribute.TexCoords(0), VertexAttribute.ColorUnpacked()), capacity);
+        meshCapacity = capacity;
+    }
+
+    /** Writes the groups with materials once more, each vertex with the normal of its decal. */
+    private void writeLit(int capacity) {
+        Array<String> groups = pool.textures();
+        int decals = 0;
+        for (int g = 0; g < groups.size; g++) {
+            if (pool.groupCount(g) > 0 && groups.get(g).startsWith(DecalPool.MATERIAL)) {
+                decals = Math.max(decals, pool.groupStart(g) + pool.groupCount(g));
+            }
+        }
+        if (decals == 0) {
+            return;
+        }
+        if (litMesh == null || litCapacity < capacity) {
+            if (litMesh != null) {
+                litMesh.dispose();
+            }
+            litMesh = quads(new Mesh(false, capacity * 4, capacity * 6, VertexAttribute.Position(),
+                    VertexAttribute.TexCoords(0), VertexAttribute.ColorUnpacked(), VertexAttribute.Normal()), capacity);
+            litCapacity = capacity;
+            litVertices = new float[capacity * 4 * LIT_FLOATS];
+        }
+        int from = DecalPool.VERTEX_FLOATS;
+        for (int d = 0; d < decals; d++) {
+            int a = d * 4 * from;
+            int b = a + from;
+            int c = a + 3 * from;
+            float ux = vertices[b] - vertices[a];
+            float uy = vertices[b + 1] - vertices[a + 1];
+            float uz = vertices[b + 2] - vertices[a + 2];
+            float vx = vertices[c] - vertices[a];
+            float vy = vertices[c + 1] - vertices[a + 1];
+            float vz = vertices[c + 2] - vertices[a + 2];
+            float nx = uy * vz - uz * vy;
+            float ny = uz * vx - ux * vz;
+            float nz = ux * vy - uy * vx;
+            float scale = 1f / (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
+            for (int v = 0; v < 4; v++) {
+                int o = (d * 4 + v) * LIT_FLOATS;
+                System.arraycopy(vertices, a + v * from, litVertices, o, from);
+                litVertices[o + from] = nx * scale;
+                litVertices[o + from + 1] = ny * scale;
+                litVertices[o + from + 2] = nz * scale;
+            }
+        }
+        litMesh.setVertices(litVertices, 0, decals * 4 * LIT_FLOATS);
+    }
+
+    private static Mesh quads(Mesh mesh, int capacity) {
         short[] indices = new short[capacity * 6];
         for (int i = 0, v = 0; i < indices.length; i += 6, v += 4) {
             indices[i] = (short) v;
@@ -90,7 +148,7 @@ final class DecalDraw implements RenderableProvider, Disposable {
             indices[i + 5] = (short) v;
         }
         mesh.setIndices(indices);
-        meshCapacity = capacity;
+        return mesh;
     }
 
     @Override
@@ -106,7 +164,7 @@ final class DecalDraw implements RenderableProvider, Disposable {
                 continue;
             }
             Renderable r = renderablePool.obtain();
-            r.meshPart.set("decals", mesh, pool.groupStart(g) * 6, n * 6, GL20.GL_TRIANGLES);
+            r.meshPart.set("decals", textures.get(g).startsWith(DecalPool.MATERIAL) ? litMesh : mesh, pool.groupStart(g) * 6, n * 6, GL20.GL_TRIANGLES);
             r.material = material;
             r.worldTransform.idt();
             r.environment = null;
@@ -129,6 +187,10 @@ final class DecalDraw implements RenderableProvider, Disposable {
         }
         m = new Material("decal:" + textureId);
         materials.set(g, m);
+        if (textureId.startsWith(DecalPool.MATERIAL)) {
+            withMaterial(m, textureId.substring(DecalPool.MATERIAL.length()));
+            return m.size() == 0 ? null : m;
+        }
         Texture texture = library.texture(textureId);   // dev runs throw, naming the texture
         ShaderEntry entry = texture == null ? null : library.entry(SHADER);
         if (texture == null || entry == null) {
@@ -144,6 +206,27 @@ final class DecalDraw implements RenderableProvider, Disposable {
         return m;
     }
 
+    private void withMaterial(Material m, String id) {
+        dev.ember3d.render.Material asset;
+        try {
+            asset = library.get(id);
+        } catch (IllegalArgumentException e) {
+            if (library.devMode()) {
+                throw e;
+            }
+            library.report("decal:" + id, "Decals with material '" + id + "' are not drawn: " + e.getMessage());
+            return;
+        }
+        EmberMaterialAttribute a = new EmberMaterialAttribute();
+        a.entity = -1;
+        a.entry = library.entry(asset.shader());
+        a.material = asset;
+        m.set(a, new BlendingAttribute(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA, 1f),
+                new DepthTestAttribute(GL20.GL_LEQUAL, false), IntAttribute.createCullFace(0));
+        a.queue = QUEUE + asset.queue();
+        a.stateVersion = RenderAccess.hooks().stateVersion(asset);
+    }
+
     /** Draw calls of the last frame. */
     int draws() {
         return draws;
@@ -155,7 +238,12 @@ final class DecalDraw implements RenderableProvider, Disposable {
             mesh.dispose();
             mesh = null;
         }
+        if (litMesh != null) {
+            litMesh.dispose();
+            litMesh = null;
+        }
         materials.clear();
         meshCapacity = 0;
+        litCapacity = 0;
     }
 }

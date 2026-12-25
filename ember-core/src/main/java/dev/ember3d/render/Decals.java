@@ -4,8 +4,8 @@ import dev.ember3d.core.PublicApi;
 
 /**
  * Decals (F3-018), available as {@code renderer.decals()}: bullet holes, scorch marks and other flat marks stuck on
- * walls and floors. Each is a textured quad facing along a surface normal, drawn unlit and alpha blended after the
- * opaque models, in one draw call per texture. A fixed number are kept ({@link #capacity()}); when full, the oldest is
+ * walls and floors. Each is a textured quad facing along a surface normal, drawn alpha blended after the opaque
+ * models, in one draw call per texture: unlit, or lit with a {@link DecalStyle#material}. A fixed number are kept ({@link #capacity()}); when full, the oldest is
  * replaced. They are cleared when the scene's world changes and are never saved.
  *
  * <pre>{@code

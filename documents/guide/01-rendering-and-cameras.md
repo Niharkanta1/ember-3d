@@ -478,6 +478,15 @@ shade.changed();
 
 **Hundreds of animated units:** see chapter 02, "Crowds".
 
+**Surfaces made of pictures:** a material with the shader `ember.surface` has a colour, a normal and a picture for
+occlusion, roughness and metal; the editor makes one of a folder ([Materials](editor/materials.md#make-one-of-pictures)).
+A decal can have such a material too. It is lit then, so a puddle mirrors the sky:
+```java
+renderer.decals().spawn(DecalStyle.ofMaterial("material.puddle").setSize(2f), x, y, z, 0f, 1f, 0f, 0f);
+```
+Beside each picture lies a packed `.ktx` for desktop graphics cards, a quarter of the size; `gradlew packTextures` makes
+those that are missing. A game without them, and every phone, reads the pictures.
+
 ## 11. Cameras
 Cameras are components; a system moves the renderer's camera from them.
 

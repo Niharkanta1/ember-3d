@@ -1,0 +1,121 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "ember/surface_worn.frag",
+  "features": [
+    "lit",
+    "instanced",
+    "skinned",
+    "shadowed",
+    "fog",
+    "seeThrough",
+    "tinted"
+  ],
+  "params": {
+    "color": {
+      "type": "texture"
+    },
+    "normal": {
+      "type": "texture"
+    },
+    "orm": {
+      "type": "texture"
+    },
+    "tint": {
+      "type": "color",
+      "default": "#ffffff"
+    },
+    "repeat": {
+      "type": "vec2",
+      "default": [
+        1,
+        1
+      ]
+    },
+    "triplanar": {
+      "type": "bool",
+      "default": false
+    },
+    "metres": {
+      "type": "float",
+      "default": 2
+    },
+    "bump": {
+      "type": "float",
+      "default": 1
+    },
+    "rough": {
+      "type": "float",
+      "default": 1
+    },
+    "metal": {
+      "type": "float",
+      "default": 1
+    },
+    "open": {
+      "type": "float",
+      "default": 1
+    },
+    "detail": {
+      "type": "texture"
+    },
+    "detailRepeat": {
+      "type": "float",
+      "default": 8
+    },
+    "detailBump": {
+      "type": "float",
+      "default": 0
+    },
+    "mask": {
+      "type": "texture"
+    },
+    "maskRepeat": {
+      "type": "vec2",
+      "default": [
+        1,
+        1
+      ]
+    },
+    "maskMetres": {
+      "type": "float",
+      "default": 4
+    },
+    "worn": {
+      "type": "float",
+      "default": 0.5
+    },
+    "edge": {
+      "type": "float",
+      "default": 0.1
+    },
+    "color2": {
+      "type": "texture"
+    },
+    "normal2": {
+      "type": "texture"
+    },
+    "orm2": {
+      "type": "texture"
+    },
+    "tint2": {
+      "type": "color",
+      "default": "#ffffff"
+    },
+    "repeat2": {
+      "type": "vec2",
+      "default": [
+        1,
+        1
+      ]
+    },
+    "metres2": {
+      "type": "float",
+      "default": 2
+    }
+  },
+  "tiers": [
+    "SEMIREALISTIC"
+  ],
+  "fallback": "ember.surface"
+}

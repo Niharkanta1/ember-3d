@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "shader": "ember.surface",
+  "params": {
+    "color": "texture.brick_color",
+    "normal": "texture.brick_normalgl",
+    "orm": "texture.brick_orm",
+    "open": 0
+  }
+}

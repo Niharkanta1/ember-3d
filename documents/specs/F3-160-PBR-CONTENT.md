@@ -1,6 +1,7 @@
 # F3-160 — Materials with textures, and where they come from
 
-- Status: Ready; approved by the developer 2026-12-23 with the proposed defaults
+- Status: Implemented 2026-12-25, approved by the developer 2026-12-23 with the proposed defaults; the result is not
+  reviewed by the developer yet
 - Phase: 10
 - Module / package: `tools/asset-tools`, `ember.assets`, `ember.render`, editor
 - Depends on: F3-011, F3-107 (material editor), F3-154
@@ -59,3 +60,39 @@ occlusion-roughness-metal textures count.
   repository could not build the demo.
 - **Question 2:** compressing to BC7 needs an encoder. **Proposed:** a small one of our own for the simplest mode, in
   the tools; a library would need an ADR.
+
+## Implementation notes (I3-1670, 2026-12-25)
+**Made.** In the engine: `KtxFile`, `SurfaceData` and `TextureSets` (`ember.assets.internal`), the shaders `ember.surface`
+and `ember.surface_worn` (`surface.glsl`), `DecalStyle.material`. In `tools/asset-tools`: `TextureSet` (finding and
+checking), `TextureBlocks` (BC7 mode 6 and BC5), `TexturePacker`, `SurfaceMaker` with `make_surfaces.py`, and the tasks
+`packTextures` and `makeSurfaces`. In the editor: a dropped folder becomes a material; the material's panel has a cloth.
+
+**Deviations**
+1. `ember.pbr` got nothing new. The pictures belong to two shaders of their own, so that every other material costs what
+   it did: `ember.surface` (one set, small normals, laying by place) and `ember.surface_worn` (a second set by a mask;
+   it reads eight pictures, and `LOW_POLY` draws it as `ember.surface`).
+2. The material names its pictures one by one; no folder is named in it. The importer writes them.
+3. Tangents are not made on import: without them the shader finds the axes from the texture coordinates.
+4. Of a set of 2048 the picture for occlusion, roughness and metal is packed at half the size. So a set takes 12.0 MB
+   with all smaller copies.
+5. The packed files are not in the repository (`.gitignore`): `gradlew packTextures -Pgame=...` makes them from the
+   pictures, as the import does. Without them the pictures are read. They are left out of Android apps.
+6. The surfaces are not baked from Blender's materials, whose noise does not repeat without a seam. The script computes
+   them with Blender's numpy as reliefs, from which normals and occlusion are read.
+7. The pictures are 1024 x 1024: 24 MB for twelve surfaces, two marks and three skies. They are in `demos/demo-tps`.
+8. Level parts, props, weapons and people are made with the demos that need them (I3-1700, I3-1710).
+9. A decal is a lit, half transparent surface over the wall; the wall's own roughness is not changed under it.
+
+**Checked** (`gradlew :demos:demo-shaders:desktop:runSurfaceChecks`, also with `-Ptier=LOW_POLY`; all passed)
+| Criterion | Result |
+|---|---|
+| 1 | Balls of brick, steel, tiles and rust against Blender's picture under the same sky: 3.8, 5.4, 2.8 and 2.2 of 255 off on the mean. In the editor the part `materials` drops three pictures and opens the material on ball, cube and cloth |
+| 2 | `TextureSetTest`: size, too large, DirectX (turned, and said so), missing colour, missing others |
+| 3 | `KtxTest`: colours 1.6 of 255 off (limit 3), normals 0.8 (limit 1.5). On the screen packed and unpacked pictures differ by 0.15 of 255 |
+| 4 | `gradlew makeSurfaces` run twice: every file the same, byte by byte. It takes 31 s |
+| 5 | The nine pictures of `demo-shaders` on `LOW_POLY` are the same files. The Android apps are built; **not looked at on a phone** |
+
+By place and by texture coordinates a wall looks the same on all six sides (0.00 of 255).
+
+**Time.** With the 14 sets of `demo-tps` a game is on the screen after 625 ms, without any assets after 527 ms; so
+they take about 0.1 s (budget 1 s). Read from the unpacked pictures it is 1339 ms.

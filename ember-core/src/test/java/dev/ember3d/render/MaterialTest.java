@@ -70,7 +70,7 @@ class MaterialTest {
                 .hasMessage("Unknown built-in shader 'ember.glass'; built-in shaders: ember.pbr, ember.toon, "
                         + "ember.unlit, ember.emissive, ember.water, ember.dissolve, ember.scroll, ember.rim, "
                         + "ember.hologram, ember.grass, ember.ground, ember.terrain, "
-                        + "ember.terrain_pbr; built-in post effects: ember.glow, ember.pixelate, "
+                        + "ember.terrain_pbr, ember.surface, ember.surface_worn; built-in post effects: ember.glow, ember.pixelate, "
                         + "ember.grade, ember.vignette, ember.fade, ember.edges, ember.fxaa, "
                         + "ember.focus, ember.motion");
 

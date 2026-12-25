@@ -472,6 +472,11 @@ public final class EmbeddedTools {
         state.editor.overrideForCheck(object, set);
     }
 
+    /** For the scripted checks: shows the open material on this model. */
+    public void showMaterialOn(String asset) {
+        state.editor.showMaterialOn(asset);
+    }
+
     /** For the scripted checks: chooses a child of the open prefab, and says where it is in the world. */
     public String choosePartForCheck(String path) {
         return state.editor.choosePartForCheck(path);

@@ -186,3 +186,36 @@ tasks.register('runLargeChecks', JavaExec) {
             project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
             project.findProperty('size') ?: ''
 }
+
+// Surfaces made of pictures (F3-160): gradlew runSurfaceChecks [-Pout=<absolute folder>] [-Ptier=LOW_POLY]. Its assets are
+// written by make_surface_check.py; they are packed in a copy, which has some pictures a second time, not packed.
+configurations {
+    assetTools
+}
+dependencies {
+    assetTools project(':tools:asset-tools')
+}
+def surfaceCheck = layout.buildDirectory.dir('surface-check')
+def copySurfaceCheck = tasks.register('copySurfaceCheck', Sync) {
+    from 'src/dev/surfaces'
+    from('src/dev/surfaces/textures') {
+        into 'plain'
+    }
+    into surfaceCheck
+}
+def packSurfaceCheck = tasks.register('packSurfaceCheck', JavaExec) {
+    dependsOn copySurfaceCheck
+    classpath = configurations.assetTools
+    mainClass = 'dev.ember3d.tools.assets.AssetTools'
+    args 'textures', "--assets=${surfaceCheck.get().asFile.absolutePath}/textures"
+}
+tasks.register('runSurfaceChecks', JavaExec) {
+    group = 'verification'
+    description = 'Checks materials made of pictures against Blender, and decals with a surface of their own.'
+    dependsOn packSurfaceCheck
+    classpath = sourceSets.dev.runtimeClasspath
+    mainClass = 'dev.ember3d.demo.shaders.desktop.SurfaceChecks'
+    args project.findProperty('from') ?: surfaceCheck.get().asFile.absolutePath,
+            project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
+            project.findProperty('tier') ?: ''
+}

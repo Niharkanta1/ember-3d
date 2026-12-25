@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "shader": "ember.surface",
+  "params": {
+    "color": "texture.rust_color",
+    "normal": "texture.rust_normalgl",
+    "orm": "texture.rust_orm",
+    "open": 0
+  }
+}

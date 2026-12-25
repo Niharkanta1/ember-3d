@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "shader": "ember.surface",
+  "params": {
+    "color": "texture.tiles_color",
+    "normal": "texture.tiles_normalgl",
+    "orm": "texture.tiles_orm",
+    "open": 0
+  }
+}

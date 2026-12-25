@@ -368,6 +368,14 @@ public final class GdxAssets implements Assets, Disposable {
         } else if (entry.type() == AssetManifest.Type.TEXTURE) {
             ColourTextures.Parameter colours = new ColourTextures.Parameter();
             colours.strict = m != manager;   // only being tried, for a hot reload
+            if (TextureSets.use(entry.path()) != null) {   // of a surface, laid many times (F3-160)
+                colours.blocks = SurfaceData.cardReadsBlocks();
+                colours.genMipMaps = true;
+                colours.minFilter = Texture.TextureFilter.MipMapLinearLinear;
+                colours.magFilter = Texture.TextureFilter.Linear;
+                colours.wrapU = Texture.TextureWrap.Repeat;
+                colours.wrapV = Texture.TextureWrap.Repeat;
+            }
             m.load(entry.path(), Texture.class, colours);
         } else if (entry.type() == AssetManifest.Type.MODEL && !bakes(entry).isEmpty()) {
             m.load(entry.path(), SceneAsset.class, new ModelLoading.Baking(bakes(entry)));

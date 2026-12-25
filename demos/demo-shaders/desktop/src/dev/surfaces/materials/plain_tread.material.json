@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "shader": "ember.surface",
+  "params": {
+    "color": "texture.plain_tread_color",
+    "normal": "texture.plain_tread_normalgl",
+    "orm": "texture.plain_tread_orm",
+    "open": 0
+  }
+}

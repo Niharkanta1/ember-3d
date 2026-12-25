@@ -1,0 +1,10 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {
+    "color": "tex.floor_color",
+    "normal": "tex.floor_normalgl",
+    "orm": "tex.floor_orm",
+    "triplanar": true,
+    "metres": 4.0,
+    "detail": "tex.grain_normalgl",
+    "detailRepeat": 16.0,
+    "detailBump": 0.5 } }

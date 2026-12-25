@@ -1,0 +1,10 @@
+{ "version": 1, "shader": "ember.surface",
+  "params": {
+    "color": "tex.rust_color",
+    "normal": "tex.rust_normalgl",
+    "orm": "tex.rust_orm",
+    "triplanar": true,
+    "metres": 1.5,
+    "detail": "tex.grain_normalgl",
+    "detailRepeat": 6.0,
+    "detailBump": 0.5 } }

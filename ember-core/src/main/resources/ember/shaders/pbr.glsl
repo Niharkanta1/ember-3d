@@ -182,12 +182,19 @@ vec3 ember_pbrColor(vec4 baseColor)
     // Apply ambient occlusion only to ambient light
 #ifdef emberOcclusionFlag
     float open = ember_open();   // F3-157; of it and the material's own the darker one counts
+#ifdef EMBER_OPEN
+    open = min(open, EMBER_OPEN);   // F3-160
+#endif
 #ifdef occlusionTextureFlag
     open = min(open, mix(1.0, texture2D(u_OcclusionSampler, v_occlusionUV).r, u_OcclusionStrength));
 #endif
     f_diffuse *= open;
     f_specular *= ember_openReflection(open, NdotV, alphaRoughness);
     ambientColor *= open;
+#elif defined(EMBER_OPEN)
+    f_diffuse *= EMBER_OPEN;
+    f_specular *= EMBER_OPEN;
+    ambientColor *= EMBER_OPEN;
 #elif defined(occlusionTextureFlag)
     float ao = texture2D(u_OcclusionSampler, v_occlusionUV).r;
     f_diffuse = mix(f_diffuse, f_diffuse * ao, u_OcclusionStrength);

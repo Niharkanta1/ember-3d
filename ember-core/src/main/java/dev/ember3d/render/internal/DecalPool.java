@@ -17,6 +17,8 @@ public final class DecalPool implements Decals {
     public static final int VERTEX_FLOATS = 9;
     /** How far a decal sits off its surface, in metres, against depth fighting. */
     static final float LIFT = 0.01f;
+    /** Begins the group of a {@link DecalStyle#material}, before its ID (F3-160). */
+    static final String MATERIAL = "material:";
     /** Slots at most: 4 vertices each must fit short indices (the slot is the low 16 bits of a handle). */
     static final int MAX_CAPACITY = 1 << 14;   // 4 vertices each, short indices
     private static final int GENERATION_MASK = 0x7fff;
@@ -44,6 +46,7 @@ public final class DecalPool implements Decals {
     /** Texture IDs met so far; a slot keeps the index. Grows, never shrinks. */
     private final Array<String> textures = new Array<>(true, 4);
     private final ObjectIntMap<String> textureIndex = new ObjectIntMap<>();
+    private final ObjectIntMap<String> groupsOfMaterials = new ObjectIntMap<>();
     /** Per texture: live decals this frame, and the first decal of the texture's run in the written vertices. */
     private int[] groupCount = new int[4];
     private int[] groupStart = new int[4];
@@ -80,11 +83,12 @@ public final class DecalPool implements Decals {
         if (style == null) {
             throw new IllegalArgumentException("style is null");
         }
-        if (style.texture == null) {
-            throw new IllegalArgumentException("DecalStyle has no texture");
+        if (style.texture == null && style.material == null) {
+            throw new IllegalArgumentException("DecalStyle has no texture and no material");
         }
         if (!(style.width > 0f) || !(style.height > 0f)) {
-            throw new IllegalArgumentException("DecalStyle '" + style.texture + "' size must be > 0, got "
+            throw new IllegalArgumentException("DecalStyle '" + (style.material != null ? style.material : style.texture)
+                    + "' size must be > 0, got "
                     + style.width + " x " + style.height);
         }
         float length = (float) Math.sqrt(normalX * normalX + normalY * normalY + normalZ * normalZ);
@@ -157,7 +161,7 @@ public final class DecalPool implements Decals {
         age[slot] = 0f;
         lifetime[slot] = Math.max(0f, style.lifetime);
         fade[slot] = Math.max(0f, style.fadeSeconds);
-        texture[slot] = textureIndex(style.texture);
+        texture[slot] = style.material != null ? materialIndex(style.material) : textureIndex(style.texture);
         return slot | (generation[slot] << 16);
     }
 
@@ -165,6 +169,16 @@ public final class DecalPool implements Decals {
         corners[at] = x;
         corners[at + 1] = y;
         corners[at + 2] = z;
+    }
+
+    /** The group of a material; looks without making a string, as bullets place many. */
+    private int materialIndex(String id) {
+        int index = groupsOfMaterials.get(id, -1);
+        if (index < 0) {
+            index = textureIndex(MATERIAL + id);
+            groupsOfMaterials.put(id, index);
+        }
+        return index;
     }
 
     private int textureIndex(String id) {
@@ -285,7 +299,7 @@ public final class DecalPool implements Decals {
         }
     }
 
-    /** The texture IDs decals have used; group {@code i} of {@link #write} is texture {@code i}. */
+    /** The texture IDs decals have used, and {@link #MATERIAL} with a material's; group {@code i} of {@link #write} is texture {@code i}. */
     public Array<String> textures() {
         return textures;
     }

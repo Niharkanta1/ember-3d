@@ -1783,6 +1783,19 @@ public final class Editor {
         LOG.info("Opened " + next.id());
     }
 
+    private void showMaterialAgain() {
+        int old = document.entity(0);
+        document.replace(0, material.show(world));
+        world.destroy(old);
+        select.accept(World.NONE);
+    }
+
+    /** Shows the open material on this model (scripted checks). */
+    public void showMaterialOn(String asset) {
+        material.showOn(asset);
+        showMaterialAgain();
+    }
+
     private void changeMaterial(String key, String label, UnaryOperator<JsonValue> change) {
         MaterialDocument open = material.document();
         if (!key.equals(changingKey)) {
@@ -4522,12 +4535,8 @@ public final class Editor {
                         new PartChanges());
             }
         } else if (material != null) {
-            String on = panels && panelShown ? material.draw() : null;
-            if (on != null) {
-                int old = document.entity(0);
-                document.replace(0, material.show(world));
-                world.destroy(old);
-                select.accept(World.NONE);
+            if (panels && panelShown && material.draw() != null) {
+                showMaterialAgain();
             }
         } else if (environment != null) {
             if (panels && panelShown && environment.draw()) {

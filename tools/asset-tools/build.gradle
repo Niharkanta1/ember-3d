@@ -53,6 +53,34 @@ tasks.register('assetManifest', JavaExec) {
     } as CommandLineArgumentProvider)
 }
 
+// ./gradlew packTextures -Pgame=my-game
+tasks.register('packTextures', JavaExec) {
+    group = 'ember3d'
+    description = 'Packs the pictures of surfaces for the graphics card, those that changed (F3-160). Needs -Pgame.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember3d.tools.assets.AssetTools'
+    workingDir = rootDir
+    def game = providers.gradleProperty('game').orElse('')
+    argumentProviders.add({
+        ['textures', "--assets=${assetsOf(game.get())}"]
+    } as CommandLineArgumentProvider)
+}
+
+// ./gradlew makeSurfaces -Pgame=my-game [-Ponly=brick,rust,day_sky] [-Pblender=<path>]
+tasks.register('makeSurfaces', JavaExec) {
+    group = 'ember3d'
+    description = 'Makes a dozen surfaces, marks for decals and three skies with Blender (F3-160). Needs -Pgame.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember3d.tools.assets.AssetTools'
+    workingDir = rootDir
+    def game = providers.gradleProperty('game').orElse('')
+    def given = ['only', 'blender'].collectEntries { [it, providers.gradleProperty(it)] }
+    argumentProviders.add({
+        ['surfaces', "--assets=${assetsOf(game.get())}".toString()] +
+                given.findAll { it.value.present }.collect { "--${it.key}=${it.value.get()}".toString() }
+    } as CommandLineArgumentProvider)
+}
+
 // ./gradlew makeDetail -Pgame=my-game -Pmodel=model.rock [-Pmiddle=0.3] [-Pfar=0.08] [-Preplace=true]
 //     [-Pblender=<path>]
 tasks.register('makeDetail', JavaExec) {

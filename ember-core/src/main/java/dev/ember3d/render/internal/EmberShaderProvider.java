@@ -2,6 +2,7 @@ package dev.ember3d.render.internal;
 
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.VertexAttributes;
 import com.badlogic.gdx.graphics.g3d.Renderable;
 import com.badlogic.gdx.graphics.g3d.Shader;
 import com.badlogic.gdx.graphics.g3d.attributes.BlendingAttribute;
@@ -35,7 +36,9 @@ class EmberShaderProvider extends PBRShaderProvider {
     static final int WINDOW_DIRECT = 1;
     /** Its depth is written first by a small shader that discards; its own shader draws where the depth is equal. */
     static final int WINDOW_SPLIT = 2;
-    private static final java.util.Set<String> SPLIT = java.util.Set.of("ember.toon", "ember.pbr", "ember.unlit");
+    private static final String TEXTURED = "#define textureFlag\n";
+    private static final java.util.Set<String> SPLIT = java.util.Set.of("ember.toon", "ember.pbr", "ember.unlit",
+            "ember.surface", "ember.surface_worn");
     /** Looking for or compiling the depth shader of {@link #WINDOW_SPLIT}. */
     boolean depthPass;
     private Texture white;
@@ -73,7 +76,16 @@ class EmberShaderProvider extends PBRShaderProvider {
         if (fades(renderable)) {
             prefix += "#define emberFadeFlag\n";   // F3-159
         }
+        if (!prefix.contains(TEXTURED) && laysPictures(renderable)
+                && renderable.meshPart.mesh.getVertexAttribute(VertexAttributes.Usage.TextureCoordinates) != null) {
+            prefix += TEXTURED;   // gdx-gltf asks for the coordinates only for a texture of the model's own (F3-160)
+        }
         return instanced(renderable) ? prefix + "#define " + INSTANCED_FLAG + "\n" : prefix;
+    }
+
+    private static boolean laysPictures(Renderable renderable) {
+        EmberMaterialAttribute a = (EmberMaterialAttribute) renderable.material.get(EmberMaterialAttribute.TYPE);
+        return a != null && a.entry != null && a.entry.laysPictures;
     }
 
     /** Whether it is changing between two levels of detail (F3-159). */

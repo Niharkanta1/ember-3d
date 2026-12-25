@@ -1,0 +1,5 @@
+{ "version": 1, "shader": "ember.surface", "blend": "alpha", "depthWrite": false,
+  "params": {
+    "color": "tex.bullet_hole_color",
+    "normal": "tex.bullet_hole_normalgl",
+    "orm": "tex.bullet_hole_orm" } }

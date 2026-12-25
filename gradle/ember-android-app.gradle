@@ -104,6 +104,11 @@ android {
         }
     }
 
+    androidResources {
+        // Android's own list, and pictures packed for desktop graphics cards (F3-160)
+        ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:<dir>_*:!CVS:!thumbs.db:!picasa.ini:!*~:!*.ktx'
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

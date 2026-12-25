@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "shader": "ember.surface",
+  "params": {
+    "color": "texture.paint_color",
+    "normal": "texture.paint_normalgl",
+    "orm": "texture.paint_orm",
+    "triplanar": true,
+    "metres": 1.25
+  }
+}

@@ -34,6 +34,9 @@ final class ShaderEntry {
     /** It looks the same when the vertices of several models are in one mesh: nothing depends on the model's space. */
     final boolean joins;
 
+    /** It lays pictures of its own by the model's texture coordinates ({@code ember/surface.glsl}, F3-160). */
+    final boolean laysPictures;
+
     ShaderEntry(String id, ShaderFile file, String compileFallback, GlslAssembler.Result vertex,
             GlslAssembler.Result fragment, String problem) {
         this.id = id;
@@ -45,6 +48,7 @@ final class ShaderEntry {
         this.problem = problem;
         String v = vertex == null ? "" : vertex.text.replaceAll("//.*", "")
                 .replaceAll("uniform \\w+ u_wind;", "");
+        this.laysPictures = fragment != null && fragment.text.contains("void ember_surface()");
         this.moves = v.contains("#define EMBER_VERTEX_OFFSET") || v.contains("u_wind");
         this.joins = problem == null && !moves && !v.contains("#define EMBER_LOCAL") && !v.contains("u_worldTrans[")
                 && !v.contains("u_worldTrans *") && !v.contains("(u_worldTrans)");

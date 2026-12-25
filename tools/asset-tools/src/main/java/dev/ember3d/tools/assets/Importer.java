@@ -2,6 +2,7 @@ package dev.ember3d.tools.assets;
 
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.assets.internal.TextureSets;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -168,7 +169,23 @@ public final class Importer {
         for (Path source : files) {
             items.put(source, null);   // keeps the order
         }
+        Set<Path> inSets = new HashSet<>();
+        for (TextureSet set : TextureSet.find(files.stream().filter(f -> PICTURES.contains(extension(f))
+                && !extension(f).equals(HDR)).toList())) {   // each becomes a material (F3-160)
+            Path first = set.files.values().iterator().next();
+            set.files.values().stream().filter(f -> f != first).forEach(items::remove);
+            inSets.addAll(set.files.values());
+            if (stopped.getAsBoolean()) {
+                failed(first, "stopped");
+            } else {
+                progress.accept(set.name);
+                surface(set, first);
+            }
+        }
         for (Path source : files) {
+            if (inSets.contains(source)) {
+                continue;
+            }
             if (stopped.getAsBoolean()) {
                 failed(source, "stopped");
                 continue;
@@ -219,6 +236,54 @@ public final class Importer {
         return folder != null && folder.getFileName() != null
                 && COLLISION_FOLDERS.contains(folder.getFileName().toString().toLowerCase(Locale.ROOT))
                 || stem.toLowerCase(Locale.ROOT).endsWith(COLLISION) || stem.startsWith("UCX_");
+    }
+
+    // ---- Pictures of a surface ----
+
+    /** Writes the pictures of a set under the names the engine knows, packed for the graphics card, and a material. */
+    private void surface(TextureSet set, Path first) {
+        String into = settings.into().isEmpty() ? "" : settings.into() + "/";
+        String material = into + "materials/" + set.name.toLowerCase(Locale.ROOT) + ".material.json";
+        try {
+            if (Files.exists(settings.assets().resolve(material)) && !settings.replace()) {
+                throw new IOException(material + " is there already; allow replacing to import it again");
+            }
+            TextureSet.Pictures pictures = set.read();
+            List<String> params = new ArrayList<>();
+            picture(set, into, TextureSet.Part.COLOR, TextureSets.Use.COLOR, pictures.color(), "color", params);
+            picture(set, into, TextureSet.Part.NORMAL, TextureSets.Use.NORMAL, pictures.normal(), "normal", params);
+            picture(set, into, TextureSet.Part.ORM, TextureSets.Use.ORM, pictures.orm(), "orm", params);
+            picture(set, into, TextureSet.Part.MASK, TextureSets.Use.MASK, pictures.mask(), null, params);
+            Path file = settings.assets().resolve(material);
+            Files.createDirectories(file.getParent());
+            Files.writeString(file, "{ \"version\": 1, \"shader\": \"ember.surface\",\n  \"params\": { "
+                    + String.join(",\n    ", params) + " } }\n");
+            written.add(material);
+            items.put(first, new Item(first, null, material, null, List.copyOf(set.notes), null));
+        } catch (IOException | RuntimeException e) {
+            failed(first, message(e));
+        }
+    }
+
+    private void picture(TextureSet set, String into, TextureSet.Part part, TextureSets.Use use,
+            java.awt.image.BufferedImage image, String param, List<String> params) throws IOException {
+        if (image == null) {
+            return;
+        }
+        Path source = set.files.get(part);   // null when it was turned or packed
+        String path = into + "textures/" + set.name + use.end + (source == null ? ".png" : "." + extension(source));
+        Path target = settings.assets().resolve(path);
+        Files.createDirectories(target.getParent());
+        if (source == null) {
+            javax.imageio.ImageIO.write(image, "png", target.toFile());
+        } else if (!source.toAbsolutePath().normalize().equals(target.toAbsolutePath().normalize())) {
+            Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+        }
+        TexturePacker.pack(target);
+        written.add(path);
+        if (param != null) {
+            params.add("\"" + param + "\": \"" + ManifestTool.idFor(settings.assets(), path) + "\"");
+        }
     }
 
     // ---- Files that are only copied ----
@@ -562,6 +627,12 @@ public final class Importer {
             file.delete();
         }
         folder.toFile().delete();
+    }
+
+    /** The names of the surfaces among these files, each of which becomes a material (F3-160). */
+    public static List<String> surfaces(List<Path> files) {
+        return TextureSet.find(files.stream().filter(f -> PICTURES.contains(extension(f))
+                && !extension(f).equals(HDR)).toList()).stream().map(s -> s.name).toList();
     }
 
     /** Whether any of these can only be read with Blender. */

@@ -16,6 +16,12 @@ public final class DecalStyle {
 
     /** The manifest ID of a {@code "texture"} asset; its alpha cuts the shape out. */
     public String texture;
+    /**
+     * The manifest ID of a {@code "material"} asset to draw it with instead of the plain {@link #texture} (F3-160), or
+     * null: with a {@code ember.surface} material the decal is lit and has a normal, a roughness and a metal of its own,
+     * as a bullet hole or a puddle needs. The material's {@code blend} should be {@code alpha}.
+     */
+    public String material;
     /** Width along the decal's own x axis, in metres. */
     public float width = 1f;
     /** Height along the decal's own y axis, in metres. */
@@ -30,6 +36,13 @@ public final class DecalStyle {
     /** A one-metre white decal of this texture that lasts until replaced. */
     public DecalStyle(String texture) {
         this.texture = texture;
+    }
+
+    /** A one-metre decal drawn with this material, lit as the surfaces around it are (F3-160). */
+    public static DecalStyle ofMaterial(String material) {
+        DecalStyle style = new DecalStyle(null);
+        style.material = material;
+        return style;
     }
 
     /** Sets width and height, in metres. Returns this. */

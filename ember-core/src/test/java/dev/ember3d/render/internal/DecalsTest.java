@@ -118,7 +118,7 @@ class DecalsTest {
         assertThatThrownBy(() -> decals.spawn(null, 0f, 0f, 0f, 0f, 1f, 0f, 0f))
                 .isInstanceOf(IllegalArgumentException.class).hasMessage("style is null");
         assertThatThrownBy(() -> decals.spawn(new DecalStyle(null), 0f, 0f, 0f, 0f, 1f, 0f, 0f))
-                .isInstanceOf(IllegalArgumentException.class).hasMessage("DecalStyle has no texture");
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("DecalStyle has no texture and no material");
         assertThatThrownBy(() -> decals.spawn(style, 0f, 0f, 0f, 0f, 0f, 0f, 0f))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessage("Decal normal must not be zero, got (0.0, 0.0, 0.0)");

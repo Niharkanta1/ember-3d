@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "vertex": "ember/standard.vert",
+  "fragment": "ember/surface.frag",
+  "features": [
+    "lit",
+    "instanced",
+    "skinned",
+    "shadowed",
+    "fog",
+    "seeThrough",
+    "tinted"
+  ],
+  "params": {
+    "color": {
+      "type": "texture"
+    },
+    "normal": {
+      "type": "texture"
+    },
+    "orm": {
+      "type": "texture"
+    },
+    "tint": {
+      "type": "color",
+      "default": "#ffffff"
+    },
+    "repeat": {
+      "type": "vec2",
+      "default": [
+        1,
+        1
+      ]
+    },
+    "triplanar": {
+      "type": "bool",
+      "default": false
+    },
+    "metres": {
+      "type": "float",
+      "default": 2
+    },
+    "bump": {
+      "type": "float",
+      "default": 1
+    },
+    "rough": {
+      "type": "float",
+      "default": 1
+    },
+    "metal": {
+      "type": "float",
+      "default": 1
+    },
+    "open": {
+      "type": "float",
+      "default": 1
+    },
+    "detail": {
+      "type": "texture"
+    },
+    "detailRepeat": {
+      "type": "float",
+      "default": 8
+    },
+    "detailBump": {
+      "type": "float",
+      "default": 0
+    }
+  },
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ],
+  "fallback": "ember.pbr"
+}

@@ -8,8 +8,8 @@ import java.util.Map;
 
 /**
  * Command line for the asset tools (F3-007; Ember2D F-028): {@code manifest --assets=<dir> [--prune=true]} and
- * {@code bake --assets=<dir>} (F3-099), {@code import --assets=<dir> --from=<file or folder>} (F3-106) and {@code
- * detail --assets=<dir> --model=<id>} (F3-159).
+ * {@code bake --assets=<dir>} (F3-099), {@code import --assets=<dir> --from=<file or folder>} (F3-106) {@code textures
+ * --assets=<dir>} and {@code surfaces --assets=<dir> [--only=<names>]} (F3-160) and {@code detail --assets=<dir> --model=<id>} (F3-159).
  * Ember2D's {@code clips} command (2D sprite clips) is not ported.
  */
 public final class AssetTools {
@@ -42,6 +42,16 @@ public final class AssetTools {
                 NavBake.bake(assets).forEach(b -> System.out.println("baked    " + b));
             } else if (args[0].equals("import")) {
                 importFiles(assets, o);
+            } else if (args[0].equals("textures")) {
+                List<String> packed = TexturePacker.packAll(assets);
+                packed.forEach(p -> System.out.println("packed   " + p));
+                System.out.println(packed.isEmpty() ? "every picture of a surface is packed" : packed.size()
+                        + " pictures packed");
+            } else if (args[0].equals("surfaces")) {
+                String only = o.getOrDefault("only", "");
+                SurfaceMaker.make(assets, only.isBlank() ? List.of() : List.of(only.split("[, ]+")), o.get("blender"))
+                        .forEach(a -> System.out.println("added    " + a));
+                System.out.println("made " + (only.isBlank() ? "all surfaces and skies" : only));
             } else if (args[0].equals("detail")) {
                 if (o.getOrDefault("model", "").isBlank()) {
                     throw new IOException("detail needs --model=<ID of a model in the manifest>");
@@ -52,7 +62,7 @@ public final class AssetTools {
                         Boolean.parseBoolean(o.get("replace")), o.get("blender"))
                         .forEach(l -> System.out.println("made     " + l.line()));
             } else {
-                throw new IOException("Unknown command " + args[0] + " (manifest, bake, import, detail)");
+                throw new IOException("Unknown command " + args[0] + " (manifest, bake, import, textures, surfaces, detail)");
             }
         } catch (IOException | IllegalArgumentException e) {
             System.err.println(e.getMessage());

@@ -301,6 +301,12 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("materials".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-160
+            open("demo-physics");
+            surfaces();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("probes".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-154
             probes();
             then(() -> Gdx.app.exit());
@@ -3760,6 +3766,47 @@ public final class EditorChecks {
     private float worstFrame;
 
     /** A model is imported and put into a map by one drag; another gets a new name everywhere, and then its old one. */
+    /** A folder of pictures becomes a material, which is shown on ball, cube and cloth (F3-160). */
+    private void surfaces() {
+        steps.add(new Step(() -> program.activeId() != null, () -> { }));
+        after(30, () -> {
+            Path folder = Path.of("build/checks-surface");
+            Path from = Path.of("../demos/demo-tps/core/assets/textures");
+            try {
+                java.nio.file.Files.createDirectories(folder);
+                for (String[] name : new String[][] {{"brick_Color.jpg", "wall_basecolor.jpg"},
+                    {"brick_NormalGL.png", "wall_normal_gl.png"}, {"brick_ORM.jpg", "wall_orm.jpg"}}) {
+                    java.nio.file.Files.copy(from.resolve(name[0]), folder.resolve(name[1]),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                }
+            } catch (java.io.IOException e) {
+                throw new IllegalStateException(e);
+            }
+            program.filesDropped(List.of(folder));
+        });
+        picture("surface-import", 5);
+        then(() -> program.browser().importing().start(assets(), true));
+        steps.add(new Step(() -> frames > 5 && !program.browser().importing().isRunning(), () -> {
+            var made = program.browser().importing().result();
+            expect(made != null && made.failed() == 0 && made.items().size() == 1
+                    && "material.wall".equals(made.items().get(0).id()), "three pictures must become a material: "
+                    + made);
+        }));
+        picture("surface-imported", 200);   // the folder is looked at every two seconds
+        then(() -> {
+            program.browser().importing().close();
+            expect(program.host().tools().hasAsset("material.wall") && program.host().tools().hasAsset("tex.wall_orm"),
+                    "the running game must know the material and its pictures");
+            program.activate("material.wall");
+        });
+        after(20, () -> expect("material.wall".equals(program.activeId()), "it must open: " + program.activeId()));
+        picture("surface-ball", 40);
+        for (String shape : List.of("cube", "cloth")) {
+            then(() -> program.host().inside(() -> program.host().tools().showMaterialOn("editor." + shape)));
+            picture("surface-" + shape, 40);
+        }
+    }
+
     /** Simpler models from the asset browser, made by Blender (F3-159). */
     private void simplerModels() {
         steps.add(new Step(() -> program.activeId() != null, () -> { }));
