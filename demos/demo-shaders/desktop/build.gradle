@@ -173,3 +173,16 @@ tasks.register('runLensChecks', JavaExec) {
             project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
             project.findProperty('size') ?: ''
 }
+
+// Large scenes (F3-159): gradlew runLargeChecks [-Pout=<absolute folder>], or -Psize=2560x1440 for the time that levels,
+// joined models and walls save, or -Psize=LOW_POLY, or -Psize=film for the pictures of a film.
+// Its assets are written by make_large.py.
+tasks.register('runLargeChecks', JavaExec) {
+    group = 'verification'
+    description = 'Checks levels of detail, joined models and what walls hide.'
+    classpath = sourceSets.dev.runtimeClasspath
+    mainClass = 'dev.ember3d.demo.shaders.desktop.LargeChecks'
+    args file('src/dev/large').absolutePath,
+            project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
+            project.findProperty('size') ?: ''
+}

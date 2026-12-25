@@ -137,7 +137,11 @@ fixed step), `UPDATE`, `LATE` (cameras), `RENDER`. Rendering then does:
    which then works out the colours of each pixel once.
 2. **The world pass:** opaque objects (with their outline pass, ADR3-010), then sky, then decals, then transparent
    objects and instanced projectiles. gdx-gltf's shaders render it (PBR or `TOON`), with forward lighting and a light
-   budget per object; on `SEMIREALISTIC` with lists of lamps for the blocks of each view instead (ADR3-015, F3-156). Transparent materials whose shader reads the scene depth (feature `sceneDepth`, F3-016: water)
+   budget per object. Models that never move are joined into one mesh per material and cell of 16 m, and on
+   `SEMIREALISTIC` on desktops the graphics card leaves out what is behind others (F3-159): what was seen last
+   time is drawn first, then the boxes of the rest are tested against it, and the rest is drawn under that condition in
+   the same frame. On
+   `SEMIREALISTIC` lamps come from lists for the blocks of each view (ADR3-015, F3-156). Transparent materials whose shader reads the scene depth (feature `sceneDepth`, F3-016: water)
    read the depth buffer in place where the GPU allows it, else a copy blitted before their first draw.
 3. **Post-processing:** the game's chain of post effects (`renderer.postEffects()`, F3-014): built-in glow,
    pixelation, colour grading, vignette and fade, and the game's own post shaders. While an effect is on, the world

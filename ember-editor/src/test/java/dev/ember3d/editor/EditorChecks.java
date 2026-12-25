@@ -295,6 +295,12 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("detail".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-159
+            open("demo-physics");
+            simplerModels();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("probes".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-154
             probes();
             then(() -> Gdx.app.exit());
@@ -430,6 +436,8 @@ public final class EditorChecks {
         }
         open("demo-physics");
         assetBrowser();
+        open("demo-physics");
+        simplerModels();
         open("demo-physics");
         after(20, () -> openMapAndChange());
         picture("map-open", 60);
@@ -3752,6 +3760,30 @@ public final class EditorChecks {
     private float worstFrame;
 
     /** A model is imported and put into a map by one drag; another gets a new name everywhere, and then its old one. */
+    /** Simpler models from the asset browser, made by Blender (F3-159). */
+    private void simplerModels() {
+        steps.add(new Step(() -> program.activeId() != null, () -> { }));
+        after(30, () -> {
+            ImGui.setWindowFocus(AssetBrowser.NAME);
+            program.browser().show("model.dummy");
+            program.browser().askForDetail("model.dummy");
+        });
+        picture("simpler-models", 10);
+        then(() -> program.browser().detail().start(assets()));
+        steps.add(new Step(() -> frames > 5 && !program.browser().detail().isRunning(), () -> {
+            var made = program.browser().detail().result();
+            expect(made != null && made.size() == 2 && made.get(1).triangles() < made.get(0).triangles(),
+                    "the simpler models: " + made + " " + program.browser().detail().problem());
+        }));
+        picture("simpler-models-made", 200);   // the folder is looked at every two seconds
+        then(() -> {
+            for (String id : List.of("model.dummy.middle", "model.dummy.far")) {
+                expect(program.browser().index().get(id) != null && program.host().tools().hasAsset(id),
+                        id + " must be known to the browser and the running game");
+            }
+        });
+    }
+
     private void assetBrowser() {
         steps.add(new Step(() -> program.activeId() != null, () -> { }));
         after(10, () -> {

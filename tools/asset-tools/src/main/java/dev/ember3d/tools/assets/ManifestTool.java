@@ -174,6 +174,22 @@ public final class ManifestTool {
         return new Result(added, missing, removed, waiting, changed);
     }
 
+    /** Adds entries at the end; what is there stays as it is. */
+    static void add(Path assetsDir, List<Map<String, Object>> more) throws IOException {
+        if (more.isEmpty()) {
+            return;
+        }
+        Path file = assetsDir.resolve(MANIFEST);
+        JsonValue root = new JsonReader().parse(Files.readString(file, StandardCharsets.UTF_8));
+        List<String> lines = new ArrayList<>();
+        for (JsonValue e = root.get("assets").child; e != null; e = e.next) {
+            lines.add("  " + Json.write(e));
+        }
+        more.forEach(e -> lines.add("  " + Json.write(e)));
+        write(file, "{ \"version\": " + root.getInt("version", 1) + ", \"assets\": [\n" + String.join(",\n", lines)
+                + "\n] }\n");
+    }
+
     /** Whole at once: a game that runs reads the file as soon as it changes. */
     private static void write(Path file, String text) throws IOException {
         Path part = file.resolveSibling(file.getFileName() + ".part");

@@ -6,6 +6,7 @@ import dev.ember3d.app.EngineConfig;
 import dev.ember3d.core.PublicApi;
 import java.util.Objects;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL30;
 import org.lwjgl.opengl.GL32;
 
 /**
@@ -52,6 +53,9 @@ public final class DesktopGraphics {
         if (config.multisample == null) {
             config.multisample = DesktopGraphics::allocateSamples;
         }
+        if (config.drawIfSeen == null) {
+            config.drawIfSeen = DesktopGraphics::drawIfSeen;
+        }
         if (config.wireframe == null) {
             config.wireframe = DesktopGraphics::drawEdges;
         }
@@ -61,6 +65,15 @@ public final class DesktopGraphics {
     /** For {@link EngineConfig#multisample} (F3-158). */
     public static void allocateSamples(int samples, int format, int width, int height) {
         GL32.glTexImage2DMultisample(GL32.GL_TEXTURE_2D_MULTISAMPLE, samples, format, width, height, true);
+    }
+
+    /** For {@link EngineConfig#drawIfSeen} (F3-159): what is drawn until 0 depends on what a query found. */
+    public static void drawIfSeen(int query) {
+        if (query != 0) {
+            GL30.glBeginConditionalRender(query, GL30.GL_QUERY_WAIT);
+        } else {
+            GL30.glEndConditionalRender();
+        }
     }
 
     /** For {@link EngineConfig#wireframe}: the GPU draws only the edges of triangles until it is switched off. */

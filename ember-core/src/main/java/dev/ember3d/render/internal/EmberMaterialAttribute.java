@@ -31,6 +31,11 @@ final class EmberMaterialAttribute extends Attribute {
     /** {@code Model.tint} (F3-143), read every draw; null for white. */
     com.badlogic.gdx.graphics.Color tint;
 
+    /** The share of a change between {@code DetailLevels} (F3-159, {@code ember/detail_fade.glsl}); 0 for none. */
+    float fade;
+    /** Whether a wall may hide it (F3-159); null when that is not asked. */
+    HiddenThings.Thing thing;
+
     /** Drawn blended although the material is opaque: a smooth see-through window is on (F3-081). */
     boolean smoothWindow;
 
@@ -66,6 +71,8 @@ final class EmberMaterialAttribute extends Attribute {
         a.flash = flash;
         a.tint = tint;
         a.smoothWindow = smoothWindow;
+        a.fade = fade;
+        a.thing = thing;
         return a;
     }
 

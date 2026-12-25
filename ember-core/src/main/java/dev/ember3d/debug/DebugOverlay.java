@@ -69,6 +69,8 @@ public final class DebugOverlay {
     /** Models skipped by view culling in the last frame (F3-036). */
     private int culled;
     private int passes;
+    private int hidden;
+    private int joined;
     private float passMs;
     /** An optional fifth line from a subsystem (lighting, F-031); empty hides it. */
     private final StringBuilder extra = new StringBuilder();
@@ -220,6 +222,12 @@ public final class DebugOverlay {
         passMs = millis;
     }
 
+    /** Models that walls hid from the main view, and fixed models drawn in joined meshes (F3-159); 0 is not shown. */
+    public void recordScene(int hidden, int joined) {
+        this.hidden = hidden;
+        this.joined = joined;
+    }
+
     public void recordFrame(float frameSeconds, long engineNanos, long fixedTick, long droppedTotal, int entityCount,
             int renderCallCount, int culledCount) {
         if (!visible) {
@@ -338,6 +346,12 @@ public final class DebugOverlay {
         text.append("entities ").append(entities).append("   render calls ").append(renderCalls);
         if (culled > 0) {
             text.append(" (culled ").append(culled).append(')');
+        }
+        if (hidden > 0) {
+            text.append("   hidden ").append(hidden);
+        }
+        if (joined > 0) {
+            text.append("   joined ").append(joined);
         }
         if (passes > 0) {
             text.append("   passes ").append(passes).append(" (");

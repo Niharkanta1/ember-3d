@@ -48,6 +48,7 @@ final class AssetBrowser {
     private static final String RENAME = "Rename asset";
     private static final String DELETE = "Delete asset";
     private static final String USES = "Uses of an asset";
+    private static final String DETAIL = "Simpler models";
     private static final long LOOK_AGAIN = 2_000_000_000L;
     private static final int MOST_LINES = 14;
 
@@ -70,6 +71,7 @@ final class AssetBrowser {
     private final Thumbnails thumbnails = new Thumbnails();
     private final FileChooser chooser = new FileChooser();
     private final ImportPanel importing;
+    private final DetailPanel detail;
     private final ImString search = new ImString(80);
     private final ImString newName = new ImString(100);
     private final int[] size = new int[1];
@@ -108,6 +110,7 @@ final class AssetBrowser {
         this.program = program;
         this.workspace = workspace;
         importing = new ImportPanel(workspace, chooser);
+        detail = new DetailPanel(workspace, chooser);
     }
 
     void open(ProjectFile file) {
@@ -167,6 +170,9 @@ final class AssetBrowser {
                 }
             }
         }
+        if (detail.follow()) {
+            looked = 0;
+        }
         if (next != null) {
             AssetIndex now = next;
             next = null;
@@ -176,7 +182,7 @@ final class AssetBrowser {
             problem = nextProblem;
             nextProblem = null;
         }
-        if (!looking && !importing.isRunning() && System.nanoTime() - looked > LOOK_AGAIN) {
+        if (!looking && !importing.isRunning() && !detail.isRunning() && System.nanoTime() - looked > LOOK_AGAIN) {
             looked = System.nanoTime();
             looking = true;
             ProjectFile of = project;
@@ -559,6 +565,9 @@ final class AssetBrowser {
         if (ImGui.menuItem("Delete...")) {
             ask(DELETE);
         }
+        if (asset.type().equals("model") && ImGui.menuItem("Make simpler models...", "", false, !asset.isMissing())) {
+            askForDetail(asset.id());
+        }
         ImGui.separator();
         if (ImGui.menuItem("Copy its ID")) {
             ImGui.setClipboardText(asset.id());
@@ -597,6 +606,20 @@ final class AssetBrowser {
         ask(DELETE);
     }
 
+    /** Opens the question how simple the models for far away are to be (F3-159). */
+    void askForDetail(String id) {
+        chosen = id;
+        String path = index.get(id).path();
+        int dot = path.lastIndexOf('.');
+        detail.show(id, Files.exists(project.assets().resolve(path.substring(0, dot) + "-middle" + path.substring(dot)))
+                || Files.exists(project.assets().resolve(path.substring(0, dot) + "-far" + path.substring(dot))));
+        ask(DETAIL);
+    }
+
+    DetailPanel detail() {
+        return detail;
+    }
+
     private void ask(String which) {
         popup = which;
         popupProblem = null;
@@ -608,7 +631,7 @@ final class AssetBrowser {
             ImGui.openPopup(popup);
             popup = null;
         }
-        for (String each : List.of(RENAME, DELETE, USES)) {
+        for (String each : List.of(RENAME, DELETE, USES, DETAIL)) {
             ImGui.setNextWindowPos(ImGui.getIO().getDisplaySizeX() / 2f, ImGui.getIO().getDisplaySizeY() / 2f,
                     ImGuiCond.Appearing, 0.5f, 0.5f);
             if (ImGui.beginPopupModal(each, ImGuiWindowFlags.AlwaysAutoResize)) {
@@ -618,6 +641,10 @@ final class AssetBrowser {
                 switch (each) {
                     case RENAME -> renameQuestion();
                     case DELETE -> deleteQuestion();
+                    case DETAIL -> {
+                        detail.draw(project.assets());
+                        cancel("Close");
+                    }
                     default -> usesList();
                 }
                 ImGui.endPopup();

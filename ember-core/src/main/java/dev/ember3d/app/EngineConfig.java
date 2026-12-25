@@ -187,6 +187,13 @@ public final class EngineConfig {
     public java.util.function.Consumer<Boolean> wireframe = null;
 
     /**
+     * Lets the GPU leave out what a wall hides (F3-159, {@code GraphicsSettings.occlusionQueries}): called with a query's
+     * number before a draw that depends on it, and with 0 after it. {@code DesktopGraphics.configure} sets it; OpenGL ES
+     * cannot do it, so phones draw everything. {@code null} does too.
+     */
+    public java.util.function.IntConsumer drawIfSeen = null;
+
+    /**
      * Checks every field and throws one exception listing all problems.
      *
      * @throws EngineConfigException if any field is invalid

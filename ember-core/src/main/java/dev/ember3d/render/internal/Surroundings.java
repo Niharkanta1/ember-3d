@@ -208,6 +208,10 @@ final class Surroundings implements Disposable {
         out.share = second / (first + second);
     }
 
+    int probeCount() {
+        return probes.size;
+    }
+
     /** The one with the largest share, for models that are drawn together; null for the sky. */
     ProbeState main(float x, float y, float z) {
         if (probes.size == 0) {

@@ -8,7 +8,8 @@ import java.util.Map;
 
 /**
  * Command line for the asset tools (F3-007; Ember2D F-028): {@code manifest --assets=<dir> [--prune=true]} and
- * {@code bake --assets=<dir>} (F3-099) and {@code import --assets=<dir> --from=<file or folder>} (F3-106).
+ * {@code bake --assets=<dir>} (F3-099), {@code import --assets=<dir> --from=<file or folder>} (F3-106) and {@code
+ * detail --assets=<dir> --model=<id>} (F3-159).
  * Ember2D's {@code clips} command (2D sprite clips) is not ported.
  */
 public final class AssetTools {
@@ -41,8 +42,17 @@ public final class AssetTools {
                 NavBake.bake(assets).forEach(b -> System.out.println("baked    " + b));
             } else if (args[0].equals("import")) {
                 importFiles(assets, o);
+            } else if (args[0].equals("detail")) {
+                if (o.getOrDefault("model", "").isBlank()) {
+                    throw new IOException("detail needs --model=<ID of a model in the manifest>");
+                }
+                DetailMaker.make(assets, o.get("model"),
+                        Float.parseFloat(o.getOrDefault("middle", String.valueOf(DetailMaker.MIDDLE))),
+                        Float.parseFloat(o.getOrDefault("far", String.valueOf(DetailMaker.FAR))),
+                        Boolean.parseBoolean(o.get("replace")), o.get("blender"))
+                        .forEach(l -> System.out.println("made     " + l.line()));
             } else {
-                throw new IOException("Unknown command " + args[0] + " (manifest, bake, import)");
+                throw new IOException("Unknown command " + args[0] + " (manifest, bake, import, detail)");
             }
         } catch (IOException | IllegalArgumentException e) {
             System.err.println(e.getMessage());

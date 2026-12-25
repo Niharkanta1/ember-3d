@@ -68,6 +68,18 @@ class GraphicsSettingsTest {
         assertThat(s.areasDrawn).isEqualTo(3);
     }
 
+    /** F3-159. */
+    @Test
+    void levelsOfDetailComeAsTheirSizesSayAndWallsHideThings() {
+        GraphicsSettings s = GraphicsSettings.of(GraphicsLevel.HIGH);
+        assertThat(s.detail).isEqualTo(1f);
+        assertThat(s.occlusionQueries).isTrue();
+
+        s.detail = 20f;
+        assertThat(s.clamp()).isEqualTo("GraphicsSettings.detail must be from 0.1 to 10.0, got 20.0; using 10.0.");
+        assertThat(s.detail).isEqualTo(10f);
+    }
+
     /** F3-158. */
     @Test
     void edgesAreSmoothWhereThePictureIsSemirealistic() {

@@ -55,6 +55,8 @@ final class InstancedGroup implements Disposable {
     private int passCount;
     /** For entities whose poses come from {@link #clips} (F3-143). */
     final boolean baked;
+    /** For copies that are changing between two levels of detail, each with a share (F3-159). */
+    boolean fading;
     /** The reflection probe all its copies are in (F3-154); null for the sky. */
     ProbeState probe;
     /** The model's baked clips; null for one that is not {@link #baked}, or has none. */
@@ -92,6 +94,14 @@ final class InstancedGroup implements Disposable {
 
     void add(Matrix4 world, float row, Color tint) {
         data = put(data, count++, world, row, tint);
+    }
+
+    /** {@code fade}: from -1 to 1, 0 for none; the shader takes it from the tint's red, in fours. */
+    void add(Matrix4 world, float row, Color tint, float fade) {
+        add(world, row, tint);
+        if (fade != 0f) {
+            data[(count - 1) * FLOATS + 17] += 4f * (63 + Math.round(fade * 63f));
+        }
     }
 
     void addShadow(Matrix4 world, float row, int mask) {

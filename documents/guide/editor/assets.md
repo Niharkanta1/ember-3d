@@ -58,6 +58,25 @@ The same from the command line:
 ./gradlew importModels -Pgame=demo-physics -Pfrom="D:\packs\walls" -Pinto=walls
 ```
 
+## Simpler models
+Models with many triangles need simpler ones for far away. Blender makes them; it must be installed.
+1. Right click a model and choose **Make simpler models...**.
+2. Set how many of the triangles the **middle** and the **far** model keep. 30% and 8% suit most.
+3. Press **Make them**. The window then says how many triangles each has.
+4. Choose both in the `DetailLevels` of the prefab ([Prefabs](prefabs.md)).
+
+![Simpler models](img/assets-simpler-models.png)
+
+They are files beside the model, `rock-middle.glb` and `rock-far.glb`, with the IDs `model.rock.middle` and
+`model.rock.far`. Materials, bones and the animation clips named under `"bake"` are kept; an animated model that is not
+instanced gives its pose to the simpler ones, so they need no clips. Made again, the files are written over. Look at the
+far one in its tab: if a thin part is gone, keep more.
+
+The same from the command line; `-Preplace=true` writes over the files:
+```powershell
+./gradlew makeDetail -Pgame=demo-physics -Pmodel=model.dummy -Pmiddle=0.3 -Pfar=0.08
+```
+
 ## Rename
 **Rename...** changes the file's name and ID, and every map, prefab and other data file that names it. The game is then
 loaded again.

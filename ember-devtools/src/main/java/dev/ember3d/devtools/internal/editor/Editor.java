@@ -1397,6 +1397,7 @@ public final class Editor {
 
     void entered(World world) {
         this.world = world;
+        renderer.setJoinFixed(false);   // here everything moves (F3-159)
         grass = new TerrainPlantSystem(world, renderer);
         select.accept(World.NONE);
         PerspectiveCamera camera = renderer.camera();
@@ -1435,6 +1436,7 @@ public final class Editor {
         tools.end(false);
         finishChange();
         renderer.setFlatView(0f);
+        renderer.setJoinFixed(true);
         restoring = keep();   // the file stays open, with its undo steps
         restoring.editing = false;
         views.close();

@@ -1097,12 +1097,15 @@ final class MapEditor {
         return world;
     }
 
-    /** An effect comes as an object with an EffectSource (F3-122). */
+    /** An effect comes as an object with an EffectSource (F3-122), a model of a semirealistic game as a fixed one. */
     void startPlacing(String asset) {
         String type = context.assets().type(asset);
         if ("effect".equals(type)) {
             startPlacing(new JsonReader().parse("{ \"set\": { \"EffectSource.effect\": "
                     + PrefabFiles.quoted(asset) + " } }"), MapDocument.stem(asset));
+        } else if ("model".equals(type) && renderer.qualityTier() == QualityTier.SEMIREALISTIC) {
+            startPlacing(new JsonReader().parse("{ \"model\": " + PrefabFiles.quoted(asset)
+                    + ", \"set\": { \"Model.fixed\": true } }"), MapDocument.stem(asset));   // is joined (F3-159)
         } else {
             startPlacing("model".equals(type) ? "model" : "prefab", asset, MapDocument.stem(asset));
         }

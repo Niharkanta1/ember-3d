@@ -1,0 +1,59 @@
+{
+ "version": 1,
+ "assets": [
+  {
+   "id": "model.urn",
+   "path": "models/urn.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.urn.middle",
+   "path": "models/urn-middle.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.urn.far",
+   "path": "models/urn-far.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.stone",
+   "path": "models/stone.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.wood",
+   "path": "models/wood.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.plaster",
+   "path": "models/plaster.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.column",
+   "path": "models/column.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.column.middle",
+   "path": "models/column.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "material.bright",
+   "path": "materials/bright.material.json",
+   "type": "material",
+   "group": "global"
+  }
+ ]
+}

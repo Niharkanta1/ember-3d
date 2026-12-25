@@ -82,6 +82,7 @@ class ComponentSchemaTest {
                       "flash": { "kind": "color", "default": "#ffffff00" },
                       "tint": { "kind": "color", "default": "#ffffffff" },
                       "instanced": { "kind": "boolean", "default": false },
+                      "fixed": { "kind": "boolean", "default": false },
                       "node": { "kind": "string", "default": null },
                       "layer": { "kind": "int", "default": 0 }
                     },
@@ -132,6 +133,8 @@ class ComponentSchemaTest {
                  "help": "of the screen's height" },
                       "goneBelow": { "kind": "float", "default": 0.01, "min": 0, "max": 1,\
                  "help": "of the screen's height; not drawn below it, 0: always drawn" },
+                      "blend": { "kind": "float", "default": 0.2, "min": 0, "max": 2,\
+                 "help": "seconds in which one model passes into the other; 0: at once" },
                       "level": { "kind": "int", "default": 0 }
                     },
                     "Outline": {

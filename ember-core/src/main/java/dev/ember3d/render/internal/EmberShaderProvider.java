@@ -70,7 +70,16 @@ class EmberShaderProvider extends PBRShaderProvider {
         if (BakedPart.of(renderable) != null) {
             prefix += "#define emberBakedFlag\n";   // F3-143
         }
+        if (fades(renderable)) {
+            prefix += "#define emberFadeFlag\n";   // F3-159
+        }
         return instanced(renderable) ? prefix + "#define " + INSTANCED_FLAG + "\n" : prefix;
+    }
+
+    /** Whether it is changing between two levels of detail (F3-159). */
+    static boolean fades(Renderable renderable) {
+        EmberMaterialAttribute a = (EmberMaterialAttribute) renderable.material.get(EmberMaterialAttribute.TYPE);
+        return a != null && a.fade != 0f;
     }
 
     /** The bits of {@link ExtrasAttribute} that the renderable is drawn with. */

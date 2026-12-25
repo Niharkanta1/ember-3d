@@ -3,6 +3,7 @@
 #include "ember/material.glsl"
 #include "ember/env.glsl"
 #include "ember/fog.glsl"
+#include "ember/detail_fade.glsl"
 
 #ifdef emberGroundShadeFlag
 uniform sampler2D u_emberShade;      // from above, a texel a cell (F3-147)
@@ -13,6 +14,7 @@ uniform vec4 u_emberShadeArea;       // its corner, 1 / its size in metres
 // material's blending and alpha test (alpha from baseColor), and the clipping plane.
 void ember_writeColor(vec3 color, vec4 baseColor)
 {
+	ember_detailFade();
 #ifdef emberFirstPassFlag
 	// The first pass (F3-157): only where the surface is and which way it faces. Where a cut-out thing lets a little
 	// through, what is behind it must still be drawn.

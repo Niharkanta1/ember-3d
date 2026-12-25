@@ -189,6 +189,7 @@ public class EmberGame implements ApplicationListener {
         if (renderer != null) {
             input.setPointerRays(renderer.views().main()::ray);   // F3-002: the pointer gets a camera
             renderer.setMultisample(config.multisample);
+            renderer.setDrawIfSeen(config.drawIfSeen);
             renderer.setWireframe(config.devMode ? config.wireframe : null);
         }
         if (Gdx.graphics != null) {
@@ -273,6 +274,9 @@ public class EmberGame implements ApplicationListener {
             store.update();
         }
         if (debug.isVisible()) {
+            if (renderer != null) {
+                debug.recordScene(renderer.hiddenLastFrame(), renderer.joinedLastFrame());
+            }
             Scene scene = context.scenes().current();
             debug.recordFrame(context.time().unscaledDelta(), worked, context.time().fixedTick(),
                     context.time().droppedFixedSteps(), scene == null ? 0 : scene.worldInternal().entityCount(),

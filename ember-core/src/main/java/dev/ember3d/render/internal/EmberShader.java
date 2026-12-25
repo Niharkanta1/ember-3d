@@ -60,6 +60,9 @@ final class EmberShader extends PBRShader {
     final int window;
     /** Writes only the depth of a {@link EmberShaderProvider#WINDOW_SPLIT} part. */
     final boolean depthOnly;
+    /** For parts that are changing between two levels of detail (F3-159). */
+    private final boolean fades;
+    private int uFade;
     private Surroundings.Places surroundings;
     private ShadowMaps.Places shadows;
     private LampLists.Places lamps;
@@ -82,6 +85,7 @@ final class EmberShader extends PBRShader {
         this.baked = BakedPart.of(renderable) != null;
         this.extras = EmberShaderProvider.extras(renderable);
         this.window = provider.window(renderable);
+        this.fades = EmberShaderProvider.fades(renderable);
         this.depthOnly = provider.depthPass;
     }
 
@@ -94,6 +98,7 @@ final class EmberShader extends PBRShader {
         uScreenSize = program.fetchUniformLocation("u_screenSize", false);
         uCameraNearFar = program.fetchUniformLocation("u_cameraNearFar", false);
         uModelFlash = program.fetchUniformLocation("u_modelFlash", false);
+        uFade = program.fetchUniformLocation("u_emberFade", false);
         uPoses = program.fetchUniformLocation("u_emberPoses", false);
         uPoseFirst = program.fetchUniformLocation("u_emberPoseFirst", false);
         uModelTint = program.fetchUniformLocation("u_modelTint", false);
@@ -125,7 +130,7 @@ final class EmberShader extends PBRShader {
     @Override
     public boolean canRender(Renderable renderable) {
         EmberMaterialAttribute a = (EmberMaterialAttribute) renderable.material.get(EmberMaterialAttribute.TYPE);
-        return a != null && a.entry == key && instanced == EmberShaderProvider.instanced(renderable)
+        return a != null && a.entry == key && fades == (a.fade != 0f) && instanced == EmberShaderProvider.instanced(renderable)
                 && baked == (BakedPart.of(renderable) != null)
                 && extras == EmberShaderProvider.extras(renderable)
                 && window == provider.window(renderable) && depthOnly == provider.depthPass
@@ -214,6 +219,9 @@ final class EmberShader extends PBRShader {
                 program.setUniformf(uModelFlash, f.r, f.g, f.b, Math.max(0f, Math.min(1f, f.a)));
             }
         }
+        if (uFade >= 0) {
+            program.setUniformf(uFade, a == null ? 0f : a.fade);
+        }
         if (uModelTint >= 0) {
             com.badlogic.gdx.graphics.Color t = a == null ? null : a.tint;
             if (t == null) {
@@ -270,7 +278,14 @@ final class EmberShader extends PBRShader {
         if ((extras & ExtrasAttribute.FOG_PICTURES) != 0 && provider.frame.look != null) {
             fogSky.bindForFog(program, provider.frame.look, provider.frame.blurs, context, provider.white());
         }
-        super.render(renderable, combinedAttributes);
+        HiddenThings hidden = provider.frame.hidden;
+        if (hidden != null && a != null && hidden.asks(a.thing)) {   // F3-159
+            hidden.begin(a.thing);
+            super.render(renderable, combinedAttributes);
+            hidden.end();
+        } else {
+            super.render(renderable, combinedAttributes);
+        }
     }
 
     @Override

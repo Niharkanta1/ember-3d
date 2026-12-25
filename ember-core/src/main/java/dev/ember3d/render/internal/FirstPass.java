@@ -69,9 +69,11 @@ final class FirstPass implements Disposable {
 
     /** The variants for this pass: without lights, fog or anything else that is only about colours. */
     private static final class Shaders extends EmberShaderProvider {
+        private final HiddenThings hidden;
 
-        Shaders(PBRShaderConfig config, MaterialLibrary library, FrameUniforms frame) {
+        Shaders(PBRShaderConfig config, MaterialLibrary library, FrameUniforms frame, HiddenThings hidden) {
             super(config, library, frame);
+            this.hidden = hidden;
         }
 
         @Override
@@ -81,6 +83,9 @@ final class FirstPass implements Disposable {
 
         @Override
         public Shader getShader(Renderable renderable) {
+            if (hidden.is(renderable)) {
+                return renderable.shader;   // the boxes to ask about (F3-159)
+            }
             if (!takes(renderable, this)) {
                 return NONE;
             }
@@ -116,10 +121,12 @@ final class FirstPass implements Disposable {
 
     private final Shaders shaders;
     private final ModelBatch batch;
+    private final HiddenThings hidden;
 
-    FirstPass(PBRShaderConfig config, MaterialLibrary library, FrameUniforms frame) {
-        shaders = new Shaders(config, library, frame);
-        batch = new ModelBatch(shaders, (RenderableSorter) FirstPass::order);
+    FirstPass(PBRShaderConfig config, MaterialLibrary library, FrameUniforms frame, HiddenThings hidden) {
+        this.hidden = hidden;
+        shaders = new Shaders(config, library, frame, hidden);
+        batch = new ModelBatch(shaders, (RenderableSorter) this::order);
     }
 
     /**
@@ -145,7 +152,7 @@ final class FirstPass implements Disposable {
     }
 
     /** By shader and mesh, so that little has to be switched; what is nearest first within these. */
-    private static void order(Camera camera, Array<Renderable> renderables) {
+    private void order(Camera camera, Array<Renderable> renderables) {
         int kept = 0;
         for (int i = 0; i < renderables.size; i++) {
             Renderable r = renderables.get(i);
@@ -157,6 +164,8 @@ final class FirstPass implements Disposable {
         for (int i = 0; i < kept; i++) {
             Renderable r = renderables.get(i);
             r.meshPart.radius = distance(camera, r);   // a copy of the part, which nothing asks for its radius here
+            // what walls hide comes after the boxes, and those after what is in view
+            r.meshPart.halfExtents.x = WorldPass.stage(hidden, shaders, r);
         }
         renderables.sort(FirstPass::compare);
     }
@@ -171,6 +180,9 @@ final class FirstPass implements Disposable {
     }
 
     private static int compare(Renderable a, Renderable b) {
+        if (a.meshPart.halfExtents.x != b.meshPart.halfExtents.x) {
+            return Float.compare(a.meshPart.halfExtents.x, b.meshPart.halfExtents.x);
+        }
         if (a.shader != b.shader) {
             int byShader = Integer.compare(System.identityHashCode(a.shader), System.identityHashCode(b.shader));
             if (byShader != 0) {

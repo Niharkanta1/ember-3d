@@ -79,12 +79,14 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         final Array<EmberMaterialAttribute> parts = new Array<>(false, 4);
         final Array<com.badlogic.gdx.graphics.g3d.Material> partMaterials = new Array<>(false, 4);
         /** The model's own point and spot lights, and its bounding sphere. */
-        final ModelLights lights = new ModelLights();
+        final ModelLights lights;
         /** The outline pass's material (F3-015): made at the first outline, re-resolved when the library changes. */
         com.badlogic.gdx.graphics.g3d.Material outlineMaterial;
         Material outline;
         int outlineStamp = Integer.MIN_VALUE;
 
+        /** For the model of a level: its asset (F3-159). */
+        String levelOf;
         /** {@code Model.node} (F3-021), or null for the whole asset. */
         final String node;
         /** Skinned: culled with a wider sphere (F3-036), since animation reaches past the bind pose. */
@@ -98,20 +100,47 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         /** It was in view or cast a shadow in the last frame. */
         boolean seen;
 
+        /** The box around the model, in its own space: the middle is in {@link #lights}. */
+        final Vector3 half = new Vector3();
+        /** For the question whether a wall hides it (F3-159); null until that is asked. */
+        HiddenThings.Thing thing;
+        /** No part of it is drawn at a turn of its own, or moves out of the box: a wall may hide it. */
+        boolean hides;
+
         Drawn(SceneAsset asset) {
             this(asset, null);
         }
 
+        /** Models that were joined (F3-159). */
+        Drawn(Scene scene) {
+            this.asset = null;
+            this.node = null;
+            this.scene = scene;
+            this.lights = new ModelLights();
+            this.skinned = false;
+        }
+
         Drawn(SceneAsset asset, String node) {
+            this(asset, node, null);
+        }
+
+        /** {@code of}: the model that this one is a simpler level of, or null; they are lit as one (F3-159). */
+        Drawn(SceneAsset asset, String node, Drawn of) {
             this.asset = asset;
             this.node = node;
             this.scene = newScene();
             BoundingBox box = scene.modelInstance.calculateBoundingBox(new BoundingBox());
-            Vector3 c = box.getCenter(new Vector3());
-            lights.localX = c.x;
-            lights.localY = c.y;
-            lights.localZ = c.z;
-            lights.localRadius = box.isValid() ? box.getDimensions(new Vector3()).len() * 0.5f : 0f;
+            if (box.isValid()) {
+                box.getDimensions(half).scl(0.5f);
+            }
+            lights = of == null ? new ModelLights() : of.lights;
+            if (of == null) {
+                Vector3 c = box.getCenter(new Vector3());
+                lights.localX = c.x;
+                lights.localY = c.y;
+                lights.localZ = c.z;
+                lights.localRadius = half.len();
+            }
             boolean anySkinned = false;
             for (Node n : scene.modelInstance.nodes) {
                 anySkinned |= skinned(n);
@@ -155,10 +184,13 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         /** Comes after everything solid (F3-072). */
         private final SkyDraw sky;
         private final EmberShaderProvider shaders;
+        /** What walls hide comes after the boxes that ask about it, and those after the rest (F3-159). */
+        private final HiddenThings hidden;
         /** Draws of the see-through window's depth (F3-081), reused every frame. */
         private final Array<Renderable> depths = new Array<>();
 
-        Sorter(SkyDraw sky, EmberShaderProvider shaders) {
+        Sorter(SkyDraw sky, EmberShaderProvider shaders, HiddenThings hidden) {
+            this.hidden = hidden;
             this.sky = sky;
             this.shaders = shaders;
         }
@@ -213,6 +245,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             boolean opens;
             boolean opaqueLast;
             int queue;
+            int stage;
             int shader;
             int environment;
             int material;
@@ -238,6 +271,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
                 k.opens = opens(r);
                 k.opaqueLast = r.userData == Hints.OPAQUE_LAST;
                 k.queue = queue(r);
+                k.stage = k.blended ? 0 : stage(hidden, shaders, r);
                 if (!k.blended) {
                     k.shader = r.shader.hashCode();
                     k.environment = r.environment == null ? 0 : r.environment.hashCode();
@@ -272,6 +306,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
                 if (a.opens != b.opens) {
                     return a.opens ? -1 : 1;
                 }
+            }
+            if (a.stage != b.stage && !a.blended && !b.blended) {
+                return Integer.compare(a.stage, b.stage);
             }
             if (a.opaqueLast != b.opaqueLast) {
                 return a.opaqueLast ? b.blended ? -1 : 1 : a.blended ? 1 : -1;
@@ -319,6 +356,18 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         private static boolean blended(Renderable r) {
             BlendingAttribute b = (BlendingAttribute) r.material.get(BlendingAttribute.Type);
             return b != null && b.blended;
+        }
+
+        /** 0 for what is in view, 1 for the boxes, 2 for what was hidden. */
+        static int stage(HiddenThings hidden, EmberShaderProvider shaders, Renderable r) {
+            if (shaders.frame.hidden == null) {
+                return 0;
+            }
+            if (hidden.is(r)) {
+                return 1;
+            }
+            EmberMaterialAttribute a = (EmberMaterialAttribute) r.material.get(EmberMaterialAttribute.TYPE);
+            return a != null && hidden.isHidden(a.thing) ? 2 : 0;
         }
 
         private int queue(Renderable r) {
@@ -384,6 +433,19 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
     /** The views of a probe's six sides (F3-154), what waits for its picture, and whether one is being taken. */
     private final Array<PassView> sides = new Array<>(true, 6);
     private final PassView middle = new PassView();
+    /** Simpler models of what is small (F3-159), and how large models count for that. */
+    private final DetailFades fades = new DetailFades();
+    private float detail = 1f;
+    /** Animated models and the simpler ones that take their pose, two by two. */
+    private final Array<Drawn> followers = new Array<>(false, 16);
+    /** Fixed models joined into larger meshes (F3-159), and what they are made from. */
+    private final FixedBatches fixed = new FixedBatches(this::template, this::room);
+    private final ObjectMap<String, Drawn> templates = new ObjectMap<>();
+    private boolean joinFixed = true;
+    private int fixedStamp;
+    private int fixedProbes;
+    /** What walls hide (F3-159). */
+    private final HiddenThings hidden = new HiddenThings();
     private final Array<ProbeState> untaken = new Array<>(true, 8);
     private boolean taking;
     private final EnvironmentStage stage;
@@ -618,6 +680,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         prepareWindow(camera);
         instances.beginFrame(modelStamp());
         frameCount++;
+        if (!taking) {
+            fades.beginFrame();
+            hidden.beginFrame(lead.colors && lead.look != RenderLook.WIRE && !frame.window.active);
+        }
+        followers.clear();
         if (animator != null) {
             animator.beginFrame(world, delta, alpha);
             animator.attach(poser);
@@ -648,9 +715,13 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         beginInstancedFrame();
         castNow = shadowLight != null || lights.maps != null && lights.maps.any();
         IntArray entities = family.entities();
+        beginFixed(entities);
         for (int i = 0; i < entities.size; i++) {
             int entity = entities.get(i);
             Model model = world.get(entity, Model.class);
+            if (model.fixed && joinFixed && fixed.holds(world, entity, model)) {
+                continue;
+            }
             boolean near = model.layer == nearLayer;
             if (near && taking) {
                 continue;
@@ -684,6 +755,31 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             m.getScale(scale);
             ml.radius = ml.localRadius * Math.max(Math.abs(scale.x), Math.max(Math.abs(scale.y), Math.abs(scale.z)));
             float cullRadius = ViewCulling.radius(ml.radius, drawn.skinned);
+            // the model that is drawn, and the one that it takes over from (F3-159)
+            Drawn show = drawn;
+            Drawn leaves = null;
+            DetailLevels details = world.get(entity, DetailLevels.class);
+            if (details != null) {
+                DetailFades.State state = taking ? fades.get(entity)
+                        : fades.choose(entity, details, onScreen(ml.x, ml.y, ml.z, ml.radius), delta);
+                show = level(entity, model, details, details.level, state, drawn, stamp);
+                if (state != null && state.changing()) {
+                    leaves = level(entity, model, details, state.from, state, drawn, stamp);
+                    leaves = leaves == show ? null : leaves;   // a level that cannot be drawn
+                    fade(leaves, -state.shown());
+                    fade(show, leaves == null && state.from != DetailChoice.GONE ? 0f : state.shown());
+                } else {
+                    fade(show, 0f);
+                }
+                if (show == null && leaves == null) {
+                    animate(entity, drawn, false);
+                    if (drawn.scene.animationController != null) {
+                        updated.add(drawn.scene);
+                    }
+                    culling.skipped();
+                    continue;
+                }
+            }
             boolean inLead = lead.showsLayer(model.layer)
                     && (!model.cull || culling.inView(ml.x, ml.y, ml.z, cullRadius));
             boolean inView = inLead;
@@ -692,24 +788,25 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
                 if (other.showsLayer(model.layer)
                         && (!model.cull || other.culling.inView(ml.x, ml.y, ml.z, cullRadius))
                         && !(other.target != null && showsTarget(drawn, model, other))) {
-                    other.onScreen.add(drawn.scene);
-                    other.readsSceneDepth |= drawn.readsSceneDepth;
+                    see(other, show, leaves);
                     inView = true;
                 }
             }
-            int mask = shadowMask(model, ml.x, ml.y, ml.z, cullRadius);
+            int mask = show == null ? 0 : shadowMask(model.cull, ml.x, ml.y, ml.z, cullRadius);
             boolean casts = mask != 0;
             animate(entity, drawn, inView || casts);
             if (casts) {
-                shadowCasters.add(drawn.scene);
+                shadowCasters.add(show.scene);
                 casterMasks.add(mask);
             }
             if (inView || casts || drawn.scene.animationController != null) {
                 updated.add(drawn.scene);   // a culled model's clips still advance (F3-036)
             }
             if (inLead) {
-                lead.onScreen.add(drawn.scene);
-                lead.readsSceneDepth |= drawn.readsSceneDepth;
+                see(lead, show, leaves);
+                if (hidden.active() && !taking && model.cull) {
+                    mayHide(drawn, show, leaves, m);
+                }
             } else {
                 culling.skipped();
             }
@@ -718,16 +815,22 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             }
             lights.choose(ml, ml.radius);
             Outline outline = world.get(entity, Outline.class);
-            if (outline != null && outlineWidth(entity, outline) > 0f && outlineMaterial(entity, drawn, outline)) {
+            if (outline != null && show != null && outlineWidth(entity, outline) > 0f
+                    && outlineMaterial(entity, show, outline)) {
                 if (inLead) {
-                    lead.outlined.add(drawn);
+                    lead.outlined.add(show);
                 }
                 for (int v = 0; v < others.size; v++) {
-                    if (others.get(v).onScreen.size > 0 && others.get(v).onScreen.peek() == drawn.scene) {
-                        others.get(v).outlined.add(drawn);
+                    if (others.get(v).onScreen.size > 0 && others.get(v).onScreen.peek() == show.scene) {
+                        others.get(v).outlined.add(show);
                     }
                 }
             }
+        }
+        addFixed(lead, others);
+        if (!taking) {
+            fades.endFrame();
+            hidden.endFrame(camera.position, camera.near);
         }
         addRecordBatches(modelStamp(), stamp, alpha);
         addCopies(modelStamp(), stamp);
@@ -739,6 +842,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         // Every scene drawn or animated advances its animations; then each pass draws only its own list.
         providers.addAll(updated);
         scenes.update(delta);
+        for (int i = 0; i < followers.size; i += 2) {
+            DetailPose.copy(followers.get(i).scene.modelInstance, followers.get(i + 1).scene.modelInstance);
+        }
         PBRCommon.enableSeamlessCubemaps();   // what SceneManager.render() does, with the passes split
         providers.clear();
         if (lights.maps != null) {
@@ -770,15 +876,207 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         drawCalls = drawnCalls;
     }
 
+    /** The least that a box to ask about is larger than what is in it, in metres on every side (F3-159). */
+    static final float BOX_MARGIN = 0.03f;
+
+    /** How much of the main view's height a sphere takes, as {@code GraphicsSettings.detail} has it. */
+    private float onScreen(float x, float y, float z, float r) {
+        float away = camera.position.dst(x, y, z);
+        return away <= r ? Float.MAX_VALUE
+                : detail * r / (away * (float) Math.tan(Math.toRadians(camera.fieldOfView * 0.5f)));
+    }
+
+    /**
+     * The model of a level (F3-159), at the place of the entity's own and ready to be drawn; null for none. The entity's
+     * own when the level's cannot be drawn.
+     */
+    private Drawn level(int entity, Model model, DetailLevels d, int level, DetailFades.State state, Drawn own,
+            int stamp) {
+        if (level == DetailChoice.GONE) {
+            return null;
+        }
+        String asset = level == 1 ? d.middle : level == 2 ? d.far : null;
+        if (asset == null || state == null || asset.equals(model.asset)) {
+            return own;
+        }
+        int assetsNow = modelStamp();
+        if (state.owner != own || state.stamp != assetsNow) {
+            java.util.Arrays.fill(state.models, null);
+            state.owner = own;
+            state.stamp = assetsNow;
+        }
+        Drawn drawn = state.models[level];
+        if (drawn == null || drawn.levelOf != asset && !asset.equals(drawn.levelOf)) {
+            Object loaded = resolve(entity, asset);
+            if (loaded == null) {
+                return own;
+            }
+            drawn = new Drawn((SceneAsset) loaded, null, own);
+            drawn.levelOf = asset;
+            state.models[level] = drawn;
+        }
+        if (!parts(entity, drawn, model, stamp)) {
+            return own;
+        }
+        drawn.scene.modelInstance.transform.set(own.scene.modelInstance.transform);
+        if (own.posed || own.scene.animationController != null) {
+            followers.add(own, drawn);
+        }
+        return drawn;
+    }
+
+    private static void fade(Drawn drawn, float share) {
+        for (int i = 0; drawn != null && i < drawn.parts.size; i++) {
+            drawn.parts.get(i).fade = share;
+        }
+    }
+
+    /** Puts a model into a view, with the one that it takes over from first; either may be null. */
+    private static void see(PassView v, Drawn show, Drawn leaves) {
+        if (leaves != null) {
+            v.onScreen.add(leaves.scene);
+            v.readsSceneDepth |= leaves.readsSceneDepth;
+        }
+        if (show != null) {
+            v.onScreen.add(show.scene);
+            v.readsSceneDepth |= show.readsSceneDepth;
+        }
+    }
+
+    /** Asks whether a wall hides a model in the main view (F3-159). */
+    private void mayHide(Drawn own, Drawn show, Drawn leaves, Matrix4 place) {
+        if (show != null && !show.hides || leaves != null && !leaves.hides) {
+            return;
+        }
+        if (own.thing == null) {
+            own.thing = new HiddenThings.Thing();
+        }
+        ModelLights ml = own.lights;
+        float more = own.skinned ? ViewCulling.SKINNED_MARGIN : 1.02f;
+        float round = own.skinned ? ml.localRadius : 0f;
+        place.getScale(scale);
+        float margin = BOX_MARGIN / Math.max(1e-4f, Math.min(Math.abs(scale.x), Math.min(Math.abs(scale.y),
+                Math.abs(scale.z))));
+        own.thing.box.set(place).translate(ml.localX, ml.localY, ml.localZ).scale(
+                Math.max(round, own.half.x) * more + margin, Math.max(round, own.half.y) * more + margin,
+                Math.max(round, own.half.z) * more + margin);
+        ask(own.thing);
+        note(show, own.thing);
+        note(leaves, own.thing);
+    }
+
+    private static void note(Drawn drawn, HiddenThings.Thing thing) {
+        for (int i = 0; drawn != null && i < drawn.parts.size; i++) {
+            drawn.parts.get(i).thing = thing;
+        }
+    }
+
+    /** A camera in the box, or so near that the box is cut open, sees all of it. */
+    private void ask(HiddenThings.Thing thing) {
+        askInverse.set(thing.box);
+        if (Math.abs(askInverse.det()) < 1e-20f) {
+            hidden.add(thing, true);
+            return;
+        }
+        askInverse.inv();
+        scale.set(camera.position).mul(askInverse);
+        float near = camera.near * 2f;
+        thing.box.getScale(boundsCentre);
+        hidden.add(thing, Math.abs(scale.x) < 1f + near / boundsCentre.x && Math.abs(scale.y) < 1f + near / boundsCentre.y
+                && Math.abs(scale.z) < 1f + near / boundsCentre.z);
+    }
+
+    private final Matrix4 askInverse = new Matrix4();
+
+    /** Joins fixed models that are new (F3-159). */
+    private void beginFixed(IntArray entities) {
+        int stamp = libraryStamp * 31 + modelStamp();
+        if (stamp != fixedStamp || fixedProbes != surroundings.probeCount()) {
+            fixedStamp = stamp;
+            fixedProbes = surroundings.probeCount();
+            fixed.clear();
+            templates.clear();
+        }
+        if (joinFixed) {
+            fixed.beginFrame(world, entities);
+        }
+    }
+
+    /** What fixed models of one asset, node and material are joined from; null when they cannot be drawn. */
+    private Drawn template(int entity, Model model) {
+        String key = model.asset + '|' + model.node + '|' + model.material;
+        Drawn drawn = templates.get(key);
+        if (drawn == null) {
+            Object loaded = resolve(entity, model.asset);
+            if (loaded == null) {
+                return null;
+            }
+            drawn = drawn(loaded, model.node);
+            drawn.scene.modelInstance.calculateTransforms();
+            templates.put(key, drawn);
+        }
+        return parts(entity, drawn, model, libraryStamp) ? drawn : null;
+    }
+
+    private Object room(float x, float y, float z) {
+        return surroundings.main(x, y, z);
+    }
+
+    /** Puts the joined models into the views and shadow passes, as the main loop does with the others. */
+    private void addFixed(PassView lead, Array<PassView> others) {
+        if (!joinFixed) {
+            return;
+        }
+        fixed.endFrame();
+        Array<FixedBatches.Batch> batches = fixed.batches();
+        for (int i = 0; i < batches.size; i++) {
+            FixedBatches.Batch b = batches.get(i);
+            Drawn drawn = b.drawn;
+            ModelLights ml = drawn.lights;
+            boolean inLead = lead.showsLayer(b.layer) && lead.culling.inView(ml.x, ml.y, ml.z, ml.radius);
+            boolean inView = inLead;
+            for (int v = 0; v < others.size; v++) {
+                PassView other = others.get(v);
+                if (other.showsLayer(b.layer) && other.culling.inView(ml.x, ml.y, ml.z, ml.radius)
+                        && !(other.target != null && showsTarget(drawn, null, other))) {
+                    see(other, drawn, null);
+                    inView = true;
+                }
+            }
+            int mask = shadowMask(true, ml.x, ml.y, ml.z, ml.radius);
+            if (mask != 0) {
+                shadowCasters.add(drawn.scene);
+                casterMasks.add(mask);
+            }
+            if (inLead) {
+                see(lead, drawn, null);
+                if (hidden.active() && !taking) {
+                    ask(b.cell.thing);
+                }
+            } else {
+                lead.culling.skipped();
+            }
+            if (inView || mask != 0) {
+                refreshState(drawn);
+            }
+            if (inView) {
+                lights.choose(ml, ml.radius);
+                surroundings.choose(b.inside.x, b.inside.y, b.inside.z, ml.probes);
+                ml.probes.b = null;
+                ml.probes.share = 0f;
+            }
+        }
+    }
+
     /** The passes that something of this size casts a shadow into, one bit each; 0 for none. */
-    private int shadowMask(Model model, float x, float y, float z, float radius) {
+    private int shadowMask(boolean culled, float x, float y, float z, float radius) {
         if (!castNow) {
             return 0;
         }
         if (lights.maps != null) {
-            return lights.maps.mask(!model.cull || !lead.culling.isEnabled(), x, y, z, radius);
+            return lights.maps.mask(!culled || !lead.culling.isEnabled(), x, y, z, radius);
         }
-        return !model.cull || lead.culling.castsShadow(x, y, z, radius) ? 1 : 0;
+        return !culled || lead.culling.castsShadow(x, y, z, radius) ? 1 : 0;
     }
 
     /** Draws what casts a shadow into each pass of the frame (F3-155). */
@@ -1001,6 +1299,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         Array<RenderableProvider> providers = scenes.getRenderableProviders();
         providers.clear();
         providers.addAll(v.onScreen);
+        frame.hidden = v == lead && !taking && hidden.active() ? hidden : null;
+        if (frame.hidden != null) {
+            providers.add(hidden);
+        }
         // after the shadow pass: instanced models and decals cast no shadow (F3-018)
         if (activeGroups.size > 0 || activeBatches.size > 0) {
             providers.add(instanced);
@@ -1055,6 +1357,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             fog.draw(v.camera, lights, unlit || taking);
             occlusion.none();
             if (occlusion.on() && !unlit && !wire && !taking && frame.sceneDepthReady.getAsBoolean()) {
+                if (frame.hidden != null) {
+                    v.onScreen.add(hidden);
+                }
                 occlusion.draw(v.camera, v.width, v.height, firstPass, v.onScreen,
                         activeGroups.size > 0 || activeBatches.size > 0 ? firstInstanced : null,
                         shadows && lights.shadowing ? lights.directional.first().direction : null);
@@ -1066,6 +1371,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         }
         sorter.count = 0;
         scenes.renderColors();
+        frame.hidden = null;
         drawOutlines(v.outlined, assets.generation());
         if (occlusion != null) {
             if (v.look == RenderLook.OCCLUSION) {
@@ -1102,7 +1408,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             if (a.overrides != null && RenderAccess.hooks().table(a.overrides).hasTexture(v.target)
                     || a.material != null && RenderAccess.hooks().table(a.material).hasTexture(v.target)) {
                 library.report("own-texture:" + v.target, "The view that draws the texture \"" + v.target + "\" sees "
-                        + "'" + model.asset + "', which shows it; the model is left out of that view");
+                        + (model == null ? "fixed models" : "'" + model.asset + "'") + ", which shows it; the model is left out of that view");
                 return true;
             }
         }
@@ -1140,6 +1446,36 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             lights.maps.spotLimit = spots;
             lights.maps.pointLimit = points;
         }
+    }
+
+    /** The graphics level's {@code detail} and {@code occlusionQueries} (F3-159). */
+    void setLargeScenes(float detail, boolean occlusionQueries) {
+        this.detail = detail;
+        hidden.enabled = occlusionQueries;
+    }
+
+    /** What the platform has to draw under a condition (F3-159); null for nothing. */
+    void setCondition(java.util.function.IntConsumer condition) {
+        hidden.condition = condition;
+    }
+
+    /** Whether fixed models are joined (F3-159). */
+    void setJoinFixed(boolean on) {
+        if (joinFixed != on) {
+            joinFixed = on;
+            fixed.clear();
+            templates.clear();
+        }
+    }
+
+    /** Models and joined meshes that the GPU may leave out in the last frame, as walls hid them (F3-159). */
+    int hiddenModels() {
+        return hidden.hidden();
+    }
+
+    /** Entities that are drawn in joined meshes. */
+    int joinedModels() {
+        return fixed.members();
     }
 
     /** View culling on or off (F3-036, {@code EngineConfig.viewCulling}); on by default. */
@@ -1202,26 +1538,35 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         scratch.getScale(scale);
         float r = sphere.localRadius * Math.max(Math.abs(scale.x), Math.max(Math.abs(scale.y), Math.abs(scale.z)));
         DetailLevels details = place == null ? world.get(entity, DetailLevels.class) : null;
+        float share = 1f;
         if (details != null) {
-            if (main && camera != null) {
-                float away = camera.position.dst(x, y, z);
-                details.level = DetailChoice.level(details, away <= r ? 1f
-                        : r / (away * (float) Math.tan(Math.toRadians(camera.fieldOfView * 0.5f))));
+            if (main && camera != null && !taking) {
+                fades.choose(entity, details, onScreen(x, y, z, r), frame.delta);
+            }
+            DetailFades.State state = fades.get(entity);
+            if (state != null && state.changing()) {   // the one that goes, in the points that the new one leaves
+                InstancedGroup old = levelGroup(entity, model, details, state.from, group, baked, generation, stamp);
+                InstancedGroup now = levelGroup(entity, model, details, details.level, group, baked, generation, stamp);
+                share = old == now && state.from != DetailChoice.GONE && details.level != DetailChoice.GONE ? 1f
+                        : state.shown();
+                if (share < 1f && state.from != DetailChoice.GONE && view.showsLayer(model.layer)
+                        && (!model.cull || view.culling.inView(x, y, z, ViewCulling.radius(r, baked)))) {
+                    draw(entity, model, old, baked, generation, stamp, x, y, z,
+                            old == group ? row : baked ? animator.bakedRow(entity, old.clips, false) : 0f, -share);
+                }
             }
             if (details.level == DetailChoice.GONE) {
                 view.culling.skipped();
                 return true;
             }
-            String asset = DetailChoice.asset(details);
-            InstancedGroup level = asset == null || asset.equals(model.asset) ? null
-                    : group(entity, model, asset, baked, generation, stamp, null);
-            if (level != null && !level.perEntity) {   // else its own model, after a message
+            InstancedGroup level = levelGroup(entity, model, details, details.level, group, baked, generation, stamp);
+            if (level != group) {
                 group = level;
                 row = baked ? animator.bakedRow(entity, group.clips, false) : 0f;
             }
         }
         r = ViewCulling.radius(r, baked);
-        int mask = (baked ? unitShadows : instancedShadows) ? shadowMask(model, x, y, z, r) : 0;
+        int mask = (baked ? unitShadows : instancedShadows) ? shadowMask(model.cull, x, y, z, r) : 0;
         if (mask != 0) {
             // A shadow does not show the difference, and on phones it costs as much as the model.
             String simpler = details == null ? null : DetailChoice.shadowAsset(details);
@@ -1245,16 +1590,31 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             view.culling.skipped();
             return true;
         }
+        draw(entity, model, group, baked, generation, stamp, x, y, z, row, share >= 1f ? 0f : share);
+        return true;
+    }
+
+    /** The group of a level (F3-159); {@code own}, the entity's own, when it has none or cannot be drawn. */
+    private InstancedGroup levelGroup(int entity, Model model, DetailLevels d, int level, InstancedGroup own,
+            boolean baked, int generation, int stamp) {
+        String asset = level == 1 ? d.middle : level == 2 ? d.far : null;
+        InstancedGroup group = asset == null || asset.equals(model.asset) ? null
+                : group(entity, model, asset, baked, generation, stamp, null);
+        return group == null || group.perEntity ? own : group;
+    }
+
+    /** Adds the copy at {@link #scratch}; {@code fade} is its share of a change between two levels, 0 for none. */
+    private void draw(int entity, Model model, InstancedGroup group, boolean baked, int generation, int stamp, float x,
+            float y, float z, float row, float fade) {
         ProbeState probe = surroundings.main(x, y, z);
-        if (probe != null) {   // things in a room have a draw of their own (F3-154)
-            InstancedGroup inRoom = group(entity, model, group.asset, baked, generation, stamp, probe);
-            group = inRoom == null || inRoom.perEntity ? group : inRoom;
+        if (probe != null || fade != 0f) {   // things in a room, and those that change, have a draw of their own
+            InstancedGroup other = group(entity, model, group.asset, baked, generation, stamp, probe, fade != 0f);
+            group = other == null || other.perEntity ? group : other;
         }
         if (group.count == 0) {
             activeGroups.add(group);
         }
-        group.add(scratch, row, model.tint);
-        return true;
+        group.add(scratch, row, model.tint, group.fading ? fade : 0f);
     }
 
     /**
@@ -1263,6 +1623,12 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
      */
     private InstancedGroup group(int entity, Model model, String asset, boolean baked, int generation, int stamp,
             ProbeState probe) {
+        return group(entity, model, asset, baked, generation, stamp, probe, false);
+    }
+
+    /** {@code fading}: for the copies that are changing between two levels of detail (F3-159). */
+    private InstancedGroup group(int entity, Model model, String asset, boolean baked, int generation, int stamp,
+            ProbeState probe, boolean fading) {
         ObjectMap<String, ObjectMap<String, InstancedGroup>> all = baked ? bakedGroups : groups;
         ObjectMap<String, InstancedGroup> byMaterial = all.get(asset);
         if (byMaterial == null) {
@@ -1271,9 +1637,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         }
         String materialKey = model.material == null ? "" : model.material;
         materialKey = probe == null ? materialKey : probe.key(materialKey);
+        materialKey = fading ? materialKey + "~" : materialKey;
         InstancedGroup group = byMaterial.get(materialKey);
         if (group == null) {
             group = new InstancedGroup(asset, model.material, baked);
+            group.fading = fading;
             byMaterial.put(materialKey, group);
         }
         if (group.probe != probe) {
@@ -1322,6 +1690,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             a.tint = null;
             a.lights = null;   // the sun, ambient light and fog only
             a.probes = group.probe == null ? null : group.probe.alone;
+            a.fade = group.fading ? 1f : 0f;   // only that it does; each copy has its own share
             if (!a.entry.file.features().contains("instanced")) {
                 library.report("instanced-shader:" + group.asset + ":" + a.entry.id, "Model '" + group.asset
                         + "' is instanced, but its shader '" + a.entry.id + "' does not list the feature \"instanced\";"
@@ -1406,7 +1775,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
 
     @Override
     public String model(int entity) {
-        return instances.get(entity) == null ? null : world.get(entity, Model.class).asset;
+        return instances.get(entity) == null && !fixed.contains(entity) ? null : world.get(entity, Model.class).asset;
     }
 
     /** How far something on a bone may reach into the view while its owner is out of it, a lantern's light too. */
@@ -1737,6 +2106,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
     private boolean prepare(World world, Assets assets) {
         if (world != this.world) {
             instances.clear();
+            fades.clear();
+            fixed.worldChanged();
+            templates.clear();
             clearGroups();
             decalPool.clear();   // decals belong to the world they were placed in (F3-018)
             if (frame.shade != null) {
@@ -1818,12 +2190,18 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         };
         int before = shaders.compiledCount();
         warmed.clear();
+        surroundings.gather(world);
+        beginFixed(family.entities());
+        Array<Renderable> fading = new Array<>();
         Array<Renderable> outlines = new Array<>();
         instances.beginFrame(a.generation());
         IntArray entities = family.entities();
         for (int i = 0; i < entities.size; i++) {
             int entity = entities.get(i);
             Model model = world.get(entity, Model.class);
+            if (model.fixed && joinFixed && fixed.holds(world, entity, model)) {
+                continue;
+            }
             if (model.instanced && model.node == null && model.asset != null
                     && warmUpInstanced(entity, model, renderables, pool)) {
                 continue;
@@ -1834,6 +2212,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             }
             int start = renderables.size;
             drawn.scene.modelInstance.getRenderables(renderables, pool);
+            DetailLevels details = world.get(entity, DetailLevels.class);
+            if (details != null) {
+                warmUpLevels(entity, model, details, renderables, fading, pool);
+            }
             Outline outline = world.get(entity, Outline.class);
             if (outline != null && outline.width > 0f && outlineMaterial(entity, drawn, outline)) {
                 for (int j = start; j < renderables.size; j++) {
@@ -1846,6 +2228,9 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             }
         }
         instances.endFrame();
+        for (int i = 0; i < fixed.batches().size; i++) {
+            fixed.batches().get(i).drawn.scene.modelInstance.getRenderables(renderables, pool);
+        }
         int depth = 0;
         for (Renderable r : renderables) {
             r.environment = scenes.environment;
@@ -1869,11 +2254,48 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             r.environment = scenes.environment;
             shaders.getShader(r);
         }
+        for (Renderable r : fading) {
+            EmberMaterialAttribute part = (EmberMaterialAttribute) r.material.get(EmberMaterialAttribute.TYPE);
+            part.fade = 1f;
+            r.environment = scenes.environment;
+            shaders.getShader(r);
+            if (occlusion != null && occlusion.on()) {
+                firstPass.warmUp(r);
+            }
+            part.fade = 0f;
+        }
         pool.freeAll(renderables);
         pool.freeAll(outlines);
         LOG.info("Warmed up " + (shaders.compiledCount() - before) + " shader variants (" + shaders.variantCount()
                 + " compiled) and " + depth + " shadow variants");
         this.assets = null;
+    }
+
+    /** The simpler models of an entity (F3-159), and that they and its own change into each other. */
+    private void warmUpLevels(int entity, Model model, DetailLevels d, Array<Renderable> renderables,
+            Array<Renderable> fading, Pool<Renderable> pool) {
+        String key = "levels|" + model.asset + '|' + model.material + '|' + d.middle + '|' + d.far;
+        if (templates.containsKey(key)) {
+            return;
+        }
+        for (int level = 0; level < DetailChoice.GONE; level++) {
+            String asset = level == 0 ? model.asset : level == 1 ? d.middle : d.far;
+            Object loaded = asset == null ? null : resolve(entity, asset);
+            if (loaded == null) {
+                continue;
+            }
+            Drawn drawn = new Drawn((SceneAsset) loaded, level == 0 ? model.node : null);
+            if (!parts(entity, drawn, model, libraryStamp)) {
+                continue;
+            }
+            templates.put(key, drawn);
+            if (level > 0) {
+                drawn.scene.modelInstance.getRenderables(renderables, pool);
+            }
+            if (d.blend > 0f) {
+                drawn.scene.modelInstance.getRenderables(fading, pool);
+            }
+        }
     }
 
     /** The parts of an instanced model and of its detail levels, once each; false when it is drawn by itself. */
@@ -1891,6 +2313,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             } else if (group != null && !warmed.contains(group, true)) {
                 warmed.add(group);
                 group.renderables(renderables, pool, InstancedGroup.Pass.COLOURS);
+                InstancedGroup fading = d == null || !(d.blend > 0f) ? null
+                        : group(entity, model, asset, baked, modelStamp(), libraryStamp, null, true);
+                if (fading != null && !fading.perEntity) {   // F3-159
+                    fading.renderables(renderables, pool, InstancedGroup.Pass.COLOURS);
+                }
             }
         }
         return true;
@@ -1911,6 +2338,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             drawn.partMaterials.clear();
             drawn.readsSceneDepth = false;
             drawn.broken = !resolve(entity, drawn, model);
+            drawn.hides = !drawn.broken && hides(drawn);
         }
         if (drawn.broken) {
             return false;
@@ -1923,6 +2351,17 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
             a.tint = model.tint;
         }
         refreshState(drawn);
+        return true;
+    }
+
+    /** Whether all parts stay in the model's box and are drawn in the usual order, so that a wall can hide it (F3-159). */
+    private static boolean hides(Drawn drawn) {
+        for (int i = 0; i < drawn.parts.size; i++) {
+            EmberMaterialAttribute a = drawn.parts.get(i);
+            if (a.entry.moves || a.queue != 0 || a.material != null && !a.material.depthTest()) {
+                return false;
+            }
+        }
         return true;
     }
 
@@ -2096,6 +2535,11 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         return drawCalls;
     }
 
+    /** The order for {@link HiddenThings}; see there. */
+    static int stage(HiddenThings hidden, EmberShaderProvider shaders, Renderable r) {
+        return Sorter.stage(hidden, shaders, r);
+    }
+
     /** Live model instances (dev tools, tests). */
     public int instanceCount() {
         return instances.size();
@@ -2170,8 +2614,8 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         config.numPointLights = slots.point;
         config.numSpotLights = slots.spot;
         shaders = new EmberShaderProvider(config, library, frame);
-        sorter = new Sorter(sky, shaders);
-        firstPass = occlusion == null ? null : new FirstPass(config, library, frame);
+        sorter = new Sorter(sky, shaders, hidden);
+        firstPass = occlusion == null ? null : new FirstPass(config, library, frame, hidden);
         library.setVariantCounter(shaders::variantCount);
         depthShaders = new EmberDepthShaders(config.numBones);
         scenes = new SceneManager(shaders, depthShaders, sorter);
@@ -2181,6 +2625,10 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
     @Override
     public void dispose() {
         instances.clear();
+        fades.clear();
+        fixed.dispose();
+        templates.clear();
+        hidden.dispose();
         clearGroups();
         clearBatches();
         recordPool.dispose();

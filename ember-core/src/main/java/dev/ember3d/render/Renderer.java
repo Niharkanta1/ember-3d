@@ -180,6 +180,21 @@ public interface Renderer {
     int culledLastFrame();
 
     /**
+     * Models and joined meshes on the screen that a wall hid from the main view in the last frame (F3-159): the GPU
+     * leaves them out. 0 where it cannot be asked, and while too little is hidden for it to be worth it.
+     */
+    int hiddenLastFrame();
+
+    /** Models with {@code Model.fixed} that are drawn in joined meshes (F3-159). */
+    int joinedLastFrame();
+
+    /**
+     * Whether models with {@code Model.fixed} are joined (F3-159); on at start. The editor switches it off while a map is
+     * edited, where everything moves.
+     */
+    void setJoinFixed(boolean on);
+
+    /**
      * The most point and spot lights that shine on one part of the main view in the last frame (F3-156): what a
      * picture with many lamps costs grows with it. 0 on {@link QualityTier#LOW_POLY}.
      */

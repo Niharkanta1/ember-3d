@@ -65,6 +65,15 @@ public final class Model {
      */
     public boolean instanced;
     /**
+     * Never moves (F3-159): the engine may join it with others that are fixed and share its material into one mesh for
+     * every 16 metres, which spares draw calls. It is picked, hidden and destroyed as any other. One that moves after
+     * all is drawn by itself from then on, after a warning. Models that are {@link #instanced}, animated or see-through,
+     * and those with a {@code DetailLevels}, {@code MaterialParams} or {@code Outline}, stay by themselves. On {@code
+     * LOW_POLY} the lamps that reach a joined mesh are chosen for all of it. Off at start; the editor sets it for models
+     * it puts into a map of a semirealistic game.
+     */
+    public boolean fixed;
+    /**
      * Optional: the name of one node of the asset (F3-021). Only that node's own meshes are drawn, without its
      * children, at the entity's transform (the node's own transform in the file is not used). Level loading sets it
      * for every mesh node of a level. Models with a node are drawn one by one, never {@link #instanced}; picking uses

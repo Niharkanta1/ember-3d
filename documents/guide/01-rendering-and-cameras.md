@@ -445,12 +445,27 @@ anyway. They cast shadows when `renderer.graphics().instancedShadows` is on (*Hi
 With `"tinted": 2` only a part takes the colour: the alpha of each vertex colour says how much, 0 for skin and iron, 1
 for a tunic or a flag, and the picture stays solid. One model and one draw call then serve all teams.
 
-**Detail by distance:** `DetailLevels` beside an instanced `Model` names a `middle` and a `far` model and the sizes on
-the screen below which they are drawn. `tools/dev-scripts/unit_levels.py` makes both from a glTF file in Blender.
-On a phone this is what lets hundreds of units through; aim at 1000 triangles for the middle one and 300 for the far.
+**Detail by distance:** `DetailLevels` beside a `Model`, instanced or not, animated or not, names a `middle` and a `far`
+model and the sizes on the screen below which they are drawn. One passes into the other within `blend` seconds (0.2).
+Blender makes both, from the asset browser of the editor (`guide/editor/assets.md`) or with
+`./gradlew makeDetail -Pgame=my-game -Pmodel=model.rock`. On a phone this is what lets hundreds of units through; aim at
+1000 triangles for the middle one and 300 for the far.
 
 Without values of its own a model changes at 20% and 8% of the screen's height; `middleBelow` and `farBelow` change it.
 On a phone, 200 units drew in time only with 30% and 14% (`demo-strategy`).
+`renderer.graphics().detail` changes it for all models at once: with 2 they stay detailed twice as far away.
+
+**Large levels** of thousands of things that stand still:
+- **`Model.fixed`** says that a model never moves. Fixed models of one material within 16 m are drawn as one mesh, made
+  before the first frame. They are still entities of their own: rays, colliders and your code find each. If a fixed one
+  moves all the same, the log warns once, and it is drawn by itself from then on. Not joined are models with
+  `DetailLevels`, `MaterialParams`, an `Outline`, a tint or an animation, instanced ones, and materials that sway in the
+  wind or are transparent.
+- **Behind walls** nothing is drawn on `SEMIREALISTIC` on a desktop. The graphics card is asked about the box of each
+  thing in the same frame, so nothing appears late round a corner. It switches itself off while less than a tenth is
+  hidden, as in open country; `renderer.graphics().occlusionQueries = false` switches it off for good.
+- Use `instanced` for things of which there are many, `fixed` for walls and floors, `DetailLevels` for what has more
+  than about 2000 triangles. The debug overlay counts *draw calls*, *hidden* and *joined*.
 
 **Dark ground, as in a fog of war:** `renderer.groundShade()` darkens the world by a grid seen from above, one byte a
 cell, eased over time. `kit.strategy`'s `FogOfWar.shade` fills it (chapter 09).

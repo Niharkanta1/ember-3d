@@ -45,6 +45,9 @@ final class FrameUniforms {
     /** Darker corners and contact shadows on the same tier, or null (F3-157). */
     OcclusionDraw occlusion;
 
+    /** What walls hide from the main view (F3-159); null while another view is drawn, or where it is not asked. */
+    HiddenThings hidden;
+
     /** This frame's see-through window (F3-081). */
     final WindowFrame window = new WindowFrame();
 

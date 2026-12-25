@@ -178,6 +178,37 @@ public final class GdxRenderer implements Renderer, Disposable {
         postSettings.textures = textures;
     }
 
+    /** Lets the GPU leave out what walls hide, where the platform can (F3-159); null for no. */
+    public void setDrawIfSeen(java.util.function.IntConsumer condition) {
+        this.condition = condition;
+        if (worldPass != null) {
+            worldPass.setCondition(condition);
+        }
+    }
+
+    private java.util.function.IntConsumer condition;
+    private boolean joinFixed = true;
+    private float detail = 1f;
+    private boolean occlusionQueries = true;
+
+    @Override
+    public void setJoinFixed(boolean on) {
+        joinFixed = on;
+        if (worldPass != null) {
+            worldPass.setJoinFixed(on);
+        }
+    }
+
+    @Override
+    public int hiddenLastFrame() {
+        return worldPass == null ? 0 : worldPass.hiddenModels();
+    }
+
+    @Override
+    public int joinedLastFrame() {
+        return worldPass == null ? 0 : worldPass.joinedModels();
+    }
+
     /** Lets {@code RenderLook.WIRE} work, where the platform can (F3-123). */
     public void setWireframe(java.util.function.Consumer<Boolean> wireframe) {
         this.wireframe = wireframe;
@@ -229,6 +260,8 @@ public final class GdxRenderer implements Renderer, Disposable {
         shadowMapSize = s.shadowMapSize;
         instancedShadows = s.instancedShadows;
         unitShadows = s.unitShadows;
+        detail = s.detail;
+        occlusionQueries = s.occlusionQueries;
         softParticles = s.softParticles && (next == GraphicsLevel.HIGH || materials.depthFetch());
         for (int i = 0; i < billboards.size(); i++) {
             limit(billboards.get(i), s);
@@ -251,6 +284,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         pass.setShadowMapSize(shadowMapSize);
         pass.setLampLimits(mostLights, cascades, spotShadows, pointShadows, litFog, occlusion);
         pass.setInstancedShadows(instancedShadows, unitShadows);
+        pass.setLargeScenes(detail, occlusionQueries);
     }
 
     /**
@@ -374,6 +408,8 @@ public final class GdxRenderer implements Renderer, Disposable {
             worldPass = new WorldPass(materials, environment);
             worldPass.setSceneDepth(() -> current.post().sceneDepth(), () -> current.post().hasSceneDepth());
             worldPass.setWireframe(wireframe);
+            worldPass.setCondition(condition);
+            worldPass.setJoinFixed(joinFixed);
             worldPass.setSeeThrough(window);
             worldPass.setGroundShade(groundShade);
             worldPass.setNearLayer(nearLayer, nearFieldOfView);

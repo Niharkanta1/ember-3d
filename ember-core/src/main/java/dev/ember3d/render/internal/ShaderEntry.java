@@ -29,6 +29,11 @@ final class ShaderEntry {
      */
     boolean inFirstPass;
 
+    /** Its vertices leave the model's box, as grass in the wind does (F3-159). */
+    final boolean moves;
+    /** It looks the same when the vertices of several models are in one mesh: nothing depends on the model's space. */
+    final boolean joins;
+
     ShaderEntry(String id, ShaderFile file, String compileFallback, GlslAssembler.Result vertex,
             GlslAssembler.Result fragment, String problem) {
         this.id = id;
@@ -38,6 +43,11 @@ final class ShaderEntry {
         this.vertex = vertex;
         this.fragment = fragment;
         this.problem = problem;
+        String v = vertex == null ? "" : vertex.text.replaceAll("//.*", "")
+                .replaceAll("uniform \\w+ u_wind;", "");
+        this.moves = v.contains("#define EMBER_VERTEX_OFFSET") || v.contains("u_wind");
+        this.joins = problem == null && !moves && !v.contains("#define EMBER_LOCAL") && !v.contains("u_worldTrans[")
+                && !v.contains("u_worldTrans *") && !v.contains("(u_worldTrans)");
         this.inFirstPass = problem == null && fragment != null && !file.readsSceneDepth() && writes(fragment.text);
     }
 

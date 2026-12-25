@@ -29,8 +29,14 @@ object, and in the game it moves and disappears as one.
   `Model` above it. The part then follows the bone, a lantern in a hand with its light, say. Move and turn it with
   `offset` (metres) and `turn` (degrees): **G** and **R** have no effect, since the bone decides where it is.
 - **Units for crowds:** tick `instanced` of the `Model` and add `BakedAnimator`; its `clip` offers the clips named under
-  `"bake"` in the model's manifest entry, or all of the model's when none is. `DetailLevels` takes the simpler models
-  for `middle` and `far`. `tint` colours the parts whose material has `tinted` at 1.
+  `"bake"` in the model's manifest entry, or all of the model's when none is. `tint` colours the parts whose material has `tinted` at 1.
+- **Simpler models far away:** add `DetailLevels` and choose `middle` and `far`. The asset browser makes both: right
+  click the model, **Make simpler models...** ([Assets](assets.md#simpler-models)). `blend` is how many seconds one takes
+  to pass into the other.
+- **What never moves,** such as a wall: tick `fixed` of the `Model`. The game then draws it together with its neighbours
+  of the same material. Do not tick it for doors or crates that can be pushed. While a map is edited nothing is
+  joined, so each object can be picked and moved. A model that you place straight in a map of a `SEMIREALISTIC` game
+  is `fixed` from the start; untick it in the **Object** panel if the game moves it.
 - **Names** must differ below the same parent, have no `/` or `.`, and not be the name of a component. Maps find a part
   by its names, `barrel/lamp`: after a rename, change the maps that override its values. They say so when they load.
 - **Physics:** the body belongs on the root. A child may have a `RigidBody` only if it is `KINEMATIC` or a trigger.

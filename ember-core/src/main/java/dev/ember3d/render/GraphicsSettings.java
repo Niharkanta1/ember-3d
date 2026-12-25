@@ -100,6 +100,14 @@ public final class GraphicsSettings {
     /** Whether {@code ember.motion} is; off at first, as it makes some people feel sick. */
     public boolean motionBlur;
 
+    /**
+     * How large models count for their {@code DetailLevels} (F3-159), above 0: at 2 the simpler ones come at half the size
+     * on the screen, at 0.5 at twice the size.
+     */
+    public float detail;
+    /** Whether the GPU is asked what walls hide (F3-159), which is then not drawn; on desktops alone. */
+    public boolean occlusionQueries;
+
     private GraphicsSettings(GraphicsLevel level, boolean lowPoly) {
         this.level = level;
         this.lowPoly = lowPoly;
@@ -193,6 +201,8 @@ public final class GraphicsSettings {
         fxaa = !lowPoly;
         depthOfField = true;
         motionBlur = false;
+        detail = 1f;
+        occlusionQueries = true;
         softParticles = level != GraphicsLevel.LOW;
     }
 
@@ -226,6 +236,7 @@ public final class GraphicsSettings {
             s = 2;
         }
         samples = s;
+        detail = within(wrong, "detail", detail, 0.1f, 10f, 1f);
         return wrong.length() == 0 ? null : wrong.toString();
     }
 

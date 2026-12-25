@@ -53,6 +53,24 @@ tasks.register('assetManifest', JavaExec) {
     } as CommandLineArgumentProvider)
 }
 
+// ./gradlew makeDetail -Pgame=my-game -Pmodel=model.rock [-Pmiddle=0.3] [-Pfar=0.08] [-Preplace=true]
+//     [-Pblender=<path>]
+tasks.register('makeDetail', JavaExec) {
+    group = 'ember3d'
+    description = 'Makes the simpler models of a model for DetailLevels, with Blender (F3-159).'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember3d.tools.assets.AssetTools'
+    workingDir = rootDir
+    def game = providers.gradleProperty('game').orElse('')
+    def given = ['model', 'middle', 'far', 'replace', 'blender'].collectEntries {
+        [it, providers.gradleProperty(it)]
+    }
+    argumentProviders.add({
+        ['detail', "--assets=${assetsOf(game.get())}".toString()] +
+                given.findAll { it.value.present }.collect { "--${it.key}=${it.value.get()}".toString() }
+    } as CommandLineArgumentProvider)
+}
+
 // ./gradlew importModels -Pgame=my-game -Pfrom=<file or folder> [-Pinto=pack] [-Pscale=0.01] [-Pbase=true]
 //     [-Preplace=true] [-Pcolliders=true] [-Pblender=<path>]
 tasks.register('importModels', JavaExec) {
