@@ -1,6 +1,6 @@
 # F3-170 — The greybox builder
 
-- Status: Approved 2026-12-26 with the proposed answers; I3-1257 implemented 2026-12-26 (not reviewed by the developer
+- Status: Approved 2026-12-26 with the proposed answers; I3-1257 to 1259 implemented 2026-12-26 (not reviewed by the developer
   yet), I3-1258 and I3-1259 not begun
 - Phase: 7 (added after its gate, at the developer's request of 2026-12-26)
 - Module / package: `ember-core` (new `ember.shapes`, `ember.scene3d`), `ember-devtools`, `ember-editor`; bridges in
@@ -259,6 +259,31 @@ The rest of the 1.6 ms is mostly the fixed steps with 500 static bodies, which a
 **Tests** (2026-12-26): `gradlew check assembleDebug` without a failure, 3,524 tests; the editor checks `greybox`, `collide`, `tiles`,
 `assets` and `terrain` all passed.
 
-**Left for I3-1258**
-- The Object panel shows *none* for `collider` both when nothing is said, which is solid, and for `"none"`, which is air.
-- Choosing *Make prefab* with a shape selected says that only maps can have them.
+### I3-1258, drawing and changing shapes (2026-12-26)
+**What there is:** `ShapeTool` (drawing, pure), `ShapeSides` (dots), `RoomCorners`, `LevelShapeLines`, `GreyboxSettings`, `Greybox` (the
+panel). Settings are kept in the workspace file.
+
+**Deviations and decisions**
+- Drawing has a grid of its own (0.25 m), apart from the step for moving objects.
+- A box that gets a door or window becomes a wall. Prisms have dots for their top and base only.
+- What the player climbs and jumps is typed in the panel, not read from a prefab.
+- The demo map stays written by hand; the editor check draws a room, a door, a window, stairs and a box of its own.
+- The Object panel has *seen* and *solid* for shapes, which settles the unclear *none* of `collider`.
+
+### I3-1259, editing faces, replacing, glTF (2026-12-26)
+The developer asked to go on without waiting, so the list of operations was built as proposed, not confirmed first.
+
+**What there is:** `ShapeMesh` (operations, pure), `ShapeEditor` (Tab), `ShapeFinish` (replace, glTF), `LevelShape.toMesh()`. New keys have a
+context of their own, `Context.SHAPE`.
+
+**Measured:** 10,000 random operations leave no broken mesh (at most two faces at an edge, none without area, readable by
+the game). One operation on 1,588 faces takes 2.5 ms (limit 5 ms on 1,000).
+
+**Deviations and decisions**
+- Smooth and flat faces were left out: `LevelShape` has only flat ones.
+- Faces that a move leaves bent fall into triangles, so they stay as they are seen.
+- Operations that would leave a broken mesh are refused with the reason in the log.
+- The glTF file has its data within it, and colours like the greybox materials; it has no pictures.
+
+**Tests:** `ShapeToolTest`, `ShapeMeshTest`, `ShapeFinishTest`, `KeyTableTest`; the editor check `greybox` draws and edits with real mouse and
+key events.

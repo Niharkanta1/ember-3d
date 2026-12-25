@@ -583,8 +583,8 @@ A program of the engine that opens games and demos, with tile, dungeon and terra
 | I3-1255 From the editor to the code | F3-168 | ED-014 to 017 | **Done 2026-12-25** (spec approved the same day); the two buttons still to be judged by the developer; not in the gate | I3-1250 |
 | I3-1256 Placing by collision, with snapping | F3-169 | ED-030 to 034 | **Done 2026-12-26** (spec approved the same day); to be tried by the developer; not in the gate | I3-1250 |
 | I3-1257 Greybox: shapes in maps and games | F3-170 | ED-295 to 297 | **Done 2026-12-26**, not reviewed by the developer yet; not in the gate | I3-1250 |
-| I3-1258 Greybox: drawing and changing shapes | F3-170 | ED-290 to 293, 299 | As I3-1257 | I3-1256, I3-1257 |
-| I3-1259 Greybox: editing faces, replacing, glTF | F3-170 | ED-294, 298 | As I3-1257; its list is confirmed after I3-1258 was tried | I3-1258 |
+| I3-1258 Greybox: drawing and changing shapes | F3-170 | ED-290 to 293, 299 | **Done 2026-12-26**, not reviewed yet; not in the gate | I3-1256, I3-1257 |
+| I3-1259 Greybox: editing faces, replacing, glTF | F3-170 | ED-294, 298 | **Done 2026-12-26**, not reviewed yet; not in the gate | I3-1258 |
 
 **In steps:** the core (I3-1100 to I3-1165, in the table's order), tiles (I3-1170, I3-1180), dungeons (I3-1190,
 I3-1200), terrain (I3-1210 to I3-1240), particles (I3-1241 to I3-1243), the shader graph (I3-1245), then the demo and the guide. The developer tries each step by hand before the

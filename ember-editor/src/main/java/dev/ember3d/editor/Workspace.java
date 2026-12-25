@@ -5,6 +5,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import com.badlogic.gdx.utils.JsonWriter;
 import dev.ember3d.devtools.internal.PanelFlags;
 import dev.ember3d.devtools.internal.editor.CollideSettings;
+import dev.ember3d.devtools.internal.editor.GreyboxSettings;
 import dev.ember3d.devtools.internal.editor.ObjectMarks;
 import dev.ember3d.devtools.internal.editor.OpenList;
 import java.io.IOException;
@@ -47,6 +48,8 @@ final class Workspace {
     int thumbnails = 70;
     /** How things are placed by what they touch (F3-169). */
     final CollideSettings collide = new CollideSettings();
+    /** What the greybox builder is set to (F3-170). */
+    final GreyboxSettings greybox = new GreyboxSettings();
     private String written;
 
     /** @param dir the user's folder for the editor's own files */
@@ -74,12 +77,51 @@ final class Workspace {
                 collide.overlaps = touching.getBoolean("overlaps", false);
                 collide.distance(touching.getFloat("distance", collide.distance[0]));
             }
+            readGreybox(json.get("greybox"));
             JsonValue open = json.get("panels");
             for (JsonValue v = open == null ? null : open.child; v != null; v = v.next) {
                 panels.of(v.name, v.asBoolean()).set(v.asBoolean());
             }
         }
         written = text();
+    }
+
+    private void readGreybox(JsonValue json) {
+        if (json == null || !json.isObject()) {
+            return;
+        }
+        JsonValue numbers = json.get("numbers");
+        int i = 0;
+        for (float[] each : greybox.numbers()) {
+            for (int k = 0; k < each.length; k++, i++) {
+                JsonValue v = numbers == null ? null : numbers.get(i);
+                if (v != null && v.isNumber()) {
+                    each[k] = v.asFloat();
+                }
+            }
+        }
+        greybox.sides[0] = Math.max(3, Math.min(64, json.getInt("sides", greybox.sides[0])));
+        greybox.ceiling = json.getBoolean("ceiling", false);
+        greybox.corners = json.getBoolean("corners", true);
+        greybox.material = json.getString("material", "");
+        greybox.prefab = json.getString("prefab", "");
+    }
+
+    private JsonValue greyboxText() {
+        JsonValue json = new JsonValue(JsonValue.ValueType.object);
+        JsonValue numbers = new JsonValue(JsonValue.ValueType.array);
+        for (float[] each : greybox.numbers()) {
+            for (float v : each) {
+                numbers.addChild(new JsonValue(Double.parseDouble(Float.toString(v))));
+            }
+        }
+        json.addChild("numbers", numbers);
+        json.addChild("sides", new JsonValue(greybox.sides[0]));
+        json.addChild("ceiling", new JsonValue(greybox.ceiling));
+        json.addChild("corners", new JsonValue(greybox.corners));
+        json.addChild("material", new JsonValue(greybox.material));
+        json.addChild("prefab", new JsonValue(greybox.prefab));
+        return json;
     }
 
     void scale(int percent) {
@@ -113,6 +155,7 @@ final class Workspace {
         touching.addChild("overlaps", new JsonValue(collide.overlaps));
         touching.addChild("distance", new JsonValue(collide.distance[0]));
         json.addChild("collide", touching);
+        json.addChild("greybox", greyboxText());
         JsonValue open = new JsonValue(JsonValue.ValueType.object);
         panels.all().forEach((name, flag) -> open.addChild(name, new JsonValue(flag.get())));
         json.addChild("panels", open);

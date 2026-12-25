@@ -33,7 +33,8 @@ class KeyTableTest {
         Key pressed = Key.parse(key);
         List<Command> found = commands.all().stream().filter(c -> commands.keys(c).contains(pressed)
                 && (c.context() == Context.TILES) == id.startsWith("tiles.")
-                && (c.context() == Context.TERRAIN) == id.startsWith("terrain.")).toList();
+                && (c.context() == Context.TERRAIN) == id.startsWith("terrain.")
+                && (c.context() == Context.SHAPE) == id.startsWith("shape.")).toList();
         assertThat(found).extracting(Command::id).containsExactly(id);
     }
 
@@ -44,6 +45,15 @@ class KeyTableTest {
         "Page Up, tiles.storeyUp", "Page Down, tiles.storeyDown", "G, tiles.move", "Shift+D, tiles.duplicate",
         "Ctrl+V, tiles.paste", "X, tiles.delete", "Escape, tiles.stop"})
     void aKeyOfTheTileBuilderHasItsCommand(String key, String id) {
+        aKeyOfTheTableHasItsCommand(key, id);
+    }
+
+    /** So has editing a greybox shape (F3-170). */
+    @ParameterizedTest
+    @CsvSource({"1, shape.corners", "2, shape.edges", "3, shape.faces", "E, shape.extrude", "I, shape.inset",
+        "K, shape.cut", "X, shape.delete", "Delete, shape.delete", "F, shape.fill", "M, shape.merge",
+        "A, shape.all"})
+    void aKeyOfShapeEditingHasItsCommand(String key, String id) {
         aKeyOfTheTableHasItsCommand(key, id);
     }
 

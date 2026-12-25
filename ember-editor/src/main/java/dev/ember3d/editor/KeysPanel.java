@@ -98,6 +98,7 @@ final class KeysPanel {
                 case SCENE -> "mouse over the scene";
                 case TILES -> "mouse over the scene, painting tiles";
                 case TERRAIN -> "mouse over the scene, sculpting terrain";
+                case SHAPE -> "mouse over the scene, editing a greybox shape";
             });
             ImGui.tableNextColumn();
             if (!keys.isEmpty() && ImGui.smallButton("None")) {

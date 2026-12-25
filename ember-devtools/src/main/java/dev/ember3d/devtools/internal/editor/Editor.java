@@ -62,6 +62,8 @@ import imgui.flag.ImGuiWindowFlags;
 import imgui.type.ImBoolean;
 import imgui.type.ImString;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -652,10 +654,13 @@ public final class Editor {
             return askedHint + "; Escape ends it";
         }
         if (map != null && map.isPlacing()) {
-            return "Click puts one down; Escape ends placing";
+            return map.greybox().isOn() ? map.greybox().hint() : "Click puts one down; Escape ends placing";
         }
         if (tools != null && tools.isActive()) {
             return tools.hint();
+        }
+        if (map != null && map.shapeEditor().isOpen() && !flying) {
+            return map.shapeEditor().hint();
         }
         if (tiles != null && !flying) {
             return tiles.hint();
@@ -901,6 +906,7 @@ public final class Editor {
                 List.of(Key.of(Input.Keys.T)), scene, Editor::toolKeys, e -> e.toolbarShown,
                 e -> e.toolbarShown = !e.toolbarShown);
         tileCommands(out, editor);
+        shapeCommands(out, editor);
         terrainCommands(out, editor);
         phoneCommands(out, editor);
         return out;
@@ -971,12 +977,14 @@ public final class Editor {
     }
 
     private static void tileCommands(List<Command> out, Supplier<Editor> editor) {
-        add(out, editor, "tiles.edit", "Tiles", "Edit tiles or terrain",
-                "Opens the selected tile map or terrain for painting, and goes back to its map",
+        add(out, editor, "tiles.edit", "Tiles", "Edit tiles, terrain or shape",
+                "Opens the selected tile map, terrain or greybox shape for editing, and closes it",
                 List.of(Key.of(Input.Keys.TAB)), Command.Context.SCENE,
-                e -> e.toolKeys() && (e.map != null && (e.map.tiles() != null || e.map.terrain() != null)
+                e -> e.toolKeys() && (e.map != null && (e.map.tiles() != null || e.map.terrain() != null
+                || e.map.shapeEditor().isOpen() || e.map.shapeEditor().canOpen())
                 || e.tiles != null && e.tiles.host() != null || e.terrain != null && e.terrain.host() != null),
-                e -> e.tiles != null || e.terrain != null, Editor::switchTiles);
+                e -> e.tiles != null || e.terrain != null || e.map != null && e.map.shapeEditor().isOpen(),
+                Editor::switchTiles);
         tile(out, editor, "brush", "Brush", "Paints under the mouse; with Ctrl it erases", Key.of(Input.Keys.B),
                 TileStroke.Tool.BRUSH);
         tile(out, editor, "line", "Line", "Paints from one place to another", Key.of(Input.Keys.L),
@@ -1021,6 +1029,55 @@ public final class Editor {
                 e -> e.once(e.tiles::delete));
         tile(out, editor, "stop", "Stop", "Ends a move, copy or box", List.of(Key.of(Input.Keys.ESCAPE)),
                 e -> e.hasTiles() && (e.tiles.isFloating() || e.tiles.hasBox()), Editor::stopTiles);
+    }
+
+    /** The greybox builder (F3-170): what can be drawn, and what is done to the shape that is open for editing. */
+    private static void shapeCommands(List<Command> out, Supplier<Editor> editor) {
+        for (ShapeTool.What what : ShapeTool.What.values()) {
+            add(out, editor, "greybox." + what.name().toLowerCase(Locale.ROOT).replace('_', '-'), "Greybox",
+                    what.word, what.isOpening() ? "Click on a wall" : "Draws it in the scene, in metres", List.of(),
+                    Command.Context.PANELS, Editor::hasMap,
+                    e -> e.map != null && e.map.greybox().draws(what), e -> {
+                        e.finishChange();
+                        e.map.greybox().start(what);
+                    });
+        }
+        shape(out, editor, "corners", "Corners", "Chooses corners", Input.Keys.NUM_1,
+                e -> e.map.shapeEditor().mode(ShapeEditor.Mode.CORNERS));
+        shape(out, editor, "edges", "Edges", "Chooses edges", Input.Keys.NUM_2,
+                e -> e.map.shapeEditor().mode(ShapeEditor.Mode.EDGES));
+        shape(out, editor, "faces", "Faces", "Chooses faces", Input.Keys.NUM_3,
+                e -> e.map.shapeEditor().mode(ShapeEditor.Mode.FACES));
+        shape(out, editor, "extrude", "Pull out", "Pulls the chosen faces out", Input.Keys.E, Editor::extrude);
+        shape(out, editor, "inset", "Inset", "Makes a smaller face within each chosen one", Input.Keys.I,
+                e -> e.map.shapeEditor().startInset());
+        shape(out, editor, "cut", "Cut all round", "Cuts through the faces of four corners in a row", Input.Keys.K,
+                e -> e.map.shapeEditor().startCut());
+        shape(out, editor, "delete", "Delete faces", "The shape stays solid by the faces that are left", Input.Keys.X,
+                e -> e.once(() -> e.map.shapeEditor().delete()));
+        shape(out, editor, "fill", "Fill", "A face over a hole whose corners or edges are chosen", Input.Keys.F,
+                e -> e.once(() -> e.map.shapeEditor().fill()));
+        shape(out, editor, "merge", "Merge corners", "Puts the chosen corners together", Input.Keys.M,
+                e -> e.once(() -> e.map.shapeEditor().merge()));
+        shape(out, editor, "all", "Choose all", "Every corner, edge or face", Input.Keys.A,
+                e -> e.map.shapeEditor().all(true));
+    }
+
+    private static void shape(List<Command> out, Supplier<Editor> editor, String id, String name, String tooltip,
+            int key, Consumer<Editor> run) {
+        add(out, editor, "shape." + id, "Greybox", name, tooltip, id.equals("delete")
+                ? List.of(Key.of(key), Key.of(Input.Keys.FORWARD_DEL), Key.of(Input.Keys.DEL)) : List.of(Key.of(key)),
+                Command.Context.SHAPE, e -> e.hasMap() && e.toolKeys() && e.map.shapeEditor().isOpen(), null, run);
+    }
+
+    private void extrude() {
+        finishChange();
+        SceneTools.Start start = map.shapeEditor().start(true);
+        if (start != null) {
+            moving = new Moving(TransformTool.Kind.MOVE, List.of(), Set.of(), null, World.NONE, null, null);
+            tools.transform(TransformTool.Kind.MOVE, start);
+            tools.along(1);
+        }
     }
 
     private static void terrainCommands(List<Command> out, Supplier<Editor> editor) {
@@ -1099,8 +1156,14 @@ public final class Editor {
         };
         out.add(new Command(id, menu, name, tooltip, keys, context, () -> {
             Editor e = editor.get();
-            return e != null && e.isOpen() && e.question == null && !e.tools.isActive() && allowed.test(e);
+            return e != null && e.isOpen() && e.question == null && !e.tools.isActive() && !e.draws()
+                    && allowed.test(e);
         }, on, () -> run.accept(editor.get())));
+    }
+
+    /** Whether the keys go to a greybox shape that is being drawn. */
+    private boolean draws() {
+        return map != null && (map.greybox().hasKeys() || map.shapeEditor().hasKeys());
     }
 
     private static String named(String name, Editor editor, Function<Editor, String> label) {
@@ -1229,6 +1292,38 @@ public final class Editor {
         } else {
             map.placeMade(what);
         }
+    }
+
+    /** For the scripted checks: begins to draw a greybox shape. */
+    public void greyboxForCheck(String what) {
+        map.greybox().start(ShapeTool.What.valueOf(what));
+    }
+
+    /** For the scripted checks: the names of the open map's objects. */
+    public List<String> namesForCheck() {
+        return map.document().state().items().stream().map(MapDocument.Item::name).toList();
+    }
+
+    /** For the scripted checks: writes a greybox shape as a model. */
+    public void writeModelForCheck(String object, String name) {
+        writeModel(List.of(numberOf(object)), name, true);
+    }
+
+    /** For the scripted checks: puts an asset in place of a greybox shape, fitted to its size. */
+    public void replaceForCheck(String object, String asset) {
+        map.greybox().replace(List.of(numberOf(object)), asset);
+        finishChange();
+    }
+
+    private int numberOf(String object) {
+        return map.document().state().items().stream().filter(item -> item.name().equals(object)).findFirst()
+                .orElseThrow().number();
+    }
+
+    /** For the scripted checks: the shape of an object as it is in the file, or null. */
+    public String shapeForCheck(String name) {
+        return map.document().state().items().stream().filter(item -> item.name().equals(name)).findFirst()
+                .map(item -> MapDocument.value(item.json(), MapDocument.SHAPE)).map(PrefabFiles::inline).orElse(null);
     }
 
     /** For the scripted checks: where a dot of the selected object is in the scene view, or null. */
@@ -1601,6 +1696,7 @@ public final class Editor {
         shapes();
         waitForPrefab();
         waitForProbe();
+        waitForModel();
     }
 
     void assetReloaded(AssetReloaded event) {
@@ -2867,7 +2963,10 @@ public final class Editor {
 
     /** From a map into its tiles, and back. */
     private void switchTiles() {
-        if (tiles != null) {
+        if (map != null && (map.shapeEditor().isOpen() || map.shapeEditor().canOpen())) {
+            finishChange();
+            map.shapeEditor().toggle();
+        } else if (tiles != null) {
             files.open(tiles.host().map());
         } else if (terrain != null) {
             files.open(terrain.host().map());
@@ -3497,6 +3596,7 @@ public final class Editor {
     }
 
     private Taken taken;
+    private String heldMaterial;   // dragged from the asset browser over the scene
 
     /** Takes the picture of the selected reflection probe into a file and has the probe name it (F3-154). */
     public void takeProbe() {
@@ -3545,6 +3645,54 @@ public final class Editor {
         now.left()[0] -= context.time().unscaledDelta();
         if (now.left()[0] < 0f) {
             taken = null;
+            saveError = "The game did not load " + now.id() + "; is hot reload on?";
+        }
+    }
+
+    /** Greybox shapes that were written as a model which the game does not know yet (F3-170). */
+    private record Written(String id, List<Integer> shapes, boolean keep, float[] left) {
+    }
+
+    private Written written;
+
+    private void writeModel(List<Integer> shapes, String name, boolean keep) {
+        String id = "model." + name;
+        String path = "models/" + name + ".gltf";
+        try {
+            Files.createDirectories(PrefabFiles.inside(assetsDir(), path).getParent());
+            PrefabFiles.saveBytes(assetsDir(), path, ShapeFinish.gltf(map.document().state(), shapes, name)
+                    .getBytes(StandardCharsets.UTF_8));
+            PrefabFiles.addToManifest(assetsDir(), context.config().assetManifest, id, path, "model");
+        } catch (IOException e) {
+            LOG.error("Cannot write " + path, e);
+            saveError = "Not written: " + e.getMessage();
+            return;
+        }
+        LOG.info("Wrote " + shapes.size() + " greybox shape(s) to " + path);
+        written = new Written(id, shapes, keep, new float[] {LOAD_SECONDS});
+    }
+
+    private void waitForModel() {
+        if (written == null || map == null) {
+            return;
+        }
+        Written now = written;
+        if (context.assets().contains(now.id()) && context.assets().isLoaded(now.id())) {
+            written = null;
+            finishChange();
+            if (now.shapes().stream().anyMatch(n -> map.tree().item(n) == null)) {
+                saveError = now.id() + " is written, but its shapes are gone from the map meanwhile";
+                return;
+            }
+            MapDocument.Item model = map.madeModel(now.id());
+            once(() -> changeMap("model", "Write " + now.id(),
+                    state -> ShapeFinish.written(state, now.shapes(), model, now.keep())));
+            map.select(model.number(), false);
+            return;
+        }
+        now.left()[0] -= context.time().unscaledDelta();
+        if (now.left()[0] < 0f) {
+            written = null;
             saveError = "The game did not load " + now.id() + "; is hot reload on?";
         }
     }
@@ -3661,7 +3809,20 @@ public final class Editor {
                     public void openAsset(String id) {
                         files.open(id);
                     }
-                }, project, marks -> files.keepMarks(id, marks), files::changed);
+                }, project, marks -> files.keepMarks(id, marks), files::changed, files.greybox(),
+                new MapEditor.ModelWriter() {
+                    @Override
+                    public String problem(String name) {
+                        return assetsDir() == null ? cannotSave() : context.assets().contains("model." + name)
+                                ? "There is a model." + name + " already"
+                                : PrefabFiles.problem(assetsDir(), name, "models/", ".gltf");
+                    }
+
+                    @Override
+                    public void write(List<Integer> shapes, String name, boolean keep) {
+                        Editor.this.settle(() -> writeModel(shapes, name, keep));
+                    }
+                });
         map.mark(files.marks(id));
         map.pictures(pictures());
         map.files(files);
@@ -4057,6 +4218,10 @@ public final class Editor {
 
     private void frameSelection() {
         if (map != null) {
+            if (map.shapeEditor().isOpen() && map.shapeEditor().bounds(all)) {
+                frame(all);
+                return;
+            }
             all.inf();
             IntArray chosen = map.selectedEntities();
             for (int i = 0; i < chosen.size; i++) {
@@ -4202,6 +4367,10 @@ public final class Editor {
 
     private SceneTools.Start start(TransformTool.Kind kind, UnaryOperator<MapDocument.State> copies,
             UnaryOperator<JsonValue> copy) {
+        if (map != null && map.shapeEditor().isOpen()) {
+            moving = new Moving(kind, List.of(), Set.of(), null, World.NONE, null, null);
+            return map.shapeEditor().start(false);
+        }
         if (map != null) {
             SceneTools.Start all = map.start();
             if (all != null) {
@@ -4229,11 +4398,17 @@ public final class Editor {
     private final class Things implements SceneTools.Things {
         @Override
         public void change(TransformTool.Kind kind, PoseChange change) {
+            if (map != null && map.shapeEditor().isOpen()) {
+                changeMap("transform", kind.word + " in " + map.what(),
+                        state -> map.shapeEditor().moved(state, change));
+                return;
+            }
             if (map != null) {
                 UnaryOperator<MapDocument.State> copies = moving.copies();
                 List<Integer> numbers = moving.numbers();
                 changeMap(copies == null ? "transform" : "duplicate", kind.word + " " + map.what(), state ->
-                        MapDocument.transformed(copies == null ? state : copies.apply(state), numbers, change));
+                        map.moved(copies == null ? state : copies.apply(state), numbers, change,
+                                kind == TransformTool.Kind.MOVE && copies == null));
                 return;
             }
             Transform t = changing >= 0 ? document.transform(changing) : new Transform();
@@ -4281,10 +4456,17 @@ public final class Editor {
             moving = null;
             placer = null;
             finishChange();
+            if (map != null && map.shapeEditor().isOpen()) {
+                map.shapeEditor().moved(keep);
+            }
         }
 
         @Override
         public void take(BoxSelect area, boolean add, boolean remove) {
+            if (map != null && map.shapeEditor().isOpen()) {
+                map.shapeEditor().take(area, add, remove);
+                return;
+            }
             Set<Integer> found = new LinkedHashSet<>();
             IntArray shown = shown();
             for (int i = 0; i < shown.size; i++) {
@@ -4330,7 +4512,7 @@ public final class Editor {
 
         @Override
         public Placer placer(Vector3 at, Quaternion own) {
-            placer = map == null ? null : Editor.this.placer(moving.all(), at, own, moving.copies() != null);
+            placer = map == null || map.shapeEditor().isOpen() ? null : Editor.this.placer(moving.all(), at, own, moving.copies() != null);
             return placer;
         }
 
@@ -4661,6 +4843,9 @@ public final class Editor {
             environment.shapes(debug, renderer.camera(), fly.focus(point));
         } else if (map != null && !map.isPlacing() && handlesShown) {
             shapeHandles.shapes(world, map.mainEntity(), renderer.camera(), debug);
+            if (!map.shapeEditor().isOpen()) {
+                shapeHandles.dots(map.greybox().dots(false), renderer.camera(), debug);
+            }
         } else if (prefab != null && handlesShown && part.isEmpty() && gameView == 0f) {
             HeldShapes.draw(world, document.entity(0), debug);
             shapeHandles.dots(HeldShapes.dots(world, document.entity(0)), renderer.camera(), debug);
@@ -4728,9 +4913,19 @@ public final class Editor {
             onHandle |= terrain.pointer(view.pointerTaken() || question != null || flying || taken || panning ? null
                     : tools.ray(ImGui.getMousePosX() - view.x(), ImGui.getMousePosY() - view.y()), free, ctrl(),
                     shift());
+        } else if (map != null && map.greybox().isOn()) {
+            map.greybox().frame(!view.pointerTaken() && question == null && !flying && !taken, tools, view,
+                    settings.step(TransformTool.Kind.MOVE, false));
+            onHandle = true;   // the click was for it
+        } else if (map != null && map.shapeEditor().isOpen()) {
+            onHandle |= map.shapeEditor().frame(!view.pointerTaken() && question == null && !flying && !taken, tools,
+                    ImGui.getMousePosX() - view.x(), ImGui.getMousePosY() - view.y(), map.greybox().dotStep(0f));
         } else if (map != null && !map.isPlacing() && handlesShown) {
-            onHandle |= shapeHandles.pointer(ShapeHandles.of(world, map.mainEntity()), map::setValue, tools, view, free,
-                    settings.step(TransformTool.Kind.MOVE, ctrl()));
+            List<ShapeHandles.Dot> sides = map.greybox().dots(settings.collide.on && !SceneTools.alt());
+            float step = settings.step(TransformTool.Kind.MOVE, ctrl());
+            onHandle |= sides.isEmpty() ? shapeHandles.pointer(ShapeHandles.of(world, map.mainEntity()), map::setValue,
+                    tools, view, free, step)
+                    : shapeHandles.pointer(sides, map.greybox()::drag, tools, view, free, map.greybox().dotStep(step));
         } else if (prefab != null && handlesShown && part.isEmpty()) {
             onHandle |= shapeHandles.pointer(HeldShapes.dots(world, document.entity(0)), this::moveEye, tools, view, free,
                     0f);
@@ -4828,6 +5023,11 @@ public final class Editor {
         if (!isOpen() || map == null || question != null) {
             return "Open a map to put it there";
         }
+        if (map.isMaterial(id)) {
+            ray.set(tools.ray(whole.x() + x - view.x(), whole.y() + y - view.y()));
+            heldMaterial = id;
+            return map.greybox().dragMaterial(ray);
+        }
         if (!map.canPlace(id)) {
             return "Only prefabs, models and effects that are loaded can be put into a map";
         }
@@ -4841,6 +5041,10 @@ public final class Editor {
     public void endDragOver(boolean down) {
         if (map != null) {
             finishChange();
+            if (heldMaterial != null) {
+                map.greybox().endMaterial(heldMaterial, down);
+                heldMaterial = null;
+            }
             map.endDrag(down);
             finishChange();
         }
@@ -4857,7 +5061,7 @@ public final class Editor {
         }
         int object = document == null ? -1 : document.object(selected());
         Transform t = document == null ? null : document.transform(object);
-        MapDocument.Item item = map == null || map.isPlacing() ? null : map.main();
+        MapDocument.Item item = map == null || map.isPlacing() || map.shapeEditor().isOpen() ? null : map.main();
         if (item != null && !dragging) {   // a drag keeps its own exact pose
             SceneTools.Start all = map.start();
             t = all == null ? null : map.tree().pose(item, handle);
@@ -4928,7 +5132,7 @@ public final class Editor {
                 PoseChange change = PoseChange.between(changingFrom, handle, settings.each);
                 changeMap("drag",
                         (tool == Tool.MOVE ? "Move " : tool == Tool.ROTATE ? "Rotate " : "Scale ") + map.what(),
-                        state -> MapDocument.transformed(state, numbers, change));
+                        state -> map.moved(state, numbers, change, tool == Tool.MOVE));
             } else if (child) {
                 PrefabTree tree = prefabTree();
                 String path = part;
@@ -5014,6 +5218,10 @@ public final class Editor {
     private void pick() {
         float x = ImGui.getMousePosX() - view.x();
         float y = ImGui.getMousePosY() - view.y();
+        if (map != null && map.shapeEditor().isOpen()) {
+            map.shapeEditor().pick(tools, x, y, shift());
+            return;
+        }
         ray.set(tools.ray(x, y));
         List<SurfacePick.Hit> hits = surfaces().all(ray, this::canPick);
         IntArray shown = shown();

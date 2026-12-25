@@ -20,6 +20,7 @@ import dev.ember3d.devtools.internal.editor.Key;
 import dev.ember3d.devtools.internal.editor.Document;
 import dev.ember3d.devtools.internal.editor.KeptFile;
 import dev.ember3d.devtools.internal.editor.CollideSettings;
+import dev.ember3d.devtools.internal.editor.GreyboxSettings;
 import dev.ember3d.devtools.internal.editor.ObjectMarks;
 import dev.ember3d.devtools.internal.editor.OpenFiles;
 import dev.ember3d.devtools.internal.editor.OpenList;
@@ -81,7 +82,7 @@ class EditorProgram extends ApplicationAdapter {
     /** The Scene panel is drawn this often while the game runs and nothing is done in the scene (F3-108). */
     private static final float SCENE_SECONDS = 1f / 15f;
     /** A command of another menu would be reached by its key only; {@code MenusTest} looks for such. */
-    static final List<String> MENUS = List.of("Project", "File", "Edit", "Transform", "Scene", "Tiles", "Terrain",
+    static final List<String> MENUS = List.of("Project", "File", "Edit", "Transform", "Scene", "Greybox", "Tiles", "Terrain",
             "View", "Phone", "Game", "Window");
     private static final List<String> OPEN_AT_FIRST = List.of("Entities", "Inspector", "Time", "Assets", "Log",
             "Build", AssetBrowser.NAME);
@@ -873,7 +874,7 @@ class EditorProgram extends ApplicationAdapter {
             case EVERYWHERE -> true;
             case TYPING -> !gameHasKeys;
             case PANELS -> !gameHasKeys && !ImGui.getIO().getWantTextInput();
-            case SCENE, TILES, TERRAIN -> editing && view.hovered && !gameHasKeys && !ImGui.getIO().getWantTextInput();
+            case SCENE, TILES, TERRAIN, SHAPE -> editing && view.hovered && !gameHasKeys && !ImGui.getIO().getWantTextInput();
         };
     }
 
@@ -931,6 +932,11 @@ class EditorProgram extends ApplicationAdapter {
         @Override
         public CollideSettings collide() {
             return workspace.collide;
+        }
+
+        @Override
+        public GreyboxSettings greybox() {
+            return workspace.greybox;
         }
 
         @Override
@@ -1843,7 +1849,7 @@ class EditorProgram extends ApplicationAdapter {
             imgui.internal.ImGui.dockBuilderDockWindow(name, lowerLeft);
         }
         for (String name : List.of("Inspector", "Inspector###editorInspector", "Object###editorObject",
-                "Components###editorComponents", "Place###editorPlace", "Lighting", "Shaders", "Camera",
+                "Components###editorComponents", "Place###editorPlace", "Greybox###editorGreybox", "Lighting", "Shaders", "Camera",
                 "Animation", NavPanel.NAME)) {
             imgui.internal.ImGui.dockBuilderDockWindow(name, right);
         }

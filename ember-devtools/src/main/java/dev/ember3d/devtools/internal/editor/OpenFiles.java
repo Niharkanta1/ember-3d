@@ -46,6 +46,9 @@ public interface OpenFiles {
     /** How things are placed by what they touch (F3-169); always the same object. */
     CollideSettings collide();
 
+    /** What the greybox builder is set to (F3-170); always the same object. */
+    GreyboxSettings greybox();
+
     /** Draws an asset's picture this large with ImGui; false when there is none, or not yet (F3-107). */
     boolean picture(String id, float size);
 

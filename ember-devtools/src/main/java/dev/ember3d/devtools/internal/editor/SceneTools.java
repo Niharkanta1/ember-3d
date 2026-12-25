@@ -161,6 +161,14 @@ final class SceneTools implements TransformTool.View {
         transform = new TransformTool(kind, start.pivot(), start.own(), settings.each, this, x, y);
     }
 
+    /** Binds the move that has begun to the things' own axis. */
+    void along(int axis) {
+        if (mode == Mode.TRANSFORM) {
+            transform.axis(axis, false);
+            transform.axis(axis, false);   // the second time means the own one
+        }
+    }
+
     void box() {
         followPointer();
         mode = Mode.BOX;

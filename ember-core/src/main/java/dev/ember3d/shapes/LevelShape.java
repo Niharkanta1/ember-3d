@@ -964,6 +964,12 @@ public final class LevelShape {
         return v.asIntArray();
     }
 
+    /** The same faces as a {@link #mesh}, whose corners can be moved one by one; its measures are gone. */
+    public LevelShape toMesh() {
+        return kind == Kind.MESH ? this : new LevelShape(Kind.MESH, 0f, 0f, 0f, 0f, 0, List.of(), null,
+                materials.clone(), new int[shape.faces.size()], uv, shape);
+    }
+
     /** What {@link #read} reads, for tools that write maps; a new value each time. */
     public JsonValue write() {
         JsonValue out = new JsonValue(JsonValue.ValueType.object);

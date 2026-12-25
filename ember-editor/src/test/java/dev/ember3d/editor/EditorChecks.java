@@ -82,6 +82,11 @@ public final class EditorChecks {
                 "keys.json", "devices.json", "marks.json")) {
             Files.deleteIfExists(out.resolve(own));
         }
+        if (Files.isDirectory(out.resolve("recovery"))) {   // of a run that was stopped: it would be asked about
+            for (Path left : files(out.resolve("recovery"))) {
+                Files.deleteIfExists(left);
+            }
+        }
         projects = new ProjectList(repo, out.resolve("projects.json"));
         start(null);
     }
@@ -2489,6 +2494,179 @@ public final class EditorChecks {
             expect(reader.parse(read(file)).toString().equals(reader.parse(before[0]).toString()),
                     "every shape is saved as it was read");
         });
+        drawn();
+    }
+
+    /** A room with a door, stairs and a box, all with the mouse, on the free ground beside the map (F3-170). */
+    private void drawn() {
+        after(5, () -> inEditor(e -> e.lookForCheck(0f, -50f, 0f, 0f, 40f, 16f)));
+        after(3, () -> ImGui.setWindowFocus("Greybox###editorGreybox"));
+        draw("ROOM", -6f, 0f, 36f, 6f, 0f, 44f);
+        after(5, () -> {
+            expect(scene().selected().equals(List.of("room")), "a room is drawn and selected: " + scene().selected());
+            List<String> all = names();
+            expect(all.containsAll(List.of("floor-1", "wall-north-1", "wall-south-1", "wall-east-1", "wall-west-1")),
+                    "it has a floor and walls: " + all);
+        });
+        picture("greybox-room", 5);
+        // A door in the wall behind, a window beside it.
+        after(3, () -> inEditor(e -> e.greyboxForCheck("DOOR")));
+        clicked(-2f, 1f, 36f);
+        after(5, () -> expect(shape("wall-north-1").contains("\"openings\""), "the door is in: "
+                + shape("wall-north-1")));
+        after(3, () -> inEditor(e -> e.greyboxForCheck("WINDOW")));
+        clicked(3f, 1.5f, 36f);
+        after(5, () -> expect(shape("wall-north-1").split("\"at\"").length == 3, "and the window: "
+                + shape("wall-north-1")));
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        // Stairs, their height typed; a box beside them whose height the mouse says.
+        draw("STAIRS", -4f, 0f, 42f, -2f, 0f, 38.5f);
+        after(4, () -> key(GLFW.GLFW_KEY_1, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_PERIOD, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_5, 0));
+        picture("greybox-stairs", 5);
+        after(4, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        after(5, () -> expect(shape("stairs-1").contains("1.5") && shape("stairs-1").contains("\"steps\": 8"),
+                "1.5 m high in eight steps: " + shape("stairs-1")));
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        draw("BOX", 1f, 0f, 41f, 4f, 0f, 39f);
+        after(5, () -> mouse(4f, 1.5f, 39f, false));
+        after(4, () -> mouse(4f, 1.5f, 39f, true));
+        after(4, () -> mouse(4f, 1.5f, 39f, false));
+        after(5, () -> expect(shape("box").contains("1.5"), "the mouse says its height: " + shape("box")));
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        // The box's side is dragged by its dot; the other one stays.
+        after(5, () -> expect(scene().selected().equals(List.of("box")), "the box is selected: " + scene().selected()));
+        after(5, () -> mouse(4f, 0.75f, 40f, false));
+        after(5, () -> mouse(4f, 0.75f, 40f, true));
+        after(5, () -> mouse(5f, 0.75f, 40f, true));
+        after(5, () -> mouse(5f, 0.75f, 40f, false));
+        after(5, () -> expect(shape("box").contains("[4, 1.5, 2]"), "it is a metre wider: " + shape("box")));
+        picture("greybox-drawn", 5);
+        edited();
+        // A wall moved takes its room along.
+        after(3, () -> program.host().inside(() -> program.host().tools().selectObject("wall-east-1")));
+        after(5, () -> inEditor(e -> e.lookForCheck(0f, -50f, 0f, 0f, 40f, 16f)));
+        after(5, () -> mouse(0f, 0f, 40f, false));
+        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_X, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_2, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        after(5, () -> expect(shape("floor-1").contains("14.4") && shape("wall-north-1").contains("14.4"),
+                "the floor and the walls that meet it are longer: " + shape("floor-1") + shape("wall-north-1")));
+        picture("greybox-wider", 5);
+        // Taken back step by step, it is the map from before.
+        for (int i = 0; i < 7; i++) {
+            after(4, () -> command("edit.undo"));
+        }
+        after(5, () -> expect(names().stream().noneMatch(n -> n.equals("room") || n.equals("box")
+                || n.startsWith("stairs-1")), "seven steps take it all back: " + names()));
+    }
+
+    /** The box's faces are pulled, inset, cut and deleted; then it becomes a model of the project and is replaced. */
+    private void edited() {
+        String[] drawnBox = {null};
+        after(3, () -> drawnBox[0] = shape("box"));
+        after(3, () -> mouse(3f, 1.5f, 40f, false));
+        after(4, () -> key(GLFW.GLFW_KEY_TAB, 0));
+        clicked(3f, 1.5f, 40f);
+        after(4, () -> key(GLFW.GLFW_KEY_E, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_1, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        after(5, () -> expect(shape("box").contains("mesh") && shape("box").contains("2.5"),
+                "its top is pulled a metre up: " + shape("box")));
+        after(4, () -> key(GLFW.GLFW_KEY_I, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_PERIOD, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_5, 0));
+        picture("greybox-inset", 5);
+        after(4, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        int[] faces = {0};
+        after(5, () -> {
+            faces[0] = faces("box");
+            expect(faces[0] == 14, "six faces, four walls and four round the inset one: " + faces[0]);
+        });
+        after(4, () -> key(GLFW.GLFW_KEY_X, 0));
+        after(5, () -> expect(faces("box") == 13, "one is deleted: " + faces("box")));
+        after(4, () -> command("edit.undo"));
+        after(4, () -> mouse(5f, 0.75f, 41f, false));
+        after(4, () -> key(GLFW.GLFW_KEY_K, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_PERIOD, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_5, 0));
+        picture("greybox-cut", 5);
+        after(4, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        after(5, () -> expect(faces("box") == 18, "cut round four sides: " + faces("box")));
+        after(4, () -> mouse(3f, 2.5f, 40f, false));
+        after(4, () -> key(GLFW.GLFW_KEY_3, 0));
+        clicked(1f, 1f, 41f);
+        picture("greybox-faces", 5);
+        after(4, () -> key(GLFW.GLFW_KEY_TAB, 0));
+        // Written as a model, which the game loads, the shape staying as the solid part.
+        Path assets = repo.resolve("demos/demo-editor/core/assets");
+        String[] manifest = {null};
+        after(4, () -> {
+            manifest[0] = read(assets.resolve("manifest.json"));
+            inEditor(e -> e.writeModelForCheck("box", "check-greybox"));
+        });
+        long[] begun = {0};
+        steps.add(new Step(() -> {
+            begun[0] = begun[0] == 0 ? System.nanoTime() : begun[0];
+            return names().contains("check-greybox-1") || System.nanoTime() - begun[0] > 20_000_000_000L;
+        }, () -> {
+            expect(names().contains("check-greybox-1"), "the game loads it and it is in the map: " + names());
+            expect(Files.exists(assets.resolve("models/check-greybox.gltf")), "the model is written");
+            expect(names().contains("box"), "the shape stays");
+        }));
+        picture("greybox-model", 10);
+        after(4, () -> command("edit.undo"));
+        after(10, () -> {
+            write(assets.resolve("manifest.json"), manifest[0].getBytes(StandardCharsets.UTF_8));
+            try {
+                Files.deleteIfExists(assets.resolve("models/check-greybox.gltf"));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        // Replaced by a model, fitted to its size.
+        after(10, () -> inEditor(e -> e.replaceForCheck("box", "model.barrel")));
+        after(5, () -> expect(names().contains("box") && shape("box").equals("null"),
+                "the box is a barrel now: " + shape("box")));
+        picture("greybox-replaced", 10);
+        for (int i = 0; i < 4; i++) {   // the barrel, the cut, the inset, the pull
+            after(4, () -> command("edit.undo"));
+        }
+        after(5, () -> expect(shape("box").equals(drawnBox[0]), "it is the drawn box again: " + shape("box")));
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+    }
+
+    private int faces(String object) {
+        return new com.badlogic.gdx.utils.JsonReader().parse(shape(object)).get("faces").size;
+    }
+
+    /** Drags the base of a shape from one point to another. */
+    private void draw(String what, float x, float y, float z, float toX, float toY, float toZ) {
+        after(3, () -> inEditor(e -> e.greyboxForCheck(what)));
+        after(5, () -> mouse(x, y, z, false));
+        after(4, () -> mouse(x, y, z, true));
+        after(4, () -> mouse(toX, toY, toZ, true));
+        after(4, () -> mouse(toX, toY, toZ, false));
+    }
+
+    private void clicked(float x, float y, float z) {
+        after(5, () -> mouse(x, y, z, false));
+        after(4, () -> mouse(x, y, z, true));
+        after(4, () -> mouse(x, y, z, false));
+    }
+
+    private List<String> names() {
+        List<String> out = new ArrayList<>();
+        inEditor(e -> out.addAll(e.namesForCheck()));
+        return out;
+    }
+
+    private String shape(String object) {
+        String[] out = new String[1];
+        inEditor(e -> out[0] = e.shapeForCheck(object));
+        return String.valueOf(out[0]);
     }
 
     private void collide() {
