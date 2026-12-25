@@ -370,7 +370,7 @@ final class Hud {
                 valley.everybody().size, valley.beds()));
         StringBuilder text = new StringBuilder();
         for (String good : valley.types.resources()) {
-            text.append(text.isEmpty() ? "" : "   ").append(strings.get(good)).append(' ')
+            text.append(text.length() == 0 ? "" : "   ").append(strings.get(good)).append(' ')
                     .append(valley.stock.get(good));
         }
         goods.setText(text);
@@ -457,7 +457,7 @@ final class Hud {
         for (String good : valley.types.resources()) {
             int there = w.has(good) + w.made(good);
             if (there > 0) {
-                text.append(text.isEmpty() ? "\n" : "   ").append(strings.get(good)).append(' ').append(there);
+                text.append(text.length() == 0 ? "\n" : "   ").append(strings.get(good)).append(' ').append(there);
             }
         }
         return text.toString();

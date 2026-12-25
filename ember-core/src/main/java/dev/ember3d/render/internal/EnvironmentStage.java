@@ -14,7 +14,9 @@ import dev.ember3d.render.EnvironmentValues;
 import dev.ember3d.render.Environments;
 import dev.ember3d.render.Exposure;
 import dev.ember3d.render.GraphicsLevel;
+import dev.ember3d.render.LitFog;
 import dev.ember3d.render.Lighting;
+import dev.ember3d.render.Occlusion;
 import dev.ember3d.render.PostEffect;
 import dev.ember3d.render.QualityTier;
 import dev.ember3d.render.ToneMap;
@@ -77,7 +79,30 @@ public final class EnvironmentStage implements Environments {
     static final int TABLE_SHARE = 56;
     /** How much of the ambient light is the sky's (F3-154): 1 where a file has a sky, 0 where one has only ambient. */
     static final int SKY_LIGHT = 57;
-    static final int COUNT = 58;
+    /** Lit fog (F3-166): as {@code LitFog}; a thickness of 0 is none. */
+    static final int LIT_THICKNESS = 58;
+    static final int LIT_HEIGHT = 59;
+    static final int LIT_TOP = 60;
+    static final int LIT_UNEVEN = 61;
+    static final int LIT_FORWARD = 62;
+    static final int LIT_DISTANCE = 63;
+    static final int LIT_COLOR = 64;
+    /** The way its light falls. */
+    static final int MOON_DIRECTION = 67;
+    static final int MOON_SIZE = 70;
+    static final int MOON_PHASE = 71;
+    static final int MOON_COLOR = 72;
+    static final int MOON_INTENSITY = 75;
+    /** How much of the disc and its glow there is, 0 to 1. */
+    static final int MOON_SHOWN = 76;
+    static final int STARS = 77;
+    static final int CLOUD_COVER = 78;
+    static final int CLOUD_SPEED = 79;
+    static final int CLOUD_SHADOWS = 80;
+    /** Darker corners (F3-157): metres, and how much of them; 0 is none. */
+    static final int OCCLUSION_RADIUS = 81;
+    static final int OCCLUSION = 82;
+    static final int COUNT = 83;
 
     /** Pictures a sky can be mixed of: a blend between two, and a third when it is turned around on the way. */
     static final int MAX_PICTURES = 3;
@@ -96,6 +121,11 @@ public final class EnvironmentStage implements Environments {
         boolean sun;
         boolean fog;
         boolean grade;
+        /** Whether there is a moon or stars, and clouds (F3-166). */
+        boolean moon;
+        boolean clouds;
+        /** The default sun does not shine, as a file has a moon and no sun. */
+        boolean sunless;
         /** The table of colours that {@link #TABLE_SHARE} is of, or null (F3-153). */
         String table;
         /** Shadows go to light at the edge of their map (F3-073). */
@@ -166,6 +196,9 @@ public final class EnvironmentStage implements Environments {
             sun = o.sun;
             fog = o.fog;
             grade = o.grade;
+            moon = o.moon;
+            clouds = o.clouds;
+            sunless = o.sunless;
             table = o.table;
             shadowFade = o.shadowFade;
             clearPictures();
@@ -226,6 +259,9 @@ public final class EnvironmentStage implements Environments {
     private final Lighting lighting;
     /** The game's own exposure (F3-153), under what the files say. */
     private final Exposure exposure = new Exposure();
+    /** The game's own lit fog (F3-166), under what the files say. */
+    private final LitFog litFog = new LitFog();
+    private final Occlusion occlusion = new Occlusion();
     private boolean brightReported;
     /** What the level's own lights are multiplied by (F3-153); 1 where the picture is exposed at its end. */
     private float lightScale = 1f;
@@ -662,6 +698,16 @@ public final class EnvironmentStage implements Environments {
         }
     }
 
+    /** The game's own lit fog (F3-166). */
+    LitFog litFog() {
+        return litFog;
+    }
+
+    /** The game's own darker corners (F3-157). */
+    Occlusion occlusion() {
+        return occlusion;
+    }
+
     /** The game's own exposure (F3-153). */
     Exposure exposure() {
         return exposure;
@@ -692,6 +738,7 @@ public final class EnvironmentStage implements Environments {
         lightScale = (float) Math.pow(2.0, v[STOPS]);
         plain = false;
         v[SUN_INTENSITY] *= lightScale;
+        v[MOON_INTENSITY] *= lightScale;
         v[AMBIENT_INTENSITY] *= lightScale;
         if (look.sky) {   // without one the clear colour is behind everything, and it is no light
             for (int i = SKY_TOP; i < SKY_TOP + 9; i++) {
@@ -901,6 +948,20 @@ public final class EnvironmentStage implements Environments {
         out.table = exposure.table;
         v[TABLE_SHARE] = exposure.table == null ? 0f : 1f;
         out.shadowFade = false;
+        v[LIT_THICKNESS] = litFog.enabled ? litFog.thickness : 0f;
+        v[LIT_HEIGHT] = litFog.height;
+        v[LIT_TOP] = litFog.top;
+        v[LIT_UNEVEN] = litFog.uneven;
+        v[LIT_FORWARD] = litFog.forward;
+        v[LIT_DISTANCE] = litFog.distance;
+        linear(v, LIT_COLOR, litFog.color);
+        Arrays.fill(v, MOON_DIRECTION, COUNT, 0f);
+        v[MOON_DIRECTION + 1] = -1f;
+        v[OCCLUSION_RADIUS] = occlusion.radius;
+        v[OCCLUSION] = occlusion.enabled ? occlusion.strength : 0f;
+        out.moon = false;
+        out.clouds = false;
+        out.sunless = false;
         out.clearPictures();
         out.clearAir();
         out.post.clear();
@@ -934,7 +995,9 @@ public final class EnvironmentStage implements Environments {
             System.arraycopy(f.sun.direction(), 0, v, SUN_DIRECTION, 3);
             System.arraycopy(f.sun.color(), 0, v, SUN_COLOR, 3);
             v[SUN_INTENSITY] = f.sun.intensity();
+            out.sunless = false;
         }
+        night(f, out);
         if (f.ambient != null) {
             System.arraycopy(f.ambient.sky(), 0, v, AMBIENT_SKY, 3);
             System.arraycopy(f.ambient.ground(), 0, v, AMBIENT_GROUND, 3);
@@ -1014,6 +1077,57 @@ public final class EnvironmentStage implements Environments {
         }
     }
 
+    /** Lit fog, moon, stars and clouds (F3-166). */
+    private void night(EnvironmentFile f, Look out) {
+        float[] v = out.v;
+        if (f.occlusion != null) {
+            v[OCCLUSION_RADIUS] = f.occlusion.radius();
+            v[OCCLUSION] = f.occlusion.strength();
+        }
+        if (f.litFog != null) {
+            v[LIT_THICKNESS] = f.litFog.thickness();
+            v[LIT_HEIGHT] = f.litFog.height();
+            v[LIT_TOP] = f.litFog.top();
+            v[LIT_UNEVEN] = f.litFog.uneven();
+            v[LIT_FORWARD] = f.litFog.forward();
+            v[LIT_DISTANCE] = f.litFog.distance();
+            System.arraycopy(f.litFog.color(), 0, v, LIT_COLOR, 3);
+        }
+        if (f.moon != null) {
+            out.moon = true;
+            System.arraycopy(f.moon.direction(), 0, v, MOON_DIRECTION, 3);
+            System.arraycopy(f.moon.color(), 0, v, MOON_COLOR, 3);
+            v[MOON_SIZE] = f.moon.size();
+            v[MOON_PHASE] = f.moon.phase();
+            v[MOON_INTENSITY] = f.moon.intensity();
+            v[MOON_SHOWN] = 1f;
+            if (f.sun == null && !levelLight && lighting.defaultSun && v[SUN_INTENSITY] == SceneLights.SUN_INTENSITY
+                    && v[SUN_DIRECTION + 1] == SceneLights.SUN_DIRECTION.y) {
+                out.sun = false;   // a night has no default sun
+                out.sunless = true;
+                v[SUN_INTENSITY] = 0f;
+            }
+        }
+        if (f.stars >= 0f) {
+            out.moon |= f.stars > 0f;
+            v[STARS] = f.stars;
+        }
+        if (f.clouds != null) {
+            out.clouds = f.clouds.cover() > 0f;
+            v[CLOUD_COVER] = f.clouds.cover();
+            v[CLOUD_SPEED] = f.clouds.speed();
+            v[CLOUD_SHADOWS] = f.clouds.shadows();
+        }
+    }
+
+    /** The side of a blend that has none of a thing has the other's, at strength 0, so that it does not wander. */
+    private static void lend(Look a, Look b, int strength, int from, int to) {
+        if (a.v[strength] > 0f != b.v[strength] > 0f) {
+            float[] with = a.v[strength] > 0f ? a.v : b.v;
+            System.arraycopy(with, from, with == a.v ? b.v : a.v, from, to - from);
+        }
+    }
+
     private static void toneMap(float[] v, ToneMap map) {
         v[NEUTRAL] = map == ToneMap.NEUTRAL ? 1f : 0f;
         v[FILMIC] = map == ToneMap.FILMIC ? 1f : 0f;
@@ -1042,10 +1156,23 @@ public final class EnvironmentStage implements Environments {
             without[FOG_LOW_BOTTOM] = with[FOG_LOW_BOTTOM];
             System.arraycopy(with, FOG_LOW_COLOR, without, FOG_LOW_COLOR, 4);
         }
+        lend(a, b, LIT_THICKNESS, LIT_HEIGHT, LIT_COLOR + 3);
+        lend(a, b, OCCLUSION, OCCLUSION_RADIUS, OCCLUSION_RADIUS + 1);
+        lend(a, b, MOON_SHOWN, MOON_DIRECTION, MOON_INTENSITY);
+        lend(a, b, CLOUD_COVER, CLOUD_SPEED, CLOUD_SHADOWS + 1);
+        if (a.sunless != b.sunless) {
+            Look with = a.sunless ? b : a;
+            System.arraycopy(with.v, SUN_DIRECTION, (a.sunless ? a : b).v, SUN_DIRECTION, 3);
+            System.arraycopy(with.v, SUN_COLOR, (a.sunless ? a : b).v, SUN_COLOR, 3);
+        }
         for (int i = 0; i < COUNT; i++) {
             out.v[i] = a.v[i] + (b.v[i] - a.v[i]) * t;
         }
-        turn(a.v, b.v, t, out.v);
+        turn(a.v, b.v, t, out.v, SUN_DIRECTION);
+        turn(a.v, b.v, t, out.v, MOON_DIRECTION);
+        out.moon = a.moon || b.moon;
+        out.clouds = a.clouds || b.clouds;
+        out.sunless = a.sunless && b.sunless;
         out.v[SHADOW_DISTANCE] = b.v[SHADOW_DISTANCE];
         out.v[SHADOW_SOFTNESS] = b.v[SHADOW_SOFTNESS];
         out.shadowFade = a.shadowFade || b.shadowFade;
@@ -1085,12 +1212,11 @@ public final class EnvironmentStage implements Environments {
         }
     }
 
-    /** Turns the sun from one direction to the other, the shorter way round. */
-    private static void turn(float[] a, float[] b, float t, float[] out) {
-        int d = SUN_DIRECTION;
+    /** Turns the sun or the moon from one direction to the other, the shorter way round. */
+    private static void turn(float[] a, float[] b, float t, float[] out, int d) {
         float dot = Math.max(-1f, Math.min(1f, a[d] * b[d] + a[d + 1] * b[d + 1] + a[d + 2] * b[d + 2]));
         if (dot > 0.9999f) {
-            normalize(out);   // so close that the straight line will do
+            normalize(out, d);   // so close that the straight line will do
             return;
         }
         // the part of b that is square to a; for opposite directions any will do
@@ -1115,17 +1241,17 @@ public final class EnvironmentStage implements Environments {
         out[d] = a[d] * c + x * s;
         out[d + 1] = a[d + 1] * c + y * s;
         out[d + 2] = a[d + 2] * c + z * s;
-        normalize(out);
+        normalize(out, d);
     }
 
-    private static void normalize(float[] v) {
-        float length = Vector3.len(v[SUN_DIRECTION], v[SUN_DIRECTION + 1], v[SUN_DIRECTION + 2]);
+    private static void normalize(float[] v, int d) {
+        float length = Vector3.len(v[d], v[d + 1], v[d + 2]);
         if (length > 1e-6f) {
-            v[SUN_DIRECTION] /= length;
-            v[SUN_DIRECTION + 1] /= length;
-            v[SUN_DIRECTION + 2] /= length;
+            v[d] /= length;
+            v[d + 1] /= length;
+            v[d + 2] /= length;
         } else {
-            v[SUN_DIRECTION + 1] = -1f;
+            v[d + 1] = -1f;
         }
     }
 
@@ -1156,7 +1282,7 @@ public final class EnvironmentStage implements Environments {
             return false;
         }
         if (turned) {
-            normalize(look.v);
+            normalize(look.v, SUN_DIRECTION);
         }
         look.v[FOG_END] = Math.max(look.v[FOG_END], look.v[FOG_START] + 0.001f);
         look.v[FOG_LOW_BOTTOM] = Math.min(look.v[FOG_LOW_BOTTOM], look.v[FOG_LOW_TOP] - 0.001f);

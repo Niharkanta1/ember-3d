@@ -1,0 +1,157 @@
+{
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "name": "piece",
+   "mesh": 0
+  }
+ ],
+ "meshes": [
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "normalTexture": {
+    "index": 2
+   },
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.36,
+     0.42,
+     0.47,
+     1.0
+    ],
+    "baseColorTexture": {
+     "index": 1
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 1.0,
+    "metallicRoughnessTexture": {
+     "index": 0
+    }
+   }
+  }
+ ],
+ "samplers": [
+  {
+   "magFilter": 9729,
+   "minFilter": 9987
+  }
+ ],
+ "textures": [
+  {
+   "source": 0,
+   "sampler": 0
+  },
+  {
+   "source": 1,
+   "sampler": 0
+  },
+  {
+   "source": 2,
+   "sampler": 0
+  }
+ ],
+ "images": [
+  {
+   "uri": "../../textures/rough-rough.png"
+  },
+  {
+   "uri": "../../textures/rough-color.png"
+  },
+  {
+   "uri": "../../textures/rough-normal.png"
+  }
+ ],
+ "asset": {
+  "version": "2.0",
+  "generator": "Ember3D demo-shaders make_models.py"
+ },
+ "buffers": [
+  {
+   "byteLength": 840,
+   "uri": "data:application/octet-stream;base64,AADAQJqZGT4AAEDAAADAQJqZGT4AAEBAAADAQJqZGb4AAEDAAADAQJqZGb4AAEBAAADAwJqZGb4AAEDAAADAwJqZGb4AAEBAAADAwJqZGT4AAEDAAADAwJqZGT4AAEBAAADAwJqZGT4AAEBAAADAQJqZGT4AAEBAAADAwJqZGT4AAEDAAADAQJqZGT4AAEDAAADAwJqZGb4AAEDAAADAQJqZGb4AAEDAAADAwJqZGb4AAEBAAADAQJqZGb4AAEBAAADAwJqZGb4AAEBAAADAQJqZGb4AAEBAAADAwJqZGT4AAEBAAADAQJqZGT4AAEBAAADAwJqZGT4AAEDAAADAQJqZGT4AAEDAAADAwJqZGb4AAEDAAADAQJqZGb4AAEDAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AADAv5qZmb0AAMA/mpmZvQAAwL+amZk9AADAP5qZmT0AAMC/mpmZvQAAwD+amZm9AADAv5qZmT0AAMA/mpmZPQAAQMAAAMC/AABAQAAAwL8AAEDAAADAPwAAQEAAAMA/AABAwAAAwL8AAEBAAADAvwAAQMAAAMA/AABAQAAAwD8AAEDAmpmZvQAAQECamZm9AABAwJqZmT0AAEBAmpmZPQAAQMCamZm9AABAQJqZmb0AAEDAmpmZPQAAQECamZk9AAABAAIAAQADAAIABAAFAAYABQAHAAYACAAJAAoACQALAAoADAANAA4ADQAPAA4AEAARABIAEQATABIAFAAVABYAFQAXABYA"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 288,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 288,
+   "byteLength": 288,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 576,
+   "byteLength": 192,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 768,
+   "byteLength": 72,
+   "target": 34963
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC3",
+   "min": [
+    -6.0,
+    -0.15,
+    -3.0
+   ],
+   "max": [
+    6.0,
+    0.15,
+    3.0
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 36,
+   "type": "SCALAR"
+  }
+ ]
+}

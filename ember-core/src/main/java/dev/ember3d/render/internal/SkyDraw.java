@@ -1,6 +1,7 @@
 package dev.ember3d.render.internal;
 
 import com.badlogic.gdx.graphics.Camera;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Mesh;
 import com.badlogic.gdx.graphics.VertexAttribute;
@@ -27,23 +28,43 @@ final class SkyDraw implements RenderableProvider, Disposable {
 
     private static final Log LOG = Log.get("render");
 
-    /** The sky's program for a number of pictures, 0 to {@link EnvironmentStage#MAX_PICTURES}. */
-    private static final class SkyShader implements Shader {
+    // Parts of the sky that only some have (F3-166); each set of them is a program of its own.
+    private static final int PICTURES = EnvironmentStage.MAX_PICTURES + 1;
+    static final int MOON = PICTURES;
+    static final int CLOUDS = MOON * 2;
+    static final int FOG = CLOUDS * 2;
+    static final int KINDS = FOG * 2;
+    /** The last program: no sky, only fog before the colour that the picture was cleared with. */
+    static final int PLAIN = KINDS;
+
+    /** The sky's program for a number of pictures, 0 to {@link EnvironmentStage#MAX_PICTURES}, and other parts. */
+    private final class SkyShader implements Shader {
         final ShaderProgram program;
         private final EnvironmentStage stage;
         private final int right;
         private final int up;
         private final int forward;
         private final SkyUniforms uniforms;
+        private final int clear;
 
-        SkyShader(int pictures, GlslAssembler.Sources sources, EnvironmentStage stage) {
+        private final NightSky night;
+        private final LitFogCells fog;
+        private final NightSky.SkyPlaces nightPlaces;
+        private final LitFogCells.Places fogPlaces;
+
+        SkyShader(int kind, GlslAssembler.Sources sources, EnvironmentStage stage, NightSky night, LitFogCells fog) {
             this.stage = stage;
-            String prefix = prefix(pictures);
+            this.night = night;
+            this.fog = fog;
+            String prefix = prefix(kind);
             program = new ShaderProgram(prefix + source(true, sources), prefix + source(false, sources));
             right = program.fetchUniformLocation("u_emberSkyRight", false);
             up = program.fetchUniformLocation("u_emberSkyUp", false);
             forward = program.fetchUniformLocation("u_emberSkyForward", false);
             uniforms = new SkyUniforms(program);
+            nightPlaces = kind == PLAIN || kind % FOG < MOON ? null : new NightSky.SkyPlaces(program);
+            clear = program.fetchUniformLocation("u_emberSkyClear", false);
+            fogPlaces = kind < FOG ? null : new LitFogCells.Places(program);
         }
 
         @Override
@@ -71,6 +92,16 @@ final class SkyDraw implements RenderableProvider, Disposable {
             program.setUniformf(up, view[Matrix4.M10] * y, view[Matrix4.M11] * y, view[Matrix4.M12] * y);
             program.setUniformf(forward, -view[Matrix4.M20], -view[Matrix4.M21], -view[Matrix4.M22]);
             uniforms.set(program, stage.look, context);
+            if (clear >= 0) {
+                program.setUniformf(clear, background);
+            }
+            if (nightPlaces != null) {
+                night.setSky(program, nightPlaces, camera, context);
+            }
+            if (fogPlaces != null) {
+                fog.begin(program, fogPlaces);
+                fog.set(program, fogPlaces, context);
+            }
             context.setDepthTest(GL20.GL_LEQUAL);
             context.setDepthMask(false);
             context.setBlending(false, GL20.GL_ONE, GL20.GL_ZERO);
@@ -92,24 +123,38 @@ final class SkyDraw implements RenderableProvider, Disposable {
         }
     }
 
+    /** What the picture was cleared with. */
+    Color background = Color.BLACK;
     private final GlslAssembler.Sources sources;
     private final EnvironmentStage stage;
-    private final SkyShader[] shaders = new SkyShader[EnvironmentStage.MAX_PICTURES + 1];
+    private final SkyShader[] shaders = new SkyShader[KINDS + 1];
     private final Renderable sky = new Renderable();
     private Mesh triangle;
     private boolean broken;
     private RenderContext alone;
 
-    SkyDraw(GlslAssembler.Sources sources, EnvironmentStage stage) {
+    private final NightSky night;
+    private final LitFogCells fog;
+
+    /** {@code fog} is null on a tier without. */
+    SkyDraw(GlslAssembler.Sources sources, EnvironmentStage stage, NightSky night, LitFogCells fog) {
         this.sources = sources;
+        this.night = night;
+        this.fog = fog;
         this.stage = stage;
         sky.material = new Material();
     }
 
     /** What stands in front of both stages' sources. */
-    static String prefix(int pictures) {
+    static String prefix(int kind) {
+        if (kind == PLAIN) {
+            return prefix(FOG) + "#define EMBER_SKY_PLAIN\n";
+        }
         return Glsl.versionPrefix() + "#define GAMMA_CORRECTION " + EnvironmentFile.GAMMA
-                + "\n#define EMBER_SKY_PICTURES " + pictures + "\n";
+                + "\n#define EMBER_SKY_PICTURES " + kind % PICTURES + "\n"
+                + (kind / MOON % 2 == 1 ? "#define EMBER_SKY_MOON\n" : "")
+                + (kind / CLOUDS % 2 == 1 ? "#define EMBER_SKY_CLOUDS\n" : "")
+                + (kind / FOG == 1 ? "#define EMBER_SKY_FOG\n" : "");
     }
 
     static String source(boolean vertex, GlslAssembler.Sources sources) {
@@ -124,20 +169,22 @@ final class SkyDraw implements RenderableProvider, Disposable {
 
     /** Makes what this frame's sky needs; false when there is none to draw. */
     boolean prepare() {
-        if (!stage.look.sky || broken) {
+        boolean fogged = fog != null && fog.on();
+        if (!stage.look.sky && !fogged || broken) {
             return false;
         }
-        int pictures = SkyUniforms.loaded(stage.look);
-        SkyShader shader = shaders[pictures];
+        int kind = !stage.look.sky ? PLAIN : SkyUniforms.loaded(stage.look) + (night.moon() ? MOON : 0) + (night.clouds() ? CLOUDS : 0)
+                + (fogged ? FOG : 0);
+        SkyShader shader = shaders[kind];
         if (shader == null) {
-            shader = new SkyShader(pictures, sources, stage);
+            shader = new SkyShader(kind, sources, stage, night, fog);
             if (!shader.program.isCompiled()) {
                 broken = true;
                 LOG.error("The sky's shader does not compile; no sky is drawn:\n" + shader.program.getLog());
                 shader.dispose();
                 return false;
             }
-            shaders[pictures] = shader;
+            shaders[kind] = shader;
         }
         if (triangle == null) {
             triangle = new Mesh(true, 3, 0, new VertexAttribute(VertexAttributes.Usage.Position, 2, "a_position"));

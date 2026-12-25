@@ -41,6 +41,25 @@ public final class Lighting {
      */
     public float shadowBias = DEFAULT_SHADOW_BIAS;
 
+    /**
+     * The most point and spot lights that shine in a view on {@code SEMIREALISTIC} (F3-156), 0 to 256. If there are
+     * more, the weakest and farthest go first. The graphics level has a limit too ({@link GraphicsSettings#mostLights}).
+     */
+    public int mostLights = 256;
+    /**
+     * How many maps the sun's shadow has on {@code SEMIREALISTIC} (F3-155), 1 to 4, each around a part of what the
+     * camera sees; 0 (the default) is the graphics level's number. {@link #shadowDistance} is then where the last one
+     * ends, and {@link #shadowMapSize} the size of each.
+     */
+    public int cascades;
+    /** How the distance is shared out among them: 0 evenly, 1 mostly to the near ones. */
+    public float cascadeSplit = 0.7f;
+    /**
+     * Metres before a surface in which the sun's shadow is looked for in the picture as well, on {@code SEMIREALISTIC}
+     * (F3-157), 0 to 2: for what is too small or too near for the maps. 0 is off.
+     */
+    public float contactShadows = 0.2f;
+
     /** Whether distant models fade into {@link #fogColor}. */
     public boolean fog;
     /** Fog colour; alpha 0 (the default) uses the renderer's clear colour, so models fade into the background. */
@@ -65,7 +84,8 @@ public final class Lighting {
 
     /**
      * Width of the shadows' edges (F3-073): 0 (the default) is sharp with 4 samples, 1 about two map pixels with 9,
-     * 2 about four with 16. Toon shading keeps its hard edge.
+     * 2 about four with 16. Toon shading keeps its hard edge. On {@code SEMIREALISTIC} (F3-155) an edge is the softer
+     * the farther the thing is that casts it: 0 as under the real sun, 1 twice and 2 four times as soft.
      */
     public int shadowSoftness;
     /** 1 (the default): no light of the sun in a shadow; 0: no shadow. */
@@ -84,6 +104,10 @@ public final class Lighting {
         shadowDistance = 0f;
         shadowMapSize = 0;
         shadowBias = DEFAULT_SHADOW_BIAS;
+        mostLights = 256;
+        cascades = 0;
+        cascadeSplit = 0.7f;
+        contactShadows = 0.2f;
         fog = false;
         fogColor.set(0f, 0f, 0f, 0f);
         fogStart = 20f;
@@ -117,6 +141,18 @@ public final class Lighting {
         }
         if (!(shadowBias >= 0f)) {
             return "Lighting.shadowBias must be >= 0, got " + shadowBias;
+        }
+        if (mostLights < 0 || mostLights > 256) {
+            return "Lighting.mostLights must be from 0 to 256, got " + mostLights;
+        }
+        if (cascades < 0 || cascades > 4) {
+            return "Lighting.cascades must be 0 (the graphics level's number) to 4, got " + cascades;
+        }
+        if (!(cascadeSplit >= 0f && cascadeSplit <= 1f)) {
+            return "Lighting.cascadeSplit must be from 0 to 1, got " + cascadeSplit;
+        }
+        if (!(contactShadows >= 0f && contactShadows <= 2f)) {
+            return "Lighting.contactShadows must be from 0 to 2, got " + contactShadows;
         }
         if (!(fogStart >= 0f)) {
             return "Lighting.fogStart must be >= 0, got " + fogStart;
@@ -157,6 +193,10 @@ public final class Lighting {
         if (!(shadowBias >= 0f)) {
             shadowBias = 0f;
         }
+        mostLights = Math.max(0, Math.min(256, mostLights));
+        cascades = Math.max(0, Math.min(4, cascades));
+        cascadeSplit = cascadeSplit >= 0f ? Math.min(1f, cascadeSplit) : 0.7f;
+        contactShadows = contactShadows >= 0f ? Math.min(2f, contactShadows) : 0f;
         if (!(fogStart >= 0f)) {
             fogStart = 0f;
         }

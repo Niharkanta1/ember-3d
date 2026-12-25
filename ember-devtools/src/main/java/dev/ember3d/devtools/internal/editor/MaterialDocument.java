@@ -98,7 +98,7 @@ final class MaterialDocument extends Document<JsonValue> {
         return switch (key) {
             case "blend" -> new JsonValue("opaque");
             case "cull" -> new JsonValue("back");
-            case "depthTest", "depthWrite" -> new JsonValue(true);
+            case "depthTest", "depthWrite", "occlusion" -> new JsonValue(true);
             case "queue" -> new JsonValue(0L);
             default -> null;
         };

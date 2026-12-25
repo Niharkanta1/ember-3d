@@ -1,0 +1,59 @@
+{
+ "version": 1,
+ "assets": [
+  {
+   "id": "model.box",
+   "path": "models/box.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.ball",
+   "path": "models/ball.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "glsl.matt.frag",
+   "path": "shaders/matt.frag",
+   "type": "glsl",
+   "group": "global"
+  },
+  {
+   "id": "shader.matt",
+   "path": "shaders/matt.shader.json",
+   "type": "shader",
+   "group": "global"
+  },
+  {
+   "id": "material.pbr",
+   "path": "materials/pbr.material.json",
+   "type": "material",
+   "group": "global"
+  },
+  {
+   "id": "material.toon",
+   "path": "materials/toon.material.json",
+   "type": "material",
+   "group": "global"
+  },
+  {
+   "id": "material.ground",
+   "path": "materials/ground.material.json",
+   "type": "material",
+   "group": "global"
+  },
+  {
+   "id": "material.matt",
+   "path": "materials/matt.material.json",
+   "type": "material",
+   "group": "global"
+  },
+  {
+   "id": "material.glass",
+   "path": "materials/glass.material.json",
+   "type": "material",
+   "group": "global"
+  }
+ ]
+}

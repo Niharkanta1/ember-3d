@@ -101,12 +101,12 @@ class EnvironmentFileTest {
 
     @Test
     void everyMistakeIsNamedAtOnce() {
-        assertThat(read("{ 'version': 3, 'sun': { 'pitch': 100, 'colour': 1 }, 'clouds': {}, "
+        assertThat(read("{ 'version': 3, 'sun': { 'pitch': 100, 'colour': 1 }, 'rainbow': {}, "
                 + "'ambient': { 'sky': 'blue', 'intensity': -1 }, 'grade': 5 }")).isNull();
         assertThat(problems).containsExactly(
                 "sun: unknown key \"colour\" (known: yaw, pitch, color, intensity)",
-                "unknown key \"clouds\" (known: version, sky, sun, ambient, fog, grade, exposure, toneMap, shadows, "
-                        + "air, wind, post, day)",
+                "unknown key \"rainbow\" (known: version, sky, sun, ambient, fog, grade, exposure, toneMap, shadows, "
+                        + "litFog, occlusion, moon, stars, clouds, air, wind, post, day)",
                 "grade: must be an object ({ ... })",
                 "version 3 is not supported (current is 2)",
                 "sun: \"yaw\" is required",

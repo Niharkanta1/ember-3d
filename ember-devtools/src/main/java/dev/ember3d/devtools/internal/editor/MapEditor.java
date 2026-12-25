@@ -105,6 +105,7 @@ final class MapEditor {
     private static final float LIGHT_HEIGHT = 2.5f;
     /** And probes, so that their box stands on it. */
     private static final float PROBE_HEIGHT = 1.5f;
+    private static final float FOG_HEIGHT = 1f;
 
     static {
         MADE.put("(point light)", "\"set\": { \"PointLight.intensity\": 10, \"PointLight.range\": 8 }");
@@ -113,6 +114,7 @@ final class MapEditor {
         MADE.put("(sun light)", "\"rotation\": [30, 50, 0], \"set\": { \"DirectionalLight.intensity\": 3 }");
         MADE.put("(environment area)", "\"set\": { \"EnvironmentArea.halfSize\": [5, 3, 5] }");
         MADE.put("(reflection probe)", "\"set\": { \"ReflectionProbe.size\": [6, 3, 6] }");
+        MADE.put("(fog volume)", "\"set\": { \"FogVolume.size\": [6, 2, 6] }");
     }
     private static final String NEW_TILES = "(new tile map)";
     private static final Set<String> NOT_MADE_BY_WORDS = Set.of("Transform", "Model", "LevelNode", "SpawnPoint");
@@ -1087,7 +1089,8 @@ final class MapEditor {
     void placeMade(String what) {
         startPlacing(new JsonReader().parse("{ " + MADE.get(what) + " }"),
                 what.substring(1, what.length() - 1).replace(' ', '-'));
-        raised = what.endsWith("light)") ? LIGHT_HEIGHT : what.endsWith("probe)") ? PROBE_HEIGHT : 0f;
+        raised = what.endsWith("light)") ? LIGHT_HEIGHT : what.endsWith("probe)") ? PROBE_HEIGHT
+                : what.endsWith("volume)") ? FOG_HEIGHT : 0f;
     }
 
     World world() {
@@ -1362,17 +1365,25 @@ final class MapEditor {
         ImGui.end();
     }
 
-    /** How many lights there are, and whether an object has more than are drawn on it (F3-124). */
+    /** How many lights there are, and whether an object has more than are drawn on it (F3-124, F3-156). */
     private void lights() {
         if (lights == null || !lights.any()) {
             return;
         }
         ImGui.textDisabled("Lights: " + lights.allPoints() + " point, " + lights.allSpots() + " spot, "
                 + lights.suns() + " sun");
-        int points = LightCount.mostPoints(renderer.qualityTier());
-        int spots = LightCount.mostSpots(renderer.qualityTier());
-        mostLit(lights.points(), points, "point", lights.pointsOn());
-        mostLit(lights.spots(), spots, "spot", lights.spotsOn());
+        if (renderer.qualityTier() != QualityTier.LOW_POLY) {
+            int most = renderer.mostLampsLastFrame();
+            String text = "  most on one part of the picture: " + most;
+            if (most > LightCount.MANY) {
+                ImGui.textColored(1f, 0.8f, 0.3f, 1f, text + "; shorter ranges make it faster");
+            } else {
+                ImGui.textDisabled(text);
+            }
+            return;
+        }
+        mostLit(lights.points(), LightCount.MOST_POINTS, "point", lights.pointsOn());
+        mostLit(lights.spots(), LightCount.MOST_SPOTS, "spot", lights.spotsOn());
     }
 
     private void mostLit(int count, int most, String kind, int entity) {

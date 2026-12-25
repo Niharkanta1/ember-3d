@@ -9,7 +9,8 @@ import com.badlogic.gdx.graphics.g3d.attributes.SpotLightsAttribute;
  * The lights of one drawn model (F3-013): an environment that shares every attribute of the frame's environment
  * (ambient, fog, directional lights, shadow bias) but has its own point and spot lights, chosen by the light budget.
  * The world pass's sorter gives it to the model's renderables after their shaders were chosen with the frame's
- * environment; both carry the same attribute types, so the choice holds.
+ * environment; both carry the same attribute types, so the choice holds. On the semirealistic tier all share the
+ * frame's: lamps come from {@link LampLists} there (F3-156).
  */
 final class ModelLights {
 

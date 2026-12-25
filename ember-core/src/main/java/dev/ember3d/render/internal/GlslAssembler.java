@@ -117,7 +117,10 @@ public final class GlslAssembler {
                 + "#define LOWP lowp\n#define MED mediump\n#define HIGH highp\n"
                 + "#else\n#define LOWP\n#define MED\n#define HIGH\n#endif\n");
         if (vertex) {
-            b.append("#define attribute in\n#define varying out\n");
+            b.append("#define attribute in\n#define varying out\n"
+                    // the first pass and the colours are two programs that must give the same depth (F3-157)
+                    + "#if defined(emberFirstPassFlag) || defined(emberOcclusionFlag)\ninvariant gl_Position;\n"
+                    + "#endif\n");
         } else {
             b.append("#define varying in\nout vec4 out_FragColor;\n");
         }

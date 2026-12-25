@@ -8,10 +8,7 @@
 // 1 where the sun reaches the ground, shadowBrightness in a shadow.
 float ember_groundShadow()
 {
-	float size = 0.5 / u_shadowPCFOffset;
-	vec2 slope = ember_shadowSlope();
-	float lit = ember_shadowSample(floor(v_shadowMapUv.xy * size), size, slope, ember_shadowBias(slope));
-	return EMBER_SHADOW_FADE(mix(u_shadowBrightness, 1.0, lit));
+	return EMBER_SHADOW_FADE(mix(u_shadowBrightness, 1.0, ember_shadowOne()));
 }
 #endif
 
@@ -28,9 +25,15 @@ void main()
 #ifdef shadowMapFlag
 	light *= ember_groundShadow();
 #endif
+#ifdef emberCloudShadowFlag
+	light *= ember_cloudShadow();
+#endif
+#endif
+#ifdef emberLampsFlag
+	light += ember_lampLight(normalize(v_normal)) / M_PI;
 #endif
 #ifdef ambientLightFlag
-	light += EMBER_AMBIENT(normalize(v_normal));
+	light += EMBER_AMBIENT(normalize(v_normal)) * ember_open();
 #endif
 	ember_writeColor(baseColor.rgb * 0.96 * light, baseColor);
 #else

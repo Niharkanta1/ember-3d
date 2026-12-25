@@ -18,6 +18,7 @@ A material is a small file, `materials/....material.json`: a shader and its valu
 | **cull** | Sides that are not drawn. `none` shows both sides, for leaves and cloth |
 | **depthTest**, **depthWrite** | Whether nearer things hide it, and whether it hides what is behind. Glass: `depthWrite` off |
 | **queue** | Higher is drawn later |
+| **occlusion** | Off: no [dark corners](environment.md#dark-corners) on it (semirealistic games) |
 
 With another shader, values it does not know are left out.
 

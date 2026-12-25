@@ -55,6 +55,29 @@ float ember_lowFog()
 }
 #endif
 
+#ifdef emberLitFogFlag
+uniform HIGH sampler3D u_emberFogCells;   // light, and what is left of what is behind it (F3-166, lit_fog.frag)
+uniform mat4 u_emberFogView;              // to across, up, way and divisor
+uniform vec4 u_emberFogDepth;             // where the cells begin, 1 / how deep they are, slabs, 0 for none
+uniform float u_emberFogAdds;             // 0 for what is only added to the picture: the fog there is drawn already
+
+// Fog that sun, moon and lamps shine into, over a colour as it looks on the screen.
+vec3 ember_litFog(vec3 color)
+{
+	if (u_emberFogDepth.w < 0.5) {
+		return color;
+	}
+	vec4 p = u_emberFogView * vec4(v_position, 1.0);
+	// one slab less than there is up to here: none of it can lie behind this surface, where another light may shine
+	float slab = max(sqrt(clamp((p.z - u_emberFogDepth.x) * u_emberFogDepth.y, 0.0, 1.0)) * u_emberFogDepth.z - 1.0, 0.0);
+	vec4 fog = textureLod(u_emberFogCells, vec3(p.xy / p.w * 0.5 + 0.5, (slab + 0.5) / (u_emberFogDepth.z + 1.0)), 0.0);
+	return pow(pow(max(color, vec3(0.0)), vec3(2.2)) * fog.a + fog.rgb * u_emberFogAdds, vec3(1.0 / 2.2));
+}
+#define EMBER_LIT_FOG(c) ember_litFog(c)
+#else
+#define EMBER_LIT_FOG(c) (c)
+#endif
+
 // The colour with the environment's fog applied at v_position; unchanged when the scene has no fog.
 vec3 ember_applyFog(vec3 color)
 {
@@ -78,11 +101,11 @@ vec3 ember_applyFog(vec3 color)
 	float fog = min(1.0, eyeDistance * eyeDistance * u_cameraPosition.w);
 #endif
 #ifdef emberFogSkyFlag
-	return ember_fogMix(color, mix(u_fogColor.rgb, sky, u_emberFogSky), fog * u_fogColor.a);
+	return EMBER_LIT_FOG(ember_fogMix(color, mix(u_fogColor.rgb, sky, u_emberFogSky), fog * u_fogColor.a));
 #else
-	return ember_fogMix(color, u_fogColor.rgb, fog * u_fogColor.a);
+	return EMBER_LIT_FOG(ember_fogMix(color, u_fogColor.rgb, fog * u_fogColor.a));
 #endif
 #else
-	return color;
+	return EMBER_LIT_FOG(color);
 #endif
 }

@@ -6,6 +6,7 @@ import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g3d.Attributes;
 import com.badlogic.gdx.graphics.g3d.Renderable;
+import com.badlogic.gdx.graphics.g3d.attributes.BlendingAttribute;
 import com.badlogic.gdx.graphics.g3d.utils.RenderContext;
 import dev.ember3d.assets.internal.ShaderFiles.Param;
 import dev.ember3d.assets.internal.ShaderFiles.ParamType;
@@ -60,6 +61,12 @@ final class EmberShader extends PBRShader {
     /** Writes only the depth of a {@link EmberShaderProvider#WINDOW_SPLIT} part. */
     final boolean depthOnly;
     private Surroundings.Places surroundings;
+    private ShadowMaps.Places shadows;
+    private LampLists.Places lamps;
+    private LitFogCells.Places fog;
+    private NightSky.CloudPlaces clouds;
+    private OcclusionDraw.Places occlusion;
+    private int uFogAdds;
     private int uWindow;
     private int uWindowStyle;
     private int uWindowMask;
@@ -102,6 +109,12 @@ final class EmberShader extends PBRShader {
         uWindowStyle = program.fetchUniformLocation("u_emberWindowStyle", false);
         uWindowMask = program.fetchUniformLocation("u_emberWindowMask", false);
         surroundings = new Surroundings.Places(program);
+        shadows = (extras & ExtrasAttribute.SHADOW_MAPS) != 0 ? new ShadowMaps.Places(program) : null;
+        lamps = shadows == null ? null : new LampLists.Places(program);
+        fog = (extras & ExtrasAttribute.LIT_FOG) != 0 ? new LitFogCells.Places(program) : null;
+        uFogAdds = program.fetchUniformLocation("u_emberFogAdds", false);
+        clouds = (extras & ExtrasAttribute.CLOUD_SHADOWS) != 0 ? new NightSky.CloudPlaces(program) : null;
+        occlusion = (extras & ExtrasAttribute.OCCLUSION) != 0 ? new OcclusionDraw.Places(program) : null;
         fogSky = (extras & ExtrasAttribute.FOG_SKY) != 0 ? new SkyUniforms(program) : null;
         paramLocations = new int[params.size()];
         for (int i = 0; i < paramLocations.length; i++) {
@@ -150,6 +163,16 @@ final class EmberShader extends PBRShader {
             WindowFrame w = f.window;
             program.setUniformf(uWindow, w.x, w.y, w.radius, w.depth);
             program.setUniformf(uWindowStyle, w.style.ordinal());
+        }
+        if (shadows != null && f.shadows != null) {
+            f.shadows.begin(program, shadows);
+            f.lamps.begin(program, lamps);
+        }
+        if (fog != null && f.fog != null) {
+            f.fog.begin(program, fog);
+        }
+        if (clouds != null && f.night != null) {
+            f.night.begin(program, clouds);
         }
         if (extras != 0 && f.extras != null) {
             setExtras(f.extras, f);
@@ -222,6 +245,24 @@ final class EmberShader extends PBRShader {
         if (surroundings.used() && provider.frame.surroundings != null) {
             provider.frame.surroundings.set(program, surroundings,
                     a == null ? null : a.lights != null ? a.lights.probes : a.probes, context);
+        }
+        if (shadows != null && provider.frame.shadows != null) {
+            provider.frame.shadows.set(shadows, context);
+            provider.frame.lamps.set(program, lamps, context);
+        }
+        if (fog != null && provider.frame.fog != null) {
+            provider.frame.fog.set(program, fog, context);
+        }
+        if (uFogAdds >= 0) {
+            BlendingAttribute blend = (BlendingAttribute) combinedAttributes.get(BlendingAttribute.Type);
+            program.setUniformf(uFogAdds, blend != null && blend.blended && blend.destFunction == GL20.GL_ONE ? 0f : 1f);
+        }
+        if (clouds != null && provider.frame.night != null) {
+            provider.frame.night.set(program, clouds, context);
+        }
+        if (occlusion != null && provider.frame.occlusion != null) {
+            provider.frame.occlusion.set(program, occlusion, context, FirstPass.takes(renderable, provider),
+                    a == null || a.material == null || a.material.occlusion(), provider.white());
         }
         if (uShade >= 0 && provider.frame.shade != null) {
             program.setUniformi(uShade, context.textureBinder.bind(provider.frame.shade.texture()));

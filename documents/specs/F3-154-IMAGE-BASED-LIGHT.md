@@ -111,4 +111,5 @@ also counts the card waiting for the processor.
   when run alone. The Android apps were built.
 - **The build still ends with an error, from before this task:** the check for old Android versions
   (`:tools:android-api-check:lintDebug`) finds `StringBuilder.isEmpty()` in `demo-sim`'s `Hud.java`, lines 373 and 460
-  (I3-1590). Android below 15 may not have it.
+  (I3-1590). Android below 15 may not have it. Fixed on 2026-12-24, before
+  I3-1620.

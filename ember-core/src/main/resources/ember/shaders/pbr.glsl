@@ -4,8 +4,8 @@
 // light from the surroundings (F3-154); ambient light comes from EMBER_AMBIENT (F3-072); EMBER_SHADOW_FADE (F3-073).
 #include "ember/functions.glsl"
 
-// force unlitFlag when there is no lighting
-#ifndef lightingFlag
+// force unlitFlag when there is no lighting, and in the first pass (F3-157), which has no colours
+#if !defined(lightingFlag) || defined(emberFirstPassFlag)
 #ifndef unlitFlag
 #define unlitFlag
 #endif
@@ -170,7 +170,15 @@ vec3 ember_pbrColor(vec4 baseColor)
 #endif
 
     // Apply ambient occlusion only to ambient light
+#ifdef emberOcclusionFlag
+    float open = ember_open();   // F3-157; of it and the material's own the darker one counts
 #ifdef occlusionTextureFlag
+    open = min(open, mix(1.0, texture2D(u_OcclusionSampler, v_occlusionUV).r, u_OcclusionStrength));
+#endif
+    f_diffuse *= open;
+    f_specular *= ember_openReflection(open, NdotV, alphaRoughness);
+    ambientColor *= open;
+#elif defined(occlusionTextureFlag)
     float ao = texture2D(u_OcclusionSampler, v_occlusionUV).r;
     f_diffuse = mix(f_diffuse, f_diffuse * ao, u_OcclusionStrength);
     f_specular = mix(f_specular, f_specular * ao, u_OcclusionStrength);
@@ -180,6 +188,12 @@ vec3 ember_pbrColor(vec4 baseColor)
 #if (numDirectionalLights > 0)
     // Directional lights calculation
     PBRLightContribs contrib0 = getDirectionalLightContribution(pbrSurface, u_dirLights[0]);
+#ifdef emberCloudShadowFlag
+    float clouds = ember_cloudShadow();   // F3-166
+    contrib0.diffuse *= clouds;
+    contrib0.specular *= clouds;
+    contrib0.transmission *= clouds;
+#endif
 #ifdef shadowMapFlag
     float shadows = EMBER_SHADOW_FADE(EMBER_SHADOW_TERM(getShadow()));
     f_diffuse += contrib0.diffuse * shadows;
@@ -219,12 +233,32 @@ vec3 ember_pbrColor(vec4 baseColor)
     }
 #endif // numSpotLights
 
+#ifdef emberLampsFlag
+    // The lamps of this point's block (F3-156)
+    vec3 lampDx = dFdx(v_position);
+    vec3 lampDy = dFdy(v_position);
+    uvec2 lampList = ember_lampList();
+    for (uint i = 0u; i < lampList.y; i++) {
+        vec3 l;
+        vec3 lamp = ember_lamp(lampList.x + i, lampDx, lampDy, l);
+        if (max(lamp.r, max(lamp.g, lamp.b)) > 0.0) {
+            PBRLightContribs contrib = getLightContribution(pbrSurface, l, lamp);
+            f_diffuse += contrib.diffuse;
+            f_specular += contrib.specular;
+            f_transmission += contrib.transmission;
+        }
+    }
+#endif
+
     // mix diffuse with transmission
 #ifdef transmissionFlag
     f_diffuse = mix(f_diffuse, f_transmission, getTransmissionFactor());
 #endif
 
     vec3 color = ambientColor + f_diffuse + f_specular;
+#ifdef EMBER_SUN_COLOUR
+    color *= EMBER_SUN_COLOUR;
+#endif
 
     // Add emissive
 #if defined(emissiveTextureFlag) && defined(emissiveColorFlag)

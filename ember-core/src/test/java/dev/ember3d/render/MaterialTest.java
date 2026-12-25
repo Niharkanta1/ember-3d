@@ -27,6 +27,8 @@ class MaterialTest {
         assertThat(toon.depthTest()).isTrue();
         assertThat(toon.depthWrite()).isTrue();
         assertThat(toon.queue()).isZero();
+        assertThat(toon.occlusion()).isTrue();
+        assertThat(toon.setOcclusion(false).occlusion()).isFalse();
 
         toon.set("bands", 5f).set("rimColor", Color.RED).setBlend(Material.Blend.ADDITIVE).setCull(Material.Cull.NONE)
                 .setDepthWrite(false).setQueue(3);

@@ -23,6 +23,12 @@ final class ShaderEntry {
     /** Whether the see-through window can open it (F3-081); kept here as it is asked for every draw. */
     final boolean seesThrough;
 
+    /**
+     * Whether the first pass can draw it (F3-157): it must end with {@code ember_writeColor}, which then writes the
+     * direction of the surface. False too once its variant for that pass did not compile.
+     */
+    boolean inFirstPass;
+
     ShaderEntry(String id, ShaderFile file, String compileFallback, GlslAssembler.Result vertex,
             GlslAssembler.Result fragment, String problem) {
         this.id = id;
@@ -32,6 +38,13 @@ final class ShaderEntry {
         this.vertex = vertex;
         this.fragment = fragment;
         this.problem = problem;
+        this.inFirstPass = problem == null && fragment != null && !file.readsSceneDepth() && writes(fragment.text);
+    }
+
+    private static boolean writes(String glsl) {
+        String call = "ember_writeColor(";
+        int declared = glsl.indexOf("void " + call);
+        return declared >= 0 && glsl.indexOf(call, declared + call.length() + 5) >= 0;
     }
 
     @Override

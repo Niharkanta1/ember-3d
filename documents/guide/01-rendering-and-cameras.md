@@ -138,6 +138,7 @@ parameters and render state:
 | `cull` | which faces are culled |
 | `depthTest`, `depthWrite` | depth state; transparent materials usually set `"depthWrite": false` |
 | `queue` | draw order among transparent materials |
+| `occlusion` | `false`: corners and gaps are not darker on it (`SEMIREALISTIC`) |
 
 `Material.setBlend`, `setCull`, `setDepthTest`, `setDepthWrite` and `setQueue` work while the game runs: the change
 shows from the next frame on every model that uses the material, instanced ones too.

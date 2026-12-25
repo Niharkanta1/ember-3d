@@ -29,6 +29,12 @@ Each part has a small button at its upper left, such as **Top, Lit**. Click it f
 | **Lit** | Light and shadow, as in the game |
 | **Unlit** | The materials' colours without light and shadow: for finding things in dark places |
 | **Wire** | The edges of the triangles: for seeing through walls, and what a model is made of |
+| **Cascades** | Semirealistic games: each map of the sun's shadow in a colour, from red (near, sharp) over green and blue to yellow (far, coarse). For choosing the shadows' **distance** |
+| **Occlusion** | Semirealistic games: only how dark corners and gaps are, white for not at all. For choosing the **radius** of [dark corners](environment.md#dark-corners). The environment's effects and exposure are still over it |
+
+![The maps of the sun's shadow, in the engine's test scene](img/views-cascades.png)
+
+![The look Occlusion: crates before a wall](img/views-occlusion.png)
 
 With one view the looks are in the *View* menu. **Z** goes to the next look in the part under the mouse.
 

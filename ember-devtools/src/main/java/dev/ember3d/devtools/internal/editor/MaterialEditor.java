@@ -137,6 +137,7 @@ final class MaterialEditor {
             word("cull", MaterialDocument.CULLS, "the sides that are not drawn; none shows both");
             flag("depthTest", "nearer things hide it");
             flag("depthWrite", "it hides what is behind it");
+            flag("occlusion", "corners and gaps are darker on it (SEMIREALISTIC)");
             whole.set(value("queue").asInt());
             if (ImGui.inputInt("queue", whole)) {
                 set("queue", new JsonValue((long) whole.get()));

@@ -8,27 +8,23 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.PointLight;
-import dev.ember3d.render.QualityTier;
 import dev.ember3d.render.SpotLight;
 import java.util.function.BiPredicate;
 
 /**
- * The lights of a map, and how many of them reach the object that is lit by most (F3-124): a model is lit by the
- * strongest few only.
+ * The lights of a map, and how many of them reach the object that is lit by most (F3-124): in low poly games a model is
+ * lit by the strongest few only.
  *
  * @param points that reach the object lit by most point lights, {@code spots} by most spot lights
  * @param pointsOn that object's entity, or {@code World.NONE}
  */
 record LightCount(int allPoints, int allSpots, int suns, int points, int pointsOn, int spots, int spotsOn) {
 
-    /** Point lights that light one model, as the renderer has it. */
-    static int mostPoints(QualityTier tier) {
-        return tier == QualityTier.LOW_POLY ? 4 : 8;
-    }
-
-    static int mostSpots(QualityTier tier) {
-        return tier == QualityTier.LOW_POLY ? 2 : 4;
-    }
+    /** Point lights that light one model in a low poly game, as the renderer has it. */
+    static final int MOST_POINTS = 4;
+    static final int MOST_SPOTS = 2;
+    /** Lamps on one part of the picture from which on a semirealistic game gets slow (F3-156). */
+    static final int MANY = 60;
 
     /** @param bounds gives an entity's box in the world; false when it has none yet */
     static LightCount of(World world, BiPredicate<Integer, BoundingBox> bounds) {

@@ -83,6 +83,27 @@ final class EnvironmentEditor {
             number("intensity", "strength", 0.45, 1000, 0.01, "of the light without a sun")};
     private static final Field[] FOG = {number("start", "from", 0, 1e6, 0.5, "metres; nearer there is none"),
             number("end", "to", 100, 1e6, 0.5, "metres; farther there is nothing else")};
+    private static final Field[] LIT_FOG = {
+            number("thickness", "thickness", 0.05, 10, 0.001, "how much it hides in a metre; 0.05 hides two thirds in 20 m"),
+            between("height", "height", 3, 0.01, 10_000, 0.02, "metres above 0 where it has thinned to a third"),
+            between("top", "top", 100, 0.1, 10_000, 0.1, "metres above which there is none"),
+            number("uneven", "uneven", 0.5, 1, 0.01, "slow clouds in it, which the wind moves"),
+            number("forward", "towards you", 0.7, 0.9, 0.01, "how much brighter it is with the light behind it"),
+            between("distance", "distance", 100, 1, 1000, 0.5, "metres from the camera to which it is worked out"),
+            colour("color", "colour", "what it does to the light's colour")};
+    private static final Field[] OCCLUSION = {
+            between("radius", "radius", 0.6, 0.01, 10, 0.01, "how many metres away a thing still makes a corner darker"),
+            number("strength", "strength", 1, 1, 0.01, "how much darker; 0 is not at all")};
+    private static final Field[] MOON = {
+            between("yaw", "yaw", 0, -360, 360, 0.5, "where the moon stands, in degrees; 0 is +Z"),
+            between("pitch", "pitch", 45, -90, 90, 0.25, "how high it stands; under the horizon it gives no light"),
+            number("size", "size", 2.5, 90, 0.05, "of the disc, in degrees; the real one has 0.5"),
+            number("phase", "phase", 1, 1, 0.01, "1 is full, 0.5 half, 0 new"),
+            colour("color", "colour", "of its light"), number("intensity", "strength", 0.8, 1000, 0.01, "of its light")};
+    private static final Field[] STARS = {number("amount", "brightness", 0.6, 1, 0.01, "of the stars")};
+    private static final Field[] CLOUDS = {number("cover", "cover", 0.4, 1, 0.005, "how much of the sky they hide"),
+            number("speed", "speed", 1, 100, 0.02, "how fast the wind moves them; 0 stands still"),
+            number("shadows", "shadows", 0.5, 1, 0.01, "how dark their shadows on the ground are")};
     private static final Field[] LOW = {between("top", "top", 1, -1e5, 1e5, 0.05, "the height it ends at, in metres"),
             between("bottom", "bottom", -1, -1e5, 1e5, 0.05, "the height it is full at, in metres"),
             number("amount", "amount", 0.5, 1, 0.01, "how much it hides"),
@@ -333,6 +354,18 @@ final class EnvironmentEditor {
             part("ambient", "Light without a sun", AMBIENT,
                     "{ \"sky\": \"#bcd6f0\", \"ground\": \"#8a7a66\", \"intensity\": 0.5 }");
             fog();
+            part("litFog", "Lit fog", LIT_FOG, "{ \"thickness\": 0.05, \"height\": 3 }");
+            if (renderer.qualityTier() == QualityTier.LOW_POLY && document.part("litFog") != null) {
+                ImGui.textColored(1f, 0.8f, 0.3f, 1f, "SEMIREALISTIC only");
+                ImGui.setItemTooltip("This game is LOW_POLY: use Fog and its fog on the ground");
+            }
+            part("occlusion", "Dark corners", OCCLUSION, "{ \"radius\": 0.6, \"strength\": 1 }");
+            if (renderer.qualityTier() == QualityTier.LOW_POLY && document.part("occlusion") != null) {
+                ImGui.textColored(1f, 0.8f, 0.3f, 1f, "SEMIREALISTIC only");
+            }
+            part("moon", "Moon", MOON, "{ \"yaw\": 200, \"pitch\": 25, \"color\": \"#c8d8ff\", \"intensity\": 0.8 }");
+            part("stars", "Stars", STARS, "{ \"amount\": 0.6 }");
+            part("clouds", "Clouds", CLOUDS, "{ \"cover\": 0.4 }");
             part("shadows", "Shadows", SHADOWS, "{ \"softness\": 1 }");
             exposure();
             part("grade", "Colours", GRADE, "{ \"contrast\": 1 }");

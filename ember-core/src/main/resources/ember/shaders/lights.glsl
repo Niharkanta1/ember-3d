@@ -3,6 +3,7 @@
 // see NOTICE in this folder. Changes: includes its dependencies; shading hooks EMBER_DIFFUSE_TERM and EMBER_SPECULAR_TERM; ember_diffuseLight is new, its ambient light from EMBER_AMBIENT (F3-072) or the surroundings (F3-154).
 #include "ember/material.glsl"
 #include "ember/env.glsl"
+#include "ember/occlusion.glsl"
 #include "ember/shadows.glsl"
 #include "ember/surroundings.glsl"
 
@@ -15,6 +16,15 @@
 #define EMBER_SPECULAR_TERM(x) (x)
 #endif
 
+// The lamps of the semirealistic tier (F3-156); numPointLights and numSpotLights are 0 there.
+#ifdef emberLampsFlag
+#include "ember/lamps.glsl"
+#endif
+
+
+#ifdef emberCloudShadowFlag
+#include "ember/clouds.glsl"
+#endif
 
 #if numDirectionalLights > 0
 struct DirectionalLight
@@ -303,6 +313,9 @@ vec3 ember_diffuseLight(vec3 n)
 #ifdef shadowMapFlag
 		if(i == 0) d *= EMBER_SHADOW_FADE(getShadow());
 #endif
+#ifdef emberCloudShadowFlag
+		if(i == 0) d *= ember_cloudShadow();
+#endif
 		light += u_dirLights[i].color * d;
 	}
 #endif
@@ -310,7 +323,8 @@ vec3 ember_diffuseLight(vec3 n)
 	for(int i=0 ; i<numPointLights ; i++){
 		vec3 d = u_pointLights[i].position - v_position.xyz;
 		float dist2 = dot(d, d);
-		light += u_pointLights[i].color * (EMBER_DIFFUSE_TERM(clamp(dot(n, d * inversesqrt(dist2)), 0.0, 1.0)) / (1.0 + dist2));
+		vec3 lamp = u_pointLights[i].color * (EMBER_DIFFUSE_TERM(clamp(dot(n, d * inversesqrt(dist2)), 0.0, 1.0)) / (1.0 + dist2));
+		light += lamp;
 	}
 #endif
 #if numSpotLights > 0
@@ -319,14 +333,21 @@ vec3 ember_diffuseLight(vec3 n)
 		float dist2 = dot(d, d);
 		d *= inversesqrt(dist2);
 		float a = saturate(dot(normalize(-u_spotLights[i].direction), d) * u_spotLights[i].exponent + u_spotLights[i].cutoffAngle);
-		light += u_spotLights[i].color * (EMBER_DIFFUSE_TERM(clamp(dot(n, d), 0.0, 1.0)) * a * a / (1.0 + dist2));
+		vec3 lamp = u_spotLights[i].color * (EMBER_DIFFUSE_TERM(clamp(dot(n, d), 0.0, 1.0)) * a * a / (1.0 + dist2));
+		light += lamp;
 	}
+#endif
+#ifdef emberLampsFlag
+	light += ember_lampLight(n);
 #endif
 	light /= M_PI;
 #if defined(emberSurroundingsFlag) && !defined(EMBER_DRAWN_LIGHT)
-	light += ember_softLight(n);
+	light += ember_softLight(n) * ember_open();
 #elif defined(ambientLightFlag)
-	light += EMBER_AMBIENT(n);
+	light += EMBER_AMBIENT(n) * ember_open();
+#endif
+#ifdef EMBER_SUN_COLOUR
+	light *= EMBER_SUN_COLOUR;
 #endif
 	return light;
 }

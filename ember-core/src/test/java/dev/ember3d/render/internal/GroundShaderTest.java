@@ -33,6 +33,9 @@ class GroundShaderTest {
         String own = library.entry("ember.ground").fragment.text;
         String main = own.substring(own.indexOf("float ember_groundShadow()"));
 
-        assertThat(main).containsOnlyOnce("ember_shadowSample(").doesNotContain("getShadow()");
+        String one = own.substring(own.indexOf("float ember_shadowOne()"), own.indexOf("#elif defined(emberCascadesFlag)"));
+
+        assertThat(main).containsOnlyOnce("ember_shadowOne(").doesNotContain("getShadow()");
+        assertThat(one).containsOnlyOnce("ember_shadowSample(");
     }
 }

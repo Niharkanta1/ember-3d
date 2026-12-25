@@ -416,7 +416,8 @@ public final class MaterialLibrary implements Materials {
         }
         m.setBlend(Material.Blend.valueOf(file.blend().toUpperCase(java.util.Locale.ROOT)))
                 .setCull(Material.Cull.valueOf(file.cull().toUpperCase(java.util.Locale.ROOT)))
-                .setDepthTest(file.depthTest()).setDepthWrite(file.depthWrite()).setQueue(file.queue());
+                .setDepthTest(file.depthTest()).setDepthWrite(file.depthWrite()).setQueue(file.queue())
+                .setOcclusion(file.occlusion());
         return m;
     }
 

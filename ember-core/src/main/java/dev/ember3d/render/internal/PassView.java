@@ -1,5 +1,6 @@
 package dev.ember3d.render.internal;
 
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.graphics.g3d.RenderableProvider;
 import com.badlogic.gdx.utils.Array;
@@ -17,6 +18,8 @@ final class PassView {
     RenderLook look = RenderLook.LIT;
     /** The texture this view draws into; models that show it are left out. Null for none. */
     String target;
+    /** What its picture is cleared with, for fog before it (F3-166). */
+    Color background = Color.BLACK;
     /** False: only the work that all views share is done for it. */
     boolean colors = true;
 

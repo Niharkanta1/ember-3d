@@ -56,6 +56,23 @@ final class EnvironmentFile {
     record Exposed(float stops, boolean automatic, float min, float max, float toBright, float toDark, String table) {
     }
 
+    /** Fog that lights shine into (F3-166), as {@code LitFog}. */
+    record Lit(float thickness, float height, float top, float uneven, float forward, float distance,
+            float[] color) {
+    }
+
+    /** Darker corners (F3-157), as {@code Occlusion}. */
+    record Corners(float radius, float strength) {
+    }
+
+    /** The moon (F3-166); {@code direction} is the way its light falls, {@code size} its width in degrees. */
+    record Moon(float[] direction, float size, float phase, float[] color, float intensity) {
+    }
+
+    /** Clouds (F3-166): the covered share of the sky, their speed beside the wind's, their shadows' strength. */
+    record Clouds(float cover, float speed, float shadows) {
+    }
+
     record Grade(float exposure, float contrast, float saturation, float[] tint) {
     }
 
@@ -83,6 +100,12 @@ final class EnvironmentFile {
     final Exposed exposure;
     final ToneMap toneMap;
     final Shadows shadows;
+    final Lit litFog;
+    final Corners occlusion;
+    final Moon moon;
+    /** How many stars there are, 0 to 1; below 0 when the file says nothing. */
+    final float stars;
+    final Clouds clouds;
     /** Empty without any; null when the file says nothing. */
     final List<Air> air;
     final Wind wind;
@@ -95,7 +118,7 @@ final class EnvironmentFile {
     final Day day;
 
     private EnvironmentFile(Sky sky, Sun sun, Ambient ambient, Fog fog, Grade grade, Exposed exposure,
-            ToneMap toneMap, Shadows shadows,
+            ToneMap toneMap, Shadows shadows, Lit litFog, Corners occlusion, Moon moon, float stars, Clouds clouds,
             List<Air> air, Wind wind, boolean hasPost, List<Post> post, List<String> postProblems, Day day) {
         this.sky = sky;
         this.sun = sun;
@@ -105,6 +128,11 @@ final class EnvironmentFile {
         this.exposure = exposure;
         this.toneMap = toneMap;
         this.shadows = shadows;
+        this.litFog = litFog;
+        this.occlusion = occlusion;
+        this.moon = moon;
+        this.stars = stars;
+        this.clouds = clouds;
         this.air = air;
         this.wind = wind;
         this.hasPost = hasPost;
@@ -129,6 +157,11 @@ final class EnvironmentFile {
         Part exposure = null;
         JsonValue toneMap = null;
         Part shadows = null;
+        Part litFog = null;
+        Part occlusion = null;
+        Part moon = null;
+        Part stars = null;
+        Part clouds = null;
         JsonValue air = null;
         Part wind = null;
         JsonValue post = null;
@@ -146,13 +179,19 @@ final class EnvironmentFile {
                         "toDark", "table");
                 case "toneMap" -> toneMap = v;
                 case "shadows" -> shadows = new Part(v, problems, "softness", "distance", "strength");
+                case "litFog" -> litFog = new Part(v, problems, "thickness", "height", "top", "uneven", "forward",
+                        "distance", "color");
+                case "occlusion" -> occlusion = new Part(v, problems, "radius", "strength");
+                case "moon" -> moon = new Part(v, problems, "yaw", "pitch", "size", "phase", "color", "intensity");
+                case "stars" -> stars = new Part(v, problems, "amount");
+                case "clouds" -> clouds = new Part(v, problems, "cover", "speed", "shadows");
                 case "air" -> air = v;
                 case "wind" -> wind = new Part(v, problems, "yaw", "speed", "gusts");
                 case "post" -> post = v;
                 case "day" -> day = new Part(v, problems, "length", "start", "times");
                 default -> problems.add("unknown key \"" + v.name
                         + "\" (known: version, sky, sun, ambient, fog, grade, exposure, toneMap, "
-                        + "shadows, air, wind, post, day)");
+                        + "shadows, litFog, occlusion, moon, stars, clouds, air, wind, post, day)");
             }
         }
         if (version == null || !version.isLong()) {
@@ -174,6 +213,16 @@ final class EnvironmentFile {
                 exposure == null ? null : exposure(exposure),
                 toneMap == null ? null : toneMap(toneMap, problems),
                 shadows == null ? null : shadows(shadows),
+                litFog == null ? null : new Lit(litFog.number("thickness", 0.05f, 0f, 10f),
+                        litFog.number("height", 3f, 0.01f, 10_000f), litFog.number("top", 100f, 0.1f, 10_000f),
+                        litFog.number("uneven", 0.5f, 0f, 1f), litFog.number("forward", 0.7f, 0f, 0.9f),
+                        litFog.number("distance", 100f, 1f, 1000f), litFog.color("color", false)),
+                occlusion == null ? null : new Corners(occlusion.number("radius", 0.6f, 0.01f, 10f),
+                        occlusion.number("strength", 1f, 0f, 1f)),
+                moon == null ? null : moon(moon),
+                stars == null ? -1f : stars.number("amount", 0.6f, 0f, 1f),
+                clouds == null ? null : new Clouds(clouds.number("cover", 0.4f, 0f, 1f),
+                        clouds.number("speed", 1f, 0f, 100f), clouds.number("shadows", 0.5f, 0f, 1f)),
                 air == null ? null : air(air, problems),
                 wind == null ? null : wind(wind),
                 post != null, post == null ? List.of() : post(post, postProblems), postProblems,
@@ -239,6 +288,14 @@ final class EnvironmentFile {
         p.required("pitch");
         return new Sun(falling(p.number("yaw", 0f, -360f, 360f), p.number("pitch", 45f, -90f, 90f)),
                 p.color("color", false), p.number("intensity", SceneLights.SUN_INTENSITY, 0f, 1000f));
+    }
+
+    private static Moon moon(Part p) {
+        p.required("yaw");
+        p.required("pitch");
+        return new Moon(falling(p.number("yaw", 0f, -360f, 360f), p.number("pitch", 45f, -90f, 90f)),
+                p.number("size", 2.5f, 0f, 90f), p.number("phase", 1f, 0f, 1f), p.color("color", false),
+                p.number("intensity", 0.8f, 0f, 1000f));
     }
 
     private static Ambient ambient(Part p) {

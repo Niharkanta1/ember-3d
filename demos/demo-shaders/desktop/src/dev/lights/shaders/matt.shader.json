@@ -1,0 +1,17 @@
+{
+ "version": 1,
+ "vertex": "ember/standard.vert",
+ "fragment": "glsl.matt.frag",
+ "features": [
+  "lit",
+  "shadowed",
+  "instanced"
+ ],
+ "params": {
+  "alpha": {
+   "type": "float",
+   "default": 1.0
+  }
+ },
+ "fallback": "ember.unlit"
+}

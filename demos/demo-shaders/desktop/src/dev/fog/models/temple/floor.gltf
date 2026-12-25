@@ -1,0 +1,157 @@
+{
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "name": "piece",
+   "mesh": 0
+  }
+ ],
+ "meshes": [
+  {
+   "primitives": [
+    {
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3,
+     "material": 0
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "normalTexture": {
+    "index": 2
+   },
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.36,
+     0.42,
+     0.47,
+     1.0
+    ],
+    "baseColorTexture": {
+     "index": 1
+    },
+    "metallicFactor": 0.0,
+    "roughnessFactor": 1.0,
+    "metallicRoughnessTexture": {
+     "index": 0
+    }
+   }
+  }
+ ],
+ "samplers": [
+  {
+   "magFilter": 9729,
+   "minFilter": 9987
+  }
+ ],
+ "textures": [
+  {
+   "source": 0,
+   "sampler": 0
+  },
+  {
+   "source": 1,
+   "sampler": 0
+  },
+  {
+   "source": 2,
+   "sampler": 0
+  }
+ ],
+ "images": [
+  {
+   "uri": "../../textures/tiles-rough.png"
+  },
+  {
+   "uri": "../../textures/tiles-color.png"
+  },
+  {
+   "uri": "../../textures/tiles-normal.png"
+  }
+ ],
+ "asset": {
+  "version": "2.0",
+  "generator": "Ember3D demo-shaders make_models.py"
+ },
+ "buffers": [
+  {
+   "byteLength": 840,
+   "uri": "data:application/octet-stream;base64,AADAQM3MTD4AAPDBAADAQM3MTD4AAPBBAADAQM3MTL4AAPDBAADAQM3MTL4AAPBBAADAwM3MTL4AAPDBAADAwM3MTL4AAPBBAADAwM3MTD4AAPDBAADAwM3MTD4AAPBBAADAwM3MTD4AAPBBAADAQM3MTD4AAPBBAADAwM3MTD4AAPDBAADAQM3MTD4AAPDBAADAwM3MTL4AAPDBAADAQM3MTL4AAPDBAADAwM3MTL4AAPBBAADAQM3MTL4AAPBBAADAwM3MTL4AAPBBAADAQM3MTL4AAPBBAADAwM3MTD4AAPBBAADAQM3MTD4AAPBBAADAwM3MTD4AAPDBAADAQM3MTD4AAPDBAADAwM3MTL4AAPDBAADAQM3MTL4AAPDBAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIA/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AABwwM3MzLwAAHBAzczMvAAAcMDNzMw8AABwQM3MzDwAAHDAzczMvAAAcEDNzMy8AABwwM3MzDwAAHBAzczMPAAAQL8AAHDAAABAPwAAcMAAAEC/AABwQAAAQD8AAHBAAABAvwAAcMAAAEA/AABwwAAAQL8AAHBAAABAPwAAcEAAAEC/zczMvAAAQD/NzMy8AABAv83MzDwAAEA/zczMPAAAQL/NzMy8AABAP83MzLwAAEC/zczMPAAAQD/NzMw8AAABAAIAAQADAAIABAAFAAYABQAHAAYACAAJAAoACQALAAoADAANAA4ADQAPAA4AEAARABIAEQATABIAFAAVABYAFQAXABYA"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 288,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 288,
+   "byteLength": 288,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 576,
+   "byteLength": 192,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 768,
+   "byteLength": 72,
+   "target": 34963
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC3",
+   "min": [
+    -6.0,
+    -0.2,
+    -30.0
+   ],
+   "max": [
+    6.0,
+    0.2,
+    30.0
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 24,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 36,
+   "type": "SCALAR"
+  }
+ ]
+}

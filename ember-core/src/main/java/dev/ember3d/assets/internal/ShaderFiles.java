@@ -55,15 +55,27 @@ public final class ShaderFiles {
     private static final Set<String> SHADER_KEYS = Set.of("version", "vertex", "fragment", "features", "params",
             "tiers", "fallback", HDR);
     private static final Set<String> MATERIAL_KEYS = Set.of("version", "shader", "params", "blend", "cull",
-            "depthTest", "depthWrite", "queue");
+            "depthTest", "depthWrite", "queue", "occlusion");
     /**
      * Names of the engine's uniforms without {@code u_}: the header's built-ins and every uniform of the engine chunks
      * ({@code ember/shaders}). A parameter with one of these names would declare its uniform twice.
      */
-    public static final Set<String> ENGINE_UNIFORMS = Set.of("emberCubeA", "emberCubeB", "emberShareA",
+    public static final Set<String> ENGINE_UNIFORMS = Set.of("emberOcclusionMap", "emberOcclusion", "emberAoLens",
+            "emberAoFlat", "emberAoSize", "emberAoNormals", "emberAoTurn", "emberAoDepth", "emberAoAway", "emberAoReach",
+            "emberAoFound", "emberAoRadius", "emberAoStrength", "emberAoSun",
+            "emberCubeA", "emberCubeB", "emberShareA",
             "emberShareB", "emberBoxA", "emberBoxB", "emberMiddleA", "emberMiddleB",
             "emberPoint", "emberPicture", "emberPart", "emberGamma", "emberSource", "emberRoughness", "emberSize",
-            "emberSamples", "emberLevel", "emberStops", "emberAutoShare", "emberAdapted",
+            "emberSamples", "emberLevel", "emberSunMap", "emberSun", "emberSunSquare", "emberSunSize", "emberSunShow",
+            "emberLampMap", "emberLamp", "emberLampSquare", "emberLampLens", "emberLampLists", "emberLampData",
+            "emberLampView", "emberLampSlices",
+            "emberClouds", "emberCloudMap", "emberCloudShade", "emberCloudHigh", "emberCloudLight", "emberSkyEye",
+            "emberToMoon", "emberMoonColor", "emberMoonShape", "emberStarTurn", "emberStars", "emberFogCells",
+            "emberFogView", "emberFogAdds", "emberFogDepth", "emberFogInverse", "emberFogSlab", "emberFogBody",
+            "emberFogDrift", "emberSkyClear",
+            "emberFogTint", "emberFogAmbient", "emberFogSunWay", "emberFogSunColor", "emberFogSunShadow",
+            "emberFogVolume", "emberFogVolumes", "emberFogInSlab",
+            "emberStops", "emberAutoShare", "emberAdapted",
             "emberAdaptRange", "time", "deltaTime", "screenSize", "cameraNearFar",
             "modelFlash", "modelTint", "emberPoses", "emberPoseFirst", "sceneDepth", "ambientBelow", "emberFogSky", "emberFogLow", "emberFogLowColor", "emberShade", "emberShadeArea",
             "emberShadowStrength", "wind", "emberWindow", "emberWindowStyle", "emberWindowMask",
@@ -163,7 +175,7 @@ public final class ShaderFiles {
 
     /** A parsed material file. Parameter values stay JSON until the shader's types are known. */
     public record MaterialFile(String id, String shader, Map<String, JsonValue> params, String blend, String cull,
-            boolean depthTest, boolean depthWrite, int queue) {
+            boolean depthTest, boolean depthWrite, int queue, boolean occlusion) {
     }
 
     private ShaderFiles() {
@@ -260,6 +272,7 @@ public final class ShaderFiles {
         String cull = choice(root, "cull", CULLS, "back", where, problems);
         boolean depthTest = bool(root, "depthTest", true, where, problems);
         boolean depthWrite = bool(root, "depthWrite", true, where, problems);
+        boolean occlusion = bool(root, "occlusion", true, where, problems);
         int queue = 0;
         JsonValue q = root.get("queue");
         if (q != null) {
@@ -273,7 +286,7 @@ public final class ShaderFiles {
             return null;
         }
         return new MaterialFile(id, shader, Collections.unmodifiableMap(params), blend, cull, depthTest, depthWrite,
-                queue);
+                queue, occlusion);
     }
 
     /**

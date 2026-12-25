@@ -103,6 +103,9 @@ final class RecordBatch {
     final Matrix4 world = new Matrix4();
     private final ObjectMap<Mesh, Mesh> copies = new ObjectMap<>();
     private final ObjectIntMap<Mesh> versions = new ObjectIntMap<>();
+    /** The first pass's own (F3-157), see {@link InstancedGroup}. */
+    private final ObjectMap<Mesh, Mesh> firstCopies = new ObjectMap<>();
+    private final ObjectIntMap<Mesh> firstVersions = new ObjectIntMap<>();
 
     RecordBatch(ModelInstances component) {
         this.component = component;
@@ -123,6 +126,15 @@ final class RecordBatch {
 
     /** The instanced copy of {@code source} with the component's records, uploaded when they changed. Needs GL. */
     Mesh mesh(Mesh source, Pool pool) {
+        return mesh(source, pool, copies, versions);
+    }
+
+    /** As {@link #mesh}, for the first pass; {@code pool} has to be another one. */
+    Mesh firstMesh(Mesh source, Pool pool) {
+        return mesh(source, pool, firstCopies, firstVersions);
+    }
+
+    private Mesh mesh(Mesh source, Pool pool, ObjectMap<Mesh, Mesh> copies, ObjectIntMap<Mesh> versions) {
         int count = component.count();
         Mesh copy = copies.get(source);
         if (copy == null || pool.capacity(copy) < count) {
@@ -141,13 +153,18 @@ final class RecordBatch {
         return copy;
     }
 
-    /** Gives every copy back to {@code pool} and forgets the template (the entity went away, or the assets changed). */
-    void release(Pool pool) {
+    /** Gives every copy back to the pools and forgets the template (the entity went away, or the assets changed). */
+    void release(Pool pool, Pool firstPool) {
         for (ObjectMap.Entry<Mesh, Mesh> e : copies) {
             pool.give(e.key, e.value);
         }
         copies.clear();
         versions.clear();
+        for (ObjectMap.Entry<Mesh, Mesh> e : firstCopies) {
+            firstPool.give(e.key, e.value);
+        }
+        firstCopies.clear();
+        firstVersions.clear();
         template = null;
         asset = null;
         checkedStamp = Integer.MIN_VALUE;

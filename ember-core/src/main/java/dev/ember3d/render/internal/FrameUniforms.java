@@ -32,6 +32,19 @@ final class FrameUniforms {
     /** Light and reflections from the surroundings (F3-154). */
     Surroundings surroundings;
 
+    /** Shadows of the sun and of lamps on the semirealistic tier (F3-155), or null. */
+    ShadowMaps shadows;
+
+    /** The lamps of the view that is drawn, on the same tier (F3-156), or null. */
+    LampLists lamps;
+
+    /** Lit fog on the same tier, or null, and the clouds' shadows (F3-166). */
+    LitFogCells fog;
+    NightSky night;
+
+    /** Darker corners and contact shadows on the same tier, or null (F3-157). */
+    OcclusionDraw occlusion;
+
     /** This frame's see-through window (F3-081). */
     final WindowFrame window = new WindowFrame();
 

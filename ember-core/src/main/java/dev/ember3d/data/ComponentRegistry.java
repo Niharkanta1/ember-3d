@@ -31,6 +31,7 @@ import dev.ember3d.render.DetailLevels;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.EnvironmentArea;
 import dev.ember3d.render.Flicker;
+import dev.ember3d.render.FogVolume;
 import dev.ember3d.render.GroundShadow;
 import dev.ember3d.render.LightCone;
 import dev.ember3d.render.MaterialParams;
@@ -140,6 +141,8 @@ public final class ComponentRegistry {
         registerDrawing(EnvironmentArea.class, new EnvironmentAreaDrawing());
         register(ReflectionProbe.class, ReflectionProbe::new);   // F3-154
         registerDrawing(ReflectionProbe.class, new ReflectionProbeDrawing());
+        register(FogVolume.class, FogVolume::new);   // F3-166
+        registerDrawing(FogVolume.class, new FogVolumeDrawing());
         register(Collider.class, Collider::new);   // F3-023
         register(Mover.class, Mover::new);
         register(Animator.class, Animator::new);   // F3-026

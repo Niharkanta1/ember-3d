@@ -128,11 +128,16 @@ The ArchUnit rules (`ember-core/src/testFixtures/.../EmberArchitectureRules.java
 ## Frame
 As in Ember2D, the loop runs the phases `INPUT`, `FIXED` (collision, physics, character movement, gameplay at a
 fixed step), `UPDATE`, `LATE` (cameras), `RENDER`. Rendering then does:
-1. **Render passes:** shadow maps, the ones a game adds, and on `SEMIREALISTIC` the surroundings (F3-154): new reflection
-   probes, each six views of the world pass, and the sky's cube, a side a frame while the sky changes.
+1. **Render passes:** shadow maps (one for the sun; on `SEMIREALISTIC` up to four, and those of lamps, F3-155), the ones
+   a game adds, and on `SEMIREALISTIC` the surroundings (F3-154): new reflection
+   probes, each six views of the world pass, and the sky's cube, a side a frame while the sky changes. Then, for each
+   view with lit fog, its cells (F3-166), which all materials and the sky read. Last, for
+   each view on that tier, the first pass (F3-157): depth and direction of all solid things, drawn with their own
+   vertex stage. Ambient occlusion and contact shadows are worked out from it, and its depths go to the world pass,
+   which then works out the colours of each pixel once.
 2. **The world pass:** opaque objects (with their outline pass, ADR3-010), then sky, then decals, then transparent
    objects and instanced projectiles. gdx-gltf's shaders render it (PBR or `TOON`), with forward lighting and a light
-   budget per object. Transparent materials whose shader reads the scene depth (feature `sceneDepth`, F3-016: water)
+   budget per object; on `SEMIREALISTIC` with lists of lamps for the blocks of each view instead (ADR3-015, F3-156). Transparent materials whose shader reads the scene depth (feature `sceneDepth`, F3-016: water)
    read the depth buffer in place where the GPU allows it, else a copy blitted before their first draw.
 3. **Post-processing:** the game's chain of post effects (`renderer.postEffects()`, F3-014): built-in glow,
    pixelation, colour grading, vignette and fade, and the game's own post shaders. While an effect is on, the world

@@ -226,7 +226,8 @@ final class EnvironmentPanel {
                     .append(number(v.contrast)).append(", \"saturation\": ").append(number(v.saturation))
                     .append(", \"tint\": ").append(hex(v.tint)).append(" }");
         }
-        for (String part : new String[] {"exposure", "toneMap", "air", "wind", "post", "day"}) {   // as the file has them (F3-074)
+        for (String part : new String[] {"exposure", "toneMap", "litFog", "occlusion", "moon", "stars",
+            "clouds", "air", "wind", "post", "day"}) {   // as the file has them (F3-074)
             JsonValue kept = file == null ? null : file.get(part);
             if (kept != null) {
                 b.append(",\n  \"").append(part).append("\": ").append(kept.toJson(JsonWriter.OutputType.json));

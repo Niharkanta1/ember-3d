@@ -1,0 +1,2955 @@
+{
+ "version": 1,
+ "environment": "env.temple",
+ "objects": [
+  {
+   "name": "ground-0",
+   "model": "model.ground",
+   "position": [
+    0,
+    -0.22,
+    -10
+   ]
+  },
+  {
+   "name": "floor-1",
+   "model": "model.floor",
+   "position": [
+    0,
+    -0.2,
+    -5
+   ]
+  },
+  {
+   "name": "foot-2",
+   "model": "model.foot",
+   "position": [
+    -5,
+    0.3,
+    13
+   ]
+  },
+  {
+   "name": "column-3",
+   "model": "model.column",
+   "position": [
+    -5,
+    3.5,
+    13
+   ]
+  },
+  {
+   "name": "foot-4",
+   "model": "model.foot",
+   "position": [
+    -5,
+    6.9,
+    13
+   ]
+  },
+  {
+   "name": "beam-5",
+   "model": "model.beam",
+   "position": [
+    -5,
+    7.6,
+    10
+   ]
+  },
+  {
+   "name": "lantern-6",
+   "model": "model.lantern",
+   "position": [
+    -4.15,
+    2.7,
+    13
+   ]
+  },
+  {
+   "name": "lamp-7",
+   "position": [
+    -3.85,
+    2.7,
+    13
+   ],
+   "set": {
+    "PointLight.color": "#ffac62",
+    "PointLight.intensity": 11,
+    "PointLight.range": 9,
+    "PointLight.castsShadows": true
+   }
+  },
+  {
+   "name": "foot-8",
+   "model": "model.foot",
+   "position": [
+    5,
+    0.3,
+    13
+   ]
+  },
+  {
+   "name": "column-9",
+   "model": "model.column",
+   "position": [
+    5,
+    3.5,
+    13
+   ]
+  },
+  {
+   "name": "foot-10",
+   "model": "model.foot",
+   "position": [
+    5,
+    6.9,
+    13
+   ]
+  },
+  {
+   "name": "beam-11",
+   "model": "model.beam",
+   "position": [
+    5,
+    7.6,
+    10
+   ]
+  },
+  {
+   "name": "foot-12",
+   "model": "model.foot",
+   "position": [
+    -5,
+    0.3,
+    7
+   ]
+  },
+  {
+   "name": "column-13",
+   "model": "model.column",
+   "position": [
+    -5,
+    3.5,
+    7
+   ],
+   "rotation": [
+    50,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "foot-14",
+   "model": "model.foot",
+   "position": [
+    -5,
+    6.9,
+    7
+   ]
+  },
+  {
+   "name": "foot-15",
+   "model": "model.foot",
+   "position": [
+    5,
+    0.3,
+    7
+   ]
+  },
+  {
+   "name": "stump-16",
+   "model": "model.stump",
+   "position": [
+    5,
+    1.6,
+    7
+   ],
+   "rotation": [
+    50,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "lantern-17",
+   "model": "model.lantern",
+   "position": [
+    5,
+    3.2,
+    7
+   ]
+  },
+  {
+   "name": "lamp-18",
+   "position": [
+    4.7,
+    3.2,
+    7
+   ],
+   "set": {
+    "PointLight.color": "#ffac62",
+    "PointLight.intensity": 11,
+    "PointLight.range": 9,
+    "PointLight.castsShadows": true
+   }
+  },
+  {
+   "name": "foot-19",
+   "model": "model.foot",
+   "position": [
+    -5,
+    0.3,
+    1
+   ]
+  },
+  {
+   "name": "stump-20",
+   "model": "model.stump",
+   "position": [
+    -5,
+    1.6,
+    1
+   ],
+   "rotation": [
+    100,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "lantern-21",
+   "model": "model.lantern",
+   "position": [
+    -5,
+    3.2,
+    1
+   ]
+  },
+  {
+   "name": "lamp-22",
+   "position": [
+    -4.7,
+    3.2,
+    1
+   ],
+   "set": {
+    "PointLight.color": "#ffac62",
+    "PointLight.intensity": 11,
+    "PointLight.range": 9,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "foot-23",
+   "model": "model.foot",
+   "position": [
+    5,
+    0.3,
+    1
+   ]
+  },
+  {
+   "name": "column-24",
+   "model": "model.column",
+   "position": [
+    5,
+    3.5,
+    1
+   ],
+   "rotation": [
+    100,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "foot-25",
+   "model": "model.foot",
+   "position": [
+    5,
+    6.9,
+    1
+   ]
+  },
+  {
+   "name": "foot-26",
+   "model": "model.foot",
+   "position": [
+    -5,
+    0.3,
+    -5
+   ]
+  },
+  {
+   "name": "column-27",
+   "model": "model.column",
+   "position": [
+    -5,
+    3.5,
+    -5
+   ],
+   "rotation": [
+    150,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "foot-28",
+   "model": "model.foot",
+   "position": [
+    -5,
+    6.9,
+    -5
+   ]
+  },
+  {
+   "name": "beam-29",
+   "model": "model.beam",
+   "position": [
+    -5,
+    7.6,
+    -8
+   ]
+  },
+  {
+   "name": "foot-30",
+   "model": "model.foot",
+   "position": [
+    5,
+    0.3,
+    -5
+   ]
+  },
+  {
+   "name": "stump-31",
+   "model": "model.stump",
+   "position": [
+    5,
+    1.6,
+    -5
+   ],
+   "rotation": [
+    150,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "lantern-32",
+   "model": "model.lantern",
+   "position": [
+    5,
+    3.2,
+    -5
+   ]
+  },
+  {
+   "name": "lamp-33",
+   "position": [
+    4.7,
+    3.2,
+    -5
+   ],
+   "set": {
+    "PointLight.color": "#ffac62",
+    "PointLight.intensity": 11,
+    "PointLight.range": 9,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "foot-34",
+   "model": "model.foot",
+   "position": [
+    -5,
+    0.3,
+    -11
+   ]
+  },
+  {
+   "name": "column-35",
+   "model": "model.column",
+   "position": [
+    -5,
+    3.5,
+    -11
+   ],
+   "rotation": [
+    200,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "foot-36",
+   "model": "model.foot",
+   "position": [
+    -5,
+    6.9,
+    -11
+   ]
+  },
+  {
+   "name": "lantern-37",
+   "model": "model.lantern",
+   "position": [
+    -4.15,
+    2.7,
+    -11
+   ]
+  },
+  {
+   "name": "lamp-38",
+   "position": [
+    -3.85,
+    2.7,
+    -11
+   ],
+   "set": {
+    "PointLight.color": "#ffac62",
+    "PointLight.intensity": 11,
+    "PointLight.range": 9,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "foot-39",
+   "model": "model.foot",
+   "position": [
+    5,
+    0.3,
+    -11
+   ]
+  },
+  {
+   "name": "column-40",
+   "model": "model.column",
+   "position": [
+    5,
+    3.5,
+    -11
+   ],
+   "rotation": [
+    200,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "foot-41",
+   "model": "model.foot",
+   "position": [
+    5,
+    6.9,
+    -11
+   ]
+  },
+  {
+   "name": "beam-42",
+   "model": "model.beam",
+   "position": [
+    5,
+    7.6,
+    -14
+   ]
+  },
+  {
+   "name": "foot-43",
+   "model": "model.foot",
+   "position": [
+    -5,
+    0.3,
+    -17
+   ]
+  },
+  {
+   "name": "column-44",
+   "model": "model.column",
+   "position": [
+    -5,
+    3.5,
+    -17
+   ],
+   "rotation": [
+    250,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "foot-45",
+   "model": "model.foot",
+   "position": [
+    -5,
+    6.9,
+    -17
+   ]
+  },
+  {
+   "name": "beam-46",
+   "model": "model.beam",
+   "position": [
+    -5,
+    7.6,
+    -20
+   ]
+  },
+  {
+   "name": "foot-47",
+   "model": "model.foot",
+   "position": [
+    5,
+    0.3,
+    -17
+   ]
+  },
+  {
+   "name": "column-48",
+   "model": "model.column",
+   "position": [
+    5,
+    3.5,
+    -17
+   ],
+   "rotation": [
+    250,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "foot-49",
+   "model": "model.foot",
+   "position": [
+    5,
+    6.9,
+    -17
+   ]
+  },
+  {
+   "name": "lantern-50",
+   "model": "model.lantern",
+   "position": [
+    4.15,
+    2.7,
+    -17
+   ]
+  },
+  {
+   "name": "lamp-51",
+   "position": [
+    3.85,
+    2.7,
+    -17
+   ],
+   "set": {
+    "PointLight.color": "#ffac62",
+    "PointLight.intensity": 11,
+    "PointLight.range": 9,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "foot-52",
+   "model": "model.foot",
+   "position": [
+    -5,
+    0.3,
+    -23
+   ]
+  },
+  {
+   "name": "column-53",
+   "model": "model.column",
+   "position": [
+    -5,
+    3.5,
+    -23
+   ],
+   "rotation": [
+    300,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "foot-54",
+   "model": "model.foot",
+   "position": [
+    -5,
+    6.9,
+    -23
+   ]
+  },
+  {
+   "name": "lantern-55",
+   "model": "model.lantern",
+   "position": [
+    -4.15,
+    2.7,
+    -23
+   ]
+  },
+  {
+   "name": "lamp-56",
+   "position": [
+    -3.85,
+    2.7,
+    -23
+   ],
+   "set": {
+    "PointLight.color": "#ffac62",
+    "PointLight.intensity": 11,
+    "PointLight.range": 9,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "foot-57",
+   "model": "model.foot",
+   "position": [
+    5,
+    0.3,
+    -23
+   ]
+  },
+  {
+   "name": "column-58",
+   "model": "model.column",
+   "position": [
+    5,
+    3.5,
+    -23
+   ],
+   "rotation": [
+    300,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "foot-59",
+   "model": "model.foot",
+   "position": [
+    5,
+    6.9,
+    -23
+   ]
+  },
+  {
+   "name": "step-60",
+   "model": "model.step",
+   "position": [
+    0,
+    0.12,
+    -31.0
+   ],
+   "scale": [
+    1.0,
+    1,
+    1.0
+   ]
+  },
+  {
+   "name": "step-61",
+   "model": "model.step",
+   "position": [
+    0,
+    0.42,
+    -31.4
+   ],
+   "scale": [
+    0.9166666666666666,
+    1,
+    0.8
+   ]
+  },
+  {
+   "name": "step-62",
+   "model": "model.step",
+   "position": [
+    0,
+    0.72,
+    -31.8
+   ],
+   "scale": [
+    0.8333333333333334,
+    1,
+    0.6
+   ]
+  },
+  {
+   "name": "step-63",
+   "model": "model.step",
+   "position": [
+    0,
+    1.02,
+    -32.2
+   ],
+   "scale": [
+    0.75,
+    1,
+    0.3999999999999999
+   ]
+  },
+  {
+   "name": "gate-64",
+   "model": "model.gate",
+   "position": [
+    0,
+    5,
+    -32
+   ]
+  },
+  {
+   "name": "foot-65",
+   "model": "model.foot",
+   "position": [
+    -3.6,
+    0.4,
+    -26
+   ]
+  },
+  {
+   "name": "bowl-66",
+   "model": "model.bowl",
+   "position": [
+    -3.6,
+    0.85,
+    -26
+   ]
+  },
+  {
+   "name": "lamp-67",
+   "position": [
+    -3.6,
+    1.5,
+    -25.6
+   ],
+   "set": {
+    "PointLight.color": "#ffa557",
+    "PointLight.intensity": 34,
+    "PointLight.range": 13,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "foot-68",
+   "model": "model.foot",
+   "position": [
+    3.6,
+    0.4,
+    -26
+   ]
+  },
+  {
+   "name": "bowl-69",
+   "model": "model.bowl",
+   "position": [
+    3.6,
+    0.85,
+    -26
+   ]
+  },
+  {
+   "name": "lamp-70",
+   "position": [
+    3.6,
+    1.5,
+    -25.6
+   ],
+   "set": {
+    "PointLight.color": "#ffa557",
+    "PointLight.intensity": 34,
+    "PointLight.range": 13,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "tree-1-71",
+   "model": "model.tree-1",
+   "position": [
+    16.238,
+    -0.1,
+    16.0
+   ],
+   "rotation": [
+    201.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-2-72",
+   "model": "model.tree-2",
+   "position": [
+    -23.787,
+    -0.1,
+    13.7
+   ],
+   "rotation": [
+    167.6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-1-73",
+   "model": "model.tree-1",
+   "position": [
+    17.125,
+    -0.1,
+    11.4
+   ],
+   "rotation": [
+    211.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-2-74",
+   "model": "model.tree-2",
+   "position": [
+    -11.955,
+    -0.1,
+    9.1
+   ],
+   "rotation": [
+    184.3,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-1-75",
+   "model": "model.tree-1",
+   "position": [
+    19.078,
+    -0.1,
+    6.8
+   ],
+   "rotation": [
+    285.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-2-76",
+   "model": "model.tree-2",
+   "position": [
+    -10.506,
+    -0.1,
+    4.5
+   ],
+   "rotation": [
+    109.2,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-1-77",
+   "model": "model.tree-1",
+   "position": [
+    10.451,
+    -0.1,
+    2.2
+   ],
+   "rotation": [
+    291.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-2-78",
+   "model": "model.tree-2",
+   "position": [
+    -20.095,
+    -0.1,
+    -0.1
+   ],
+   "rotation": [
+    15.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-1-79",
+   "model": "model.tree-1",
+   "position": [
+    24.715,
+    -0.1,
+    -2.4
+   ],
+   "rotation": [
+    347.3,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-2-80",
+   "model": "model.tree-2",
+   "position": [
+    -19.463,
+    -0.1,
+    -4.7
+   ],
+   "rotation": [
+    221.6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-1-81",
+   "model": "model.tree-1",
+   "position": [
+    11.52,
+    -0.1,
+    -7.0
+   ],
+   "rotation": [
+    5.4,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-2-82",
+   "model": "model.tree-2",
+   "position": [
+    -17.454,
+    -0.1,
+    -9.3
+   ],
+   "rotation": [
+    21.4,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-1-83",
+   "model": "model.tree-1",
+   "position": [
+    12.043,
+    -0.1,
+    -11.6
+   ],
+   "rotation": [
+    87.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-2-84",
+   "model": "model.tree-2",
+   "position": [
+    -9.481,
+    -0.1,
+    -13.9
+   ],
+   "rotation": [
+    167.0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-1-85",
+   "model": "model.tree-1",
+   "position": [
+    16.048,
+    -0.1,
+    -16.2
+   ],
+   "rotation": [
+    303.3,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-2-86",
+   "model": "model.tree-2",
+   "position": [
+    -17.306,
+    -0.1,
+    -18.5
+   ],
+   "rotation": [
+    230.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-1-87",
+   "model": "model.tree-1",
+   "position": [
+    16.996,
+    -0.1,
+    -20.8
+   ],
+   "rotation": [
+    238.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-2-88",
+   "model": "model.tree-2",
+   "position": [
+    -16.317,
+    -0.1,
+    -23.1
+   ],
+   "rotation": [
+    100.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-1-89",
+   "model": "model.tree-1",
+   "position": [
+    24.962,
+    -0.1,
+    -25.4
+   ],
+   "rotation": [
+    358.4,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-2-90",
+   "model": "model.tree-2",
+   "position": [
+    -22.443,
+    -0.1,
+    -27.7
+   ],
+   "rotation": [
+    254.8,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-1-91",
+   "model": "model.tree-1",
+   "position": [
+    14.044,
+    -0.1,
+    -30.0
+   ],
+   "rotation": [
+    82.7,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-2-92",
+   "model": "model.tree-2",
+   "position": [
+    -13.625,
+    -0.1,
+    -32.3
+   ],
+   "rotation": [
+    25.3,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-1-93",
+   "model": "model.tree-1",
+   "position": [
+    21.261,
+    -0.1,
+    -34.6
+   ],
+   "rotation": [
+    144.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-2-94",
+   "model": "model.tree-2",
+   "position": [
+    -22.545,
+    -0.1,
+    -36.9
+   ],
+   "rotation": [
+    139.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-1-95",
+   "model": "model.tree-1",
+   "position": [
+    24.329,
+    -0.1,
+    -39.2
+   ],
+   "rotation": [
+    305.0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "tree-2-96",
+   "model": "model.tree-2",
+   "position": [
+    -9.009,
+    -0.1,
+    -41.5
+   ],
+   "rotation": [
+    75.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-97",
+   "model": "model.block",
+   "position": [
+    21.252,
+    0.1,
+    -5.499
+   ],
+   "rotation": [
+    352.9,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-98",
+   "model": "model.rock",
+   "position": [
+    -7.713,
+    0.1,
+    14.348
+   ],
+   "rotation": [
+    226.6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-99",
+   "model": "model.rock",
+   "position": [
+    15.454,
+    0.1,
+    4.511
+   ],
+   "rotation": [
+    31.4,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-100",
+   "model": "model.block",
+   "position": [
+    -10.566,
+    0.1,
+    -30.204
+   ],
+   "rotation": [
+    272.9,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-101",
+   "model": "model.rock",
+   "position": [
+    -20.008,
+    0.1,
+    5.681
+   ],
+   "rotation": [
+    36.4,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-102",
+   "model": "model.rock",
+   "position": [
+    -22.565,
+    0.1,
+    -21.851
+   ],
+   "rotation": [
+    64.0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-103",
+   "model": "model.block",
+   "position": [
+    5.809,
+    0.1,
+    -4.371
+   ],
+   "rotation": [
+    68.6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-104",
+   "model": "model.rock",
+   "position": [
+    13.403,
+    0.1,
+    11.452
+   ],
+   "rotation": [
+    231.7,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-105",
+   "model": "model.rock",
+   "position": [
+    -20.074,
+    0.1,
+    -3.038
+   ],
+   "rotation": [
+    76.6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-106",
+   "model": "model.block",
+   "position": [
+    -13.329,
+    0.1,
+    -30.546
+   ],
+   "rotation": [
+    289.2,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-107",
+   "model": "model.rock",
+   "position": [
+    -11.818,
+    0.1,
+    -26.243
+   ],
+   "rotation": [
+    75.9,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-108",
+   "model": "model.rock",
+   "position": [
+    -7.852,
+    0.1,
+    -24.719
+   ],
+   "rotation": [
+    231.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-109",
+   "model": "model.block",
+   "position": [
+    -20.785,
+    0.1,
+    -31.465
+   ],
+   "rotation": [
+    76.8,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-110",
+   "model": "model.rock",
+   "position": [
+    -13.836,
+    0.1,
+    -20.634
+   ],
+   "rotation": [
+    118.4,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-111",
+   "model": "model.rock",
+   "position": [
+    -12.162,
+    0.1,
+    14.33
+   ],
+   "rotation": [
+    32.4,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-112",
+   "model": "model.block",
+   "position": [
+    6.84,
+    0.1,
+    5.849
+   ],
+   "rotation": [
+    216.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-113",
+   "model": "model.rock",
+   "position": [
+    -8.845,
+    0.1,
+    -4.66
+   ],
+   "rotation": [
+    345.3,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-114",
+   "model": "model.rock",
+   "position": [
+    -3.916,
+    0.1,
+    -10.729
+   ],
+   "rotation": [
+    311.9,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-115",
+   "model": "model.block",
+   "position": [
+    -17.156,
+    0.1,
+    10.293
+   ],
+   "rotation": [
+    327.0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-116",
+   "model": "model.rock",
+   "position": [
+    17.183,
+    0.1,
+    5.525
+   ],
+   "rotation": [
+    68.3,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-117",
+   "model": "model.rock",
+   "position": [
+    13.735,
+    0.1,
+    -29.02
+   ],
+   "rotation": [
+    70.8,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-118",
+   "model": "model.block",
+   "position": [
+    23.006,
+    0.1,
+    -26.109
+   ],
+   "rotation": [
+    217.3,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-119",
+   "model": "model.rock",
+   "position": [
+    -6.656,
+    0.1,
+    12.808
+   ],
+   "rotation": [
+    13.9,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-120",
+   "model": "model.rock",
+   "position": [
+    23.558,
+    0.1,
+    6.08
+   ],
+   "rotation": [
+    253.6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-121",
+   "model": "model.block",
+   "position": [
+    -13.893,
+    0.1,
+    -23.186
+   ],
+   "rotation": [
+    214.7,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-122",
+   "model": "model.rock",
+   "position": [
+    -12.289,
+    0.1,
+    9.228
+   ],
+   "rotation": [
+    259.3,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-123",
+   "model": "model.rock",
+   "position": [
+    -22.174,
+    0.1,
+    6.58
+   ],
+   "rotation": [
+    201.4,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-124",
+   "model": "model.block",
+   "position": [
+    18.706,
+    0.1,
+    -12.715
+   ],
+   "rotation": [
+    100.9,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-125",
+   "model": "model.rock",
+   "position": [
+    21.564,
+    0.1,
+    7.801
+   ],
+   "rotation": [
+    6.0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-126",
+   "model": "model.rock",
+   "position": [
+    -13.355,
+    0.1,
+    -4.285
+   ],
+   "rotation": [
+    21.8,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-127",
+   "model": "model.block",
+   "position": [
+    -17.445,
+    0.1,
+    -0.439
+   ],
+   "rotation": [
+    206.0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-128",
+   "model": "model.rock",
+   "position": [
+    -19.411,
+    0.1,
+    -0.107
+   ],
+   "rotation": [
+    320.7,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-129",
+   "model": "model.rock",
+   "position": [
+    24.342,
+    0.1,
+    -14.847
+   ],
+   "rotation": [
+    248.8,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-130",
+   "model": "model.block",
+   "position": [
+    6.915,
+    0.1,
+    10.983
+   ],
+   "rotation": [
+    12.6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-131",
+   "model": "model.rock",
+   "position": [
+    -24.413,
+    0.1,
+    -27.511
+   ],
+   "rotation": [
+    252.3,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-132",
+   "model": "model.rock",
+   "position": [
+    23.562,
+    0.1,
+    16.937
+   ],
+   "rotation": [
+    229.0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-133",
+   "model": "model.block",
+   "position": [
+    -3.982,
+    0.1,
+    -18.525
+   ],
+   "rotation": [
+    114.8,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-134",
+   "model": "model.rock",
+   "position": [
+    25.172,
+    0.1,
+    14.237
+   ],
+   "rotation": [
+    196.6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-135",
+   "model": "model.rock",
+   "position": [
+    13.628,
+    0.1,
+    -27.01
+   ],
+   "rotation": [
+    265.4,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-136",
+   "model": "model.block",
+   "position": [
+    12.162,
+    0.1,
+    -21.663
+   ],
+   "rotation": [
+    329.4,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-137",
+   "model": "model.rock",
+   "position": [
+    -9.719,
+    0.1,
+    -16.257
+   ],
+   "rotation": [
+    324.3,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-138",
+   "model": "model.rock",
+   "position": [
+    19.528,
+    0.1,
+    -2.858
+   ],
+   "rotation": [
+    284.6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-139",
+   "model": "model.block",
+   "position": [
+    19.193,
+    0.1,
+    -10.64
+   ],
+   "rotation": [
+    225.0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-140",
+   "model": "model.rock",
+   "position": [
+    -8.377,
+    0.1,
+    -11.134
+   ],
+   "rotation": [
+    219.2,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-141",
+   "model": "model.rock",
+   "position": [
+    -21.671,
+    0.1,
+    -13.97
+   ],
+   "rotation": [
+    357.6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-142",
+   "model": "model.block",
+   "position": [
+    19.911,
+    0.1,
+    -18.41
+   ],
+   "rotation": [
+    139.8,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-143",
+   "model": "model.rock",
+   "position": [
+    13.542,
+    0.1,
+    -11.048
+   ],
+   "rotation": [
+    158.6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-144",
+   "model": "model.rock",
+   "position": [
+    18.088,
+    0.1,
+    13.811
+   ],
+   "rotation": [
+    270.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-145",
+   "model": "model.block",
+   "position": [
+    -23.889,
+    0.1,
+    -12.064
+   ],
+   "rotation": [
+    173.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-146",
+   "model": "model.rock",
+   "position": [
+    -15.07,
+    0.1,
+    -16.917
+   ],
+   "rotation": [
+    179.0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-147",
+   "model": "model.rock",
+   "position": [
+    8.238,
+    0.1,
+    -28.023
+   ],
+   "rotation": [
+    92.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-148",
+   "model": "model.block",
+   "position": [
+    -24.702,
+    0.1,
+    2.948
+   ],
+   "rotation": [
+    244.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-149",
+   "model": "model.rock",
+   "position": [
+    -16.287,
+    0.1,
+    9.52
+   ],
+   "rotation": [
+    326.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-150",
+   "model": "model.rock",
+   "position": [
+    10.24,
+    0.1,
+    -4.097
+   ],
+   "rotation": [
+    321.0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-151",
+   "model": "model.block",
+   "position": [
+    -10.814,
+    0.1,
+    -15.295
+   ],
+   "rotation": [
+    71.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-152",
+   "model": "model.rock",
+   "position": [
+    -6.241,
+    0.1,
+    -22.299
+   ],
+   "rotation": [
+    329.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-153",
+   "model": "model.rock",
+   "position": [
+    19.932,
+    0.1,
+    -1.221
+   ],
+   "rotation": [
+    209.9,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-154",
+   "model": "model.block",
+   "position": [
+    -11.275,
+    0.1,
+    11.191
+   ],
+   "rotation": [
+    178.7,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-155",
+   "model": "model.rock",
+   "position": [
+    18.032,
+    0.1,
+    -24.436
+   ],
+   "rotation": [
+    256.0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-156",
+   "model": "model.rock",
+   "position": [
+    23.0,
+    0.1,
+    4.16
+   ],
+   "rotation": [
+    60.9,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-157",
+   "model": "model.block",
+   "position": [
+    -5.371,
+    0.1,
+    4.242
+   ],
+   "rotation": [
+    77.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-158",
+   "model": "model.rock",
+   "position": [
+    -6.985,
+    0.1,
+    -13.287
+   ],
+   "rotation": [
+    177.8,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-159",
+   "model": "model.rock",
+   "position": [
+    -11.324,
+    0.1,
+    -23.956
+   ],
+   "rotation": [
+    353.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-160",
+   "model": "model.block",
+   "position": [
+    -5.291,
+    0.1,
+    14.266
+   ],
+   "rotation": [
+    11.3,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-161",
+   "model": "model.rock",
+   "position": [
+    19.604,
+    0.1,
+    15.926
+   ],
+   "rotation": [
+    255.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-162",
+   "model": "model.rock",
+   "position": [
+    6.306,
+    0.1,
+    2.548
+   ],
+   "rotation": [
+    284.9,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-163",
+   "model": "model.block",
+   "position": [
+    -24.359,
+    0.1,
+    11.206
+   ],
+   "rotation": [
+    163.7,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-164",
+   "model": "model.rock",
+   "position": [
+    -24.112,
+    0.1,
+    -23.483
+   ],
+   "rotation": [
+    85.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-165",
+   "model": "model.rock",
+   "position": [
+    -19.002,
+    0.1,
+    15.653
+   ],
+   "rotation": [
+    226.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-166",
+   "model": "model.block",
+   "position": [
+    -5.555,
+    0.1,
+    -13.498
+   ],
+   "rotation": [
+    235.8,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-167",
+   "model": "model.rock",
+   "position": [
+    16.725,
+    0.1,
+    -29.923
+   ],
+   "rotation": [
+    246.4,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-168",
+   "model": "model.rock",
+   "position": [
+    -16.429,
+    0.1,
+    -5.757
+   ],
+   "rotation": [
+    64.3,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-169",
+   "model": "model.block",
+   "position": [
+    -24.726,
+    0.1,
+    -5.61
+   ],
+   "rotation": [
+    257.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-170",
+   "model": "model.rock",
+   "position": [
+    -17.32,
+    0.1,
+    4.382
+   ],
+   "rotation": [
+    124.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-171",
+   "model": "model.rock",
+   "position": [
+    11.882,
+    0.1,
+    -8.021
+   ],
+   "rotation": [
+    221.2,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-172",
+   "model": "model.block",
+   "position": [
+    14.473,
+    0.1,
+    -1.676
+   ],
+   "rotation": [
+    285.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-173",
+   "model": "model.rock",
+   "position": [
+    21.074,
+    0.1,
+    13.64
+   ],
+   "rotation": [
+    335.7,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-174",
+   "model": "model.rock",
+   "position": [
+    12.985,
+    0.1,
+    11.505
+   ],
+   "rotation": [
+    163.3,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-175",
+   "model": "model.block",
+   "position": [
+    8.724,
+    0.1,
+    -27.498
+   ],
+   "rotation": [
+    135.6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-176",
+   "model": "model.rock",
+   "position": [
+    6.228,
+    0.1,
+    -25.966
+   ],
+   "rotation": [
+    286.8,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-177",
+   "model": "model.rock",
+   "position": [
+    22.747,
+    0.1,
+    -5.185
+   ],
+   "rotation": [
+    234.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-178",
+   "model": "model.block",
+   "position": [
+    -16.185,
+    0.1,
+    -18.097
+   ],
+   "rotation": [
+    294.6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-179",
+   "model": "model.rock",
+   "position": [
+    9.431,
+    0.1,
+    -17.883
+   ],
+   "rotation": [
+    76.8,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-180",
+   "model": "model.rock",
+   "position": [
+    20.799,
+    0.1,
+    -31.025
+   ],
+   "rotation": [
+    351.8,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-181",
+   "model": "model.block",
+   "position": [
+    4.826,
+    0.1,
+    -21.539
+   ],
+   "rotation": [
+    115.3,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-182",
+   "model": "model.rock",
+   "position": [
+    21.24,
+    0.1,
+    -24.789
+   ],
+   "rotation": [
+    125.5,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-183",
+   "model": "model.rock",
+   "position": [
+    -21.558,
+    0.1,
+    -4.045
+   ],
+   "rotation": [
+    198.1,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "block-184",
+   "model": "model.block",
+   "position": [
+    15.002,
+    0.1,
+    -6.372
+   ],
+   "rotation": [
+    10.2,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-185",
+   "model": "model.rock",
+   "position": [
+    16.802,
+    0.1,
+    14.797
+   ],
+   "rotation": [
+    287.9,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "rock-186",
+   "model": "model.rock",
+   "position": [
+    -17.593,
+    0.1,
+    1.25
+   ],
+   "rotation": [
+    283.6,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "figure-187",
+   "model": "model.figure",
+   "position": [
+    0.9,
+    0,
+    3
+   ]
+  },
+  {
+   "name": "spark-188",
+   "model": "model.spark",
+   "position": [
+    -8.628,
+    0.668,
+    -3.529
+   ]
+  },
+  {
+   "name": "lamp-189",
+   "position": [
+    -8.628,
+    0.668,
+    -3.529
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-190",
+   "model": "model.spark",
+   "position": [
+    5.366,
+    1.912,
+    -9.06
+   ]
+  },
+  {
+   "name": "lamp-191",
+   "position": [
+    5.366,
+    1.912,
+    -9.06
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-192",
+   "model": "model.spark",
+   "position": [
+    10.698,
+    1.287,
+    -17.373
+   ]
+  },
+  {
+   "name": "lamp-193",
+   "position": [
+    10.698,
+    1.287,
+    -17.373
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-194",
+   "model": "model.spark",
+   "position": [
+    -9.935,
+    0.799,
+    -3.853
+   ]
+  },
+  {
+   "name": "lamp-195",
+   "position": [
+    -9.935,
+    0.799,
+    -3.853
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-196",
+   "model": "model.spark",
+   "position": [
+    -5.036,
+    1.712,
+    -7.444
+   ]
+  },
+  {
+   "name": "lamp-197",
+   "position": [
+    -5.036,
+    1.712,
+    -7.444
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-198",
+   "model": "model.spark",
+   "position": [
+    0.547,
+    1.919,
+    -4.919
+   ]
+  },
+  {
+   "name": "lamp-199",
+   "position": [
+    0.547,
+    1.919,
+    -4.919
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-200",
+   "model": "model.spark",
+   "position": [
+    -4.519,
+    1.086,
+    -14.048
+   ]
+  },
+  {
+   "name": "lamp-201",
+   "position": [
+    -4.519,
+    1.086,
+    -14.048
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-202",
+   "model": "model.spark",
+   "position": [
+    9.613,
+    0.775,
+    -14.225
+   ]
+  },
+  {
+   "name": "lamp-203",
+   "position": [
+    9.613,
+    0.775,
+    -14.225
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-204",
+   "model": "model.spark",
+   "position": [
+    11.243,
+    1.344,
+    -5.336
+   ]
+  },
+  {
+   "name": "lamp-205",
+   "position": [
+    11.243,
+    1.344,
+    -5.336
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-206",
+   "model": "model.spark",
+   "position": [
+    -7.177,
+    1.365,
+    -3.102
+   ]
+  },
+  {
+   "name": "lamp-207",
+   "position": [
+    -7.177,
+    1.365,
+    -3.102
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-208",
+   "model": "model.spark",
+   "position": [
+    2.525,
+    0.45,
+    -18.021
+   ]
+  },
+  {
+   "name": "lamp-209",
+   "position": [
+    2.525,
+    0.45,
+    -18.021
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-210",
+   "model": "model.spark",
+   "position": [
+    0.384,
+    1.121,
+    -12.634
+   ]
+  },
+  {
+   "name": "lamp-211",
+   "position": [
+    0.384,
+    1.121,
+    -12.634
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-212",
+   "model": "model.spark",
+   "position": [
+    1.509,
+    1.284,
+    -9.112
+   ]
+  },
+  {
+   "name": "lamp-213",
+   "position": [
+    1.509,
+    1.284,
+    -9.112
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-214",
+   "model": "model.spark",
+   "position": [
+    -10.418,
+    1.37,
+    -0.241
+   ]
+  },
+  {
+   "name": "lamp-215",
+   "position": [
+    -10.418,
+    1.37,
+    -0.241
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-216",
+   "model": "model.spark",
+   "position": [
+    10.965,
+    2.062,
+    4.385
+   ]
+  },
+  {
+   "name": "lamp-217",
+   "position": [
+    10.965,
+    2.062,
+    4.385
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-218",
+   "model": "model.spark",
+   "position": [
+    -0.644,
+    0.629,
+    -0.878
+   ]
+  },
+  {
+   "name": "lamp-219",
+   "position": [
+    -0.644,
+    0.629,
+    -0.878
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-220",
+   "model": "model.spark",
+   "position": [
+    7.577,
+    2.021,
+    -2.249
+   ]
+  },
+  {
+   "name": "lamp-221",
+   "position": [
+    7.577,
+    2.021,
+    -2.249
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-222",
+   "model": "model.spark",
+   "position": [
+    -4.387,
+    0.745,
+    -6.773
+   ]
+  },
+  {
+   "name": "lamp-223",
+   "position": [
+    -4.387,
+    0.745,
+    -6.773
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-224",
+   "model": "model.spark",
+   "position": [
+    10.206,
+    0.633,
+    -11.937
+   ]
+  },
+  {
+   "name": "lamp-225",
+   "position": [
+    10.206,
+    0.633,
+    -11.937
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-226",
+   "model": "model.spark",
+   "position": [
+    -11.453,
+    0.749,
+    5.728
+   ]
+  },
+  {
+   "name": "lamp-227",
+   "position": [
+    -11.453,
+    0.749,
+    5.728
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-228",
+   "model": "model.spark",
+   "position": [
+    4.489,
+    0.98,
+    1.629
+   ]
+  },
+  {
+   "name": "lamp-229",
+   "position": [
+    4.489,
+    0.98,
+    1.629
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-230",
+   "model": "model.spark",
+   "position": [
+    2.874,
+    0.589,
+    -10.389
+   ]
+  },
+  {
+   "name": "lamp-231",
+   "position": [
+    2.874,
+    0.589,
+    -10.389
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-232",
+   "model": "model.spark",
+   "position": [
+    -9.053,
+    1.319,
+    4.982
+   ]
+  },
+  {
+   "name": "lamp-233",
+   "position": [
+    -9.053,
+    1.319,
+    4.982
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  },
+  {
+   "name": "spark-234",
+   "model": "model.spark",
+   "position": [
+    -7.255,
+    1.355,
+    -0.977
+   ]
+  },
+  {
+   "name": "lamp-235",
+   "position": [
+    -7.255,
+    1.355,
+    -0.977
+   ],
+   "set": {
+    "PointLight.color": "#7affdd",
+    "PointLight.intensity": 0.5,
+    "PointLight.range": 2.6,
+    "PointLight.castsShadows": false
+   }
+  }
+ ]
+}

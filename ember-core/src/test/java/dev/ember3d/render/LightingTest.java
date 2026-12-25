@@ -36,6 +36,27 @@ class LightingTest {
     }
 
     @Test
+    void theSunsMapsAndTheNumberOfLightsAreCheckedToo() {
+        Lighting l = new Lighting();
+        assertThat(l.cascades).as("0: the graphics level's number").isZero();
+        l.cascades = 5;
+        assertThat(l.problem()).isEqualTo("Lighting.cascades must be 0 (the graphics level's number) to 4, got 5");
+        l.clamp();
+        assertThat(l.cascades).isEqualTo(4);
+        l.mostLights = 300;
+        assertThat(l.problem()).isEqualTo("Lighting.mostLights must be from 0 to 256, got 300");
+        l.clamp();
+        assertThat(l.mostLights).isEqualTo(256);
+        l.cascadeSplit = Float.NaN;
+        assertThat(l.problem()).isEqualTo("Lighting.cascadeSplit must be from 0 to 1, got NaN");
+        l.clamp();
+        assertThat(l.problem()).isNull();
+        l.cascadeSplit = 0f;
+        assertThat(l.reset().cascades).isZero();
+        assertThat(l.cascadeSplit).isEqualTo(0.7f);
+    }
+
+    @Test
     void lowFogAndSoftShadowsAreCheckedToo() {
         Lighting l = new Lighting();
         l.fogLowTop = -3f;

@@ -1,0 +1,179 @@
+{
+ "version": 1,
+ "assets": [
+  {
+   "id": "model.ground",
+   "path": "models/temple/ground.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.floor",
+   "path": "models/temple/floor.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.column",
+   "path": "models/temple/column.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.stump",
+   "path": "models/temple/stump.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.foot",
+   "path": "models/temple/foot.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.beam",
+   "path": "models/temple/beam.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.lantern",
+   "path": "models/temple/lantern.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.step",
+   "path": "models/temple/step.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.gate",
+   "path": "models/temple/gate.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.bowl",
+   "path": "models/temple/bowl.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.tree-1",
+   "path": "models/temple/tree-1.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.tree-2",
+   "path": "models/temple/tree-2.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.rock",
+   "path": "models/temple/rock.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.block",
+   "path": "models/temple/block.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.spark",
+   "path": "models/temple/spark.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.figure",
+   "path": "models/temple/figure.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.box",
+   "path": "models/box.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.ball",
+   "path": "models/ball.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.pawn",
+   "path": "models/pawn.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "material.toon",
+   "path": "materials/toon.material.json",
+   "type": "material",
+   "group": "global"
+  },
+  {
+   "id": "map.temple",
+   "path": "maps/temple.map.json",
+   "type": "json",
+   "group": "global"
+  },
+  {
+   "id": "env.temple",
+   "path": "environments/temple.env.json",
+   "type": "environment",
+   "group": "global"
+  },
+  {
+   "id": "env.noon",
+   "path": "environments/noon.env.json",
+   "type": "environment",
+   "group": "global"
+  },
+  {
+   "id": "env.dusk",
+   "path": "environments/dusk.env.json",
+   "type": "environment",
+   "group": "global"
+  },
+  {
+   "id": "env.midnight",
+   "path": "environments/midnight.env.json",
+   "type": "environment",
+   "group": "global"
+  },
+  {
+   "id": "env.dawn",
+   "path": "environments/dawn.env.json",
+   "type": "environment",
+   "group": "global"
+  },
+  {
+   "id": "env.all",
+   "path": "environments/all.env.json",
+   "type": "environment",
+   "group": "global"
+  },
+  {
+   "id": "env.plain",
+   "path": "environments/plain.env.json",
+   "type": "environment",
+   "group": "global"
+  },
+  {
+   "id": "env.night",
+   "path": "environments/night.env.json",
+   "type": "environment",
+   "group": "global"
+  }
+ ]
+}

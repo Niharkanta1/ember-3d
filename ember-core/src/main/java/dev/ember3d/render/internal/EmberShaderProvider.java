@@ -19,7 +19,7 @@ import net.mgsx.gltf.scene3d.shaders.PBRShaderProvider;
  * supplies the GLSL of the shader the part's {@link EmberMaterialAttribute} names. A variant that fails to compile is
  * logged with file and line, and drawn with the error shader in dev runs or the shader's fallback in release builds.
  */
-final class EmberShaderProvider extends PBRShaderProvider {
+class EmberShaderProvider extends PBRShaderProvider {
 
     private static final Log LOG = Log.get("render");
     /** The define of instanced variants (F3-018, {@code ember/instancing.glsl}). */
@@ -150,7 +150,7 @@ final class EmberShaderProvider extends PBRShaderProvider {
         return shader;
     }
 
-    private EmberShader compile(Renderable renderable, PBRShaderConfig config, String prefix, ShaderEntry key,
+    EmberShader compile(Renderable renderable, PBRShaderConfig config, String prefix, ShaderEntry key,
             ShaderEntry source) {
         if (source.problem != null) {
             report(source, prefix, source.problem);
@@ -235,10 +235,14 @@ final class EmberShaderProvider extends PBRShaderProvider {
         if (!failed.add(source.id + "\n" + prefix)) {
             return;
         }
-        String outcome = library.devMode() ? "drawing the error shader (dev run)"
+        LOG.error("Shader '" + source.id + "' failed to compile for variant [" + variant(prefix) + "]; "
+                + instead(source) + ":\n" + details);
+    }
+
+    /** What happens when a shader does not compile, for the log. */
+    String instead(ShaderEntry source) {
+        return library.devMode() ? "drawing the error shader (dev run)"
                 : "using its fallback '" + source.compileFallback + "'";
-        LOG.error("Shader '" + source.id + "' failed to compile for variant [" + variant(prefix) + "]; " + outcome
-                + ":\n" + details);
     }
 
     /** The variant's defines, short: "skinningFlag? numBones=..." without the version line. */

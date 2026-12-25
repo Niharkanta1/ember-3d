@@ -13,6 +13,22 @@ uniform vec4 u_emberShadeArea;       // its corner, 1 / its size in metres
 // material's blending and alpha test (alpha from baseColor), and the clipping plane.
 void ember_writeColor(vec3 color, vec4 baseColor)
 {
+#ifdef emberFirstPassFlag
+	// The first pass (F3-157): only where the surface is and which way it faces. Where a cut-out thing lets a little
+	// through, what is behind it must still be drawn.
+#if defined(blendedFlag) && defined(alphaTestFlag)
+	if (baseColor.a * u_opacity < 0.996 || baseColor.a * u_opacity <= u_alphaTest)
+		discard;
+#endif
+	applyClippingPlane();
+#ifndef normalFlag
+	out_FragColor = vec4(0.5, 0.5, 0.5, 0.0);
+#elif defined(tangentFlag)
+	out_FragColor = vec4(normalize(v_TBN[2]) * 0.5 + 0.5, 1.0);
+#else
+	out_FragColor = vec4(normalize(v_normal) * 0.5 + 0.5, 1.0);
+#endif
+#else
 	color = mix(color, u_modelFlash.rgb, u_modelFlash.a);
 #ifdef emberGroundShadeFlag
 	float shade = texture(u_emberShade, (v_position.xz - u_emberShadeArea.xy) * u_emberShadeArea.zw).r;
@@ -34,4 +50,5 @@ void ember_writeColor(vec3 color, vec4 baseColor)
 	out_FragColor.a = 1.0;
 #endif
 	applyClippingPlane();
+#endif
 }

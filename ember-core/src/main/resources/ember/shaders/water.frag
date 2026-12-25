@@ -16,6 +16,9 @@ vec3 ember_waterLight(vec3 n)
 	vec3 light = vec3(0.0);
 #if numDirectionalLights > 0
 	for (int i = 0; i < numDirectionalLights; i++) {
+#ifdef emberCloudShadowFlag
+		if (i == 1) light *= ember_cloudShadow();   // which is the first one's so far
+#endif
 		light += u_dirLights[i].color * EMBER_DIFFUSE_TERM(clamp(dot(n, normalize(-u_dirLights[i].direction)), 0.0,
 				1.0));
 	}

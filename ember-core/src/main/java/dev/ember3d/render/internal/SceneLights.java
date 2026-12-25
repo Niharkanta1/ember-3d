@@ -55,9 +55,9 @@ public final class SceneLights implements Disposable {
         }
     }
 
-    /** The slots of a tier (F3-013 table). */
+    /** The slots of a tier (F3-013 table). SEMIREALISTIC has none for lamps: they come from {@link LampLists}. */
     public static Slots slots(QualityTier tier) {
-        return tier == QualityTier.SEMIREALISTIC ? new Slots(4, 8, 4) : new Slots(2, 4, 2);
+        return tier == QualityTier.SEMIREALISTIC ? new Slots(4, 0, 0) : new Slots(2, 4, 2);
     }
 
     /** Direction of the default sun. */
@@ -70,6 +70,26 @@ public final class SceneLights implements Disposable {
 
     private static final Log LOG = Log.get("render");
     private static final Vector3 FORWARD = new Vector3(0f, 0f, 1f);
+
+    /** The shadows of the tier that has cascades and shadows of lamps (F3-155), or null. */
+    final ShadowMaps maps;
+    /** The lamps of a view on the same tier (F3-156), or null. */
+    final LampLists lamps;
+    private final IntArray spotIds = new IntArray();
+    private final IntArray pointIds = new IntArray();
+    /** How much each light's shadow matters before its distance is looked at; 0 casts none. */
+    private final FloatArray spotWants = new FloatArray();
+    private final FloatArray pointWants = new FloatArray();
+    private final FloatArray spotAngles = new FloatArray();
+    private final FloatArray spotFog = new FloatArray();
+    private final FloatArray pointFog = new FloatArray();
+    /** Lit fog on the tier that has it, and moon and clouds (F3-166); null in tests without them. */
+    LitFogCells fog;
+    NightSky night;
+    private final DirectionalLightEx moon = new DirectionalLightEx();
+    /** The strength of all shadows of the first light: less where sun and moon are about to change over. */
+    private float firstSure = 1f;
+    private float lastDelta;
 
     /** Seconds of the game's time, for {@link Flicker}. */
     private double time;
@@ -135,6 +155,8 @@ public final class SceneLights implements Disposable {
     public SceneLights(QualityTier tier, IntFunction<DirectionalShadowLight> shadowFactory) {
         this.slots = slots(tier);
         this.surroundings = tier != QualityTier.LOW_POLY;
+        this.maps = tier != QualityTier.LOW_POLY ? new ShadowMaps() : null;
+        this.lamps = maps != null ? new LampLists() : null;
         this.shadowFactory = shadowFactory;
     }
 
@@ -159,9 +181,15 @@ public final class SceneLights implements Disposable {
         check(lighting, devMode);
         if (world != familiesOf) {
             familiesOf = world;
+            if (maps != null) {
+                maps.clear();
+            }
             directionalFamily = world.family(Transform.class, dev.ember3d.render.DirectionalLight.class);
             pointFamily = world.family(Transform.class, PointLight.class);
             spotFamily = world.family(Transform.class, SpotLight.class);
+        }
+        if (lamps != null) {
+            lamps.most = lighting.mostLights;
         }
         gatherDirectional(world, alpha, devMode);
         gatherPoints(world, alpha, devMode);
@@ -179,7 +207,15 @@ public final class SceneLights implements Disposable {
             directional.insert(firstCasts ? 1 : 0, sun);
             firstCasts = true;
         }
-        placeShadow(lighting, v[EnvironmentStage.SHADOW_DISTANCE], camera);
+        moon(stage, v);
+        if (directional.size > 0 && (directional.first() == sun || directional.first() == moon)) {
+            v[EnvironmentStage.SHADOW_STRENGTH] *= grazing(directional.first().direction.y);
+        }
+        if (maps == null) {
+            placeShadow(lighting, v[EnvironmentStage.SHADOW_DISTANCE], camera);
+        } else {
+            placeMaps(lighting, v, camera);
+        }
         while (directional.size > slots.directional) {
             directional.pop();
         }
@@ -211,7 +247,7 @@ public final class SceneLights implements Disposable {
         env.set(directionalAttribute);
         env.set(noPoints);
         env.set(noSpots);
-        extras(stage, env);
+        extras(stage, env, world, alpha);
         if (stage.look.fog) {
             if (!stage.plain()) {
                 stage.screen(EnvironmentStage.FOG_COLOR, fogColor.color);   // fog is mixed in after gamma
@@ -228,13 +264,72 @@ public final class SceneLights implements Disposable {
         } else {
             env.remove(ColorAttribute.Fog | FogAttribute.FogEquation);
         }
-        if (shadowing) {
+        if (shadowing && maps == null) {
             shadowBias.value = depthBias(lighting.shadowBias, v[EnvironmentStage.SHADOW_DISTANCE]);
             env.set(shadowBias);
         } else {
             env.remove(PBRFloatAttribute.ShadowBias);
         }
     }
+
+    /**
+     * The environment's moon (F3-166) after its sun, or before it when it is the brighter one, which has the shadows.
+     * Where both are about as bright, shadows fade, so that nothing jumps when they change places.
+     */
+    private void moon(EnvironmentStage stage, float[] v) {
+        firstSure = 1f;
+        float shines = v[EnvironmentStage.MOON_INTENSITY] * NightSky.rise(v[EnvironmentStage.MOON_DIRECTION + 1]);
+        if (!stage.look.moon || !(shines > 0f)) {
+            return;
+        }
+        moon.direction.set(v[EnvironmentStage.MOON_DIRECTION], v[EnvironmentStage.MOON_DIRECTION + 1],
+                v[EnvironmentStage.MOON_DIRECTION + 2]);
+        moon.color.set(v[EnvironmentStage.MOON_COLOR], v[EnvironmentStage.MOON_COLOR + 1],
+                v[EnvironmentStage.MOON_COLOR + 2], 1f);
+        moon.intensity = shines;
+        int at = stage.look.sun ? directional.indexOf(sun, true) : -1;
+        if (at < 0) {
+            directional.insert(firstCasts ? 1 : 0, moon);
+            firstCasts = true;
+            return;
+        }
+        float day = brightness(sun);
+        float night = brightness(moon);
+        directional.insert(night > day ? at : at + 1, moon);
+        if (at == 0) {
+            firstSure = Math.min(1f, 2f * Math.abs(day - night) / Math.max(day, night));
+            v[EnvironmentStage.SHADOW_STRENGTH] *= firstSure;
+        }
+    }
+
+    /**
+     * How much of its shadows a sun or a moon keeps that stands at the horizon: none, because flat ground would lie
+     * half in its own shadow. Above 4 degrees it has all of them.
+     */
+    static float grazing(float y) {
+        float t = Math.max(0f, Math.min(1f, (Math.abs(y) - 0.03f) / 0.04f));
+        return t * t * (3f - 2f * t);
+    }
+
+    private static float brightness(DirectionalLightEx l) {
+        return l.intensity * Math.max(l.color.r, Math.max(l.color.g, l.color.b));
+    }
+
+    /** gdx-gltf's lights have an intensity, libGDX's have none. */
+    static float intensity(DirectionalLight light) {
+        return light instanceof DirectionalLightEx ? ((DirectionalLightEx) light).intensity : 1f;
+    }
+
+    /** The light from all around that fog gives on (F3-166), without sun and lamps. */
+    void fogAmbient(Vector3 out) {
+        out.set(ambient.color.r, ambient.color.g, ambient.color.b).mulAdd(below, 0.5f);
+        out.scl(1f - skyLight).add(skyMean[0] * skyLight * skyIntensity, skyMean[1] * skyLight * skyIntensity,
+                skyMean[2] * skyLight * skyIntensity);
+        out.set(Math.max(0f, out.x), Math.max(0f, out.y), Math.max(0f, out.z));
+    }
+
+    /** {@code SkyLight.intensity}. */
+    float skyIntensity = 1f;
 
     /** The level's own lights brighter or darker (F3-153); they were gathered anew for this. */
     private void scale(float by) {
@@ -284,6 +379,7 @@ public final class SceneLights implements Disposable {
 
     /** Moves {@link Flicker} on. */
     public void advance(float delta) {
+        lastDelta = delta;
         time += delta;
     }
 
@@ -375,6 +471,9 @@ public final class SceneLights implements Disposable {
     private void gatherPoints(World world, float alpha, boolean devMode) {
         points.clear();
         pointRanges.clear();
+        pointIds.clear();
+        pointWants.clear();
+        pointFog.clear();
         IntArray entities = pointFamily.entities();
         for (int i = 0; i < entities.size; i++) {
             int e = entities.get(i);
@@ -397,6 +496,9 @@ public final class SceneLights implements Disposable {
             light.intensity = c.intensity * flicker(world, e, light.position);
             points.add(light);
             pointRanges.add(c.range);
+            pointIds.add(e);
+            pointWants.add(wants(c.castsShadows, c.intensity, c.color, c.shadowImportance));
+            pointFog.add(Math.max(0f, c.fogAmount));
         }
         dropStale(pointObjects, world, pointFamily, PointLight.class);
         int more = effects == null ? 0 : effects.lights();
@@ -441,6 +543,10 @@ public final class SceneLights implements Disposable {
     private void gatherSpots(World world, float alpha, boolean devMode) {
         spots.clear();
         spotRanges.clear();
+        spotIds.clear();
+        spotWants.clear();
+        spotFog.clear();
+        spotAngles.clear();
         IntArray entities = spotFamily.entities();
         for (int i = 0; i < entities.size; i++) {
             int e = entities.get(i);
@@ -473,6 +579,10 @@ public final class SceneLights implements Disposable {
             light.setConeDeg(c.outerAngle, Math.min(c.innerAngle, c.outerAngle * 0.999f));
             spots.add(light);
             spotRanges.add(c.range);
+            spotIds.add(e);
+            spotAngles.add(c.outerAngle);
+            spotWants.add(wants(c.castsShadows, c.intensity, c.color, c.shadowImportance));
+            spotFog.add(Math.max(0f, c.fogAmount));
         }
         dropStale(spotObjects, world, spotFamily, SpotLight.class);
     }
@@ -551,8 +661,58 @@ public final class SceneLights implements Disposable {
         shadowing = true;
     }
 
+    /** Without its {@link Flicker}, which would make lamps change places. */
+    private static float wants(boolean casts, float intensity, Color color, float importance) {
+        return !casts ? 0f : intensity * Math.max(color.r, Math.max(color.g, color.b)) * Math.max(0f, importance);
+    }
+
+    /** Places the sun's maps and gives lamps their places (F3-155). */
+    private void placeMaps(Lighting lighting, float[] v, Camera camera) {
+        shadowing = false;
+        maps.begin();
+        if (!lighting.shadows) {
+            maps.spots.clear();
+            maps.points.clear();
+            return;
+        }
+        if (directional.size > 0 && firstCasts) {
+            int size = lighting.shadowMapSize != 0 ? lighting.shadowMapSize : levelShadowMapSize;
+            center.set(directional.first().direction).nor();
+            maps.sun(camera, center, lighting, v[EnvironmentStage.SHADOW_DISTANCE], size,
+                    v[EnvironmentStage.SHADOW_SOFTNESS], v[EnvironmentStage.SHADOW_STRENGTH]);
+            shadowing = true;
+        }
+        for (int i = 0; i < spotIds.size; i++) {
+            offer(maps.spots, spotIds.get(i), spotWants.get(i), spots.get(i).position, spotRanges.get(i), camera);
+        }
+        for (int i = 0; i < pointIds.size; i++) {
+            offer(maps.points, pointIds.get(i), pointWants.get(i), points.get(i).position, pointRanges.get(i), camera);
+        }
+        maps.spots.assign(maps.spotLimit, lastDelta, maps.around);
+        maps.points.assign(maps.pointLimit, lastDelta, maps.around);
+        for (int i = 0; i < spotIds.size; i++) {
+            int place = maps.spots.place(spotIds.get(i));
+            if (place != ShadowPlaces.NONE) {
+                SpotLightEx light = spots.get(i);
+                maps.spot(place, light.position, light.direction, spotAngles.get(i), spotRanges.get(i));
+            }
+        }
+        for (int i = 0; i < pointIds.size; i++) {
+            int place = maps.points.place(pointIds.get(i));
+            if (place != ShadowPlaces.NONE) {
+                maps.point(place, points.get(i).position, pointRanges.get(i));
+            }
+        }
+    }
+
+    private void offer(ShadowPlaces places, int id, float wants, Vector3 at, float range, Camera camera) {
+        if (wants > 0f && (maps.around || camera.frustum.sphereInFrustum(at, range))) {
+            places.offer(id, ShadowPlaces.score(wants, 1f, range, at.dst(camera.position)));
+        }
+    }
+
     /** Works out {@link #extras} for this frame. */
-    private void extras(EnvironmentStage stage, Environment env) {
+    private void extras(EnvironmentStage stage, Environment env, World world, float alpha) {
         EnvironmentStage.Look look = stage.look;
         float[] v = look.v;
         int bits = 0;
@@ -576,7 +736,9 @@ public final class SceneLights implements Disposable {
                 bits |= look.pictures[i].small == null ? 0 : ExtrasAttribute.FOG_PICTURES;
             }
         }
-        if (shadowing) {
+        if (maps != null) {
+            bits |= ExtrasAttribute.SHADOW_MAPS | (shadowing ? ExtrasAttribute.CASCADES : 0);
+        } else if (shadowing) {
             int softness = Math.round(v[EnvironmentStage.SHADOW_SOFTNESS]);
             extras.shadowStrength = v[EnvironmentStage.SHADOW_STRENGTH];
             bits += softness * ExtrasAttribute.SOFTNESS;
@@ -589,6 +751,13 @@ public final class SceneLights implements Disposable {
         }
         if (groundShade) {
             bits |= ExtrasAttribute.GROUND_SHADE;
+        }
+        if (fog != null && fog.gather(world, alpha)) {
+            bits |= ExtrasAttribute.LIT_FOG;
+        }
+        if (night != null) {
+            night.shade(directional.size == 0 ? null : directional.first().direction, firstSure);
+            bits |= night.shades() ? ExtrasAttribute.CLOUD_SHADOWS : 0;
         }
         extras.bits = bits;
         if (bits == 0) {
@@ -638,6 +807,31 @@ public final class SceneLights implements Disposable {
         }
     }
 
+    /** Chooses the lights of a model, on a tier with slots. */
+    void choose(ModelLights ml, float radius) {
+        if (lamps == null) {
+            choose(ml.x, ml.y, ml.z, radius, ml.points, ml.spots);
+        }
+    }
+
+    /** Makes the lists of the lamps in a view (F3-156), right before it is drawn; {@code none} leaves all out. */
+    void view(Camera camera, boolean none, boolean devMode) {
+        lamps.begin(camera);
+        for (int i = 0; i < points.size && !none; i++) {
+            PointLightEx l = points.get(i);
+            lamps.blocks.offer(l.position, pointRanges.get(i), l.color.r * l.intensity, l.color.g * l.intensity,
+                    l.color.b * l.intensity, i < pointIds.size ? maps.pointSquare(pointIds.get(i))
+                    : ShadowPlaces.NONE, null, 0f, 1f, i < pointFog.size ? pointFog.get(i) : 1f);
+        }
+        for (int i = 0; i < spots.size && !none; i++) {
+            SpotLightEx l = spots.get(i);   // gdx-gltf keeps the cone's offset and scale in these two
+            lamps.blocks.offer(l.position, spotRanges.get(i), l.color.r * l.intensity, l.color.g * l.intensity,
+                    l.color.b * l.intensity, maps.spotSquare(spotIds.get(i)), l.direction, l.exponent, l.cutoffAngle,
+                    spotFog.get(i));
+        }
+        lamps.finish(devMode);
+    }
+
     /** Fills bestIndex with the strongest lights (highest score first, ties by order); returns how many. */
     private int best(Array<? extends com.badlogic.gdx.graphics.g3d.environment.BaseLight<?>> lights,
             FloatArray ranges, float x, float y, float z, float radius, int max) {
@@ -684,6 +878,10 @@ public final class SceneLights implements Disposable {
 
     @Override
     public void dispose() {
+        if (maps != null) {
+            maps.dispose();
+            lamps.dispose();
+        }
         if (shadowLight != null) {
             shadowLight.dispose();
             shadowLight = null;

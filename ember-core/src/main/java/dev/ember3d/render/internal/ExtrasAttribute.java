@@ -24,6 +24,17 @@ final class ExtrasAttribute extends Attribute {
     /** Light and reflections from the surroundings (F3-154). */
     static final int SURROUNDINGS = 128;
 
+    /** Lamps come in lists (F3-156) and may cast shadows (F3-155). */
+    static final int SHADOW_MAPS = 256;
+    /** The sun's shadow comes from {@link ShadowMaps}. */
+    static final int CASCADES = 512;
+    /** Lit fog lies over everything (F3-166). */
+    static final int LIT_FOG = 1024;
+    /** Clouds shade the first directional light (F3-166). */
+    static final int CLOUD_SHADOWS = 2048;
+    /** There is a first pass, for occlusion and contact shadows (F3-157). */
+    static final int OCCLUSION = 4096;
+
     /** Pictures the fog reads; with fewer in the sky the rest have weight 0, so a blend compiles nothing. */
     static final int FOG_PICTURE_COUNT = 2;
 
@@ -72,6 +83,21 @@ final class ExtrasAttribute extends Attribute {
         }
         if ((bits & SURROUNDINGS) != 0) {
             b.append("#define emberSurroundingsFlag\n");
+        }
+        if ((bits & SHADOW_MAPS) != 0) {
+            b.append("#define emberShadowMapsFlag\n#define emberLampsFlag\n");
+        }
+        if ((bits & CASCADES) != 0) {
+            b.append("#define emberCascadesFlag\n#define shadowMapFlag\n");
+        }
+        if ((bits & LIT_FOG) != 0) {
+            b.append("#define emberLitFogFlag\n");
+        }
+        if ((bits & CLOUD_SHADOWS) != 0) {
+            b.append("#define emberCloudShadowFlag\n");
+        }
+        if ((bits & OCCLUSION) != 0) {
+            b.append("#define emberOcclusionFlag\n");
         }
         if ((bits & GROUND_SHADE) != 0) {
             b.append("#define emberGroundShadeFlag\n");

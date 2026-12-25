@@ -76,6 +76,18 @@ public interface Renderer {
     Exposure exposure();
 
     /**
+     * Fog that sun, moon and lamps shine into (F3-166), on {@link QualityTier#SEMIREALISTIC} alone. An environment
+     * file's {@code "litFog"} is used in place of it.
+     */
+    LitFog litFog();
+
+    /**
+     * Darker corners and gaps (F3-157), on {@link QualityTier#SEMIREALISTIC} alone. An environment file's
+     * {@code "occlusion"} is used in place of it.
+     */
+    Occlusion occlusion();
+
+    /**
      * Light and reflections from the sky, and the pictures of {@link ReflectionProbe}s (F3-154); on
      * {@link QualityTier#SEMIREALISTIC} alone.
      */
@@ -166,6 +178,12 @@ public interface Renderer {
      * instance of an instanced model counts. 0 when culling is off ({@code EngineConfig.viewCulling}).
      */
     int culledLastFrame();
+
+    /**
+     * The most point and spot lights that shine on one part of the main view in the last frame (F3-156): what a
+     * picture with many lamps costs grows with it. 0 on {@link QualityTier#LOW_POLY}.
+     */
+    int mostLampsLastFrame();
 
     /**
      * Picking with rays (F3-020): which entity with a {@link Model} a ray (for example {@code input.pointerRay(ray)})

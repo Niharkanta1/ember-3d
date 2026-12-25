@@ -857,9 +857,12 @@ public final class Editor {
                 case LIT -> "With light and shadow, as in the game";
                 case UNLIT -> "The colours of the materials, without light";
                 case WIRE -> "The edges of the triangles";
+                case CASCADES -> "Each map of the sun's shadow in a colour (SEMIREALISTIC)";
+                case OCCLUSION -> "Only how dark corners and gaps are (SEMIREALISTIC)";
             }, List.of(), scene, Editor::toolKeys, e -> e.views.look() == look, e -> e.views.setLook(look));
         }
-        add(out, editor, "view.nextLook", "View", "Next look", "Lit, unlit, wire, in the view under the mouse",
+        add(out, editor, "view.nextLook", "View", "Next look",
+                "Lit, unlit, wire, maps of the sun's shadow, dark corners, in the view under the mouse",
                 List.of(Key.of(Input.Keys.Z)), scene, Editor::toolKeys, null, e -> e.views.setLook(
                         RenderLook.values()[(e.views.look().ordinal() + 1) % RenderLook.values().length]));
         add(out, editor, "view.camera", "View", "Selected camera's picture",

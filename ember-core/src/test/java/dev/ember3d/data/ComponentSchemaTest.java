@@ -97,7 +97,13 @@ class ComponentSchemaTest {
                       "color": { "kind": "color", "default": "#ffffffff" },
                       "intensity": { "kind": "float", "default": 10, "min": 0 },
                       "range": { "kind": "float", "default": 10, "min": 0,\
-                 "unit": "m", "help": "how far the light reaches" }
+                 "unit": "m", "help": "how far the light reaches" },
+                      "castsShadows": { "kind": "boolean", "default": false,\
+                 "help": "shadows on SEMIREALISTIC, for the lights that matter most" },
+                      "shadowImportance": { "kind": "float", "default": 1, "min": 0,\
+                 "help": "how much its shadow matters beside others" },
+                      "fogAmount": { "kind": "float", "default": 1, "min": 0, "max": 10,\
+                 "help": "how much of its light fog shows" }
                     },
                     "SpotLight": {
                       "color": { "kind": "color", "default": "#ffffffff" },
@@ -107,7 +113,13 @@ class ComponentSchemaTest {
                       "outerAngle": { "kind": "float", "default": 30, "min": 0, "max": 89,\
                  "unit": "deg", "help": "from the middle to where the light ends" },
                       "innerAngle": { "kind": "float", "default": 20, "min": 0, "max": 89,\
-                 "unit": "deg", "help": "from the middle to where it starts to fade" }
+                 "unit": "deg", "help": "from the middle to where it starts to fade" },
+                      "castsShadows": { "kind": "boolean", "default": false,\
+                 "help": "shadows on SEMIREALISTIC, for the lights that matter most" },
+                      "shadowImportance": { "kind": "float", "default": 1, "min": 0,\
+                 "help": "how much its shadow matters beside others" },
+                      "fogAmount": { "kind": "float", "default": 1, "min": 0, "max": 10,\
+                 "help": "how much of its light fog shows" }
                     },
                     "DetailLevels": {
                       "middle": { "kind": "string", "default": null,\
@@ -327,6 +339,15 @@ class ComponentSchemaTest {
                       "intensity": { "kind": "float", "default": 1, "min": 0, "help": "times its light and reflections" },
                       "picture": { "kind": "string", "default": "",\
                  "help": "a picture taken by the editor; empty: taken when the map is loaded" }
+                    },
+                    "FogVolume": {
+                      "size": { "kind": "vector3", "default": [6, 2, 6], "min": 0, "unit": "m",\
+                 "help": "from side to side" },
+                      "round": { "kind": "boolean", "default": false, "help": "a ball instead of a box" },
+                      "thickness": { "kind": "float", "default": 0.2, "min": 0,\
+                 "help": "how much it hides in a metre" },
+                      "edge": { "kind": "float", "default": 1, "min": 0, "unit": "m",\
+                 "help": "how far in it reaches its full thickness" }
                     },
                     "Collider": {
                       "shape": { "kind": "enum", "values": ["CIRCLE", "BOX", "POLYGON"], "default": "CIRCLE" },

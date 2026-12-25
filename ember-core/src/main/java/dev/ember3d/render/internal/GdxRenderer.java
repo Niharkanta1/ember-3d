@@ -76,6 +76,12 @@ public final class GdxRenderer implements Renderer, Disposable {
     private boolean smoothSeeThrough;
     private int shadowMapSize;
     private boolean viewCulling = true;
+    private int mostLights = LightBlocks.MOST;
+    private int litFog = 3;
+    private int occlusion = 2;
+    private int cascades = 4;
+    private int spotShadows;
+    private int pointShadows;
     private boolean instancedShadows;
     private boolean unitShadows;
     private ModelAnimator animator;
@@ -202,7 +208,14 @@ public final class GdxRenderer implements Renderer, Disposable {
             LOG.warn(wrong);
         }
         post.setRenderScale(s.renderScale);
-        environment.setLevelShadowDistance(s.shadowDistance);
+        environment.setLevelShadowDistance(materials.tier() == QualityTier.LOW_POLY ? s.shadowDistance
+                : s.cascadeDistance);
+        mostLights = s.mostLights;
+        litFog = s.litFog;
+        occlusion = s.occlusion;
+        cascades = s.cascades;
+        spotShadows = s.spotShadows;
+        pointShadows = s.pointShadows;
         environment.setLevel(next, s.environmentEffects);
         smoothSeeThrough = s.smoothSeeThrough;
         shadowMapSize = s.shadowMapSize;
@@ -228,6 +241,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private void applyLevel(WorldPass pass) {
         pass.setSoftParticles(softParticles);
         pass.setShadowMapSize(shadowMapSize);
+        pass.setLampLimits(mostLights, cascades, spotShadows, pointShadows, litFog, occlusion);
         pass.setInstancedShadows(instancedShadows, unitShadows);
     }
 
@@ -289,6 +303,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         others.clear();
         for (int i = 0; i < views.all.size; i++) {
             EngineView v = views.all.get(i);
+            v.pass.background = v.clearColor(clearColor);
             if (v != lead && v.due) {
                 others.add(v.pass);
             }
@@ -388,6 +403,16 @@ public final class GdxRenderer implements Renderer, Disposable {
     @Override
     public dev.ember3d.render.Exposure exposure() {
         return environment.exposure();
+    }
+
+    @Override
+    public dev.ember3d.render.LitFog litFog() {
+        return environment.litFog();
+    }
+
+    @Override
+    public dev.ember3d.render.Occlusion occlusion() {
+        return environment.occlusion();
     }
 
     @Override
@@ -566,6 +591,11 @@ public final class GdxRenderer implements Renderer, Disposable {
     @Override
     public int culledLastFrame() {
         return worldPass == null ? 0 : worldPass.culledModels();
+    }
+
+    @Override
+    public int mostLampsLastFrame() {
+        return worldPass == null ? 0 : worldPass.fullestBlock();
     }
 
     /** View culling on or off (F3-036); set from {@code EngineConfig.viewCulling} when the engine starts. */

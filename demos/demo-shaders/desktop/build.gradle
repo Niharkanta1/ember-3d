@@ -112,3 +112,51 @@ tasks.register('runSurroundingsChecks', JavaExec) {
             project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
             project.findProperty('size') ?: ''
 }
+
+// Shadows near and far (F3-155): gradlew runShadowChecks [-Pout=<absolute folder>], or -Psize=2560x1440 for their time.
+// Its assets are written by make_shadows.py.
+tasks.register('runShadowChecks', JavaExec) {
+    group = 'verification'
+    description = 'Checks the shadows of the sun and of lamps on the SEMIREALISTIC tier.'
+    classpath = sourceSets.dev.runtimeClasspath
+    mainClass = 'dev.ember3d.demo.shaders.desktop.ShadowChecks'
+    args file('src/dev/shadows').absolutePath,
+            project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
+            project.findProperty('size') ?: ''
+}
+
+// Many lamps at once (F3-156): gradlew runLightChecks [-Pout=<absolute folder>], or -Psize=2560x1440 for their time.
+// Its assets are written by make_lights.py.
+tasks.register('runLightChecks', JavaExec) {
+    group = 'verification'
+    description = 'Checks many lamps at once on the SEMIREALISTIC tier.'
+    classpath = sourceSets.dev.runtimeClasspath
+    mainClass = 'dev.ember3d.demo.shaders.desktop.LightChecks'
+    args file('src/dev/lights').absolutePath,
+            project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
+            project.findProperty('size') ?: ''
+}
+
+// Fog that catches the light, and the night sky (F3-166): gradlew runFogChecks [-Pout=<absolute folder>]
+// [-Ptier=LOW_POLY], or -Psize=2560x1440 for its time. Its assets are written by make_fog.py.
+tasks.register('runFogChecks', JavaExec) {
+    group = 'verification'
+    description = 'Checks lit fog, moon, stars and clouds.'
+    classpath = sourceSets.dev.runtimeClasspath
+    mainClass = 'dev.ember3d.demo.shaders.desktop.FogChecks'
+    args file('src/dev/fog').absolutePath,
+            project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
+            project.findProperty('size') ?: '', project.findProperty('tier') ?: ''
+}
+
+// Darker corners and contact shadows (F3-157): gradlew runOcclusionChecks [-Pout=<absolute folder>], or
+// -Psize=2560x1440 for their time, in the temple of runFogChecks. Its assets are written by make_occlusion.py.
+tasks.register('runOcclusionChecks', JavaExec) {
+    group = 'verification'
+    description = 'Checks ambient occlusion, contact shadows and the pass before the colours.'
+    classpath = sourceSets.dev.runtimeClasspath
+    mainClass = 'dev.ember3d.demo.shaders.desktop.OcclusionChecks'
+    args file(project.findProperty('size') ? 'src/dev/fog' : 'src/dev/occlusion').absolutePath,
+            project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
+            project.findProperty('size') ?: ''
+}

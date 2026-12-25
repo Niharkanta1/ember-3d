@@ -101,7 +101,7 @@ class PrefabLibraryTest {
                 .containsExactly("Transform", "Model", "MaterialParams", "DirectionalLight", "PointLight", "SpotLight",
                         "DetailLevels", "Outline", "GroundShadow", "Flicker", "LightCone", "TopDownCamera", "OrbitCamera", "CameraShake",
                         "FollowCamera", "SideCamera", "FirstPersonCamera", "StrategyCamera", "ViewModel", "CameraZone",
-                        "EnvironmentArea", "ReflectionProbe",
+                        "EnvironmentArea", "ReflectionProbe", "FogVolume",
                         "Collider", "Mover", "Animator",
                         "BakedAnimator", "AnimationLayer", "BoneAttachment", "RootMotion", "AnimationStates", "ParticleEmitter",
                         "EffectSource", "Trail", "BladeTrail", "Beam", "SoundEmitter", "Kitchen", "Walker", "Glider",
@@ -237,7 +237,7 @@ class PrefabLibraryTest {
                 "prefabs/broken.json: unknown field \"extra\" (expected version, components, children)",
                 "prefabs/broken.json: unknown component \"Ghost\" (registered: [Transform, Model, MaterialParams, "
                         + "DirectionalLight, PointLight, SpotLight, DetailLevels, Outline, GroundShadow, Flicker, LightCone, TopDownCamera, OrbitCamera, CameraShake, FollowCamera, SideCamera, FirstPersonCamera, StrategyCamera, ViewModel, "
-                        + "CameraZone, EnvironmentArea, ReflectionProbe, Collider, Mover, Animator, BakedAnimator, "
+                        + "CameraZone, EnvironmentArea, ReflectionProbe, FogVolume, Collider, Mover, Animator, BakedAnimator, "
                         + "AnimationLayer, "
                         + "BoneAttachment, RootMotion, AnimationStates, ParticleEmitter, EffectSource, Trail, "
                         + "BladeTrail, Beam, SoundEmitter, "

@@ -12,6 +12,7 @@ import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.EnvironmentArea;
+import dev.ember3d.render.FogVolume;
 import dev.ember3d.render.PointLight;
 import dev.ember3d.render.ReflectionProbe;
 import dev.ember3d.render.SpotLight;
@@ -88,6 +89,10 @@ final class ShapeHandles {
         ReflectionProbe probe = world.get(entity, ReflectionProbe.class);
         if (probe != null) {
             sides(out, place, at, "ReflectionProbe", "size", probe.size, 0.5f);
+        }
+        FogVolume fog = world.get(entity, FogVolume.class);
+        if (fog != null) {
+            sides(out, place, at, "FogVolume", "size", fog.size, 0.5f);
         }
         return out;
     }

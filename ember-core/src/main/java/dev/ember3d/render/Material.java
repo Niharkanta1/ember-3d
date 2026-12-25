@@ -29,6 +29,7 @@ public final class Material {
     private boolean depthTest = true;
     private boolean depthWrite = true;
     private int queue;
+    private boolean occlusion = true;
     private int stateVersion;
     boolean destroyed;
 
@@ -208,6 +209,20 @@ public final class Material {
 
     public int queue() {
         return queue;
+    }
+
+    /**
+     * Whether corners and gaps get less light from around on it (F3-157, {@link Occlusion}); on at first. Other things
+     * are darker beside it all the same. Returns this.
+     */
+    public Material setOcclusion(boolean on) {
+        alive();
+        occlusion = on;
+        return this;
+    }
+
+    public boolean occlusion() {
+        return occlusion;
     }
 
     /** Increases when blend, cull, depth or queue change (the renderer re-applies them). */

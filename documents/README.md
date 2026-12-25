@@ -300,7 +300,12 @@ Also: `PROJECT_STRUCTURE.md` (where things go), `TRANSFER.md` (what came from Em
   approved (2026-12-23). Spike S3-06 is run: clustered forward lighting, 1.6 ms of GPU time with 68 lamps at 2560 x
   1440; the finding and ADR3-015 are accepted. **I3-1600 done:** light
   brighter than white, exposure and tone mapping (F3-153). **I3-1610
-  done:** light and reflections from the sky and from probes (F3-154). **Next:** I3-1620, shadows (F3-155).
+  done:** light and reflections from the sky and from probes (F3-154). **I3-1620 done:** four
+  shadow maps for the sun and shadows of lamps (F3-155). **I3-1630 done:** up to 256
+  lamps in view, listed for blocks of it (F3-156). **I3-1635 done:** fog that lamps, sun and moon
+  shine into, and a night sky (F3-166). **I3-1640 done:** darker corners and
+  contact shadows, from a first pass for depth (F3-157). **Next:** I3-1650, smooth edges, depth of field and motion
+  blur (F3-158).
 - **Next:** the developer's own full run of the slice, needed before Phase 4 is complete. G3-4 (guide chapter `04-making-a-game.md`) written and approved by the developer 2026-12-15. I3-600 (the vertical slice, F3-053) implemented 2026-12-15. I3-590 (phone budgets, F3-052, ADR3-012) implemented 2026-12-15: 60 FPS on the phone in the walk and the Warden fight. I3-580 (menus, settings and sound, F3-051) implemented 2026-12-15. I3-570 (run structure, F3-050) implemented 2026-12-15. I3-560 (the boss, F3-049) implemented 2026-12-15. I3-550 (weapons and upgrades, F3-048) implemented 2026-12-15. I3-520 (stats, F3-045), I3-530 (inventory, F3-046) and I3-540 (interaction, F3-047) done 2026-12-15. I3-510 (the game module `games/ember-shooter`, F3-044) and I3-505 (the default app icon, F3-054) done 2026-12-15; outlines for F3-045 to F3-053 written 2026-12-15 for review together. I3-500 (the vertical slice's scope, GD3-001) approved 2026-12-14; Phase 4 approved 2026-12-14. I3-470 (`demo-world`, F3-043; phone frame drops deferred, F3-043 risk 6), I3-460 (minimap, F3-042), I3-450 (rooms, doors, transitions, F3-041), I3-440 (world persistence, F3-040), I3-430 (sector streaming, F3-039), I3-420 (seeded generator, F3-038) and I3-410 (Blender add-on, F3-037) are done (2026-12-14). GD3-001's questions are answered (2026-12-14). Still open with the developer: whether
   `demos/spike-s3-07` is removed now that `demo-arena` replaces it, and whether `demos/spike-s3-08` is kept.
 

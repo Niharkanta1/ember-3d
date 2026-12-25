@@ -35,6 +35,16 @@ public final class GraphicsSettings {
     public float grassFadeEnd;
     /** How many of a theme's grass kinds are planted, the shortest first; 1 or more. */
     public int grassKinds;
+    /** Maps of the sun's shadow on {@code SEMIREALISTIC} (F3-155), 1 to 4; {@link Lighting#cascades} goes first. */
+    public int cascades;
+    /** Metres from the camera to where the last of them ends; {@link Lighting#shadowDistance} goes first. */
+    public float cascadeDistance;
+    /** Lamps that shine in a view on {@code SEMIREALISTIC} (F3-156), 0 to 256; the strongest go first. */
+    public int mostLights;
+    /** Spot lights that cast shadows at once on {@code SEMIREALISTIC}, 0 to 8. */
+    public int spotShadows;
+    /** Point lights that do, 0 to 2. */
+    public int pointShadows;
     /** Instanced models, such as trees, cast shadows. */
     public boolean instancedShadows;
     /** Instanced models with a {@code BakedAnimator} cast shadows (F3-143). */
@@ -63,6 +73,18 @@ public final class GraphicsSettings {
      */
     public boolean softParticles;
 
+    /**
+     * How finely lit fog (F3-166) is worked out on {@link QualityTier#SEMIREALISTIC}: 1 to 3, in 160 x 90 to 288 x 162
+     * places across the picture; 0 for none.
+     */
+    public int litFog;
+
+    /**
+     * How finely the darker corners of {@link Occlusion} are worked out on {@link QualityTier#SEMIREALISTIC}: 1 or 2;
+     * 0 for none, and for no {@link Lighting#contactShadows} either.
+     */
+    public int occlusion;
+
     private GraphicsSettings(GraphicsLevel level) {
         this.level = level;
     }
@@ -81,6 +103,11 @@ public final class GraphicsSettings {
                 renderScale = 0.6f;
                 shadowMapSize = 1024;
                 shadowDistance = 25f;
+                cascades = 2;
+                cascadeDistance = 60f;
+                mostLights = 64;
+                spotShadows = 2;
+                pointShadows = 0;
                 grassDensity = 0.35f;
                 grassFadeEnd = 14f;
                 grassKinds = 1;
@@ -89,11 +116,18 @@ public final class GraphicsSettings {
                 particles = 1000;
                 particleShare = 0.4f;
                 particleRays = 32;
+                litFog = 1;
+                occlusion = 0;
             }
             case MEDIUM -> {
                 renderScale = 0.75f;
                 shadowMapSize = 2048;
                 shadowDistance = 40f;
+                cascades = 3;
+                cascadeDistance = 100f;
+                mostLights = 128;
+                spotShadows = 4;
+                pointShadows = 0;
                 grassDensity = 0.5f;
                 grassFadeEnd = 18f;
                 grassKinds = 2;
@@ -102,11 +136,18 @@ public final class GraphicsSettings {
                 particles = 2000;
                 particleShare = 0.7f;
                 particleRays = 64;
+                litFog = 2;
+                occlusion = 1;
             }
             case HIGH -> {
                 renderScale = 1f;
                 shadowMapSize = 2048;
                 shadowDistance = 60f;
+                cascades = 4;
+                cascadeDistance = 150f;
+                mostLights = 256;
+                spotShadows = 8;
+                pointShadows = 2;
                 grassDensity = 1f;
                 grassFadeEnd = 35f;
                 grassKinds = Integer.MAX_VALUE;
@@ -115,6 +156,8 @@ public final class GraphicsSettings {
                 particles = 20_000;
                 particleShare = 1f;
                 particleRays = 256;
+                litFog = 3;
+                occlusion = 2;
             }
         }
         instancedShadows = level == GraphicsLevel.HIGH;
@@ -133,6 +176,11 @@ public final class GraphicsSettings {
         renderScale = within(wrong, "renderScale", renderScale, 0.25f, 1f, 1f);
         shadowMapSize = powerOfTwo(wrong, shadowMapSize);
         shadowDistance = within(wrong, "shadowDistance", shadowDistance, 1f, 1000f, 30f);
+        cascades = Math.round(within(wrong, "cascades", cascades, 1f, 4f, 4f));
+        cascadeDistance = within(wrong, "cascadeDistance", cascadeDistance, 1f, 1000f, 100f);
+        mostLights = Math.round(within(wrong, "mostLights", mostLights, 0f, 256f, 128f));
+        spotShadows = Math.round(within(wrong, "spotShadows", spotShadows, 0f, 8f, 4f));
+        pointShadows = Math.round(within(wrong, "pointShadows", pointShadows, 0f, 2f, 0f));
         grassDensity = within(wrong, "grassDensity", grassDensity, 0f, 1f, 1f);
         grassFadeEnd = within(wrong, "grassFadeEnd", grassFadeEnd, 1f, 1000f, 20f);
         grassKinds = atLeast(wrong, "grassKinds", grassKinds, 1);
@@ -141,6 +189,8 @@ public final class GraphicsSettings {
         particles = atLeast(wrong, "particles", particles, 0);
         particleShare = within(wrong, "particleShare", particleShare, 0f, 1f, 1f);
         particleRays = atLeast(wrong, "particleRays", particleRays, 0);
+        litFog = Math.round(within(wrong, "litFog", litFog, 0f, 3f, 3f));
+        occlusion = Math.round(within(wrong, "occlusion", occlusion, 0f, 2f, 2f));
         return wrong.length() == 0 ? null : wrong.toString();
     }
 

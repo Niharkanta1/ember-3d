@@ -1158,6 +1158,29 @@ public final class EditorChecks {
         after(30, () -> {
             expect(program.host().game().context().renderer().qualityTier() == QualityTier.SEMIREALISTIC,
                     "the game must run on SEMIREALISTIC");
+            int lamps = program.host().game().context().renderer().mostLampsLastFrame();
+            say("%d lamps at most on one part of the picture", lamps);
+            expect(lamps >= 1 && lamps <= 2, "the yard has two lamps, and the Map panel counts them: " + lamps);
+            stepsBefore = program.openFile().steps();
+            inEditor(e -> e.placeForCheck("(fog volume)"));   // F3-166
+        });
+        clickAt(560f, 330f);
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        after(5, () -> expect(program.openFile().steps() == stepsBefore + 1
+                && scene().selected().equals(List.of("fog-volume-1")), "a click must place a fog volume: "
+                + scene().selected()));
+        after(3, () -> key(GLFW.GLFW_KEY_KP_DECIMAL, 0));
+        drag(() -> dotAt(0), 60f, 20f);
+        picture("fog-volume", 20);
+        after(5, () -> {
+            float now = dotAt(0)[2];
+            say("a side of the fog volume was dragged from %.2f to %.2f m", dot[2], now);
+            expect(Math.abs(now - dot[2]) > 0.2f && program.openFile().steps() == stepsBefore + 2,
+                    "a drag of a dot must change its size in one step: " + program.openFile().steps());
+            program.commands().find("edit.undo").run().run();
+        });
+        after(8, () -> program.commands().find("edit.undo").run().run());
+        after(8, () -> {
             stepsBefore = program.openFile().steps();
             inEditor(e -> e.placeForCheck("(reflection probe)"));
         });
@@ -1231,6 +1254,8 @@ public final class EditorChecks {
         inEditor(e -> picture[0] = e.probeForCheck());
         return "probe.yard-reflection-probe-1".equals(picture[0]);
     }
+
+    private static final List<String> NIGHT = List.of("\"litFog\"", "\"occlusion\"", "\"moon\"", "\"stars\"", "\"clouds\"");
 
     private void environments() {
         open("demo-physics");
@@ -1330,6 +1355,42 @@ public final class EditorChecks {
             program.commands().find("edit.redo").run().run();
         });
         after(5, () -> program.commands().find("edit.redo").run().run());
+        // A foggy night (F3-166): each value set, all undone in one row, and done again.
+        after(5, () -> {
+            stepsBefore = program.openFile().steps();
+            inEditor(e -> {
+                e.setForCheck("litFog", "thickness", 0.06f);
+                e.setForCheck("occlusion", "radius", 1.2f);   // F3-157
+                e.setForCheck("moon", "yaw", 200f);
+                e.setForCheck("moon", "pitch", 35f);
+                e.setForCheck("moon", "intensity", 0.8f);
+                e.setForCheck("stars", "amount", 0.7f);
+                e.setForCheck("clouds", "cover", 0.6f);
+            });
+        });
+        after(5, () -> {
+            String text = program.host().tools().editorForCheck().environmentForCheck();
+            for (String each : NIGHT) {
+                expect(text.contains(each), each + " must be in the file: " + text);
+            }
+            expect(program.openFile().steps() == stepsBefore + 7, "seven steps: " + program.openFile().steps());
+        });
+        for (boolean down : new boolean[] {false, true, false}) {   // the header of the lit fog
+            after(3, () -> pointer(1450f, 474f, down));
+        }
+        picture("environment-night", 10);
+        for (int i = 0; i < 7; i++) {
+            after(3, () -> program.commands().find("edit.undo").run().run());
+        }
+        after(3, () -> {
+            String text = program.host().tools().editorForCheck().environmentForCheck();
+            for (String each : NIGHT) {
+                expect(!text.contains(each), each + " must be undone: " + text);
+            }
+        });
+        for (int i = 0; i < 7; i++) {
+            after(3, () -> program.commands().find("edit.redo").run().run());
+        }
         after(5, () -> {
             expect(light().stops == 0.5f, "and done again: " + light().stops);
             program.activate("map.yard");   // which shows it, unsaved
@@ -1350,6 +1411,8 @@ public final class EditorChecks {
             Environments played = program.play().game().game().context().renderer().environment();
             expect(played.values().fogEnd == 30f, "the game must have what was saved: " + played.values().fogEnd);
             expect(played.values().stops == 0.5f, "with its exposure: " + played.values().stops);
+            String file = new String(readBytes(assets().resolve("environments/day.env.json")), StandardCharsets.UTF_8);
+            expect(NIGHT.stream().allMatch(file::contains), "with its night: " + file);
             walkerTo(-14f, 0.6f, 13f);
         });
         picture("cave-played", 90);

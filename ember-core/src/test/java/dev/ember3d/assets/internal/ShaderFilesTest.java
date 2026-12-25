@@ -113,6 +113,7 @@ class ShaderFilesTest {
         assertThat(water.depthTest()).isTrue();
         assertThat(water.depthWrite()).isFalse();
         assertThat(water.queue()).isEqualTo(2);
+        assertThat(water.occlusion()).as("left out: on (F3-157)").isTrue();
 
         MaterialFile bad = ShaderFiles.material("m", new JsonReader().parse("""
                 { "blend": "glass", "cull": 1, "depthTest": "yes", "queue": 1.5, "params": { "a": { } }, "x": 0 }
@@ -120,8 +121,8 @@ class ShaderFilesTest {
 
         assertThat(bad).isNull();
         assertThat(problems).containsExactly(
-                "m.material.json: unknown field \"x\" (expected blend, cull, depthTest, depthWrite, params, queue, "
-                        + "shader, version)",
+                "m.material.json: unknown field \"x\" (expected blend, cull, depthTest, depthWrite, occlusion, params, "
+                        + "queue, shader, version)",
                 "m.material.json: \"version\" must be 1",
                 "m.material.json: \"shader\" must be an ID",
                 "m.material.json: params.a: must be a number, true/false, a colour \"#RRGGBB[AA]\", a list of 2-4 "

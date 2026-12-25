@@ -49,6 +49,10 @@ final class InstancedGroup implements Disposable {
     /** Those that cast a shadow, in view or not (F3-143). */
     float[] shadowData = new float[MIN_CAPACITY * FLOATS];
     int shadowCount;
+    /** The passes each of those is drawn in (F3-155), and the ones of one pass. */
+    private int[] shadowMasks = new int[MIN_CAPACITY];
+    private float[] passData = new float[MIN_CAPACITY * FLOATS];
+    private int passCount;
     /** For entities whose poses come from {@link #clips} (F3-143). */
     final boolean baked;
     /** The reflection probe all its copies are in (F3-154); null for the sky. */
@@ -67,6 +71,9 @@ final class InstancedGroup implements Disposable {
      */
     private final ObjectMap<Mesh, Mesh> shadowCopies = new ObjectMap<>();
     private final ObjectIntMap<Mesh> shadowCapacities = new ObjectIntMap<>();
+    /** The first pass's own copies (F3-157), for the same reason. */
+    private final ObjectMap<Mesh, Mesh> firstCopies = new ObjectMap<>();
+    private final ObjectIntMap<Mesh> firstCapacities = new ObjectIntMap<>();
 
     InstancedGroup(String asset, String material) {
         this(asset, material, false);
@@ -87,8 +94,26 @@ final class InstancedGroup implements Disposable {
         data = put(data, count++, world, row, tint);
     }
 
-    void addShadow(Matrix4 world, float row) {
+    void addShadow(Matrix4 world, float row, int mask) {
+        if (shadowCount == shadowMasks.length) {
+            shadowMasks = java.util.Arrays.copyOf(shadowMasks, shadowCount * 2);
+        }
+        shadowMasks[shadowCount] = mask;
         shadowData = put(shadowData, shadowCount++, world, row, Color.WHITE);
+    }
+
+    /** Takes the copies that cast into the passes {@code mask}; false when there are none. */
+    boolean collect(int mask) {
+        passCount = 0;
+        if (passData.length < shadowData.length) {
+            passData = new float[shadowData.length];
+        }
+        for (int i = 0; i < shadowCount; i++) {
+            if ((shadowMasks[i] & mask) != 0) {
+                System.arraycopy(shadowData, i * FLOATS, passData, passCount++ * FLOATS, FLOATS);
+            }
+        }
+        return passCount > 0;
     }
 
     private static float[] put(float[] data, int index, Matrix4 world, float row, Color tint) {
@@ -102,8 +127,11 @@ final class InstancedGroup implements Disposable {
         return to;
     }
 
-    /** Adds the parts of the template to draw all instances at once, in the colour or the shadow pass. */
-    void renderables(Array<Renderable> renderables, Pool<Renderable> pool, boolean shadow) {
+    /** Which pass draws the copies; each has meshes of its own. */
+    enum Pass { COLOURS, SHADOW, FIRST }
+
+    /** Adds the parts of the template to draw all instances at once in a pass. */
+    void renderables(Array<Renderable> renderables, Pool<Renderable> pool, Pass pass) {
         ModelInstance instance = template.scene.modelInstance;
         int start = renderables.size;
         if (clips == null) {
@@ -132,7 +160,12 @@ final class InstancedGroup implements Disposable {
         }
         for (int i = start; i < renderables.size; i++) {
             Renderable r = renderables.get(i);
-            r.meshPart.mesh = shadow ? shadowMesh(r.meshPart.mesh) : mesh(r.meshPart.mesh);
+            Mesh source = r.meshPart.mesh;
+            r.meshPart.mesh = switch (pass) {
+                case COLOURS -> mesh(source);
+                case SHADOW -> shadowMesh(source);
+                case FIRST -> copyOf(source, firstCopies, firstCapacities, data, count);
+            };
         }
     }
 
@@ -145,7 +178,7 @@ final class InstancedGroup implements Disposable {
 
     /** As {@link #mesh}, for the shadow pass: a copy of its own. Needs GL. */
     Mesh shadowMesh(Mesh source) {
-        return copyOf(source, shadowCopies, shadowCapacities, shadowData, shadowCount);
+        return copyOf(source, shadowCopies, shadowCapacities, passData, passCount);
     }
 
     private static Mesh copyOf(Mesh source, ObjectMap<Mesh, Mesh> copies, ObjectIntMap<Mesh> capacities, float[] data,
@@ -209,5 +242,10 @@ final class InstancedGroup implements Disposable {
         }
         shadowCopies.clear();
         shadowCapacities.clear();
+        for (Mesh m : firstCopies.values()) {
+            m.dispose();
+        }
+        firstCopies.clear();
+        firstCapacities.clear();
     }
 }

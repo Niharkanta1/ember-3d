@@ -1,106 +1,31 @@
 // Ember3D shader chunk "ember/shadows.glsl" (F3-011).
 // Vendored from gdx-gltf 2.3.0 (net/mgsx/gltf/shaders/pbr/shadows.glsl), Copyright mgsx-dev, Apache License 2.0;
 // see NOTICE in this folder. Changes: the fragment part; the vertex part (ember_shadowVertex) is new;
-// soft edges and the fade at the map's edge (F3-073).
+// soft edges and the fade at the map's edge (F3-073); on the semirealistic tier ember/shadow_maps.glsl takes the place
+// of all that and of gdx-gltf's cascades (F3-155).
 #ifdef EMBER_VERTEX
-#ifdef shadowMapFlag
+#if defined(shadowMapFlag) && !defined(emberCascadesFlag)
 uniform mat4 u_shadowMapProjViewTrans;
 varying vec3 v_shadowMapUv;
-#ifdef numCSM
-uniform mat4 u_csmTransforms[numCSM];
-varying vec3 v_csmUVs[numCSM];
-#endif
 #endif
 // Shadow map coordinates of a world position, for the fragment stage.
 void ember_shadowVertex(vec4 pos) {
-#ifdef shadowMapFlag
+#if defined(shadowMapFlag) && !defined(emberCascadesFlag)
 	vec4 spos = u_shadowMapProjViewTrans * pos;
 	v_shadowMapUv.xyz = (spos.xyz / spos.w) * 0.5 + 0.5;
 	v_shadowMapUv.z = min(v_shadowMapUv.z, 0.998);
-	#ifdef numCSM
-	for(int i=0 ; i<numCSM ; i++){
-		vec4 csmPos = u_csmTransforms[i] * pos;
-		v_csmUVs[i].xyz = (csmPos.xyz / csmPos.w) * 0.5 + 0.5;
-	}
-	#endif
 #endif
 }
 #else
-#ifdef shadowMapFlag
+#ifdef emberShadowMapsFlag
+#include "ember/shadow_maps.glsl"
+#endif
+#if defined(shadowMapFlag) && !defined(emberCascadesFlag)
 uniform mat4 u_shadowMapProjViewTrans;
 uniform float u_shadowBias;
 uniform sampler2D u_shadowTexture;
 uniform float u_shadowPCFOffset;
 varying vec3 v_shadowMapUv;
-
-#ifdef numCSM
-
-// arrays of samplers don't seem to work well with ANGLE/DXD11 on Windows so use invididual uniforms instead
-uniform sampler2D u_csmSamplers0;
-uniform sampler2D u_csmSamplers1;
-uniform sampler2D u_csmSamplers2;
-uniform sampler2D u_csmSamplers3;
-uniform sampler2D u_csmSamplers4;
-uniform sampler2D u_csmSamplers5;
-uniform sampler2D u_csmSamplers6;
-uniform sampler2D u_csmSamplers7;
-uniform vec2 u_csmPCFClip[numCSM];
-varying vec3 v_csmUVs[numCSM];
-
-float getCSMShadowness(sampler2D sampler, vec3 uv, vec2 offset){
-    const vec4 bitShifts = vec4(1.0, 1.0 / 255.0, 1.0 / 65025.0, 1.0 / 16581375.0);
-    return step(uv.z, dot(texture2D(sampler, uv.xy + offset), bitShifts) + u_shadowBias); // (1.0/255.0)
-}
-
-float getCSMShadow(sampler2D sampler, vec3 uv, float pcf){
-	return (
-			getCSMShadowness(sampler, uv, vec2(pcf,pcf)) +
-			getCSMShadowness(sampler, uv, vec2(-pcf,pcf)) +
-			getCSMShadowness(sampler, uv, vec2(pcf,-pcf)) +
-			getCSMShadowness(sampler, uv, vec2(-pcf,-pcf)) ) * 0.25;
-}
-float getShadow()
-{
-	for(int i=0 ; i<numCSM ; i++){
-		vec2 pcfClip = u_csmPCFClip[i];
-		float pcf = pcfClip.x;
-		float clip = pcfClip.y;
-		vec3 uv = v_csmUVs[i];
-		if(uv.x >= clip && uv.x <= 1.0 - clip &&
-			uv.y >= clip && uv.y <= 1.0 - clip &&
-			uv.z >= 0.0 && uv.z <= 1.0){
-			
-			#if numCSM > 0
-			if(i == 0) return getCSMShadow(u_csmSamplers0, uv, pcf);
-			#endif
-			#if numCSM > 1
-			if(i == 1) return getCSMShadow(u_csmSamplers1, uv, pcf);
-			#endif
-			#if numCSM > 2
-			if(i == 2) return getCSMShadow(u_csmSamplers2, uv, pcf);
-			#endif
-			#if numCSM > 3
-			if(i == 3) return getCSMShadow(u_csmSamplers3, uv, pcf);
-			#endif
-			#if numCSM > 4
-			if(i == 4) return getCSMShadow(u_csmSamplers4, uv, pcf);
-			#endif
-			#if numCSM > 5
-			if(i == 5) return getCSMShadow(u_csmSamplers5, uv, pcf);
-			#endif
-			#if numCSM > 6
-			if(i == 6) return getCSMShadow(u_csmSamplers6, uv, pcf);
-			#endif
-			#if numCSM > 7
-			if(i == 7) return getCSMShadow(u_csmSamplers7, uv, pcf);
-			#endif
-		}
-	}
-	// default map
-	return getCSMShadow(u_shadowTexture, v_shadowMapUv, u_shadowPCFOffset);
-}
-
-#else
 
 // Whether the light reaches the surface at the middle of a texel of the map. The surface goes on flat to there (slope:
 // its depth's change along u and v), so that lit ground gets no
@@ -182,7 +107,13 @@ float getShadow()
 
 #endif // EMBER_SHADOW_SOFTNESS
 
-#endif
+// One sample, for ground that fills the screen of a phone (F3-083).
+float ember_shadowOne()
+{
+	float size = 0.5 / u_shadowPCFOffset;
+	vec2 slope = ember_shadowSlope();
+	return ember_shadowSample(floor(v_shadowMapUv.xy * size), size, slope, ember_shadowBias(slope));
+}
 
 // EMBER_SHADOW_FADE(s): the shadow s (0 dark, 1 lit) with its strength, going to light over the last tenth of the map.
 #ifdef emberShadowFadeFlag
@@ -197,6 +128,8 @@ float ember_shadowFade(float s)
 #define EMBER_SHADOW_FADE(s) (s)
 #endif
 
+#elif defined(emberCascadesFlag)
+#define ember_shadowOne() getShadow()
 #endif //shadowMapFlag
 
 #endif // EMBER_VERTEX

@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "shader": "shader.matt",
+ "params": {
+  "alpha": 0.5
+ },
+ "blend": "alpha",
+ "depthWrite": false
+}

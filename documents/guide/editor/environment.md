@@ -25,6 +25,8 @@ it. Grey values are not in the file either: they are the standard ones. Right cl
 | **Sun** | Where it stands, its colour and strength. It makes the shadows |
 | **Light without a sun** | What lights the shadows: one colour from above, one from below |
 | **Fog** | Where it begins and ends. **the sky's colour** hides the edge of the world. **fog on the ground** lies in hollows |
+| **Lit fog** | Semirealistic games: fog that lamps, sun and moon shine into; see below |
+| **Moon**, **Stars**, **Clouds** | The night sky, and clouds by day; see below |
 | **Shadows** | How soft and dark, and up to where. A shorter distance makes them sharper |
 | **Exposure** | How bright the picture is taken, and the **tone map**; see below |
 | **Colours** | Brightness, contrast, colour and a tint. It is done last |
@@ -111,9 +113,32 @@ line below the list counts what a phone runs. A phone is many times slower than 
 
 A map whose environment has a sun needs no sun light.
 
-**How many lights.** An object is lit by the strongest few only: 4 point and 2 spot lights in low poly games, 8 and 4 in
-semirealistic ones. The **Map** panel counts the lights and names the object that most of them reach. It turns yellow
-when there are too many. Make ranges shorter, or cut large floors into parts.
+**Shadows of lamps** (semirealistic games)
+1. Select a point or spot light and tick **castsShadows** in the **Object** panel.
+2. Move the light out of its lamp's own model, for example 15 cm below the shade. The model shades it otherwise.
+3. Is a shadow missing because there are too many? Raise **shadowImportance** of the light that matters.
+
+![Shadows from a spot light, in the engine's test scene](img/environment-lamp-shadows.png)
+
+| Graphics level | Spot lights with a shadow | Point lights with a shadow |
+|---|---|---|
+| Low | 2 | none |
+| Medium | 4 | none |
+| High | 8 | 2 |
+
+The lights that are bright and near get them; the others shine without. A point light costs as much as six spot lights:
+use a spot light where the light goes one way. In low poly games the box does nothing.
+
+**How many lights in a low poly game.** An object is lit by the strongest few only: 4 point and 2 spot lights. The
+**Map** panel counts the lights and names the object that most of them reach. It turns yellow when there are too many.
+Make ranges shorter, or cut large floors into parts.
+
+**How many lights in a semirealistic game.** Up to 256 in view, and each shines on everything it reaches, also on one
+large floor. What costs time is many lights on the same spot: the **Map** panel shows the most on one part of the
+picture and turns yellow above 60. Shorter ranges help. A light fades out over the last part of its range. At the
+graphics level *Medium* 128 shine, at *Low* 64; the weakest and farthest go first.
+
+![Many lamps over a floor of one piece, in the engine's test scene](img/environment-many-lamps.png)
 
 ## Areas: a cave with its own mood
 1. **Shift + A** > **(environment area)**, and click where it goes.
@@ -134,11 +159,61 @@ areas.follow(player);   // optional: goes by the player's place instead of the c
 ```
 Try it in the Physics demo: play `map.yard` and walk into the brick-coloured hut in the corner.
 
+## Fog that catches the light
+For semirealistic games. Lamps get a glow round them, and light that falls between columns shows as rays.
+1. Tick **Lit fog**. **thickness** 0.05 hides two thirds of what is 20 m away; 0.02 is a haze, 0.15 a thick mist.
+2. **height** is where it has thinned to a third. For mist that lies on the ground, take 1 to 1.5.
+3. For a camera high above the ground, set **top** a little above the heads: over it there is no fog at all.
+4. **uneven** makes slow clouds in it, which the wind moves. **towards you** makes it brighter against the light.
+5. Does a lamp shine too much or too little in it? Change its **fogAmount** in the **Object** panel: 0 for none, 4 for
+   a strong glow round a weak lamp.
+
+![The night of the engine's test scene: a file with moon, stars, clouds and lit fog](img/environment-night.png)
+
+**Fog in one place:** a cellar, a swamp, a spell.
+1. **Shift + A** > **(fog volume)**, and click where it goes. The environment needs no lit fog for it.
+2. Drag the orange dots. **round** makes a ball of it.
+3. **thickness** counts on top of the fog around it. **edge** is how far from its sides it reaches its full thickness;
+   with a small one you see where it ends.
+
+![A fog volume with the dots of its sides](img/environment-fog-volume.png)
+
+Only the 16 nearest in view are drawn. Light that must not come through a wall needs **castsShadows** on its lamp.
+At the graphics level *Low* the fog is worked out more coarsely.
+
+## Dark corners
+For semirealistic games. Corners, folds and the ground under things get less light from around, so things stand on the
+ground instead of floating before it. It is on without doing anything; the environment can change it.
+1. Tick **Dark corners**.
+2. **radius** is how many metres away a thing still makes a corner darker. 0.6 is right for rooms and people; take 1.5
+   for dark places under tables, 0.2 for small things seen from close by.
+3. **strength** is how much of it there is. 0 takes it away.
+4. To see it alone, choose the look [**Occlusion**](views.md#direction-and-look).
+
+![Above without, below with dark corners](img/environment-dark-corners.png)
+
+It takes away light from the sky and from around only. What the sun or a lamp shines on stays as bright. Something that
+should have none of it, such as a drawn figure, gets a [material](materials.md) with **occlusion** off. Windows, water
+and other things that one sees through have none. At the graphics level *Low* there is none at all.
+
+## A night sky
+Works in every game, low poly ones too.
+1. Give **Sky** dark colours, such as `#101830` above and `#26365a` at the horizon.
+2. Tick **Moon**. **yaw** and **pitch** say where it stands, **phase** how much of it is lit. It lights the scene and
+   casts the shadows when it is brighter than the sun. So take the **Sun** out, or give it a strength of 0.
+3. Tick **Stars**. With *Day and night* they turn by the hour.
+4. Tick **Clouds**. **cover** is how much of the sky they hide, by day too. **shadows** is how dark their shadows on the
+   ground are, which wander with the wind; a low sun or moon makes none.
+
+![The parts in the panel](img/environment-night-panel.png)
+
 ## Day and night
 1. Make at least two environments, such as `env.noon` and `env.night`.
 2. Make a third one and tick **Day and night**.
 3. Give each hour its environment. In between they go over into each other.
 4. **length** is how many seconds a day takes. **hour now** shows any hour, without saving it.
+5. For a night with a moon, give the evening a **Moon** too, just under the horizon (**pitch** -2). It then rises instead
+   of appearing.
 
 ## In code
 ```java
@@ -146,6 +221,11 @@ renderer.environment().show("env.cave", 2f);    // in 2 seconds, with its effect
 renderer.environment().setHour(20f);            // of an environment with a day
 renderer.exposure().automatic = true;           // where the file says nothing about it
 renderer.exposure().toneMap = ToneMap.FILMIC;
+renderer.litFog().enabled = true;               // counts where the file has no "litFog"
+renderer.litFog().thickness = 0.03f;
+renderer.occlusion().radius = 1f;               // counts where the file has no "occlusion"
+renderer.lighting().contactShadows = 0.2f;      // the sun's shadow of small things, looked for this far; 0 for none
+lamp.lumens(800f);                              // a PointLight or SpotLight as bright as a bulb of 800 lumens
 ```
 Effects that a game adds with `postEffects().add(...)` run after those of the file.
 
@@ -157,6 +237,13 @@ Effects that a game adds with `postEffects().add(...)` run after those of the fi
   "post": [ { "shader": "ember.glow", "threshold": 0.6, "from": "HIGH" },
             { "shader": "ember.vignette", "strength": 0.6 } ]
 }
+```
+A foggy night:
+```json
+"moon":   { "yaw": 200, "pitch": 25, "size": 2.5, "phase": 1, "color": "#c8d8ff", "intensity": 0.8 },
+"stars":  { "amount": 0.6 },
+"clouds": { "cover": 0.4, "speed": 1, "shadows": 0.5 },
+"litFog": { "thickness": 0.05, "height": 3 }
 ```
 `post` and `day` need version 2; the editor sets it. Files of version 1 go on as they are.
 
@@ -170,4 +257,8 @@ Effects that a game adds with `postEffects().add(...)` run after those of the fi
 | An area does nothing in the game | The game has no `EnvironmentAreaSystem` |
 | The bloom shines everywhere | Raise its **threshold**, or lower the sun's strength |
 | Nothing shines in a semirealistic game | The lamp is not brighter than white: give its `ember.emissive` material a strength of 5 or more |
+| A lamp casts no shadow | It is a low poly game, **castsShadows** is off, or nearer lights took all places |
+| A lamp with a shadow lights nothing | It hangs inside its own model: move the light out |
+| No lit fog | It is a low poly game, or nothing shines into it: it takes its light from sun, moon, lamps and *Light without a sun* |
+| The moon gives no light | It stands under or just over the horizon, or its **phase** is near 0 |
 | White is a little grey | The *neutral* tone map keeps room for what is brighter; *none* does not |

@@ -23,4 +23,13 @@ public final class DirectionalLight {
     public float intensity = 3f;
     /** Whether it casts the shadow map; only the first such light does. */
     public boolean castsShadows = true;
+
+    /**
+     * Sets {@link #intensity} from what reaches a surface under a real sky (F3-156), on the scale of
+     * {@link PointLight#lumens}: 10 lux are an intensity of 1. A full moon gives 0.2, dusk about 30, the sun at noon
+     * 100 000. Beside bright suns the picture needs {@link Exposure#stops} far below 0, or {@link Exposure#automatic}.
+     */
+    public void lux(float lux) {
+        intensity = RealLight.ofLux(lux);
+    }
 }
