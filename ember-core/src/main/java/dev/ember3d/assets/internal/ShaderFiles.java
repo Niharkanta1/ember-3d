@@ -60,7 +60,7 @@ public final class ShaderFiles {
      * Names of the engine's uniforms without {@code u_}: the header's built-ins and every uniform of the engine chunks
      * ({@code ember/shaders}). A parameter with one of these names would declare its uniform twice.
      */
-    public static final Set<String> ENGINE_UNIFORMS = Set.of("emberOcclusionMap", "emberOcclusion", "emberAoLens",
+    public static final Set<String> ENGINE_UNIFORMS = Set.of("emberMulti", "emberMultiCount", "emberBack", "emberShutter", "emberOcclusionMap", "emberOcclusion", "emberAoLens",
             "emberAoFlat", "emberAoSize", "emberAoNormals", "emberAoTurn", "emberAoDepth", "emberAoAway", "emberAoReach",
             "emberAoFound", "emberAoRadius", "emberAoStrength", "emberAoSun",
             "emberCubeA", "emberCubeB", "emberShareA",

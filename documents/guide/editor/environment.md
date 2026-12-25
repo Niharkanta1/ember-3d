@@ -79,6 +79,9 @@ They change the finished picture, one after the other, from the top of the list 
 | **Pixels** | Large pixels |
 | **Edges** | Lines round things |
 | **Fade** | One colour over everything |
+| **Smooth edges** | Takes the stairs off edges in the finished picture |
+| **Depth of field** | Semirealistic games: sharp at **distance** metres, give or take **range**; blurred before and behind, by **blur** |
+| **Motion blur** | Semirealistic games: a blur when the camera turns or moves fast. **strength** 0.5 is like a film |
 | Others | The game's own: every shader with `"features": ["post"]` is in the list by itself |
 
 The order matters. Scanlines before the bloom shine; after it they are dark lines over the shine.
@@ -88,6 +91,20 @@ The order matters. Scanlines before the bloom shine; after it they are dark line
 **In a semirealistic game** the bloom works on light: only what is brighter than white shines, in five sizes from close
 to wide. It always runs before the tone map, and the other effects after it. An own effect that is to work on light too
 has `"hdr": true` in its shader file.
+
+**Depth of field:** set **distance** to how far the camera is from what matters. Start with **blur** 0.5; 1 is already a
+lot. For aiming or a talk, let the game add it instead, for that time only ([in code](#in-code)).
+
+![Sharp at the second box, 5 m away](img/environment-focus.png)
+
+**Motion blur is off until the player turns it on**, since it makes some people feel sick. So it does nothing in your
+game either until the setting `motionBlur` is on. What is in the player's hand stays sharp.
+
+**Smooth edges without an effect.** Semirealistic games draw each point of the picture several times and smooth the rest,
+without anything in this list: 4 times at the graphics level *High*, 2 at *Medium*, once at *Low* and on phones. Add
+**Smooth edges** here for a low poly game, or to say where in the order it runs.
+
+![Above one sample of each point, below four](img/environment-smooth-edges.png)
 
 **What a phone runs.** Behind each effect is the time it takes on your PC. Phones start at the graphics level *Medium*,
 PCs at *High*. With **runs** set to *at High only*, phones leave the effect out, and it says **PC only** in yellow. The
@@ -225,6 +242,12 @@ renderer.litFog().enabled = true;               // counts where the file has no 
 renderer.litFog().thickness = 0.03f;
 renderer.occlusion().radius = 1f;               // counts where the file has no "occlusion"
 renderer.lighting().contactShadows = 0.2f;      // the sun's shadow of small things, looked for this far; 0 for none
+GraphicsSettings g = renderer.graphics();
+g.samples = 4;                                  // 1, 2 or 4 times each point, on desktops
+g.fxaa = true;                                  // smooth edges in the finished picture
+g.motionBlur = true;                            // lets "ember.motion" run
+renderer.setGraphicsLevel(renderer.graphicsLevel());    // now they count
+PostEffect focus = renderer.postEffects().add("ember.focus").set("distance", 6f).set("range", 2f).set("blur", 0.6f);
 lamp.lumens(800f);                              // a PointLight or SpotLight as bright as a bulb of 800 lumens
 ```
 Effects that a game adds with `postEffects().add(...)` run after those of the file.

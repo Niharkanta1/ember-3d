@@ -71,7 +71,8 @@ class MaterialTest {
                         + "ember.unlit, ember.emissive, ember.water, ember.dissolve, ember.scroll, ember.rim, "
                         + "ember.hologram, ember.grass, ember.ground, ember.terrain, "
                         + "ember.terrain_pbr; built-in post effects: ember.glow, ember.pixelate, "
-                        + "ember.grade, ember.vignette, ember.fade, ember.edges");
+                        + "ember.grade, ember.vignette, ember.fade, ember.edges, ember.fxaa, "
+                        + "ember.focus, ember.motion");
 
         materials.destroy(toon);
 

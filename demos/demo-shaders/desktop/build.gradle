@@ -160,3 +160,16 @@ tasks.register('runOcclusionChecks', JavaExec) {
             project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
             project.findProperty('size') ?: ''
 }
+
+// Smooth edges, depth of field and motion blur (F3-158): gradlew runLensChecks [-Pout=<absolute folder>], or
+// -Psize=2560x1440 for their time, in the temple of runFogChecks, or -Psize=LOW_POLY for what that tier has of it. Its
+// assets are written by make_lens.py.
+tasks.register('runLensChecks', JavaExec) {
+    group = 'verification'
+    description = 'Checks several samples a pixel, smooth edges, depth of field and motion blur.'
+    classpath = sourceSets.dev.runtimeClasspath
+    mainClass = 'dev.ember3d.demo.shaders.desktop.LensChecks'
+    args file((project.findProperty('size') ?: '').contains('x') ? 'src/dev/fog' : 'src/dev/lens').absolutePath,
+            project.findProperty('out') ?: layout.buildDirectory.dir('pictures').get().asFile.absolutePath,
+            project.findProperty('size') ?: ''
+}

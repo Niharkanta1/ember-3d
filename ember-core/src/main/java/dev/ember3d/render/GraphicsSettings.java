@@ -20,6 +20,9 @@ import java.util.Objects;
 @PublicApi
 public final class GraphicsSettings {
 
+    /** Whether it is for {@link QualityTier#LOW_POLY}, which has plain edges at first. */
+    private final boolean lowPoly;
+
     private static final int SMALLEST_SHADOW_MAP = 256;
     private static final int LARGEST_SHADOW_MAP = 4096;
 
@@ -85,13 +88,32 @@ public final class GraphicsSettings {
      */
     public int occlusion;
 
-    private GraphicsSettings(GraphicsLevel level) {
+    /**
+     * Samples of each pixel (F3-158): 1, 2 or 4. More make smooth edges, on desktops alone. Read, as the three below, in
+     * {@code setGraphicsLevel}.
+     */
+    public int samples;
+    /** Smooths what samples do not reach, such as cut-out leaves, in the finished picture. */
+    public boolean fxaa;
+    /** Whether {@code ember.focus} is drawn where the game or an environment uses it. */
+    public boolean depthOfField;
+    /** Whether {@code ember.motion} is; off at first, as it makes some people feel sick. */
+    public boolean motionBlur;
+
+    private GraphicsSettings(GraphicsLevel level, boolean lowPoly) {
         this.level = level;
+        this.lowPoly = lowPoly;
     }
 
     /** New settings with a level's values. */
     public static GraphicsSettings of(GraphicsLevel level) {
-        GraphicsSettings s = new GraphicsSettings(Objects.requireNonNull(level, "level"));
+        return of(level, QualityTier.SEMIREALISTIC);
+    }
+
+    /** As {@link #of(GraphicsLevel)}, for a tier: on {@code LOW_POLY} edges are not smoothed at first (F3-158). */
+    public static GraphicsSettings of(GraphicsLevel level, QualityTier tier) {
+        GraphicsSettings s = new GraphicsSettings(Objects.requireNonNull(level, "level"),
+                tier == QualityTier.LOW_POLY);
         s.reset();
         return s;
     }
@@ -118,6 +140,7 @@ public final class GraphicsSettings {
                 particleRays = 32;
                 litFog = 1;
                 occlusion = 0;
+                samples = 1;
             }
             case MEDIUM -> {
                 renderScale = 0.75f;
@@ -138,6 +161,7 @@ public final class GraphicsSettings {
                 particleRays = 64;
                 litFog = 2;
                 occlusion = 1;
+                samples = 2;
             }
             case HIGH -> {
                 renderScale = 1f;
@@ -158,12 +182,17 @@ public final class GraphicsSettings {
                 particleRays = 256;
                 litFog = 3;
                 occlusion = 2;
+                samples = 4;
             }
         }
         instancedShadows = level == GraphicsLevel.HIGH;
         unitShadows = level != GraphicsLevel.LOW;
         smoothSeeThrough = level == GraphicsLevel.HIGH;
         environmentEffects = true;
+        samples = lowPoly ? 1 : samples;
+        fxaa = !lowPoly;
+        depthOfField = true;
+        motionBlur = false;
         softParticles = level != GraphicsLevel.LOW;
     }
 
@@ -191,6 +220,12 @@ public final class GraphicsSettings {
         particleRays = atLeast(wrong, "particleRays", particleRays, 0);
         litFog = Math.round(within(wrong, "litFog", litFog, 0f, 3f, 3f));
         occlusion = Math.round(within(wrong, "occlusion", occlusion, 0f, 2f, 2f));
+        int s = Math.round(within(wrong, "samples", samples, 1f, 4f, 1f));
+        if (s == 3) {
+            report(wrong, "samples", "1, 2 or 4", s, 2);
+            s = 2;
+        }
+        samples = s;
         return wrong.length() == 0 ? null : wrong.toString();
     }
 

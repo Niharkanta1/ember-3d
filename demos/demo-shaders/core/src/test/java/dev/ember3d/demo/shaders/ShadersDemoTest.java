@@ -138,8 +138,10 @@ class ShadersDemoTest {
         shownHere.remove("ember.terrain");       // for landscapes (F3-113), shown by demo-tiles
         shownHere.remove("ember.terrain_pbr");
         assertThat(shaders).containsAll(shownHere).contains("shader.water");
-        assertThat(PostShowcase.SHADERS).contains(MaterialLibrary.BUILT_IN_POST.toArray(new String[0]))
-                .contains("shader.scanlines");
+        Set<String> effectsHere = new TreeSet<>(MaterialLibrary.BUILT_IN_POST);
+        effectsHere.remove("ember.focus");       // semirealistic only (F3-158), shown by runLensChecks
+        effectsHere.remove("ember.motion");
+        assertThat(PostShowcase.SHADERS).containsAll(effectsHere).contains("shader.scanlines");
         assertThat(PostShowcase.LABELS).hasSameSizeAs(PostShowcase.SHADERS);
     }
 

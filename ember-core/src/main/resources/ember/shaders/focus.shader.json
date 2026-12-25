@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "vertex": "ember/post.vert",
+  "fragment": "ember/focus.frag",
+  "features": [
+    "post"
+  ],
+  "hdr": true,
+  "params": {
+    "distance": {
+      "type": "float",
+      "default": 6
+    },
+    "range": {
+      "type": "float",
+      "default": 2
+    },
+    "blur": {
+      "type": "float",
+      "default": 1
+    }
+  },
+  "tiers": [
+    "SEMIREALISTIC"
+  ]
+}

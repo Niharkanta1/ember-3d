@@ -7,6 +7,8 @@ import dev.ember3d.core.PublicApi;
 import dev.ember3d.i18n.Strings;
 import dev.ember3d.input.Input;
 import dev.ember3d.input.TouchLayout;
+import dev.ember3d.render.GraphicsSettings;
+import dev.ember3d.render.Renderer;
 import dev.ember3d.save.SaveData;
 import java.util.ArrayList;
 import java.util.List;
@@ -34,6 +36,15 @@ public final class EngineSettings {
     /** The player's language (F-025), a code with a string table. */
     public static final String LANGUAGE = "ui.language";
 
+    /** Smooth edges (F3-158): samples of a pixel, 1, 2 or 4. The four are kept once {@link #saveSmoothing} is called. */
+    public static final String SAMPLES = "graphics.samples";
+    /** Edges smoothed in the finished picture (boolean). */
+    public static final String FXAA = "graphics.fxaa";
+    /** Blur before and behind what the camera is set to, where the game uses it (boolean). */
+    public static final String DEPTH_OF_FIELD = "graphics.depthOfField";
+    /** Blur when the camera moves fast, where the game uses it (boolean; off at first). */
+    public static final String MOTION_BLUR = "graphics.motionBlur";
+
     private static final Log LOG = Log.get("save");
 
     private EngineSettings() {
@@ -41,6 +52,32 @@ public final class EngineSettings {
 
     static String volumeKey(AudioCategory category) {
         return AUDIO_PREFIX + category.name().toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * What the player chose about edges and lens effects (F3-158), from {@code store} into the renderer's level in
+     * force. Done at boot; a game that lets the player change the graphics level calls it after each change, as every
+     * level has values of its own.
+     */
+    public static void applySmoothing(SaveData store, Renderer renderer) {
+        GraphicsSettings g = renderer.graphics();
+        int samples = store.getInt(SAMPLES, g.samples);
+        if (samples == 1 || samples == 2 || samples == 4) {
+            g.samples = samples;
+        } else {
+            skip(SAMPLES, "must be 1, 2 or 4");
+        }
+        g.fxaa = store.getBool(FXAA, g.fxaa);
+        g.depthOfField = store.getBool(DEPTH_OF_FIELD, g.depthOfField);
+        g.motionBlur = store.getBool(MOTION_BLUR, g.motionBlur);
+        renderer.setGraphicsLevel(renderer.graphicsLevel());
+    }
+
+    /** Keeps what the level in force has now as the player's choice; a settings menu calls it. Does not write. */
+    public static void saveSmoothing(SaveData store, Renderer renderer) {
+        GraphicsSettings g = renderer.graphics();
+        store.set(SAMPLES, g.samples).set(FXAA, g.fxaa).set(DEPTH_OF_FIELD, g.depthOfField)
+                .set(MOTION_BLUR, g.motionBlur);
     }
 
     /** Applies stored settings (boot, after the bindings load and before the first scene). */
@@ -76,6 +113,9 @@ public final class EngineSettings {
                     }
                 }
             }
+        }
+        if (context.rendererOrNull() != null && (s.has(SAMPLES) || s.has(FXAA) || s.has(DEPTH_OF_FIELD) || s.has(MOTION_BLUR))) {
+            applySmoothing(s, context.renderer());
         }
         Input input = context.input();
         if (s.has(HAPTICS)) {

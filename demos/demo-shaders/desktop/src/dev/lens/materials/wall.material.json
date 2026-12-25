@@ -1,0 +1,7 @@
+{
+ "version": 1,
+ "shader": "ember.pbr",
+ "params": {
+  "seeThrough": 1
+ }
+}

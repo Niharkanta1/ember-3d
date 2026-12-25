@@ -9,6 +9,7 @@ import com.badlogic.gdx.graphics.glutils.GLFrameBuffer;
 import com.badlogic.gdx.utils.Array;
 import com.badlogic.gdx.utils.Disposable;
 import dev.ember3d.core.Log;
+import dev.ember3d.render.MultisampleTextures;
 import dev.ember3d.render.QualityTier;
 
 /**
@@ -75,6 +76,9 @@ final class RenderTargets implements Disposable {
     /** For effects before the tone mapping (F3-153), which take and give more than white. */
     final Target brightA = new Target("post bright A", false, true);
     final Target brightB = new Target("post bright B", false, true);
+    /** The two steps of {@code ember.focus} (F3-158). */
+    final Target unsharpA = new Target("focus A", false, true);
+    final Target unsharpB = new Target("focus B", false, true);
     /** The sizes of the bloom, each half of the one before. */
     final Target[] bloom = new Target[BLOOM_SIZES];
     final Target measured = new Target("brightness", false, true);
@@ -82,11 +86,15 @@ final class RenderTargets implements Disposable {
     final Target adaptedA = new Target("exposure A", false, true);
     final Target adaptedB = new Target("exposure B", false, true);
     private final Array<Target> all = Array.with(scene, pingA, pingB, lowA, lowB, glowA, glowB, depthCopy, brightA,
-            brightB, measured, adaptedA, adaptedB);
+            brightB, measured, adaptedA, adaptedB, unsharpA, unsharpB);
     private int frame;
     private boolean depthTextures = true;
     private boolean halfFloats = true;
     private Texture white;
+    /** The scene with several samples (F3-158), or null; and that this computer refused one. */
+    private Multisampled multi;
+    private int multiUsed;
+    private boolean multiRefused;
 
     /** @param bright whether the scene's colours may go above 1 (F3-153) */
     RenderTargets(boolean bright) {
@@ -111,9 +119,39 @@ final class RenderTargets implements Disposable {
         return t;
     }
 
+    /** The scene with {@code samples} samples of each pixel, as large as {@link #scene}; null where it cannot be. */
+    Multisampled multi(int samples, MultisampleTextures textures) {
+        if (samples <= 1 || textures == null || multiRefused || scene.depthTexture == null) {
+            return null;
+        }
+        int format = scene.bright && halfFloats ? GL30.GL_RGBA16F : GL30.GL_RGBA8;
+        if (multi == null || !multi.is(scene.width, scene.height, samples, format)) {
+            freeMulti();
+            multi = new Multisampled(scene.width, scene.height, samples, format, textures);
+            if (samples > Multisampled.most() || !multi.complete) {
+                multiRefused = true;
+                freeMulti();
+                LOG.warn("This computer cannot draw with " + samples + " samples; edges have one");
+                return null;
+            }
+        }
+        multiUsed = frame;
+        return multi;
+    }
+
+    private void freeMulti() {
+        if (multi != null) {
+            multi.dispose();
+            multi = null;
+        }
+    }
+
     /** Ends a frame: disposes targets unused for {@link #IDLE_FRAMES} frames. */
     void endFrame() {
         frame++;
+        if (multi != null && frame - multiUsed > 2) {   // large, and not needed again once it is turned off
+            freeMulti();
+        }
         for (int i = 0; i < all.size; i++) {
             Target t = all.get(i);
             if (t.buffer != null && frame - t.lastUsed > IDLE_FRAMES) {
@@ -125,7 +163,7 @@ final class RenderTargets implements Disposable {
 
     /** Number of targets that exist (tests, debug). */
     int count() {
-        int n = 0;
+        int n = multi != null ? 1 : 0;
         for (int i = 0; i < all.size; i++) {
             n += all.get(i).buffer != null ? 1 : 0;
         }
@@ -152,6 +190,7 @@ final class RenderTargets implements Disposable {
 
     @Override
     public void dispose() {
+        freeMulti();
         for (int i = 0; i < all.size; i++) {
             free(all.get(i));
         }

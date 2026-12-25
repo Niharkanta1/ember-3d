@@ -67,7 +67,7 @@ class PostEffectsTest {
         assertThatThrownBy(() -> chain.add("ember.blom")).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("Unknown built-in shader 'ember.blom'")
                 .hasMessageContaining("built-in post effects: ember.glow, ember.pixelate, ember.grade, ember.vignette, "
-                        + "ember.fade, ember.edges");
+                        + "ember.fade, ember.edges, ember.fxaa, ember.focus, ember.motion");
     }
 
     @Test

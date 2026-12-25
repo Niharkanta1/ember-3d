@@ -274,6 +274,23 @@ fade.enabled = false;       // off without removing it
 | `ember.grade` | `exposure`, `contrast`, `saturation`, `tint`, `lut` (a texture), `lutStrength` |
 | `ember.vignette` | `color`, `strength`, `radius`, `softness` |
 | `ember.fade` | `color`, `amount` (0 to 1) |
+| `ember.fxaa` | `soften` (0 to 1): smooth edges in the finished picture |
+| `ember.focus` | `distance`, `range`, `blur`: depth of field, semirealistic tier only |
+| `ember.motion` | `strength`: motion blur by the camera, semirealistic tier only |
+
+**Smooth edges** need no effect. `GraphicsSettings.samples` (1, 2 or 4) draws each point several times, on desktops;
+`fxaa` smooths the finished picture. The semirealistic tier starts with both, the low-poly tier with neither.
+`depthOfField` and `motionBlur` say whether `ember.focus` and `ember.motion` may run; motion blur is off until the player
+wants it. For a settings menu, keep the player's choice with the engine's own keys:
+```java
+GraphicsSettings g = context.renderer().graphics();
+g.motionBlur = true;
+context.renderer().setGraphicsLevel(context.renderer().graphicsLevel());   // now it counts
+EngineSettings.saveSmoothing(context.saves().settings(), context.renderer());
+context.saveSettings();
+```
+The engine applies them at the next start. Call `EngineSettings.applySmoothing(...)` yourself after changing the graphics
+level, since each level has values of its own.
 
 Your own post shaders are added the same way, by their asset ID (section 9).
 

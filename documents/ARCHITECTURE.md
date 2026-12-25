@@ -143,7 +143,9 @@ fixed step), `UPDATE`, `LATE` (cameras), `RENDER`. Rendering then does:
    pixelation, colour grading, vignette and fade, and the game's own post shaders. While an effect is on, the world
    pass draws into a scene target (colour and depth) made on demand; the last effect writes the window.
    On `SEMIREALISTIC` the scene target holds light brighter than white (F3-153): effects for light come first, then
-   exposure and tone map, which always run, then all other effects. Later: anti-aliasing, SSAO on that tier.
+   exposure and tone map, which always run, then all other effects.
+   With 2 or 4 samples a pixel (F3-158, desktops) the world and the first pass are drawn into targets with that many,
+   which become one colour and one depth before the first effect.
 4. **The UI:** Scene2D, the transition and the debug overlay, on top and never post-processed.
 
 The semirealistic tier may later move to clustered forward or deferred lighting (spike S3-06).

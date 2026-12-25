@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "vertex": "ember/post.vert",
+  "fragment": "ember/fxaa.frag",
+  "features": [
+    "post"
+  ],
+  "params": {
+    "soften": {
+      "type": "float",
+      "default": 0.6
+    }
+  },
+  "tiers": [
+    "LOW_POLY",
+    "SEMIREALISTIC"
+  ]
+}

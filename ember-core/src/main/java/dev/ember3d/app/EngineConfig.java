@@ -174,6 +174,12 @@ public final class EngineConfig {
     public AssetOverlay assetOverlay = null;
 
     /**
+     * Lets pixels have several samples, for smooth edges (F3-158); {@code DesktopGraphics.configure} sets it. {@code
+     * null}, as on Android, is one sample.
+     */
+    public dev.ember3d.render.MultisampleTextures multisample = null;
+
+    /**
      * Switches the GPU to drawing only the edges of triangles, and back (F3-123, dev builds only): {@code
      * RenderLook.WIRE} needs it. OpenGL ES cannot do it, so the editor gives its own. {@code null} draws such a view
      * filled.

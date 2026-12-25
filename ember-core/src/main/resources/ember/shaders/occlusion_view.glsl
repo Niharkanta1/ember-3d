@@ -39,7 +39,11 @@ vec3 ember_facing(ivec2 pixel, vec3 toViewer)
 	if (stored.a < 0.5) {
 		return toViewer;   // a mesh without normals
 	}
-	vec3 n = normalize(u_emberAoTurn * (stored.xyz * 2.0 - 1.0));
+	vec3 n = u_emberAoTurn * (stored.xyz * 2.0 - 1.0);
+	if (dot(n, n) < 0.01) {
+		return toViewer;   // at an edge it is the mean of several samples, which can cancel out
+	}
+	n = normalize(n);
 	float d = dot(n, toViewer);
 	if (d < -0.3) {
 		return -n;         // the back of a leaf

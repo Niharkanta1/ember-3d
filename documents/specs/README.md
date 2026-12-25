@@ -158,7 +158,7 @@
 | F3-155 | Shadows near and far, and shadows of lamps (`F3-155-CASCADED-SHADOWS.md`) | 10 | `ember.render` | Implemented 2026-12-24; contact shadows moved to F3-157 |
 | F3-156 | Many lights at once (`F3-156-MANY-LIGHTS.md`) | 10 | `ember.render` | Implemented 2026-12-24 |
 | F3-157 | Darker corners: ambient occlusion (`F3-157-AMBIENT-OCCLUSION.md`) | 10 | `ember.render` | Implemented 2026-12-24 |
-| F3-158 | Smooth edges, depth of field and motion blur (`F3-158-ANTI-ALIASING-AND-LENS.md`) | 10 | `ember.render` | Ready (approved 2026-12-23) |
+| F3-158 | Smooth edges, depth of field and motion blur (`F3-158-ANTI-ALIASING-AND-LENS.md`) | 10 | `ember.render` | Implemented 2026-12-24 |
 | F3-159 | Large scenes: simpler models far away, and nothing drawn behind walls (`F3-159-LARGE-SCENES.md`) | 10 | `ember.render`, `ember.scene3d`, `tools/asset-tools` | Ready (approved 2026-12-23) |
 | F3-160 | Materials with textures, and where they come from (`F3-160-PBR-CONTENT.md`) | 10 | `tools/asset-tools`, `ember.assets`, `ember.render`, editor | Ready (approved 2026-12-23) |
 | F3-161 | Aiming over the shoulder (`F3-161-THIRD-PERSON-AIM.md`) | 10 | `ember.camera`, `ember.animation`, `kit.character`, `kit.combat` | Ready (approved 2026-12-23) |

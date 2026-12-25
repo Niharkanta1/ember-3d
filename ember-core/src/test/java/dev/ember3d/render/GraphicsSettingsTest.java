@@ -67,4 +67,25 @@ class GraphicsSettingsTest {
         assertThat(s.renderScale).isEqualTo(0.6f);
         assertThat(s.areasDrawn).isEqualTo(3);
     }
+
+    /** F3-158. */
+    @Test
+    void edgesAreSmoothWhereThePictureIsSemirealistic() {
+        for (GraphicsLevel level : GraphicsLevel.values()) {
+            GraphicsSettings low = GraphicsSettings.of(level, QualityTier.LOW_POLY);
+            assertThat(low.samples == 1 && !low.fxaa).as("LOW_POLY looks as it always did").isTrue();
+            assertThat(GraphicsSettings.of(level).motionBlur).as("only a player turns it on").isFalse();
+        }
+        assertThat(GraphicsSettings.of(GraphicsLevel.LOW).samples).isEqualTo(1);
+        assertThat(GraphicsSettings.of(GraphicsLevel.MEDIUM).samples).isEqualTo(2);
+        GraphicsSettings high = GraphicsSettings.of(GraphicsLevel.HIGH);
+        assertThat(high.samples == 4 && high.fxaa && high.depthOfField).isTrue();
+
+        high.samples = 3;
+        assertThat(high.clamp()).contains("GraphicsSettings.samples");
+        assertThat(high.samples).isEqualTo(2);
+        high.samples = 16;
+        assertThat(high.clamp()).contains("GraphicsSettings.samples");
+        assertThat(high.samples).isEqualTo(4);
+    }
 }

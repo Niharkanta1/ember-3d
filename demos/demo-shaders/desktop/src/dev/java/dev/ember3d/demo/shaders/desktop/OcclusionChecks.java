@@ -107,6 +107,9 @@ public final class OcclusionChecks extends ApplicationAdapter {
         @Override
         protected void enter(EngineContext context) {
             this.context = context;
+            context.renderer().graphics().samples = 1;   // points are compared one by one; LensChecks has the rest
+            context.renderer().graphics().fxaa = false;
+            context.renderer().setGraphicsLevel(context.renderer().graphicsLevel());
         }
 
         /** Only the ground is left. */

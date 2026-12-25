@@ -6,6 +6,7 @@ import dev.ember3d.app.EngineConfig;
 import dev.ember3d.core.PublicApi;
 import java.util.Objects;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL32;
 
 /**
  * The desktop window settings the engine needs (F3-005): an OpenGL 3.3 core-profile context and a back buffer with a
@@ -37,8 +38,8 @@ public final class DesktopGraphics {
 
     /**
      * Sets a GL 3.3 core-profile context ({@link GLEmulation#GL30}) and an RGBA8 back buffer with {@link #DEPTH_BITS}
-     * depth and {@link #STENCIL_BITS} stencil bits, without multisampling. {@code config} is passed so that later
-     * quality tiers can ask for more (MSAA, for example) without changing this signature.
+     * depth and {@link #STENCIL_BITS} stencil bits, without multisampling: the engine smooths edges in pictures of its
+     * own (F3-158), which {@code config} gets the means for.
      *
      * @return {@code window}
      */
@@ -48,10 +49,18 @@ public final class DesktopGraphics {
         Objects.requireNonNull(config, "config");
         window.setOpenGLEmulation(GLEmulation.GL30, GL_MAJOR, GL_MINOR);
         window.setBackBufferConfig(8, 8, 8, 8, DEPTH_BITS, STENCIL_BITS, 0);
+        if (config.multisample == null) {
+            config.multisample = DesktopGraphics::allocateSamples;
+        }
         if (config.wireframe == null) {
             config.wireframe = DesktopGraphics::drawEdges;
         }
         return window;
+    }
+
+    /** For {@link EngineConfig#multisample} (F3-158). */
+    public static void allocateSamples(int samples, int format, int width, int height) {
+        GL32.glTexImage2DMultisample(GL32.GL_TEXTURE_2D_MULTISAMPLE, samples, format, width, height, true);
     }
 
     /** For {@link EngineConfig#wireframe}: the GPU draws only the edges of triangles until it is switched off. */

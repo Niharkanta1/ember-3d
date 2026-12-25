@@ -45,6 +45,13 @@ class BuiltInShadersTest {
     private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z_][A-Za-z0-9_]*");
 
     private final MaterialLibrary library = new MaterialLibrary(QualityTier.LOW_POLY, false);
+    private final MaterialLibrary semirealistic = new MaterialLibrary(QualityTier.SEMIREALISTIC, false);
+
+    /** An effect as the low-poly tier has it, or as the only tier that has it does (F3-158). */
+    private ShaderEntry post(String id) {
+        ShaderEntry entry = library.postEntry(id);
+        return entry != null ? entry : semirealistic.postEntry(id);
+    }
 
     @TestFactory
     Stream<DynamicTest> everyBuiltInShaderIsPortableGlsl() {
@@ -64,7 +71,7 @@ class BuiltInShadersTest {
     Stream<DynamicTest> everyBuiltInPostEffectAndInternalStepIsPortableGlsl() {
         Stream<DynamicTest> effects = MaterialLibrary.BUILT_IN_POST.stream().map(id -> DynamicTest.dynamicTest(id,
                 () -> {
-                    ShaderEntry entry = library.postEntry(id);
+                    ShaderEntry entry = post(id);
                     assertThat(entry.problem).as(id + " assembles").isNull();
                     assertThat(entry.file.isPost()).isTrue();
                     check(id, entry, entry.vertex.text, true);
@@ -78,7 +85,13 @@ class BuiltInShadersTest {
                             glow.file.params(), true), step, library::glsl);
                     check(step, glow, fs.text, false);
                 }));
-        return Stream.concat(effects, steps);
+        Stream<DynamicTest> focus = Stream.of("ember/focus_half.frag", "ember/focus_spread.frag")
+                .map(step -> DynamicTest.dynamicTest(step, () -> {
+                    ShaderEntry entry = post("ember.focus");
+                    check(step, entry, GlslAssembler.assemble(GlslAssembler.header(false, entry.file.params(), true),
+                            step, semirealistic::glsl).text, false);
+                }));
+        return Stream.concat(Stream.concat(effects, steps), focus);
     }
 
     @TestFactory
@@ -94,7 +107,7 @@ class BuiltInShadersTest {
             assertInputsDeclared(id, entry.vertex.text, entry.fragment.text, varying);
         }));
         Stream<DynamicTest> post = MaterialLibrary.BUILT_IN_POST.stream().map(id -> DynamicTest.dynamicTest(id, () -> {
-            ShaderEntry entry = library.postEntry(id);
+            ShaderEntry entry = post(id);
             assertInputsDeclared(id, entry.vertex.text, entry.fragment.text, varying);
         }));
         return Stream.concat(models, post);

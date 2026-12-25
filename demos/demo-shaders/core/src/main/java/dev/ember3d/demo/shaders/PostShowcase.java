@@ -7,7 +7,7 @@ import dev.ember3d.render.PostEffects;
 
 /**
  * The demo's post effects (F3-014): every built-in effect plus the demo's own {@code shader.scanlines}, in one chain.
- * Until the player presses something, presets change every {@link #PRESET_SECONDS} seconds. Keys 1-7 switch single
+ * Until the player presses something, presets change every {@link #PRESET_SECONDS} seconds. Keys 1-7 and 0 switch single
  * effects; space or a tap moves to the next preset (and stops the automatic change).
  */
 final class PostShowcase {
@@ -15,25 +15,25 @@ final class PostShowcase {
     static final float PRESET_SECONDS = 6f;
     /** The pixelate effect's pixel size, also the cameras' pixel snap while it is on (F3-019). */
     static final float PIXEL_SIZE = 5f;
-    /** Effect names in their toggle keys' order (1-7); the chain runs edges first, see {@link #CHAIN}. */
+    /** Effect names in their toggle keys' order (1-7, 0); the chain runs edges first, see {@link #CHAIN}. */
     static final String[] SHADERS = {"ember.glow", "ember.pixelate", "ember.grade", "ember.vignette", "ember.fade",
-        "shader.scanlines", "ember.edges"};
+        "shader.scanlines", "ember.edges", "ember.fxaa"};
     static final String[] TOGGLES = {"toggle_glow", "toggle_pixelate", "toggle_grade", "toggle_vignette",
-        "toggle_fade", "toggle_scanlines", "toggle_edges"};
+        "toggle_fade", "toggle_scanlines", "toggle_edges", "toggle_fxaa"};
     /** Each effect's name in the caption, in {@link #SHADERS} order. */
-    static final String[] LABELS = {"glow", "pixelate", "grade", "vignette", "fade", "CRT scanlines", "edges"};
-    /** The chain order, as indexes into {@link #SHADERS}: edges on the plain scene, then the rest. */
-    static final int[] CHAIN = {6, 0, 1, 2, 3, 4, 5};
+    static final String[] LABELS = {"glow", "pixelate", "grade", "vignette", "fade", "CRT scanlines", "edges", "smooth edges"};
+    /** The chain order, as indexes into {@link #SHADERS}: edges on the plain scene, smoothed, then the rest. */
+    static final int[] CHAIN = {6, 7, 0, 1, 2, 3, 4, 5};
     /**
      * Which effects each preset enables, in {@link #SHADERS} order. The demo's CRT scanlines are in no preset: key 6
      * turns them on.
      */
     static final boolean[][] PRESETS = {
-        {true, false, true, true, false, false, false},    // the default look: glow, grading, vignette
-        {false, true, false, true, false, false, false},   // pixelated with fewer colours
-        {false, false, false, false, false, false, false}, // no effects: the world draws straight to the window
-        {true, false, true, true, true, false, false},     // fading to black and back
-        {true, false, true, false, false, false, true},    // screen-space edges (F3-015) with glow and grading
+        {true, false, true, true, false, false, false, false},    // the default look: glow, grading, vignette
+        {false, true, false, true, false, false, false, false},   // pixelated with fewer colours
+        {false, false, false, false, false, false, false, false}, // no effects: the world draws straight to the window
+        {true, false, true, true, true, false, false, false},     // fading to black and back
+        {true, false, true, false, false, false, true, false},    // screen-space edges (F3-015) with glow and grading
     };
 
     private final PostEffect[] effects = new PostEffect[SHADERS.length];

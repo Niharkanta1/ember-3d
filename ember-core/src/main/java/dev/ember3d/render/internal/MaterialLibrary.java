@@ -38,7 +38,7 @@ public final class MaterialLibrary implements Materials {
             "ember.ground", "ember.terrain", "ember.terrain_pbr");
     /** The built-in post effect shaders (F3-014), files as the material shaders'. */
     public static final List<String> BUILT_IN_POST = List.of("ember.glow", "ember.pixelate", "ember.grade",
-            "ember.vignette", "ember.fade", "ember.edges");
+            "ember.vignette", "ember.fade", "ember.edges", "ember.fxaa", "ember.focus", "ember.motion");
     /** The engine's own pictures, the see-through window's masks (F3-081): {@code ember/textures/<name>.png}. */
     static final List<String> BUILT_IN_TEXTURES = List.of(SeeThroughWindow.SOFT_MASK, SeeThroughWindow.LEAFY_MASK);
     /** The shader drawn in dev runs where a shader failed. */

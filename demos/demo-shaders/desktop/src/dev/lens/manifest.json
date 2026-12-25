@@ -1,0 +1,47 @@
+{
+ "version": 1,
+ "assets": [
+  {
+   "id": "model.box",
+   "path": "models/box.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.leaf",
+   "path": "models/leaf.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.rod",
+   "path": "models/rod.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "material.bright",
+   "path": "materials/bright.material.json",
+   "type": "material",
+   "group": "global"
+  },
+  {
+   "id": "material.black",
+   "path": "materials/black.material.json",
+   "type": "material",
+   "group": "global"
+  },
+  {
+   "id": "material.water",
+   "path": "materials/water.material.json",
+   "type": "material",
+   "group": "global"
+  },
+  {
+   "id": "material.wall",
+   "path": "materials/wall.material.json",
+   "type": "material",
+   "group": "global"
+  }
+ ]
+}

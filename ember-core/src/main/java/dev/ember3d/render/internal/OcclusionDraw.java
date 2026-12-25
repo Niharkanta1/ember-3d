@@ -92,7 +92,10 @@ final class OcclusionDraw implements Disposable {
     private static final class Size {
         final int width;
         final int height;
+        final int samples;
         final Target first;
+        /** The first pass itself where a pixel has several samples (F3-158), else null. */
+        final Multisampled multi;
         final int depth;
         final Target away;
         final Target found;
@@ -101,9 +104,11 @@ final class OcclusionDraw implements Disposable {
         final Shown shown;
         int used;
 
-        Size(int width, int height) {
+        Size(int width, int height, int samples) {
             this.width = width;
             this.height = height;
+            this.samples = samples;
+            multi = samples > 1 ? new Multisampled(width, height, samples, GL30.GL_RGBA8, null) : null;
             int w = (width + 1) / 2;
             int h = (height + 1) / 2;
             first = new Target(GL30.GL_RGBA8, GL20.GL_RGBA, GL20.GL_UNSIGNED_BYTE, width, height);
@@ -119,10 +124,13 @@ final class OcclusionDraw implements Disposable {
         }
 
         boolean complete() {
-            return first.complete() && away.complete() && found.complete() && smooth.complete() && screen.complete();
+            return (multi == null || multi.complete) && first.complete() && away.complete() && found.complete() && smooth.complete() && screen.complete();
         }
 
         void dispose() {
+            if (multi != null) {
+                multi.dispose();
+            }
             first.dispose();
             Gdx.gl.glDeleteTexture(depth);
             away.dispose();
@@ -234,20 +242,27 @@ final class OcclusionDraw implements Disposable {
         kept.clear();
         Gdx.gl.glGetIntegerv(GL20.GL_FRAMEBUFFER_BINDING, kept);
         int bound = kept.get(0);
-        if (!create(width, height)) {
+        if (!create(width, height, Multisampled.bound())) {
             Gdx.gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, bound);
             Gdx.gl.glViewport(0, 0, width, height);
             return;
         }
         GL30 gl = Gdx.gl30;
-        now.first.begin();
+        if (now.multi != null) {
+            now.multi.begin();
+        } else {
+            now.first.begin();
+        }
         gl.glDisable(GL20.GL_SCISSOR_TEST);
         gl.glColorMask(true, true, true, true);
         gl.glDepthMask(true);
         gl.glClearColor(0.5f, 0.5f, 0.5f, 0f);
         gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
         pass.draw(camera, models, instanced);
-        gl.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, now.first.buffer);
+        if (now.multi != null) {
+            now.multi.copy(now.first.buffer, GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
+        }
+        gl.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, now.multi != null ? now.multi.framebuffer : now.first.buffer);
         gl.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, bound);
         gl.glBlitFramebuffer(0, 0, width, height, 0, 0, width, height, GL20.GL_DEPTH_BUFFER_BIT, GL20.GL_NEAREST);
 
@@ -322,7 +337,7 @@ final class OcclusionDraw implements Disposable {
         Gdx.gl.glDepthMask(true);
     }
 
-    private boolean create(int width, int height) {
+    private boolean create(int width, int height, int samples) {
         if (broken) {
             return false;
         }
@@ -339,15 +354,16 @@ final class OcclusionDraw implements Disposable {
             find[effort] = step("ember/occlusion_find.frag", "#define EMBER_AO_PLANES " + EFFORT[effort][0]
                     + "\n#define EMBER_AO_STEPS " + EFFORT[effort][1] + "\n");
         }
-        if (now == null || now.width != width || now.height != height) {
+        if (now == null || now.width != width || now.height != height || now.samples != samples) {
             now = null;
             for (int i = 0; i < sizes.size; i++) {
-                if (sizes.get(i).width == width && sizes.get(i).height == height) {
+                if (sizes.get(i).width == width && sizes.get(i).height == height
+                        && sizes.get(i).samples == samples) {
                     now = sizes.get(i);
                 }
             }
             if (now == null) {
-                now = new Size(width, height);
+                now = new Size(width, height, samples);
                 sizes.add(now);
                 if (!now.complete()) {
                     broken = true;

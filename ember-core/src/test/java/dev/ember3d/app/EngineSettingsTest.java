@@ -98,4 +98,36 @@ class EngineSettingsTest {
         assertThat(again.input().axisInputs("move", "left")).containsExactly("J", "PAD_LEFT");
         assertThat(again.input().axisInputs("move", "right")).containsExactly("D");
     }
+
+    /** F3-158. */
+    @Test
+    void thePlayersChoiceOfSmoothEdgesIsKept() {
+        dev.ember3d.render.GraphicsSettings g =
+                dev.ember3d.render.GraphicsSettings.of(dev.ember3d.render.GraphicsLevel.HIGH);
+        int[] applied = {0};
+        dev.ember3d.render.Renderer renderer = (dev.ember3d.render.Renderer) Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[] {dev.ember3d.render.Renderer.class},
+                (proxy, method, args) -> switch (method.getName()) {
+                    case "graphics" -> g;
+                    case "graphicsLevel" -> dev.ember3d.render.GraphicsLevel.HIGH;
+                    case "setGraphicsLevel" -> {
+                        applied[0]++;
+                        yield null;
+                    }
+                    default -> throw new AssertionError(method.getName());
+                });
+        SaveData s = new SaveData();
+        s.set(EngineSettings.SAMPLES, 3).set(EngineSettings.MOTION_BLUR, true);
+        EngineSettings.applySmoothing(s, renderer);
+        assertThat(g.samples).as("a bad value is skipped").isEqualTo(4);
+        assertThat(g.motionBlur && g.fxaa && g.depthOfField).isTrue();
+        assertThat(applied[0]).isEqualTo(1);
+
+        g.samples = 2;
+        g.fxaa = false;
+        EngineSettings.saveSmoothing(s, renderer);
+        g.reset();
+        EngineSettings.applySmoothing(s, renderer);
+        assertThat(g.samples == 2 && !g.fxaa && g.motionBlur).isTrue();
+    }
 }

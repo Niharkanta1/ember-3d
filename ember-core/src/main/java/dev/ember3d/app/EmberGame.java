@@ -188,6 +188,7 @@ public class EmberGame implements ApplicationListener {
         DefaultInput input = builder.inputState();
         if (renderer != null) {
             input.setPointerRays(renderer.views().main()::ray);   // F3-002: the pointer gets a camera
+            renderer.setMultisample(config.multisample);
             renderer.setWireframe(config.devMode ? config.wireframe : null);
         }
         if (Gdx.graphics != null) {

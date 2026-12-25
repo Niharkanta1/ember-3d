@@ -111,6 +111,16 @@ vec3 ember_pbrColor(vec4 baseColor)
 
     float NdotV = clamp(abs(dot(n, v)), 0.001, 1.0);
 
+#ifdef EMBER_HDR
+    // Where the surface turns a lot within a pixel its highlight is wider (F3-158): metal far away does not sparkle.
+    // After "Geometric Specular Antialiasing" (Tokuyoshi, Kaplanyan 2019).
+    vec3 emberTurnX = dFdx(n);
+    vec3 emberTurnY = dFdy(n);
+    float emberTurn = 0.25 * (dot(emberTurnX, emberTurnX) + dot(emberTurnY, emberTurnY));
+    alphaRoughness = sqrt(clamp(alphaRoughness * alphaRoughness + min(2.0 * emberTurn, 0.18), 0.0, 1.0));
+    perceptualRoughness = sqrt(alphaRoughness);
+#endif
+
     PBRSurfaceInfo pbrSurface = PBRSurfaceInfo(
     	n,
 		v,

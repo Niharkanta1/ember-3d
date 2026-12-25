@@ -2,6 +2,7 @@ package dev.ember3d.render.internal;
 
 import com.badlogic.gdx.Application;
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Camera;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.GL20;
 import com.badlogic.gdx.graphics.GL30;
@@ -40,6 +41,11 @@ public final class PostChain implements PostEffects, Disposable {
     /** The built-in effect that grades for the environment (F3-072). */
     static final String GRADE = "ember.grade";
 
+    /** The built-in effects of F3-158; the first is also added by the graphics settings. */
+    static final String FXAA = "ember.fxaa";
+    static final String FOCUS = "ember.focus";
+    static final String MOTION = "ember.motion";
+
     private static final Log LOG = Log.get("render");
     private static final int UNIT_SOURCE = 0;
     private static final int UNIT_DEPTH = 1;
@@ -68,6 +74,8 @@ public final class PostChain implements PostEffects, Disposable {
         final int autoShare;
         final int adapted;
         final int adaptRange;
+        final int back;
+        final int shutter;
 
         Program(ShaderEntry entry, ShaderProgram program, String problem) {
             this.entry = entry;
@@ -77,7 +85,7 @@ public final class PostChain implements PostEffects, Disposable {
             params = new int[declared.size()];
             if (program == null) {
                 source = depth = texelSize = time = deltaTime = screenSize = cameraNearFar = glow = blurStep = -1;
-                stops = autoShare = adapted = adaptRange = -1;
+                stops = autoShare = adapted = adaptRange = back = shutter = -1;
                 return;
             }
             for (int i = 0; i < params.length; i++) {
@@ -96,6 +104,8 @@ public final class PostChain implements PostEffects, Disposable {
             autoShare = program.fetchUniformLocation("u_emberAutoShare", false);
             adapted = program.fetchUniformLocation("u_emberAdapted", false);
             adaptRange = program.fetchUniformLocation("u_emberAdaptRange", false);
+            back = program.fetchUniformLocation("u_emberBack", false);
+            shutter = program.fetchUniformLocation("u_emberShutter", false);
         }
     }
 
@@ -117,6 +127,16 @@ public final class PostChain implements PostEffects, Disposable {
     private final Map<ShaderEntry, Program> upPrograms = new IdentityHashMap<>();
     private final Map<ShaderEntry, Program> measurePrograms = new IdentityHashMap<>();
     private final Map<ShaderEntry, Program> adaptPrograms = new IdentityHashMap<>();
+    private final Map<ShaderEntry, Program> halfPrograms = new IdentityHashMap<>();
+    private final Map<ShaderEntry, Program> spreadPrograms = new IdentityHashMap<>();
+    private final Map<ShaderEntry, Program> resolvePrograms = new IdentityHashMap<>();
+    /** What the graphics settings say (F3-158). */
+    private PostSettings settings = new PostSettings();
+    /** Smooth edges as the settings want them, not in the game's list. */
+    private PostEffect smooth;
+    /** What the world is drawn into this frame when a pixel has several samples, else null. */
+    private Multisampled multi;
+    private final CameraMotion motion = new CameraMotion();
     /** Exposure, tone mapping and table (F3-153), after the effects that work on light; null on LOW_POLY. */
     private PostEffect tone;
     /** Where it is in the plan, or -1. */
@@ -154,6 +174,15 @@ public final class PostChain implements PostEffects, Disposable {
     /** Grades at the end of the chain while the environment asks for it (F3-072). */
     void setEnvironment(EnvironmentStage environment) {
         this.environment = environment;
+    }
+
+    void setSettings(PostSettings settings) {
+        this.settings = settings;
+    }
+
+    /** Where the camera is this frame, for motion blur; before {@link #finish}. */
+    void follow(Camera camera, float delta) {
+        motion.follow(camera, delta);
     }
 
     /** Draws another chain's effects, with their values, in place of its own (F3-123); null for its own. */
@@ -259,7 +288,28 @@ public final class PostChain implements PostEffects, Disposable {
                 break;
             }
         }
+        if (settings.fxaa && pixelIndex < 0) {
+            planSmooth();
+        }
         return planned.size;
+    }
+
+    /** Right after the tone mapping: other effects then work on smooth edges, and none is smoothed itself. */
+    private void planSmooth() {
+        for (int i = 0; i < plannedEntries.size; i++) {
+            if (plannedEntries.get(i).file.id().equals(FXAA)) {
+                return;   // the game has it where it wants it
+            }
+        }
+        if (smooth == null) {
+            smooth = RenderAccess.hooks().newPostEffect(library.postShader(FXAA));
+        }
+        while (plannedPlaces.size < planned.size) {
+            plannedPlaces.add(-1);
+        }
+        planned.insert(toneIndex + 1, smooth);
+        plannedEntries.insert(toneIndex + 1, library.postEntry(FXAA));
+        plannedPlaces.insert(toneIndex + 1, -1);
     }
 
     private void planOfEnvironment(int i) {
@@ -304,7 +354,7 @@ public final class PostChain implements PostEffects, Disposable {
     }
 
     private void plan(PostEffect e) {
-        if (!e.enabled) {
+        if (!e.enabled || !settings.allows(e.shader())) {
             return;
         }
         ShaderEntry entry = library.postEntry(e.shader());
@@ -442,7 +492,9 @@ public final class PostChain implements PostEffects, Disposable {
      * the scene depth: {@link #finish} then copies the scene to the window.
      */
     public boolean begin(int width, int height, Color clearColor, boolean sceneDepth) {
-        active = plan() > 0 || sceneDepth || renderScale < 1f;
+        int effects = plan();
+        active = effects > 0 || settings.samples > 1 && settings.textures != null || sceneDepth || renderScale < 1f;
+        multi = null;
         depthCopied = false;
         sceneWidth = width;
         sceneHeight = height;
@@ -460,7 +512,9 @@ public final class PostChain implements PostEffects, Disposable {
         if (targets == null) {
             targets = new RenderTargets(library.hdr());
         }
-        targets.use(targets.scene, sceneWidth, sceneHeight).begin();
+        targets.use(targets.scene, sceneWidth, sceneHeight);
+        multi = pixelIndex >= 0 ? null : targets.multi(settings.samples, settings.textures);   // no soft large pixels
+        bindScene();
         GL20 gl = Gdx.gl;
         gl.glClearColor(clearColor.r, clearColor.g, clearColor.b, clearColor.a);
         gl.glDepthMask(true);
@@ -478,8 +532,47 @@ public final class PostChain implements PostEffects, Disposable {
     /** Binds the scene target again (after the shadow pass, whose frame buffer binds the window when it ends). */
     public void rebind() {
         if (active) {
+            bindScene();
+        }
+    }
+
+    private void bindScene() {
+        if (multi != null) {
+            multi.begin();
+        } else {
             targets.scene.begin();
         }
+    }
+
+    /** What the world is drawn into. */
+    private int sceneHandle() {
+        return multi != null ? multi.framebuffer : targets.scene.buffer.getFramebufferHandle();
+    }
+
+    /** Makes one colour and one depth of the samples of each pixel (F3-158). */
+    private void resolve() {
+        RenderTargets.Target scene = targets.scene;
+        int to = scene.buffer.getFramebufferHandle();
+        multi.copy(to, GL20.GL_DEPTH_BUFFER_BIT);
+        Program p = toneIndex < 0 ? null
+                : internal(resolvePrograms, plannedEntries.get(toneIndex), "ember/resolve.frag");
+        if (p == null || p.program == null) {
+            multi.copy(to, GL20.GL_COLOR_BUFFER_BIT);
+            return;
+        }
+        scene.begin();
+        ShaderProgram s = p.program;
+        s.bind();
+        Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
+        Gdx.gl.glBindTexture(Multisampled.TEXTURE, multi.texture);
+        s.setUniformi("u_emberMulti", 0);
+        s.setUniformi("u_emberMultiCount", multi.samples);
+        RenderTargets.Target last = adaptedFirst ? targets.adaptedB : targets.adaptedA;   // this frame's comes later
+        setExposure(p, environment.look.v[EnvironmentStage.AUTOMATIC] > 0f && last.exists() ? last.color : null);
+        triangle.render(s, GL20.GL_TRIANGLES);
+        drawsLastFrame++;
+        Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
+        Gdx.gl.glBindTexture(Multisampled.TEXTURE, 0);
     }
 
     /** Whether {@link #sceneDepth} can give a picture this frame; makes none, as it is too early for one (F3-074). */
@@ -504,11 +597,11 @@ public final class PostChain implements PostEffects, Disposable {
                 return null;   // the driver refused a depth texture for the copy
             }
             GL30 gl = Gdx.gl30;
-            gl.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, scene.buffer.getFramebufferHandle());
+            gl.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, sceneHandle());
             gl.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, copy.buffer.getFramebufferHandle());
             gl.glBlitFramebuffer(0, 0, scene.width, scene.height, 0, 0, copy.width, copy.height,
                     GL20.GL_DEPTH_BUFFER_BIT, GL20.GL_NEAREST);
-            gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, scene.buffer.getFramebufferHandle());
+            gl.glBindFramebuffer(GL20.GL_FRAMEBUFFER, sceneHandle());
             depthCopied = true;
         }
         return copy.depthTexture;
@@ -585,6 +678,10 @@ public final class PostChain implements PostEffects, Disposable {
             triangle.setVertices(new float[] {-1f, -1f, 3f, -1f, -1f, 3f});
         }
         RenderTargets.Target scene = targets.scene;
+        if (multi != null) {
+            resolve();
+            multi = null;
+        }
         adapted = null;
         if (toneIndex >= 0) {
             setTone();
@@ -627,6 +724,8 @@ public final class PostChain implements PostEffects, Disposable {
             if (p != errorProgram && entry.file.id().equals(GLOW)) {
                 glow = i < toneIndex ? bloom(effect, entry, input, inputWidth, inputHeight)
                         : glow(effect, entry, input, inputWidth, inputHeight);
+            } else if (p != errorProgram && entry.file.id().equals(FOCUS)) {
+                glow = unsharp(effect, entry, input, depth, inputWidth, inputHeight);
             }
             RenderTargets.Target to = null;
             if (i == last && out == null) {
@@ -724,6 +823,34 @@ public final class PostChain implements PostEffects, Disposable {
         return a.color;
     }
 
+    /** The picture as the lens spreads it, at half size (F3-158). */
+    private Texture unsharp(PostEffect effect, ShaderEntry entry, Texture input, Texture depth, int width, int height) {
+        Program half = internal(halfPrograms, entry, "ember/focus_half.frag");
+        Program spread = internal(spreadPrograms, entry, "ember/focus_spread.frag");
+        if (half.program == null || spread.program == null) {
+            return input;
+        }
+        int w = (width + 1) / 2;
+        int h = (height + 1) / 2;
+        targets.use(targets.unsharpA, w, h).begin();
+        draw(half, effect, input, depth, null, 1f / width, 1f / height, 0f, 0f);
+        targets.use(targets.unsharpB, w, h).begin();
+        draw(spread, effect, targets.unsharpA.color, null, null, 1f / w, 1f / h, 0f, 0f);
+        return targets.unsharpB.color;
+    }
+
+    private void setExposure(Program p, Texture adapted) {
+        if (p.adapted >= 0) {
+            (adapted != null ? adapted : targets.white()).bind(UNIT_ADAPTED);
+            p.program.setUniformi(p.adapted, UNIT_ADAPTED);
+        }
+        if (p.stops >= 0) {
+            float[] v = environment.look.v;
+            p.program.setUniformf(p.stops, v[EnvironmentStage.STOPS]);
+            p.program.setUniformf(p.autoShare, adapted == null ? 0f : v[EnvironmentStage.AUTOMATIC]);
+        }
+    }
+
     private void draw(Program p, PostEffect effect, Texture source, Texture depth, Texture glow, float texelX,
             float texelY, float blurX, float blurY) {
         ShaderProgram s = p.program;
@@ -738,14 +865,12 @@ public final class PostChain implements PostEffects, Disposable {
             (glow != null ? glow : targets.white()).bind(UNIT_GLOW);
             s.setUniformi(p.glow, UNIT_GLOW);
         }
-        if (p.adapted >= 0) {
-            (adapted != null ? adapted : targets.white()).bind(UNIT_ADAPTED);
-            s.setUniformi(p.adapted, UNIT_ADAPTED);
+        setExposure(p, adapted);
+        if (p.back >= 0) {
+            s.setUniformMatrix(p.back, motion.back);
         }
-        if (p.stops >= 0) {
-            float[] v = environment.look.v;
-            s.setUniformf(p.stops, v[EnvironmentStage.STOPS]);
-            s.setUniformf(p.autoShare, adapted == null ? 0f : v[EnvironmentStage.AUTOMATIC]);
+        if (p.shutter >= 0) {
+            s.setUniformf(p.shutter, motion.shutter);
         }
         s.setUniformf(p.texelSize, texelX, texelY);
         s.setUniformf(p.blurStep, blurX, blurY);
@@ -914,6 +1039,9 @@ public final class PostChain implements PostEffects, Disposable {
         if (tone != null) {
             reload(tone);
         }
+        if (smooth != null) {
+            reload(smooth);
+        }
     }
 
     private void reload(PostEffect e) {
@@ -926,7 +1054,7 @@ public final class PostChain implements PostEffects, Disposable {
 
     private void disposePrograms() {
         for (Map<ShaderEntry, Program> cache : List.of(programs, brightPrograms, blurPrograms, downPrograms,
-                upPrograms, measurePrograms, adaptPrograms)) {
+                upPrograms, measurePrograms, adaptPrograms, halfPrograms, spreadPrograms, resolvePrograms)) {
             for (Program p : cache.values()) {
                 if (p.program != null) {
                     p.program.dispose();

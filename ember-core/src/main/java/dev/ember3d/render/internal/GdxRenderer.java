@@ -54,6 +54,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private final Batch batch;
     private final MaterialLibrary materials;
     private final PostChain post;
+    private final PostSettings postSettings = new PostSettings();
     private final EngineViews views;
     /** The view the shared work of this frame is done for (F3-123), and the one that is drawn now. */
     private EngineView lead;
@@ -109,6 +110,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         environment.setPostShaders(materials::postShader, tier);
         this.post = new PostChain(materials);
         post.setEnvironment(environment);
+        post.setSettings(postSettings);
         this.rebindScene = () -> current.post().rebind();
         this.camera = new WorldCamera(FIELD_OF_VIEW);
         camera.near = NEAR;
@@ -171,6 +173,11 @@ public final class GdxRenderer implements Renderer, Disposable {
         return views;
     }
 
+    /** Lets pixels have several samples, where the platform can (F3-158); null for one. */
+    public void setMultisample(dev.ember3d.render.MultisampleTextures textures) {
+        postSettings.textures = textures;
+    }
+
     /** Lets {@code RenderLook.WIRE} work, where the platform can (F3-123). */
     public void setWireframe(java.util.function.Consumer<Boolean> wireframe) {
         this.wireframe = wireframe;
@@ -202,12 +209,13 @@ public final class GdxRenderer implements Renderer, Disposable {
     @Override
     public void setGraphicsLevel(GraphicsLevel next) {
         level = Objects.requireNonNull(next, "level");
-        GraphicsSettings s = settings.computeIfAbsent(next, GraphicsSettings::of);
+        GraphicsSettings s = settings.computeIfAbsent(next, l -> GraphicsSettings.of(l, tier));
         String wrong = s.clamp();
         if (wrong != null && materials.devMode()) {
             LOG.warn(wrong);
         }
         post.setRenderScale(s.renderScale);
+        postSettings.take(s);
         environment.setLevelShadowDistance(materials.tier() == QualityTier.LOW_POLY ? s.shadowDistance
                 : s.cascadeDistance);
         mostLights = s.mostLights;
@@ -270,6 +278,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         Color clear = view.clearColor(clearColor);
         PostChain chain = view.post();
         if (chain != post) {
+            chain.setSettings(postSettings);
             chain.setRenderScale(onScreen ? post.renderScale() : 1f);
         }
         chain.setOutput(view.buffer(), view.x, view.y);
@@ -329,7 +338,7 @@ public final class GdxRenderer implements Renderer, Disposable {
             return;
         }
         billboards.add(source);
-        limit(source, settings.computeIfAbsent(level, GraphicsSettings::of));
+        limit(source, settings.computeIfAbsent(level, l -> GraphicsSettings.of(l, tier)));
         if (worldPass != null) {
             worldPass.addBillboards(source);
         }
@@ -487,6 +496,7 @@ public final class GdxRenderer implements Renderer, Disposable {
     private void finish(EngineView v, float delta, java.util.function.Consumer<Matrix4> shapes) {
         v.place();   // the size on the screen again, not the scene target's
         PerspectiveCamera c = v.camera();
+        v.post().follow(c, delta);
         v.post().finish(delta, c.near, c.far, v.pass.width, v.pass.height);
         if (shapes == null || !v.debugShapes) {
             return;

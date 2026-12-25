@@ -199,6 +199,7 @@ final class GameHost {
                 EngineConfig config = project[0].config(true);
                 config.devMode = true;
                 config.wireframe = DesktopGraphics::drawEdges;
+                config.multisample = DesktopGraphics::allocateSamples;
                 config.assetsDir = file.assets().toString();
                 watcher[0] = DevTools.watch(watchFiles());
                 config.assetWatcher = watcher[0];

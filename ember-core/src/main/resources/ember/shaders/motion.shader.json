@@ -1,0 +1,18 @@
+{
+  "version": 1,
+  "vertex": "ember/post.vert",
+  "fragment": "ember/motion.frag",
+  "features": [
+    "post"
+  ],
+  "hdr": true,
+  "params": {
+    "strength": {
+      "type": "float",
+      "default": 0.5
+    }
+  },
+  "tiers": [
+    "SEMIREALISTIC"
+  ]
+}

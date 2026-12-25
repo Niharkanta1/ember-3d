@@ -45,7 +45,8 @@ final class EnvironmentEditor {
     private static final Color SUN = new Color(1f, 0.85f, 0.3f, 1f);
     private static final List<String> FROM = List.of("", "MEDIUM", "HIGH", "SEMIREALISTIC");
     private static final Map<String, String> NAMES = Map.of("ember.glow", "Bloom", "ember.grade", "Colour grading",
-            "ember.vignette", "Vignette", "ember.fade", "Fade", "ember.pixelate", "Pixels", "ember.edges", "Edges");
+            "ember.vignette", "Vignette", "ember.fade", "Fade", "ember.pixelate", "Pixels", "ember.edges", "Edges",
+            "ember.fxaa", "Smooth edges", "ember.focus", "Depth of field", "ember.motion", "Motion blur");
 
     /**
      * What a file has where it leaves a value out.
