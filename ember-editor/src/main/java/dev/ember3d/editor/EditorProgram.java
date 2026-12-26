@@ -236,7 +236,7 @@ class EditorProgram extends ApplicationAdapter {
         browser = new AssetBrowser(new ForBrowser(), workspace);
         usesOpen = workspace.panels.of(CodeTools.NAME, false);
         diskOpen = workspace.panels.of(DiskPanel.NAME, false);
-        export = new ExportPanel(repo, target -> inGame(() -> settled(() -> next = () -> startExport(target))));
+        export = new ExportPanel(repo, this::export);
         exportOpen = workspace.panels.of(ExportPanel.NAME, false);
         code = new CodeTools(repo, workspace, new ForCode());
         addCommands();
@@ -1447,11 +1447,11 @@ class EditorProgram extends ApplicationAdapter {
     }
 
     /** Leaves a text field in use first, so that its text is saved too. */
-    private void settled(Runnable then) {
-        if (host.tools().editing()) {
-            host.tools().settle(then);
+    private void export(Export.Target target) {
+        if (host != null && host.tools().editing()) {
+            inGame(() -> host.tools().settle(() -> next = () -> startExport(target)));
         } else {
-            then.run();
+            next = () -> startExport(target);
         }
     }
 

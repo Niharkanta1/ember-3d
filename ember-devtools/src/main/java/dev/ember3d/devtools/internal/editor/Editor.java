@@ -5293,9 +5293,14 @@ public final class Editor {
                 ImGuiCond.Always, 0.5f, 0f);
         if (ImGui.begin("Editor", ImGuiWindowFlags.AlwaysAutoResize | ImGuiWindowFlags.NoMove
                 | ImGuiWindowFlags.NoTitleBar | ImGuiWindowFlags.NoDocking | ImGuiWindowFlags.NoSavedSettings)) {
-            step("m", settings.moveStep, 0.05f, 10f, "%.2f");
-            step("deg", settings.turnStep, 1f, 90f, "%.0f");
-            step("scale", settings.scaleStep, 0.01f, 1f, "%.2f");
+            boolean narrow = whole.width() < 38f * ImGui.getFontSize();   // beside a running game: in lines, to stay in the view
+            float field = narrow ? 3f : 4.6f;
+            step("m", settings.moveStep, 0.05f, 10f, "%.2f", field);
+            step("deg", settings.turnStep, 1f, 90f, "%.0f", field);
+            step("scale", settings.scaleStep, 0.01f, 1f, "%.2f", field);
+            if (narrow) {
+                ImGui.newLine();
+            }
             if (ImGui.checkbox("Collide", settings.collide.on)) {
                 settings.collide.on = !settings.collide.on;
             }
@@ -5304,7 +5309,10 @@ public final class Editor {
             }
             ImGui.sameLine();
             if (settings.collide.on) {
-                step("near", settings.collide.distance, CollideSettings.LEAST, CollideSettings.MOST, "%.2f");
+                step("near", settings.collide.distance, CollideSettings.LEAST, CollideSettings.MOST, "%.2f", field);
+                if (narrow) {
+                    ImGui.newLine();
+                }
             }
             if (!isFile()) {
                 ImGui.textDisabled(levelHistory.changesSinceOpen() + " change(s)");
@@ -5348,8 +5356,8 @@ public final class Editor {
         }
     }
 
-    private static void step(String label, float[] value, float least, float most, String format) {
-        ImGui.setNextItemWidth(4.6f * ImGui.getFontSize());
+    private static void step(String label, float[] value, float least, float most, String format, float width) {
+        ImGui.setNextItemWidth(width * ImGui.getFontSize());
         if (ImGui.dragFloat(label, value, least, least, most, format)) {
             value[0] = Math.max(least, Math.min(most, value[0]));   // typed values are not limited by ImGui
         }

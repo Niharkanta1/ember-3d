@@ -634,6 +634,9 @@ final class Greybox {
             return;
         }
         MapDocument.Item item = map.tree().item(onto.object());
+        if (item == null) {
+            return;   // undone meanwhile
+        }
         JsonValue shape = MapDocument.value(item.json(), MapDocument.SHAPE);
         JsonValue now;
         if (onto.whole() && MapDocument.value(shape, "material") != null) {
@@ -658,7 +661,7 @@ final class Greybox {
 
     /** The greybox shapes among the selected objects. */
     private List<Integer> chosenShapes() {
-        return map.selection().stream().filter(n -> map.tree().item(n).kind().equals(MapDocument.SHAPE)).toList();
+        return ShapeFinish.shapes(map.tree(), map.selection());
     }
 
     private boolean fit = true;

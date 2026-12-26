@@ -469,7 +469,7 @@ final class AssetBrowser {
         if (showing != null) {
             for (int i = 0; i < shown.size(); i++) {
                 if (shown.get(i).id().equals(showing)) {
-                    ImGui.setScrollY(Math.max(0f, i / columns * high - high / 2f));
+                    ImGui.setScrollY(Math.max(0f, i / columns * high - Math.max(0f, ImGui.getWindowHeight() - high) / 2f));
                 }
             }
             showing = null;

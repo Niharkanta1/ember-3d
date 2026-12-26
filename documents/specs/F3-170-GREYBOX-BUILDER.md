@@ -287,3 +287,7 @@ the game). One operation on 1,588 faces takes 2.5 ms (limit 5 ms on 1,000).
 
 **Tests:** `ShapeToolTest`, `ShapeMeshTest`, `ShapeFinishTest`, `KeyTableTest`; the editor check `greybox` draws and edits with real mouse and
 key events.
+
+**Found by the full editor run (2026-12-26):** undoing with Ctrl + Z what placed the selected object, while the panel *Greybox* was seen, ended
+the open project: for one frame the selection still named the object. `ShapeFinish.shapes` leaves such objects out. `ShapeFinishTest` and the
+check `greybox` (which fails without the repair) do the same steps, also with the shape's faces open.

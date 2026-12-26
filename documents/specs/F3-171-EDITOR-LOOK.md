@@ -46,3 +46,12 @@ enum Icons { SAVE, UNDO, ...; String before(String text); String or(String text)
 - The plan of a dungeon and the shader graph keep a dark ground in every theme: their colours are made for it.
 - The title bar of the window is the system's; it was left alone.
 - The letters were 13 pixels high and all equally wide; they are 16 now, but narrower, so about as much fits.
+
+**After all editor checks (2026-12-26)**
+- Rows are higher and the panel *Greybox* is a new tab, so the scripted clicks of `EditorChecks` (parts `guide`, `assets`, `code` and the
+  default run) have new positions. The house of guide chapter 07 is built, won and guarded by them again; its three pictures are new.
+- The strip with the steps and *Collide* was wider than the scene view beside a running game and lay over other panels. In a narrow view it
+  now has two or three lines.
+- *Show* in a low asset browser left the asset half cut off; it is in the middle now.
+- Checks with `-Phidden=true` run at 20 to 30 fps: the main thread waits in `glfwSwapBuffers` (24 of 25 samples) while the graphics card is idle.
+  The driver slows a window that nobody sees; the frames of the engine take about 1 ms.

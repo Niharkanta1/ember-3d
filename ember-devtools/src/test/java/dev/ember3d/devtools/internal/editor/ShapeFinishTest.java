@@ -44,6 +44,13 @@ class ShapeFinishTest {
         assertThat(pose(out, 1).scale.dst(1f, 1f, 1f)).as("and keeps its size").isLessThan(1e-3f);
     }
 
+    /** Undoing what placed an object takes it out of the map before it is out of the selection. */
+    @Test
+    void anObjectThatIsGoneIsNoShape() {
+        int cup = map.state().items().get(1).number();
+        assertThat(ShapeFinish.shapes(new MapTree(map.state()), List.of(cup, table, 4711))).containsExactly(table);
+    }
+
     @Test
     void anAssetCanKeepItsSize() {
         MapDocument.State out = ShapeFinish.replaced(map.state(), List.of(table), "prefab", "prefab.desk", box, false);

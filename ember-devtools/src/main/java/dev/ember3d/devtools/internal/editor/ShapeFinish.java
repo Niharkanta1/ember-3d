@@ -30,6 +30,14 @@ final class ShapeFinish {
     private ShapeFinish() {
     }
 
+    /** Which of these objects are greybox shapes. One that has just been undone is still selected for a frame: it is none. */
+    static List<Integer> shapes(MapTree tree, List<Integer> numbers) {
+        return numbers.stream().filter(number -> {
+            MapDocument.Item item = tree.item(number);
+            return item != null && item.kind().equals(MapDocument.SHAPE);
+        }).toList();
+    }
+
     // ---- Replacing ----
 
     /**

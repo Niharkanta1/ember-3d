@@ -34,7 +34,13 @@
 - **Carried-over tests** keep passing; when a ported package changes behaviour, its tests change in the same task with
   the reason in the report.
 
-## Current state (2026-12-21)
+## Current state (2026-12-26)
+- 3584 JVM tests, no failures (`gradlew --continue --max-workers=3 check assembleDebug`, 2026-12-26 after I3-1262), and the tests of `buildSrc`.
+  New: `ShapeMeshTest`, `ShapeToolTest`, `ShapeFinishTest`, `ThemeTest`, `DiskSpaceTest`, `ExportTest`, `ExportDesktopTest`.
+- New parts of the editor's checks (`gradlew :ember-editor:runChecks -Ppart=<part>`): `collide`, `greybox`, `look`, and `export`, which makes the
+  physics demo's .exe and APK and needs the Android SDK; also `exits` and `workspace`, which the default run has too.
+- The default run of the editor's checks, in a hidden window on this PC, fails at eight points, all known: playing within 3 s (3), simpler
+  models without `BLENDER` (3), 5000 objects at 60 fps in one and in four views (2). Hidden windows are slowed down by the driver.
 - 3508 JVM tests, 3501 passed, 6 skipped, 1 failed (`gradlew --continue check`, 2026-12-25 after I3-1255): `CodeEditorTest` 4,
   `CodeIndexTest` 4. The failure was `BlenderImportTest`'s FBX case with Blender 4.1; it passes with
   5.3.1 (2026-12-26, `BLENDER` set to its path: without a Blender that is found, that test and one of `DetailMakerTest` are skipped).

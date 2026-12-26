@@ -20,6 +20,8 @@ chapter ties them together and does not repeat them.
 | Houses, caves, anything of equal pieces | A **tile map** | [Tiles](editor/tiles.md) |
 | Rooms and corridors, new ones with each number | A **dungeon** | [Dungeons](editor/dungeons.md) |
 | Hills, paths, water, woods | A **terrain** | [Terrain](editor/terrain.md) |
+| A level to try out before anything is modelled | **Greybox shapes** | [Greybox](editor/greybox.md) |
+| The finished game for players: an .exe or an APK | An **export** | [Export](editor/export.md) |
 | A thing that is used often: a lamp, an enemy | A **prefab** | [Prefabs](editor/prefabs.md) |
 | Where all of these stand together | A **map** | [Scene view](editor/scene-view.md) |
 
