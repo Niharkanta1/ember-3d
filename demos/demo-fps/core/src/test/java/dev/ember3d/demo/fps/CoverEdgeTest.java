@@ -17,6 +17,8 @@ import dev.ember3d.kit.cover.CoverMover;
 import dev.ember3d.kit.cover.CoverMoverSystem;
 import dev.ember3d.kit.physics.PhysicsCharacters;
 import dev.ember3d.kit.physics.PhysicsShots;
+import dev.ember3d.testing.Timing;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Finds, takes and keeps to the edges of the Depot's covers (F3-162, criteria 1 and 3). */
@@ -25,6 +27,7 @@ class CoverEdgeTest extends PlayedLevel {
     private PhysicsShots shots;
     private CoverEdges edges;
     private CoverMover mover;
+    private float findMillis;
 
     CoverEdgeTest() throws Exception {
         super(new FpsComponents(), FpsDemo.DEPOT);
@@ -47,9 +50,8 @@ class CoverEdgeTest extends PlayedLevel {
         while (!edges.update(5f)) {
             Thread.onSpinWait();
         }
-        float ms = (System.nanoTime() - start) / 1e6f;
-        System.out.printf("F3-162: %d edges from %d places in %.1f ms%n", edges.size(), play.cover.size(), ms);
-        assertThat(ms).isLessThan(200f);
+        findMillis = (System.nanoTime() - start) / 1e6f;
+        System.out.printf("F3-162: %d edges from %d places in %.1f ms%n", edges.size(), play.cover.size(), findMillis);
         assertThat(edges.size()).isGreaterThan(20);
         mover = world.add(play.player, new CoverMover());
         if (!world.has(play.player, Crouch.class)) {
@@ -77,7 +79,6 @@ class CoverEdgeTest extends PlayedLevel {
         ShotHit hit = new ShotHit();
         int taken = 0;
         int empty = 0;
-        long asked = 0;
         for (int i = 0; i < 50; i++) {
             Vector3 p = new Vector3();
             CoverEdge near = edges.get(random.nextInt(edges.size()));
@@ -95,9 +96,7 @@ class CoverEdgeTest extends PlayedLevel {
             }
             Vector3 look = new Vector3((float) Math.sin(a), 0f, (float) Math.cos(a));
             Vector3 from = new Vector3(me());
-            long t = System.nanoTime();
             CoverEdge e = edges.lookedAt(from, look, mover.reach);
-            asked += System.nanoTime() - t;
             mover.tryEnter(look);
             seconds(1.4f);
             String where = "place " + i + " at " + from + " looking " + look;
@@ -118,9 +117,25 @@ class CoverEdgeTest extends PlayedLevel {
             seconds(0.1f);
             assertThat(mover.state()).isEqualTo(CoverMover.State.NONE);
         }
-        System.out.printf("F3-162: %d covers taken, %d times none; %.4f ms to look%n", taken, empty, asked / 50 / 1e6);
+        System.out.printf("F3-162: %d covers taken, %d times none%n", taken, empty);
         assertThat(taken).isGreaterThan(8);
-        assertThat(asked / 50 / 1e6).isLessThan(0.05);
+    }
+
+    @Test
+    @Tag("timing")
+    void edgesAreFoundInTimeAndALookCostsLittle() throws InterruptedException {
+        withCover();
+        assertThat(findMillis).as("all edges of the level").isLessThan(200f);
+        RandomXS128 random = new RandomXS128(162);
+        Vector3 from = new Vector3();
+        Vector3 look = new Vector3();
+        double ms = Timing.best(10, 50, () -> {
+            CoverEdge near = edges.get(random.nextInt(edges.size()));
+            near.at(random.nextFloat() * near.length(), from).mulAdd(near.normal, 1f);
+            edges.lookedAt(from, look.set(near.normal).scl(-1f), mover.reach);
+        });
+        System.out.printf("F3-162: %.4f ms to look%n", ms);
+        assertThat(ms).isLessThan(0.05);
     }
 
     @Test

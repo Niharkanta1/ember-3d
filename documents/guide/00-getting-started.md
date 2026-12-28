@@ -53,6 +53,7 @@ OK for 15 projects.` and ends with `BUILD SUCCESSFUL`.
 Useful variations:
 ```powershell
 .\gradlew.bat :ember-core:test                       # one module's tests
+.\gradlew.bat timingTest                             # tests with a time limit, on a quiet computer
 .\gradlew.bat build -x :tools:android-api-check:lint # skip the API check (about 10–20 s) while iterating
 .\gradlew.bat build --offline                        # no network; everything is cached after the first build
 .\gradlew.bat projects                               # list all modules

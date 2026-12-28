@@ -10,6 +10,7 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.kit.common.Health;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Shots that hit at once (F3-129, criteria 1, 2 and 5) on planar collision. */
@@ -143,6 +144,7 @@ class HitscanTest extends CombatTestBase {
     }
 
     @Test
+    @Tag("timing")
     void sixHundredShotsASecondCostLittle() {
         for (int i = 0; i < 60; i++) {
             Health h = healthOf(body(MathUtils.random(-13f, 13f), MathUtils.random(3f, 26f), 2));

@@ -6,6 +6,8 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.BoundingBox;
+import dev.ember3d.testing.Timing;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** What a rectangle on the screen takes (F3-107). */
@@ -51,17 +53,16 @@ class BoxSelectTest {
 
     /** The spec's 100 ms, with much to spare: the maths of 5000 boxes. */
     @Test
+    @Tag("timing")
     void fiveThousandAreQuick() {
         BoxSelect box = box(0f, 0f, 500f, 500f);
-        int found = 0;
-        long start = 0;
-        for (int round = 0; round < 5; round++) {   // the last one counts
-            start = System.nanoTime();
+        int[] found = {0};
+        double millis = Timing.best(5, 1, () -> {
             for (int i = 0; i < 5000; i++) {
-                found += box.touches(CUBE, at(i % 100 - 50f, i / 100 - 25f, -20f)) ? 1 : 0;
+                found[0] += box.touches(CUBE, at(i % 100 - 50f, i / 100 - 25f, -20f)) ? 1 : 0;
             }
-        }
-        assertThat(found).isPositive();
-        assertThat((System.nanoTime() - start) / 1e6).isLessThan(100.0);
+        });
+        assertThat(found[0]).isPositive();
+        assertThat(millis).isLessThan(100.0);
     }
 }

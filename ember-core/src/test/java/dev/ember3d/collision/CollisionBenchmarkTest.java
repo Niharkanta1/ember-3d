@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.badlogic.gdx.math.MathUtils;
 import java.lang.management.ManagementFactory;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -57,6 +58,7 @@ class CollisionBenchmarkTest {
     }
 
     @Test
+    @Tag("timing")
     void theCombatLoadFitsItsBudget() {
         build();
         for (int i = 0; i < 2_000; i++) {

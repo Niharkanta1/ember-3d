@@ -15,6 +15,11 @@
 
 ## Rules
 - **Never mark a test passed unless it was run** in the session that reports it.
+- **A stopwatch only in tests with `@Tag("timing")`** (F3-175). `gradlew test` leaves them out, `gradlew timingTest`
+  runs them alone, one module after the other, and `gradlew check` runs both. They take the best of several batches, by
+  hand or with `Timing.best` of `ember-core`'s test fixtures. Generous limits against hanging need no tag.
+- **A game played by a script** may be lost by chance. It gets enough tries that a false alarm is rarer than one in a
+  thousand runs, and each try has to end.
 - **Physics and controllers** run at a fixed step headless and assert positions within stated tolerances.
 - **Planar collision and navigation** (`ember.collision`, `ember.navgrid`) are tested headless on small hand-built
   rooms: exact contacts, slides and paths; flow fields checked cell by cell.
@@ -34,7 +39,9 @@
 - **Carried-over tests** keep passing; when a ported package changes behaviour, its tests change in the same task with
   the reason in the report.
 
-## Current state (2026-12-26)
+## Current state (2026-12-29)
+- 3653 JVM tests, 0 failed, 6 skipped, ten times in a row (`gradlew cleanTest cleanTimingTest check --continue`,
+  after I3-1800), without `buildSrc` and the Android unit tests.
 - 3584 JVM tests, no failures (`gradlew --continue --max-workers=3 check assembleDebug`, 2026-12-26 after I3-1262), and the tests of `buildSrc`.
   New: `ShapeMeshTest`, `ShapeToolTest`, `ShapeFinishTest`, `ThemeTest`, `DiskSpaceTest`, `ExportTest`, `ExportDesktopTest`.
 - New parts of the editor's checks (`gradlew :ember-editor:runChecks -Ppart=<part>`): `collide`, `greybox`, `look`, and `export`, which makes the

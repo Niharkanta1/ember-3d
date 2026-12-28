@@ -15,6 +15,7 @@ import dev.ember3d.ecs.Transform;
 import dev.ember3d.render.Model;
 import java.lang.management.ManagementFactory;
 import java.util.Random;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Arms and legs that reach for a place after the clips (F3-161). */
@@ -129,6 +130,7 @@ class LimbIkTest {
 
     /** 20 characters with four limbs each in 0.2 ms a frame (F3-161); the test allows five times that, for slow days. */
     @Test
+    @Tag("timing")
     void twentyCharactersTakeLittleTimeAndMakeNoGarbage() {
         int count = 20;
         int[] heroes = new int[count];

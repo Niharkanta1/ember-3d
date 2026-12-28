@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -233,6 +234,7 @@ class NavLevelInputTest {
 
     /** Measures reading a level of the size of the budget (100 x 100 m, 50 ms on the phone). */
     @Test
+    @Tag("timing")
     void readingALevelIsQuick() throws IOException {
         Level level = tower();
         long best = Long.MAX_VALUE;

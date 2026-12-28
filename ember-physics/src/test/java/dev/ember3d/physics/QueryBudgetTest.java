@@ -8,6 +8,7 @@ import com.badlogic.gdx.utils.IntArray;
 import com.sun.management.ThreadMXBean;
 import dev.ember3d.ecs.World;
 import java.lang.management.ManagementFactory;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Queries and zones are quick, and rays, overlaps and zones make no garbage (F3-061, acceptance 11). */
@@ -39,6 +40,7 @@ class QueryBudgetTest {
     }
 
     @Test
+    @Tag("timing")
     void queriesInAHeapAreQuick() {
         try (Scene scene = Scene.withEvents()) {
             scene.add(Scene.ground(false), 0f, 0f, 0f);

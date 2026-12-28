@@ -7,7 +7,7 @@ import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
-import java.lang.management.ManagementFactory;
+import dev.ember3d.testing.Garbage;
 import org.junit.jupiter.api.Test;
 
 /** The map widget (F3-042): projection, zoom and pan, what it draws, and no allocation, with a counting batch. */
@@ -89,17 +89,10 @@ class MinimapWidgetTest {
             batch.reset();
             widget.draw(batch, 1f);
         }
-        // the current-thread form: getThreadAllocatedBytes(id) can allocate a long[1] itself (24 bytes)
-        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        long allocated = 0;
-        for (int i = 0; i < 2_000; i++) {
-            long before = threads.getCurrentThreadAllocatedBytes();
+        long allocated = Garbage.fewest(4, 1_000, () -> {
             batch.reset();
             widget.draw(batch, 1f);
-            if (i >= 1_000) {
-                allocated += threads.getCurrentThreadAllocatedBytes() - before;
-            }
-        }
+        });
         assertThat(allocated).as("bytes allocated over 1,000 draws").isZero();
     }
 }

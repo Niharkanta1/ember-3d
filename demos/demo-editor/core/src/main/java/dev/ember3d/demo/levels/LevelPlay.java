@@ -176,8 +176,10 @@ abstract class LevelPlay implements Disposable {
         for (int i = 0; i < guards.size; i++) {
             world.remove(guards.get(i), Senses.class);
             world.get(guards.get(i), CapsuleBody.class).mask = ~(1 << PLAYER_LAYER);
+            physics.refresh(guards.get(i));   // which reads the mask
         }
         world.get(player, CapsuleBody.class).mask = ~(1 << GUARD_LAYER);
+        physics.refresh(player);
     }
 
     /** Each frame, once loaded. */

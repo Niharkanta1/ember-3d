@@ -175,6 +175,17 @@
 | F3-172 | Disk space: old build files are cleaned (`F3-172-DISK-SPACE.md`) | 7, later | `ember-editor` | Ordered and implemented 2026-12-26, not reviewed yet |
 | F3-173 | Export: a Windows program and an Android app from the editor (`F3-173-EXPORT.md`) | 7, later | `buildSrc`, `gradle/`, `ember-editor` | Ordered and implemented 2026-12-26, not reviewed yet |
 | F3-174 | A cheaper crowd step for phones (`F3-174-CHEAPER-CROWD-STEP.md`) | 6, later | `ember-nav` | Implemented 2026-12-28; not reviewed |
+| F3-175 | Tests that do not fail by chance (`F3-175-TESTS-WITHOUT-CHANCE.md`) | 11 | test code, `gradle/` | Implemented 2026-12-29; not reviewed |
+| F3-176 | Generated worlds without dropped frames (`F3-176-STREAMING-WITHOUT-DROPPED-FRAMES.md`) | 11 | `kit.procgen` | Approved 2026-12-28 |
+| F3-177 | Enemies find their way in streamed rooms (`F3-177-WAYS-ROUND-IN-STREAMED-ROOMS.md`) | 11 | `kit.procgen`, `kit.ai` | Approved 2026-12-28 |
+| F3-178 | Fewer animation steps far away (`F3-178-ANIMATION-DETAIL.md`) | 11 | `ember.animation`, `ember.render` | Approved 2026-12-28 |
+| F3-179 | Navmeshes: links found; ground reopened and shortcuts (`F3-179-NAVMESH-LINKS-AND-SHORTCUTS.md`) | 11 | `ember-nav`, `kit-nav` | Approved 2026-12-28 |
+| F3-180 | Input for several players (`F3-180-INPUT-FOR-SEVERAL-PLAYERS.md`) | 11 | `ember.input`, kit controls | Approved 2026-12-28 |
+| F3-181 | Cameras and screens for several players (`F3-181-CAMERAS-FOR-SEVERAL-PLAYERS.md`) | 11 | `ember.camera`, `ember.ui`, `ember.audio` | Approved 2026-12-28 |
+| F3-182 | `demo-coop`: the arena for up to four (`F3-182-DEMO-COOP.md`) | 11 | `demos/demo-coop` | Approved 2026-12-28 |
+| F3-183 | Lands: large terrain loaded piece by piece (`F3-183-LANDS-STREAMED.md`) | 11 | new `ember.land` | Approved 2026-12-28 |
+| F3-184 | Lands in the editor (`F3-184-LANDS-IN-THE-EDITOR.md`) | 11 | `ember-editor` | Approved 2026-12-28 |
+| F3-185 | `demo-wilds`: one kilometre without a loading picture (`F3-185-DEMO-WILDS.md`) | 11 | `demos/demo-wilds` | Approved 2026-12-28 |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

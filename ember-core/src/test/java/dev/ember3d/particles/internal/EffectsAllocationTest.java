@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
 import dev.ember3d.render.internal.BillboardSource;
 import java.lang.management.ManagementFactory;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Effects with 2 000 particles and events allocate nothing (F3-120), and what 20 000 cost. */
@@ -66,6 +67,7 @@ class EffectsAllocationTest {
     }
 
     @Test
+    @Tag("timing")
     void twentyThousandParticlesStayUnderTwoMilliseconds() {
         TestEffects fx = new TestEffects();
         fx.file("effect.many", """

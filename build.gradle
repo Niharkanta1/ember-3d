@@ -1,3 +1,6 @@
+import org.gradle.api.services.BuildService
+import org.gradle.api.services.BuildServiceParameters
+
 plugins {
     id 'base'
     alias(libs.plugins.android.library) apply false       // ember-android (I3-050)
@@ -8,6 +11,11 @@ allprojects {
     group = 'dev.ember3d'
     version = '0.1.0-SNAPSHOT'
 }
+
+/** Taken by every timingTest task, so that two never measure at the same time (F3-175). */
+abstract class QuietComputer implements BuildService<BuildServiceParameters.None> {
+}
+def quietComputer = gradle.sharedServices.registerIfAbsent('quietComputer', QuietComputer) { maxParallelUsages = 1 }
 
 // Shared configuration for every plain Java module (everything except Android modules and container projects).
 subprojects {
@@ -36,9 +44,28 @@ subprojects {
             testRuntimeOnly libs.junit.platform.launcher
         }
 
-        tasks.withType(Test).configureEach {
-            useJUnitPlatform()
+        // Tests with a stopwatch have the tag "timing" and run by themselves, after all others (F3-175).
+        tasks.withType(Test).configureEach { task ->
+            useJUnitPlatform {
+                if (task.name == 'timingTest') {
+                    includeTags 'timing'
+                } else {
+                    excludeTags 'timing'
+                }
+            }
         }
+        def testSources = sourceSets.test.java.asFileTree
+        def timingTest = tasks.register('timingTest', Test) {
+            group = 'verification'
+            description = 'Runs the tests with a time limit (the tag "timing"), one module after the other.'
+            testClassesDirs = sourceSets.test.output.classesDirs
+            classpath = sourceSets.test.runtimeClasspath
+            usesService(quietComputer)
+            onlyIf('it has tests with the tag "timing"') {
+                testSources.any { it.getText('UTF-8').contains('@Tag("timing")') }
+            }
+        }
+        tasks.named('check') { dependsOn timingTest }
 
         // What the editor program loads a game or demo from (F3-102).
         if (project.name == 'core' && project.file('../project.json').exists()) {
@@ -85,6 +112,19 @@ def allowedModuleDependencies = [
         (':games:([^:]+):android')  : [':games:$1:core', ':ember-android'],
         // Planned modules (documents/ARCHITECTURE.md) get their entries when they are created.
 ]
+
+// The stopwatch runs when nothing else of the build does (F3-175).
+gradle.projectsEvaluated {
+    def busy = subprojects.collectMany { p ->
+        p.tasks.names.findAll { it ==~ /test|test.*UnitTest|lint.*|assemble.*|compile.*|minify.*|package.*/ }
+                .collect { "${p.path}:$it".toString() }
+    }
+    subprojects.each { p ->
+        if (p.tasks.names.contains('timingTest')) {
+            p.tasks.named('timingTest') { mustRunAfter busy }
+        }
+    }
+}
 
 def declaredModuleDependencies = [:]
 gradle.projectsEvaluated {

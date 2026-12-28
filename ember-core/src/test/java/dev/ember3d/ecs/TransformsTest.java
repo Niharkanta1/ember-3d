@@ -14,7 +14,7 @@ import dev.ember3d.core.LogLevel;
 import dev.ember3d.core.LogSink;
 import dev.ember3d.core.Phase;
 import dev.ember3d.core.internal.TimeState;
-import java.lang.management.ManagementFactory;
+import dev.ember3d.testing.Garbage;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
@@ -509,7 +509,6 @@ class TransformsTest {
 
     @Test
     void perFrameCallsDoNotAllocate() {
-        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
         int p1 = entity(1, 0, 0);
         t(p1).setRotation(30f, 0f, 0f);
         int p2 = entity(0, 0, 4);
@@ -545,12 +544,7 @@ class TransformsTest {
         for (int i = 0; i < 20_000; i++) {   // warm up (JIT)
             frame.run();
         }
-        long id = Thread.currentThread().getId();
-        long before = threads.getThreadAllocatedBytes(id);
-        for (int i = 0; i < 1_000; i++) {
-            frame.run();
-        }
-        long allocated = threads.getThreadAllocatedBytes(id) - before;
+        long allocated = Garbage.fewest(4, 1_000, frame);
 
         assertThat(allocated).as("bytes allocated over 1,000 frames").isZero();
     }

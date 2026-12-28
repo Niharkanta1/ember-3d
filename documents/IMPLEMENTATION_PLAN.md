@@ -697,3 +697,31 @@ it chooses how many lights are drawn. Phones and `LOW_POLY` keep what they have;
 | I3-1730 A dark mood on phones: measure first, then build what fits | F3-167 | Done 2026-12-25: all parts, each with a switch, measured on the phone (`demos/spike-s3-14`); not reviewed yet; not in the gate | I3-1635, the phone |
 
 I3-1680 and I3-1690 (aiming and cover) need nothing of the new look and can be done beside it.
+
+## Phase 11 — Open ends, playing together, large lands (approved by the developer 2026-12-28)
+All earlier tasks are built. Its specs were written at once at the developer's request
+and approved in one review. It takes up the guide chapters' "Known limits" (part A) and the roadmap's "Later candidates" (B and C).
+The parts do not need each other, so each can be approved, put off or dropped by itself.
+
+**At a glance:**
+| Task | Spec | Part | Status | Needs |
+|---|---|---|---|---|
+| I3-1800 Tests that do not fail by chance | F3-175 | A | Done 2026-12-29, not reviewed | — |
+| I3-1810 Generated worlds without dropped frames | F3-176 | A | Approved 2026-12-28 | the phone |
+| I3-1820 Enemies find their way in streamed rooms | F3-177 | A | Approved 2026-12-28 | I3-1810 |
+| I3-1830 Fewer animation steps far away | F3-178 | A | Approved 2026-12-28 | the phone |
+| I3-1840, I3-1841 Navmeshes: links found; ground reopened and shortcuts | F3-179 | A | Approved 2026-12-28 | I3-1070 |
+| I3-1850 Input for several players | F3-180 | B | Approved 2026-12-28 | — |
+| I3-1860 Cameras and screens for several players | F3-181 | B | Approved 2026-12-28 | I3-1850 |
+| I3-1870 `demo-coop`: the arena for up to four | F3-182 | B | Approved 2026-12-28 | I3-1860 |
+| S3-15 Can a land of 1 to 2 km be streamed on the phone? | spike | C | Planned (`spikes/S3-15-LARGE-LANDS.md`) | the phone |
+| I3-1880 Lands: large terrain loaded piece by piece | F3-183 | C | Approved 2026-12-28 | S3-15 |
+| I3-1890 Lands in the editor | F3-184 | C | Approved 2026-12-28 | I3-1880 |
+| I3-1900 `demo-wilds`: one kilometre without a loading picture | F3-185 | C | Approved 2026-12-28 | I3-1890 |
+| G3-11 Guide chapter `11-together-and-far.md` | — | gate | — | the parts that are approved |
+
+**Order:** A as listed, then B, then C. I3-1800 comes first, since every later task ends with a full test run. I3-1810 and
+I3-1830 begin by measuring; if the phone is within the limits already, they end there.
+
+**Part C changes `VISION.md`,** which does not have large open worlds as a goal; that line is changed only when the part is
+approved, and ADR3-016 is written from S3-15's finding.

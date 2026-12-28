@@ -11,6 +11,6 @@ dependencies {
 }
 
 // The assets are those of the module that the shooters share.
-tasks.named('test', Test) {
+tasks.withType(Test).configureEach {   // test and timingTest (F3-175)
     workingDir = rootProject.file('demos/fps-common/core')
 }

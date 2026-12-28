@@ -6,6 +6,7 @@ import com.badlogic.gdx.utils.JsonReader;
 import dev.ember3d.devtools.internal.editor.GraphCompiler.Generated;
 import dev.ember3d.devtools.internal.editor.GraphCompiler.Problem;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The shader that a graph makes (F3-119). */
@@ -153,6 +154,7 @@ class GraphCompilerTest {
     }
 
     @Test
+    @Tag("timing")
     void sixtyNodesTakeLessThanTenMilliseconds() {
         GraphRig rig = new GraphRig(false);
         int before = rig.node("noise.value");

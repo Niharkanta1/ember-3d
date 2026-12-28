@@ -7,10 +7,12 @@ import static org.assertj.core.api.Assertions.fail;
 import dev.ember3d.scene3d.RoomGrid;
 import dev.ember3d.scene3d.RoomModule;
 import dev.ember3d.scene3d.RoomSocket;
+import dev.ember3d.testing.Timing;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The seeded generator (F3-038) with the code-made modules of {@link TestModules}. */
@@ -140,17 +142,18 @@ class SectorGeneratorTest {
     // ---- criterion 6: budget ----
 
     @Test
+    @Tag("timing")
     void aSectorGeneratesWellUnderTwoMilliseconds() {
         SectorGenerator generator = TestModules.generator();
         for (int seed = 0; seed < 300; seed++) {
             generator.generate(seed, 0, 0);   // warm-up
         }
         int n = 400;
-        long start = System.nanoTime();
-        for (int seed = 1000; seed < 1000 + n; seed++) {
-            generator.generate(seed, seed % 5, -(seed % 3));
-        }
-        double ms = (System.nanoTime() - start) / 1e6 / n;
+        double ms = Timing.best(3, 1, () -> {
+            for (int seed = 1000; seed < 1000 + n; seed++) {
+                generator.generate(seed, seed % 5, -(seed % 3));
+            }
+        }) / n;
         System.out.printf("F3-038 generation: %.3f ms per sector on average%n", ms);
         assertThat(ms).isLessThan(2.0);
     }

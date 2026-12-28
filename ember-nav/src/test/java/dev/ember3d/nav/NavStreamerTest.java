@@ -6,10 +6,12 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.BoundingBox;
 import dev.ember3d.event.internal.DefaultEventBus;
+import dev.ember3d.testing.Workers;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Tiles that follow a point (F3-098, criterion 3). */
@@ -48,6 +50,17 @@ class NavStreamerTest {
         return (float) Math.hypot(dx, dz);
     }
 
+    private static boolean readyWithin(NavStreamer streamer, float x, float z) {
+        for (int tx = 0; tx < 20; tx++) {
+            for (int tz = 0; tz < 4; tz++) {
+                if (distance(tx, tz, x, z) <= 32f && !streamer.ready(tx * TILE + 1f, tz * TILE + 1f)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     private static int fill(NavStreamer streamer, float x, float z) throws InterruptedException {
         for (int frame = 1; frame < 20_000; frame++) {
             streamer.update(x, z);
@@ -59,8 +72,22 @@ class NavStreamerTest {
         throw new AssertionError("never complete");
     }
 
+    /** As fast as the worker can: other tests may leave it little of the computer. */
     @Test
     void theMeshIsReadyWhereThePointComes() throws InterruptedException {
+        ride(20_000_000_000L);
+    }
+
+    /** The worker keeps up with the game (F3-175). */
+    @Test
+    @Tag("timing")
+    void theMeshIsReadyInTimeWhereThePointComes() throws InterruptedException {
+        ride(0L);
+    }
+
+    /** @param late how much later than the game would come to a place its tiles may be there, ns */
+    private void ride(long late) throws InterruptedException {
+        Workers.first();
         NavStreamer streamer = new NavStreamer(mesh, strip, builds, events);
         streamer.keepRadius = 48f;
         streamer.dropRadius = 64f;
@@ -77,10 +104,17 @@ class NavStreamerTest {
         fill(streamer, 0f, 32f);
         assertThat(streamer.ready(0f, 32f)).isTrue();
 
-        // A run of 300 m, twice as fast as the budget's 8 m/s.
+        // A run of 300 m, twice as fast as the budget's 8 m/s. It hurries, but where a tile is late it waits as long as
+        // the game would have taken to come here.
         int frames = 0;
+        long start = System.nanoTime();
         for (float x = 0f; x <= 300f; x += 16f / 60f, frames++) {
             streamer.update(x, 32f);
+            while (!readyWithin(streamer, x, 32f) && System.nanoTime() - start
+                    < late + frames * 1_000_000_000L / 60) {
+                Thread.sleep(1);
+                streamer.update(x, 32f);
+            }
             for (int tx = 0; tx < 20; tx++) {
                 for (int tz = 0; tz < 4; tz++) {
                     float away = distance(tx, tz, x, 32f);

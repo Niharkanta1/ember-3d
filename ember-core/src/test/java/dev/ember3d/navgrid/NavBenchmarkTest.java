@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.badlogic.gdx.math.Vector2;
 import java.lang.management.ManagementFactory;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -49,6 +50,7 @@ class NavBenchmarkTest {
     }
 
     @Test
+    @Tag("timing")
     void aFieldRebuildTakesUnderOneMillisecond() {
         arena();
         for (int i = 0; i < 300; i++) {
@@ -67,6 +69,7 @@ class NavBenchmarkTest {
     }
 
     @Test
+    @Tag("timing")
     void aPathAcrossTheArenaTakesUnderHalfAMillisecond() {
         arena();
         for (int i = 0; i < 300; i++) {

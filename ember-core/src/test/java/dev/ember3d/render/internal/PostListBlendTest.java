@@ -6,7 +6,9 @@ import static org.assertj.core.api.Assertions.within;
 import com.badlogic.gdx.graphics.Color;
 import dev.ember3d.render.PostEffect;
 import dev.ember3d.render.internal.EnvironmentTestSupport.Files;
+import dev.ember3d.testing.Timing;
 import java.lang.management.ManagementFactory;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Post effects of environments that blend, and where they run (F3-124). */
@@ -98,6 +100,7 @@ class PostListBlendTest {
     }
 
     @Test
+    @Tag("timing")
     void blendingMakesNoObjectsAndTakesLittleTime() {
         files.stage.show("env.a");
         files.stage.show("env.b", 1e6f);
@@ -106,13 +109,11 @@ class PostListBlendTest {
         long id = Thread.currentThread().getId();
 
         long before = threads.getThreadAllocatedBytes(id);
-        long start = System.nanoTime();
         run(10_000);
-        double micros = (System.nanoTime() - start) / 1e3 / 10_000;
         long bytes = threads.getThreadAllocatedBytes(id) - before;
 
         assertThat(bytes).isLessThan(2_000);
-        assertThat(micros).as("microseconds a frame").isLessThan(50.0);
+        assertThat(Timing.best(5, 1, () -> run(5_000)) * 1e3 / 5_000).as("microseconds a frame").isLessThan(50.0);
     }
 
     private void run(int frames) {

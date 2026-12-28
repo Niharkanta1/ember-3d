@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Where the water of a terrain stands, and what is drawn and told of it (F3-115). */
@@ -186,6 +187,7 @@ class LakeFillTest {
     }
 
     @Test
+    @Tag("timing")
     void aLakeOfALargeTerrainIsFoundAtOnce() {
         TerrainData data = new TerrainData(512, 512, 1f, -10f, 10f);
         for (int i = 0; i < 513 * 513; i++) {

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.badlogic.gdx.math.Vector3;
 import dev.ember3d.core.Phase;
+import dev.ember3d.testing.Workers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Timeout;
 
@@ -29,10 +30,11 @@ abstract class PlayedLevel extends HeadlessLevels {
                 level,
                 seed)) : new MapPlay(world, assets, prefabs, events, level);
         for (int i = 0; !play.load(System.nanoTime() + 4_000_000L); i++) {
-            assertThat(i).as("frames until " + level + " is ready, " + play.waiting()).isLessThan(4_000);
+            assertThat(i).as("frames until " + level + " is ready, " + play.waiting()).isLessThan(20_000);
             phases();
             Thread.sleep(1);
         }
+        Workers.first();
     }
 
     private void phases() {

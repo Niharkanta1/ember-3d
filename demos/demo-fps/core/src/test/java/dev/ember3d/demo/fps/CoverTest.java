@@ -19,6 +19,7 @@ import dev.ember3d.kit.common.Intent;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Cover and squads (F3-130, criteria 1 to 5). */
@@ -146,6 +147,7 @@ class CoverTest {
     }
 
     @Test
+    @Tag("timing")
     void waitingInCoverMakesNoGarbageAndEightCostLittle() {
         try (Fight f = new Fight().crates().begin()) {
             f.player(0f, 0f);

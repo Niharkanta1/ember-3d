@@ -62,6 +62,7 @@ moves).
   data files; the in-game map and prefab editor comes in Phase 4b (ADR3-013),
   the editor program in Phase 7 (ADR3-014).
 - Photorealism, ray tracing, Vulkan, consoles and iOS.
-- Multiplayer: local co-op is a later candidate; online networking stays out.
-- Large open worlds with streaming terrain. The first game's world grows by generated sectors of rooms; the physics
+- Online networking. Playing together on one device is a goal since 2026-12-28 (Phase 11, part B).
+- Endless worlds with streaming terrain. Hand-made lands of up to 2 x 2 km are a goal since 2026-12-28 (Phase 11, part
+  C), if spike S3-15 says yes. The first game's world grows by generated sectors of rooms; the physics
   shooter's (GD3-002) by generated areas of uneven ground joined by paths, loaded one area at a time.

@@ -6,6 +6,7 @@ import com.badlogic.gdx.math.RandomXS128;
 import com.badlogic.gdx.math.Vector3;
 import java.lang.management.ManagementFactory;
 import java.util.Arrays;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Time and garbage of a step on a 96 m level, printed into the report (F3-097, S3-04's budgets). */
@@ -56,6 +57,7 @@ class CrowdAllocationTest {
     }
 
     @Test
+    @Tag("timing")
     void aStepFitsItsBudget() {
         double[] few = measure(24, CrowdAgent.Avoidance.MEDIUM);
         double[] many = measure(50, CrowdAgent.Avoidance.MEDIUM);

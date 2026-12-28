@@ -9,6 +9,7 @@ import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.Intent;
 import java.lang.management.ManagementFactory;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -72,6 +73,7 @@ class EnemyCostTest {
     }
 
     @Test
+    @Tag("timing")
     void twentyFourEnemiesCostLittleOnDesktop() throws Exception {
         begin(12, 6, 6);
         for (int i = 0; i < 900; i++) {

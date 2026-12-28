@@ -346,6 +346,12 @@ Ordered by the developer on 2026-12-26 (F3-171 to F3-173).
 | ED-307 | A game is exported from the editor as a Windows program with an .exe that runs without Java | Must |
 | ED-308 | A game is exported from the editor as an Android APK, and as a bundle for a store | Must |
 | ED-309 | An export says where it is, how large it is, and what is missing before it can be published | Must |
+| ED-310 | A new land is made from a size, or from a height picture that is cut into pieces | Must |
+| ED-311 | An overview shows all pieces from above; a click opens one | Must |
+| ED-312 | The neighbours of the open piece are seen in the scene view | Must |
+| ED-313 | Brushes work over the edge into neighbours, and one undo takes all of it back | Must |
+| ED-314 | One button makes the far view and the navmeshes of what has changed | Must |
+| ED-315 | Checking finds edges that do not meet and things that reach over an edge | Must |
 
 ## 6. Quality
 | ID | Requirement | Measured by |

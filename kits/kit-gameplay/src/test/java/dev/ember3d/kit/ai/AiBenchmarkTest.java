@@ -19,6 +19,7 @@ import dev.ember3d.kit.common.Intent;
 import dev.ember3d.kit.common.Team;
 import dev.ember3d.navgrid.NavGrid;
 import dev.ember3d.navgrid.NavGridBuilder;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -71,6 +72,7 @@ class AiBenchmarkTest {
     }
 
     @Test
+    @Tag("timing")
     void sixtySwarmersStayUnderHalfAMillisecond() {
         wall(16.5f, 0f, 0.5f, 17f);
         wall(-16.5f, 0f, 0.5f, 17f);

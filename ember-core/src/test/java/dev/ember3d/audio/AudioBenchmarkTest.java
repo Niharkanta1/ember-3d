@@ -8,12 +8,14 @@ import dev.ember3d.core.internal.TimeState;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import java.util.Map;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** 32 free loops and 64 emitters cost under 0.05 ms a frame on desktop (F3-032), best of five batches. */
 class AudioBenchmarkTest {
 
     @Test
+    @Tag("timing")
     void ninetySixLoopsStayUnderFiftyMicroseconds() {
         QuietSound fire = new QuietSound();
         GdxAudio audio = QuietSound.audio(Map.of("sfx.fire", fire));

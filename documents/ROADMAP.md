@@ -203,6 +203,15 @@ ADR3-014, approved 2026-12-22).
 - `demo-tps` and `demo-fps-hd` on desktop, at 60 fps on the reference PC.
 - Guide chapter `10-semirealistic.md`.
 
+## Phase 11 — Open ends, playing together, large lands (approved by the developer 2026-12-28)
+- **A. Open ends:** tests without chance, streaming without dropped frames, ways round in streamed rooms, fewer
+  animation steps far away, navmesh links that are found.
+- **B. Playing together:** up to four people on one device, with a shared or a split screen.
+- **C. Large lands:** terrain loaded piece by piece, made in the editor. Starts with spike S3-15.
+
+**Exit gate:**
+- `demo-coop` and `demo-wilds` on the desktop and Android.
+- Guide chapter `11-together-and-far.md`.
+
 ## Later candidates
-The dark mood of Phase 10 on phones, as far as a measurement allows (F3-167).
-Co-op (local first, then online), terrain streaming for large worlds, Vulkan.
+Online co-op, Vulkan.

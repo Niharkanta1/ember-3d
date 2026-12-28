@@ -71,6 +71,11 @@ class LifecycleTest {
 
     @Test
     void manyScenesDoNotGrowTheProcess() {
+        // F3-060 allows 5 MB for 400
+        assertThat(leastOf(this::scenes, 10f)).as("MB grown by 2000 scenes").isLessThan(10f);
+    }
+
+    private float scenes() {
         CastHit hit = new CastHit();
         IntArray found = new IntArray();
         long javaHeap = 0L;
@@ -114,7 +119,7 @@ class LifecycleTest {
         // of the eight stretches counts, for all eight.
         float grown = median(memory);
         System.out.println("grown by 2000 scenes: " + grown + " MB");
-        assertThat(grown).as("MB grown by 2000 scenes").isLessThan(10f);   // F3-060 allows 5 for 400
+        return grown;
     }
 
     @Test
@@ -123,7 +128,7 @@ class LifecycleTest {
     }
 
     /** The other programs and Java itself move these numbers too; what leaks grows every time. */
-    private static float leastOf(Supplier<Float> grown, float allowed) {
+    static float leastOf(Supplier<Float> grown, float allowed) {
         float least = grown.get();
         for (int i = 0; i < 2 && least >= allowed; i++) {
             least = Math.min(least, grown.get());

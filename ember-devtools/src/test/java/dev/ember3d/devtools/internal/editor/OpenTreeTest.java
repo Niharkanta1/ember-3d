@@ -7,6 +7,7 @@ import dev.ember3d.devtools.internal.editor.OpenTree.Group;
 import dev.ember3d.devtools.internal.editor.OpenTree.Kind;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The groups of the Open panel, and what it remembers (F3-125). */
@@ -72,6 +73,7 @@ class OpenTreeTest {
 
     /** The budget is 5 ms (F3-125); the limit leaves room for a busy computer. */
     @Test
+    @Tag("timing")
     void aThousandFilesAreGroupedQuickly() {
         List<Entry> files = new ArrayList<>();
         for (int i = 0; i < 1000; i++) {

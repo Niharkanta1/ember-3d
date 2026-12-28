@@ -6,12 +6,14 @@ import com.badlogic.gdx.math.Vector3;
 import com.sun.management.ThreadMXBean;
 import java.lang.management.ManagementFactory;
 import java.util.Arrays;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** A step is quick and makes no garbage (F3-060). The phone's budget is checked with demo-physics. */
 class PhysicsStepBudgetTest {
 
     @Test
+    @Tag("timing")
     void twoHundredFallingBodiesAndNoGarbage() {
         ThreadMXBean thread = (ThreadMXBean) ManagementFactory.getThreadMXBean();
         try (Scene warm = new Scene()) {

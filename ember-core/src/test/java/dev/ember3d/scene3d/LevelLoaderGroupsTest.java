@@ -22,6 +22,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Groups in maps (F3-104): the same entities as without, and attached ones as children. */
@@ -144,6 +145,7 @@ class LevelLoaderGroupsTest {
     }
 
     @Test
+    @Tag("timing")
     void parentsAreNotTheSlowPartOfALargeMap() {
         StringBuilder flat = new StringBuilder();
         StringBuilder grouped = new StringBuilder();

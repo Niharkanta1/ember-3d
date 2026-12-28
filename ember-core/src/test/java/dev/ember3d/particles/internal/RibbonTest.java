@@ -24,6 +24,7 @@ import dev.ember3d.render.internal.BoneLookup;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Trails, blade trails and beams (F3-121). */
@@ -328,6 +329,7 @@ class RibbonTest {
     }
 
     @Test
+    @Tag("timing")
     void manyTrailsAreCheapAndLeaveNoGarbage() {
         List<Transform> things = new ArrayList<>();
         for (int i = 0; i < 200; i++) {

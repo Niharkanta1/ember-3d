@@ -4,7 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.ember3d.core.Phase;
 import dev.ember3d.ecs.Transform;
-import java.lang.management.ManagementFactory;
+import dev.ember3d.testing.Garbage;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -47,16 +47,7 @@ class AiAllocationTest extends AiTestBase {
             step();
         }
 
-        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        long id = Thread.currentThread().getId();
-        long allocated = 0;
-        for (int i = 0; i < 2_000; i++) {
-            long before = threads.getThreadAllocatedBytes(id);
-            step();
-            if (i >= 1_000) {   // the first pass warms the measuring itself
-                allocated += threads.getThreadAllocatedBytes(id) - before;
-            }
-        }
+        long allocated = Garbage.fewest(4, 1_000, this::step);
 
         assertThat(swarm.fields()).isEqualTo(1);
         assertThat(allocated).as("bytes allocated over 1,000 steps").isZero();

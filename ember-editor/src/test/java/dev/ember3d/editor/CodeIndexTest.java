@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -128,6 +129,7 @@ class CodeIndexTest {
 
     /** The whole repository, as the editor reads it: budgets of F3-168. */
     @Test
+    @Tag("timing")
     void theRepositoryIsReadInTime() {
         Path real = Path.of(System.getProperty("ember.repo"));
         long start = System.nanoTime();

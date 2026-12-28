@@ -6,6 +6,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.kit.ai.Walker;
+import dev.ember3d.testing.Workers;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -26,7 +27,8 @@ class GroundTeamsTest {
                 teams.setUp(player);
                 assertThat(teams.red.size).isEqualTo(GroundTeams.EACH);
                 assertThat(teams.blue.size).isEqualTo(GroundTeams.EACH);
-                for (int i = 0; i < 3000 && !land.navStreamer.complete(); i++) {
+                Workers.first();
+                for (int i = 0; i < 30_000 && !land.navStreamer.complete(); i++) {
                     land.update(camp.x, camp.z);
                     Thread.sleep(1);
                 }

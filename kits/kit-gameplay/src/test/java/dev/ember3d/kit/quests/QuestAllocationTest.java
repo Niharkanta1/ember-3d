@@ -9,12 +9,14 @@ import dev.ember3d.ecs.World;
 import dev.ember3d.event.internal.DefaultEventBus;
 import dev.ember3d.save.WorldFlags;
 import java.lang.management.ManagementFactory;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** A hundred open quests of three objectives cost next to nothing (F3-134, criterion 5). */
 class QuestAllocationTest {
 
     @Test
+    @Tag("timing")
     void aHundredOpenQuestsAreCheap() {
         StringBuilder text = new StringBuilder("{ \"version\": 1, \"quests\": [");
         for (int i = 0; i < 100; i++) {

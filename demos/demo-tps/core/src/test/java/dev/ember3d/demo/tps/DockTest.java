@@ -20,11 +20,14 @@ class DockTest extends PlayedDock {
         super();
     }
 
-    /** Its shots go aside by chance as a player's do, so a game may be lost: one of three has to be won. */
+    /**
+     * Its shots go aside by chance as a player's do, so it wins about two games of three (F3-175) and may try eight
+     * times. Won or lost, each game has to end, and to keep its points in order.
+     */
     @Test
     void aScriptThatUsesCoverPlaysItFromStartToEnd() throws Exception {
         List<String> told = new ArrayList<>();
-        for (int i = 0; i < 3; i++) {
+        for (int i = 0; i < 8; i++) {
             DockTest game = i == 0 ? this : new DockTest();
             game.begin(null);
             List<Integer> points = new ArrayList<>();
@@ -33,9 +36,11 @@ class DockTest extends PlayedDock {
             pilot.careful = 0.7f;
             pilot.sees = 360f;
             pilot.begin();
-            float seconds = game.finish(pilot, 300f);
+            float seconds = game.finish(pilot, 900f);
             told.add(seconds + " s, " + game.now());
             boolean won = game.play.level.won;
+            assertThat(won || game.play.level.lost).as("stuck: " + game.now()).isTrue();
+            assertThat(List.of(1, 2, 3)).as("points kept").startsWith(points.toArray(new Integer[0]));
             if (i > 0) {
                 game.close();
             }

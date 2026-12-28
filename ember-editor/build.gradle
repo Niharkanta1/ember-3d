@@ -64,6 +64,6 @@ tasks.register('runChecks', JavaExec) {
     }
 }
 
-tasks.named('test', Test) {
+tasks.withType(Test).configureEach {   // test and timingTest (F3-175)
     systemProperty 'ember.repo', rootDir.absolutePath
 }

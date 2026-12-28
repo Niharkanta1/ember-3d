@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 import java.util.Set;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Editing the corners, edges and faces of a greybox shape (F3-170). */
@@ -236,6 +237,7 @@ class ShapeMeshTest {
     }
 
     @Test
+    @Tag("timing")
     void aThousandFacesTakeFiveMilliseconds() {
         ShapeMesh large = of(LevelShape.stairs(4f, 40f, 80f, 200));
         while (large.faces.length < 1000) {

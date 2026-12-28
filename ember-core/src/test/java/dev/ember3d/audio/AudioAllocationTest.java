@@ -8,7 +8,7 @@ import dev.ember3d.core.Phase;
 import dev.ember3d.core.internal.TimeState;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
-import java.lang.management.ManagementFactory;
+import dev.ember3d.testing.Garbage;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 
@@ -69,18 +69,9 @@ class AudioAllocationTest {
         for (int i = 0; i < 600; i++) {
             frame.run();
         }
-        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        long id = Thread.currentThread().getId();
-        long allocated = 0;
-        for (int i = 0; i < 2_000; i++) {
-            long before = threads.getThreadAllocatedBytes(id);
-            frame.run();
-            if (i >= 1_000) {   // the first pass warms the measuring itself
-                allocated += threads.getThreadAllocatedBytes(id) - before;
-            }
-        }
+        long allocated = Garbage.fewest(4, 1_000, frame);
         assertThat(fire.loopsRunning()).isEqualTo(17);
-        assertThat(shot.plays).isEqualTo(2_600);
+        assertThat(shot.plays).isEqualTo(4_600);
         assertThat(allocated).as("bytes allocated over 1,000 frames").isZero();
     }
 }

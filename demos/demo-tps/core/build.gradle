@@ -11,7 +11,7 @@ dependencies {
 }
 
 // The assets are those of the module that the shooters share.
-tasks.named('test', Test) {
+tasks.withType(Test).configureEach {   // test and timingTest (F3-175)
     workingDir = rootProject.file('demos/fps-common/core')
     systemProperty 'dock.tell', System.getProperty('dock.tell', 'false')   // how the script gets on, every 10 s
 }

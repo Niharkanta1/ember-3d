@@ -10,6 +10,7 @@ import dev.ember3d.kit.character.CharacterController;
 import dev.ember3d.physics.RigidBody;
 import dev.ember3d.terrain.Terrain;
 import dev.ember3d.terrain.TerrainPlants;
+import dev.ember3d.testing.Workers;
 import java.util.Random;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ class HillsTest extends HeadlessTiles {
 
     HillsTest() throws Exception {
         play = new HousePlay(world, assets, prefabs, events, TilesDemo.HILLS);
+        Workers.first();
         land = play.level.terrain();
         walker = world.get(play.player, CharacterController.class);
         int frames = 0;

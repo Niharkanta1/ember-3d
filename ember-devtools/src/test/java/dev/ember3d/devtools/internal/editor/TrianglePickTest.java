@@ -22,6 +22,7 @@ import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Clicks go by triangles, and again to what is behind (F3-107); corners for snapping. */
@@ -131,6 +132,7 @@ class TrianglePickTest {
 
     /** The spec's 50 ms for a click among 5000 objects. */
     @Test
+    @Tag("timing")
     void aClickAmongFiveThousandIsQuick() {
         for (int i = 0; i < 5000; i++) {
             put("model.box", i % 100 * 2f, 0f, i / 100 * -2f);

@@ -3,6 +3,7 @@ package dev.ember3d.nav;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.badlogic.gdx.math.collision.BoundingBox;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -32,6 +33,7 @@ class NavMeshBenchmarkTest {
     }
 
     @Test
+    @Tag("timing")
     void tilesAndBytesFitTheirBudgets() {
         NavInput input = ground();
         NavMeshSettings settings = NavMeshBuilderTest.settings(32f);

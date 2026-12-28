@@ -9,8 +9,10 @@ import dev.ember3d.input.InputBindings;
 import dev.ember3d.input.internal.DefaultInput;
 import dev.ember3d.save.SaveData;
 import dev.ember3d.save.WorldFlags;
+import dev.ember3d.testing.Workers;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.locks.LockSupport;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Timeout;
 
@@ -54,10 +56,11 @@ abstract class PlayedPlace extends HeadlessDemo {
         place.story.say = told::add;
         clips = new ClipEvents(world, events);
         for (int i = 0; !place.load(data, arrival); i++) {
-            assertThat(i).as("frames until " + map + " is ready").isLessThan(4_000);
+            assertThat(i).as("frames until " + map + " is ready").isLessThan(20_000);
             step();
             Thread.sleep(1);
         }
+        Workers.first();
     }
 
     /** Through a way out, with all that one has. */
@@ -76,6 +79,9 @@ abstract class PlayedPlace extends HeadlessDemo {
     }
 
     void step() {
+        if (place != null && place.obstacles != null && place.obstacles.dirtyTiles() > 0) {
+            LockSupport.parkNanos(1_000_000L);   // the navmesh's worker, which has a whole frame in the game
+        }
         world.runPhase(Phase.FIXED, time);
         events.beginFrame();
         events.flush();

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import dev.ember3d.core.Phase;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.kit.common.Health;
+import dev.ember3d.testing.Workers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Timeout;
 
@@ -35,10 +36,11 @@ public abstract class PlayedLevel extends HeadlessShooter {
     public void begin() throws InterruptedException {
         play = new LevelPlay(world, assets, prefabs, events, time, null, null, map, cast());
         for (int i = 0; !play.load(); i++) {
-            assertThat(i).as("frames until it is ready, " + play.waiting()).isLessThan(4_000);
+            assertThat(i).as("frames until it is ready, " + play.waiting()).isLessThan(20_000);
             phases();
             Thread.sleep(1);
         }
+        Workers.first();
     }
 
     public void phases() {

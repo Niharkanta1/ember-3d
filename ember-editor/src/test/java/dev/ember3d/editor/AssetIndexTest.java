@@ -8,6 +8,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -99,6 +100,7 @@ class AssetIndexTest {
     }
 
     @Test
+    @Tag("timing")
     void aThousandAssetsAreSearchedWithinFiftyMilliseconds() throws IOException {
         List<String> entries = new ArrayList<>();
         for (int i = 0; i < 1000; i++) {
