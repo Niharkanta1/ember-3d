@@ -8,6 +8,8 @@
 # The second is for PowerShell, whose bash is WSL's; in Git Bash:
 #   demos/demo-navmesh/dev/phone-budgets.sh [rounds] [adb serial]
 #   ONLY="crowd-50 ground" demos/demo-navmesh/dev/phone-budgets.sh 1   # some runs only
+#   OUT=documents/specs/F3-174-runs/before APK=build/before.apk ...   # another folder for the lines, another APK
+#   PLAN_EVERY=1 ...   # in how many steps an agent of a crowd plans once (F3-174); the app's own is 3
 # A run's lines are read from the app's own files folder (budget-runs.txt), or from logcat when that is empty.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
@@ -16,11 +18,11 @@ rounds=${1:-3}
 export MSYS_NO_PATHCONV=1
 sdk=${ANDROID_HOME:?set ANDROID_HOME to the Android SDK}
 adb="$sdk/platform-tools/adb.exe"
-apk=demos/demo-navmesh/android/build/outputs/apk/profile/android-profile.apk
+apk=${APK:-demos/demo-navmesh/android/build/outputs/apk/profile/android-profile.apk}
 pkg=dev.ember3d.demo.navmesh
 activity=$pkg/.android.AndroidLauncher
 remote=/sdcard/Android/data/$pkg/files/budget-runs.txt
-out=documents/specs/F3-101-runs
+out=${OUT:-documents/specs/F3-101-runs}
 mkdir -p "$out" build
 [ -f "$apk" ] || { echo "Build the profile APK first (see above)"; exit 1; }
 "$adb" install -r "$(cygpath -wa "$apk")" | tail -1
@@ -32,7 +34,7 @@ run_one() {   # name (scene, or crowd-<agents>) round
     "$adb" shell am force-stop $pkg
     "$adb" shell rm -f "$remote" > /dev/null 2>&1 || true
     "$adb" logcat -c
-    "$adb" shell am start -W --es run "$scene" --ei agents "$agents" --ez exit true -n $activity | tail -1
+    "$adb" shell am start -W --es run "$scene" --ei agents "$agents" ${PLAN_EVERY:+--ei planEvery $PLAN_EVERY} --ez exit true -n $activity | tail -1
     while [ $waited -lt $wait ]; do
         sleep 10; waited=$(( waited + 10 ))
         if "$adb" shell cat "$remote" 2>/dev/null | grep -q "budgets (the phone's)"; then break; fi

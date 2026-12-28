@@ -19,6 +19,9 @@ player. Later genres (FPS, RPG, strategy on varied terrain) need path finding on
 ### Navmeshes in an optional `ember-nav` module (recast4j), Phase 6
 - **recast4j**, a Java port of Recast and Detour: navmesh building from level geometry, path queries, crowd steering.
 - **No recast4j types** in its API.
+- **The crowd's step is our own since 2026-12-28** (I3-1070, F3-174): a changed version of recast4j's, on its paths and
+  walls, so that agents can plan in turns. The files (`StepAgent`, `StepPaths`, `StepGround`, `CrowdStep`, `Avoidance`)
+  carry the zlib notice and say that they are changed.
 
 ## Alternatives
 1. **recast4j from the start:** one system, but navmesh building at run time for every generated sector costs load

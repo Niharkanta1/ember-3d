@@ -23,6 +23,8 @@ public final class NavMeshDemo {
         public NavDemoRun.Kind scene;
         /** Plays this run instead. */
         public NavDemoRun run;
+        /** In how many steps each agent of a crowd plans once (F3-174): more on phones. */
+        public int planEvery = 1;
         /** Null where the platform does not tell of garbage collections. */
         public Collector collector;
     }

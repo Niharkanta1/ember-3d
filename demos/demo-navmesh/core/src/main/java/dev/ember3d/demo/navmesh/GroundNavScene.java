@@ -55,6 +55,7 @@ final class GroundNavScene extends NavDemoScene {
         land.prime(land.camp.x, land.camp.z);
         world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
         teams = new GroundTeams(world(), context.events(), context.prefabs(), land, meter);
+        teams.backend.crowd().setPlanEvery(options.planEvery);
         player = context.prefabs().spawn(world(), run == null ? "prefab.walker" : "prefab.player", land.camp.x,
                 land.camp.y + 0.05f, land.camp.z);
         world().setName(player, "player");

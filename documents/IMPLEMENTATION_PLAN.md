@@ -519,6 +519,7 @@ navigation: `ember.navgrid`, flow fields and `kit.ai`'s paths over heights are k
 | I3-1050 `kit-nav`: the AI kit on navmeshes | F3-100 | Done 2026-12-21; numbers with I3-1060 | I3-1040 |
 | I3-1060 `demo-navmesh` and the phone budgets | F3-101 | Done 2026-12-21; the phone misses the crowd step's budget (accepted by the developer); phone rounds the developer's | I3-1050 |
 | G3-6 Guide chapter 06 | — | Approved 2026-12-22 | I3-1060 |
+| I3-1070 A cheaper crowd step for phones | F3-174 | Done 2026-12-28, not reviewed; 50 agents 1.9 ms (limit 2), 24 agents 1.1 ms (limit 1, missed); not in the gate | I3-1060 |
 
 **The task list** (written 2026-12-20 from the roadmap; approved by the developer 2026-12-21 with the specs). The specs are
 Drafts at template depth with API sketches; after S3-04 each is brought up to date with the spike's numbers and its

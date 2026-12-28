@@ -168,3 +168,5 @@ collections (none stopped the game). The grid hunters' step was 0.20 ms median, 
   bodies. Nothing is shot, so there is a stick to move and none to aim.
 - The grid's hunters jump up banks of 1 m, for which the navmesh has no way. Both teams start where one can walk to the
   player, and a blue one without a way starts again near it.
+- **2026-12-28 (F3-174):** the crowd plans every 3rd step on Android (`--ei planEvery n`, desktop `--plan-every n`).
+  24 agents take 1.11 ms and 50 take 1.92 ms on the phone.

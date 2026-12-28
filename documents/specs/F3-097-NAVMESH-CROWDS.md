@@ -206,3 +206,5 @@ crowd.setTarget(guard, doorway);
 - Links of the kind `CUSTOM`, which the spec gives no time, are walked at the agent's top speed.
 - The engine's own weights and the stepping aside, above.
 - Added: `NavCrowd(mesh)` with the default sizes.
+- **2026-12-28 (F3-174):** the step is our own now, with planning in turns (`setPlanEvery`). `optimiseBySight` and
+  `optimiseOverTime` have no effect and never had.

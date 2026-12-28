@@ -17,7 +17,7 @@ import org.junit.jupiter.api.Test;
 class CrowdSystemTest {
 
     /** 40 x 20 m, cut in two at x 20 by a wall with a doorway of 4 m from z 8 to 12. */
-    private static NavMesh doorway() {
+    static NavMesh doorway() {
         NavInput in = new NavInput();
         TestLevel.floor(in, 0f, 0f, 0f, 40f, 20f);
         TestLevel.box(in, 19.5f, 0f, -1f, 20.5f, 1.5f, 8f);

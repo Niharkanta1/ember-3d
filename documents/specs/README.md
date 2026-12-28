@@ -174,6 +174,7 @@
 | F3-171 | A modern look for the editor, with colour themes (`F3-171-EDITOR-LOOK.md`) | 7, later | `ember-editor`, `ember-devtools` | Ordered and implemented 2026-12-26, not reviewed yet |
 | F3-172 | Disk space: old build files are cleaned (`F3-172-DISK-SPACE.md`) | 7, later | `ember-editor` | Ordered and implemented 2026-12-26, not reviewed yet |
 | F3-173 | Export: a Windows program and an Android app from the editor (`F3-173-EXPORT.md`) | 7, later | `buildSrc`, `gradle/`, `ember-editor` | Ordered and implemented 2026-12-26, not reviewed yet |
+| F3-174 | A cheaper crowd step for phones (`F3-174-CHEAPER-CROWD-STEP.md`) | 6, later | `ember-nav` | Implemented 2026-12-28; not reviewed |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

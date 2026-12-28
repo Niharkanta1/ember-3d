@@ -29,9 +29,9 @@ import dev.ember3d.nav.internal.Walker;
  * crowd.setTarget(guard, doorway);
  * }</pre>
  *
- * <p>A step takes longer the more agents there are and the nearer they stand: with medium avoidance 2.6 ms for 24 and
- * 4.8 ms for 50 on a phone (F3-101). It makes garbage, up to a megabyte a
- * second for each agent. More than about 100 agents are too many. For the mesh's thread only. Its system disposes it;
+ * <p>A step takes longer the more agents there are and the nearer they stand: with medium avoidance 1.6 ms for 24 and
+ * 2.9 ms for 50 on a phone, and 1.1 and 1.9 ms with {@link #setPlanEvery} 3 (F3-174). It makes garbage, up to a third
+ * of a megabyte a second for each agent. More than about 100 agents are too many. For the mesh's thread only. Its system disposes it;
  * that must be before the mesh.
  */
 @PublicApi
@@ -40,6 +40,8 @@ public final class NavCrowd implements Disposable {
     public static final int DEFAULT_AGENTS = 64;
     /** Filters a crowd has. */
     public static final int FILTERS = 16;
+    /** The most steps between two plans of an agent. */
+    public static final int MOST_PLAN_EVERY = 4;
 
     private static final Log LOG = Log.get("nav");
     /** Metres to the side an entity may be off the mesh when it joins. */
@@ -56,6 +58,7 @@ public final class NavCrowd implements Disposable {
     private MeshCrowd crowd;
     private World world;
     private boolean toldFull;
+    private int planEvery = 1;
 
     /** For {@value #DEFAULT_AGENTS} agents of up to 0.6 m. */
     public NavCrowd(NavMesh mesh) {
@@ -95,6 +98,29 @@ public final class NavCrowd implements Disposable {
     public NavFilter filter(int index) {
         checkFilter(index);
         return filters[index];
+    }
+
+    /**
+     * In how many steps each agent plans once: its next corner, who is near and how to pass. At first 1, every step.
+     * With more a step is cheaper, as a part of the agents plans in each, and they answer to one another up to that
+     * many steps less one later; all of them still move in every step. 3 suits a phone. Meant to be set once: it deals
+     * the agents out anew.
+     *
+     * @param steps 1 to {@value #MOST_PLAN_EVERY}
+     */
+    public void setPlanEvery(int steps) {
+        check();
+        if (steps < 1 || steps > MOST_PLAN_EVERY) {
+            throw new IllegalArgumentException("A crowd plans every 1 to " + MOST_PLAN_EVERY + " steps, not " + steps);
+        }
+        if (steps != planEvery) {
+            planEvery = steps;
+            crowd.planEvery(steps);
+        }
+    }
+
+    public int planEvery() {
+        return planEvery;
     }
 
     private static void checkFilter(int index) {
@@ -316,7 +342,7 @@ public final class NavCrowd implements Disposable {
         checkSettings(m.entity, a);
         Walker w = m.walker;
         crowd.set(w, a.radius, a.height, a.maxSpeed, a.maxAcceleration, a.separationWeight, a.avoidance.ordinal(),
-                a.filter, a.anticipateTurns, a.optimiseBySight, a.optimiseOverTime, a.separate);
+                a.filter, a.anticipateTurns, a.separate);
     }
 
     private void checkSettings(int entity, CrowdAgent agent) {

@@ -252,6 +252,14 @@ events.on(CrowdArrived.class, e -> sendBack(e.entity()));
 - Links are crossed by sliding along them, in a time set with `setLinkTime`. To do it yourself, set `handleLinks` to
   false and answer `CrowdLinkReached`.
 
+**On a phone** let the agents plan in turns:
+```java
+crowd.setPlanEvery(3);          // once, when the crowd is made; nav.crowd() for walkers
+```
+Each agent then looks for its next corner and its way past the others in every third step only, a third of them in each.
+All of them still move in every step. They answer to each other up to two steps (33 ms) later, and in a dense crowd two
+may press a little closer together for a moment. The setting goes from 1, every step, to 4. Section 13 has the times.
+
 A crowd is for some dozens of agents. For hundreds of hunters take the grid's swarm.
 
 ## 9. Doors, crates and other changes
@@ -322,12 +330,15 @@ The demo keeps what lives in a scene apart from the scene, so tests build it wit
 - **The crowd gets through** in a given time (`CrowdSceneTest`).
 
 ## 13. Phone budgets
-Measured on the developer's phone (Android 13, profile build), one round of scripted runs:
+Measured on the developer's phone (Android 13, profile build), one round of scripted runs; the crowd again on
+2026-12-28, three rounds:
 
 | | Phone | Desktop | Budget |
 |---|---|---|---|
-| Crowd step, 24 agents | 2.6 ms | 0.13 ms | 1 ms, **missed** and accepted |
-| Crowd step, 50 agents | 4.8 ms | 0.29 ms | 2 ms, **missed** and accepted |
+| Crowd step, 24 agents, planning every 3rd step | 1.1 ms | - | 1 ms, **missed** by a tenth |
+| The same, planning every step | 1.6 ms | 0.07 ms | - |
+| Crowd step, 50 agents, planning every 3rd step | 1.9 ms | - | 2 ms |
+| The same, planning every step | 2.9 ms | 0.09 ms | - |
 | A way across the Tower | 0.7 ms, worst 1.7 | 0.05 ms, worst 0.4 | 1 ms, worst 3 |
 | Tile taken into the mesh | 0.15 ms | 0.11 ms | 0.5 ms |
 | Moved crate in the mesh | 0.28 s, once 1.7 s | 0.03 s | 0.5 s, **missed** once |
@@ -336,9 +347,9 @@ Measured on the developer's phone (Android 13, profile build), one round of scri
 Times are medians unless they say otherwise. The game kept 60 frames a second in all scenes, though 1.7 to 3.7% of the
 times between two frames were over 20 ms.
 
-**What it means for a game:** plan for about 0.1 ms a step for each crowd agent on such a phone. Leave out of the crowd
-who does not need it: a walker alone, or the grid's swarm. `avoidance` `LOW` and `optimiseBySight` false saved about a
-tenth. Your own numbers come from the demo's scripted runs:
+**What it means for a game:** plan for about 0.04 ms a step for each crowd agent on such a phone with `setPlanEvery(3)`,
+and 0.06 ms without. Leave out of the crowd who does not need it: a walker alone, or the grid's swarm. `optimiseBySight`
+and `optimiseOverTime` have no effect. Your own numbers come from the demo's scripted runs:
 ```powershell
 .\gradlew.bat :demos:demo-navmesh:desktop:run --args="--run crowd --agents 50 --minutes 2 --exit"
 ```
@@ -353,7 +364,7 @@ On the phone `demos/demo-navmesh/dev/phone-budgets.sh` plays all of them and kee
 6. The phone, in a profile build, with as many agents as your fullest scene has.
 
 ## 15. Known limits
-- **The crowd's step** is over its budget on the phone (section 13).
+- **The crowd's step** for 24 agents is a tenth over its budget on the phone (section 13).
 - **One size of walker a mesh.** A giant needs a mesh of its own.
 - **No links are found by themselves:** every jump, drop and ladder is set by hand, and generated ground has none.
 - **Crowds do not always repeat exactly,** and searches and crowds make garbage. No collection stopped the game in the

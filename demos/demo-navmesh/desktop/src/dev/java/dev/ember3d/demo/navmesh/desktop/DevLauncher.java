@@ -22,6 +22,7 @@ import java.util.List;
  * <p>Options (F3-101): {@code --scene tower|crowd|ground} starts in a scene; {@code --run tower|crowd|ground} plays a
  * budget run, {@code --agents <n>} in the crowd, {@code --minutes <m>} long; it logs its lines under {@code budget} and
  * appends them to {@value #RUN_LINES} in the working folder; {@code --exit} quits when it ends.
+ * With {@code --plan-every <n>} each agent of a crowd plans in every n-th step only (F3-174).
  */
 public final class DevLauncher {
 
@@ -43,9 +44,11 @@ public final class DevLauncher {
                 case "--run" -> run = NavDemoRun.Kind.of(args[++i]);
                 case "--agents" -> agents = Integer.parseInt(args[++i]);
                 case "--minutes" -> minutes = Float.parseFloat(args[++i]);
+                case "--plan-every" -> options.planEvery = Integer.parseInt(args[++i]);
                 case "--exit" -> exit = true;
                 default -> throw new IllegalArgumentException("Unknown option " + args[i]
-                        + " (use --scene <scene>, --run <scene>, --agents <n>, --minutes <m>, --exit)");
+                        + " (use --scene <scene>, --run <scene>, --agents <n>, --minutes <m>, --plan-every <n>,"
+                        + " --exit)");
             }
         }
         if (run != null) {

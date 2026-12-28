@@ -13,6 +13,8 @@ import java.util.List;
 final class CrowdWorld {
 
     static final float STEP = 1f / 60f;
+    /** What {@link CrowdTurnsTest} runs the other tests with. */
+    static int planEvery = 1;
 
     final World world = new World(true);
     final DefaultEventBus events = new DefaultEventBus(true);
@@ -29,6 +31,7 @@ final class CrowdWorld {
 
     CrowdWorld(NavMesh mesh, int maxAgents) {
         crowd = new NavCrowd(mesh, maxAgents, 0.6f);
+        crowd.setPlanEvery(planEvery);
         system = new CrowdSystem(world, crowd, events);
         world.addSystem(system);
         events.onGlobal(CrowdArrived.class, arrived::add);

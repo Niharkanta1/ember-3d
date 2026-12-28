@@ -44,9 +44,9 @@ public final class CrowdAgent {
     public Mode mode = Mode.MOVE_ENTITY;
     /** Rounds corners instead of walking right up to them. */
     public boolean anticipateTurns = true;
-    /** Cuts corners it can see past. */
+    /** Meant to cut corners it can see past; has no effect: recast4j 1.5.12 drops what it finds (F3-174). */
     public boolean optimiseBySight = true;
-    /** Looks now and then whether there is a shorter way near by. */
+    /** Meant to look now and then for a shorter way near by; has no effect, as {@link #optimiseBySight}. */
     public boolean optimiseOverTime = true;
     /** Keeps apart from the others before they touch. */
     public boolean separate = true;
