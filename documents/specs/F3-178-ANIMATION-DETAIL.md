@@ -1,6 +1,7 @@
 # F3-178 — Fewer animation steps far away
 
-- Status: Ready; approved by the developer 2026-12-28 with the proposed answers
+- Status: Ended by its measurement 2026-12-29, nothing built; not reviewed by the developer yet (spec approved
+  2026-12-28)
 - Phase: 11, part A
 - Module / package: `ember-core` (`ember.animation`, `ember.render`)
 - Depends on: F3-026, F3-036, F3-067, F3-135 (what hangs on bones)
@@ -75,3 +76,23 @@ A sniper scope: `detail` measures size on the screen, so zooming in brings full 
 1. **Rules read bones** (hit boxes on bones, muzzles). Every reader must get a fresh pose; they are listed before the
    code is written, and those that ask are posed on demand.
 2. **Question: on by default on phones?** *Proposed:* yes, at LOW and MEDIUM, since that is where it is needed.
+
+## Implementation notes (2026-12-29)
+**The task ended at scope 1:** posing typically takes less than 1.5 ms in both scenes. `AnimationDetail` was not built.
+
+Measured on the phone (RMX3461) in release builds with a temporary stopwatch around `AnimationPlayer.animate`, which
+moves the clocks and poses. Each value is one of the spans of 300 frames; the first span of the arena, still without
+enemies, is left out.
+
+| Scene | Models, in view | Median of a span | 95th percentile of a span | Worst frame |
+|---|---|---|---|---|
+| `demo-arena`, wave 18, 24 enemies at once | 25, 25 | 0.34 to 1.14 ms | 1.43 to 1.76 ms | 3.4 ms |
+| `demo-rpg3d`, village, `--run walk` | 9, 4 to 9 | 0.18 to 0.46 ms | 0.43 to 0.90 ms | 2.2 ms |
+
+- **The spec does not say which number counts.** The median was taken. In the arena about one frame in twenty is over
+  1.5 ms.
+- In the full wave the game ran 300 frames in 5.0 s, span after span: 60 frames a second.
+- For the arena the player could not be hurt and the waves began at 18. The stopwatch and both changes are removed.
+- **The goal's "also behind the camera" was out of date:** since F3-067 a model that is neither in view nor casting a
+  shadow is not posed, and its clip goes on. Scope 3 therefore exists already.
+- When it would be worth taking up again: a scene with 50 animated people or more in view on a phone.
