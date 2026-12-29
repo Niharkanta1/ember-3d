@@ -574,9 +574,7 @@ What made the difference:
 ## 18. Known limits
 - **Nobody has yet played a whole run by hand.** Difficulty, length (the aim is 15 to 25 minutes), the feel on touch,
   the sound mix and a gamepad are not judged. The measurements come from scripts.
-- **Enemies notice the player by sight only.** `EnemyStates.alert` is meant to alert them when they spawn, but is called
-  from a `Spawned` handler and has no effect (section 10). Whether to fix it is open, since it makes every fight harder.
-- **Enemies do not path around obstacles** in a streamed world (chapter 03, section 10).
+- **Enemies notice the player by sight only**, also when they have just spawned. This was decided with F3-177.
 - **The Warden's cover is a list in code** (`Warden.COVER`); a change to the boss room's props needs the same change
   there.
 - **Single slow frames** remain in the phone walk (section 15), and the longest measurement was about two minutes, so a

@@ -36,6 +36,9 @@ import java.util.Objects;
  * (F3-086), each kind of swarmer, by those two numbers, with fields of its own: have few kinds. On one without, block
  * the cells where an edge is higher than that. Fields then follow their targets and the grid every half second only,
  * and are made over several steps, as a world with heights has a larger grid: a new target's way takes a moment.
+ * {@link #spreadFields()} does the same for a large flat grid (F3-177).
+ *
+ * <p>One that stands on a closed cell, pushed there or knocked back, goes to the nearest open one with a way.
  */
 @PublicApi
 public final class SwarmSystem extends EntitySystem {
@@ -59,6 +62,8 @@ public final class SwarmSystem extends EntitySystem {
     private static final int REBUILD_STEPS = 30;
     /** With heights, cells gone over in a step, for all fields together. */
     static final int CELLS_PER_STEP = 1024;
+    /** The same on a flat grid, whose cells all lie open, so more of them are gone over. */
+    static final int FLAT_CELLS_PER_STEP = 512;
     /** With heights, a field nobody asked for in so many steps is left as it is. */
     private static final int IDLE_STEPS = 60;
     /** Fields to noises kept for one kind of swarmer. */
@@ -79,6 +84,8 @@ public final class SwarmSystem extends EntitySystem {
     /** Swarmers looked at once for what moves them. */
     private final IntSet checked = new IntSet();
     private long steps;
+    /** Fields are made over several steps, one at a time. */
+    private boolean spread;
     /** The kinds of swarmers met so far; none on a plane. */
     private final Array<NavAgent> kinds = new Array<>();
     /** The ways to targets, one for each target and kind. */
@@ -125,6 +132,16 @@ public final class SwarmSystem extends EntitySystem {
         this.grid = Objects.requireNonNull(grid, "grid");
         this.ground = ground;
         ledges = ground == null ? null : new Ledges(ground);
+        spread = ground != null;
+    }
+
+    /**
+     * Makes the fields over several steps, as with a {@link GroundProbe}, for a large flat grid that changes often:
+     * they follow their targets and the grid every half second only. Call it before the first step.
+     */
+    public SwarmSystem spreadFields() {
+        spread = true;
+        return this;
     }
 
     /** Fields kept, one for each kind of swarmer and target hunted so far and still alive. */
@@ -149,11 +166,11 @@ public final class SwarmSystem extends EntitySystem {
             if (!alive(route.target)) {
                 targets.removeIndex(i);
                 making = making == route ? null : making;
-            } else if (ground == null) {
+            } else if (!spread) {
                 follow(route);
             }
         }
-        if (ground != null) {
+        if (spread) {
             make();
         }
     }
@@ -173,7 +190,7 @@ public final class SwarmSystem extends EntitySystem {
             }
             making.field.setGoal(making.x, making.z);
         }
-        if (making.field.update(CELLS_PER_STEP) || !making.field.isPending()) {
+        if (making.field.update(ground == null ? FLAT_CELLS_PER_STEP : CELLS_PER_STEP) || !making.field.isPending()) {
             making.ready = true;
             making = null;
         }
@@ -247,7 +264,7 @@ public final class SwarmSystem extends EntitySystem {
                 NavAgent kind = ground == null ? null : kindOf(sw);
                 FlowField field = noise ? placeField(there.x, there.z, kind) : targetField(target, kind);
                 if (field != null && (field.direction(here.x, here.z, way)
-                        || ground != null && backOntoGrid(entity, field, sw))) {
+                        || backOntoGrid(entity, field, sw))) {
                     if (way.x == 0f && way.y == 0f) {   // in the target's cell
                         mx = dx / d;
                         mz = dz / d;
@@ -377,7 +394,8 @@ public final class SwarmSystem extends EntitySystem {
                 float o2 = ox * ox + oz * oz;
                 if (o2 < best && field.reachable(grid.centerX(x), grid.centerZ(z))) {
                     float o = (float) Math.sqrt(o2);
-                    if (ledges.clear(here.x, here.z, ox / o, oz / o, o, sw.maxDrop, STEP)) {
+                    if (o > 1e-4f && (ledges == null
+                            || ledges.clear(here.x, here.z, ox / o, oz / o, o, sw.maxDrop, STEP))) {
                         best = o2;
                         way.set(ox / o, oz / o);
                     }
@@ -415,7 +433,7 @@ public final class SwarmSystem extends EntitySystem {
         route.target = target;
         route.used = steps;
         targets.add(route);
-        if (ground == null) {
+        if (!spread) {
             follow(route);
         }
         return route.ready ? route.field : null;
@@ -434,7 +452,7 @@ public final class SwarmSystem extends EntitySystem {
             float oz = route.z - z;
             if (ox * ox + oz * oz <= SAME_PLACE * SAME_PLACE) {
                 route.used = steps;
-                if (ground == null) {
+                if (!spread) {
                     route.field.update();
                 }
                 return route.ready ? route.field : null;
@@ -447,15 +465,15 @@ public final class SwarmSystem extends EntitySystem {
         if (count < PLACES) {
             oldest = new Route(new FlowField(grid, kind), kind);
             places.add(oldest);
-        } else if (ground != null && (steps - oldest.used <= 1 || making == oldest)) {
+        } else if (spread && (steps - oldest.used <= 1 || making == oldest)) {
             return null;   // others are on their way along all of them
         }
         oldest.x = x;
         oldest.z = z;
         oldest.used = steps;
         oldest.due = 0;
-        oldest.ready = ground == null;
-        if (ground == null) {
+        oldest.ready = !spread;
+        if (!spread) {
             oldest.field.setGoal(x, z);
             oldest.field.update();
         }

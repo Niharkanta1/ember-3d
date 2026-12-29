@@ -335,12 +335,22 @@ minimap.setPlayer(x, z, yawDegrees);
    the first fight;
 6. the HUD and `setSuspendSave`.
 
-Each frame: input (map, pause), `streamer.update`, `rooms.update`, deaths (props break at once, enemies leave a body
-for 1.5 s, the player respawns at the safe room after 2.5 s), hearts, the minimap, autosave.
+Each frame: input (map, pause), `streamer.update`, `rooms.update`, `nav.update`, deaths (props break at once, enemies
+leave a body for 1.5 s, the player respawns at the safe room after 2.5 s), hearts, the minimap, autosave.
 
-Enemies chase directly: `World` takes one system per class and `NavGrid` has a fixed origin, so one `SwarmSystem`
-runs with a placeholder grid and the enemies' `Swarm.directDistance` is 40 m — inside a room they steer straight at
-the player. A grid that moves with the fight is a later engine task.
+Enemies walk round crates, pillars and shut doors (F3-177): `RoomNav` keeps a `NavGrid` of 56 x 56 m around the player.
+A loaded room's floor is open but for its solid colliders; a broken barrel and an open door open their cells again.
+```java
+nav = new RoomNav(world(), context.events(), 12f, 56f, 0.5f);   // room cell, side and cell, in metres
+world().addSystem(new SwarmSystem(world(), collision, nav.grid()).spreadFields());
+...
+streamer.prime(x, z);
+nav.updateAll(x, z);
+...
+nav.update(x, z);                                               // each frame, after streamer and rooms
+```
+Create it before the first room loads. Take a side of twice the longest room and 8 m more: an enemy outside the grid
+finds no way. Things put into a room after it was loaded are walked into, unless a `RoomLoaded` handler puts them there.
 
 ## 11. Budgets and measuring
 `--walk <rooms>` walks the player by script, room after room through the doors, at 9 m/s, killing each fight's
@@ -367,7 +377,7 @@ calls instead of 534.
   30 fps. Generation is over its 2 ms budget on the phone. Deferred, with the options in F3-043 (risk 6): spread a
   room's build over frames, generate on a background thread (needs an ADR), move the save's write off the frame, and
   measure a release build.
-- **Enemies do not path around obstacles in fights** (section 10).
+- **Enemies stay in their fight**: they find ways round what stands in a room, not through several rooms (section 10).
 - **No typed seed on the title:** the skin has no text field; use `--seed` or the `seed` intent extra.
 - **The world is flat and planar:** rooms are on one level; no stairs between floors.
 - **Room content is static:** a room module's props, spawners and lights are fixed in the glTF; variety comes from the

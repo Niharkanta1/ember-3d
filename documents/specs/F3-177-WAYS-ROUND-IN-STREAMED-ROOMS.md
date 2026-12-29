@@ -1,6 +1,6 @@
 # F3-177 — Enemies find their way in streamed rooms
 
-- Status: Ready; approved by the developer 2026-12-28 with the proposed answers
+- Status: Implemented 2026-12-29, not reviewed by the developer yet (spec approved 2026-12-28)
 - Phase: 11, part A
 - Module / package: `kits/kit-gameplay` (`kit.procgen`, `kit.ai`), `demos/demo-world`, `games/ember-shooter`
 - Depends on: F3-025, F3-030 (swarms), F3-086 (grids that move); beside I3-1810
@@ -78,3 +78,49 @@ allocation test, the scripted runs of both.
    enemies notice by sight as they have since the game was accepted. Making them work too would harden every fight
    twice.
 2. **Balance:** the scripted run shows only whether the game can be won. How it feels is the developer's to judge.
+
+## Implementation notes (2026-12-29)
+**What was built**
+- `kit.procgen.RoomNav`: a grid around the player that moves when the player is 4 m from its middle. A loaded room's
+  footprint is open but for its solid colliders, grown by 0.4 m. It looks at every door and at 64 other solid things
+  a frame; what is gone or has sunk below 0.5 m opens its cells again. A move works out only the strips that are new.
+- `SwarmSystem.spreadFields()`: the flow fields are made 512 cells a step and every half second, as on ground with
+  heights. Games that do not call it make them as before.
+- `SwarmSystem` on a flat grid: an enemy on a closed cell, pushed against a crate, goes to the nearest open cell with a
+  way. Before it stood still. This holds for every game with a flat grid.
+- `demo-world` and `ember-shooter` use both; `directDistance` is 3 m again; `EnemyStates.alert` is gone.
+- `ember-shooter`'s `MapScene` (a map played from the editor) has no streamer, so it marks a fixed grid of 96 m around
+  the player's start with `NavGridBuilder`, and marks a broken prop's place again.
+- `demo-world`'s walk also logs the longest time the grid took ("ways worst").
+
+**Measured**
+
+| | Limit | Result |
+|---|---|---|
+| 30 chasers round a row of crates (criterion 1) | twice the straight way | 385 frames, straight on 215: 1.8 times |
+| Ways from every spawner to every open door, 200 rooms | all | all |
+| Phone: the grid in a frame | 1 ms | 99 in 100 frames within 0.44 ms; 2 of 2,647 over 1 ms, the worst 1.1 ms |
+| Phone: steering with 30 chasers and more, in a frame | 0.5 ms | 99 in 100 frames within 0.49 ms, the worst 1.2 ms |
+
+The two phone rows come from a walk of 12 rooms in the profile build with 30 more chasers in each fight, put in for the
+measurement only. Two plain walks of 15 rooms with the final
+code: the grid's worst frame 1.4 ms in both; pictures later than 20 ms 0.04 and 0.05%; later than 33.4 ms one (100 ms)
+in the first round and none in the second. That one is at the first enemy attack, as in F3-176's notes.
+
+**Deviations**
+- The constructor takes the rooms' cell size instead of the streamer: `RoomNav(world, events, 12f, 56f, 0.5f)`. The
+  scenes add their systems before they have a streamer, and the events carry all the rest.
+- The games' grid is 56 m, not 48: in a room of 24 m an enemy at the far end would else be beyond the grid's edge.
+- No room has a floor collider, so the footprint in the layout is the floor. "A room without a floor box" cannot
+  occur, and its log line was left out.
+- Marking a room takes several frames instead of one (four solid things a frame), to keep to the limit. Rooms are
+  loaded 48 m ahead.
+- `updateAll` was added for the time behind the loading screen.
+- `RoomWaysTest` is in `demo-world`, whose rooms are the shooter's too. The kit's test rooms have no props. It holds
+  criteria 1 and 3 as well.
+
+**Not verified**
+- The two phone limits hold in 99 of 100 frames, not in every one: single frames are over them.
+- How the fights feel. Nobody has played either game since the change.
+- `ember-shooter` on the phone; its scripted run in the tests ends with the Warden beaten.
+- The Brute is wider (0.45 m) than the 0.4 m the ways are made for, so it rubs along corners.

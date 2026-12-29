@@ -24,7 +24,7 @@ import dev.ember3d.kit.common.Intent;
  * The variants (F3-053) use the same states; the Brute's, {@code charge}, only hits harder.
  *
  * <p>Contact damage is a distance check rather than a {@code Hitbox}: movers are pushed apart, so their colliders touch
- * but rarely overlap. Enemies spawn {@link #alert alerted}: every gate has a pillar between it and the centre.
+ * but rarely overlap. A new enemy notices the player by sight.
  */
 final class EnemyStates {
 
@@ -154,23 +154,6 @@ final class EnemyStates {
             return 0f;
         }
         return c.radius * (t == null ? 1f : Math.max(Math.abs(t.scale.x), Math.abs(t.scale.z)));
-    }
-
-    /**
-     * A new enemy knows where the target is (it was sent for it): the target is remembered as last seen where it stands
-     * now, so the enemy is aware and swarms towards it even when cover hides it from the gate.
-     */
-    static void alert(World w, int enemy, int target) {
-        Senses s = w.get(enemy, Senses.class);
-        if (s == null || !w.isAlive(target)) {
-            return;
-        }
-        Vector3 at = w.transforms().getWorldPosition(target, new Vector3());
-        s.target = target;
-        s.lastX = at.x;
-        s.lastZ = at.z;
-        s.sinceSeen = 0f;
-        s.aware = true;
     }
 
     /** Forgets an entity's contact cooldown (it died). */

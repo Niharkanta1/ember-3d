@@ -45,7 +45,6 @@ import dev.ember3d.kit.common.HealthSystem;
 import dev.ember3d.kit.common.HitFlashSystem;
 import dev.ember3d.kit.common.Hurtbox;
 import dev.ember3d.kit.common.Intent;
-import dev.ember3d.kit.common.Spawned;
 import dev.ember3d.kit.common.SpawnerSystem;
 import dev.ember3d.kit.common.Team;
 import dev.ember3d.kit.procgen.DoorLocked;
@@ -58,6 +57,7 @@ import dev.ember3d.kit.procgen.ProcgenRules;
 import dev.ember3d.kit.procgen.RoomCleared;
 import dev.ember3d.kit.procgen.RoomFightStarted;
 import dev.ember3d.kit.procgen.RoomLoaded;
+import dev.ember3d.kit.procgen.RoomNav;
 import dev.ember3d.kit.procgen.Rooms;
 import dev.ember3d.kit.procgen.RoomsSettings;
 import dev.ember3d.kit.procgen.SectorGenerated;
@@ -67,7 +67,6 @@ import dev.ember3d.kit.procgen.StreamSettings;
 import dev.ember3d.kit.procgen.WorldMap;
 import dev.ember3d.kit.procgen.WorldState;
 import dev.ember3d.kit.procgen.WorldStreamer;
-import dev.ember3d.navgrid.NavGrid;
 import dev.ember3d.particles.ParticleEffect;
 import dev.ember3d.particles.Particles;
 import dev.ember3d.render.DecalStyle;
@@ -97,6 +96,8 @@ final class WorldScene extends Scene {
     static final int TEAM_PLAYER = 1;
     static final int TEAM_ENEMY = 2;
     static final float NAV_CELL = 0.5f;
+    /** Two of the longest rooms and 8 m, so an enemy at the far end of the player's room is on it. */
+    static final float NAV_SIZE = 56f;
     static final float CORPSE_SECONDS = 1.5f;
     static final float RESPAWN_SECONDS = 2.5f;
     static final float HURT_TRAUMA = 0.45f;
@@ -152,6 +153,7 @@ final class WorldScene extends Scene {
     private TimedRoomBuilder builder;
     private WorldState state;
     private Rooms rooms;
+    private RoomNav nav;
     private WorldMap map;
     private MinimapWidget minimap;
     private Table corner;
@@ -177,6 +179,8 @@ final class WorldScene extends Scene {
     private boolean saveSoon;
     private float mapIn = -1f;
     private float saveMillis;
+    /** The longest the enemies' grid took in a frame of the walk after the warm-up (F3-177). */
+    private float navWorst;
     // measurements
     private float logSeconds;
     private int logFrames;
@@ -226,10 +230,8 @@ final class WorldScene extends Scene {
         world().addSystem(new TwinStickControlSystem(world(), context.input()));
         world().addSystem(new PerceptionSystem(world(), collision));
         world().addSystem(brains);
-        // One swarm system on a placeholder grid: World takes one system per class and a NavGrid cannot move, so
-        // the grid cannot follow fights across a streamed world (a finding, F3-043). Enemies steer straight at a
-        // player they see (Swarm.directDistance in their prefabs) and slide along cover on collision.
-        world().addSystem(new SwarmSystem(world(), collision, new NavGrid(1, 1, NAV_CELL, 0f, 0f)));
+        nav = new RoomNav(world(), context.events(), WorldDemo.CELL, NAV_SIZE, NAV_CELL);
+        world().addSystem(new SwarmSystem(world(), collision, nav.grid()).spreadFields());
         world().addSystem(new CharacterSystem(world(), context.events(), collision));
         world().addSystem(new WeaponSystem(world(), projectiles));
         world().addSystem(projectiles);
@@ -279,6 +281,7 @@ final class WorldScene extends Scene {
         addCamera(context);
         listen(context);
         streamer.prime(at.x, at.z);
+        nav.updateAll(at.x, at.z);
         projectiles.warm("prefab.bolt.player", 24);
         projectiles.warm("prefab.bolt.enemy", 64);
         addHud();
@@ -318,11 +321,6 @@ final class WorldScene extends Scene {
     private void listen(EngineContext context) {
         subscriptions.add(context.events().on(Died.class, e -> justDied.add(e.entity())));
         subscriptions.add(context.events().on(Damaged.class, this::damaged));
-        subscriptions.add(context.events().on(Spawned.class, e -> {
-            if (!playerHealth.dead) {
-                EnemyStates.alert(world(), e.entity(), player);
-            }
-        }));
         subscriptions.add(context.events().on(RoomFightStarted.class, e -> {
             fighting = true;
             LOG.info("Fight started at " + String.format(Locale.ROOT, "%.1f s", playSeconds));
@@ -483,6 +481,11 @@ final class WorldScene extends Scene {
         world().transforms().getWorldPosition(player, at);
         streamer.update(at.x, at.z);
         rooms.update(player, dt);
+        long navFrom = System.nanoTime();
+        nav.update(at.x, at.z);
+        if (walk != null && walk.done() > WARM_ROOMS) {
+            navWorst = Math.max(navWorst, (System.nanoTime() - navFrom) / 1e6f);
+        }
         handleDeaths(context.particles());
         updateCorpses(dt);
         takeHearts();
@@ -734,8 +737,9 @@ final class WorldScene extends Scene {
                 warmWorst, WARM_SECTORS, WARM_ROOMS, s.worstMillis(), streamWorstFrame, hitches, HITCH_MILLIS,
                 coldWorstFrame, coldHitches, mostCalls, bytes, digest()));
         LOG.info(String.format(Locale.ROOT, "Walk frames after the first room: %d, over %.0f ms %d (%.1f%%), "
-                        + "over %.1f ms %d; save worst %.1f ms", walkFrames, LATE_MILLIS, walkLate, 100f * walkLate
-                        / Math.max(1, walkFrames), HITCH_MILLIS, walkHitches, saveMillis));
+                        + "over %.1f ms %d; save worst %.1f ms; ways worst %.2f ms", walkFrames,
+                        LATE_MILLIS, walkLate, 100f * walkLate / Math.max(1, walkFrames), HITCH_MILLIS,
+                        walkHitches, saveMillis, navWorst));
         LOG.info(String.format(Locale.ROOT, "Room builds from room %d on: average %.2f ms, worst per module: %s",
                 WARM_ROOMS, builder.averageMillis(), builder.perModule()));
         walk = null;
@@ -799,6 +803,7 @@ final class WorldScene extends Scene {
             }
             map.dispose();
             rooms.dispose();
+            nav.dispose();
             state.dispose();
         }
     }

@@ -16,7 +16,7 @@
   "Intent": {},
   "LootDrop": { "table": "shooter" },
   "CharacterMotor": { "speed": 3.5, "acceleration": 30 },
-  "Swarm": { "directDistance": 40, "stopDistance": 6 },
+  "Swarm": { "stopDistance": 6 },
   "Weapon": {
    "projectile": "prefab.bolt.enemy", "rate": 0.5, "burst": 3, "burstInterval": 0.15, "speed": 7, "damage": 1,
    "knockback": 0.8, "range": 16, "radius": 0.2, "muzzleHeight": 0.9, "impactDecal": "scorch",

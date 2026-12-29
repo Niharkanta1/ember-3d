@@ -35,6 +35,7 @@ import dev.ember3d.kit.common.SpawnerSystem;
 import dev.ember3d.kit.common.Team;
 import dev.ember3d.kit.procgen.LevelRoomBuilder;
 import dev.ember3d.kit.procgen.ProcgenRules;
+import dev.ember3d.kit.procgen.RoomNav;
 import dev.ember3d.kit.procgen.Rooms;
 import dev.ember3d.kit.procgen.RoomsSettings;
 import dev.ember3d.kit.procgen.SectorGenerator;
@@ -47,7 +48,6 @@ import dev.ember3d.kit.stats.Stats;
 import dev.ember3d.kit.stats.StatsSystem;
 import dev.ember3d.save.SaveData;
 import dev.ember3d.save.WorldFlags;
-import dev.ember3d.navgrid.NavGrid;
 import dev.ember3d.scene3d.LevelLoader;
 import dev.ember3d.scene3d.RoomModules;
 import java.lang.reflect.Proxy;
@@ -112,6 +112,7 @@ final class HeadlessRun {
     final RunTotals totals = new RunTotals();
     ProjectileSystem projectiles;
     final Rooms rooms;
+    final RoomNav nav = new RoomNav(world, events, ShooterGame.CELL, FightSystems.NAV_SIZE, FightSystems.NAV_CELL);
     final WorldMap map;
     final int player;
     final IntArray died = new IntArray();
@@ -163,6 +164,7 @@ final class HeadlessRun {
             stations.setPurchases(slot.getInt(RunSave.PURCHASES, 0));
         }
         streamer.prime(at.x, at.z);
+        nav.updateAll(at.x, at.z);
         loop = new GameLoop(() -> 16_666_668L, time, phase -> {
             world.runPhase(phase, time);
             if (phase == Phase.FIXED || phase == Phase.UPDATE) {
@@ -189,7 +191,7 @@ final class HeadlessRun {
     void addThinkingCombat() {
         Collision collision = new Collision(world, events);
         world.addSystem(new PerceptionSystem(world, collision));
-        world.addSystem(new SwarmSystem(world, collision, new NavGrid(1, 1, FightSystems.NAV_CELL, 0f, 0f)));
+        world.addSystem(new SwarmSystem(world, collision, nav.grid()).spreadFields());
         addCombat(collision);
     }
 
@@ -198,6 +200,7 @@ final class HeadlessRun {
         Vector3 p = world.get(player, Transform.class).position;
         streamer.update(p.x, p.z);
         rooms.update(player, DT);
+        nav.update(p.x, p.z);
         warden.update();
         loop.frame();
         for (int i = 0; i < died.size; i++) {

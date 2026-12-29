@@ -16,6 +16,6 @@
   "Intent": {},
   "LootDrop": { "table": "variant" },
   "CharacterMotor": { "speed": 3.15, "acceleration": 30, "knockbackScale": 0.3 },
-  "Swarm": { "directDistance": 40, "stopDistance": 0.3 }
+  "Swarm": { "stopDistance": 0.3 }
  }
 }

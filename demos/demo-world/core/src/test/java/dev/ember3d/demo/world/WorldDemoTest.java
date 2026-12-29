@@ -106,7 +106,7 @@ class WorldDemoTest {
         assertThat(world.get(spawner, Spawner.class).total).isEqualTo(1);
         for (String enemy : new String[] {"prefab.chaser", "prefab.shooter"}) {
             int e = w.prefabs.spawn(world, enemy, 0f, 0f, 0f);
-            assertThat(world.get(e, Swarm.class).directDistance).as(enemy).isEqualTo(40f);
+            assertThat(world.get(e, Swarm.class).directDistance).as(enemy).isEqualTo(3f);
         }
     }
 

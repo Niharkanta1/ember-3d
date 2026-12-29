@@ -44,8 +44,11 @@ import dev.ember3d.render.DirectionalLight;
 final class FightSystems {
 
     static final float NAV_CELL = 0.5f;
+    /** Two of the longest rooms and 8 m, so an enemy at the far end of the player's room is on it. */
+    static final float NAV_SIZE = 56f;
     static final float CORPSE_SECONDS = 1.5f;
 
+    final Collision collision;
     final HealthSystem health;
     final EnemyStates states;
     final BrainSystem brains;
@@ -58,12 +61,12 @@ final class FightSystems {
     private final FloatArray dyingLeft = new FloatArray();
     private final Vector3 at = new Vector3();
 
-    /** Adds the systems to the scene's world, in the order they run. */
-    FightSystems(EngineContext context, World world) {
+    /** Adds the systems to the scene's world, in the order they run; enemies find their way on {@code grid}. */
+    FightSystems(EngineContext context, World world, NavGrid grid) {
         this.context = context;
         this.world = world;
         defineEffects(context.particles());
-        Collision collision = new Collision(world, context.events());
+        collision = new Collision(world, context.events());
         health = new HealthSystem(world, context.events());
         states = new EnemyStates(health);
         brains = new BrainSystem(world);
@@ -78,10 +81,7 @@ final class FightSystems {
         world.addSystem(new InteractionSystem(world, context.events(), context.input()).touchButton(true));
         world.addSystem(new PerceptionSystem(world, collision));
         world.addSystem(brains);
-        // One swarm system on a placeholder grid: World takes one system per class and a NavGrid cannot move, so
-        // the grid cannot follow fights across a streamed world (a finding, F3-043). Enemies steer straight at a
-        // player they see (Swarm.directDistance in their prefabs) and slide along cover on collision.
-        world.addSystem(new SwarmSystem(world, collision, new NavGrid(1, 1, NAV_CELL, 0f, 0f)));
+        world.addSystem(new SwarmSystem(world, collision, grid).spreadFields());
         world.addSystem(new CharacterSystem(world, context.events(), collision));
         world.addSystem(new WeaponSystem(world, projectiles));
         world.addSystem(projectiles);
