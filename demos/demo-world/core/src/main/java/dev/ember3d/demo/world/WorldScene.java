@@ -106,6 +106,8 @@ final class WorldScene extends Scene {
     static final float HEART_DISTANCE = 1.3f;
     /** A frame slower than this while rooms stream in counts as a hitch (the phone runs at 60 Hz). */
     static final float HITCH_MILLIS = 33.4f;
+    /** A frame slower than this missed a picture; F3-176 allows 2% of the walk's. */
+    static final float LATE_MILLIS = 20f;
     /** The walk's streaming numbers count from this room on; before it the code and shaders warm up. */
     static final int WARM_ROOMS = 10;
     /** Sectors generated after the walk for the warm generation time. */
@@ -185,6 +187,15 @@ final class WorldScene extends Scene {
     private int sectors;
     private float streamWorstFrame;
     private int hitches;
+    // every frame of the walk after its first room, the start room not counted (F3-176)
+    private int walkFrames;
+    private long walkFrom;
+    private int walkLate;
+    private int walkHitches;
+    /** What the last frame did, whose length is known only in this one. */
+    private float savedMillis;
+    private float beforeStream;
+    private float beforeSaved;
     private int mostCalls;
     private float coldWorstFrame = -1f;
     private int coldHitches;
@@ -499,7 +510,7 @@ final class WorldScene extends Scene {
         }
         saveIn -= dt;
         if (saveIn <= 0f || saveSoon) {
-            save();   // at most once a frame
+            save(true);   // at most once a frame
         }
         messageLeft -= delta;
         updateCaption(context);
@@ -657,8 +668,13 @@ final class WorldScene extends Scene {
         }
     }
 
-    /** Writes the slot; returns its size in bytes. */
+    /** Writes the slot now (pause, suspend, leaving); returns its size in bytes. */
     int save() {
+        return save(false);
+    }
+
+    /** Writes the slot now, or {@code later} over the next frames, so that no frame of the game takes it all. */
+    private int save(boolean later) {
         saveIn = SAVE_SECONDS;
         saveSoon = false;
         if (streamer == null) {
@@ -666,9 +682,16 @@ final class WorldScene extends Scene {
         }
         world().transforms().getWorldPosition(player, at);
         long t0 = System.nanoTime();
-        lastSaveBytes = WorldSave.write(context().saves(), state, context().flags(), streamer.sectorX(at.x),
-                streamer.sectorZ(at.z), map.visitedRooms(), playSeconds);
-        saveMillis = Math.max(saveMillis, (System.nanoTime() - t0) / 1e6f);
+        int sx = streamer.sectorX(at.x);
+        int sz = streamer.sectorZ(at.z);
+        if (later) {
+            WorldSave.writeLater(context().saves(), state, context().flags(), sx, sz, map.visitedRooms(), playSeconds);
+        } else {
+            lastSaveBytes = WorldSave.write(context().saves(), state, context().flags(), sx, sz, map.visitedRooms(),
+                    playSeconds);
+        }
+        savedMillis = (System.nanoTime() - t0) / 1e6f;
+        saveMillis = Math.max(saveMillis, savedMillis);
         return lastSaveBytes;
     }
 
@@ -678,6 +701,7 @@ final class WorldScene extends Scene {
      * the code and shaders warming up; both are logged).
      */
     private void finishWalk() {
+        LOG.info("window walk " + walkFrom + " " + System.nanoTime());   // for phone-world.sh
         int bytes = save();
         WorldStreamer.Stats s = streamer.stats();
         float warmTotal = 0f;
@@ -709,6 +733,9 @@ final class WorldScene extends Scene {
                 walk.done(), walk.skipped(), map.visitedRooms(), sectors, genWorst, warmTotal / WARM_SECTORS,
                 warmWorst, WARM_SECTORS, WARM_ROOMS, s.worstMillis(), streamWorstFrame, hitches, HITCH_MILLIS,
                 coldWorstFrame, coldHitches, mostCalls, bytes, digest()));
+        LOG.info(String.format(Locale.ROOT, "Walk frames after the first room: %d, over %.0f ms %d (%.1f%%), "
+                        + "over %.1f ms %d; save worst %.1f ms", walkFrames, LATE_MILLIS, walkLate, 100f * walkLate
+                        / Math.max(1, walkFrames), HITCH_MILLIS, walkHitches, saveMillis));
         LOG.info(String.format(Locale.ROOT, "Room builds from room %d on: average %.2f ms, worst per module: %s",
                 WARM_ROOMS, builder.averageMillis(), builder.perModule()));
         walk = null;
@@ -727,6 +754,18 @@ final class WorldScene extends Scene {
                 hitches++;
             }
         }
+        if (walk != null && walk.done() > 1) {   // the start room counts as done at once
+            walkFrom = walkFrames++ == 0 ? System.nanoTime() : walkFrom;
+            walkLate += frame > LATE_MILLIS ? 1 : 0;
+            walkHitches += frame > HITCH_MILLIS ? 1 : 0;
+            if (frame > LATE_MILLIS) {
+                LOG.info(String.format(Locale.ROOT, "late: %.1f ms, of it streaming %.1f, saving %.1f; room %d", frame,
+                        beforeStream, beforeSaved, walk.done()));
+            }
+        }
+        beforeStream = s.lastMillis();
+        beforeSaved = savedMillis;
+        savedMillis = 0f;
         int calls = context.renderer().renderCallsLastFrame();
         mostCalls = Math.max(mostCalls, calls);
         logSeconds += Gdx.graphics.getDeltaTime();

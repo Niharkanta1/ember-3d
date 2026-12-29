@@ -217,7 +217,8 @@ streamer.update(playerX, playerZ);
 
 `StreamSettings.defaults(cell)`: rooms load within 4 cells and unload beyond 6, two sectors' layouts are kept, and
 the frame budget is 4 ms. Each `update` unloads far rooms, generates at most one missing sector, then loads the
-nearest wanted rooms until the budget is spent — always at least one, so loading never stalls.
+nearest wanted rooms until the budget is spent. A room is built over several frames, in steps of about 1 ms, always at
+least one step a frame, so loading never stalls (F3-176).
 
 `RoomBuilder` is the seam between the kit and the game: `buildRoom` builds a room's entities at a placement and
 `buildPiece` a door, cap or exit. `LevelRoomBuilder` does it with `LevelLoader` and the rules' piece prefabs; a game

@@ -566,7 +566,7 @@ final class RunScene extends Scene {
         }
         saveIn -= dt;
         if (saveIn <= 0f || saveSoon) {
-            save();   // at most once a frame
+            save(true);   // at most once a frame
         }
         bossPanel.setVisible(warden.alive() && !minimap.isFull());
         if (warden.alive()) {
@@ -822,8 +822,13 @@ final class RunScene extends Scene {
         }
     }
 
-    /** Writes the slot; returns its size in bytes. */
+    /** Writes the slot now (pause, suspend, leaving); returns its size in bytes. */
     int save() {
+        return save(false);
+    }
+
+    /** Writes the slot now, or {@code later} over the next frames, so that no frame of the game takes it all. */
+    private int save(boolean later) {
         saveIn = SAVE_SECONDS;
         saveSoon = false;
         if (streamer == null) {
@@ -831,11 +836,18 @@ final class RunScene extends Scene {
         }
         world().transforms().getWorldPosition(player, at);
         long t0 = System.nanoTime();
-        lastSaveBytes = RunSave.write(context().saves(), start.slot(), state, context().flags(), streamer.sectorX(at.x),
-                streamer.sectorZ(at.z), map.visitedRooms(), playSeconds,
-                new RunSave.Carry(world().get(player, Stats.class), world().get(player, Inventory.class),
-                        weapons.held(), stations.purchases(),
-                        playerHealth.dead ? 0 : playerHealth.current, totals, runRules.wardenDefeated()));
+        int sx = streamer.sectorX(at.x);
+        int sz = streamer.sectorZ(at.z);
+        RunSave.Carry carry = new RunSave.Carry(world().get(player, Stats.class), world().get(player, Inventory.class),
+                weapons.held(), stations.purchases(), playerHealth.dead ? 0 : playerHealth.current, totals,
+                runRules.wardenDefeated());
+        if (later) {
+            RunSave.writeLater(context().saves(), start.slot(), state, context().flags(), sx, sz, map.visitedRooms(),
+                    playSeconds, carry);
+        } else {
+            lastSaveBytes = RunSave.write(context().saves(), start.slot(), state, context().flags(), sx, sz,
+                    map.visitedRooms(), playSeconds, carry);
+        }
         saveMillis = Math.max(saveMillis, (System.nanoTime() - t0) / 1e6f);
         return lastSaveBytes;
     }

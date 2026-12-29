@@ -78,7 +78,7 @@ public final class Level {
         return environment;
     }
 
-    /** The created entities in creation order (parents before children). Do not change the array. */
+    /** The created entities in the file's order (parents before children). Do not change the array. */
     public IntArray entities() {
         return entities;
     }

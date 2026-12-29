@@ -155,12 +155,13 @@ class MapLevelTest {
         Level level = loading.level();
 
         assertThat(steps).as("spread out").isGreaterThan(5);
-        assertThat(out).isEqualTo(level.entities());
+        assertThat(out.toArray()).containsExactlyInAnyOrder(level.entities().toArray());
         assertThat(out.size).isEqualTo(whole.entities().size);
         for (int i = 0; i < whole.entities().size; i++) {
             int a = whole.entities().get(i);
             int b = level.find(world.name(a));
-            assertThat(b).as(world.name(a)).isNotEqualTo(World.NONE);
+            assertThat(b).as(world.name(a) + " at its place in the file's order").isNotEqualTo(World.NONE)
+                    .isEqualTo(level.entities().get(i));
             assertThat(position(b).epsilonEquals(position(a), 1e-4f)).as(world.name(a)).isTrue();
             assertThat(world.has(b, Model.class)).isEqualTo(world.has(a, Model.class));
             assertThat(Level.of(world, b)).isSameAs(level);

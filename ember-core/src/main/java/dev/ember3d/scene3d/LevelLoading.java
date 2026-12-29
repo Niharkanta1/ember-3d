@@ -3,7 +3,9 @@ package dev.ember3d.scene3d;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.core.PublicApi;
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 /**
@@ -21,7 +23,8 @@ import java.util.Objects;
  * <p>The world goes on between the steps, so the order differs from {@link LevelLoader#load}'s: first what is neither a
  * prefab nor has {@code Component.field} values of its own (floors, walls, markers), then prefabs in the file's order,
  * then, in one last step whatever its deadline, everything with such values. Joints and movers, which name others of
- * their level, are among those and find a finished level. List a stack of loose props from the bottom up, and give a
+ * their level, are among those and find a finished level. The finished level lists its entities in the file's order
+ * all the same (F3-176). List a stack of loose props from the bottom up, and give a
  * loose prop that stands on a mover a value of its own, so it is not there before the mover.
  */
 @PublicApi
@@ -50,13 +53,18 @@ public final class LevelLoading {
 
     /** Ends the load: the level, or the problems thrown after the entities are destroyed. */
     interface End {
-        Level finish();
+        /** @param order for each place in the file's order, the place in the order they were made in */
+        Level finish(int[] order);
     }
 
     private final Reader reader;
     private final IntArray made;
     private final End end;
     private List<Part> parts;
+    /** The parts in the file's order. */
+    private List<Part> listed;
+    /** By part, as in {@link #parts}: how many entities there were before it. */
+    private int[] before;
     private int next;
     /** How many of the {@link #made} the caller has. */
     private int given;
@@ -86,7 +94,9 @@ public final class LevelLoading {
         }
         failed = true;   // until the step is through
         if (parts == null) {
-            parts = inOrder(reader.read());
+            listed = reader.read();
+            parts = inOrder(listed);
+            before = new int[parts.size() + 1];
             if (System.nanoTime() - deadline >= 0L && !parts.isEmpty()) {
                 failed = false;
                 return false;
@@ -95,6 +105,7 @@ public final class LevelLoading {
         while (next < parts.size()) {
             Part part = parts.get(next++);
             part.make().run();
+            before[next] = made.size;
             boolean last = part.order() == Order.SET;
             if (!last && next < parts.size() && System.nanoTime() - deadline >= 0L) {
                 give(out);
@@ -102,8 +113,8 @@ public final class LevelLoading {
                 return false;
             }
         }
-        Level loaded = end.finish();
         give(out);
+        Level loaded = end.finish(fileOrder());
         level = loaded;
         failed = false;
         return true;
@@ -118,6 +129,22 @@ public final class LevelLoading {
         while (given < made.size) {
             out.add(made.get(given++));
         }
+    }
+
+    private int[] fileOrder() {
+        Map<Part, Integer> at = new IdentityHashMap<>();
+        for (int i = 0; i < parts.size(); i++) {
+            at.put(parts.get(i), i);
+        }
+        int[] order = new int[made.size];
+        int n = 0;
+        for (Part part : listed) {
+            int i = at.get(part);
+            for (int k = before[i]; k < before[i + 1]; k++) {
+                order[n++] = k;
+            }
+        }
+        return order;
     }
 
     private static List<Part> inOrder(List<Part> read) {

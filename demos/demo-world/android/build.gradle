@@ -13,3 +13,15 @@ ext.emberApp = [
         extraNatives : [],
 ]
 apply from: rootProject.file('gradle/ember-android-app.gradle')
+
+// A build for measuring on a phone (F3-052): as the release build, so the numbers are a player's, but signed with the
+// debug key and with the dev options and the overlay (src/profile). Never shipped.
+android {
+    buildTypes {
+        profile {
+            initWith release
+            signingConfig = signingConfigs.debug
+            matchingFallbacks = ['release']
+        }
+    }
+}

@@ -28,7 +28,8 @@ import java.util.function.LongSupplier;
  * }</pre>
  *
  * With a {@link StagedRoomBuilder} a room is built over several frames, one room at a time, at least one step a
- * frame; {@link RoomLoaded} follows its last step, and a room dropped while it is built is cancelled (F3-078).
+ * frame; its doors and {@link RoomLoaded} are a step of their own after its last, and a
+ * room dropped while it is built is cancelled (F3-078).
  * Publishes {@link SectorGenerated}, {@link RoomLoaded} and {@link RoomUnloading} synchronously. Single-threaded;
  * {@code update} allocates nothing when no room loads or unloads.
  */
@@ -72,6 +73,8 @@ public final class WorldStreamer {
     private static final class Building {
         final LoadedRoom room;
         final StagedRoomBuilder.RoomJob job;
+        /** Its last step is done; the doors are still to come. */
+        boolean built;
 
         Building(LoadedRoom room, StagedRoomBuilder.RoomJob job) {
             this.room = room;
@@ -191,19 +194,22 @@ public final class WorldStreamer {
     }
 
     /**
-     * Streams for one frame around the player at (x, z): unloads far rooms, generates at most one sector, then loads
-     * the nearest wanted rooms until the frame's budget is used (at least one when any is waiting).
+     * Streams for one frame around the player at (x, z): unloads far rooms (for at most half of the frame's budget),
+     * generates at most one sector, then loads the nearest wanted rooms until the budget is used (at least one, or one
+     * step of one, when any is waiting). A further step of a room is begun only when the longest
+     * of this frame would still fit.
      */
     public void update(float x, float z) {
         long start = clock.getAsLong();
         long budget = (long) (settings.budgetMillis() * 1_000_000f);
-        unloadFar(x, z);
+        unloadFar(x, z, start + budget / 2);
         dropFarLayouts(x, z);
         if (findMissingSector(x, z)) {
             generate(bestSx, bestSz);
         }
         boolean first = true;
-        while (first || clock.getAsLong() - start < budget) {
+        long longest = 0L;
+        while (first || clock.getAsLong() - start + longest < budget) {
             if (building == null) {
                 if (!findWantedRoom(x, z)) {
                     break;
@@ -211,7 +217,9 @@ public final class WorldStreamer {
                 load(bestSector, bestRoom);
             }
             if (building != null) {
+                long before = clock.getAsLong();
                 stepBuilding();   // a staged room's first step goes with its start
+                longest = Math.max(longest, clock.getAsLong() - before);
             }
             first = false;
         }
@@ -222,7 +230,7 @@ public final class WorldStreamer {
 
     /** Generates and loads everything wanted around (x, z) now, without a budget: a world's start or a teleport. */
     public void prime(float x, float z) {
-        unloadFar(x, z);
+        unloadFar(x, z, Long.MAX_VALUE);
         dropFarLayouts(x, z);
         while (findMissingSector(x, z)) {
             generate(bestSx, bestSz);
@@ -259,7 +267,7 @@ public final class WorldStreamer {
 
     // ---- streaming ----
 
-    private void unloadFar(float x, float z) {
+    private void unloadFar(float x, float z, long deadline) {
         float limit = settings.unloadDistance() * settings.unloadDistance();
         if (building != null) {
             LoadedRoom r = building.room;
@@ -271,6 +279,9 @@ public final class WorldStreamer {
             LoadedRoom r = loaded.get(i);
             if (roomDistance2(r.sector.layout, r.sector.layout.room(r.index), x, z) > limit) {
                 unload(r);
+                if (clock.getAsLong() >= deadline) {
+                    return;   // the rest in the next frames
+                }
             }
         }
     }
@@ -388,21 +399,21 @@ public final class WorldStreamer {
         finish(r);
     }
 
-    /** The next step of the room being built; when it is the last, the room is loaded. */
+    /** The next step of the room being built; the one after its last puts the doors, and the room is loaded. */
     private void stepBuilding() {
         Building b = building;
-        boolean done;
+        if (b.built) {
+            building = null;
+            finish(b.room);
+            return;
+        }
         try {
-            done = b.job.step(b.room.entities);
+            b.built = b.job.step(b.room.entities);
         } catch (RuntimeException e) {
             building = null;
             destroy(b.room.entities);
             b.job.cancel();
             throw failed(b.room, e);
-        }
-        if (done) {
-            building = null;
-            finish(b.room);
         }
     }
 

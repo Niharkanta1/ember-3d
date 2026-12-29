@@ -176,7 +176,7 @@
 | F3-173 | Export: a Windows program and an Android app from the editor (`F3-173-EXPORT.md`) | 7, later | `buildSrc`, `gradle/`, `ember-editor` | Ordered and implemented 2026-12-26, not reviewed yet |
 | F3-174 | A cheaper crowd step for phones (`F3-174-CHEAPER-CROWD-STEP.md`) | 6, later | `ember-nav` | Implemented 2026-12-28; not reviewed |
 | F3-175 | Tests that do not fail by chance (`F3-175-TESTS-WITHOUT-CHANCE.md`) | 11 | test code, `gradle/` | Implemented 2026-12-29; not reviewed |
-| F3-176 | Generated worlds without dropped frames (`F3-176-STREAMING-WITHOUT-DROPPED-FRAMES.md`) | 11 | `kit.procgen` | Approved 2026-12-28 |
+| F3-176 | Generated worlds without dropped frames (`F3-176-STREAMING-WITHOUT-DROPPED-FRAMES.md`) | 11 | `kit.procgen` | Implemented 2026-12-29; not reviewed |
 | F3-177 | Enemies find their way in streamed rooms (`F3-177-WAYS-ROUND-IN-STREAMED-ROOMS.md`) | 11 | `kit.procgen`, `kit.ai` | Approved 2026-12-28 |
 | F3-178 | Fewer animation steps far away (`F3-178-ANIMATION-DETAIL.md`) | 11 | `ember.animation`, `ember.render` | Approved 2026-12-28 |
 | F3-179 | Navmeshes: links found; ground reopened and shortcuts (`F3-179-NAVMESH-LINKS-AND-SHORTCUTS.md`) | 11 | `ember-nav`, `kit-nav` | Approved 2026-12-28 |

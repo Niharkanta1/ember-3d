@@ -145,7 +145,10 @@ public final class LevelLoader {
         Build build = new Build(world);
         Matrix4 at = placement == null ? null : new Matrix4(placement);
         return new LevelLoading(() -> read(build, levelAssetId, at), build.entities,
-                () -> finish(build, levelAssetId));
+                order -> {
+                    build.reorder(order);
+                    return finish(build, levelAssetId);
+                });
     }
 
     /**
@@ -290,6 +293,16 @@ public final class LevelLoader {
             }
             byNode.put(marker.node, entity);
             marker.owner = level;
+        }
+
+        /** Puts the entities into the file's order, after a load in steps made them in another. */
+        void reorder(int[] order) {
+            int[] made = entities.toArray();
+            List<LevelNode> marked = List.copyOf(markers);
+            for (int i = 0; i < order.length; i++) {
+                entities.set(i, made[order[i]]);
+                markers.set(i, marked.get(order[i]));
+            }
         }
 
         /** Takes the level's environment (F3-072), which everything that names one must agree on. */
