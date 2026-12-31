@@ -372,11 +372,9 @@ calls in a room, no frame over budget while crossing a sector edge. View culling
 calls instead of 534.
 
 ## 12. Known limits
-- **Frame drops on the phone.** The phone's engine time is already about 13–16 ms a frame; a sector's generation
-  (3–9 ms there), a room build (up to 7 ms) or a save (up to 30 ms) on top of it misses vsync, and that frame shows at
-  30 fps. Generation is over its 2 ms budget on the phone. Deferred, with the options in F3-043 (risk 6): spread a
-  room's build over frames, generate on a background thread (needs an ADR), move the save's write off the frame, and
-  measure a release build.
+- **Single slow frames on the phone.** Rooms are built, dropped and saved in small steps since 2026-12-29 (F3-176): in
+  three rounds 0.04% of the pictures or less took over 20 ms after the first room. One picture of about 100 ms was seen
+  at the first attack of an enemy; its cause is not known.
 - **Enemies stay in their fight**: they find ways round what stands in a room, not through several rooms (section 10).
 - **No typed seed on the title:** the skin has no text field; use `--seed` or the `seed` intent extra.
 - **The world is flat and planar:** rooms are on one level; no stairs between floors.

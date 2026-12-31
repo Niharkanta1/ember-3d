@@ -8,7 +8,7 @@ It assumes chapters 03 (procedural worlds), 04 (making a game) and 05 (physics).
 > `games/tumble-valley` and the demos `demo-ground` and `proto-heights`. Every example below is taken from them. The
 > game was played through by scripts on desktop and on the phone (the walk, three fights, the boss, standing still).
 > Sections 4, 8, 11, 15, 16 and 17 were changed on 2026-12-21 for the phone rounds and the fixes after them (F3-094);
-> those changes are not reviewed yet, and the fixes are not measured on the phone yet.
+> those changes are not reviewed yet. The fixes were measured on the phone on 2026-12-25.
 
 Conventions from the earlier chapters still hold: Y is up, units are metres, seconds, kilograms and degrees.
 
@@ -386,8 +386,8 @@ What finding the misses taught:
 7. Prepare pool slots for every area size; scripted runs on desktop, then the phone in a profile build.
 
 ## 17. Known limits
-- **The fixes of F3-094** are measured on desktop only; the phone's rounds after them are still to be made, and the
-  limits by graphics level are written then.
+- **On the phone** single steps of making an area take up to 2.2 ms; everything else is within its limits since
+  2026-12-25 (F3-094).
 - **One sector.** The neighbouring sectors are made and drawn but walled off.
 - **One floor at a time** for paths: no floor above another in an area, until Phase 6's navmeshes.
 - **Ragdolls** need the KayKit skeleton's bone names or a ragdoll file of their own.
