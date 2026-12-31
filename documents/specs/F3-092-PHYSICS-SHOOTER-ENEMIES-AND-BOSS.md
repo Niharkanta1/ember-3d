@@ -1,7 +1,7 @@
 # F3-092 — The physics shooter: enemies and the boss
 
 - Status: Implemented 2026-12-20 (I3-960); approved by the developer 2026-12-18 with the rest of Phase 5b's specs
-  (F3-076 to F3-094), every proposal as written; the phone run (criterion 5) is still to be made
+  (F3-076 to F3-094), every proposal as written; the phone's rounds are in F3-094 (2026-12-25)
 - Phase: 5b
 - Module / package: `games/<name>` (`.enemy`, `.boss`); names follow F3-091's choice (proposed *Tumble Valley*)
 - Depends on: F3-091; F3-084 (shots), F3-085 (senses, swarm), F3-086 (paths), F3-087 (props), F3-088 (explosions),

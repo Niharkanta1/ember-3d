@@ -1,6 +1,7 @@
 # F3-087 — Breakable props
 
-- Status: Implemented 2026-12-19 (I3-910); the phone run (criterion 5) is still to be made
+- Status: Implemented 2026-12-19 (I3-910); the phone's rounds are in F3-094 (2026-12-25); 10 breaks in one
+  frame were not measured by themselves
 - Phase: 5b
 - Module / package: `kit-physics` (`kit.physics`); `kit-gameplay` (`kit.common` health, `kit.procgen` world state)
 - Depends on: F3-060 (rigid bodies, sleep), F3-084 (shots push bodies), F3-040 (world persistence), F3-079 (scattered

@@ -401,20 +401,20 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | I3-835 Render fixes: grey textures, blend while playing | F3-077 | Implemented 2026-12-18 | — |
 | I3-840 Generated ground | F3-078 | Implemented 2026-12-18; steps over 2 ms on the phone accepted | I3-830 |
 | I3-850 Scattering and the checks | F3-079 | Implemented 2026-12-18; one 2.2 ms check step on the phone accepted | I3-840 |
-| I3-860 Ground cover: grass and trees | F3-080 | Implemented 2026-12-19; the phone run is still to be made | I3-840, I3-835 |
+| I3-860 Ground cover: grass and trees | F3-080 | Implemented 2026-12-19; the phone's rounds are in F3-094 (2026-12-25), making grass was not measured by itself | I3-840, I3-835 |
 | I3-865 See-through window | F3-081 | Implemented 2026-12-19; on the phone 0.5 to 0.7 ms of GPU time against 0.3, still 60 fps (accepted by the developer 2026-12-19) | I3-835 |
 | I3-870 Water areas | F3-082 | Implemented 2026-12-19; 30 bodies in water cost the phone 0.07 ms a step against 0.3 | I3-840 |
 | I3-875 Render scale by quality tier | F3-083 | Implemented 2026-12-19; the phone holds 60 fps at Low, Medium and High, and the new ground shader halves the GPU time of a full view | — |
 | I3-880 Shooter movement, shots and hits on physics | F3-084 | Implemented 2026-12-19; on the phone 200 shots cost 0.57 to 0.71 ms a step against 0.6 and aiming 0.04 to 0.06 ms against 0.1 | I3-820 |
 | I3-890 Senses and swarm movement on physics | F3-085 | Implemented 2026-12-19; 24 enemies cost the phone 0.35 to 0.41 ms a step against 1.5; one-way drops in paths come with I3-900 | I3-880 |
 | I3-900 Path finding over heights | F3-086 | Implemented 2026-12-19; a flow field over 96 × 96 m is made in parts, so the longest swarm step fell from 4.3 to about 2 ms on the phone; searches that find no way go over 2 ms | I3-840 |
-| I3-910 Breakable props | F3-087 | Implemented 2026-12-19; the phone run (10 breaks in a frame, the physics step with pieces) is still to be made | I3-880 |
+| I3-910 Breakable props | F3-087 | Implemented 2026-12-19; the phone's rounds are in F3-094 (2026-12-25), 10 breaks in one frame were not measured by themselves | I3-880 |
 | I3-920 Explosions | F3-088 | Implemented 2026-12-19; the phone run and the ragdolls of criterion 3 (I3-930) are still to come | I3-910 |
-| I3-930 Ragdolls | F3-089 | Implemented 2026-12-19; the phone run and the pictures are still to be made | — |
-| I3-940 Hand-made places on generated ground | F3-090 | Implemented 2026-12-20; the phone's hash and the pictures are still to be made | I3-850 |
-| I3-950 The physics shooter: game module and first areas | F3-091 | Implemented 2026-12-20 as Tumble Valley; the phone run is still to be made | I3-850 to I3-940 |
-| I3-960 The physics shooter: enemies and the boss | F3-092 | Implemented 2026-12-20 (Scuttler, Lobber, Bruiser, the Foreman); the phone run is still to be made | I3-950 |
-| I3-970 The physics shooter: weapons, items, menus and saving | F3-093 | Implemented 2026-12-20 (4 weapons, 15 props, 8 items, upgrades, menus, saving); the phone run is still to be made | I3-950 |
+| I3-930 Ragdolls | F3-089 | Implemented 2026-12-19; the phone's rounds are in F3-094 (2026-12-25) | — |
+| I3-940 Hand-made places on generated ground | F3-090 | Implemented 2026-12-20; the phone's hash of seed 7 is the desktop's (2027-01-01) | I3-850 |
+| I3-950 The physics shooter: game module and first areas | F3-091 | Implemented 2026-12-20 as Tumble Valley; the phone's rounds are in F3-094 (2026-12-25), the phone's hash of seed 7 is the desktop's (2027-01-01) | I3-850 to I3-940 |
+| I3-960 The physics shooter: enemies and the boss | F3-092 | Implemented 2026-12-20 (Scuttler, Lobber, Bruiser, the Foreman); the phone's rounds are in F3-094 (2026-12-25) | I3-950 |
+| I3-970 The physics shooter: weapons, items, menus and saving | F3-093 | Implemented 2026-12-20 (4 weapons, 15 props, 8 items, upgrades, menus, saving); the phone's rounds are in F3-094 (2026-12-25) | I3-950 |
 | I3-980 Phone budgets | F3-094 | Done 2026-12-25: the runs, meter and phone script built 2026-12-20, the desktop misses fixed; phone rounds made 2026-12-21: frame times, worst frame and the `place` step missed; fixed 2026-12-21; phone 2026-12-25: frame times hold by display times, the last two misses fixed and the full rounds made the same day: all held but single area steps of up to 2.21 ms, for which the developer raised the limit from 2 to 2.5 ms | I3-960, I3-970 |
 | G3-5b Guide chapter 05b | — | Approved as a task 2026-12-18; `guide/05b-physics-shooter.md` written and approved by the developer 2026-12-20; I3-980's phone rounds are in since 2026-12-25: **Phase 5b is complete** | I3-980 |
 

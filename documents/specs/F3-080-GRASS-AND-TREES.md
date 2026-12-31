@@ -1,6 +1,7 @@
 # F3-080 — Ground cover: grass and trees
 
-- Status: Implemented 2026-12-19 (I3-860); the phone run (criterion 3) is still to be made: no phone was connected
+- Status: Implemented 2026-12-19 (I3-860); the phone's rounds are in F3-094 (2026-12-25); criterion 3
+  was not measured by itself
 - Phase: 5b
 - Module / package: `ember-core` (`ember.render`, `render.internal`, the shader `ember.grass`); `kit-gameplay`
   (`kit.procgen`)
