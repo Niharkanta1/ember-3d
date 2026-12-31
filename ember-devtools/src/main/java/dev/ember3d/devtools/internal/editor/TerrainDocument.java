@@ -14,22 +14,22 @@ import java.util.function.Supplier;
  * An open terrain (F3-114): the settings in its {@code .terrain.json}, and the samples in the binary {@code .terrain}
  * beside it, which is saved with it. A copy that is kept or shown elsewhere has both in one text.
  */
-final class TerrainDocument extends Document<TerrainState> {
+class TerrainDocument extends Document<TerrainState> {
 
     static final String FOLDER = "terrain/";
     static final String ENDING = ".terrain.json";
     static final String NUMBERS = ".terrain";
     /** Only in the text of {@link #whole}: the binary file. */
-    private static final String HEIGHTS = "heights";
+    static final String HEIGHTS = "heights";
     /** Only in that text: the file of the grass and trees (F3-116). */
-    private static final String PLANTED = "planted";
+    static final String PLANTED = "planted";
     /** The key with the ID of that file. */
-    private static final String PLANTS = "plants";
-    private static final String PLANTS_ENDING = ".plants";
+    static final String PLANTS = "plants";
+    static final String PLANTS_ENDING = ".plants";
     /** What only the editor needs; games do not look at it. */
     static final String EDITOR = "editor";
     /** In that: the ground without the paths, where they changed it (F3-115). */
-    private static final String GROUND = "ground";
+    static final String GROUND = "ground";
 
     private TerrainState state;
     /** The path of the binary file, relative to the assets folder. */
@@ -116,7 +116,7 @@ final class TerrainDocument extends Document<TerrainState> {
         return text == null ? null : TerrainPlantData.read(Base64.getDecoder().decode(text));
     }
 
-    private static TerrainState planted(TerrainState state, TerrainPlantData plants) {
+    static TerrainState planted(TerrainState state, TerrainPlantData plants) {
         return plants == null ? state
                 : state.withPlants(PlantState.of(plants).resized(state.sizeX(), state.sizeZ()));
     }
@@ -141,7 +141,7 @@ final class TerrainDocument extends Document<TerrainState> {
     }
 
     /** The settings with that ground, as they are saved. */
-    private static JsonValue saved(TerrainState state) {
+    static JsonValue saved(TerrainState state) {
         byte[] ground = state.underPaths();
         JsonValue settings = state.settings;
         if (hasPlants(state) && !settings.has(PLANTS)) {
@@ -160,7 +160,7 @@ final class TerrainDocument extends Document<TerrainState> {
         return out;
     }
 
-    private static boolean hasPlants(TerrainState state) {
+    static boolean hasPlants(TerrainState state) {
         return state.settings.has(PLANTS) || !state.plants.isEmpty();
     }
 
@@ -173,6 +173,11 @@ final class TerrainDocument extends Document<TerrainState> {
     static float first(TerrainState state) {
         JsonValue its = state.settings.get(EDITOR);
         return its == null ? 0f : its.getFloat("first", 0f);
+    }
+
+    /** What the scene shows it with; more than its settings when there is something that cannot be changed here. */
+    JsonValue shown(TerrainState state) {
+        return state.settings;
     }
 
     @Override

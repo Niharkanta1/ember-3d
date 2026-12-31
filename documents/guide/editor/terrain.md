@@ -12,6 +12,8 @@ A landscape of hills, valleys and hollows that a map stands on.
 **Tab** goes from the map to its terrain and back, when the terrain is selected in the map. While you sculpt, the map's
 objects are shown, and its fog is not.
 
+For more than 1 km, or to load the ground piece by piece, make a [land](lands.md).
+
 ## Sculpt
 Drag with the left mouse button. The ring shows the brush; the inner ring is where it works in full.
 

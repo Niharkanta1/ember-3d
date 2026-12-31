@@ -237,6 +237,57 @@ public final class LandFar {
         return root * root;
     }
 
+    // ---- For tools ----
+
+    /** Whether it is of a land with these pieces. */
+    public boolean fits(Land land) {
+        return across == land.across() && down == land.down() && pieceSize() == land.pieceSize();
+    }
+
+    /** Whether it knows a piece. */
+    public boolean isThere(int pieceX, int pieceZ) {
+        return has(pieceX, pieceZ);
+    }
+
+    /** The colour of a place, as it is seen on a screen; {@code u} and {@code v} go from 0 to 1 over the piece. */
+    public Color colorAt(int pieceX, int pieceZ, float u, float v, Color out) {
+        int per = cellsOfPiece();
+        int x = pieceX * per + Math.round(clamp(u, 0f, 1f) * per);
+        int z = pieceZ * per + Math.round(clamp(v, 0f, 1f) * per);
+        return out.set((float) Math.pow(colour(x, z, 0), 1 / 2.2), (float) Math.pow(colour(x, z, 1), 1 / 2.2),
+                (float) Math.pow(colour(x, z, 2), 1 / 2.2), 1f);
+    }
+
+    /** Whether a piece's heights, with those of its water, are still what it was made from. */
+    public boolean isLike(int pieceX, int pieceZ, Terrain terrain) {
+        TerrainData data = terrain.data();
+        if (!has(pieceX, pieceZ) || data.cellsX() != cells || data.cellsZ() != cells || data.spacing() != spacing
+                || data.low() != low || data.high() != high) {
+            return false;
+        }
+        Vector3 origin = terrain.origin(new Vector3());
+        int per = cellsOfPiece();
+        for (int i = 0; i < (per + 1) * (per + 1); i++) {
+            int x = i % (per + 1) * step;
+            int z = i / (per + 1) * step;
+            float water = terrain.waterAt(origin.x + x * spacing, origin.z + z * spacing);
+            float height = Float.isNaN(water) ? data.height(x, z) : water - origin.y;
+            // an edge has the numbers of the piece that was taken last; pieces that meet have the same
+            if (Math.abs(pack(height) - heights[(pieceZ * per + z / step) * width + pieceX * per + x / step]) > 1) {
+                return false;
+            }
+        }
+        for (int i = 0; i <= cells; i++) {
+            int at = (pieceZ * across + pieceX) * SIDES * (cells + 1) + i;
+            if (rims[at] != pack(data.height(1, i)) || rims[at + cells + 1] != pack(data.height(cells - 1, i))
+                    || rims[at + 2 * (cells + 1)] != pack(data.height(i, 1))
+                    || rims[at + 3 * (cells + 1)] != pack(data.height(i, cells - 1))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     /** The height one sample outside a piece, for {@link Terrain.Beyond}; NaN if nothing is there. */
     float beyond(int px, int pz, int x, int z) {
         int side = x < 0 ? 1 : x > cells ? 0 : z < 0 ? 3 : 2;

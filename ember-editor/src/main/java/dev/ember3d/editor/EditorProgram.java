@@ -121,6 +121,7 @@ class EditorProgram extends ApplicationAdapter {
     private boolean planWasShown;
     private boolean graphWasShown;
     private boolean timeWasShown;
+    private boolean landWasShown;
     private boolean gameChosen;     // the Game panel was chosen after the Scene panel, and has the panels round it
     private boolean gameWasShown;
     private boolean gameWasChosen;  // in the last frame
@@ -708,6 +709,11 @@ class EditorProgram extends ApplicationAdapter {
             toFront(List.of("Time line###editorTimeline"));
         }
         timeWasShown = time;
+        boolean land = host != null && host.tools().editing() && host.tools().pieceShown() != null;
+        if (land && !landWasShown) {
+            placeWith("Land###editorLand", "editorHierarchy");
+        }
+        landWasShown = land;
         dockSpace();
         followWanted();
         runCommand();
@@ -1251,8 +1257,8 @@ class EditorProgram extends ApplicationAdapter {
             return null;
         }
         EmbeddedTools tools = host.tools();
-        return PlayRequest.map(openList.playsStart(), project.startMap(), tools.showsMap() || tools.showsDungeon()
-                ? activeId() : null,
+        String piece = tools.pieceShown();
+        return PlayRequest.map(openList.playsStart(), project.startMap(), piece != null ? piece : tools.showsMap() || tools.showsDungeon() ? activeId() : null,
                 openList.recent().stream().filter(tools::isMap).toList());
     }
 
@@ -1278,10 +1284,16 @@ class EditorProgram extends ApplicationAdapter {
         Map<String, byte[]> files;
         try {
             files = PlayedFiles.of(project.assets(), host.game().context().config().assetManifest, open);
-            if (what.startAt() != null) {
+            Vector3[] start = {what.startAt()};
+            boolean piece = map != null && host.tools().isPiece(map);
+            if (start[0] == null && map != null && map.equals(host.tools().pieceShown())
+                    && !host.tools().saysWherePlayerStarts()) {
+                inGame(() -> start[0] = host.tools().lookedAt());
+            }
+            if (start[0] != null) {
                 String path = PlayedFiles.path(open, map);
                 PlayedFiles.startAt(project.assets(), path != null ? path : host.tools().assetPath(map),
-                        what.startAt(), files);
+                        start[0], piece, files);
             }
         } catch (IOException | RuntimeException e) {
             play.refuse(what, "The open files cannot be played: " + e.getMessage());
@@ -1310,7 +1322,8 @@ class EditorProgram extends ApplicationAdapter {
     private void playFromHere() {
         Vector3[] at = new Vector3[1];
         inGame(() -> at[0] = host.tools().lookedAt());
-        play(new PlayRequest(activeId(), at[0]));
+        String piece = host.tools().pieceShown();
+        play(new PlayRequest(piece != null ? piece : activeId(), at[0]));
     }
 
     private void addPlayCommands() {
@@ -1733,11 +1746,15 @@ class EditorProgram extends ApplicationAdapter {
 
     /** Into the group of the log, unless the user has given it another place. */
     private void placeWithLog(String window) {
+        placeWith(window, "Log");
+    }
+
+    private void placeWith(String window, String other) {
         String layout = ImGui.saveIniSettingsToMemory();
         if (dockOf(layout, window.substring(window.indexOf("###") + 3)) != null) {
             return;
         }
-        Integer log = dockOf(layout, "Log");
+        Integer log = dockOf(layout, other);
         if (log != null && imgui.internal.ImGui.dockBuilderGetNode(log).isValidPtr()) {
             imgui.internal.ImGui.dockBuilderDockWindow(window, log);
         }

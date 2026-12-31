@@ -163,7 +163,7 @@ The semirealistic tier may later move to clustered forward or deferred lighting 
   add-on from Phase 3 (ADR3-003, amendment 1).
 - **Level objects:** nodes carry custom properties (glTF `extras`), for example `prefab`, `collider`, `spawn`,
   `trigger` and `socket`. `ember.scene3d` turns them into entities. `nav` and `navLink` say what they are to a navmesh;
-  `bakeNavMeshes` writes `<level>.navmesh` beside a level (F3-099).
+  `bakeNavMeshes` writes `<level>.navmesh` beside a level (F3-099), `bakeLand` the far view of a land (F3-184).
 - **Maps** (F3-057) are JSON files, `maps/<name>.map.json`, with objects placed over an optional glTF base; the same
   loader reads them. A map with room and socket properties is a room module for the world generator (F3-059).
 - **Generated worlds:** `kit.procgen` assembles room modules from a seed; saves keep the seed, the generator version

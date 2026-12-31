@@ -92,16 +92,21 @@ final class NavBake {
         } catch (LevelException | IllegalArgumentException e) {
             throw new IOException(FILE + ": " + e.getMessage(), e);
         } finally {
-            Gdx.files = null;
-            Gdx.graphics = null;
-            Gdx.gl = null;
-            Gdx.gl20 = null;
-            Gdx.app = null;
+            without();
         }
         return out;
     }
 
-    private static JsonValue json(Path file) throws IOException {
+    /** What {@link #headless} made is gone. */
+    static void without() {
+        Gdx.files = null;
+        Gdx.graphics = null;
+        Gdx.gl = null;
+        Gdx.gl20 = null;
+        Gdx.app = null;
+    }
+
+    static JsonValue json(Path file) throws IOException {
         return new JsonReader().parse(Files.readString(file, StandardCharsets.UTF_8));
     }
 
@@ -121,8 +126,9 @@ final class NavBake {
             throw new IOException(FILE + ": the manifest has no level '" + name + "' (run assetManifest)");
         }
         String path = entry.getString("path");
-        GdxAssets assets = new GdxAssets(AssetManifest.parse(needed(assetsDir, manifest, entry), "manifest.json"),
-                p -> Gdx.files.absolute(assetsDir.resolve(p).toAbsolutePath().toString()));
+        String needed = needed(assetsDir, manifest, entry, false);
+        GdxAssets assets = new GdxAssets(AssetManifest.parse(needed, "manifest.json"), p ->
+                 Gdx.files.absolute(assetsDir.resolve(p).toAbsolutePath().toString()));
         try {
             assets.loadGroup("bake").finish();
             // Prefabs and a game's own components and words are not known here and do not matter: navmeshes leave
@@ -150,7 +156,7 @@ final class NavBake {
     }
 
     /** The manifest's entry with this ID or path, or null. */
-    private static JsonValue entry(JsonValue manifest, String name) {
+    static JsonValue entry(JsonValue manifest, String name) {
         JsonValue assets = manifest.get("assets");
         for (JsonValue v = assets == null ? null : assets.child; v != null; v = v.next) {
             if (name.equals(v.getString("id", null)) || name.equals(v.getString("path", null))) {
@@ -161,15 +167,18 @@ final class NavBake {
     }
 
     /** What a map can name that says nothing about its ground, or that cannot be read without a window. */
-    private static final Set<String> NOT_READ = Set.of("prefab", "environment", "material", "texture", "sound", "music",
+    private static final Set<String> NOT_READ = Set.of("prefab", "environment", "material", "sound", "music",
             "shader", "glsl", "effect", "trail", "font", "skin", "atlas", "dungeon");
 
     /** A manifest of just the level and what it names: models, tile maps with their sets, a terrain; in one group. */
-    private static String needed(Path assetsDir, JsonValue manifest, JsonValue level) throws IOException {
+    static String needed(Path assetsDir, JsonValue manifest, JsonValue level, boolean textures)
+            throws IOException {
         Map<String, JsonValue> entries = new TreeMap<>();
         entries.put(level.getString("id"), level);
         if (level.getString("path").endsWith(".json")) {
-            need(assetsDir, manifest, json(assetsDir.resolve(level.getString("path"))), entries);
+            JsonValue its = json(assetsDir.resolve(level.getString("path")));
+            its.remove("far");   // of a land: that is made from the rest
+            need(assetsDir, manifest, its, entries, textures);
         }
         JsonValue list = new JsonValue(JsonValue.ValueType.array);
         for (JsonValue entry : entries.values()) {
@@ -187,26 +196,27 @@ final class NavBake {
     }
 
     /** Every asset ID in the file, and those in the files they stand for; the loader reports one that is missing. */
-    private static void need(Path assetsDir, JsonValue manifest, JsonValue json, Map<String, JsonValue> entries)
-            throws IOException {
+    private static void need(Path assetsDir, JsonValue manifest, JsonValue json, Map<String, JsonValue> entries,
+            boolean textures) throws IOException {
         for (JsonValue v = json.child; v != null; v = v.next) {
             if (v.isObject() || v.isArray()) {
-                need(assetsDir, manifest, v, entries);
+                need(assetsDir, manifest, v, entries, textures);
             }
             JsonValue entry = v.isString() && v.asString().contains(".") ? entry(manifest, v.asString()) : null;
-            if (entry == null || NOT_READ.contains(entry.getString("type"))
+            if (entry == null || entry.getString("type").equals("texture") && !textures
+                    || NOT_READ.contains(entry.getString("type"))
                     || entries.put(entry.getString("id"), entry) != null) {
                 continue;
             }
             String path = entry.getString("path");
             if (path.endsWith(".json")) {
-                need(assetsDir, manifest, json(assetsDir.resolve(path)), entries);
+                need(assetsDir, manifest, json(assetsDir.resolve(path)), entries, textures);
             }
         }
     }
 
     /** libGDX without a window: files, and graphics calls that do nothing, so that models can be loaded. */
-    private static void headless() {
+    static void headless() {
         GdxNativesLoader.load();
         Gdx.files = new HeadlessFiles();
         Gdx.graphics = new MockGraphics();

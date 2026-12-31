@@ -103,6 +103,8 @@ final class TerrainEditor {
     private final Bounds bounds;
     private Host host;
 
+    private Lands.Place place;           // of the host, when this is the ground of a land's pieces (F3-184)
+    private Lands.Around neighbours;
     private World world;
     private final IntArray around = new IntArray();   // the map's entities
     private Terrain terrain;
@@ -183,6 +185,16 @@ final class TerrainEditor {
         planting = new TerrainPlanting(this, texts);
         layers = new TerrainLayers(this, texts, files);
         paths = new TerrainLines(this, texts);
+    }
+
+    /** The ground of a land's pieces, round the host. */
+    void of(Lands.Place place) {
+        this.place = place;
+    }
+
+    /** Whether other pieces, which are not open, have the same layers and plants. */
+    boolean isPart() {
+        return document instanceof LandDocument its && !its.isWhole();
     }
 
     // ---- For the panels of layers, paths and water ----
@@ -396,7 +408,21 @@ final class TerrainEditor {
     /** Puts a stroke's objects into the map, as a group, or takes some out; one step here and in the map. */
     void finishObjects(List<TerrainPlanting.Placed> placed, Set<Integer> removed) {
         MapDocument map = mapDocument();
+        if (map != null && place != null) {
+            float half = place.land().pieceSize() / 2f;
+            int all = placed.size();
+            placed = placed.stream().filter(p -> {
+                float[] at = p.json().get("position").asFloatArray();
+                return Math.abs(at[0] + corner.x) <= half && Math.abs(at[2] + corner.z) <= half;
+            }).toList();
+            if (placed.size() < all) {
+                message = "Objects go into " + host.map + " only; open a neighbour from the Land panel for its own";
+            }
+        }
         if (map == null || placed.isEmpty() && removed.isEmpty()) {
+            if (map != null && place != null) {
+                surround();   // without what was shown
+            }
             return;
         }
         MapDocument.State before = map.state();
@@ -495,6 +521,15 @@ final class TerrainEditor {
             }
             around.addAll(new LevelLoader(assets, prefabs).setStrict(false).loadData(world, host.map, json)
                     .entities());
+            if (place != null && document instanceof LandDocument its) {
+                LandDocument.Piece here = its.ofMap(host.map);
+                position.add(its.offsetX(here), 0f, its.offsetZ(here));
+                IntArray open = new IntArray();
+                its.pieces().forEach(p -> open.add(p.x(), p.z()));
+                neighbours = neighbours != null ? neighbours : new Lands.Around(world, assets, prefabs,
+                        files::changed);
+                around.addAll(neighbours.show(place, false, open));
+            }
         } catch (RuntimeException e) {
             message = host.map + " cannot be shown: " + e.getMessage();
             host = null;
@@ -517,7 +552,7 @@ final class TerrainEditor {
             shownGeneration = assets.generation();
             release();
             problems = new ArrayList<>();
-            terrain = Terrain.read(assets, document.id(), state.settings, state.data(),
+            terrain = Terrain.read(assets, document.id(), document.shown(state), state.data(),
                     state.plants.data(), position, problems);
             shown = state;
             if (terrain == null) {
@@ -532,7 +567,7 @@ final class TerrainEditor {
             });
             if (state.settings != shown.settings) {
                 problems = new ArrayList<>();
-                terrain.settings(state.settings, problems);
+                terrain.settings(document.shown(state), problems);
             }
             if (state.plants != shown.plants && state.plants.isLike(shown.plants)) {
                 float[] box = {Float.MAX_VALUE, Float.MAX_VALUE, -Float.MAX_VALUE, -Float.MAX_VALUE};
@@ -561,6 +596,9 @@ final class TerrainEditor {
     void leave() {
         stopRain();
         release();
+        if (neighbours != null) {
+            neighbours.clear();
+        }
         for (int i = 0; i < around.size; i++) {
             if (world.isAlive(around.get(i))) {
                 world.destroy(around.get(i));
@@ -1479,12 +1517,14 @@ final class TerrainEditor {
         TerrainState s = document.content();
         ImGui.text(String.format(Locale.ROOT, "%.0f x %.0f m, a height every %.1f m", s.sizeX(), s.sizeZ(), s.spacing));
         ImGui.text(String.format(Locale.ROOT, "heights from %.0f to %.0f m", s.low, s.high));
+        ImGui.beginDisabled(document instanceof LandDocument);
         if (ImGui.button("Change...")) {
             newSize = new Size(s.cellsX, s.spacing);
             range[0] = s.low;
             range[1] = s.high;
             ImGui.openPopup("terrainSize");
         }
+        ImGui.endDisabled();
         if (ImGui.beginPopup("terrainSize")) {
             newSize = Size.choose(newSize);
             ImGui.setNextItemWidth(160f);

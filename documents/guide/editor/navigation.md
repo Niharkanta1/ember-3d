@@ -22,6 +22,8 @@ they may move: give those that stand in the way a `MeshObstacle` component, and 
 **Out of date.** When the map, a tile map or a terrain changes after baking, the panel says *the baked mesh is out of
 date*. Bake again. `gradlew bakeNavMeshes` bakes all of a project's meshes at once.
 
+Pieces of a [land](lands.md) need no baked mesh: the game builds it round the player.
+
 ## Who walks
 Under **Who walks, and how fine**. The values hold for all maps of the project and are written with **Bake**.
 

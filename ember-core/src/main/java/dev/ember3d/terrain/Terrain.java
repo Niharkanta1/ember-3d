@@ -525,6 +525,16 @@ public final class Terrain {
         return style.layers.get(layer).nav;
     }
 
+    /** The colour of a layer, which goes over its texture; as the settings give it, not in linear light. */
+    public Color layerColor(int layer, Color out) {
+        return Color.valueOf(style.layers.get(layer).color, out);
+    }
+
+    /** The texture asset of a layer, or null. */
+    public String layerTexture(int layer) {
+        return style.layers.get(layer).texture;
+    }
+
     /**
      * Where a ray meets the ground first, from above or below.
      *

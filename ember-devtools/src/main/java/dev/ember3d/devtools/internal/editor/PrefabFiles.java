@@ -15,6 +15,8 @@ import java.nio.file.Path;
 final class PrefabFiles {
 
     static final String FOLDER = "prefabs/";
+    /** The group of the manifest that is always loaded. */
+    static final String GLOBAL = "global";
     static final int WIDTH = 120;
 
     private PrefabFiles() {
@@ -214,9 +216,14 @@ final class PrefabFiles {
      */
     static void addToManifest(Path assetsDir, String manifest, String id, String path, String type)
             throws IOException {
+        addToManifest(assetsDir, manifest, id, path, type, GLOBAL);
+    }
+
+    static void addToManifest(Path assetsDir, String manifest, String id, String path, String type, String group)
+            throws IOException {
         Path file = inside(assetsDir, manifest);
         String text = Files.readString(file, StandardCharsets.UTF_8);
-        String changed = withEntry(text, manifest, id, path, type);
+        String changed = withEntry(text, manifest, id, path, type, group);
         if (!changed.equals(text)) {
             SafeWrite.write(file, changed);
         }
@@ -224,6 +231,11 @@ final class PrefabFiles {
 
     /** The manifest's text with an entry more, or the same text when it has it. */
     static String withEntry(String text, String manifest, String id, String path, String type) throws IOException {
+        return withEntry(text, manifest, id, path, type, GLOBAL);
+    }
+
+    static String withEntry(String text, String manifest, String id, String path, String type, String group)
+            throws IOException {
         JsonValue old = entries(text, manifest);
         for (JsonValue e = old.child; e != null; e = e.next) {
             if (id.equals(e.getString("id", null))) {
@@ -233,10 +245,10 @@ final class PrefabFiles {
                 throw new IOException(manifest + " has another entry with the ID " + id);
             }
         }
-        String changed = inserted(text, id, path, type);
+        String changed = inserted(text, id, path, type, group);
         if (changed == null || !onlyAdded(old, changed, manifest, id)) {
             throw new IOException("Cannot add a line to " + manifest + "; add this entry by hand: "
-                    + entry(id, path, type, ""));
+                    + entry(id, path, type, group, ""));
         }
         return changed;
     }
@@ -254,12 +266,12 @@ final class PrefabFiles {
         return assets;
     }
 
-    private static String entry(String id, String path, String type, String space) {
+    private static String entry(String id, String path, String type, String group, String space) {
         return "{" + space + "\"id\": " + quoted(id) + ", \"path\": " + quoted(path)
-                + ", \"type\": " + quoted(type) + ", \"group\": \"global\"" + space + "}";
+                + ", \"type\": " + quoted(type) + ", \"group\": " + quoted(group) + space + "}";
     }
 
-    private static String inserted(String text, String id, String path, String type) {
+    private static String inserted(String text, String id, String path, String type, String group) {
         String nl = text.contains("\r\n") ? "\r\n" : "\n";
         int end = text.lastIndexOf(']');
         int last = end - 1;
@@ -270,7 +282,8 @@ final class PrefabFiles {
             return null;
         }
         if (text.charAt(last) == '[') {
-            return text.substring(0, last + 1) + nl + "  " + entry(id, path, type, "") + nl + text.substring(end);
+            return text.substring(0, last + 1) + nl + "  " + entry(id, path, type, group, "") + nl
+                    + text.substring(end);
         }
         if (text.charAt(last) != '}') {
             return null;
@@ -281,8 +294,8 @@ final class PrefabFiles {
             first++;
         }
         String space = text.startsWith("{ \"", first) ? " " : "";
-        return text.substring(0, last + 1) + "," + nl + text.substring(line, first) + entry(id, path, type, space)
-                + text.substring(last + 1);
+        return text.substring(0, last + 1) + "," + nl + text.substring(line, first)
+                + entry(id, path, type, group, space) + text.substring(last + 1);
     }
 
     /** Reads the new text back: the old entries, unchanged, and the new one. */

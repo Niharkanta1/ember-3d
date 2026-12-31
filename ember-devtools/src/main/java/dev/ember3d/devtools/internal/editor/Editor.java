@@ -12,6 +12,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.BoundingBox;
 import com.badlogic.gdx.math.collision.Ray;
 import com.badlogic.gdx.utils.IntArray;
+import com.badlogic.gdx.utils.IntSet;
 import com.badlogic.gdx.utils.IntMap;
 import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
@@ -29,6 +30,7 @@ import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.procgen.DungeonLayout;
+import dev.ember3d.land.Land;
 import dev.ember3d.particles.EffectSourceSystem;
 import dev.ember3d.particles.TrailSystem;
 import dev.ember3d.render.DirectionalLight;
@@ -183,6 +185,14 @@ public final class Editor {
     private final Map<String, String> terrainHosts = new HashMap<>();   // the map each terrain was opened from
     private String createdTiles;       // opens when the game has loaded it
     private String createdTilesIn;     // the map it comes into, or null
+    private final Lands lands;
+    private Lands.Around around;       // the neighbours of an open piece of a land (F3-184)
+    private final IntSet aroundThings = new IntSet();
+    private boolean aroundChanged;     // a file of theirs, or of what stands there
+    private Lands.Place groundAt;      // where the ground is to be opened
+    private String landHost;           // the map its ground is wanted from
+    private final LandPanel landPanel;
+    private final Set<String> landWritten = new HashSet<>();   // files that are not taken over yet
     private boolean nameTerrain;       // the same for a new terrain
     private TerrainEditor.Size newTerrainSize = new TerrainEditor.Size(256, 1f);
     private final float[] newTerrain = new float[4];
@@ -331,6 +341,8 @@ public final class Editor {
         this.views = new SceneViews(view, fly);
         this.view = views.area;
         this.context = Objects.requireNonNull(context, "context");
+        lands = new Lands(context.assets());
+        landPanel = new LandPanel(context.assets());
         this.renderer = renderer;
         this.selection = Objects.requireNonNull(selection, "selection");
         this.select = Objects.requireNonNull(select, "select");
@@ -452,7 +464,8 @@ public final class Editor {
                 || tiles != null && tiles.host() != null && tiles.host().map().equals(kept.id())
                 || terrain != null && terrain.host() != null && terrain.host().map().equals(kept.id())
                 || map != null && map.terrain() != null
-                && map.terrain().text(MapDocument.TERRAIN).equals(kept.id());
+                && (map.terrain().text(MapDocument.TERRAIN).equals(kept.id())
+                || kept.document instanceof LandDocument its && its.ofMap(map.document().id()) != null);
         if (!inside) {   // between a map and its tiles the camera stays
             fly.set(kept.fly);
             views.restore(kept.views);
@@ -473,6 +486,9 @@ public final class Editor {
                 openEnvironment(itsEnvironment, kept.frame);
             } else if (kept.document instanceof TileMapDocument itsTiles) {
                 openTiles(itsTiles, kept.frame);
+            } else if (kept.document instanceof LandDocument itsLand) {
+                openTerrain(isElsewhere(itsLand) || itsLand.isOld && !itsLand.unsaved()
+                        ? ofLand(kept.id()) : itsLand, kept.frame);
             } else if (kept.document instanceof TerrainDocument itsTerrain) {
                 openTerrain(itsTerrain, kept.frame);
             } else if (kept.document instanceof TileSetDocument itsSet) {
@@ -536,9 +552,28 @@ public final class Editor {
         return isOpen() && map != null ? map.inFront() : List.of();
     }
 
-    /** Whether the open map says where the player starts. */
+    /** Whether the open map can be played from anywhere: it says where the player starts, or needs not. */
     public boolean hasPlayer() {
-        return isOpen() && map != null && PlayedFiles.player(map.document().json()) != null;
+        return saysWherePlayerStarts() || pieceShown() != null;
+    }
+
+    /** Whether the open map, or the piece whose ground is open, says where the player starts. */
+    public boolean saysWherePlayerStarts() {
+        String its = map != null ? null : pieceShown();
+        return isOpen() && (map != null && PlayedFiles.player(map.document().json()) != null
+                || its != null && PlayedFiles.player(context.assets().get(its, JsonValue.class)) != null);
+    }
+
+    /** The map that is a piece of a land and is shown, itself or with the land's ground; null else (F3-184). */
+    public String pieceShown() {
+        String its = !isOpen() ? null : map != null ? map.document().id() : terrain != null
+                && terrain.document() instanceof LandDocument ? terrain.host().map() : null;
+        return its != null && isPiece(its) ? its : null;
+    }
+
+    /** Whether a map is a piece of a land. */
+    public boolean isPiece(String map) {
+        return lands.of(map) != null;
     }
 
     /** What the middle of the view looks at: a surface, or else what the camera turns round. */
@@ -594,7 +629,7 @@ public final class Editor {
                 || "environment".equals(assets.type(id)) || isEffect(assets, id) || isPrefab(assets, id)
                 || ShaderGraphDocument.isGraph(assets, id, assetsDir())
                 || isMap(assets, id) || TileView.isTileMap(assets, id) || TileView.isTileSet(assets, id)
-                || isDungeon(assets, id) || MapEditor.isTerrain(assets, id));
+                || isDungeon(assets, id) || MapEditor.isTerrain(assets, id) || LandDocument.isLand(assets, id));
     }
 
     /** Opens an asset in the open editor; {@link OpenFiles#leaving} gets the file that was open. */
@@ -1442,6 +1477,38 @@ public final class Editor {
         createTerrain(name, new TerrainEditor.Size(cells, spacing), -40f, 160f, 0f, 4f);
     }
 
+    /** For the scripted checks: what the Land panel does; the names of its problems for {@code CHECK} (F3-184). */
+    public List<String> landForCheck(String what, int x, int z) {
+        Lands.Place shown = lands.of(pieceShown());
+        Lands.Place at = new Lands.Place(shown.land(), x, z);
+        switch (what) {
+            case "GROUND" -> openGround(at);
+            case "OLD" -> {
+                List<String> out = new ArrayList<>();
+                for (int i = 0; i < shown.land().across() * shown.land().down(); i++) {
+                    landPanel.follow(shown.land());
+                }
+                for (int i = 0; i < shown.land().across() * shown.land().down(); i++) {
+                    int px = i % shown.land().across();
+                    int pz = i / shown.land().across();
+                    if (landPanel.isOld(shown.land(), px, pz)) {
+                        out.add(px + "-" + pz);
+                    }
+                }
+                return out;
+            }
+            case "CHECK" -> {
+                return LandFiles.problems(context.assets(), shown.land());
+            }
+            default -> landWork(LandPanel.Work.valueOf(what), at);
+        }
+        return List.of();
+    }
+
+    public void createLandForCheck(String name, int side, int metres) {
+        createLand(new LandFiles.New(name, side, side, metres, 1f, -40f, 60f, 0f, 3f, null, "env.day"));
+    }
+
     /** For the scripted checks: sets the brush, or asks for a height or whether it rains. */
     public float terrainForCheck(String what, float... values) {
         return terrain.check(what, values);
@@ -1680,6 +1747,11 @@ public final class Editor {
             gameView = views.follow(gameView);
         }
         moveCamera();
+        lands.follow();
+        if (aroundChanged) {
+            aroundChanged = false;
+            showAround();
+        }
         followMaterials();
         followEnvironments();
         followEffects();
@@ -1701,6 +1773,10 @@ public final class Editor {
     }
 
     void assetReloaded(AssetReloaded event) {
+        if (!landWritten.isEmpty() && landWritten.remove(context.assets().path(event.id())) && landWritten.isEmpty()
+                && terrain != null && terrain.document() instanceof LandDocument) {
+            changedOnDisk = true;   // the ground anew, with what the Land panel wrote
+        }
         if (document == null) {
             return;
         }
@@ -1719,6 +1795,7 @@ public final class Editor {
                 fileChanged();
             } else {
                 mapAssetsChanged = true;
+                aroundChanged = around != null;
             }
         } else if (event.id().equals(document.asset()) || isPrefab(context.assets(), event.id())) {
             changedOnDisk = true;   // a level shows its prefabs too
@@ -1735,6 +1812,11 @@ public final class Editor {
     /** Shows what something else wrote into the open file; undo brings back what was there. */
     private void takeTheirs() {
         changedOnDisk = false;
+        if (terrain != null && terrain.document() instanceof LandDocument its) {
+            groundAt = lands.of(terrain.host().map());
+            openTerrain(ofLand(its.id()), false);
+            return;
+        }
         String text = readFile();
         if (text == null) {
             file().keepMine(null);
@@ -1806,6 +1888,10 @@ public final class Editor {
                 if (TileView.isTileSet(context.assets(), asset)) {
                     openTileSet(at(new TileSetDocument(asset, context.assets().get(asset, JsonValue.class)),
                             context.assets().path(asset), false), frame);
+                    return;
+                }
+                if (LandDocument.isLand(context.assets(), asset)) {
+                    openTerrain(ofLand(asset), frame);
                     return;
                 }
                 if (MapEditor.isTerrain(context.assets(), asset)) {
@@ -2556,7 +2642,21 @@ public final class Editor {
         TerrainEditor.Host host = null;
         MapDocument.Item item = map == null ? null : map.terrain();
         String before = terrainHosts.get(next.id());
-        if (item != null && item.text(MapDocument.TERRAIN).equals(next.id())) {
+        Lands.Place place = null;
+        if (next instanceof LandDocument its) {
+            String from = landHost != null ? landHost : map != null ? map.document().id() : before;
+            landHost = null;
+            LandDocument.Piece piece = from == null ? null : its.ofMap(from);
+            boolean there = map != null && piece != null && piece.map().equals(map.document().id());
+            piece = piece != null ? piece : its.middle();
+            place = lands.of(piece.map());
+            if (place == null) {
+                throw new IllegalArgumentException("its file has problems; the log names them");
+            }
+            host = new TerrainEditor.Host(piece.map(), there ? map.document().unsaved()
+                    ? PrefabDocument.copy(map.document().json()) : null : files.changed(piece.map()));
+            frame = !there;
+        } else if (item != null && item.text(MapDocument.TERRAIN).equals(next.id())) {
             host = new TerrainEditor.Host(map.document().id(),
                     map.document().unsaved() ? PrefabDocument.copy(map.document().json()) : null);
             frame = false;
@@ -2566,6 +2666,7 @@ public final class Editor {
         startOther(next.id());
         terrain = new TerrainEditor(next, context.assets(), previews(), host, files, assetsDir(),
                 prefabPanel, (entity, box) -> renderer.picking().bounds(world, entity, box), this::changeTerrain);
+        terrain.of(place);
         document.add(terrain.show(world));
         if (terrain.host() != null) {
             terrainHosts.put(next.id(), terrain.host().map());
@@ -2580,6 +2681,262 @@ public final class Editor {
             frameAll();
         }
         LOG.info("Opened " + next.id());
+    }
+
+    // ---- Lands (F3-184) ----
+
+    /** What an open file says with its changes; a piece's terrain also when the ground of its land is open. */
+    private JsonValue changed(String id) {
+        JsonValue its = files.changed(id);
+        if (its != null) {
+            return its;
+        }
+        for (String land : lands.ids()) {
+            if (files.document(land) instanceof LandDocument open && open.unsaved() && open.ofTerrain(id) != null) {
+                return open.whole(id);
+            }
+        }
+        return null;
+    }
+
+    /** The pieces round the one that is wanted, or round the land's middle. */
+    private LandDocument ofLand(String id) {
+        landHost = groundAt == null ? null : groundAt.map();
+        Land its = lands.read(id);
+        if (its == null) {
+            throw new IllegalArgumentException("it is no land that can be used; the log says why");
+        }
+        Lands.Place at = groundAt != null && groundAt.land().asset().equals(id) ? groundAt
+                : new Lands.Place(its, its.across() / 2, its.down() / 2);
+        groundAt = null;
+        return at(LandDocument.of(context.assets(), id, at.x(), at.z()), context.assets().path(id), false);
+    }
+
+    /** Whether the ground is wanted of another place than what is open; not when that has changes. */
+    private boolean isElsewhere(LandDocument open) {
+        boolean out = groundAt != null && open.ofMap(groundAt.map()) == null;
+        if (out && open.unsaved()) {
+            error = "The ground is open at another place of " + open.id() + " and has changes there: save it first";
+            out = false;
+        }
+        landHost = groundAt == null || out ? null : groundAt.map();   // seen from there
+        groundAt = out ? groundAt : null;
+        return out;
+    }
+
+    /** Opens the ground round a piece. */
+    private void openGround(Lands.Place place) {
+        groundAt = place;
+        if (terrain != null && terrain.document() instanceof LandDocument open && open.id().equals(place.land()
+                .asset())) {
+            if (terrain.host().map().equals(place.map())) {
+                groundAt = null;
+            } else if (isElsewhere(open)) {
+                openTerrain(ofLand(open.id()), true);
+            } else if (error == null) {
+                openTerrain(open, true);
+            }
+            return;
+        }
+        files.open(place.land().asset());
+    }
+
+    /** The neighbours of the open map, when it is a piece of a land; again when a file of theirs changed. */
+    private void showAround() {
+        lands.follow();
+        Lands.Place place = map == null ? null : lands.of(map.document().id());
+        if (around != null) {
+            around.clear();
+            around = null;
+            aroundThings.clear();
+        }
+        if (place != null && landPanel.showsNeighbours()) {
+            around = new Lands.Around(world, context.assets(), previews(), this::changed);
+            IntArray all = new IntArray();
+            world.entities(all);
+            aroundThings.addAll(all);
+            around.show(place, true, Lands.eight(place));
+            IntSet before = new IntSet(aroundThings);
+            aroundThings.clear();
+            all.clear();
+            world.entities(all);
+            for (int i = 0; i < all.size; i++) {
+                if (!before.contains(all.get(i))) {
+                    aroundThings.add(all.get(i));
+                }
+            }
+        }
+    }
+
+    private void landPanel(boolean shown) {
+        LandDocument open = terrain != null && terrain.document() instanceof LandDocument its ? its : null;
+        Lands.Place place = map != null ? lands.of(map.document().id()) : open == null ? null
+                : lands.of(terrain.host().map());
+        landPanel.draw(shown ? place : null, open, new LandPanel.Host() {
+            @Override
+            public void openMap(String id) {
+                files.open(id);
+            }
+
+            @Override
+            public void openGround(Lands.Place at) {
+                settle(() -> Editor.this.openGround(at));
+            }
+
+            @Override
+            public boolean isUnsaved(Land land) {
+                return Editor.this.isUnsaved(land);
+            }
+
+            @Override
+            public boolean isUnsaved(String its) {
+                return isFile() && file().id().equals(its) && file().unsaved() || files.hasUnsaved(its);
+            }
+
+            @Override
+            public String cannotSave() {
+                return assetsDir() == null ? "The game's files are not known here" : null;
+            }
+
+            @Override
+            public void run(LandPanel.Work work, Lands.Place at) {
+                settle(() -> landWork(work, at));
+            }
+
+            @Override
+            public void neighbours() {
+                showAround();
+            }
+
+            @Override
+            public String nameProblem(String name) {
+                String wrong = newFileProblem(name, "land." + name, LandDocument.FOLDER + name + "/",
+                        LandDocument.ENDING);
+                return wrong != null ? wrong : context.assets().contains("terrain." + name)
+                        ? "There is a terrain." + name + " already" : null;
+            }
+
+            @Override
+            public List<String> environments() {
+                return context.assets().ids().stream().filter(id -> "environment".equals(context.assets().type(id)))
+                        .sorted().toList();
+            }
+
+            @Override
+            public void create(LandFiles.New made) {
+                createLand(made);
+            }
+
+            @Override
+            public void choosePicture(java.util.function.Consumer<Path> then) {
+                files.chooseFile("Greyscale picture of the land's heights", null, List.of("png", "raw", "r16"), then);
+            }
+        });
+    }
+
+    /** Whether a map or the ground of a land has changes that only the editor knows. */
+    private boolean isUnsaved(Land land) {
+        if (isFile() && file().unsaved() && (file().id().equals(land.asset()) || lands.of(file().id()) != null
+                && lands.of(file().id()).land().asset().equals(land.asset())) || files.hasUnsaved(land.asset())) {
+            return true;
+        }
+        for (int i = 0; i < land.across() * land.down(); i++) {
+            String its = land.map(i % land.across(), i / land.across());
+            if (its != null && files.hasUnsaved(its)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void createLand(LandFiles.New made) {
+        try {
+            LandFiles.create(assetsDir(), context.config().assetManifest, made);
+            createdTilesIn = null;
+            createdTiles = "map." + made.name() + "-" + made.across() / 2 + "-" + made.down() / 2;
+            LOG.info("Made " + made.id() + " with " + made.across() * made.down() + " pieces");
+        } catch (IOException | RuntimeException e) {
+            LOG.error("Cannot make " + made.id(), e);
+            landPanel.say("The land was not made: " + e.getMessage());
+        }
+    }
+
+    /** What the Land panel's buttons do with files. */
+    private void landWork(LandPanel.Work work, Lands.Place at) {
+        Land land = at.land();
+        String manifest = context.config().assetManifest;
+        try {
+            List<String> written = switch (work) {
+                case BAKE -> LandFiles.bake(assetsDir(), manifest, context.assets(), land);
+                case MEND -> LandFiles.mend(assetsDir(), context.assets(), land);
+                case CHECK -> {
+                    landPanel.found(LandFiles.problems(context.assets(), land));
+                    yield List.of();
+                }
+                case MAKE -> {
+                    LandFiles.piece(assetsDir(), manifest, context.assets(), land, at.x(), at.z());
+                    createdTilesIn = null;
+                    createdTiles = "map." + MapDocument.stem(land.asset()) + "-" + at.x() + "-" + at.z();
+                    yield List.of(createdTiles);
+                }
+                case GIVE -> give(at);
+            };
+            written.forEach(file -> LOG.info("Wrote " + file));
+            if (!written.isEmpty() && work != LandPanel.Work.GIVE) {
+                if (files.document(land.asset()) instanceof LandDocument its) {
+                    its.isOld = true;
+                }
+                landWritten.addAll(written);
+            }
+            if (work != LandPanel.Work.CHECK) {
+                landPanel.found(null);
+                landPanel.say(work == LandPanel.Work.BAKE && written.isEmpty() ? "The far view was up to date"
+                        : written.isEmpty() ? "Nothing had to change" : "Wrote " + written.size() + " file"
+                        + (written.size() == 1 ? "" : "s"));
+            }
+        } catch (IOException | RuntimeException e) {
+            LOG.warn("Land: " + e.getMessage());
+            landPanel.say(e.getMessage());
+        }
+    }
+
+    /** Moves things of the open map that stand in a neighbour into that; both are saved. */
+    private List<String> give(Lands.Place at) throws IOException {
+        MapDocument from = map.document();
+        Land land = at.land();
+        float size = land.pieceSize();
+        List<MapDocument.Item> roots = LandFiles.outside(from.state(), size / 2f);
+        Map<Lands.Place, List<MapDocument.Item>> there = new LinkedHashMap<>();
+        for (MapDocument.Item item : roots) {
+            float[] p = item.numbers("position");
+            Lands.Place to = new Lands.Place(land, at.x() + Math.round(p[0] / size), at.z() + Math.round(p[2] / size));
+            if (to.map() != null) {
+                there.computeIfAbsent(to, k -> new ArrayList<>()).add(item);
+            }
+        }
+        List<String> out = new ArrayList<>();
+        MapDocument.State left = from.state();
+        for (Map.Entry<Lands.Place, List<MapDocument.Item>> each : there.entrySet()) {
+            Lands.Place to = each.getKey();
+            if (files.hasUnsaved(to.map())) {
+                throw new IOException("Save " + to.map() + " first: it has changes of its own");
+            }
+            String path = context.assets().path(to.map());
+            MapDocument its = new MapDocument(to.map(), new JsonReader().parse(PrefabFiles.read(assetsDir(), path)));
+            its.show(LandFiles.given(its, from.state(), each.getValue(), (at.x() - to.x()) * size, (at.z() - to.z())
+                    * size));
+            PrefabFiles.save(assetsDir(), path, its.text().get());
+            out.add(path);
+            left = left.without(LandFiles.withChildren(from.state(), each.getValue()).stream()
+                    .map(MapDocument.Item::number).toList());
+        }
+        if (!out.isEmpty()) {
+            MapDocument.State now = left;
+            once(() -> changeMap("give", "Give to the neighbours", state -> now));
+            save();
+            out.add(from.path);
+        }
+        return out;
     }
 
     private void changeTerrain(String key, String label, UnaryOperator<TerrainState> change) {
@@ -2971,6 +3328,8 @@ public final class Editor {
             files.open(tiles.host().map());
         } else if (terrain != null) {
             files.open(terrain.host().map());
+        } else if (map.tiles() == null && lands.of(map.document().id()) != null) {
+            openGround(lands.of(map.document().id()));
         } else if (map.tiles() == null) {
             files.open(map.terrain().text(MapDocument.TERRAIN));
         } else {
@@ -3210,6 +3569,12 @@ public final class Editor {
 
     /** Closes the open prefab or map. */
     private void closeFile() {
+        if (around != null) {
+            around.clear();
+            around = null;
+            aroundThings.clear();
+        }
+        aroundChanged = false;
         if (tiles != null) {
             tiles.leave();
             tiles = null;
@@ -3810,7 +4175,7 @@ public final class Editor {
                     public void openAsset(String id) {
                         files.open(id);
                     }
-                }, project, marks -> files.keepMarks(id, marks), files::changed, files.greybox(),
+                }, project, marks -> files.keepMarks(id, marks), this::changed, files.greybox(),
                 new MapEditor.ModelWriter() {
                     @Override
                     public String problem(String name) {
@@ -3828,6 +4193,7 @@ public final class Editor {
         map.pictures(pictures());
         map.files(files);
         map.enter(world);
+        showAround();
         changing = -1;
         changingFrom = null;
         error = null;
@@ -4292,6 +4658,11 @@ public final class Editor {
         IntArray out = new IntArray();
         if (map != null) {
             world.entities(out);
+            for (int i = out.size - 1; i >= 0; i--) {
+                if (aroundThings.contains(out.get(i))) {
+                    out.removeIndex(i);
+                }
+            }
         } else {
             for (int i = 0; document != null && i < document.size(); i++) {
                 if (document.entity(i) != World.NONE) {
@@ -5011,6 +5382,7 @@ public final class Editor {
         prefabName();
         newTiles();
         newTerrain();
+        landPanel(panels && panelShown);
     }
 
     /**
@@ -5399,6 +5771,9 @@ public final class Editor {
             if (ImGui.button("New terrain")) {
                 nameTerrain = true;
             }
+            if (ImGui.button("New land")) {
+                landPanel.askForNew();
+            }
             newEffect();
             ImGui.sameLine();
             newGraph();
@@ -5514,7 +5889,8 @@ public final class Editor {
                 : TileView.isTileMap(assets, id) ? OpenTree.Kind.TILE_MAP
                 : TileView.isTileSet(assets, id) ? OpenTree.Kind.TILE_SET
                 : isDungeon(assets, id) ? OpenTree.Kind.DUNGEON
-                : MapEditor.isTerrain(assets, id) ? OpenTree.Kind.TERRAIN : null;
+                : MapEditor.isTerrain(assets, id) ? OpenTree.Kind.TERRAIN
+                : LandDocument.isLand(assets, id) ? OpenTree.Kind.LAND : null;
     }
 
     /** The first loaded map by ID; null for none. */

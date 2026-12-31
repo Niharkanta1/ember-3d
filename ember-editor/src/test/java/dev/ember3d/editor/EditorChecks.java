@@ -384,6 +384,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("lands".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-184
+            lands();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("dungeon".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-112
             dungeons();
             then(() -> Gdx.app.exit());
@@ -3543,6 +3548,111 @@ public final class EditorChecks {
         after(20, () -> expect(mapProblems().isEmpty(), "the map must be right: " + mapProblems()));
         dungeonPlays("map.check-yard", "terrain-plays");
         cleanTiles();
+    }
+
+    private Path land(String file) {
+        return tiled("lands/check-isle/" + file);
+    }
+
+    private List<String> land(String what, int x, int z) {
+        List<String> out = new ArrayList<>();
+        inEditor(e -> out.addAll(e.landForCheck(what, x, z)));
+        return out;
+    }
+
+    private void waitFor(String id) {
+        steps.add(new Step(() -> frames >= 300 || id.equals(program.activeId()), () ->
+                expect(id.equals(program.activeId()), id + " must open: " + program.activeId())));
+        after(20, () -> { });
+    }
+
+    /** F3-184: a land of 4 x 4 pieces, a hill over the point where four of them meet, undo, saving, the far view. */
+    private void lands() {
+        yard("");
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                () -> inEditor(e -> e.createLandForCheck("check-isle", 4, 64))));
+        waitFor("map.check-isle-2-2");
+        picture("land-map", 10);
+        after(3, () -> land("GROUND", 1, 1));
+        waitFor("land.check-isle");
+        Map<String, byte[]> untouched = new HashMap<>();
+        after(3, () -> {
+            for (String each : List.of("0-0", "1-0", "0-1", "1-1")) {
+                untouched.put(each, bytes(land(each + ".terrain")));
+            }
+            double[][] took = new double[1][];
+            inEditor(e -> took[0] = e.terrainTimesForCheck());
+            say("in a land, a dab of 20 m shows after %.1f ms, one of 100 m after %.1f ms", took[0][0], took[0][1]);
+            inEditor(e -> e.lookForCheck(-30f, -35f));
+            ground("tool", 0);
+            ground("brush", 40, 100, 0.2f);
+            heightBefore = ground("height", -32, -32);
+        });
+        sculpt(-32, -32, -31, -31);
+        sculpt(-32, -32, -33, -33);
+        after(3, () -> expect(ground("height", -32, -32) > heightBefore + 1f, "the corner of four pieces must rise: "
+                + heightBefore + " to " + ground("height", -32, -32)));
+        picture("land-ground", 10);
+        after(3, () -> command("file.save"));
+        after(60, () -> {
+            expect(!program.openFile().unsaved(), "all pieces are saved");
+            for (var each : untouched.entrySet()) {
+                expect(!Arrays.equals(each.getValue(), bytes(land(each.getKey() + ".terrain"))), each.getKey()
+                        + " has a part of the hill");
+            }
+            expect(land("CHECK", 1, 1).isEmpty(), "there is no seam: " + land("CHECK", 1, 1));
+            expect(land("OLD", 1, 1).size() == 16, "there is no far view yet: " + land("OLD", 1, 1));
+            long from = System.nanoTime();
+            land("BAKE", 1, 1);
+            say("16 pieces are baked in %.0f ms", (System.nanoTime() - from) / 1e6);
+        });
+        after(90, () -> {
+            expect(Files.exists(land("check-isle.far")), "the far view is on the disk");
+            expect(land("OLD", 1, 1).isEmpty(), "the far view is new: " + land("OLD", 1, 1));
+            expect(program.openFile().steps() == 0 || !program.openFile().unsaved(), "nothing is lost by it");
+            ground("tool", 0);
+            ground("brush", 40, 100, 0.2f);
+        });
+        sculpt(-32, -32, -31, -31);
+        after(3, () -> {
+            expect(program.openFile().unsaved(), "the hill grows again");
+            command("edit.undo");
+        });
+        after(10, () -> {
+            expect(!program.openFile().unsaved(), "one undo takes it away in all pieces");
+            command("edit.redo");
+        });
+        after(3, () -> command("file.save"));
+        after(60, () -> expect(land("OLD", 1, 1).equals(List.of("0-0", "1-0", "0-1", "1-1")),
+                "the four pieces are newer than the far view: " + land("OLD", 1, 1)));
+        after(3, () -> key(GLFW.GLFW_KEY_TAB, 0));
+        waitFor("map.check-isle-1-1");
+        picture("land-piece", 10);
+        after(3, () -> key(GLFW.GLFW_KEY_TAB, 0));
+        waitFor("land.check-isle");
+        dungeonPlays("map.check-isle-1-1", "land-plays");
+        after(3, () -> command("file.saveAll"));
+        after(10, () -> {
+            write(tiled("manifest.json"), before105.getBytes(StandardCharsets.UTF_8));
+            try {
+                for (Path made : files(land(""))) {
+                    Files.delete(made);
+                }
+                Files.delete(land(""));
+                Files.delete(tiled("lands"));
+                Files.delete(tiled("maps/check-yard.map.json"));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+    }
+
+    private static byte[] bytes(Path file) {
+        try {
+            return Files.readAllBytes(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** F3-115: a lake in the crater's plain, a way that is moved, layers by rule and by brush. */

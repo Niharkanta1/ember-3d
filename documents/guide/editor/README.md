@@ -34,6 +34,7 @@ a level and ties the pages together.
 | [Tile maps](tiles.md) | Painting houses and dungeons: rooms, doors, stairs, storeys, copying and stamps; making a tile set; the files | I3-1180, 2026-12-23 |
 | [Dungeons](dungeons.md) | Throwing dungeons by seed, keeping rooms, drawing them in the plan, turning them into maps; the rules; dungeons in a game | I3-1200, 2026-12-23 |
 | [Terrain](terrain.md) | Making and sculpting a landscape: brushes, stamps, rain, holes; layers, paths and water; grass, trees and painted objects; the files; the ground in a game | I3-1240, 2026-12-23 |
+| [Lands](lands.md) | A country of up to 2 x 2 km from many maps: making it, ground over the edges, the far view, checking | I3-1890, 2027-01-01, not reviewed |
 | [Navigation](navigation.md) | Building and baking the navmesh, testing a way, links, stairs | I3-1250, 2026-12-23 |
 | [Effects](effects.md) | Particles, trails and beams: emitters, curves, colours, the time line, what they cost on a phone, effects in maps | I3-1243, 2026-12-23 |
 | [The shader graph](shader-graph.md) | Surfaces and post effects from nodes: joining, settings, own GLSL, cost, the files | I3-1245, 2026-12-23 |

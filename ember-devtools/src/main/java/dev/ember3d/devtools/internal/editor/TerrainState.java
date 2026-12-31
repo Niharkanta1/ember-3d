@@ -319,6 +319,31 @@ final class TerrainState {
         return out;
     }
 
+    /**
+     * A part of it as a ground of its own, without what is said of paths under it (F3-184).
+     *
+     * @param x0 its first sample; it has {@code cells} + 1 along each side
+     */
+    TerrainState part(int x0, int z0, int cells, JsonValue settings) {
+        TerrainData out = new TerrainData(cells, cells, spacing, low, high);
+        for (int z = 0; z <= cells; z++) {
+            for (int x = 0; x <= cells; x++) {
+                copy(x0 + x, z0 + z, out, x, z, x < cells && z < cells);
+            }
+        }
+        return new TerrainState(out, settings).withPlants(plants.part(Math.round(x0 * spacing),
+                Math.round(z0 * spacing), Math.round(cells * spacing), Math.round(cells * spacing)));
+    }
+
+    /** Writes one sample to another place of other numbers. */
+    void copy(int x, int z, TerrainData out, int toX, int toZ, boolean withHole) {
+        out.setHeight(toX, toZ, height(x, z));
+        out.setWeights(toX, toZ, weight(x, z, 0), weight(x, z, 1), weight(x, z, 2), weight(x, z, 3));
+        if (withHole) {
+            out.setHole(toX, toZ, hole(x, z));
+        }
+    }
+
     /** All samples as a game reads them. */
     TerrainData data() {
         TerrainData out = new TerrainData(cellsX, cellsZ, spacing, low, high);

@@ -137,6 +137,7 @@ public final class Recovery implements AutoCloseable {
                 case "environment" -> new EnvironmentDocument(found.id(), start);
                 case "tilemap" -> new TileMapDocument(found.id(), start);
                 case "tileset" -> new TileSetDocument(found.id(), start);
+                case "land" -> LandDocument.restored(found.id(), new JsonReader().parse(text));
                 case "terrain" -> new TerrainDocument(found.id(), new JsonReader().parse(text), null,
                         json.getString("path").replaceAll("\\.terrain\\.json$", TerrainDocument.NUMBERS));
                 case "dungeon" -> new DungeonDocument(found.id(), start);
@@ -207,7 +208,8 @@ public final class Recovery implements AutoCloseable {
             json.addChild("id", new JsonValue(d.id()));
             json.addChild("kind", new JsonValue(d instanceof MapDocument ? "map"
                     : d instanceof TileMapDocument ? "tilemap" : d instanceof TileSetDocument ? "tileset"
-                    : d instanceof DungeonDocument ? "dungeon" : d instanceof TerrainDocument ? "terrain"
+                    : d instanceof DungeonDocument ? "dungeon" : d instanceof LandDocument ? "land"
+                    : d instanceof TerrainDocument ? "terrain"
                     : d.type()));
             json.addChild("path", new JsonValue(d.path));
             json.addChild("manifest", new JsonValue(d.manifest));

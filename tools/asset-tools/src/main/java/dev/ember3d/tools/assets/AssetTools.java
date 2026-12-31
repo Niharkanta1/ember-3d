@@ -19,7 +19,7 @@ public final class AssetTools {
 
     public static void main(String[] args) {
         if (args.length == 0) {
-            System.err.println("Usage: manifest --assets=<dir> [--prune=true], bake --assets=<dir>, or import ...");
+            System.err.println("Usage: manifest --assets=<dir> [--prune=true], bake or land --assets=<dir>, or import ...");
             System.exit(1);
         }
         Map<String, String> o = new HashMap<>();
@@ -40,6 +40,10 @@ public final class AssetTools {
                 System.out.println(r.written() ? "manifest.json updated" : "manifest.json is up to date");
             } else if (args[0].equals("bake")) {
                 NavBake.bake(assets).forEach(b -> System.out.println("baked    " + b));
+            } else if (args[0].equals("land")) {
+                List<String> written = LandBake.bake(assets);
+                written.forEach(b -> System.out.println("baked    " + b));
+                System.out.println(written.isEmpty() ? "every far view is up to date" : written.size() + " written");
             } else if (args[0].equals("import")) {
                 importFiles(assets, o);
             } else if (args[0].equals("textures")) {
@@ -64,7 +68,8 @@ public final class AssetTools {
                         Boolean.parseBoolean(o.get("replace")), o.get("blender"))
                         .forEach(l -> System.out.println("made     " + l.line()));
             } else {
-                throw new IOException("Unknown command " + args[0] + " (manifest, bake, import, textures, surfaces, detail, corners)");
+                throw new IOException("Unknown command " + args[0] + " (manifest, bake, land, import, textures, surfaces,"
+                        + " detail, corners)");
             }
         } catch (IOException | IllegalArgumentException e) {
             System.err.println(e.getMessage());

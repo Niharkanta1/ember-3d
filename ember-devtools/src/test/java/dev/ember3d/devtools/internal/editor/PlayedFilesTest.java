@@ -79,7 +79,7 @@ class PlayedFilesTest {
     @Test
     void thePlayerStartsElsewhereForThisRunOnly() throws IOException {
         Map<String, byte[]> files = PlayedFiles.of(dir, "manifest.json", List.of());
-        PlayedFiles.startAt(dir, "maps/old.map.json", new Vector3(7f, 1f, -2f), files);
+        PlayedFiles.startAt(dir, "maps/old.map.json", new Vector3(7f, 1f, -2f), false, files);
         JsonValue start = read(files, "maps/old.map.json").get("objects").get(1);
         assertThat(start.get("position").asFloatArray()).containsExactly(7f, 1f, -2f);
         assertThat(start.has("parent")).as("else the place would be counted from the house").isFalse();
@@ -91,7 +91,10 @@ class PlayedFilesTest {
     void aMapWithoutThePlayersPlaceSaysSo() throws IOException {
         Files.writeString(dir.resolve("maps/old.map.json"), "{ \"version\": 1, \"objects\": [] }");
         Map<String, byte[]> files = PlayedFiles.of(dir, "manifest.json", List.of());
-        assertThatThrownBy(() -> PlayedFiles.startAt(dir, "maps/old.map.json", new Vector3(), files))
+        assertThatThrownBy(() -> PlayedFiles.startAt(dir, "maps/old.map.json", new Vector3(), false, files))
                 .hasMessageContaining("maps/old.map.json").hasMessageContaining("player");
+        PlayedFiles.startAt(dir, "maps/old.map.json", new Vector3(3f, 1f, 2f), true, files);
+        JsonValue start = PlayedFiles.player(read(files, "maps/old.map.json"));
+        assertThat(start.get("position").asFloatArray()).as("a piece of a land").containsExactly(3f, 1f, 2f);
     }
 }

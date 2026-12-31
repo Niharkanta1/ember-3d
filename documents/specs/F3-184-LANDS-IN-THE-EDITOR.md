@@ -1,6 +1,6 @@
 # F3-184 — Lands in the editor
 
-- Status: Ready; approved by the developer 2026-12-28 with the proposed answers and requirements ED-310 to 315
+- Status: Implemented 2027-01-01, not reviewed (approved 2026-12-28 with the proposed answers and ED-310 to 315)
 - Phase: 11, part C
 - Module / package: `ember-editor`, `ember-devtools`, `tools/asset-tools`
 - Depends on: F3-183, F3-114 to F3-116 (sculpting, layers, plants), F3-117 (baking)
@@ -80,3 +80,35 @@ part `lands`.
    edges; baking and checking.
 2. **Question: is a height picture enough to begin with?** *Proposed:* yes, 16 bit PNG as F3-114 reads, and hills by
    noise.
+
+## Implementation notes (2027-01-01)
+**Built**
+- `LandDocument`: the ground of up to 3 x 3 pieces as one terrain, so every tool of F3-114 to F3-116 works over the
+  edges and a stroke is one step. Saving cuts it into the pieces again and writes only those that changed, all or none
+  (`SafeWrite.writeAll`). Lakes and paths over several pieces are kept in the land's file (`editor`), in its own
+  coordinates.
+- `Lands`: which map is where; loads the pieces' groups for the editor; shows the neighbours of an open map.
+- `LandPanel`: the overview, its buttons, and the dialog *New land*. `LandFiles`: making lands and pieces, baking,
+  checking, mending, giving objects to neighbours.
+- `ember.land`: `LandBaker` (shared by the editor and `gradlew bakeLand`), and for tools `LandFar.fits`, `isThere`,
+  `isLike`, `colorAt`. `Terrain.layerColor` and `layerTexture`.
+- Playing a piece loads its group first, and puts the player where the view looks if the map has no spawn point.
+- After a crash the open ground of a land is offered like any other file.
+
+**Deviations**
+- One joined terrain instead of nine documents: edges are equal because there is only one height for both sides.
+- Navmeshes are not baked (ED-314): F3-183 builds them while playing.
+- *Give objects to neighbours* is a button for all objects outside instead of a question at each move. It writes the
+  neighbour's map at once.
+- *Check* looks at where an object stands, not at how far it reaches (ED-315): a tree that hangs over an edge is right.
+- *New land* is in *Open* beside *New terrain*, as every other new file; there is no menu *File > New*.
+- Names and the order of layers and plants can change only in a land of up to 3 x 3, where all pieces are open.
+- A red corner means other heights. New colours do not set it.
+- `LandCheckTest` and the baking in the editor are in `LandFilesTest`; `LandBakeTest` is that of the Gradle task.
+
+**Checked**
+- `gradlew check assembleDebug`: 3,817 tests, 0 failed, 6 skipped (2027-01-01).
+- `LandDocumentTest` 8, `LandFilesTest` 5, `LandBakeTest` 2, `PlayedFilesTest` 4: all pass.
+- Editor check part `lands`: no problems. A dab of 20 m shows after 3.6 ms, one of 100 m after 6.7 ms; 16 pieces are
+  baked in 18 ms.
+- `LandBaker` takes the bytes of pictures and not files: public engine classes do not show `FileHandle` (rule 11).
