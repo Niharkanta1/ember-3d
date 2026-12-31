@@ -1,6 +1,7 @@
 # F3-180 — Input for several players on one device
 
-- Status: Ready; approved by the developer 2026-12-28 with the proposed answers
+- Status: Implemented 2027-01-01, not reviewed by the developer yet (spec approved 2026-12-28); not tried with real
+  gamepads
 - Phase: 11, part B
 - Module / package: `ember-core` (`ember.input`), `kits/kit-gameplay` (`kit.character`, `kit.interaction`)
 - Depends on: F-005 and I-530 (gamepads, from Ember2D)
@@ -83,3 +84,31 @@ As the sketch.
 1. **Two gamepads of one model** may change places when plugged in again. Seats go by libGDX's unique ID where there
    is one.
 2. **Question: have you two gamepads to test with?** Without them only made up ones are checked, and the notes say so.
+
+## Implementation notes (2027-01-01)
+`PlayerInputs` (`ember.input`) with `DefaultPlayerInputs` and `SeatInput`: each seat has a small `DefaultInput` for its
+own keys or gamepad; mouse and touch are asked of the shared one. The shared input drives them, so the engine's phases
+are as before. Without seats and joining no gamepad is asked but the one used last, as today.
+
+| Criterion | Result |
+|---|---|
+| 1. Two gamepads and the keyboard, three figures | Yes, with made up gamepads |
+| 2. Pulled and plugged in again | Yes with made up ones; **not tried with real ones, on Windows or Android** |
+| 3. Demos as before | None was changed; all tests pass. None was played |
+| 4. One press of *join* | Seats one, and is swallowed in the seat's input until it is pressed again |
+| Four seats in 0.1 ms on the phone | 0.0007 ms a frame on the desktop, without garbage; not measured on the phone |
+
+**Decided here:**
+- `PlayerDeviceFound(seat)` is new: a second `PlayerJoined` would have games make a second hero.
+- A lost gamepad's seat can be taken back also while joining is off, by gamepads only.
+- Seats follow the shared input's bindings and contexts. Changing those, the touch layout or the capture hook on a seat
+  is an `UnsupportedOperationException` that names `context.input()`.
+- `seat(...)` by the game sends no event. Keyboard, mouse and touch are one device; `device(seat)` says `KEYBOARD`.
+- *Join* still acts in `context.input()` as any press: a lobby whose menu hears `PAD_A` sees it too.
+- `join` needs no change in `InputBindings`: an action of that name in the file is used, else the defaults.
+- `InteractionPrompt` needs nothing: give each person's their seat's input.
+
+**Checked:** `gradlew check assembleDebug`, exit 0: 3,740 tests, 0 failed, 6 skipped.
+
+**Open:** the developer was asked for two gamepads and has not answered. On the desktop a gamepad gets a new ID each time
+it is plugged in, so "the same" one is any free one.
