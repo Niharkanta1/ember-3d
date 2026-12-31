@@ -20,6 +20,8 @@ public final class Senses {
     public int mask = ~0;
     /** How long a target is remembered after it is lost from sight, seconds. */
     public float memorySeconds = 3f;
+    /** It changes to somebody else in sight only when they are so many metres nearer (F3-182); 0: to the nearest. */
+    public float steady;
     /** Seconds between looks (lookers are spread over it). */
     public float interval = 0.1f;
 

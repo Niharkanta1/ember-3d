@@ -164,6 +164,16 @@ class SplitScreenTest {
     }
 
     @Test
+    void partsForFiguresOfAScript() {
+        split.setPeople(3).update();
+        assertThat(views.size()).isEqualTo(3);
+        assertThat(part(2)).isEqualTo(new Rectangle(0f, 0f, 0.5f, 0.5f));
+        split.setPeople(-1).update();
+        assertThat(views.size()).isEqualTo(1);
+        assertThatThrownBy(() -> split.setPeople(5)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
     void onePictureForAll() {
         sit(0, 1);
         split.setSplit(false).update();

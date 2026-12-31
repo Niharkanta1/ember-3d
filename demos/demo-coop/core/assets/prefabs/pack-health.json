@@ -1,0 +1,19 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    0.45,
+    0.45,
+    0.45
+   ]
+  },
+  "Model": {
+   "asset": "model.barrel"
+  },
+  "Outline": {
+   "color": "#30d060ff",
+   "width": 3.5
+  }
+ }
+}

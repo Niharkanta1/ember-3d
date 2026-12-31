@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Model": {
+   "asset": "model.floor",
+   "material": "material.floor",
+   "instanced": true
+  }
+ }
+}

@@ -3,6 +3,7 @@
 With a second argument it is one run, which need not reach a goal. Reads the demo's results from the standard input
 and the display's times from the file named first.
 """
+import os
 import re
 import sys
 
@@ -10,7 +11,7 @@ ONE = len(sys.argv) > 2
 LEVELS = 1 if ONE else 3
 MEDIAN = 16.8   # milliseconds
 LONG = 20.0
-LATE = 1.0   # per cent of the pictures
+LATE = float(os.environ.get("EMBER_LATE", "1"))   # per cent of the pictures
 
 pictures = set()
 with open(sys.argv[1], encoding="utf-8", errors="replace") as file:

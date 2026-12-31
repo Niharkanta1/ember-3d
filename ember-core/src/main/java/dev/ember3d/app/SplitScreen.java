@@ -58,6 +58,7 @@ public final class SplitScreen implements SeatCameras, Disposable {
     private final Rectangle screen = new Rectangle();
     private SplitLayout layout = SplitLayout.SIDE_BY_SIDE;
     private boolean split = true;
+    private int people = -1;
     private float uiScale;
     /** What is on the screen: a bit for each seat, and others for the rest; -1 for nothing yet. */
     private int shown = -1;
@@ -111,6 +112,22 @@ public final class SplitScreen implements SeatCameras, Disposable {
     /** Whether the window is to be split; with one person there is nothing to see of it. */
     public boolean isSplit() {
         return split;
+    }
+
+    /**
+     * So many parts, for seats 0 and up, whoever sits there: for figures that a script plays. A negative number, the
+     * start value, follows the seats.
+     */
+    public SplitScreen setPeople(int count) {
+        if (count > PlayerInputs.MOST) {
+            throw new IllegalArgumentException("There are " + PlayerInputs.MOST + " seats, not " + count);
+        }
+        people = count;
+        return this;
+    }
+
+    private boolean isShown(int seat) {
+        return people < 0 ? seats.isTaken(seat) : seat < people;
     }
 
     /** Size of the HUDs in their parts, 1 as the scene's UI; 0, the start value, makes them smaller with their part. */
@@ -177,9 +194,9 @@ public final class SplitScreen implements SeatCameras, Disposable {
         int taken = 0;
         int pointing = -1;
         for (int i = 0; i < PlayerInputs.MOST; i++) {
-            if (seats.isTaken(i)) {
+            if (isShown(i)) {
                 taken |= 1 << i;
-                pointing = seats.device(i) != InputDevice.GAMEPAD ? i : pointing;
+                pointing = seats.isTaken(i) && seats.device(i) != InputDevice.GAMEPAD ? i : pointing;
             } else {
                 focused[i] = false;
             }
@@ -256,7 +273,7 @@ public final class SplitScreen implements SeatCameras, Disposable {
     /** From shares of the window to the UI's units. The notches at the window's edges are kept free. */
     private void placeHud(int seat) {
         Table table = huds[seat];
-        table.setVisible(seats.isTaken(seat));
+        table.setVisible(isShown(seat));
         Rectangle p = places[seat];
         Viewport viewport = ui.stage().getViewport();
         float width = viewport.getWorldWidth();

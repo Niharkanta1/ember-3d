@@ -34,7 +34,7 @@ public final class GroupCameraSystem extends EntitySystem {
         super(Phase.LATE, world.family(GroupCamera.class));
         this.camera = Objects.requireNonNull(camera, "camera");
         this.time = Objects.requireNonNull(time, "time");
-        this.guard = new RigGuard(world);
+        this.guard = new RigGuard(world, true);   // its own rig is for all; others may be for their seats
     }
 
     @Override

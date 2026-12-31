@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "Co-op",
+  "core": ":demos:demo-coop:core",
+  "project": "dev.ember3d.demo.coop.CoopProject"
+}

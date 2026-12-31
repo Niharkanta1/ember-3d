@@ -1,0 +1,34 @@
+{
+ "version": 1,
+ "factors": [
+  1,
+  1.6,
+  2.2,
+  2.8
+ ],
+ "mostAlive": 12,
+ "groupSeconds": 5,
+ "waves": [
+  {
+   "chasers": 62,
+   "shooters": 10,
+   "spreaders": 0
+  },
+  {
+   "chasers": 62,
+   "shooters": 20,
+   "spreaders": 6
+  },
+  {
+   "chasers": 68,
+   "shooters": 28,
+   "spreaders": 12
+  },
+  {
+   "chasers": 30,
+   "shooters": 10,
+   "spreaders": 0,
+   "boss": true
+  }
+ ]
+}

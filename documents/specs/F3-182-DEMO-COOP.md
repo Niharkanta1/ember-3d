@@ -1,6 +1,6 @@
 # F3-182 — `demo-coop`: the arena for up to four
 
-- Status: Ready; approved by the developer 2026-12-28 with the proposed answers
+- Status: Implemented 2027-01-01, not reviewed; approved by the developer 2026-12-28 with the proposed answers
 - Phase: 11, part B
 - Module / package: new `demos/demo-coop` (core, desktop, android); rules that prove themselves go to
   `kits/kit-gameplay`
@@ -77,3 +77,39 @@ phone runs.
 1. **Question: how much harder with more people?** *Proposed:* enemies × 1, 1.6, 2.2 and 2.8; their strength stays.
 2. **Question: a demo of its own, or co-op in `ember-shooter`?** *Proposed:* a demo. The game's rooms, saves and
    locked doors are all made for one, and its own full run by hand is still open.
+
+## Implementation notes (2027-01-01)
+**Built**
+- `demos/demo-coop`: `CoopGame` has the rules without picture and input, so tests, script and people play the same
+  game; `CoopScene` the picture, `Lobby` and `LobbyScene` the seats, `CoopBot` the scripted people, `CoopWaves` reads
+  `data/waves.json`, `Yard` reads `map.yard`, an ordinary map that the editor opens.
+- **Kit:** `Downed`, `DownedSystem`, `WentDown`, `StoodUp`, and `HelpTooLate` for when the 20 s are over;
+  `Senses.steady`, the metres that somebody else must be nearer before an enemy changes whom it is after (0 as before).
+- **Engine:** `SplitScreen.setPeople(n)` shows parts for figures that a script plays.
+- `tools/dev-scripts/phone-coop.sh`.
+
+**Deviations**
+- `new Downed()` instead of `new Downed.Rules()`: it holds the rules and the state, as `Health` does.
+- Time does not pass for who lies while somebody helps. Who was not helped in time stands up with the next wave, with
+  half the health: nobody has to watch for minutes.
+- More people also bring the groups faster, so that a game is about as long for four as for one: 6½ to 7 minutes
+  by script, not 8.
+- Who joins while nobody else is in comes in at once.
+- Choosing the camera and the volume is in the lobby; the camera also with C while playing. They are not saved.
+
+**Measured** (limits in brackets)
+| | Median | Over 20 ms | Longest |
+|---|---|---|---|
+| Desktop, four people in four parts, 40 enemies (60 frames a second) | 5.5 ms | 0% | 7.8 ms |
+| Phone, two people, one picture, 30 enemies, *Medium* (2%) | 16.7 ms | 0 of 2,401 pictures | 17.4 ms |
+| Phone, two people in two parts, the same (none) | 16.7 ms | 2 of 2,398 | 33.4 ms |
+
+The phone's are display times, 40 s each. The engine's own work was 14.8 ms in the median: there is little room left.
+
+**Checked:** `CoopRunTest` (one to four people to the end; lost with nobody helping; coming and leaving during a wave),
+`CoopLobbyTest`, `DownedSystemTest`, `PerceptionSystemTest`; pictures `F3-182-one-picture.jpg` and `F3-182-split.jpg`; lobby
+and first wave on the phone by touch. `gradlew -q check assembleDebug --continue`: 3,781 tests, 0 failed, 6 skipped.
+
+**Found by it:** `GroupCameraSystem` warned of several cameras although each had its own seat; fixed.
+
+**Not checked:** criterion 2, two people with two devices (the developer), and real gamepads at all.

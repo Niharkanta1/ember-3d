@@ -1,0 +1,26 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    0.5,
+    0.5,
+    0.5
+   ]
+  },
+  "Model": {
+   "asset": "model.block",
+   "material": "material.cover"
+  },
+  "Outline": {
+   "width": 2.5
+  },
+  "Collider": {
+   "shape": "BOX",
+   "halfX": 2,
+   "halfZ": 2,
+   "minY": 0,
+   "maxY": 4
+  }
+ }
+}
