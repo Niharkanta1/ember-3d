@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "name": "Wilds demo",
+  "core": ":demos:demo-wilds:core",
+  "project": "dev.ember3d.demo.wilds.WildsProject",
+  "startMap": "map.wilds-4-6"
+}

@@ -1,0 +1,8 @@
+{
+  "version": 5,
+  "environment": "env.wilds",
+  "objects": [
+    { "name": "beacon-south", "prefab": "prefab.beacon", "position": [-32, 11.98, -58], "rotation": [0, 0, 0], "scale": 1 }
+  ],
+  "terrain": { "map": "terrain.wilds-5-6" }
+}

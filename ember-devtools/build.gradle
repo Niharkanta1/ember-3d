@@ -46,5 +46,6 @@ tasks.withType(Test).configureEach {   // test and timingTest (F3-175)
     inputs.dir(rootProject.file('demos/demo-racing/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(rootProject.file('demos/demo-strategy/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(rootProject.file('demos/demo-sim/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.file('demos/demo-wilds/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.property('writeLevels', System.getenv('EMBER_WRITE_LEVELS') ?: '')
 }

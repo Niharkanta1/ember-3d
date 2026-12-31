@@ -1,0 +1,15 @@
+{
+ "version": 1,
+ "like": "terrain.wilds",
+ "data": "heights.wilds-3-5",
+ "plants": "plants.wilds-3-5",
+ "waters": [
+  {
+   "height": 0.0,
+   "from": [
+    -64.0,
+    -64.0
+   ]
+  }
+ ]
+}

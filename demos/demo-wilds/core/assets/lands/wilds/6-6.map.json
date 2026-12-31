@@ -1,0 +1,6 @@
+{
+  "version": 5,
+  "environment": "env.wilds",
+  "objects": [],
+  "terrain": { "map": "terrain.wilds-6-6" }
+}

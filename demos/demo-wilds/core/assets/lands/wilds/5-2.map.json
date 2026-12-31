@@ -1,0 +1,9 @@
+{
+  "version": 5,
+  "environment": "env.wilds",
+  "objects": [
+    { "name": "beacon-glade", "prefab": "prefab.beacon", "position": [43, 11.61, -23], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "chest-glade", "prefab": "prefab.chest", "position": [52, 11.84, -31], "rotation": [220, 0, 0], "scale": 1 }
+  ],
+  "terrain": { "map": "terrain.wilds-5-2" }
+}

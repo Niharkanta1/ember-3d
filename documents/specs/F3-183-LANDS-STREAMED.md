@@ -125,4 +125,5 @@ through three pieces), `LandBodiesTest` (rays and a rolling ball over an edge, w
 and 5 by these and S3-15. The full
 `check assembleDebug` of 2027-01-01: 3,802 tests, 0 failed, 6 skipped.
 
-**Not checked here:** the streamer itself on the phone, and criterion 4 in a game. `demo-wilds` (F3-185) does both.
+**Not checked here:** the streamer itself on the phone, and criterion 4 in a game. `demo-wilds` (F3-185) did both on
+2027-01-01: criterion 4 is met. On the phone single frames load for longer than 4 ms, without late pictures.

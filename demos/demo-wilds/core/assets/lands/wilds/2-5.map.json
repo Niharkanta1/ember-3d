@@ -1,0 +1,8 @@
+{
+  "version": 5,
+  "environment": "env.wilds",
+  "objects": [
+    { "name": "chest-lake", "prefab": "prefab.chest", "position": [-40, 7.36, 4], "rotation": [45, 0, 0], "scale": 1 }
+  ],
+  "terrain": { "map": "terrain.wilds-2-5" }
+}

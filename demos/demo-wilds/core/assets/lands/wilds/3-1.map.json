@@ -1,0 +1,8 @@
+{
+  "version": 5,
+  "environment": "env.wilds",
+  "objects": [
+    { "name": "chest-north", "prefab": "prefab.chest", "position": [24, 11.22, 20], "rotation": [0, 0, 0], "scale": 1 }
+  ],
+  "terrain": { "map": "terrain.wilds-3-1" }
+}

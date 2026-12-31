@@ -717,8 +717,8 @@ The parts do not need each other, so each can be approved, put off or dropped by
 | S3-15 Can a land of 1 to 2 km be streamed on the phone? | spike | C | Run 2027-01-01: yes, not reviewed (`spikes/S3-15-LARGE-LANDS.md`) | the phone |
 | I3-1880 Lands: large terrain loaded piece by piece | F3-183 | C | Implemented 2027-01-01, not reviewed | S3-15 |
 | I3-1890 Lands in the editor | F3-184 | C | Implemented 2027-01-01, not reviewed | I3-1880 |
-| I3-1900 `demo-wilds`: one kilometre without a loading picture | F3-185 | C | Approved 2026-12-28 | I3-1890 |
-| G3-11 Guide chapter `11-together-and-far.md` | — | gate | — | the parts that are approved |
+| I3-1900 `demo-wilds`: one kilometre without a loading picture | F3-185 | C | Implemented 2027-01-01, not reviewed; not played by hand yet | I3-1890 |
+| G3-11 Guide chapter `11-together-and-far.md` | — | gate | Written 2027-01-01, not read by the developer; the gate waits for that | the parts that are approved |
 
 **Order:** A as listed, then B, then C. I3-1800 comes first, since every later task ends with a full test run. I3-1810 and
 I3-1830 begin by measuring; if the phone is within the limits already, they end there.

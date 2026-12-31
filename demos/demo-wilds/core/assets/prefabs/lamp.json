@@ -1,0 +1,10 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.lamp", "material": "material.tiles" }
+ },
+ "children": [
+  { "name": "bulb", "components": { "Model": { "asset": "model.bulb", "material": "material.panes" } } }
+ ]
+}

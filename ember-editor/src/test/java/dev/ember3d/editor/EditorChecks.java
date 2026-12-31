@@ -429,6 +429,11 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("wilds".equals(System.getProperty("ember.checks.part"))) {   // F3-185: its land opens and plays
+            wilds();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("sim".equals(System.getProperty("ember.checks.part"))) {   // F3-152, criterion 4
             colonyMap();
             then(() -> Gdx.app.exit());
@@ -3166,6 +3171,24 @@ public final class EditorChecks {
             after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
             after(20, () -> { });
         }
+    }
+
+    /** The village's piece of the large demo opens without problems, and plays. */
+    private void wilds() {
+        open("demo-wilds");
+        steps.add(new Step(() -> frames >= 60 && program.host() != null && program.activeId() != null, () ->
+                program.activate("map.wilds-4-6")));
+        after(60, () -> expect(program.host().tools().editing() && "map.wilds-4-6".equals(program.activeId())
+                && mapProblems().isEmpty() && mapWarnings().isEmpty(), "the village opens: " + mapProblems()
+                + mapWarnings()));
+        after(3, () -> command("scene.frameAll"));
+        picture("wilds-village", 40);
+        after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+        steps.add(new Step(() -> frames > 900 || frames > 3 && program.play().isShown(), () -> { }));
+        after(60, () -> expect(program.play().isRunning(), "the land must play: " + program.play().error()));
+        picture("wilds-played", 300);
+        after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+        after(20, () -> { });
     }
 
     /** The valley of the colony demo opens without problems, takes a field more, and plays. */

@@ -110,6 +110,9 @@ include 'demos:spike-s3-07:android'
 include 'demos:demo-coop:core'     // Phase 11: the arena for one to four people (I3-1870, F3-182)
 include 'demos:demo-coop:desktop'
 include 'demos:demo-coop:android'
+include 'demos:demo-wilds:core'    // Phase 11 exit demo: one kilometre without a loading picture (I3-1900, F3-185)
+include 'demos:demo-wilds:desktop'
+include 'demos:demo-wilds:android'
 include 'demos:spike-s3-08:core'      // spike S3-08, the Phase 3 generation and persistence budgets (throwaway)
 include 'demos:spike-s3-08:desktop'
 include 'demos:spike-s3-08:android'
