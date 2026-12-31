@@ -25,6 +25,8 @@ public final class NavMeshDemo {
         public NavDemoRun run;
         /** In how many steps each agent of a crowd plans once (F3-174): more on phones. */
         public int planEvery = 1;
+        /** Whether the Crowd's agents look for shorter ways (F3-179). */
+        public boolean shortcuts = true;
         /** Null where the platform does not tell of garbage collections. */
         public Collector collector;
     }

@@ -260,6 +260,14 @@ Each agent then looks for its next corner and its way past the others in every t
 All of them still move in every step. They answer to each other up to two steps (33 ms) later, and in a dense crowd two
 may press a little closer together for a moment. The setting goes from 1, every step, to 4. Section 13 has the times.
 
+**Shorter ways.** Two switches of `CrowdAgent`, both off by default, have an agent look for a shorter way as it walks:
+- `optimiseOverTime` looks about twice a second through the next part of the way. Switch it on where ways open while
+  agents walk, as when crates break: in a test an agent then took the door that had just opened and walked 28 m, not 64.
+- `optimiseBySight` walks straight to the next corner where it can see it. In open ground that saves next to nothing
+  (0.3% of the metres), since the way found at first is nearly the shortest already.
+
+Both together cost the phone about 0.1 ms a step for 50 agents that plan in turns.
+
 A crowd is for some dozens of agents. For hundreds of hunters take the grid's swarm.
 
 ## 9. Doors, crates and other changes
@@ -288,9 +296,10 @@ A world that is made while you walk has no level to bake. Its tiles are built ar
 ```java
 NavMesh mesh = new NavMesh(settings, worldBounds);      // empty
 NavBuilds builds = new NavBuilds(settings);
-GroundNavSource source = new GroundNavSource(ground, settings).setProps(groundBuilder);
+GroundNavSource source = new GroundNavSource(ground, settings).setProps(groundBuilder).watchProps(world);
 NavStreamer streamer = new NavStreamer(mesh, source, builds, events);
 // each frame, after the world's own streamer:
+source.update(dt);
 streamer.update(player.x, player.z);
 ```
 - `settings` is a `NavMeshSettings`; its default values suit the kit's ground and a walker 1.8 m tall.
@@ -299,6 +308,9 @@ streamer.update(player.x, player.z);
 - **Send walkers off when their ground is there:** `streamer.ready(x, z)`. The demo sets its teams up when all tiles
   near the player are in.
 - Water is `NavAreas.WATER` down to 0.9 m and closed below that.
+- **`watchProps`** opens the ground where a crate is smashed, within half a second or so, and closes it where a pushed
+  one comes to lie once it has moved 0.5 m. A tile is built again at most every half second, and for things that move
+  one tile in half a second altogether, so that a rolling barrel does not keep the builder busy.
 - Hand-made places with solids of their own are passed with `setPlaces`; Tumble Valley's test `ValleyNavMeshTest` does.
 - **Jumps and drops** over banks and ditches are found if you ask for them:
 
@@ -360,8 +372,8 @@ Times are medians unless they say otherwise. The game kept 60 frames a second in
 times between two frames were over 20 ms.
 
 **What it means for a game:** plan for about 0.04 ms a step for each crowd agent on such a phone with `setPlanEvery(3)`,
-and 0.06 ms without. Leave out of the crowd who does not need it: a walker alone, or the grid's swarm. `optimiseBySight`
-and `optimiseOverTime` have no effect. Your own numbers come from the demo's scripted runs:
+and 0.06 ms without. Leave out of the crowd who does not need it: a walker alone, or the grid's swarm. Your own numbers
+come from the demo's scripted runs:
 ```powershell
 .\gradlew.bat :demos:demo-navmesh:desktop:run --args="--run crowd --agents 50 --minutes 2 --exit"
 ```
@@ -381,7 +393,8 @@ On the phone `demos/demo-navmesh/dev/phone-budgets.sh` plays all of them and kee
 - **Ladders and doors are not found by themselves,** only jumps and drops, and those only if asked for (section 10).
 - **Crowds do not always repeat exactly,** and searches and crowds make garbage. No collection stopped the game in the
   phone's runs.
-- **A prop that is broken or pushed away** on generated ground stays closed until its tile is built again.
+- **A felled tree** on generated ground stays closed until its tile is built again; so does every prop without
+  `watchProps`.
 - **Characters with physics** (chapter 05) have not been tried on a navmesh in a demo or test: both move theirs over
   heights and planar collision.
 - **Phone rounds:** the numbers above are from one round, not three.

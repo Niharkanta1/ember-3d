@@ -64,6 +64,8 @@ final class StepAgent {
     final float[] targetPos = new float[3];
     boolean targetReplan;
     float targetReplanTime;
+    /** Seconds since it last looked for a shorter way. */
+    float sinceShorter;
     /** The search under way for it; null for none. */
     StepPaths.Request request;
     final CrowdAgentAnimation animation = new CrowdAgentAnimation();

@@ -1,6 +1,7 @@
 # F3-179 — Navmeshes: links found, ground reopened, shortcuts that work
 
-- Status: I3-1840 implemented 2026-12-29, not reviewed by the developer yet; I3-1841 open (spec approved 2026-12-28)
+- Status: I3-1840 implemented 2026-12-29, I3-1841 2027-01-01; not reviewed by the developer yet (spec approved
+  2026-12-28)
 - Phase: 11, part A
 - Module / package: `ember-nav`, `kits/kit-nav`, `demos/demo-navmesh`, `ember-editor` (one switch)
 - Depends on: F3-095 to F3-100, F3-174
@@ -127,3 +128,30 @@ which ground of the usual 0.9 m can pass at a corner. That was so before links. 
 - The editor's switch is tested through its files and by compiling, not by clicking.
 - The Ground scene ran on the phone for 30 s: 2.5% of frames over 20 ms, within the 1.7 to 3.7% of before. How the
   jumps look is the developer's to judge.
+
+## Implementation notes: I3-1841 (2027-01-01)
+**Ground.** `GroundNavSource.watchProps(world)` and `update(dt)` each frame. `GroundBuilder.madeOf(area)` is new: the
+props and place objects with their entities. Each prop is looked at every 0.2 s (`WatchedProps`, `kit.nav`).
+
+**Shortcuts.** `CrowdStep` has Detour's two searches with a merge of its own; the fault was in recast4j's
+`PathCorridor`, not in `StepPaths` as the scope says. A straight line over dearer ground (water) than the way has is not
+taken; Detour does take it. Both switches are false by default; the demo's agents have them on.
+
+| Criterion | Result |
+|---|---|
+| 3. A broken crate opens within 1 s | Yes, tile built included. With Tumble Valley's own ground: all 98 breakable props checked, 79 scattered and 19 of places |
+| 3. A rolling crate: at most 2 tiles a second | Yes, also over the corner of four tiles |
+| 4. 3% fewer metres in an open field | **Missed: 0.1 to 0.5%.** The ways found at first are within 2% of the shortest, so there is no 3% to save. Nobody arrives later |
+| 50 agents on the phone under 2 ms, `setPlanEvery(3)` | Two runs each: 1.90 and 1.98 ms with shortcuts, 1.80 and 1.82 ms without. **Only just** |
+
+**Where shortcuts do pay:** when a way opens after the agent has set out. With a door that opens a second later, an agent
+walks 28 m instead of 64 with `optimiseOverTime`; `optimiseBySight` alone does not find it.
+
+**Decided here:** the limit of one tile in 0.5 s holds for each tile, and for all moving props together. What breaks is
+not held up by what moves. A pushed prop is closed where it lies.
+
+**Open:**
+- Felled trees do not open the ground; the spec speaks of props.
+- The Ground scene had 4.9% of frames over 20 ms in an 18 s run (2.5% on 2026-12-29). The Crowd without shortcuts gave
+  3.3 and 6.0% in the same hour, so the phone itself varied; not looked into further.
+- No prop of `demo-navmesh` breaks, so opening the ground was not watched in a running game.

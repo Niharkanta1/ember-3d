@@ -342,7 +342,7 @@ public final class NavCrowd implements Disposable {
         checkSettings(m.entity, a);
         Walker w = m.walker;
         crowd.set(w, a.radius, a.height, a.maxSpeed, a.maxAcceleration, a.separationWeight, a.avoidance.ordinal(),
-                a.filter, a.anticipateTurns, a.separate);
+                a.filter, a.anticipateTurns, a.separate, a.optimiseBySight, a.optimiseOverTime);
     }
 
     private void checkSettings(int entity, CrowdAgent agent) {

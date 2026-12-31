@@ -25,6 +25,8 @@ public final class MeshCrowd {
 
     /** Neighbours within so many radii are looked at. */
     private static final float NEIGHBOUR_RADII = 12f;
+    /** So many radii ahead a walker may see a shorter way. */
+    private static final float SIGHT_RADII = 30f;
     private static final int SEARCH_NODES = 2048;
     /** Searches of our own in one step, and seconds between two of one walker. */
     private static final int SEARCHES_A_STEP = 2;
@@ -98,19 +100,22 @@ public final class MeshCrowd {
     }
 
     public void set(Walker w, float radius, float height, float speed, float acceleration, float separation,
-            int avoidance, int filter, boolean anticipate, boolean separate) {
+            int avoidance, int filter, boolean anticipate, boolean separate, boolean bySight, boolean overTime) {
         CrowdAgentParams params = w.params;
         params.radius = radius;
         params.height = height;
         params.maxSpeed = speed;
         params.maxAcceleration = acceleration;
         params.collisionQueryRange = radius * NEIGHBOUR_RADII;
+        params.pathOptimizationRange = radius * SIGHT_RADII;
         params.separationWeight = separation;
         params.obstacleAvoidanceType = avoidance;
         params.queryFilterType = filter;
         params.updateFlags = CrowdAgentParams.DT_CROWD_OBSTACLE_AVOIDANCE
                 | (anticipate ? CrowdAgentParams.DT_CROWD_ANTICIPATE_TURNS : 0)
-                | (separate ? CrowdAgentParams.DT_CROWD_SEPARATION : 0);
+                | (separate ? CrowdAgentParams.DT_CROWD_SEPARATION : 0)
+                | (bySight ? CrowdAgentParams.DT_CROWD_OPTIMIZE_VIS : 0)
+                | (overTime ? CrowdAgentParams.DT_CROWD_OPTIMIZE_TOPO : 0);
     }
 
     /** Puts a walker on the nearest point of the mesh, at most {@code side} metres off; it keeps its orders. */

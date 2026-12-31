@@ -29,7 +29,7 @@ class GroundTeamsTest {
                 assertThat(teams.blue.size).isEqualTo(GroundTeams.EACH);
                 Workers.first();
                 for (int i = 0; i < 30_000 && !land.navStreamer.complete(); i++) {
-                    land.update(camp.x, camp.z);
+                    land.update(camp.x, camp.z, 1f / 60f);
                     Thread.sleep(1);
                 }
                 assertThat(land.complete(camp.x, camp.z)).isTrue();
@@ -37,7 +37,7 @@ class GroundTeamsTest {
                 float blue = -1f;
                 int most = GroundTeams.EACH - 2;   // the last ones stand behind the others
                 for (int step = 0; step < 40 * 60 && (red < 0f || blue < 0f); step++) {
-                    land.update(camp.x, camp.z);
+                    land.update(camp.x, camp.z, 1f / 60f);
                     teams.update(player, HeadlessDemo.STEP);
                     demo.step();
                     red = red < 0f && teams.reached(teams.red, player) >= most ? step / 60f : red;

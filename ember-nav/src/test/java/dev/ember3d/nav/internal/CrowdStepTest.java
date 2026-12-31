@@ -90,7 +90,9 @@ class CrowdStepTest {
             System.arraycopy(at, 0, agent.npos, 0, 3);
             agent.state = CrowdAgent.CrowdAgentState.DT_CROWDAGENT_STATE_WALKING;
             theirs.agents.add(agent);
-            agents.add(ours.add(search.polygon, at, params(i)));
+            CrowdAgentParams p = params(i);   // Detour's shortcuts have no effect (F3-179), ours would
+            p.updateFlags &= ~(CrowdAgentParams.DT_CROWD_OPTIMIZE_VIS | CrowdAgentParams.DT_CROWD_OPTIMIZE_TOPO);
+            agents.add(ours.add(search.polygon, at, p));
         }
         float farthest = 0f;
         float walked = 0f;

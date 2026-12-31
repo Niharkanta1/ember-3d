@@ -26,6 +26,7 @@ import org.recast4j.detour.ClosestPointOnPolyResult;
 import org.recast4j.detour.FindNearestPolyResult;
 import org.recast4j.detour.NavMesh;
 import org.recast4j.detour.NavMeshQuery;
+import org.recast4j.detour.RaycastHit;
 import org.recast4j.detour.Result;
 import org.recast4j.detour.StraightPathItem;
 import org.recast4j.detour.crowd.CrowdAgent.CrowdAgentState;
@@ -39,8 +40,8 @@ import org.recast4j.detour.crowd.CrowdAgentParams;
  * moving, keeping to the mesh and being pushed apart are done for all in every step.
  *
  * <p>Changed from Detour: neighbours and velocities are looked for without making objects; ways are looked over when
- * something changed, not in every step; and the ways are not shortened by sight or over time, since recast4j 1.5.12
- * searches for that and then throws the result away (it compares boxed numbers by identity).
+ * something changed, not in every step; and ways are shortened by sight and over time by code of its own (F3-179),
+ * since recast4j 1.5.12 searches for that and then throws the result away.
  */
 final class CrowdStep {
 
@@ -49,6 +50,9 @@ final class CrowdStep {
     private static final int LOOK_AHEAD = 10;
     private static final float REPLAN_SECONDS = 1f;
     private static final int FIRST_TRY = 20;
+    /** Between two looks for a shorter way, and how much of the mesh such a look may see. */
+    private static final float SHORTER_SECONDS = 0.5f;
+    private static final int SHORTER_NODES = 32;
     private static final int PUSHES = 4;
     private static final int END = NavMeshQuery.DT_STRAIGHTPATH_END;
     private static final int LINK = NavMeshQuery.DT_STRAIGHTPATH_OFFMESH_CONNECTION;
@@ -231,11 +235,15 @@ final class CrowdStep {
                 findNear(a);
             }
         }
+        shortenOne(dt);
         for (int i = 0; i < agents.size(); i++) {
             StepAgent a = agents.get(i);
             if (a.walks() && a.hasGoal()) {
                 if (a.planNow) {
                     a.corners = a.corridor.findCorners(CORNERS, query, filter(a));
+                    if ((a.params.updateFlags & CrowdAgentParams.DT_CROWD_OPTIMIZE_VIS) != 0) {
+                        shortenBySight(a);
+                    }
                 }
                 reachLink(a);
             }
@@ -467,6 +475,101 @@ final class CrowdStep {
         forgetWalls(a);
         a.planNow = true;
         a.unsure = true;
+    }
+
+    // ---- Shortcuts -----------------------------------------------------------------------------------------
+
+    /** Leaves out polygons of the way that it need not walk through to its next corner. */
+    private void shortenBySight(StepAgent a) {
+        if (a.corners.isEmpty() || a.corridor.getPathCount() < 3) {
+            return;
+        }
+        float[] at = a.corridor.getPos();
+        float[] to = a.corners.get(Math.min(1, a.corners.size() - 1)).getPos();
+        float x = to[0] - at[0];
+        float z = to[2] - at[2];
+        float distance = (float) Math.sqrt(x * x + z * z);
+        if (distance < 0.01f) {
+            return;
+        }
+        float reach = Math.min(distance + 0.01f, a.params.pathOptimizationRange) / distance;
+        float[] goal = {at[0] + x * reach, at[1] + (to[1] - at[1]) * reach, at[2] + z * reach};
+        Result<RaycastHit> cast = query.raycast(a.corridor.getFirstPoly(), at, goal, filter(a), 0, 0L);
+        if (cast.succeeded() && cast.result.t > 0.99f && !dearer(cast.result.path, a)) {
+            startWith(a, cast.result.path);
+        }
+    }
+
+    /** Whether a straight line leads over ground that costs more than any on the way, as water it goes round. */
+    private boolean dearer(List<Long> line, StepAgent a) {
+        PolyFilter filter = filter(a);
+        List<Long> way = a.corridor.getPath();
+        float most = 0f;
+        for (int i = 0; i < way.size(); i++) {
+            most = Math.max(most, cost(way.get(i), filter));
+        }
+        for (int i = 1; i < line.size(); i++) {
+            if (cost(line.get(i), filter) > most) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private float cost(long polygon, PolyFilter filter) {
+        Result<Integer> area = mesh.getPolyArea(polygon);
+        return area.succeeded() ? filter.cost(area.result) : 0f;
+    }
+
+    /** The one of those who plan that has waited longest looks for a shorter way through its next polygons. */
+    private void shortenOne(float dt) {
+        StepAgent who = null;
+        for (int i = 0; i < agents.size(); i++) {
+            StepAgent a = agents.get(i);
+            if (!a.walks() || a.targetState != MoveRequestState.DT_CROWDAGENT_TARGET_VALID
+                    || (a.params.updateFlags & CrowdAgentParams.DT_CROWD_OPTIMIZE_TOPO) == 0) {
+                continue;
+            }
+            a.sinceShorter += dt;
+            if (a.planNow && a.sinceShorter >= SHORTER_SECONDS
+                    && (who == null || a.sinceShorter > who.sinceShorter)) {
+                who = a;
+            }
+        }
+        if (who == null) {
+            return;
+        }
+        who.sinceShorter = 0f;
+        List<Long> way = who.corridor.getPath();
+        if (way.size() < 3) {
+            return;
+        }
+        query.initSlicedFindPath(way.get(0), way.get(way.size() - 1), who.corridor.getPos(),
+                who.corridor.getTarget(), filter(who), 0);
+        query.updateSlicedFindPath(SHORTER_NODES);
+        Result<List<Long>> found = query.finalizeSlicedFindPathPartial(way);
+        if (found.succeeded()) {
+            startWith(who, found.result);
+        }
+    }
+
+    /**
+     * Goes along {@code start} up to the farthest polygon of the way that is in it, then on as before. Detour's own is
+     * in recast4j, but compares the numbers as objects, which are never the same.
+     */
+    private static void startWith(StepAgent a, List<Long> start) {
+        List<Long> way = a.corridor.getPath();
+        for (int i = way.size() - 1; i > 0; i--) {
+            int common = start.lastIndexOf(way.get(i));
+            if (common > 0) {
+                if (common < i || !way.subList(0, i).equals(start.subList(0, common))) {
+                    way.subList(0, i).clear();
+                    way.addAll(0, start.subList(0, common));
+                    a.unsure = true;
+                }
+                return;
+            }
+        }
     }
 
     // ---- Planning ------------------------------------------------------------------------------------------

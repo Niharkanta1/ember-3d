@@ -44,10 +44,16 @@ public final class CrowdAgent {
     public Mode mode = Mode.MOVE_ENTITY;
     /** Rounds corners instead of walking right up to them. */
     public boolean anticipateTurns = true;
-    /** Meant to cut corners it can see past; has no effect: recast4j 1.5.12 drops what it finds (F3-174). */
-    public boolean optimiseBySight = true;
-    /** Meant to look now and then for a shorter way near by; has no effect, as {@link #optimiseBySight}. */
-    public boolean optimiseOverTime = true;
+    /**
+     * Whenever it plans, looks whether it can walk straight to its next corner past polygons of its way: straighter
+     * ways in open places, for a ray each time (F3-179).
+     */
+    public boolean optimiseBySight;
+    /**
+     * Looks about twice a second for a shorter way through the next polygons, as after a crowd has pushed it aside;
+     * a short search each time, one agent of the crowd in a step (F3-179).
+     */
+    public boolean optimiseOverTime;
     /** Keeps apart from the others before they touch. */
     public boolean separate = true;
 

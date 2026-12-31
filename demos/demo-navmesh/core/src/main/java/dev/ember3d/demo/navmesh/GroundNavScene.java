@@ -81,7 +81,7 @@ final class GroundNavScene extends NavDemoScene {
     private void follow(float delta) {
         Vector3 p = world().get(player, Transform.class).position;
         context().renderer().seeThrough().setFocus(p.x, p.y + 1f, p.z);
-        land.update(p.x, p.z);
+        land.update(p.x, p.z, delta);
         if (!started && land.complete(p.x, p.z)) {   // the mesh's first tiles are there
             started = true;
             teams.setUp(player);

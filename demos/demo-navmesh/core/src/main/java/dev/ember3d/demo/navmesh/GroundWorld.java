@@ -66,6 +66,7 @@ final class GroundWorld implements Disposable, FloorCharacters.Floors {
     final NavMesh mesh;
     final NavBuilds builds;
     final NavStreamer navStreamer;
+    private final GroundNavSource source;
     final Vector3 camp = new Vector3();
     private final WaterSheets water;
     private final NavBudgetMeter meter;
@@ -105,7 +106,8 @@ final class GroundWorld implements Disposable, FloorCharacters.Floors {
         mesh = new NavMesh(settings, new BoundingBox(new Vector3(-REACH, -50f, -REACH),
                 new Vector3(REACH, 100f, REACH)));
         builds = new NavBuilds(settings);
-        navStreamer = new NavStreamer(mesh, new GroundNavSource(ground, settings).setProps(builder), builds, events);
+        source = new GroundNavSource(ground, settings).setProps(builder).watchProps(world);
+        navStreamer = new NavStreamer(mesh, source, builds, events);
         navStreamer.keepRadius = 48f;
         navStreamer.dropRadius = 80f;
     }
@@ -118,9 +120,10 @@ final class GroundWorld implements Disposable, FloorCharacters.Floors {
     }
 
     /** Each frame: ground, grid and mesh follow the player. */
-    void update(float x, float z) {
+    void update(float x, float z, float delta) {
         streamer.update(x, z);
         grid.update(x, z);
+        source.update(delta);
         int before = mesh.version();
         long start = System.nanoTime();
         navStreamer.update(x, z);

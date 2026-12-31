@@ -3,6 +3,7 @@
  "components": {
   "Transform": {},
   "Model": { "asset": "model.pawn-green" },
-  "CrowdAgent": { "mode": "MOVE_ENTITY", "radius": 0.4, "maxSpeed": 3.5, "arrivalDistance": 1 }
+  "CrowdAgent": { "mode": "MOVE_ENTITY", "radius": 0.4, "maxSpeed": 3.5, "arrivalDistance": 1, "optimiseBySight": true,
+    "optimiseOverTime": true }
  }
 }

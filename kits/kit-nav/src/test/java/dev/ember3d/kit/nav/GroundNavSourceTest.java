@@ -3,13 +3,19 @@ package dev.ember3d.kit.nav;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.BoundingBox;
 import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.ecs.Transform;
+import dev.ember3d.ecs.World;
 import dev.ember3d.kit.procgen.AreaGround;
+import dev.ember3d.kit.procgen.GroundBuilder;
 import dev.ember3d.kit.procgen.LoadedGround;
 import dev.ember3d.kit.procgen.PlaceSolids;
 import dev.ember3d.kit.procgen.PrefabFootprints;
+import dev.ember3d.kit.procgen.ScatterEntry;
+import dev.ember3d.kit.procgen.Scattered;
 import dev.ember3d.nav.NavAreas;
 import dev.ember3d.nav.NavBuilds;
 import dev.ember3d.nav.NavFilter;
@@ -23,6 +29,8 @@ import dev.ember3d.nav.NavQuery;
 import dev.ember3d.nav.NavStreamer;
 import dev.ember3d.nav.NavTileData;
 import dev.ember3d.scene3d.MapFile;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /** Navmesh tiles of generated ground and its places (F3-099, criterion 3; the valley itself: ValleyNavMeshTest). */
@@ -207,6 +215,108 @@ class GroundNavSourceTest {
         }
     }
 
+    /** Props of an area as the ground's builder tells of them: the place's crate and two scattered ones. */
+    private List<GroundBuilder.Made> crates(World world, AreaGround area, float... at) {
+        List<GroundBuilder.Made> out = new ArrayList<>();
+        for (int i = 0; i < at.length; i += 2) {
+            Vector3 p = floor(area, at[i], at[i + 1], new Vector3());
+            int e = world.create();
+            world.add(e, new Transform()).teleport(p.x, p.y, p.z);
+            Scattered object = i == 0 ? null : new Scattered("prefab.crate", null, p.x, p.y, p.z, 0f, 0.6f,
+                    ScatterEntry.Layer.PROP, i);
+            out.add(new GroundBuilder.Made(e, object, p.x, p.y, p.z));
+        }
+        return out;
+    }
+
+    /** Frames until a point is walked on (or no longer), with the tiles built meanwhile; -1 if never in 2 s. */
+    private int framesUntil(boolean walked, Vector3 at, NavStreamer streamer) throws InterruptedException {
+        for (int frame = 0; frame < 120; frame++) {
+            if (on(at, NavAreas.GROUND) == walked) {
+                return frame;
+            }
+            source.update(1f / 60f);
+            streamer.update(16f, 0f);
+            for (int wait = 0; !streamer.complete() && wait < 2000; wait++) {   // the worker, however slow it is here
+                Thread.sleep(1);
+                streamer.update(16f, 0f);
+            }
+        }
+        return -1;
+    }
+
+    @Test
+    void aBrokenCrateOpensItsWayAndAPushedOneClosesWhereItLies() throws InterruptedException {
+        AreaGround area = hall("flatten", 0f, -20f);
+        World world = new World(true);
+        List<GroundBuilder.Made> made = crates(world, area, 16f, 12f, 10f, 14f, 12f, 20f);
+        source.watch(world, a -> made);
+        NavBuilds builds = new NavBuilds(settings);
+        try {
+            NavStreamer streamer = new NavStreamer(mesh, source, builds);
+            streamer.keepRadius = 20f;
+            streamer.dropRadius = 100f;
+            fill(streamer, 16f);
+            Vector3 ofPlace = floor(area, 16f, 12f, new Vector3());
+            Vector3 second = floor(area, 10f, 14f, new Vector3());
+            Vector3 third = floor(area, 12f, 20f, new Vector3());
+            for (Vector3 at : new Vector3[] {ofPlace, second, third}) {
+                assertThat(on(at, NavAreas.GROUND)).isFalse();
+            }
+
+            world.destroy(made.get(0).entity());
+            assertThat(framesUntil(true, ofPlace, streamer)).as("the place's crate").isBetween(1, 60);
+            world.destroy(made.get(1).entity());
+            assertThat(framesUntil(true, second, streamer)).as("a scattered one").isBetween(1, 60);
+
+            Transform t = world.get(made.get(2).entity(), Transform.class);
+            t.position.x += 0.4f;
+            int before = source.version(0, 0);
+            for (int i = 0; i < 120; i++) {
+                source.update(1f / 60f);
+            }
+            assertThat(source.version(0, 0)).as("not far enough").isEqualTo(before);
+            Vector3 there = floor(area, 12f, 26f, new Vector3());
+            t.teleport(there.x, there.y, there.z);
+            assertThat(framesUntil(false, there, streamer)).as("closed where it lies").isBetween(1, 60);
+            assertThat(framesUntil(true, third, streamer)).as("open where it was").isNotNegative();
+        } finally {
+            builds.dispose();
+        }
+    }
+
+    /** Criterion 3: rolling over the corner of four tiles, and still at most two builds a second. */
+    @Test
+    void aRollingCrateDoesNotKeepTheBuilderBusy() {
+        AreaGround area = hall("flatten", 0f, -20f);
+        World world = new World(true);
+        List<GroundBuilder.Made> made = crates(world, area, 16f, 12f, 10f, 14f);
+        source.watch(world, a -> made);
+        for (int z = -1; z <= 0; z++) {
+            for (int x = -1; x <= 0; x++) {
+                source.tileInput(x, z, new NavInput());
+            }
+        }
+        Transform t = world.get(made.get(1).entity(), Transform.class);
+        int[] versions = new int[9];
+        for (int i = 0; i < 9; i++) {
+            versions[i] = source.version(i % 3 - 1, i / 3 - 1);
+        }
+        int builds = 0;
+        int seconds = 6;
+        for (int frame = 0; frame < seconds * 60; frame++) {
+            t.position.x = MathUtils.sinDeg(frame * 2f) * 6f;
+            t.position.z = MathUtils.cosDeg(frame * 2f) * 6f;
+            source.update(1f / 60f);
+            for (int i = 0; i < 9; i++) {
+                int now = source.version(i % 3 - 1, i / 3 - 1);
+                builds += now != versions[i] ? 1 : 0;
+                versions[i] = now;
+            }
+        }
+        assertThat(builds).isBetween(seconds, seconds * 2 + 1);
+    }
+
     private static void fill(NavStreamer streamer, float x) throws InterruptedException {
         for (int frame = 0; frame < 20_000; frame++) {
             streamer.update(x, 0f);
@@ -222,6 +332,7 @@ class GroundNavSourceTest {
     void whatCannotBeSaysSo() {
         settings.tileSize = 0f;
         assertThatThrownBy(() -> new GroundNavSource(loaded.ground, settings)).hasMessageContaining("tileSize");
+        assertThatThrownBy(() -> source.watchProps(new World(true))).hasMessageContaining("setProps");
         String json = HALL.formatted("flatten").replace("'nav': 'grass'", "'nav': 'gras'");
         AreaGround area = hall("flatten", 0f, -20f);
         source.setPlaces(SOLIDS, null, id -> LoadedGround.map(id, json));
