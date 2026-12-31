@@ -1,0 +1,1505 @@
+{
+ "version": 5,
+ "objects": [
+  {
+   "name": "barrel 0",
+   "prefab": "prefab.barrel",
+   "position": [
+    -15.7632,
+    0,
+    2.6624
+   ],
+   "rotation": [
+    189,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 1",
+   "prefab": "prefab.barrel",
+   "position": [
+    25.024,
+    0,
+    -1.5616
+   ],
+   "rotation": [
+    297,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 2",
+   "prefab": "prefab.barrel",
+   "position": [
+    -26.1376,
+    0,
+    -29.2864
+   ],
+   "rotation": [
+    240,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 3",
+   "prefab": "prefab.barrel",
+   "position": [
+    -14.4768,
+    0,
+    -15.9808
+   ],
+   "rotation": [
+    240,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 4",
+   "prefab": "prefab.barrel",
+   "position": [
+    2.464,
+    0,
+    2.9888
+   ],
+   "rotation": [
+    203,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 5",
+   "prefab": "prefab.barrel",
+   "position": [
+    8.3648,
+    0,
+    -21.0176
+   ],
+   "rotation": [
+    325,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 6",
+   "prefab": "prefab.barrel",
+   "position": [
+    -20.96,
+    0,
+    25.6192
+   ],
+   "rotation": [
+    199,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 7",
+   "prefab": "prefab.barrel",
+   "position": [
+    14.5152,
+    0,
+    10.3104
+   ],
+   "rotation": [
+    32,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 8",
+   "prefab": "prefab.barrel",
+   "position": [
+    -20.4928,
+    0,
+    27.52
+   ],
+   "rotation": [
+    21,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 9",
+   "prefab": "prefab.barrel",
+   "position": [
+    -11.9552,
+    0,
+    -28.2112
+   ],
+   "rotation": [
+    137,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 10",
+   "prefab": "prefab.barrel",
+   "position": [
+    -1.6384,
+    0,
+    13.1648
+   ],
+   "rotation": [
+    198,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 11",
+   "prefab": "prefab.barrel",
+   "position": [
+    12.8832,
+    0,
+    25.3312
+   ],
+   "rotation": [
+    202,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 12",
+   "prefab": "prefab.barrel",
+   "position": [
+    13.7216,
+    0,
+    4.6272
+   ],
+   "rotation": [
+    68,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 13",
+   "prefab": "prefab.barrel",
+   "position": [
+    22.7904,
+    0,
+    -24.2176
+   ],
+   "rotation": [
+    69,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 14",
+   "prefab": "prefab.barrel",
+   "position": [
+    -0.3072,
+    0,
+    -14.56
+   ],
+   "rotation": [
+    344,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 15",
+   "prefab": "prefab.barrel",
+   "position": [
+    -3.84,
+    0,
+    7.616
+   ],
+   "rotation": [
+    154,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 16",
+   "prefab": "prefab.barrel",
+   "position": [
+    -4.7424,
+    0,
+    20.064
+   ],
+   "rotation": [
+    293,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 17",
+   "prefab": "prefab.barrel",
+   "position": [
+    -8.9664,
+    0,
+    5.12
+   ],
+   "rotation": [
+    299,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 18",
+   "prefab": "prefab.barrel",
+   "position": [
+    -16.1024,
+    0,
+    -9.8176
+   ],
+   "rotation": [
+    14,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 19",
+   "prefab": "prefab.barrel",
+   "position": [
+    21.44,
+    0,
+    29.536
+   ],
+   "rotation": [
+    343,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 20",
+   "prefab": "prefab.barrel",
+   "position": [
+    11.7632,
+    0,
+    11.9488
+   ],
+   "rotation": [
+    167,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 21",
+   "prefab": "prefab.barrel",
+   "position": [
+    27.9552,
+    0,
+    24.3456
+   ],
+   "rotation": [
+    291,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 22",
+   "prefab": "prefab.barrel",
+   "position": [
+    -23.8208,
+    0,
+    9.3568
+   ],
+   "rotation": [
+    324,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 23",
+   "prefab": "prefab.barrel",
+   "position": [
+    19.9488,
+    0,
+    4.4224
+   ],
+   "rotation": [
+    145,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 24",
+   "prefab": "prefab.barrel",
+   "position": [
+    -22.592,
+    0,
+    -1.0816
+   ],
+   "rotation": [
+    327,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 25",
+   "prefab": "prefab.barrel",
+   "position": [
+    29.4656,
+    0,
+    -24.7552
+   ],
+   "rotation": [
+    34,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 26",
+   "prefab": "prefab.barrel",
+   "position": [
+    -5.3888,
+    0,
+    -21.0112
+   ],
+   "rotation": [
+    150,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 27",
+   "prefab": "prefab.barrel",
+   "position": [
+    -4.384,
+    0,
+    -5.1008
+   ],
+   "rotation": [
+    60,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 28",
+   "prefab": "prefab.barrel",
+   "position": [
+    -27.424,
+    0,
+    6.8928
+   ],
+   "rotation": [
+    23,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 29",
+   "prefab": "prefab.barrel",
+   "position": [
+    -7.3536,
+    0,
+    5.1968
+   ],
+   "rotation": [
+    282,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 30",
+   "prefab": "prefab.barrel",
+   "position": [
+    22.9184,
+    0,
+    28.9152
+   ],
+   "rotation": [
+    258,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 31",
+   "prefab": "prefab.barrel",
+   "position": [
+    -15.8848,
+    0,
+    -27.9104
+   ],
+   "rotation": [
+    3,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 32",
+   "prefab": "prefab.barrel",
+   "position": [
+    -25.4464,
+    0,
+    6.0032
+   ],
+   "rotation": [
+    16,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 33",
+   "prefab": "prefab.barrel",
+   "position": [
+    27.008,
+    0,
+    28.3584
+   ],
+   "rotation": [
+    149,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 34",
+   "prefab": "prefab.barrel",
+   "position": [
+    6.6432,
+    0,
+    -20.6848
+   ],
+   "rotation": [
+    21,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 35",
+   "prefab": "prefab.barrel",
+   "position": [
+    28.8704,
+    0,
+    -9.6384
+   ],
+   "rotation": [
+    184,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 36",
+   "prefab": "prefab.barrel",
+   "position": [
+    27.5904,
+    0,
+    23.8656
+   ],
+   "rotation": [
+    193,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 37",
+   "prefab": "prefab.barrel",
+   "position": [
+    -7.4176,
+    0,
+    22.2528
+   ],
+   "rotation": [
+    197,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 38",
+   "prefab": "prefab.barrel",
+   "position": [
+    8.6592,
+    0,
+    5.7536
+   ],
+   "rotation": [
+    286,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 39",
+   "prefab": "prefab.barrel",
+   "position": [
+    -23.9104,
+    0,
+    28.448
+   ],
+   "rotation": [
+    259,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 40",
+   "prefab": "prefab.barrel",
+   "position": [
+    -13.76,
+    0,
+    8.0768
+   ],
+   "rotation": [
+    121,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 41",
+   "prefab": "prefab.barrel",
+   "position": [
+    26.2528,
+    0,
+    -3.7632
+   ],
+   "rotation": [
+    132,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 42",
+   "prefab": "prefab.barrel",
+   "position": [
+    1.2736,
+    0,
+    2.912
+   ],
+   "rotation": [
+    5,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 43",
+   "prefab": "prefab.barrel",
+   "position": [
+    17.3504,
+    0,
+    29.3248
+   ],
+   "rotation": [
+    161,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 44",
+   "prefab": "prefab.barrel",
+   "position": [
+    -28.8768,
+    0,
+    6.9696
+   ],
+   "rotation": [
+    323,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 45",
+   "prefab": "prefab.barrel",
+   "position": [
+    -22.0608,
+    0,
+    8.032
+   ],
+   "rotation": [
+    170,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 46",
+   "prefab": "prefab.barrel",
+   "position": [
+    -2.0288,
+    0,
+    10.784
+   ],
+   "rotation": [
+    180,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 47",
+   "prefab": "prefab.barrel",
+   "position": [
+    6.5472,
+    0,
+    -13.2992
+   ],
+   "rotation": [
+    250,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 48",
+   "prefab": "prefab.barrel",
+   "position": [
+    -28.7424,
+    0,
+    -26.4384
+   ],
+   "rotation": [
+    346,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 49",
+   "prefab": "prefab.barrel",
+   "position": [
+    -28.8,
+    0,
+    -7.872
+   ],
+   "rotation": [
+    321,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 50",
+   "prefab": "prefab.barrel",
+   "position": [
+    -2.6304,
+    0,
+    5.5744
+   ],
+   "rotation": [
+    163,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 51",
+   "prefab": "prefab.barrel",
+   "position": [
+    -19.4048,
+    0,
+    -18.9376
+   ],
+   "rotation": [
+    189,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 52",
+   "prefab": "prefab.barrel",
+   "position": [
+    20.6848,
+    0,
+    -14.1888
+   ],
+   "rotation": [
+    193,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 53",
+   "prefab": "prefab.barrel",
+   "position": [
+    -23.7696,
+    0,
+    18.8352
+   ],
+   "rotation": [
+    291,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 54",
+   "prefab": "prefab.barrel",
+   "position": [
+    11.0528,
+    0,
+    -22.176
+   ],
+   "rotation": [
+    256,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 55",
+   "prefab": "prefab.barrel",
+   "position": [
+    -16.6912,
+    0,
+    18.2784
+   ],
+   "rotation": [
+    122,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 56",
+   "prefab": "prefab.barrel",
+   "position": [
+    -10.3616,
+    0,
+    10.7136
+   ],
+   "rotation": [
+    332,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 57",
+   "prefab": "prefab.barrel",
+   "position": [
+    11.9168,
+    0,
+    -23.9552
+   ],
+   "rotation": [
+    164,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 58",
+   "prefab": "prefab.barrel",
+   "position": [
+    27.0208,
+    0,
+    10.5216
+   ],
+   "rotation": [
+    114,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 59",
+   "prefab": "prefab.barrel",
+   "position": [
+    -3.7056,
+    0,
+    21.3888
+   ],
+   "rotation": [
+    86,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 60",
+   "prefab": "prefab.barrel",
+   "position": [
+    -25.2672,
+    0,
+    14.56
+   ],
+   "rotation": [
+    111,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 61",
+   "prefab": "prefab.barrel",
+   "position": [
+    23.1552,
+    0,
+    -2.944
+   ],
+   "rotation": [
+    115,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 62",
+   "prefab": "prefab.barrel",
+   "position": [
+    17.2672,
+    0,
+    -28.0384
+   ],
+   "rotation": [
+    97,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 63",
+   "prefab": "prefab.barrel",
+   "position": [
+    -11.1232,
+    0,
+    20.224
+   ],
+   "rotation": [
+    294,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 64",
+   "prefab": "prefab.barrel",
+   "position": [
+    -19.0336,
+    0,
+    -13.3184
+   ],
+   "rotation": [
+    328,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 65",
+   "prefab": "prefab.barrel",
+   "position": [
+    -24.9344,
+    0,
+    7.1808
+   ],
+   "rotation": [
+    301,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 66",
+   "prefab": "prefab.barrel",
+   "position": [
+    -22.2784,
+    0,
+    -12.5184
+   ],
+   "rotation": [
+    138,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 67",
+   "prefab": "prefab.barrel",
+   "position": [
+    -2.1248,
+    0,
+    8.0704
+   ],
+   "rotation": [
+    148,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 68",
+   "prefab": "prefab.barrel",
+   "position": [
+    -4.8256,
+    0,
+    -5.44
+   ],
+   "rotation": [
+    211,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 69",
+   "prefab": "prefab.barrel",
+   "position": [
+    -20.6976,
+    0,
+    -29.7984
+   ],
+   "rotation": [
+    318,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 70",
+   "prefab": "prefab.barrel",
+   "position": [
+    29.2928,
+    0,
+    -3.9488
+   ],
+   "rotation": [
+    113,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 71",
+   "prefab": "prefab.barrel",
+   "position": [
+    -28.1344,
+    0,
+    -2.6048
+   ],
+   "rotation": [
+    339,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 72",
+   "prefab": "prefab.barrel",
+   "position": [
+    14.9184,
+    0,
+    27.8784
+   ],
+   "rotation": [
+    278,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 73",
+   "prefab": "prefab.barrel",
+   "position": [
+    -9.5616,
+    0,
+    -16.3968
+   ],
+   "rotation": [
+    34,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 74",
+   "prefab": "prefab.barrel",
+   "position": [
+    21.536,
+    0,
+    28.3328
+   ],
+   "rotation": [
+    61,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 75",
+   "prefab": "prefab.barrel",
+   "position": [
+    18.6624,
+    0,
+    -27.3664
+   ],
+   "rotation": [
+    355,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 76",
+   "prefab": "prefab.barrel",
+   "position": [
+    0.7424,
+    0,
+    -18.1376
+   ],
+   "rotation": [
+    220,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 77",
+   "prefab": "prefab.barrel",
+   "position": [
+    4.6272,
+    0,
+    -29.2864
+   ],
+   "rotation": [
+    61,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 78",
+   "prefab": "prefab.barrel",
+   "position": [
+    -19.744,
+    0,
+    -12.0384
+   ],
+   "rotation": [
+    339,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 79",
+   "prefab": "prefab.barrel",
+   "position": [
+    -28.8832,
+    0,
+    2.2272
+   ],
+   "rotation": [
+    27,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 80",
+   "prefab": "prefab.barrel",
+   "position": [
+    26.4128,
+    0,
+    6.7456
+   ],
+   "rotation": [
+    174,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 81",
+   "prefab": "prefab.barrel",
+   "position": [
+    -22.5344,
+    0,
+    28.3968
+   ],
+   "rotation": [
+    276,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 82",
+   "prefab": "prefab.barrel",
+   "position": [
+    -1.3696,
+    0,
+    16.9856
+   ],
+   "rotation": [
+    180,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 83",
+   "prefab": "prefab.barrel",
+   "position": [
+    -16.7936,
+    0,
+    -22.7264
+   ],
+   "rotation": [
+    61,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 84",
+   "prefab": "prefab.barrel",
+   "position": [
+    -19.776,
+    0,
+    17.5488
+   ],
+   "rotation": [
+    65,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 85",
+   "prefab": "prefab.barrel",
+   "position": [
+    19.4624,
+    0,
+    -29.6256
+   ],
+   "rotation": [
+    321,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 86",
+   "prefab": "prefab.barrel",
+   "position": [
+    4.2624,
+    0,
+    -5.9968
+   ],
+   "rotation": [
+    138,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 87",
+   "prefab": "prefab.barrel",
+   "position": [
+    -15.1424,
+    0,
+    7.104
+   ],
+   "rotation": [
+    266,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 88",
+   "prefab": "prefab.barrel",
+   "position": [
+    -4.6336,
+    0,
+    -1.632
+   ],
+   "rotation": [
+    0,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 89",
+   "prefab": "prefab.barrel",
+   "position": [
+    21.4784,
+    0,
+    16.5568
+   ],
+   "rotation": [
+    23,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 90",
+   "prefab": "prefab.barrel",
+   "position": [
+    -22.5856,
+    0,
+    -25.9648
+   ],
+   "rotation": [
+    16,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 91",
+   "prefab": "prefab.barrel",
+   "position": [
+    21.3248,
+    0,
+    -24.896
+   ],
+   "rotation": [
+    257,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 92",
+   "prefab": "prefab.barrel",
+   "position": [
+    -0.6016,
+    0,
+    -20.6336
+   ],
+   "rotation": [
+    36,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 93",
+   "prefab": "prefab.barrel",
+   "position": [
+    -8.9472,
+    0,
+    8.8384
+   ],
+   "rotation": [
+    300,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 94",
+   "prefab": "prefab.barrel",
+   "position": [
+    -11.7824,
+    0,
+    -14.144
+   ],
+   "rotation": [
+    168,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 95",
+   "prefab": "prefab.barrel",
+   "position": [
+    -4.288,
+    0,
+    -22.4
+   ],
+   "rotation": [
+    1,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 96",
+   "prefab": "prefab.barrel",
+   "position": [
+    12.9984,
+    0,
+    -7.2064
+   ],
+   "rotation": [
+    40,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 97",
+   "prefab": "prefab.barrel",
+   "position": [
+    4.0128,
+    0,
+    -27.4944
+   ],
+   "rotation": [
+    235,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 98",
+   "prefab": "prefab.barrel",
+   "position": [
+    6.2848,
+    0,
+    17.0048
+   ],
+   "rotation": [
+    194,
+    0,
+    0
+   ],
+   "scale": 1
+  },
+  {
+   "name": "barrel 99",
+   "prefab": "prefab.barrel",
+   "position": [
+    8.224,
+    0,
+    -27.4688
+   ],
+   "rotation": [
+    220,
+    0,
+    0
+   ],
+   "scale": 1
+  }
+ ]
+}

@@ -64,5 +64,5 @@ moves).
 - Photorealism, ray tracing, Vulkan, consoles and iOS.
 - Online networking. Playing together on one device is a goal since 2026-12-28 (Phase 11, part B).
 - Endless worlds with streaming terrain. Hand-made lands of up to 2 x 2 km are a goal since 2026-12-28 (Phase 11, part
-  C), if spike S3-15 says yes. The first game's world grows by generated sectors of rooms; the physics
+  C; spike S3-15 said yes on 2027-01-01). The first game's world grows by generated sectors of rooms; the physics
   shooter's (GD3-002) by generated areas of uneven ground joined by paths, loaded one area at a time.
