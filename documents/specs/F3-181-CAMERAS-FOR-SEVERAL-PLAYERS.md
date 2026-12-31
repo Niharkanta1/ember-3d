@@ -1,6 +1,6 @@
 # F3-181 — Cameras and screens for several players
 
-- Status: Ready; approved by the developer 2026-12-28 with the proposed answers
+- Status: Implemented 2027-01-01, not reviewed by the developer yet (spec approved 2026-12-28)
 - Phase: 11, part B
 - Module / package: `ember-core` (`ember.camera`, `ember.ui`, `ember.audio`)
 - Depends on: F3-123 (`RenderViews`), F3-180, F3-081 (the see-through window), F3-032 (positional sound)
@@ -87,3 +87,39 @@ two listeners, an allocation test, pictures from `demo-coop`.
    enough. Split views in streamed worlds need `WorldStreamer` with several points; left out until a game wants it.
 2. **Question: which is the usual way for your games?** *Proposed:* one shared picture with people held at its edge,
    as most top-down games do; split as a setting.
+
+## Implementation notes (2027-01-01)
+`GroupCamera` with `GroupCameraSystem` and `SeatCameras` in `ember.camera`; `SplitScreen` and `SplitLayout` in
+`ember.app`; `GroupEdgeSystem` in `kit.character`; `Audio.listenFrom(cameras)`; `RenderView.seeThrough()`;
+`SeeThroughWindow.setFocus(index, …)`.
+
+| Criterion | Result |
+|---|---|
+| 1. Four apart and together for a minute | Never nearer to the edge than the margin of 12%, up to the limit |
+| 2. One target as `TopDownCamera` | The same matrix in 120 frames of running |
+| 3. Each part's figure, HUD and window, after resizing | Places, cameras and foci by tests; the pictures come with `demo-coop` (F3-182) |
+| 4. One player as before | The view, its shader variants and the listener are the same; all tests pass. No demo was looked at |
+| Group camera at most 0.05 ms | 0.0009 ms on the desktop with the whole frame of the test, without garbage |
+
+**How the distance is found:** each edge of the picture asks for a least distance for each figure. Moving the focus
+makes one edge easier and the opposite one harder, so the best focus is where both ask the same; no search is needed.
+The camera eases, but never closer than what the figures need now.
+
+**Differences from the spec:**
+- `GroupEdge` is `GroupCamera.hold(world, entity, move)` in the engine and `GroupEdgeSystem` in the kit, because only
+  the kit knows what moves figures. Pushes and dodges are not held; at the limit they use up the margin.
+- `SplitScreen` is in `ember.app`, which alone may know views, sound, seats and UI. It is made with
+  `new SplitScreen(context, ui())` (the seats are the context's) and wants `update()` in every frame.
+- `ui(seat)` is a table in the scene's own `Ui`, so touch and drawing need nothing new. It is smaller by the root of its
+  share of the window; `setUiScale` changes that. In one picture for all it lies where the part would be.
+- `setSplit(false)` is new: one picture for all, for a game that offers both.
+- The rays of the mouse are those of the part of who has it.
+- `FollowCameraSystem` and `ShoulderCameraSystem` for several seats take the seats' inputs too.
+
+**Limits:**
+- Shadows of the sun are made for the first part (F3-123): far away from it the other parts have none.
+- A figure that `FollowCamera` or `ShoulderCamera` hides because the camera is too close is hidden in every part.
+- Two or more points of the see-through window are other shader variants, compiled at the first use.
+
+**Checked:** `gradlew -q check assembleDebug --continue`: 3,756 tests, 0 failed, 6 skipped; every other check and all
+debug builds pass. Pictures of split screens come with `demo-coop` (I3-1870).

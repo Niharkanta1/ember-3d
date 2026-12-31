@@ -132,7 +132,7 @@ public final class GdxRenderer implements Renderer, Disposable {
         camera.position.set(0f, 5f, -10f);
         camera.lookAt(0f, 0f, 0f);
         camera.update();
-        this.views = new EngineViews(camera, post, materials, environment);
+        this.views = new EngineViews(camera, post, materials, environment, window, () -> smoothSeeThrough);
         this.lead = views.main();
         this.current = lead;
         setGraphicsLevel(GraphicsLevel.HIGH);   // until the engine sets the config's or the device's

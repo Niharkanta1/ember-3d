@@ -23,12 +23,13 @@ final class WindowFrame {
 
     /** Whether materials with {@code seeThrough} are drawn with the window's shader variant. */
     boolean active;
-    /** The focus on the screen, 0 to 1 from the bottom left. */
-    float x;
-    float y;
-    float radius;
-    /** Fragments nearer than this are opened, in metres along the view; 0 opens nothing. */
-    float depth;
+    /** Whether it opens round more than one point (F3-181): another shader variant. */
+    boolean several;
+    /**
+     * For each point: its place on the screen, 0 to 1 from the bottom left, the radius, and the depth: fragments nearer
+     * than that are opened, in metres along the view; 0 opens nothing.
+     */
+    final float[] places = new float[4 * SeeThroughWindow.MOST];
     Style style = Style.DITHERED;
     /** Null only where there is no GL (tests). */
     Texture mask;
@@ -49,23 +50,28 @@ final class WindowFrame {
                         + library.tier());
             }
         }
-        radius = window.radius();
-        depth = 0f;
-        if (window.hasFocus()) {
-            place(window.getFocus(focus), camera);
+        several = window.focusCount() > 1;
+        for (int i = 0; i < SeeThroughWindow.MOST; i++) {
+            places[4 * i + 2] = window.radius();
+            places[4 * i + 3] = 0f;
+            if (i < window.focusCount()) {
+                place(window.getFocus(i, focus), camera, 4 * i);
+            }
         }
         mask = library.mask(window.mask(), SeeThroughWindow.SOFT_MASK);
     }
 
-    private void place(Vector3 p, Camera camera) {
+    private void place(Vector3 p, Camera camera, int at) {
         float[] m = camera.combined.val;
         // a perspective camera's w is the distance along the view
         float w = p.x * m[Matrix4.M30] + p.y * m[Matrix4.M31] + p.z * m[Matrix4.M32] + m[Matrix4.M33];
         if (!(w > camera.near)) {
             return;   // behind the camera
         }
-        x = 0.5f + 0.5f * (p.x * m[Matrix4.M00] + p.y * m[Matrix4.M01] + p.z * m[Matrix4.M02] + m[Matrix4.M03]) / w;
-        y = 0.5f + 0.5f * (p.x * m[Matrix4.M10] + p.y * m[Matrix4.M11] + p.z * m[Matrix4.M12] + m[Matrix4.M13]) / w;
-        depth = w * NEARER;
+        float right = p.x * m[Matrix4.M00] + p.y * m[Matrix4.M01] + p.z * m[Matrix4.M02] + m[Matrix4.M03];
+        float up = p.x * m[Matrix4.M10] + p.y * m[Matrix4.M11] + p.z * m[Matrix4.M12] + m[Matrix4.M13];
+        places[at] = 0.5f + 0.5f * right / w;
+        places[at + 1] = 0.5f + 0.5f * up / w;
+        places[at + 3] = w * NEARER;
     }
 }

@@ -712,7 +712,7 @@ The parts do not need each other, so each can be approved, put off or dropped by
 | I3-1830 Fewer animation steps far away | F3-178 | A | Ended by its measurement 2026-12-29, not reviewed | the phone |
 | I3-1840, I3-1841 Navmeshes: links found; ground reopened and shortcuts | F3-179 | A | I3-1840 implemented 2026-12-29, I3-1841 2027-01-01, not reviewed | I3-1070 |
 | I3-1850 Input for several players | F3-180 | B | Implemented 2027-01-01, not reviewed; no real gamepads tried | — |
-| I3-1860 Cameras and screens for several players | F3-181 | B | Approved 2026-12-28 | I3-1850 |
+| I3-1860 Cameras and screens for several players | F3-181 | B | Approved 2026-12-28 | Implemented 2027-01-01, not reviewed |
 | I3-1870 `demo-coop`: the arena for up to four | F3-182 | B | Approved 2026-12-28 | I3-1860 |
 | S3-15 Can a land of 1 to 2 km be streamed on the phone? | spike | C | Planned (`spikes/S3-15-LARGE-LANDS.md`) | the phone |
 | I3-1880 Lands: large terrain loaded piece by piece | F3-183 | C | Approved 2026-12-28 | S3-15 |

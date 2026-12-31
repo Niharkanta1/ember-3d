@@ -82,7 +82,7 @@ public final class ShaderFiles {
             "emberStops", "emberAutoShare", "emberAdapted",
             "emberAdaptRange", "time", "deltaTime", "screenSize", "cameraNearFar",
             "modelFlash", "modelTint", "emberPoses", "emberPoseFirst", "sceneDepth", "ambientBelow", "emberFogSky", "emberFogLow", "emberFogLowColor", "emberShade", "emberShadeArea",
-            "emberShadowStrength", "wind", "emberWindow", "emberWindowStyle", "emberWindowMask",
+            "emberShadowStrength", "wind", "emberWindow", "emberWindowStyle", "emberWindowMask", "emberWindows",
             "emberSkyTop", "emberSkyHorizon", "emberSkyGround", "emberToSun", "emberSunColor", "emberSunShape",
             "emberSkyPicture0", "emberSkyPicture0Shape", "emberSkyPicture1", "emberSkyPicture1Shape",
             "emberSkyPicture2", "emberSkyPicture2Shape", "emberSkyRight", "emberSkyUp", "emberSkyForward",

@@ -6,19 +6,33 @@
 uniform vec4 u_emberWindow;        // the focus on the screen (0-1), the radius in screen heights, the depth in metres
 uniform float u_emberWindowStyle;  // 0 dithered, 1 cut, 2 smooth
 uniform sampler2D u_emberWindowMask;
+#ifdef emberWindowsFlag
+uniform vec4 u_emberWindows[3];    // further points, as u_emberWindow; a depth of 0 is none
+#endif
 
-// How open the window is at this fragment, 0 to 1.
-float ember_windowOpen()
+// How open the window round one point is at this fragment, 0 to 1.
+float ember_windowAt(vec4 window)
 {
-	if (1.0 / gl_FragCoord.w >= u_emberWindow.w) {
+	if (1.0 / gl_FragCoord.w >= window.w) {
 		return 0.0;   // not between the camera and the focus
 	}
-	vec2 off = gl_FragCoord.xy / u_screenSize - u_emberWindow.xy;
-	off *= vec2(u_screenSize.x / u_screenSize.y, 1.0) / u_emberWindow.z;
+	vec2 off = gl_FragCoord.xy / u_screenSize - window.xy;
+	off *= vec2(u_screenSize.x / u_screenSize.y, 1.0) / window.z;
 	if (dot(off, off) >= 1.0) {
 		return 0.0;
 	}
 	return texture2DLodEXT(u_emberWindowMask, vec2(off.x, -off.y) * 0.5 + 0.5, 0.0).r;
+}
+
+float ember_windowOpen()
+{
+	float open = ember_windowAt(u_emberWindow);
+#ifdef emberWindowsFlag
+	for (int i = 0; i < 3; i++) {
+		open = max(open, ember_windowAt(u_emberWindows[i]));
+	}
+#endif
+	return open;
 }
 
 // 0 to 15/16 in a fixed pattern of 4 x 4 pixels.

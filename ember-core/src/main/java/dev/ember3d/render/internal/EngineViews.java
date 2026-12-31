@@ -5,7 +5,9 @@ import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.utils.Array;
 import dev.ember3d.render.RenderView;
 import dev.ember3d.render.RenderViews;
+import dev.ember3d.render.SeeThroughWindow;
 import java.util.Objects;
+import java.util.function.BooleanSupplier;
 
 /** The renderer's views (F3-123): the main one first, then the added ones in the order they are drawn. */
 final class EngineViews implements RenderViews {
@@ -13,11 +15,16 @@ final class EngineViews implements RenderViews {
     final Array<EngineView> all = new Array<>(true, MAX);
     final MaterialLibrary library;
     final EnvironmentStage environment;
+    final SeeThroughWindow window;
+    final BooleanSupplier smoothWindow;
     int screenWidth = 1;
     int screenHeight = 1;
     private int frame;
 
-    EngineViews(PerspectiveCamera camera, PostChain post, MaterialLibrary library, EnvironmentStage environment) {
+    EngineViews(PerspectiveCamera camera, PostChain post, MaterialLibrary library, EnvironmentStage environment,
+            SeeThroughWindow window, BooleanSupplier smoothWindow) {
+        this.window = window;
+        this.smoothWindow = smoothWindow;
         this.library = library;
         this.environment = environment;
         all.add(new EngineView(this, camera, post));

@@ -595,20 +595,20 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         return surroundings;
     }
 
-    /** The renderer's see-through window (F3-081); none without this call. */
     /** -1 for none (F3-128). */
     void setNearLayer(int layer, float fieldOfView) {
         nearLayer = layer;
         nearFieldOfView = fieldOfView;
     }
 
+    /** The renderer's see-through window (F3-081); none without this call. */
     void setSeeThrough(SeeThroughWindow window) {
         this.seeThrough = Objects.requireNonNull(window, "window");
     }
 
     /** Takes over the see-through window for this frame; tests call it without drawing. */
     void prepareWindow(PerspectiveCamera camera) {
-        frame.window.prepare(seeThrough, camera, library);
+        frame.window.prepare(lead.window != null ? lead.window : seeThrough, camera, library);
     }
 
     /** Installs the animation hook (F3-026); null removes it. */
@@ -1317,7 +1317,7 @@ public final class WorldPass implements Disposable, ModelInstances.Resolver, Bon
         sky.background = v.background;
         frame.advance(delta, v.width, v.height, camera.near, camera.far);
         if (v != lead) {
-            frame.window.prepare(null, camera, library);   // it opens towards the main camera only
+            frame.window.prepare(v.window, camera, library);   // the renderer's opens towards the main camera only
         }
         if (scenes != null) {
             scenes.setCamera(camera);

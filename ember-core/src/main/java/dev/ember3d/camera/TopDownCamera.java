@@ -14,6 +14,8 @@ import dev.ember3d.ecs.EntityRef;
 @PublicApi
 public final class TopDownCamera {
 
+    /** Whose view it moves, 0 to 3, when its system was made with {@link SeatCameras} (F3-181). */
+    public int seat;
     /** The entity to follow, at its interpolated world position; null leaves {@link #focus} to the game. */
     public EntityRef target;
     /** Added to the target's position (aim at a character's chest with y = 1). */

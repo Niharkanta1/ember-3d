@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.within;
 
+import com.badlogic.gdx.graphics.PerspectiveCamera;
 import com.badlogic.gdx.audio.Music;
 import com.badlogic.gdx.audio.Sound;
 import com.badlogic.gdx.graphics.Camera;
@@ -247,6 +248,31 @@ class GdxAudioTest {
         audio.listenFromCamera();
         audio.setCamera(camera);
         assertThat(audio.listener()[1]).isEqualTo(60f);
+    }
+
+    @Test
+    void severalCamerasHearAndTheNearestCounts() {
+        PerspectiveCamera left = new PerspectiveCamera();
+        left.position.set(0f, 1f, 0f);
+        left.direction.set(0f, 0f, 1f);
+        PerspectiveCamera right = new PerspectiveCamera();
+        right.position.set(100f, 1f, 0f);
+        right.direction.set(0f, 0f, -1f);
+        audio.listenFrom(left, right);
+        audio.playAt("sfx.coin", 104f, 1f, 0f);
+        audio.playAt("sfx.coin", -4f, 1f, 0f);
+        audio.playAt("sfx.coin", 50f, 1f, 0f);
+        assertThat(coin.plays).as("out of earshot of both is not played").hasSize(2);
+        assertThat(coin.plays.get(0)[0]).as("as loud as beside it").isEqualTo(1f);
+        assertThat(coin.plays.get(0)[2]).as("to the right of the second").isEqualTo(1f);
+        assertThat(coin.plays.get(1)[2]).as("to the right of the first, who looks the other way").isEqualTo(1f);
+        left.position.x = 50f;
+        audio.setCamera(new PerspectiveCamera());
+        assertListener(50f, 1f, 0f, -1f, 0f, 0f);
+        assertThatThrownBy(() -> audio.listenFrom()).isInstanceOf(IllegalArgumentException.class);
+        audio.listenFromCamera();
+        audio.setCamera(right);
+        assertListener(100f, 1f, 0f, 1f, 0f, 0f);
     }
 
     private void assertListener(float x, float y, float z, float rx, float ry, float rz) {

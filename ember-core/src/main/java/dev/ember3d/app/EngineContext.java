@@ -1,6 +1,7 @@
 package dev.ember3d.app;
 
 import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.math.collision.Ray;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.audio.Audio;
 import dev.ember3d.audio.internal.GdxAudio;
@@ -14,6 +15,7 @@ import dev.ember3d.core.Log;
 import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.particles.Particles;
 import dev.ember3d.particles.internal.ParticlePool;
+import dev.ember3d.render.RenderView;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.core.Phase;
 import dev.ember3d.core.PublicApi;
@@ -78,6 +80,7 @@ public final class EngineContext {
     private final Map<Class<?>, Object> services;
     private final List<Object> instancesInOrder;
     private float lastFrameWorkMillis;
+    private RenderView pointerView;
 
     private EngineContext(EngineConfig config, TimeState time, Timers timers, Tweens tweens, DefaultEventBus events,
             DefaultInput input, PlayerInputs playerInputs, Assets assets, PrefabLibrary prefabs, Renderer renderer,
@@ -182,6 +185,15 @@ public final class EngineContext {
                     + "set one with Builder.renderer(...)");
         }
         return renderer;
+    }
+
+    /** Whose rays the pointer has (F3-181); null for the main view. */
+    void setPointerView(RenderView view) {
+        pointerView = view;
+    }
+
+    Ray pointerRay(float x, float y, Ray out) {
+        return (pointerView != null ? pointerView : renderer.views().main()).ray(x, y, out);
     }
 
     /** The renderer, or null without one (engine use: headless contexts and tests). */

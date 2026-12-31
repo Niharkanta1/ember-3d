@@ -12,6 +12,7 @@ import dev.ember3d.ecs.EntitySystem;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.input.Input;
+import dev.ember3d.input.PlayerInputs;
 import dev.ember3d.render.Model;
 import java.util.Objects;
 
@@ -37,9 +38,12 @@ public final class FollowCameraSystem extends EntitySystem {
     /** Shown again this much farther than hidden. */
     private static final float SHOW = 1.1f;
 
-    private final PerspectiveCamera camera;
+    /** The one of the rig in hand. */
+    private PerspectiveCamera camera;
+    private final SeatCameras cameras;
+    private final PlayerInputs seats;
     private final Time time;
-    private final Input input;
+    private Input input;
     private final CameraProbe probe;
     private final RigGuard guard;
     private final CameraZones zones;
@@ -58,18 +62,34 @@ public final class FollowCameraSystem extends EntitySystem {
      * @param probe finds walls; null: the camera goes through everything
      */
     public FollowCameraSystem(World world, PerspectiveCamera camera, Time time, Input input, CameraProbe probe) {
+        this(world, camera, null, time, input, null, probe);
+    }
+
+    /** Several views (F3-181): each rig aims the camera of its {@link FollowCamera#seat} and hears that seat. */
+    public FollowCameraSystem(World world, SeatCameras cameras, Time time, PlayerInputs seats, CameraProbe probe) {
+        this(world, cameras.camera(0), cameras, time, seats.input(0), seats, probe);
+    }
+
+    private FollowCameraSystem(World world, PerspectiveCamera camera, SeatCameras cameras, Time time, Input input,
+            PlayerInputs seats, CameraProbe probe) {
         super(Phase.LATE, world.family(FollowCamera.class));
         this.camera = Objects.requireNonNull(camera, "camera");
+        this.cameras = cameras;
+        this.seats = seats;
         this.time = Objects.requireNonNull(time, "time");
         this.input = Objects.requireNonNull(input, "input");
         this.probe = probe;
-        this.guard = new RigGuard(world);
+        this.guard = new RigGuard(world, cameras != null);
         this.zones = new CameraZones(world);
     }
 
     @Override
     protected void process(int entity, float delta) {
         FollowCamera rig = world().get(entity, FollowCamera.class);
+        if (cameras != null) {
+            camera = cameras.camera(rig.seat);
+            input = seats.input(rig.seat);
+        }
         if (!rig.enabled) {
             show(rig);
             return;

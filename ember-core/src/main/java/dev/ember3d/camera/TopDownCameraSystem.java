@@ -21,6 +21,7 @@ import java.util.Objects;
 public final class TopDownCameraSystem extends EntitySystem {
 
     private final PerspectiveCamera camera;
+    private final SeatCameras seats;
     private final Time time;
     private final RigGuard guard;
     private final CameraPose pose = new CameraPose();
@@ -29,10 +30,20 @@ public final class TopDownCameraSystem extends EntitySystem {
 
     /** A system aiming {@code camera} (usually {@code context.renderer().camera()}). */
     public TopDownCameraSystem(World world, PerspectiveCamera camera, Time time) {
+        this(world, Objects.requireNonNull(camera, "camera"), null, time);
+    }
+
+    /** Several views (F3-181): each rig aims the camera of its {@link TopDownCamera#seat}. */
+    public TopDownCameraSystem(World world, SeatCameras seats, Time time) {
+        this(world, null, Objects.requireNonNull(seats, "seats"), time);
+    }
+
+    private TopDownCameraSystem(World world, PerspectiveCamera camera, SeatCameras seats, Time time) {
         super(Phase.LATE, world.family(TopDownCamera.class));
-        this.camera = Objects.requireNonNull(camera, "camera");
+        this.camera = camera;
+        this.seats = seats;
         this.time = Objects.requireNonNull(time, "time");
-        this.guard = new RigGuard(world);
+        this.guard = new RigGuard(world, seats != null);
     }
 
     @Override
@@ -62,7 +73,8 @@ public final class TopDownCameraSystem extends EntitySystem {
             shake.update(delta);
         }
         target.set(rig.focus);   // the snap moves a copy, so the eased focus itself stays smooth
-        pose.place(camera, target, rig.yaw, pitch, distance, fov, rig.pixelSnap, shake);
+        pose.place(seats == null ? camera : seats.camera(rig.seat), target, rig.yaw, pitch, distance, fov,
+                rig.pixelSnap, shake);
     }
 
     @Override

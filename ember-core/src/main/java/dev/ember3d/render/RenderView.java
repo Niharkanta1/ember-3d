@@ -102,6 +102,12 @@ public interface RenderView {
     RenderView sharePostEffects(boolean share);
 
     /**
+     * The view's own see-through window (F3-181), off at start; for the main view {@link Renderer#seeThrough()}, which
+     * opens in no other.
+     */
+    SeeThroughWindow seeThrough();
+
+    /**
      * The ray through a point of the view, as of the last frame drawn; see {@link Picking#ray}.
      *
      * @param x window pixels, y down, as {@code input.pointerScreen} gives them; for a texture its pixels

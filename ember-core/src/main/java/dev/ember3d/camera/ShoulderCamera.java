@@ -18,6 +18,8 @@ import dev.ember3d.render.Model;
 @PublicApi
 public final class ShoulderCamera {
 
+    /** Whose view it moves, 0 to 3, when its system was made with {@link SeatCameras} (F3-181). */
+    public int seat;
     /** Whose shoulder; null keeps the camera where it is. */
     public EntityRef target;
     /** Where the camera is beside the target's feet, not aiming: x to the {@link #side}, y up, z behind. */
