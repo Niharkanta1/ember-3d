@@ -2,6 +2,7 @@ package dev.ember3d.nav.internal;
 
 import com.badlogic.gdx.graphics.Color;
 import dev.ember3d.debug.DebugOverlay;
+import dev.ember3d.nav.NavLinkRules;
 import org.recast4j.detour.MeshData;
 import org.recast4j.detour.MeshTile;
 import org.recast4j.detour.NavMesh;
@@ -21,6 +22,7 @@ public final class MeshLines {
     private static final Color[] FAINT = new Color[AREAS.length];
     private static final Color LINK = new Color(1f, 1f, 1f, 1f);
     private static final Color LINK_ONE_WAY = new Color(1f, 0.85f, 0.4f, 1f);
+    private static final Color FOUND = new Color(1f, 0.35f, 0.8f, 1f);
 
     static {
         for (int i = 0; i < AREAS.length; i++) {
@@ -41,9 +43,25 @@ public final class MeshLines {
             }
             polygons(tile.data, debug, areas);
             if (links) {
-                for (int k = 0; k < tile.data.header.offMeshConCount; k++) {
-                    link(tile.data.offMeshCons[k], debug);
-                }
+                links(tile.data, debug, false);
+            }
+        }
+    }
+
+    /** Only the links that the builder has found. */
+    public static void drawFound(DetourMesh from, DebugOverlay debug) {
+        NavMesh mesh = from.mesh();
+        for (int i = 0; i < mesh.getMaxTiles(); i++) {
+            if (mesh.getTile(i).data != null) {
+                links(mesh.getTile(i).data, debug, true);
+            }
+        }
+    }
+
+    private static void links(MeshData data, DebugOverlay debug, boolean onlyFound) {
+        for (int k = 0; k < data.header.offMeshConCount; k++) {
+            if (!onlyFound || data.offMeshCons[k].userId == NavLinkRules.FOUND) {
+                link(data.offMeshCons[k], debug);
             }
         }
     }
@@ -70,7 +88,7 @@ public final class MeshLines {
     private static void link(OffMeshConnection link, DebugOverlay debug) {
         float[] p = link.pos;
         boolean bothWays = (link.flags & NavMesh.DT_OFFMESH_CON_BIDIR) != 0;
-        Color color = bothWays ? LINK : LINK_ONE_WAY;
+        Color color = link.userId == NavLinkRules.FOUND ? FOUND : bothWays ? LINK : LINK_ONE_WAY;
         float dx = p[3] - p[0];
         float dy = p[4] - p[1];
         float dz = p[5] - p[2];

@@ -1,6 +1,6 @@
 # F3-179 — Navmeshes: links found, ground reopened, shortcuts that work
 
-- Status: Ready; approved by the developer 2026-12-28 with the proposed answers
+- Status: I3-1840 implemented 2026-12-29, not reviewed by the developer yet; I3-1841 open (spec approved 2026-12-28)
 - Phase: 11, part A
 - Module / package: `ember-nav`, `kits/kit-nav`, `demos/demo-navmesh`, `ember-editor` (one switch)
 - Depends on: F3-095 to F3-100, F3-174
@@ -85,3 +85,45 @@ that only the grid's hunters can take today.
 2. **Question: shall working shortcuts be on for every agent?** The flags are true in prefabs today without effect, so
    mending them changes how every crowd walks. *Proposed:* mend them and set both to false by default; the demo shows
    them on. Scenes of yours would then walk exactly as now.
+
+## Implementation notes: I3-1840 (2026-12-29)
+`LinkFinder` (`ember.nav.internal`) looks while `TileBuild` builds; `NavLinkRules` holds the rules. With `links` null the
+code before F3-179 runs as it was.
+
+**How it looks.** The ground is sampled as far as a link reaches past the tile, the mesh made from the middle of it:
+so links cross tile borders, and only the cheap stages take in more cells. From a point for each metre of open edge it
+goes outward by half cells to the first ground within the rules where the body fits.
+
+| Criterion | Result |
+|---|---|
+| 1. Tower | Its one hand-made drop is found once that is taken out, and one off the high ledge; 47 links, none through a wall or railing. The Tower has no hand-made jumps, and its ladder is not looked for (non-goal) |
+| 2. 100 generated areas | 102 areas: all 2,095 links taken by a walker that jumps 2.4 m high at 5 m/s. With the demo's rules and its hunters as they are: 34 areas, all 460 |
+| 5. `links` null | Same code path, same settings hash; the baked Tower is still read as its level's |
+| A tile at most 25% longer | Desktop 10.3 to 12.8 ms, 24%. Phone 47 to 57 ms, 22% in the median of 44 tiles and 14% over all of them |
+
+Criteria 3 and 4 belong to I3-1841.
+
+**What the 100 areas taught:** 16 of 2,141 links failed at first. Most led over a ditch the walker fell into; a drop is
+now taken only where the ground under it goes nowhere up again, at the body's sides too. Drops also end up to a body's
+half width further out than they must, so that who lands short is on the mesh.
+
+**Decided here, not in the spec:**
+- `maxJump` is the gap from rim to rim. The leap itself is two agent radii and two cells longer, about 1.4 m at the
+  usual settings.
+- What is no higher than `maxRise` either way is a `JUMP` both ways; what is deeper is a `DROP`.
+- "A short walk" is one of up to twice the link's length and a metre.
+- A drop may lead as far outward as `maxJump`, at least 1 m.
+- `FOUND` is `Integer.MIN_VALUE`. `tileMargin()` grows with links, so tiles need more input around them.
+- `nav/bake.json` takes `"links": true` or an object with the three numbers; the editor writes it.
+- `NavMeshDrawing.drawFoundLinks` is new, for the editor, which draws the map's own links itself.
+
+**Deviations:** the test of criterion 2 closes water from 0.6 m (`wadingDepth`): the characters stop at 0.9 m,
+which ground of the usual 0.9 m can pass at a corner. That was so before links. The demo's rules are `maxJump` 1 m and
+`maxRise` 1 m, since its hunters jump 1.4 m high at 4 m/s.
+
+**Open:**
+- With links on, single cells of the mesh may differ from the one without, by rounding.
+- A link to a small island in the next tile, which that tile leaves out, is drawn but leads nowhere.
+- The editor's switch is tested through its files and by compiling, not by clicking.
+- The Ground scene ran on the phone for 30 s: 2.5% of frames over 20 ms, within the 1.7 to 3.7% of before. How the
+  jumps look is the developer's to judge.

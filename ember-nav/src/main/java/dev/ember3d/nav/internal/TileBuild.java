@@ -1,21 +1,34 @@
 package dev.ember3d.nav.internal;
 
+import dev.ember3d.nav.NavLinkKind;
+import dev.ember3d.nav.NavLinkRules;
 import dev.ember3d.nav.NavMeshSettings;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.recast4j.detour.MeshData;
 import org.recast4j.detour.NavMeshBuilder;
 import org.recast4j.detour.NavMeshDataCreateParams;
 import org.recast4j.recast.AreaModification;
+import org.recast4j.recast.CompactHeightfield;
+import org.recast4j.recast.ContourSet;
 import org.recast4j.recast.ConvexVolume;
 import org.recast4j.recast.Heightfield;
 import org.recast4j.recast.PolyMesh;
 import org.recast4j.recast.PolyMeshDetail;
+import org.recast4j.recast.RecastArea;
 import org.recast4j.recast.RecastBuilder;
 import org.recast4j.recast.RecastBuilder.RecastBuilderResult;
+import org.recast4j.recast.RecastCompact;
 import org.recast4j.recast.RecastConfig;
+import org.recast4j.recast.RecastConstants;
 import org.recast4j.recast.RecastConstants.PartitionType;
+import org.recast4j.recast.RecastContour;
+import org.recast4j.recast.RecastFilter;
+import org.recast4j.recast.RecastMesh;
+import org.recast4j.recast.RecastMeshDetail;
 import org.recast4j.recast.RecastRasterization;
+import org.recast4j.recast.RecastRegion;
 import org.recast4j.recast.Telemetry;
 
 /**
@@ -79,6 +92,9 @@ public final class TileBuild {
     }
 
     private BuiltTile build(InputData input, int tileX, int tileZ, float x, float z, int cellsX, int cellsZ) {
+        if (settings.links != null) {
+            return buildLinked(input, tileX, tileZ, x, z, cellsX, cellsZ);
+        }
         float maxX = x + cellsX * cellSize;
         float maxZ = z + cellsZ * cellSize;
         int[] triangles = new int[input.triangles.size];
@@ -97,8 +113,63 @@ public final class TileBuild {
                 config.walkableClimb, telemetry);
         List<ConvexVolume> volumes = volumes(input);
         RecastBuilderResult result = new RecastBuilder().build(tileX, tileZ, () -> volumes, config, field, telemetry);
-        MeshData data = meshData(result, input, tileX, tileZ);
+        MeshData data = meshData(result.getMesh(), result.getMeshDetail(), input, null, tileX, tileZ);
         return data == null ? null : new BuiltTile(data);
+    }
+
+    /**
+     * {@link #build} and a look for links. The ground is sampled as far as a link reaches past the tile, and the mesh
+     * made from the middle of it: only the cheap stages take in more cells.
+     */
+    private BuiltTile buildLinked(InputData input, int tileX, int tileZ, float x, float z, int cellsX, int cellsZ) {
+        int more = config.useTiles
+                ? Math.max(0, (int) Math.ceil(LinkFinder.reach(settings) / cellSize) - config.borderSize) : 0;
+        int wideX = cellsX + 2 * more;
+        int wideZ = cellsZ + 2 * more;
+        float fromX = x - more * cellSize;
+        float fromZ = z - more * cellSize;
+        float toX = fromX + wideX * cellSize;
+        float toZ = fromZ + wideZ * cellSize;
+        int[] triangles = new int[input.triangles.size];
+        int[] areas = new int[input.areas.size];
+        int count = trianglesOver(input, fromX, fromZ, toX, toZ, triangles, areas);
+        if (count == 0) {
+            return null;
+        }
+        float ch = settings.cellHeight;
+        float minY = (float) Math.floor(input.minY / ch) * ch;
+        Telemetry telemetry = new Telemetry();
+        Heightfield field = new Heightfield(wideX, wideZ, new float[] {fromX, minY, fromZ},
+                new float[] {toX, input.maxY + ch, toZ}, cellSize, ch, config.borderSize + more);
+        RecastRasterization.rasterizeTriangles(field, input.vertices.items, triangles, areas, count,
+                config.walkableClimb, telemetry);
+        // From here on as RecastBuilder does it.
+        RecastFilter.filterLowHangingWalkableObstacles(telemetry, config.walkableClimb, field);
+        RecastFilter.filterLedgeSpans(telemetry, config.walkableHeight, config.walkableClimb, field);
+        RecastFilter.filterWalkableLowHeightSpans(telemetry, config.walkableHeight, field);
+        CompactHeightfield wide = RecastCompact.buildCompactHeightfield(telemetry, config.walkableHeight,
+                config.walkableClimb, field);
+        RecastArea.erodeWalkableArea(telemetry, config.walkableRadius, wide);
+        for (ConvexVolume volume : volumes(input)) {
+            RecastArea.markConvexPolyArea(telemetry, volume.verts, volume.hmin, volume.hmax, volume.areaMod, wide);
+        }
+        CompactHeightfield compact = more == 0 ? wide : LinkFinder.middle(wide, more, cellsX, cellsZ,
+                config.borderSize, x, z);
+        RecastRegion.buildDistanceField(telemetry, compact);
+        RecastRegion.buildRegions(telemetry, compact, config.minRegionArea, config.mergeRegionArea);
+        ContourSet contours = RecastContour.buildContours(telemetry, compact, config.maxSimplificationError,
+                config.maxEdgeLen, RecastConstants.RC_CONTOUR_TESS_WALL_EDGES);
+        PolyMesh mesh = RecastMesh.buildPolyMesh(telemetry, contours, config.maxVertsPerPoly);
+        if (mesh.npolys == 0) {
+            return null;
+        }
+        PolyMeshDetail detail = RecastMeshDetail.buildPolyMeshDetail(telemetry, mesh, compact, config.detailSampleDist,
+                config.detailSampleMaxError);
+        LinkFinder finder = new LinkFinder(settings, cellSize, config.walkableClimb, field, wide,
+                config.borderSize + more, input);
+        finder.find(mesh);
+        MeshData data = meshData(mesh, detail, input, finder, tileX, tileZ);
+        return data == null ? null : new BuiltTile(data, finder.leftOut());
     }
 
     /** Collects the triangles over a rectangle; returns how many, or 0 when none of them can be walked. */
@@ -160,15 +231,15 @@ public final class TileBuild {
         return volumes;
     }
 
-    private MeshData meshData(RecastBuilderResult result, InputData input, int tileX, int tileZ) {
-        PolyMesh mesh = result.getMesh();
+    /** @param found links beside those of the input; null for none */
+    private MeshData meshData(PolyMesh mesh, PolyMeshDetail detail, InputData input, LinkFinder found, int tileX,
+            int tileZ) {
         if (mesh.npolys == 0) {
             return null;
         }
         for (int i = 0; i < mesh.npolys; i++) {
             mesh.flags[i] = WALK_FLAG;
         }
-        PolyMeshDetail detail = result.getMeshDetail();
         NavMeshDataCreateParams params = new NavMeshDataCreateParams();
         params.verts = mesh.verts;
         params.vertCount = mesh.nverts;
@@ -192,7 +263,7 @@ public final class TileBuild {
         params.tileX = tileX;
         params.tileZ = tileZ;
         params.buildBvTree = true;
-        links(input, params);
+        links(input, found, params);
         liftLinks(params);
         MeshData data = NavMeshBuilder.createNavMeshData(params);
         if (data == null) {
@@ -221,8 +292,9 @@ public final class TileBuild {
     }
 
     /** All links; the library keeps those that start in the tile. */
-    private void links(InputData input, NavMeshDataCreateParams params) {
-        int count = input.linkRadii.size;
+    private void links(InputData input, LinkFinder found, NavMeshDataCreateParams params) {
+        int own = input.linkRadii.size;
+        int count = own + (found == null ? 0 : found.size());
         params.offMeshConCount = count;
         params.offMeshConVerts = input.linkEnds.toArray();
         params.offMeshConRad = input.linkRadii.toArray();
@@ -230,9 +302,26 @@ public final class TileBuild {
         params.offMeshConUserID = input.linkIds.toArray();
         params.offMeshConFlags = new int[count];
         params.offMeshConAreas = new int[count];
-        for (int i = 0; i < count; i++) {
+        for (int i = 0; i < own; i++) {
             params.offMeshConFlags[i] = LINK_FLAG << input.linkKinds.get(i);
             params.offMeshConAreas[i] = 1;   // NavAreas.GROUND: what a link costs is its length
+        }
+        if (found == null) {
+            return;
+        }
+        params.offMeshConVerts = Arrays.copyOf(params.offMeshConVerts, count * 6);
+        params.offMeshConRad = Arrays.copyOf(params.offMeshConRad, count);
+        params.offMeshConDir = Arrays.copyOf(params.offMeshConDir, count);
+        params.offMeshConUserID = Arrays.copyOf(params.offMeshConUserID, count);
+        for (int i = own; i < count; i++) {
+            LinkFinder.Link link = found.get(i - own);
+            float[] ends = {link.x0(), link.y0(), link.z0(), link.x1(), link.y1(), link.z1()};
+            System.arraycopy(ends, 0, params.offMeshConVerts, i * 6, 6);
+            params.offMeshConRad[i] = LinkFinder.radius(cellSize);
+            params.offMeshConDir[i] = link.jump() ? 1 : 0;
+            params.offMeshConUserID[i] = NavLinkRules.FOUND;
+            params.offMeshConFlags[i] = LINK_FLAG << (link.jump() ? NavLinkKind.JUMP : NavLinkKind.DROP).ordinal();
+            params.offMeshConAreas[i] = 1;
         }
     }
 }

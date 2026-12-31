@@ -15,6 +15,7 @@ import dev.ember3d.nav.NavLevelInput;
 import dev.ember3d.nav.NavLinkKind;
 import dev.ember3d.nav.NavMesh;
 import dev.ember3d.nav.NavMeshBytes;
+import dev.ember3d.nav.NavLinkRules;
 import dev.ember3d.nav.NavMeshSettings;
 import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelLoader;
@@ -173,6 +174,15 @@ final class NavFiles {
         put(out, "detailSampleDistance", s.detailSampleDistance, usual.detailSampleDistance);
         put(out, "detailSampleMaxError", s.detailSampleMaxError, usual.detailSampleMaxError);
         put(out, "tileSize", s.tileSize, usual.tileSize);
+        if (s.links != null) {
+            NavLinkRules rules = new NavLinkRules();
+            StringBuilder its = new StringBuilder();
+            put(its, "maxDrop", s.links.maxDrop, rules.maxDrop);
+            put(its, "maxJump", s.links.maxJump, rules.maxJump);
+            put(its, "maxRise", s.links.maxRise, rules.maxRise);
+            out.append(out.isEmpty() ? "" : ", ").append("\"links\": ")
+                    .append(its.isEmpty() ? "true" : "{ " + its + " }");
+        }
         return "  { \"level\": \"" + level + "\", \"settings\": {" + (out.isEmpty() ? "" : " " + out + " ") + "} }";
     }
 

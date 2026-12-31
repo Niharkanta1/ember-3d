@@ -300,8 +300,20 @@ streamer.update(player.x, player.z);
   near the player are in.
 - Water is `NavAreas.WATER` down to 0.9 m and closed below that.
 - Hand-made places with solids of their own are passed with `setPlaces`; Tumble Valley's test `ValleyNavMeshTest` does.
-- **The two kinds of navigation do not agree everywhere.** The grid's hunters jump up banks of a metre; the navmesh has
-  no way there, as nobody has made links for it.
+- **Jumps and drops** over banks and ditches are found if you ask for them:
+
+```java
+settings.links = new NavLinkRules();     // null, the default: none are looked for
+settings.links.maxDrop = 3f;             // metres down
+settings.links.maxJump = 1f;             // metres from rim to rim
+settings.links.maxRise = 1f;             // metres up at the far side
+```
+This works for levels, too; in `nav/bake.json` it is `"links": true` or `"links": { "maxDrop": 4 }`, and the editor
+has a switch. Links you set yourself win over found ones. Three things to know:
+- **Allow only what your walkers can do.** A leap is about 1.4 m longer than the gap. The demo's hunters jump 1.4 m high
+  at 4 m/s, enough for the numbers above; the usual `maxJump` of 2.5 m wants a jump of 2.4 m at 5 m/s.
+- **Look at them** before you trust them: they are drawn in pink (section 11).
+- **It costs time where tiles are built:** 57 ms instead of 47 for a tile on the phone, on the thread of its own.
 
 ## 11. Seeing what is wrong
 ```java
@@ -366,7 +378,7 @@ On the phone `demos/demo-navmesh/dev/phone-budgets.sh` plays all of them and kee
 ## 15. Known limits
 - **The crowd's step** for 24 agents is a tenth over its budget on the phone (section 13).
 - **One size of walker a mesh.** A giant needs a mesh of its own.
-- **No links are found by themselves:** every jump, drop and ladder is set by hand, and generated ground has none.
+- **Ladders and doors are not found by themselves,** only jumps and drops, and those only if asked for (section 10).
 - **Crowds do not always repeat exactly,** and searches and crowds make garbage. No collection stopped the game in the
   phone's runs.
 - **A prop that is broken or pushed away** on generated ground stays closed until its tile is built again.

@@ -80,7 +80,7 @@ final class GroundTeams {
 
     /**
      * Sets both teams up around the player, turn by turn, where one can walk to it without jumping; the old ones go.
-     * The grid's hunters also jump up banks of a metre, where the navmesh has no way.
+     * Both also jump up banks of a metre: the mesh's over the links its builder finds (F3-179).
      */
     void setUp(int player) {
         clear(red);

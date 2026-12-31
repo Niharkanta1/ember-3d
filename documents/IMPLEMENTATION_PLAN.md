@@ -710,7 +710,7 @@ The parts do not need each other, so each can be approved, put off or dropped by
 | I3-1810 Generated worlds without dropped frames | F3-176 | A | Done 2026-12-29, not reviewed | the phone |
 | I3-1820 Enemies find their way in streamed rooms | F3-177 | A | Done 2026-12-29, not reviewed | I3-1810 |
 | I3-1830 Fewer animation steps far away | F3-178 | A | Ended by its measurement 2026-12-29, not reviewed | the phone |
-| I3-1840, I3-1841 Navmeshes: links found; ground reopened and shortcuts | F3-179 | A | Approved 2026-12-28 | I3-1070 |
+| I3-1840, I3-1841 Navmeshes: links found; ground reopened and shortcuts | F3-179 | A | I3-1840 implemented 2026-12-29, not reviewed; I3-1841 open | I3-1070 |
 | I3-1850 Input for several players | F3-180 | B | Approved 2026-12-28 | — |
 | I3-1860 Cameras and screens for several players | F3-181 | B | Approved 2026-12-28 | I3-1850 |
 | I3-1870 `demo-coop`: the arena for up to four | F3-182 | B | Approved 2026-12-28 | I3-1860 |

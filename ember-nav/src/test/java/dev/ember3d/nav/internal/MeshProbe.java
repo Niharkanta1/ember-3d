@@ -1,5 +1,6 @@
 package dev.ember3d.nav.internal;
 
+import java.util.ArrayList;
 import java.util.List;
 import org.recast4j.detour.DefaultQueryFilter;
 import org.recast4j.detour.FindNearestPolyResult;
@@ -59,6 +60,26 @@ public final class MeshProbe {
         // Detour takes a polygon by its box: a ramp's reaches far above and below the ground at one point.
         return r == null || r.getNearestRef() == 0 || !r.isOverPoly()
                 || Math.abs(r.getNearestPos()[1] - y) > tolerance ? null : r;
+    }
+
+    /** Six numbers, start and end, for each link that joins the mesh at both ends. */
+    public List<float[]> joined() {
+        List<float[]> out = new ArrayList<>();
+        for (int i = 0; i < mesh.getMaxTiles(); i++) {
+            MeshTile tile = mesh.getTile(i);
+            for (int k = 0; tile.data != null && k < tile.data.header.offMeshConCount; k++) {
+                OffMeshConnection link = tile.data.offMeshCons[k];
+                int ends = 0;
+                for (int l = tile.polyLinks[tile.data.polys[link.poly].index]; l != NavMesh.DT_NULL_LINK;
+                        l = tile.links.get(l).next) {
+                    ends |= 1 << tile.links.get(l).edge;
+                }
+                if (ends == 3) {
+                    out.add(link.pos.clone());
+                }
+            }
+        }
+        return out;
     }
 
     /** Kind (its ordinal), direction and number of each link: "1>7" one way, "0=3" both ways. */

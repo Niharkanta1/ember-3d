@@ -113,7 +113,7 @@ final class GroundNavScene extends NavDemoScene {
     void drawView(int view) {
         DebugOverlay debug = context().debug();
         if (view <= 1) {
-            NavMeshDrawing.draw(land.mesh, debug, true, false);
+            NavMeshDrawing.draw(land.mesh, debug, true, true);
             CrowdDrawing.draw(teams.backend.crowd(), debug);
         }
         if (view == 0 || view == 2) {
