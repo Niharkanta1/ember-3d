@@ -714,8 +714,8 @@ The parts do not need each other, so each can be approved, put off or dropped by
 | I3-1850 Input for several players | F3-180 | B | Implemented 2027-01-01, not reviewed; no real gamepads tried | — |
 | I3-1860 Cameras and screens for several players | F3-181 | B | Implemented 2027-01-01, not reviewed | I3-1850 |
 | I3-1870 `demo-coop`: the arena for up to four | F3-182 | B | Implemented 2027-01-01, not reviewed; not played by two people yet | I3-1860 |
-| S3-15 Can a land of 1 to 2 km be streamed on the phone? | spike | C | Planned (`spikes/S3-15-LARGE-LANDS.md`) | the phone |
-| I3-1880 Lands: large terrain loaded piece by piece | F3-183 | C | Approved 2026-12-28 | S3-15 |
+| S3-15 Can a land of 1 to 2 km be streamed on the phone? | spike | C | Run 2027-01-01: yes, not reviewed (`spikes/S3-15-LARGE-LANDS.md`) | the phone |
+| I3-1880 Lands: large terrain loaded piece by piece | F3-183 | C | Implemented 2027-01-01, not reviewed | S3-15 |
 | I3-1890 Lands in the editor | F3-184 | C | Approved 2026-12-28 | I3-1880 |
 | I3-1900 `demo-wilds`: one kilometre without a loading picture | F3-185 | C | Approved 2026-12-28 | I3-1890 |
 | G3-11 Guide chapter `11-together-and-far.md` | — | gate | — | the parts that are approved |

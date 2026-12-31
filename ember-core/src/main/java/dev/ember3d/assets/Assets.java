@@ -140,6 +140,11 @@ public interface Assets {
         return List.of();
     }
 
+    /** The groups the manifest puts an asset in, for {@link #loadGroup}; none if it does not list it. */
+    default List<String> groups(String id) {
+        return List.of();
+    }
+
     /** The file path of an asset ID, for messages; the ID itself if the manifest does not list it. */
     default String path(String id) {
         return id;

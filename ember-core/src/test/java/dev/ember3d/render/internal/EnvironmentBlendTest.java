@@ -59,6 +59,7 @@ class EnvironmentBlendTest {
                     case "ids" -> List.copyOf(files.keySet());
                     case "path" -> args[0];
                     case "generation" -> generation;
+                    case "unloads" -> 0;
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
     }

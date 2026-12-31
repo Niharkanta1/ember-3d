@@ -588,6 +588,12 @@ public final class GdxAssets implements Assets, Disposable {
     }
 
     @Override
+    public List<String> groups(String id) {
+        AssetManifest.Entry entry = manifest.find(id);
+        return entry == null ? List.of() : List.copyOf(entry.groups());
+    }
+
+    @Override
     public List<String> ids() {
         List<String> ids = new ArrayList<>();
         for (AssetManifest.Entry entry : manifest.entries()) {

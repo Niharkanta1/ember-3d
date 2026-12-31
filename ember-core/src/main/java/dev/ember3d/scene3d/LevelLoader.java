@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Turns a level into entities: a glTF {@code "model"} asset authored in Blender (F3-021, ADR3-006), or a map
@@ -140,14 +141,32 @@ public final class LevelLoader {
      * the entities are made in the order {@link LevelLoading} tells. {@code placement} may change afterwards.
      */
     public LevelLoading begin(World world, String levelAssetId, Matrix4 placement) {
+        return begin(world, levelAssetId, placement, null);
+    }
+
+    /**
+     * The same, for a map that is a piece of a land (F3-183).
+     *
+     * @param terrain gets the map's terrain before anything of it is made; or null
+     */
+    public LevelLoading begin(World world, String levelAssetId, Matrix4 placement, Consumer<Terrain> terrain) {
         Objects.requireNonNull(world, "world");
         Objects.requireNonNull(levelAssetId, "levelAssetId");
         Build build = new Build(world);
+        build.onTerrain = terrain;
         Matrix4 at = placement == null ? null : new Matrix4(placement);
         return new LevelLoading(() -> read(build, levelAssetId, at), build.entities,
-                order -> {
-                    build.reorder(order);
-                    return finish(build, levelAssetId);
+                new LevelLoading.End() {
+                    @Override
+                    public Level finish(int[] order) {
+                        build.reorder(order);
+                        return LevelLoader.this.finish(build, levelAssetId);
+                    }
+
+                    @Override
+                    public void cancel() {
+                        build.destroy();
+                    }
                 });
     }
 
@@ -166,6 +185,11 @@ public final class LevelLoader {
         MapFile map = MapFile.read(mapAssetId, json, prefabs.registry().levelWords(), problems);
         prepared.put(mapAssetId, new ReadMap(json, map, problems));
         return this;
+    }
+
+    /** Drops what {@link #prepare} has kept of a map, before its asset is unloaded. */
+    public void forget(String mapAssetId) {
+        prepared.remove(mapAssetId);
     }
 
     private MapFile mapFile(String id, JsonValue json, List<String> problems) {
@@ -230,16 +254,7 @@ public final class LevelLoader {
     private Level finish(Build build, String id, String summary) {
         if (!build.problems.isEmpty()) {
             if (strict) {
-                build.tiles.values().forEach(TileMap::release);
-                if (build.terrain != null) {
-                    build.terrain.release();
-                }
-                if (build.shapes != null) {
-                    build.shapes.release();
-                }
-                for (int i = 0; i < build.entities.size; i++) {
-                    build.world.destroy(build.entities.get(i));
-                }
+                build.destroy();
                 throw new LevelException(summary, build.problems);
             }
             for (String p : build.problems) {
@@ -262,6 +277,7 @@ public final class LevelLoader {
         final Map<String, String> parents = new HashMap<>();
         final Map<String, TileMap> tiles = new LinkedHashMap<>();
         Terrain terrain;
+        Consumer<Terrain> onTerrain;
         /** Null without shapes. */
         ShapeModels shapes;
         final List<String> problems = new ArrayList<>();
@@ -293,6 +309,20 @@ public final class LevelLoader {
             }
             byNode.put(marker.node, entity);
             marker.owner = level;
+        }
+
+        /** Takes everything made so far out of the world. */
+        void destroy() {
+            tiles.values().forEach(TileMap::release);
+            if (terrain != null) {
+                terrain.release();
+            }
+            if (shapes != null) {
+                shapes.release();
+            }
+            for (int i = 0; i < entities.size; i++) {
+                world.destroy(entities.get(i));
+            }
         }
 
         /** Puts the entities into the file's order, after a load in steps made them in another. */
@@ -400,12 +430,18 @@ public final class LevelLoader {
     /** A terrain is a part for each of its chunks, too. */
     private void readTerrain(Build build, String id, MapFile.Land land, Matrix4 placement,
             List<LevelLoading.Part> out) {
+        Vector3 at = land.position();
         if (placement != null) {
-            build.problems.add(land.where() + ": a map that is placed in another cannot bring a terrain");
-            return;
+            float[] m = placement.val;
+            if (Math.abs(m[Matrix4.M00] - 1f) > 1e-5f || Math.abs(m[Matrix4.M11] - 1f) > 1e-5f
+                    || Math.abs(m[Matrix4.M22] - 1f) > 1e-5f) {
+                build.problems.add(land.where() + ": a map with a terrain can be moved, but not turned or scaled");
+                return;
+            }
+            at = placement.getTranslation(new Vector3()).add(at == null ? Vector3.Zero : at);
         }
         List<String> problems = new ArrayList<>();
-        Terrain terrain = Terrain.read(assets, land.map(), land.position(), problems);
+        Terrain terrain = Terrain.read(assets, land.map(), at, problems);
         for (String problem : problems) {
             build.problems.add(land.where() + ": " + problem);
         }
@@ -413,6 +449,9 @@ public final class LevelLoader {
             return;
         }
         build.terrain = terrain;
+        if (build.onTerrain != null) {
+            build.onTerrain.accept(terrain);
+        }
         out.add(new LevelLoading.Part(LevelLoading.Order.PLAIN, () -> {
             terrain.place(build.world, prefabs.registry(), (entity, name) ->
                     build.add(entity, new LevelNode(id, "terrain " + name, "{}")));

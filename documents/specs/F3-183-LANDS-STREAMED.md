@@ -1,6 +1,6 @@
 # F3-183 — Lands: large terrain loaded piece by piece
 
-- Status: Approved by the developer 2026-12-28 with the proposed answers; its numbers are guesses until S3-15 has run
+- Status: Implemented 2027-01-01, not reviewed; approved by the developer 2026-12-28 with the proposed answers
 - Phase: 11, part C
 - Module / package: `ember-core` (new `ember.land`, `ember.scene3d`), bridges in `ember-physics` and `kits/kit-nav`
 - Depends on: S3-15, F3-113 (terrain), F3-104 (maps), F3-098 (`NavStreamer`)
@@ -70,7 +70,7 @@ A piece that cannot be read stays a far view and is named once. Someone who stan
 held: the game asks `isReady(x, z)`, as with `NavStreamer.ready`.
 
 ## Performance considerations
-To be set by S3-15; aimed at, driving at 25 m/s:
+Set by S3-15, driving at 25 m/s:
 
 | | Phone | Desktop |
 |---|---|---|
@@ -96,3 +96,33 @@ bodies), `LandNavTest`, an allocation test, the phone runs.
 ## Risks and open questions
 1. **S3-15 may say no.** Then part C ends, or stays for the desktop.
 2. **Question: is 2 × 2 km enough?** *Proposed:* yes; navmeshes end at about 2 km as well (4,096 tiles of 32 m).
+
+## Implementation notes (2027-01-01)
+**Built**
+- `ember.land`: `Land`, `LandFar` (the far view's data, with `bake` for tools), `LandStreamer`, `LandSettings`,
+  `PieceLoaded`, `PieceUnloading`. Inside, `LandView` draws the far view in blocks of about 512 m.
+- `ember.terrain`: `Terrain.setBeyond` for the light at the edges; `"like"` in a `.terrain.json` takes everything that
+  is not given from another one, so that all pieces share their layers, trees and grass.
+- `ember.scene3d`: a map with a terrain may be placed elsewhere, not turned or scaled; `LevelLoading.cancel`,
+  `Level.unload(deadline)` in steps, `LevelLoader.forget`, and `begin` with a listener for the terrain.
+- `Assets.groups(id)`. Each piece's files are in a group of their own, which is loaded and unloaded with it.
+- `ember-nav`: `LandNavSource`. A tile is built once all pieces it touches are there.
+
+**Deviations**
+- Navmesh tiles are built on the nav worker while playing instead of being baked: `NavStreamer` does that already for
+  generated worlds, and no file can be out of date.
+- Physics needed no bridge: pieces are levels, and their terrains bring height fields as in any map.
+- The far view's file is made from the pieces' terrains, with lakes filled and coloured.
+- A far view may be left out. `Land` then knows nothing where no piece is loaded.
+- `Land.waterAt` in addition.
+
+**Found by it:** the renderer kept models and materials that were made in code and unloaded (see S3-15); fixed, with
+`MaterialLibraryTest.aMaterialMadeInCodeIsForgottenWithItsModel`.
+
+**Checked:** `LandFileTest`, `LandStreamerTest` (what is near, order, budget, half loaded ones, broken ones, 300 moves
+without growing), `LandEdgeTest` (heights, rays, drawn edges with the same normals, no garbage), `LandNavTest` (a way
+through three pieces), `LandBodiesTest` (rays and a rolling ball over an edge, within 1 cm and 8 cm). Criteria 1, 2, 3
+and 5 by these and S3-15. The full
+`check assembleDebug` of 2027-01-01: 3,802 tests, 0 failed, 6 skipped.
+
+**Not checked here:** the streamer itself on the phone, and criterion 4 in a game. `demo-wilds` (F3-185) does both.

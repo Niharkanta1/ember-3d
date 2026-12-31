@@ -55,6 +55,9 @@ public final class LevelLoading {
     interface End {
         /** @param order for each place in the file's order, the place in the order they were made in */
         Level finish(int[] order);
+
+        /** Takes away what was made so far. */
+        void cancel();
     }
 
     private final Reader reader;
@@ -80,7 +83,7 @@ public final class LevelLoading {
     /**
      * Makes the next entities and adds them to {@code out}; the first step reads the file as well,
      * unless {@link LevelLoader#prepare} has read it. To give a load up,
-     * destroy the entities it has added and drop it.
+     * call {@link #cancel}.
      *
      * @param deadline the {@link System#nanoTime()} after which nothing more is begun, except what the last step makes
      * @return whether the level is loaded
@@ -118,6 +121,17 @@ public final class LevelLoading {
         level = loaded;
         failed = false;
         return true;
+    }
+
+    /**
+     * Gives the load up: destroys the entities made so far and releases what they needed. Nothing happens once the
+     * level is loaded or has failed; unload it then.
+     */
+    public void cancel() {
+        if (level == null && !failed) {
+            failed = true;
+            end.cancel();
+        }
     }
 
     /** The loaded level, or null before the last step. */

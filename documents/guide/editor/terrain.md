@@ -157,6 +157,7 @@ Grass and trees are a third file, `hills.plants`. The editor makes it and its li
 | `grass` | up to 8 kinds: `name`, `density` (tufts a square metre), `height`, `size` (smallest and largest), `sway`, `slope` (the steepest), `wet`, and `color` or `model` and `material` (of the shader `ember.grass`) |
 | `trees` | up to 16 kinds: `name`, `model`, `material`, `far` and `farFrom`, `trunk`, `height` (of the solid part), `sink` |
 | `paths` | for the editor; games find the paths in the heights and layers |
+| `like` | another terrain's settings: all keys that are not given here are taken from it. The pieces of a large land share their layers, trees and grass so |
 | `steep` | slopes take this layer by themselves: none of it at `from` degrees, all of it at `to` |
 
 In a map (version 5):

@@ -60,7 +60,7 @@ public final class EmberArchitectureRules {
             "render", "camera", "animation", "collision", "navgrid", "audio", "ui", "particles", "debug", "i18n");
     private static final List<String> TIER_4 = List.of("tilemap");
     private static final List<String> TIER_5 = List.of("scene", "scene3d", "data", "save", "light", "tiles", "terrain",
-            "shapes");
+            "land", "shapes");
     /** Composition root (ADR-022): may depend on everything; nothing depends on it. */
     private static final List<String> TIER_APP = List.of("app");
 

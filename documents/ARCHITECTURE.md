@@ -71,6 +71,7 @@ Base package `dev.ember3d`; short form `ember.core` and so on.
 | `ember.shapes` | Simple solids for levels, by measures or faces: their meshes, what is solid of them, how files have them (F3-170) | since I3-1257 |
 | `ember.tiles` | Tile sets and tile maps: the rules that choose pieces, merged chunk models, joined solids, changes while playing (F3-109) | since I3-1170 |
 | `ember.terrain` | Landscapes from height files: chunk models, layers, holes, questions to the ground, characters without physics on it (F3-113) | since I3-1210 |
+| `ember.land` | Large lands: grids of maps loaded round the player in steps, a coarse far view, questions across pieces (F3-183, ADR3-016) | since I3-1880 |
 | `ember.particles` | 3D particles: effects (also as files), bursts, emitters, weather around the camera and wind (F3-074), effects of several emitters with forces, hits and events (F3-120), trails and beams (F3-121); CPU-simulated camera-facing quads drawn by the world pass (F3-031, not libGDX's particle system) | since I3-370 (F3-031) |
 
 ## Feature packages in `kit-gameplay`
@@ -102,7 +103,7 @@ Base package `dev.ember3d.kit`. A package is added when a phase needs it (ADR3-0
    - `ember.camera` may use `ember.render` for its view and `ember.collision` for its probe;
    - `ember.animation` and `ember.particles` may use `ember.render`;
    - `ember.navgrid` may use `ember.collision` to build grids.
-4. `ember.scene3d`, `ember.data`, `ember.tiles`, `ember.shapes`, `ember.terrain` and `ember.save` may depend on anything in `ember-core`
+4. `ember.scene3d`, `ember.data`, `ember.tiles`, `ember.shapes`, `ember.terrain`, `ember.land` and `ember.save` may depend on anything in `ember-core`
   except `ember.app`.
 5. `ember.app` is the composition root; no engine package depends on it.
 6. No engine package names a genre concept.

@@ -22,10 +22,10 @@ import dev.ember3d.render.QualityTier;
 import dev.ember3d.render.RenderFeature;
 import dev.ember3d.render.SeeThroughWindow;
 import java.util.ArrayList;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.WeakHashMap;
 
 /**
  * Shaders and materials (F3-011): the built-in shaders, {@code shader}, {@code glsl} and {@code material} assets,
@@ -85,6 +85,7 @@ public final class MaterialLibrary implements Materials {
     /** Compiled variants per shader ID, from the world pass's shader provider (F3-020); null before one exists. */
     private java.util.function.ToIntFunction<String> variants;
     private int generation = Integer.MIN_VALUE;
+    private int unloads;
     private int stamp;
     private final Map<String, ShaderFile> builtIns = new java.util.HashMap<>();
     private final ObjectMap<String, ShaderFile> shaderFiles = new ObjectMap<>();
@@ -98,7 +99,8 @@ public final class MaterialLibrary implements Materials {
     private final ObjectMap<String, Texture> textures = new ObjectMap<>();
     private final ObjectMap<String, Texture> builtInTextures = new ObjectMap<>();
     private GlslAssembler.Result windowDepth;
-    private final Map<Object, ObjectMap<String, String>> extras = new IdentityHashMap<>();
+    /** By model asset; weak, as models made in code come and go while playing (F3-183). */
+    private final Map<Object, ObjectMap<String, String>> extras = new WeakHashMap<>();
     private final Array<Material> created = new Array<>(false, 8);
     private final ObjectSet<String> reported = new ObjectSet<>();
 
@@ -249,6 +251,10 @@ public final class MaterialLibrary implements Materials {
     void sync() {
         int g = assets == null ? 0 : assets.generation();
         if (g == generation) {
+            if (assets != null && assets.unloads() != unloads) {
+                unloads = assets.unloads();
+                forgetUnloaded();
+            }
             return;
         }
         generation = g;
@@ -261,6 +267,15 @@ public final class MaterialLibrary implements Materials {
         extras.clear();
         reported.clear();
         repointCreated();
+    }
+
+    /** Materials made in code go with what they were made for, such as a piece of a land. */
+    private void forgetUnloaded() {
+        for (String id : assetMaterials.keys().toArray()) {
+            if (!assets.contains(id) && !previews.containsKey(id) && !id.equals(GREYBOX)) {
+                assetMaterials.remove(id);
+            }
+        }
     }
 
     private void repointCreated() {

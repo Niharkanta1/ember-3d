@@ -31,6 +31,8 @@ public final class Level {
     private final Terrain terrain;
     private final ShapeModels shapes;   // null without any
     private final List<String> problems;
+    /** How many entities {@link #unload(long)} has been through. */
+    private int gone;
 
     Level(World world, String asset, String environment, IntArray entities, List<LevelNode> markers,
             ObjectIntMap<String> byNode, Map<String, String> parents, Map<String, TileMap> tiles,
@@ -156,6 +158,26 @@ public final class Level {
         return problems;
     }
 
+    /**
+     * Unloads the level over several frames (F3-183): destroys entities until the deadline, a few at least. Call it
+     * until it returns true, and do not use the level after the first call.
+     *
+     * @param deadline the {@link System#nanoTime()} after which it stops
+     * @return whether all of it is gone
+     */
+    public boolean unload(long deadline) {
+        while (gone < entities.size) {
+            if (mine(gone)) {
+                world.destroy(entities.get(gone));
+            }
+            if (++gone % 8 == 0 && System.nanoTime() - deadline >= 0L) {
+                return false;
+            }
+        }
+        unload();
+        return true;
+    }
+
     /** Destroys the level's entities that are still alive. */
     public void unload() {
         tiles.values().forEach(TileMap::release);
@@ -173,6 +195,7 @@ public final class Level {
         for (LevelNode marker : markers) {
             marker.owner = null;
         }
+        gone = 0;
         entities.clear();
         byNode.clear();
     }

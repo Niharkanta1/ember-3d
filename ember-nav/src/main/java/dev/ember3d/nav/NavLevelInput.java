@@ -115,6 +115,22 @@ public final class NavLevelInput implements NavTileSource {
     }
 
     /**
+     * Keeps a level for {@link #tileInput} only, without the work of handing out all of its ground at once: for what is
+     * loaded while playing (F3-183).
+     *
+     * @throws LevelException as {@link #add(Level, NavInput)}
+     */
+    void follow(Level level) {
+        Reading reading = new Reading();
+        read(level, reading);
+        reading.tiles.addAll(level.tileMaps());
+        if (level.terrain() != null) {
+            reading.terrains.add(level.terrain());
+        }
+        keep(level.asset(), reading, new NavInput(), 0f);
+    }
+
+    /**
      * Adds a tile map that no level holds, such as a generated dungeon's (F3-111), and keeps it for {@link #tileInput}.
      *
      * @return as {@link #add(Level, NavInput)}
@@ -186,11 +202,19 @@ public final class NavLevelInput implements NavTileSource {
 
     private int finish(String name, Reading reading, NavInput out) {
         NavInput tiles = new NavInput();
+        keep(name, reading, tiles, FAR);
+        out.data.add(reading.input.data);
+        out.data.add(tiles.data);
+        return reading.input.triangleCount() + tiles.triangleCount();
+    }
+
+    /** Checks the words and keeps all; {@code tiles} gets the ground of terrains and tile maps up to {@code far}. */
+    private void keep(String name, Reading reading, NavInput tiles, float far) {
         for (TileMap map : reading.tiles) {
-            addTiles(map, -FAR, -FAR, FAR, FAR, tiles, reading.problems);
+            addTiles(map, -far, -far, far, far, tiles, reading.problems);
         }
         for (Terrain terrain : reading.terrains) {
-            addTerrain(terrain, -FAR, -FAR, FAR, FAR, tiles, reading.problems);
+            addTerrain(terrain, -far, -far, far, far, tiles, reading.problems);
         }
         if (!reading.problems.isEmpty()) {
             throw new LevelException("The navmesh input of '" + name + "' has problems", reading.problems);
@@ -198,9 +222,6 @@ public final class NavLevelInput implements NavTileSource {
         collected.data.add(reading.input.data);
         tileMaps.addAll(reading.tiles);
         terrains.addAll(reading.terrains);
-        out.data.add(reading.input.data);
-        out.data.add(tiles.data);
-        return reading.input.triangleCount() + tiles.triangleCount();
     }
 
     /** The cells that touch a rectangle, each by its layer's word. */

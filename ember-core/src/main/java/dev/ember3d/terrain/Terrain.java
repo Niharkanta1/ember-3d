@@ -90,6 +90,7 @@ public final class Terrain {
     private final IntArray lakeEntities = new IntArray();
     private final List<String> lakeModels = new ArrayList<>();
     private final TerrainPlants plants;
+    private Beyond beyond;
 
     private Terrain(Assets assets, String id, TerrainData data, TerrainStyle style, Vector3 position,
             TerrainPlantData plantData) {
@@ -166,6 +167,32 @@ public final class Terrain {
             plants = null;
         }
         return new Terrain(assets, id, data, style, position, plants);
+    }
+
+    /** The heights just outside a terrain that is a piece of a larger land (F3-183). */
+    @FunctionalInterface
+    public interface Beyond {
+        /** As {@link TerrainData#height}, for samples one step outside; NaN if there is nothing. */
+        float height(int x, int z);
+    }
+
+    /**
+     * Has the light at the edges fit to the terrain beside it. The heights at the edge itself must be the same in both.
+     * Call it before the chunks are made.
+     */
+    public void setBeyond(Beyond beyond) {
+        this.beyond = beyond;
+    }
+
+    /** A height for the slope at the edge: of the terrain beside this one if it is known. */
+    private float near(int x, int z) {
+        if (beyond != null && (x < 0 || z < 0 || x > data.cellsX() || z > data.cellsZ())) {
+            float height = beyond.height(x, z);
+            if (!Float.isNaN(height)) {
+                return height;
+            }
+        }
+        return data.near(x, z);
     }
 
     /** Its grass and trees (F3-116); there may be none. */
@@ -881,8 +908,8 @@ public final class Terrain {
                 p[v * 3] = i * spacing;
                 p[v * 3 + 1] = data.near(x, z);
                 p[v * 3 + 2] = j * spacing;
-                float nx = data.near(x - 1, z) - data.near(x + 1, z);
-                float nz = data.near(x, z - 1) - data.near(x, z + 1);
+                float nx = near(x - 1, z) - near(x + 1, z);
+                float nz = near(x, z - 1) - near(x, z + 1);
                 float ny = 2f * spacing;
                 float length = (float) Math.sqrt(nx * nx + ny * ny + nz * nz);
                 n[v * 3] = nx / length;

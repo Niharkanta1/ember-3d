@@ -183,7 +183,7 @@
 | F3-180 | Input for several players (`F3-180-INPUT-FOR-SEVERAL-PLAYERS.md`) | 11 | `ember.input`, kit controls | Implemented 2027-01-01, not reviewed |
 | F3-181 | Cameras and screens for several players (`F3-181-CAMERAS-FOR-SEVERAL-PLAYERS.md`) | 11 | `ember.camera`, `ember.ui`, `ember.audio` | Implemented 2027-01-01, not reviewed |
 | F3-182 | `demo-coop`: the arena for up to four (`F3-182-DEMO-COOP.md`) | 11 | `demos/demo-coop` | Implemented 2027-01-01, not reviewed |
-| F3-183 | Lands: large terrain loaded piece by piece (`F3-183-LANDS-STREAMED.md`) | 11 | new `ember.land` | Approved 2026-12-28 |
+| F3-183 | Lands: large terrain loaded piece by piece (`F3-183-LANDS-STREAMED.md`) | 11 | new `ember.land` | Implemented 2027-01-01, not reviewed |
 | F3-184 | Lands in the editor (`F3-184-LANDS-IN-THE-EDITOR.md`) | 11 | `ember-editor` | Approved 2026-12-28 |
 | F3-185 | `demo-wilds`: one kilometre without a loading picture (`F3-185-DEMO-WILDS.md`) | 11 | `demos/demo-wilds` | Approved 2026-12-28 |
 

@@ -48,7 +48,7 @@ editor, what the games need at run time to load their results, a demo and the gu
   for greyboxing are made in the editor (section 5.15); characters, props, UVs by hand, rigging and animation are not.
 - Visual scripting.
 - Caves and overhangs in terrain. Tiles or models stand in for them.
-- Terrain streamed over kilometres. `VISION.md` rules out large open worlds.
+- Terrain streamed over kilometres. **Changed 2026-12-28 (F3-184):** lands of up to 2 x 2 km, section 5.16.
 - Editing on a phone, working together on one file at the same time, and plug-ins by others.
 - UI screens, dialogue and timelines.
 
