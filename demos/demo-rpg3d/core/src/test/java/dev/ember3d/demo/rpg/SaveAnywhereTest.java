@@ -64,8 +64,8 @@ class SaveAnywhereTest extends PlayedPlace {
     }
 
     /**
-     * The player is healed all the time: fights are not the point here ({@link QuestRunTest} has them), and a game saved
-     * among the skeletons may well be lost, which are back after loading, while the health is not.
+     * The player is healed all the time: fights are not the point here ({@link QuestRunTest} has them), and a game
+     * saved among the skeletons, with little health left, may well be lost.
      */
     @Override
     void step() {

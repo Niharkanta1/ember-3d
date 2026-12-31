@@ -69,6 +69,18 @@ class FightTest extends PlayedPlace {
     }
 
     @Test
+    void whoWasWoundedIsSoAfterLoading() throws InterruptedException {
+        meet("bones", 6f);
+        Health h = world.get(foe, Health.class);
+        h.current = h.max - 2;
+        int left = h.current;
+        load(place.save());
+        assertThat(health(place.level.find("bones"))).as("the wounded one").isEqualTo(left);
+        int other = place.level.find("bones-2");
+        assertThat(health(other)).as("another").isEqualTo(world.get(other, Health.class).max);
+    }
+
+    @Test
     void nothingHurtsDuringADodge() {
         Vector3 from = new Vector3(place.at(place.player));
         player.dodge = true;
