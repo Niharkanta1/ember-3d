@@ -106,8 +106,8 @@ forest at depth 0–1, quarry at 2, ruins at 3 and deeper. A theme is a small fi
   "props": "scatter.forest", "grass": "cover.forest", "trees": "cover.forest" }
 ```
 That is `themes/forest.theme.json`. The heights are whole millimetres from integer noise, so a seed makes the same
-ground on every device: seed 7 hashes to `632f9f4032f14ccc` on desktop (`ValleyWorld.hash()`; the phone's hash is
-part of the phone rounds).
+ground on every device: seed 7 hashes to `632f9f4032f14ccc` on the desktop and on the phone
+(`ValleyWorld.hash()`).
 
 **Streaming.** `valley.prime(x, z)` makes everything near (x, z) at once, behind the loading screen; after that the
 streamer makes and drops areas around the player in steps. Each step (heights, mesh, upload, collision, scatter,

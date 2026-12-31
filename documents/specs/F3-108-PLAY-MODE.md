@@ -1,6 +1,7 @@
 # F3-108 — Play mode
 
-- Status: Approved 2026-12-22; changed at the developer's request and approved again the same day (see "What
+- Status: Implemented 2026-12-22 (I3-1160, I3-1162); approved 2026-12-22; changed at the developer's request and
+  approved again the same day (see "What
   changed" at the end)
 - Phase: 7
 - Module / package: `ember-editor`, `ember.assets` (internal), `ember-android` (one hook)
