@@ -13,12 +13,16 @@ import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.LogConfig;
 import dev.ember3d.devtools.internal.EmbeddedTools;
+import dev.ember3d.devtools.internal.Icons;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.devtools.internal.editor.Command;
 import dev.ember3d.devtools.internal.editor.Commands;
 import dev.ember3d.devtools.internal.editor.GameValue;
 import dev.ember3d.devtools.internal.editor.Key;
 import dev.ember3d.devtools.internal.editor.Document;
 import dev.ember3d.devtools.internal.editor.KeptFile;
+import dev.ember3d.devtools.internal.editor.CollideSettings;
+import dev.ember3d.devtools.internal.editor.GreyboxSettings;
 import dev.ember3d.devtools.internal.editor.ObjectMarks;
 import dev.ember3d.devtools.internal.editor.OpenFiles;
 import dev.ember3d.devtools.internal.editor.OpenList;
@@ -80,7 +84,7 @@ class EditorProgram extends ApplicationAdapter {
     /** The Scene panel is drawn this often while the game runs and nothing is done in the scene (F3-108). */
     private static final float SCENE_SECONDS = 1f / 15f;
     /** A command of another menu would be reached by its key only; {@code MenusTest} looks for such. */
-    static final List<String> MENUS = List.of("Project", "File", "Edit", "Transform", "Scene", "Tiles", "Terrain",
+    static final List<String> MENUS = List.of("Project", "File", "Edit", "Transform", "Scene", "Greybox", "Tiles", "Terrain",
             "View", "Phone", "Game", "Window");
     private static final List<String> OPEN_AT_FIRST = List.of("Entities", "Inspector", "Time", "Assets", "Log",
             "Build", AssetBrowser.NAME);
@@ -88,6 +92,12 @@ class EditorProgram extends ApplicationAdapter {
     private static final List<String> TOOLBAR = Arrays.asList("file.save", "edit.undo", "edit.redo", null,
             "tool.move", "tool.rotate", "tool.scale", null, "scene.worldAxes", "scene.snap", "scene.grid",
             "scene.shapes", null, "game.play", "game.start");
+    private static final Map<String, Icons> TOOLS = Map.ofEntries(Map.entry("file.save", Icons.SAVE),
+            Map.entry("edit.undo", Icons.UNDO), Map.entry("edit.redo", Icons.REDO), Map.entry("tool.move", Icons.MOVE),
+            Map.entry("tool.rotate", Icons.ROTATE), Map.entry("tool.scale", Icons.SCALE),
+            Map.entry("scene.worldAxes", Icons.WORLD), Map.entry("scene.snap", Icons.SNAP),
+            Map.entry("scene.grid", Icons.GRID), Map.entry("scene.shapes", Icons.SHAPES),
+            Map.entry("game.play", Icons.PLAY), Map.entry("game.start", Icons.GAME));
     private static final int SAVE_FRAMES = 60;
     private static final String DEVICES = "devices";
     private static final String QUESTION = "Unsaved changes";
@@ -96,7 +106,6 @@ class EditorProgram extends ApplicationAdapter {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("d MMM, HH:mm:ss", Locale.ENGLISH);
     private static final int GAME_COLOUR = 0xFF3C9BFF;    // orange: blue, green and red from the left
     private static final int SCENE_COLOUR = 0xFFE09050;   // blue
-    private static final float[] RED = {1f, 0.45f, 0.4f, 1f};
 
     private final Path repo;
     private final ProjectList projects;
@@ -112,6 +121,7 @@ class EditorProgram extends ApplicationAdapter {
     private boolean planWasShown;
     private boolean graphWasShown;
     private boolean timeWasShown;
+    private boolean landWasShown;
     private boolean gameChosen;     // the Game panel was chosen after the Scene panel, and has the panels round it
     private boolean gameWasShown;
     private boolean gameWasChosen;  // in the last frame
@@ -140,6 +150,13 @@ class EditorProgram extends ApplicationAdapter {
     private final ImBoolean browserOpen;
     private final CodeTools code;
     private final ImBoolean usesOpen;
+    private final DiskPanel disk;
+    private final ExportPanel export;
+    private final ImBoolean exportOpen;
+    private int exportSaves;       // frames until the open files must be saved for it
+    private Export.Target exportTarget;
+    private Export.Target exporting;   // the one that Gradle builds now
+    private final ImBoolean diskOpen;
     private int sceneDock;          // where the Scene panel is docked
     private int logDock;            // where the log is docked: a new panel goes beside it
     private boolean assetOver;      // an asset is held over the picture
@@ -219,12 +236,16 @@ class EditorProgram extends ApplicationAdapter {
         browserOpen = workspace.panels.of(AssetBrowser.NAME, true);
         browser = new AssetBrowser(new ForBrowser(), workspace);
         usesOpen = workspace.panels.of(CodeTools.NAME, false);
+        diskOpen = workspace.panels.of(DiskPanel.NAME, false);
+        export = new ExportPanel(repo, this::export);
+        exportOpen = workspace.panels.of(ExportPanel.NAME, false);
         code = new CodeTools(repo, workspace, new ForCode());
         addCommands();
         playPanel = new GamePanel(play, commands, r -> chosen = r, this::activate, this::tooltip,
                 this::problemText);
         keysPanel = new KeysPanel(commands, workspace.keys);
         this.gradle = new GradleRunner(repo);
+        disk = new DiskPanel(repo, workspace, gradle::isRunning);
         this.openAtStart = openAtStart;
         adb = Adb.find(repo, System.getenv());
         view.width = 960f;   // until the panel has been laid out
@@ -458,6 +479,7 @@ class EditorProgram extends ApplicationAdapter {
         firstAsked = false;
         browser.close();
         code.close();
+        export.clear();
         tabs.clear();
         wanted = null;
         sources = null;
@@ -549,6 +571,7 @@ class EditorProgram extends ApplicationAdapter {
         }
         followGradle();
         buildForDevice();
+        buildForExport();
         if (recovery != null && found.isEmpty()) {
             recovery.follow(unsavedDocuments());
         }
@@ -570,7 +593,7 @@ class EditorProgram extends ApplicationAdapter {
         Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
         Gdx.gl.glClearColor(0.1f, 0.1f, 0.1f, 1f);
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT | GL20.GL_DEPTH_BUFFER_BIT);
-        look.follow(workspace.scale);
+        look.follow(workspace.scale, workspace.theme, workspace.systemLetters);
         if (Gdx.input.isKeyJustPressed(Input.Keys.TAB) && ImGui.getIO().getKeyCtrl()) {
             ImGui.getIO().clearEventsQueue();   // Ctrl + Tab is for the files, not for ImGui's own list of windows
         }
@@ -595,7 +618,10 @@ class EditorProgram extends ApplicationAdapter {
         if (result == null) {
             return;
         }
-        if (deviceBuild) {
+        if (exporting != null) {
+            exporting = null;
+            export.built(result, gradle.lines());
+        } else if (deviceBuild) {
             deviceBuild = false;
             if (deviceRun != null) {
                 deviceRun.built(result);
@@ -683,6 +709,11 @@ class EditorProgram extends ApplicationAdapter {
             toFront(List.of("Time line###editorTimeline"));
         }
         timeWasShown = time;
+        boolean land = host != null && host.tools().editing() && host.tools().pieceShown() != null;
+        if (land && !landWasShown) {
+            placeWith("Land###editorLand", "editorHierarchy");
+        }
+        landWasShown = land;
         dockSpace();
         followWanted();
         runCommand();
@@ -716,6 +747,11 @@ class EditorProgram extends ApplicationAdapter {
             below = "Build";
             buildLines();
         });
+        disk.follow(diskOpen.get());
+        ImGui.setNextWindowSize(46f * ImGui.getFontSize(), 22f * ImGui.getFontSize(), ImGuiCond.FirstUseEver);
+        panel(DiskPanel.NAME, diskOpen, disk::draw);
+        ImGui.setNextWindowSize(34f * ImGui.getFontSize(), 32f * ImGui.getFontSize(), ImGuiCond.FirstUseEver);
+        panel(ExportPanel.NAME, exportOpen, () -> export.draw(project, unsaved().size(), gradle.isRunning()));
         keysPanel.follow(keysOpen.get());
         panel("Keys", keysOpen, keysPanel::draw);
         if (host != null) {
@@ -799,6 +835,8 @@ class EditorProgram extends ApplicationAdapter {
                 code::openRepository);
         command("project.codeEditor", "Project", "Code editor...", "Chooses the program that code opens in", null,
                 panels, always, code::askForEditor);
+        command("project.export", "Project", "Export...", "Makes a program or phone app of the game for players", null, panels,
+                hasProject, () -> exportOpen.set(true));
         command("project.close", "Project", "Close project", "Back to the list of games and demos", null, panels,
                 hasProject, () -> whenSaved(this::close));
         command("project.exit", "Project", "Exit", "Closes the editor", null, panels, always,
@@ -821,7 +859,8 @@ class EditorProgram extends ApplicationAdapter {
             commands.add(c.id().startsWith("panel.") ? c : c.through(this::inGame));
         }
         addPlayCommands();
-        for (String name : List.of("Log", "Build", "Keys", AssetBrowser.NAME, CodeTools.NAME, NavPanel.NAME)) {
+        for (String name : List.of("Log", "Build", "Keys", AssetBrowser.NAME, CodeTools.NAME, NavPanel.NAME,
+                DiskPanel.NAME, ExportPanel.NAME)) {
             ImBoolean open = workspace.panels.of(name, true);
             commands.add(new Command("panel." + name.toLowerCase(Locale.ROOT).replace(' ', '-'), "Window", name,
                     "Opens or closes the panel " + name, List.of(), panels, always, open::get,
@@ -833,6 +872,14 @@ class EditorProgram extends ApplicationAdapter {
                 () -> workspace.scale > Workspace.LEAST_SCALE, () -> workspace.scale(workspace.scale - 10));
         command("window.standardSize", "Window", "Standard text size", "The size that the display asks for",
                 Key.ctrl(Input.Keys.NUM_0), typing, always, () -> workspace.scale(100));
+        for (Theme theme : Theme.ALL) {
+            commands.add(new Command("theme." + theme.id(), "Window", theme.name() + " theme",
+                    "Gives the whole editor these colours", List.of(), panels, always,
+                    () -> workspace.theme.equals(theme.id()), () -> workspace.theme = theme.id()));
+        }
+        commands.add(new Command("window.systemLetters", "Window", "Letters of the system",
+                "Off: the narrow letters of before", List.of(), panels, always, () -> workspace.systemLetters,
+                () -> workspace.systemLetters = !workspace.systemLetters));
         command("window.resetLayout", "Window", "Reset layout", "Puts every panel back to where it was at first", null,
                 panels, always, () -> {
                     layoutDone = false;
@@ -872,7 +919,7 @@ class EditorProgram extends ApplicationAdapter {
             case EVERYWHERE -> true;
             case TYPING -> !gameHasKeys;
             case PANELS -> !gameHasKeys && !ImGui.getIO().getWantTextInput();
-            case SCENE, TILES, TERRAIN -> editing && view.hovered && !gameHasKeys && !ImGui.getIO().getWantTextInput();
+            case SCENE, TILES, TERRAIN, SHAPE -> editing && view.hovered && !gameHasKeys && !ImGui.getIO().getWantTextInput();
         };
     }
 
@@ -925,6 +972,16 @@ class EditorProgram extends ApplicationAdapter {
         @Override
         public void keepMarks(String id, ObjectMarks marks) {
             workspace.marks(project.folder(), id, marks);
+        }
+
+        @Override
+        public CollideSettings collide() {
+            return workspace.collide;
+        }
+
+        @Override
+        public GreyboxSettings greybox() {
+            return workspace.greybox;
         }
 
         @Override
@@ -1022,7 +1079,7 @@ class EditorProgram extends ApplicationAdapter {
 
     /** Why something does not run, with links to the places it names. */
     private void problemText(String text) {
-        ImGui.pushStyleColor(ImGuiCol.Text, RED[0], RED[1], RED[2], RED[3]);
+        Tones.PROBLEM.push();
         String[] lines = text.split("\n");
         for (int i = 0; i < lines.length; i++) {
             if (LogLinks.find(lines[i], names).stream().anyMatch(l -> l.file() != null)) {
@@ -1200,8 +1257,8 @@ class EditorProgram extends ApplicationAdapter {
             return null;
         }
         EmbeddedTools tools = host.tools();
-        return PlayRequest.map(openList.playsStart(), project.startMap(), tools.showsMap() || tools.showsDungeon()
-                ? activeId() : null,
+        String piece = tools.pieceShown();
+        return PlayRequest.map(openList.playsStart(), project.startMap(), piece != null ? piece : tools.showsMap() || tools.showsDungeon() ? activeId() : null,
                 openList.recent().stream().filter(tools::isMap).toList());
     }
 
@@ -1227,10 +1284,16 @@ class EditorProgram extends ApplicationAdapter {
         Map<String, byte[]> files;
         try {
             files = PlayedFiles.of(project.assets(), host.game().context().config().assetManifest, open);
-            if (what.startAt() != null) {
+            Vector3[] start = {what.startAt()};
+            boolean piece = map != null && host.tools().isPiece(map);
+            if (start[0] == null && map != null && map.equals(host.tools().pieceShown())
+                    && !host.tools().saysWherePlayerStarts()) {
+                inGame(() -> start[0] = host.tools().lookedAt());
+            }
+            if (start[0] != null) {
                 String path = PlayedFiles.path(open, map);
                 PlayedFiles.startAt(project.assets(), path != null ? path : host.tools().assetPath(map),
-                        what.startAt(), files);
+                        start[0], piece, files);
             }
         } catch (IOException | RuntimeException e) {
             play.refuse(what, "The open files cannot be played: " + e.getMessage());
@@ -1259,7 +1322,8 @@ class EditorProgram extends ApplicationAdapter {
     private void playFromHere() {
         Vector3[] at = new Vector3[1];
         inGame(() -> at[0] = host.tools().lookedAt());
-        play(new PlayRequest(activeId(), at[0]));
+        String piece = host.tools().pieceShown();
+        play(new PlayRequest(piece != null ? piece : activeId(), at[0]));
     }
 
     private void addPlayCommands() {
@@ -1395,6 +1459,40 @@ class EditorProgram extends ApplicationAdapter {
         deviceSaves = SAVE_FRAMES;
     }
 
+    /** Leaves a text field in use first, so that its text is saved too. */
+    private void export(Export.Target target) {
+        if (host != null && host.tools().editing()) {
+            inGame(() -> host.tools().settle(() -> next = () -> startExport(target)));
+        } else {
+            next = () -> startExport(target);
+        }
+    }
+
+    private void startExport(Export.Target target) {
+        saveAll();
+        exportSaves = SAVE_FRAMES;
+        exportTarget = target;
+    }
+
+    /** An export takes the files on disk: builds once all are saved, which takes the editor some frames. */
+    private void buildForExport() {
+        if (exportSaves == 0) {
+            return;
+        }
+        exportSaves--;
+        if (project == null) {
+            exportSaves = 0;
+            export.fail("The project was closed");
+        } else if (unsaved().isEmpty() && !gradle.isRunning()) {
+            exportSaves = 0;
+            exporting = exportTarget;
+            shownLines = 0;
+            gradle.start(Export.task(project, exportTarget));
+        } else if (exportSaves == 0) {
+            export.fail(gradle.isRunning() ? "Another build is running" : "Not saved: " + String.join(", ", unsaved()));
+        }
+    }
+
     /** The device gets the files on disk: builds once all are saved, which takes the editor some frames. */
     private void buildForDevice() {
         if (deviceSaves == 0) {
@@ -1435,15 +1533,16 @@ class EditorProgram extends ApplicationAdapter {
     /** Beside Play: plays on the chosen device, and the arrow opens the list of devices. */
     private void deviceButton() {
         Command c = commands.find("device.play");
-        String words = deviceSerial == null ? "On device..." : "On " + deviceName();
+        String words = Icons.PHONE.before(deviceSerial == null ? "On device..." : "On " + deviceName());
         float room = ImGui.calcTextSizeX(words) + 4f * ImGui.getStyle().getFramePaddingX() + ImGui.getFrameHeight();
-        ImGui.sameLine(0f, 0.25f * ImGui.getFontSize());
+        ImGui.sameLine(0f, 0.2f * ImGui.getFontSize());
         if (ImGui.getContentRegionAvailX() < room) {
             ImGui.newLine();
         }
         boolean choose = deviceSerial == null;
         ImGui.beginDisabled(!choose && !c.allowed().getAsBoolean());
-        if (ImGui.button(words + "###device.play")) {
+        float height = Icons.isShown() ? ImGui.getFrameHeight() * 1.15f : 0f;
+        if (ImGui.button(words + "###device.play", 0f, height)) {
             if (choose) {
                 ImGui.openPopup(DEVICES);
             } else {
@@ -1507,10 +1606,10 @@ class EditorProgram extends ApplicationAdapter {
             if (order > 0) {
                 ImGui.textDisabled(step.words);
             } else if (order == 0 && deviceRun.error() != null) {
-                ImGui.textColored(RED[0], RED[1], RED[2], RED[3], step.words + ": " + deviceRun.error());
+                Tones.PROBLEM.text(step.words + ": " + deviceRun.error());
                 break;
             } else if (order == 0) {
-                ImGui.textColored(0.45f, 0.75f, 1f, 1f, step.words + (deviceRun.isBusy() ? "..." : ""));
+                Tones.NOTE.text(step.words + (deviceRun.isBusy() ? "..." : ""));
             } else {
                 ImGui.text(step.words);
             }
@@ -1647,11 +1746,15 @@ class EditorProgram extends ApplicationAdapter {
 
     /** Into the group of the log, unless the user has given it another place. */
     private void placeWithLog(String window) {
+        placeWith(window, "Log");
+    }
+
+    private void placeWith(String window, String other) {
         String layout = ImGui.saveIniSettingsToMemory();
         if (dockOf(layout, window.substring(window.indexOf("###") + 3)) != null) {
             return;
         }
-        Integer log = dockOf(layout, "Log");
+        Integer log = dockOf(layout, other);
         if (log != null && imgui.internal.ImGui.dockBuilderGetNode(log).isValidPtr()) {
             imgui.internal.ImGui.dockBuilderDockWindow(window, log);
         }
@@ -1797,7 +1900,7 @@ class EditorProgram extends ApplicationAdapter {
 
         ImGui.setNextWindowPos(0f, io.getDisplaySizeY() - line);
         ImGui.setNextWindowSize(io.getDisplaySizeX(), line);
-        ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 8f, ImGui.getStyle().getFramePaddingY());
+        ImGui.pushStyleVar(ImGuiStyleVar.WindowPadding, 10f, ImGui.getStyle().getFramePaddingY());
         ImGui.pushStyleVar(ImGuiStyleVar.WindowRounding, 0f);
         ImGui.pushStyleVar(ImGuiStyleVar.WindowMinSize, 1f, 1f);
         ImGui.pushStyleColor(ImGuiCol.WindowBg, ImGui.getColorU32(ImGuiCol.MenuBarBg));
@@ -1837,7 +1940,7 @@ class EditorProgram extends ApplicationAdapter {
             imgui.internal.ImGui.dockBuilderDockWindow(name, lowerLeft);
         }
         for (String name : List.of("Inspector", "Inspector###editorInspector", "Object###editorObject",
-                "Components###editorComponents", "Place###editorPlace", "Lighting", "Shaders", "Camera",
+                "Components###editorComponents", "Place###editorPlace", "Greybox###editorGreybox", "Lighting", "Shaders", "Camera",
                 "Animation", NavPanel.NAME)) {
             imgui.internal.ImGui.dockBuilderDockWindow(name, right);
         }
@@ -1861,9 +1964,13 @@ class EditorProgram extends ApplicationAdapter {
                 projectList();
                 ImGui.endMenu();
             }
+            if (menu.equals("Window") && ImGui.beginMenu("Theme")) {
+                themes();
+                ImGui.endMenu();
+            }
             String group = null;
             for (Command c : commands.all()) {
-                if (!c.menu().equals(menu)) {
+                if (!c.menu().equals(menu) || c.id().startsWith("theme.")) {
                     continue;
                 }
                 String itsGroup = c.id().substring(0, c.id().indexOf('.'));
@@ -1881,6 +1988,27 @@ class EditorProgram extends ApplicationAdapter {
             ImGui.endMenu();
         }
         ImGui.endMainMenuBar();
+    }
+
+    /** Each with its colours before its name. */
+    private void themes() {
+        float size = ImGui.getFontSize();
+        for (Theme theme : Theme.ALL) {
+            ImVec2 at = ImGui.getCursorScreenPos();
+            ImGui.dummy(size * 2.6f, size);
+            ImGui.sameLine();
+            Command c = commands.find("theme." + theme.id());
+            if (ImGui.menuItem(theme.name() + "###" + c.id(), "", c.checked().getAsBoolean())) {
+                chosen = c.run();
+            }
+            int[] colours = {theme.back(), theme.panel(), theme.accent()};
+            for (int i = 0; i < 3; i++) {
+                ImGui.getWindowDrawList().addRectFilled(at.x + size * 0.8f * i, at.y, at.x + size * 0.8f * (i + 1),
+                        at.y + size, Theme.packed(colours[i]), 0f);
+            }
+            ImGui.getWindowDrawList().addRect(at.x, at.y, at.x + size * 2.4f, at.y + size,
+                    ImGui.getColorU32(ImGuiCol.Border));
+        }
     }
 
     private void tooltip(Command c) {
@@ -1926,33 +2054,48 @@ class EditorProgram extends ApplicationAdapter {
         }
         boolean first = true;
         boolean gap = false;
+        float square = ImGui.getFrameHeight() * 1.15f;
         for (String id : TOOLBAR) {
             if (id == null) {
                 gap = true;
                 continue;
             }
             Command c = commands.find(id);
+            Icons icon = TOOLS.get(id);
+            boolean stop = id.equals("game.play") && play.isRunning();
+            boolean word = id.startsWith("game.") || !Icons.isShown();   // the others are known by their pictures
+            String label = !word ? icon.or(c.name()) : stop ? Icons.STOP.before("Stop") : icon.before(c.name());
+            float wide = word ? ImGui.calcTextSizeX(label) + 2f * ImGui.getStyle().getFramePaddingX() : square * 1.15f;
             if (!first) {
-                ImGui.sameLine(0f, (gap ? 1.4f : 0.25f) * ImGui.getFontSize());
-                if (ImGui.getContentRegionAvailX()
-                        < ImGui.calcTextSizeX(c.name()) + 2f * ImGui.getStyle().getFramePaddingX()) {
+                ImGui.sameLine(0f, (gap ? 1f : 0.2f) * ImGui.getFontSize());
+                if (gap && ImGui.getContentRegionAvailX() >= wide) {
+                    ImVec2 at = ImGui.getCursorScreenPos();
+                    float x = at.x - 0.5f * ImGui.getFontSize();
+                    ImGui.getWindowDrawList().addLine(x, at.y + square * 0.2f, x, at.y + square * 0.8f,
+                            ImGui.getColorU32(ImGuiCol.Border));
+                }
+                if (ImGui.getContentRegionAvailX() < wide) {
                     ImGui.newLine();   // a narrow panel, or large text
                 }
             }
             first = false;
             gap = false;
             boolean on = c.checked() != null && c.checked().getAsBoolean();
-            if (on) {
-                ImGui.pushStyleColor(ImGuiCol.Button, ImGui.getColorU32(ImGuiCol.HeaderActive));
-            }
+            Theme theme = look.theme();
+            boolean start = id.equals("game.play") && !stop;
+            ImGui.pushStyleColor(ImGuiCol.Button, start ? Theme.packed(theme.accent())
+                    : on ? Theme.packed(theme.chosen()) : ImGui.getColorU32(ImGuiCol.Button, Icons.isShown() && !word ? 0f : 1f));
+            ImGui.pushStyleColor(ImGuiCol.ButtonHovered, start
+                    ? Theme.packed(Theme.mix(theme.accent(), theme.text(), 0.2f)) : ImGui.getColorU32(ImGuiCol.ButtonHovered));
+            ImGui.pushStyleColor(ImGuiCol.Text, start ? Theme.packed(theme.onAccent())
+                    : on && !word ? Theme.packed(theme.light() ? theme.accent()
+                            : Theme.mix(theme.accent(), theme.text(), 0.25f)) : ImGui.getColorU32(ImGuiCol.Text));
             ImGui.beginDisabled(!c.allowed().getAsBoolean());
-            if (ImGui.button(id.equals("game.play") && play.isRunning() ? "Stop###game.play" : c.name() + "###" + id)) {
+            if (ImGui.button(label + "###" + id, wide, Icons.isShown() ? square : 0f)) {
                 chosen = c.run();
             }
             ImGui.endDisabled();
-            if (on) {
-                ImGui.popStyleColor();
-            }
+            ImGui.popStyleColor(3);
             tooltip(c);
         }
         if (project.android() != null) {
@@ -2017,7 +2160,7 @@ class EditorProgram extends ApplicationAdapter {
                         ImGui.getColorU32(0f, 0f, 0f, 0.8f));
                 ImGui.setCursorScreenPos(at.x + 10f, y + 8f);
                 if (error != null) {
-                    ImGui.textColored(RED[0], RED[1], RED[2], RED[3], text);
+                    Tones.PROBLEM.text(text);
                 } else {
                     ImGui.text(text);
                 }
@@ -2087,23 +2230,67 @@ class EditorProgram extends ApplicationAdapter {
     }
 
     private void startPage() {
-        ImGui.text("Open a game or demo");
-        if (error != null) {
-            ImGui.textColored(RED[0], RED[1], RED[2], RED[3], error);
-        }
-        ImGui.separator();
-        projectList();
-        for (String problem : projects.problems()) {
-            ImGui.pushStyleColor(ImGuiCol.Text, RED[0], RED[1], RED[2], RED[3]);
-            ImGui.textWrapped(problem);
-            ImGui.popStyleColor();
-        }
-        ImGui.separator();
+        look.beginTitle();
+        ImGui.text("Ember3D");
+        look.endTitle();
+        ImGui.textDisabled("Open a game or a demo, or begin a new one");
+        ImGui.spacing();
         ImGui.beginDisabled(gradle.isRunning());
-        if (ImGui.button("New game...")) {
+        if (ImGui.button(Icons.ADD.before("New game...") + "###newGame")) {
             newGameAsked = true;
         }
         ImGui.endDisabled();
+        if (error != null) {
+            Tones.PROBLEM.text(error);
+        }
+        cards("Games", true);
+        cards("Demos", false);
+        for (String problem : projects.problems()) {
+            Tones.PROBLEM.push();
+            ImGui.textWrapped(problem);
+            ImGui.popStyleColor();
+        }
+    }
+
+    /** The projects as cards, as many beside each other as there is room for. */
+    private void cards(String title, boolean games) {
+        List<ProjectFile> shown = projects.projects().stream().filter(p -> p.isGame() == games).toList();
+        if (shown.isEmpty()) {
+            return;
+        }
+        ImGui.spacing();
+        ImGui.separatorText(title);
+        float em = ImGui.getFontSize();
+        float gap = ImGui.getStyle().getItemSpacingX();
+        float room = ImGui.getContentRegionAvailX();
+        int across = Math.max(1, (int) ((room + gap) / (em * 13f + gap)));
+        float width = (room - gap * (across - 1)) / across;
+        for (int i = 0; i < shown.size(); i++) {
+            ProjectFile p = shown.get(i);
+            if (i % across != 0) {
+                ImGui.sameLine();
+            }
+            ImVec2 at = ImGui.getCursorScreenPos();
+            if (ImGui.button("###card " + p.id(), width, em * 3.4f)) {
+                whenSaved(() -> open(p));
+            }
+            if (ImGui.isItemHovered()) {
+                ImGui.setTooltip(p.folder().toString());
+            }
+            var list = ImGui.getWindowDrawList();
+            list.pushClipRect(at.x, at.y, at.x + width - em * 0.5f, at.y + em * 3.4f, true);
+            list.addRectFilled(at.x, at.y + em * 0.5f, at.x + em * 0.2f, at.y + em * 2.9f,
+                    ImGui.getColorU32(games ? ImGuiCol.CheckMark : ImGuiCol.TextDisabled), em * 0.1f);
+            float x = at.x + em * 0.9f;
+            if (Icons.isShown()) {
+                list.addText(x, at.y + em * 1.2f, ImGui.getColorU32(games ? ImGuiCol.CheckMark : ImGuiCol.TextDisabled),
+                        (games ? Icons.GAME : Icons.DEMO).or(""));
+                x += em * 1.9f;
+            }
+            list.addText(x, at.y + em * 0.6f, ImGui.getColorU32(ImGuiCol.Text), p.name());
+            list.addText(x, at.y + em * 1.75f, ImGui.getColorU32(ImGuiCol.TextDisabled), p.id());
+            list.popClipRect();
+        }
     }
 
     private void buildLines() {
@@ -2143,7 +2330,7 @@ class EditorProgram extends ApplicationAdapter {
         }
         ImGui.text(question);
         if (saveProblem != null) {
-            ImGui.textColored(RED[0], RED[1], RED[2], RED[3], "Not saved: " + saveProblem);
+            Tones.PROBLEM.text("Not saved: " + saveProblem);
         }
         boolean go = false;
         boolean end = false;
@@ -2333,6 +2520,14 @@ class EditorProgram extends ApplicationAdapter {
         gl3.shutdown();
         glfw.shutdown();
         ImGui.destroyContext();
+    }
+
+    ExportPanel export() {
+        return export;
+    }
+
+    DiskPanel disk() {
+        return disk;
     }
 
     PlaySession play() {

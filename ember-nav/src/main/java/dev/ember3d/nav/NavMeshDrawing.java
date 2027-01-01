@@ -16,11 +16,19 @@ public final class NavMeshDrawing {
      * nothing while the overlay is hidden, so a scene may call it each frame.
      *
      * @param areas colours the edges by area, or all alike
-     * @param links draws off-mesh links as arcs: white both ways, yellow one way, a cross where they lead
+     * @param links draws off-mesh links as arcs: white both ways, yellow one way, pink if the builder found them,
+     *         a cross where they lead
      */
     public static void draw(NavMesh mesh, DebugOverlay debug, boolean areas, boolean links) {
         if (debug.isVisible()) {
             MeshLines.draw(mesh.detour(), debug, areas, links);
+        }
+    }
+
+    /** Draws only the links that the builder found ({@link NavMeshSettings#links}), for tools that draw the others. */
+    public static void drawFoundLinks(NavMesh mesh, DebugOverlay debug) {
+        if (debug.isVisible()) {
+            MeshLines.drawFound(mesh.detour(), debug);
         }
     }
 }

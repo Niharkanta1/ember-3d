@@ -8,9 +8,11 @@ import dev.ember3d.core.Log;
 import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.devtools.internal.EmbeddedTools;
 import dev.ember3d.devtools.internal.MapExtra;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.nav.NavFilter;
 import dev.ember3d.nav.NavInput;
 import dev.ember3d.nav.NavLinkKind;
+import dev.ember3d.nav.NavLinkRules;
 import dev.ember3d.nav.NavMesh;
 import dev.ember3d.nav.NavMeshBuilder;
 import dev.ember3d.nav.NavMeshBytes;
@@ -309,6 +311,7 @@ final class NavPanel implements MapExtra {
     public void shapes(DebugOverlay debug) {
         if (mesh != null && shown) {
             NavMeshDrawing.draw(mesh, debug, true, false);
+            NavMeshDrawing.drawFoundLinks(mesh, debug);
         }
         for (Marked each : host.tools().marked(NavFiles.LINK)) {
             Vector3 a = NavFiles.end(each.properties(), "start", each.pose());
@@ -357,8 +360,8 @@ final class NavPanel implements MapExtra {
         ImGui.sameLine();
         switch (unsaved && baked == Baked.CURRENT ? Baked.OLD : baked) {
             case NONE -> ImGui.textDisabled("not baked");
-            case CURRENT -> ImGui.textColored(0.4f, 0.9f, 0.5f, 1f, "baked");
-            case OLD -> ImGui.textColored(1f, 0.7f, 0.3f, 1f, "the baked mesh is out of date");
+            case CURRENT -> Tones.GOOD.text("baked");
+            case OLD -> Tones.WARNING.text("the baked mesh is out of date");
         }
         boolean busy = builder != null;
         ImGui.beginDisabled(busy);
@@ -380,7 +383,7 @@ final class NavPanel implements MapExtra {
             shown = !shown;
         }
         if (problem != null) {
-            ImGui.pushStyleColor(imgui.flag.ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+            Tones.PROBLEM.push();
             ImGui.textWrapped(problem);
             ImGui.popStyleColor();
         }
@@ -456,6 +459,26 @@ final class NavPanel implements MapExtra {
         if (all.isEmpty()) {
             ImGui.textDisabled("none in this map");
         }
+        found();
+    }
+
+    private void found() {
+        if (ImGui.checkbox("Find jumps and drops", settings.links != null)) {
+            settings.links = settings.links == null ? new NavLinkRules() : null;
+        }
+        ImGui.setItemTooltip("Build then looks for places to jump or drop from, and shows them in pink. "
+                + "Your own links win over them");
+        if (settings.links == null) {
+            return;
+        }
+        ImGui.pushItemWidth(120f);
+        settings.links.maxDrop = number("deepest drop", settings.links.maxDrop, settings.agentClimb, 20f,
+                "How far down a walker may drop, in metres");
+        settings.links.maxJump = number("widest gap", settings.links.maxJump, 0f, 10f,
+                "From rim to rim, in metres. The walker's jump must reach about 1.4 m further");
+        settings.links.maxRise = number("highest jump", settings.links.maxRise, 0f, 5f,
+                "How much higher the far side may be, in metres");
+        ImGui.popItemWidth();
     }
 
     private static String word(NavLinkKind kind) {

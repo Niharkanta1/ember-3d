@@ -1,0 +1,8 @@
+{
+  "version": 5,
+  "environment": "env.wilds",
+  "objects": [
+    { "name": "beacon-lake", "prefab": "prefab.beacon", "position": [6, 15.61, -34], "rotation": [0, 0, 0], "scale": 1 }
+  ],
+  "terrain": { "map": "terrain.wilds-3-5" }
+}

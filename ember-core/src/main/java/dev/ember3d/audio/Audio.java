@@ -1,5 +1,6 @@
 package dev.ember3d.audio;
 
+import com.badlogic.gdx.graphics.Camera;
 import dev.ember3d.core.PublicApi;
 
 /**
@@ -87,6 +88,14 @@ public interface Audio {
      * when it looks down, otherwise the camera's position; its right is the camera's right.
      */
     void listenFromCamera();
+
+    /**
+     * Hears from several cameras, for the parts of a split screen (F3-181), until {@link #listenFromCamera()} or
+     * {@link #setListener}: each like the renderer's, and a sound as the nearest one hears it.
+     *
+     * @param cameras 1 to 4; asked again in every frame
+     */
+    void listenFrom(Camera... cameras);
 
     /** Stops every playing instance of a sound. */
     void stop(String soundId);

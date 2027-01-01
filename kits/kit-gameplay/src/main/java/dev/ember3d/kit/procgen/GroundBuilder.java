@@ -16,6 +16,7 @@ import dev.ember3d.render.Model;
 import dev.ember3d.render.ModelInstances;
 import dev.ember3d.scene3d.MapFile;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -87,12 +88,22 @@ public final class GroundBuilder implements StagedRoomBuilder {
     private PlaceChecks placeChecks;
     private final Matrix4 placement = new Matrix4();
 
+    /**
+     * An object as it was made (F3-179): a scattered prop, or an object of a hand-made place that hangs on no other.
+     *
+     * @param object what was planned, or null for one of a place
+     * @param x where its entity was put, world metres
+     */
+    public record Made(int entity, Scattered object, float x, float y, float z) {
+    }
+
     /** One reusable area: its model, its mesh arrays and its heights. */
     private final class Slot {
         final String modelId;
         final MeshData mesh;
         final AreaGround area;
         final Array<Scattered> planned = new Array<>();
+        final List<Made> made = new ArrayList<>();
         /** The area's grass and trees (F3-080), and how many of {@link #planned} are its trunks. */
         final CoverArea cover = new CoverArea();
         CoverRules coverRules;
@@ -303,6 +314,19 @@ public final class GroundBuilder implements StagedRoomBuilder {
         return List.of();
     }
 
+    /**
+     * The props of a loaded area and the objects of its place with their entities, which may have moved or be gone by
+     * now; empty when it has none. Items and trunks are not listed. A view, good until the area is unloaded.
+     */
+    public List<Made> madeOf(AreaGround area) {
+        for (Slot s : slots) {
+            if (s.busy && s.area == area) {
+                return Collections.unmodifiableList(s.made);
+            }
+        }
+        return List.of();
+    }
+
     /** The grass and trees of a loaded area (debug views, tests); null when it has none. */
     public CoverArea coverOf(AreaGround area) {
         for (Slot s : slots) {
@@ -346,6 +370,7 @@ public final class GroundBuilder implements StagedRoomBuilder {
         Slot slot = take(plan.samplesX(), plan.samplesZ());
         slot.area.reset(plan);
         slot.planned.clear();
+        slot.made.clear();
         slot.fixed = 0;
         slot.coverRules = coverPlanner == null ? null : coverRules.get(plan.theme().id());
         slot.layout = layout;
@@ -362,6 +387,7 @@ public final class GroundBuilder implements StagedRoomBuilder {
         Slot slot = take(plan.samplesX(), plan.samplesZ());
         slot.area.reset(plan);
         slot.planned.clear();
+        slot.made.clear();
         slot.fixed = 0;
         slot.coverRules = null;
         slot.layout = null;
@@ -676,6 +702,12 @@ public final class GroundBuilder implements StagedRoomBuilder {
                     }
                 }
             }
+            for (int i = from; i < out.size; i++) {
+                Transform t = world.get(out.get(i), Transform.class);
+                if (t != null && t.getParent() == World.NONE) {
+                    slot.made.add(new Made(out.get(i), null, t.position.x, t.position.y, t.position.z));
+                }
+            }
             return made;
         }
 
@@ -687,6 +719,7 @@ public final class GroundBuilder implements StagedRoomBuilder {
                     out.add(e);
                     if (o.layer() == ScatterEntry.Layer.PROP) {
                         obstacle(e, o.radius());
+                        slot.made.add(new Made(e, o, o.x(), o.y(), o.z()));
                     }
                 }
             } catch (RuntimeException ex) {

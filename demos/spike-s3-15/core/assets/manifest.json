@@ -1,0 +1,71 @@
+{
+ "version": 1,
+ "assets": [
+  {
+   "id": "model.tree-broadleaf",
+   "path": "models/tree-broadleaf.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "model.barrel",
+   "path": "models/barrel.gltf",
+   "type": "model",
+   "group": "global"
+  },
+  {
+   "id": "prefab.barrel",
+   "path": "prefabs/barrel.json",
+   "type": "prefab",
+   "group": "global"
+  },
+  {
+   "id": "map.props",
+   "path": "maps/props.map.json",
+   "type": "json",
+   "group": "global"
+  },
+  {
+   "id": "terrain.land",
+   "path": "terrain/land.terrain.json",
+   "type": "json",
+   "group": "global"
+  },
+  {
+   "id": "texture.ground-grass",
+   "path": "textures/ground-grass.png",
+   "type": "texture",
+   "group": "global"
+  },
+  {
+   "id": "texture.ground-rock",
+   "path": "textures/ground-rock.png",
+   "type": "texture",
+   "group": "global"
+  },
+  {
+   "id": "texture.ground-sand",
+   "path": "textures/ground-sand.png",
+   "type": "texture",
+   "group": "global"
+  },
+  {
+   "id": "texture.ground-snow",
+   "path": "textures/ground-snow.png",
+   "type": "texture",
+   "group": "global"
+  },
+  {
+   "id": "env.hills",
+   "path": "environments/hills.env.json",
+   "type": "environment",
+   "group": "global"
+  },
+  {
+   "id": "material.tiles",
+   "path": "materials/tiles.material.json",
+   "type": "material",
+   "group": "global"
+  }
+ ]
+}

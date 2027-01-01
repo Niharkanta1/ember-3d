@@ -20,6 +20,8 @@ final class PassView {
     String target;
     /** What its picture is cleared with, for fog before it (F3-166). */
     Color background = Color.BLACK;
+    /** Its own see-through window; null for none, or the renderer's in the leading view (F3-181). */
+    dev.ember3d.render.SeeThroughWindow window;
     /** False: only the work that all views share is done for it. */
     boolean colors = true;
 

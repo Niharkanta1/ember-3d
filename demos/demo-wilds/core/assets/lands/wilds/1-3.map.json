@@ -1,0 +1,8 @@
+{
+  "version": 5,
+  "environment": "env.wilds",
+  "objects": [
+    { "name": "beacon-moor", "prefab": "prefab.beacon", "position": [20, 8.13, 12], "rotation": [0, 0, 0], "scale": 1 }
+  ],
+  "terrain": { "map": "terrain.wilds-1-3" }
+}

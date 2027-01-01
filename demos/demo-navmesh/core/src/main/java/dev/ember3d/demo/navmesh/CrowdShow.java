@@ -47,6 +47,8 @@ final class CrowdShow extends EntitySystem {
     private final Vector3 to = new Vector3();
     private int player = World.NONE;
     private int step;
+    /** Whether agents made from now on look for shorter ways. */
+    boolean shortcuts = true;
     /** How often an agent came to its gate. */
     int crossings;
 
@@ -101,6 +103,9 @@ final class CrowdShow extends EntitySystem {
             query.nearest(to, filter, point);
             int e = prefabs.spawn(world(), "prefab.crowd-agent", point.position.x, point.position.y,
                     point.position.z);
+            CrowdAgent agent = world().get(e, CrowdAgent.class);
+            agent.optimiseBySight &= shortcuts;
+            agent.optimiseOverTime &= shortcuts;
             if (east[i]) {
                 world().get(e, Model.class).asset = "model.pawn-blue";
             }

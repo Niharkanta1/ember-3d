@@ -4,6 +4,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.app.EngineContext;
@@ -16,9 +17,10 @@ import dev.ember3d.event.Subscription;
 import dev.ember3d.kit.character.TwinStickControl;
 import dev.ember3d.kit.common.Died;
 import dev.ember3d.kit.common.Health;
-import dev.ember3d.kit.common.Spawned;
 import dev.ember3d.kit.common.Spawner;
 import dev.ember3d.kit.procgen.Rooms;
+import dev.ember3d.navgrid.NavGrid;
+import dev.ember3d.navgrid.NavGridBuilder;
 import dev.ember3d.scene3d.Level;
 import dev.ember3d.scene3d.LevelLoader;
 import java.util.ArrayList;
@@ -34,6 +36,10 @@ final class MapScene extends Scene {
 
     /** The tag of the spawn point the player starts at; without one the player starts in the origin. */
     static final String PLAYER = "player";
+    /** 96 m of ways for the enemies. */
+    private static final int NAV_CELLS = 192;
+    /** Cells this near a broken prop's middle are marked again, metres along X and Z. */
+    private static final float PROP_REACH = 2f;
 
     private final String map;
     private final List<Subscription> subscriptions = new ArrayList<>();
@@ -45,6 +51,12 @@ final class MapScene extends Scene {
     private Label caption;
     private int shownHealth = -1;
     private int player;
+    /** The enemies' ways, {@value #NAV_CELLS} cells around the player's start; marked once, and where a prop broke. */
+    private NavGrid grid;
+    private NavGridBuilder ways;
+    /** Where props broke in the last frame, as x, z pairs. */
+    private final FloatArray broken = new FloatArray();
+    private final Vector3 where = new Vector3();
     private float restartIn = -1f;
 
     MapScene(String map) {
@@ -62,10 +74,16 @@ final class MapScene extends Scene {
         settings.apply(context.renderer());
         context.renderer().decals().setCapacity(100);
         FightSystems.addSun(world());
-        fight = new FightSystems(context, world());
+        grid = new NavGrid(NAV_CELLS, NAV_CELLS, FightSystems.NAV_CELL, 0f, 0f);
+        fight = new FightSystems(context, world(), grid);
+        ways = new NavGridBuilder(fight.collision, world());
+        broken.clear();
 
         Level level = new LevelLoader(context.assets(), context.prefabs()).setStrict(true).load(world(), map);
         Vector3 at = start(world(), level);
+        grid.moveBy(grid.cellX(at.x) - NAV_CELLS / 2, grid.cellZ(at.z) - NAV_CELLS / 2);
+        fight.collision.step();
+        ways.build(grid);
         player = context.prefabs().spawn(world(), "prefab.player", at.x, 0f, at.z);
         world().setName(player, "player");
         playerHealth = world().get(player, Health.class);
@@ -83,7 +101,6 @@ final class MapScene extends Scene {
         world().addSystem(new TopDownCameraSystem(world(), context.renderer().camera(), context.time()));
 
         subscriptions.add(context.events().on(Died.class, e -> justDied.add(e.entity())));
-        subscriptions.add(context.events().on(Spawned.class, e -> EnemyStates.alert(world(), e.entity(), player)));
         startFights(world(), level);
 
         caption = new Label("", ui().skin());
@@ -116,6 +133,12 @@ final class MapScene extends Scene {
             context().scenes().replace(new TitleScene(new ShooterGame.Options()));
             return;
         }
+        for (int i = 0; i < broken.size; i += 2) {
+            float x = broken.get(i);
+            float z = broken.get(i + 1);
+            ways.build(grid, x - PROP_REACH, z - PROP_REACH, x + PROP_REACH, z + PROP_REACH);
+        }
+        broken.clear();
         for (int i = 0; i < justDied.size; i++) {
             int e = justDied.get(i);
             if (e == player) {
@@ -123,6 +146,8 @@ final class MapScene extends Scene {
                 world().remove(e, TwinStickControl.class);
                 FightSystems.stop(world(), e);
             } else if (world().isAlive(e)) {
+                world().transforms().getWorldPosition(e, where);
+                broken.add(where.x, where.z);   // where an enemy fell nothing changes
                 fight.died(e);
             }
         }

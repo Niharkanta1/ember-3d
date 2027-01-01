@@ -147,20 +147,20 @@ class SeeThroughShaderTest {
         WindowFrame w = frame.window;
         w.prepare(window.setEnabled(true), camera, library);
         assertThat(w.active).isTrue();
-        assertThat(w.depth).as("no focus yet: nothing opens").isZero();
+        assertThat(w.places[3]).as("no focus yet: nothing opens").isZero();
 
         w.prepare(window.setFocus(0f, 0f, 0f), camera, library);
-        assertThat(w.x).isCloseTo(0.5f, within(1e-5f));
-        assertThat(w.y).isCloseTo(0.5f, within(1e-5f));
-        assertThat(w.radius).isEqualTo(0.12f);
-        assertThat(w.depth).isCloseTo(10f * WindowFrame.NEARER, within(1e-4f));
+        assertThat(w.places[0]).isCloseTo(0.5f, within(1e-5f));
+        assertThat(w.places[1]).isCloseTo(0.5f, within(1e-5f));
+        assertThat(w.places[2]).isEqualTo(0.12f);
+        assertThat(w.places[3]).isCloseTo(10f * WindowFrame.NEARER, within(1e-4f));
 
         // 60 degrees high: at 10 m the top of the screen is 5.77 m up
         w.prepare(window.setFocus(0f, 10f * (float) Math.tan(Math.toRadians(30)), 0f), camera, library);
-        assertThat(w.y).isCloseTo(1f, within(1e-4f));
+        assertThat(w.places[1]).isCloseTo(1f, within(1e-4f));
 
         w.prepare(window.setFocus(0f, 0f, 20f), camera, library);
-        assertThat(w.depth).as("behind the camera: nothing opens").isZero();
+        assertThat(w.places[3]).as("behind the camera: nothing opens").isZero();
     }
 
     @Test

@@ -86,7 +86,7 @@ Applies to `ember-core`, all kits and demo `core` code. Desktop-only modules (`e
 - Methods/fields: camelCase.
 - Constants: UPPER_SNAKE_CASE.
 - Components are nouns ending in `Component` only when ambiguous (`Health`, `Velocity`, `ColliderComponent`); systems end in `System`.
-- Test classes end in `Test`; architecture tests in `ArchitectureTest`.
+- Test classes end in `Test`; architecture tests in `ArchitectureTest`. A test with a stopwatch has `@Tag("timing")`.
 - No genre words (`jump`, `weapon`, `quest`, `inventory`, `vehicle`, `unit`) in `ember-core` packages.
 
 ## Structure

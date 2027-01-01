@@ -2,6 +2,8 @@ package dev.ember3d.demo.rpg;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import dev.ember3d.ecs.World;
+import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.quests.QuestState;
 import dev.ember3d.save.SaveData;
 import java.util.ArrayList;
@@ -59,6 +61,19 @@ class SaveAnywhereTest extends PlayedPlace {
                     .isEqualTo(QuestState.DONE);
         }
         System.out.println(points.size() + " saves: " + points.stream().map(Point::doing).toList());
+    }
+
+    /**
+     * The player is healed all the time: fights are not the point here ({@link QuestRunTest} has them), and a game
+     * saved among the skeletons, with little health left, may well be lost.
+     */
+    @Override
+    void step() {
+        super.step();
+        if (place.player != World.NONE && world.has(place.player, Health.class)) {
+            Health h = world.get(place.player, Health.class);
+            h.current = h.dead ? h.current : h.max;
+        }
     }
 
     private Pilot script(int part) {

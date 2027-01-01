@@ -53,6 +53,7 @@ final class ShaderEntry {
         String v = vertex == null ? "" : vertex.text.replaceAll("//.*", "")
                 .replaceAll("uniform \\w+ u_wind;", "");
         this.laysPictures = fragment != null && (fragment.text.contains("void ember_surface()")
+                || fragment.text.contains("vec4 ember_groundColor()")
                 || LAYS.matcher(fragment.text).find());
         this.moves = v.contains("#define EMBER_VERTEX_OFFSET") || v.contains("u_wind");
         this.joins = problem == null && !moves && !v.contains("#define EMBER_LOCAL") && !v.contains("u_worldTrans[")

@@ -18,6 +18,9 @@ local.properties
 *.aab
 captures/
 
+# Games made with exportDesktop, exportApk and exportBundle (F3-173)
+/exports/
+
 # Signing material (never commit)
 *.keystore
 *.jks

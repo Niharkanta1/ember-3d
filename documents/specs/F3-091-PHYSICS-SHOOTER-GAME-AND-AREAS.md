@@ -1,6 +1,7 @@
 # F3-091 — The physics shooter: game module and first areas
 
-- Status: Implemented 2026-12-20 (I3-950); the phone run (criteria 1, 2 and 5 on the phone) is still to be made.
+- Status: Implemented 2026-12-20 (I3-950); the phone's rounds are in F3-094 (2026-12-25), and
+  the hash of seed 7 is `632f9f4032f14ccc` there too (2027-01-01).
   Approved by the developer 2026-12-18 with the rest of Phase 5b's specs (F3-076 to F3-094), every proposal as
   written, the setting and the name included
 - Phase: 5b

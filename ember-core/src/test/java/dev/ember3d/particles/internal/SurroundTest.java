@@ -9,6 +9,7 @@ import com.badlogic.gdx.math.Vector3;
 import dev.ember3d.particles.ParticleEffect;
 import dev.ember3d.render.internal.BillboardSource;
 import java.lang.management.ManagementFactory;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Particles around the camera and the wind (F3-074, criteria 2, 3, 4 and 6). */
@@ -326,6 +327,7 @@ class SurroundTest {
     }
 
     @Test
+    @Tag("timing")
     void threeThousandCostLittle() {
         pool.surround("ember.snow", 1500);
         pool.surround("ember.rain", 1500);

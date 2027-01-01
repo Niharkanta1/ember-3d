@@ -252,6 +252,22 @@ events.on(CrowdArrived.class, e -> sendBack(e.entity()));
 - Links are crossed by sliding along them, in a time set with `setLinkTime`. To do it yourself, set `handleLinks` to
   false and answer `CrowdLinkReached`.
 
+**On a phone** let the agents plan in turns:
+```java
+crowd.setPlanEvery(3);          // once, when the crowd is made; nav.crowd() for walkers
+```
+Each agent then looks for its next corner and its way past the others in every third step only, a third of them in each.
+All of them still move in every step. They answer to each other up to two steps (33 ms) later, and in a dense crowd two
+may press a little closer together for a moment. The setting goes from 1, every step, to 4. Section 13 has the times.
+
+**Shorter ways.** Two switches of `CrowdAgent`, both off by default, have an agent look for a shorter way as it walks:
+- `optimiseOverTime` looks about twice a second through the next part of the way. Switch it on where ways open while
+  agents walk, as when crates break: in a test an agent then took the door that had just opened and walked 28 m, not 64.
+- `optimiseBySight` walks straight to the next corner where it can see it. In open ground that saves next to nothing
+  (0.3% of the metres), since the way found at first is nearly the shortest already.
+
+Both together cost the phone about 0.1 ms a step for 50 agents that plan in turns.
+
 A crowd is for some dozens of agents. For hundreds of hunters take the grid's swarm.
 
 ## 9. Doors, crates and other changes
@@ -280,9 +296,10 @@ A world that is made while you walk has no level to bake. Its tiles are built ar
 ```java
 NavMesh mesh = new NavMesh(settings, worldBounds);      // empty
 NavBuilds builds = new NavBuilds(settings);
-GroundNavSource source = new GroundNavSource(ground, settings).setProps(groundBuilder);
+GroundNavSource source = new GroundNavSource(ground, settings).setProps(groundBuilder).watchProps(world);
 NavStreamer streamer = new NavStreamer(mesh, source, builds, events);
 // each frame, after the world's own streamer:
+source.update(dt);
 streamer.update(player.x, player.z);
 ```
 - `settings` is a `NavMeshSettings`; its default values suit the kit's ground and a walker 1.8 m tall.
@@ -291,9 +308,24 @@ streamer.update(player.x, player.z);
 - **Send walkers off when their ground is there:** `streamer.ready(x, z)`. The demo sets its teams up when all tiles
   near the player are in.
 - Water is `NavAreas.WATER` down to 0.9 m and closed below that.
+- **`watchProps`** opens the ground where a crate is smashed, within half a second or so, and closes it where a pushed
+  one comes to lie once it has moved 0.5 m. A tile is built again at most every half second, and for things that move
+  one tile in half a second altogether, so that a rolling barrel does not keep the builder busy.
 - Hand-made places with solids of their own are passed with `setPlaces`; Tumble Valley's test `ValleyNavMeshTest` does.
-- **The two kinds of navigation do not agree everywhere.** The grid's hunters jump up banks of a metre; the navmesh has
-  no way there, as nobody has made links for it.
+- **Jumps and drops** over banks and ditches are found if you ask for them:
+
+```java
+settings.links = new NavLinkRules();     // null, the default: none are looked for
+settings.links.maxDrop = 3f;             // metres down
+settings.links.maxJump = 1f;             // metres from rim to rim
+settings.links.maxRise = 1f;             // metres up at the far side
+```
+This works for levels, too; in `nav/bake.json` it is `"links": true` or `"links": { "maxDrop": 4 }`, and the editor
+has a switch. Links you set yourself win over found ones. Three things to know:
+- **Allow only what your walkers can do.** A leap is about 1.4 m longer than the gap. The demo's hunters jump 1.4 m high
+  at 4 m/s, enough for the numbers above; the usual `maxJump` of 2.5 m wants a jump of 2.4 m at 5 m/s.
+- **Look at them** before you trust them: they are drawn in pink (section 11).
+- **It costs time where tiles are built:** 57 ms instead of 47 for a tile on the phone, on the thread of its own.
 
 ## 11. Seeing what is wrong
 ```java
@@ -322,12 +354,15 @@ The demo keeps what lives in a scene apart from the scene, so tests build it wit
 - **The crowd gets through** in a given time (`CrowdSceneTest`).
 
 ## 13. Phone budgets
-Measured on the developer's phone (Android 13, profile build), one round of scripted runs:
+Measured on the developer's phone (Android 13, profile build), one round of scripted runs; the crowd again on
+2026-12-28, three rounds:
 
 | | Phone | Desktop | Budget |
 |---|---|---|---|
-| Crowd step, 24 agents | 2.6 ms | 0.13 ms | 1 ms, **missed** and accepted |
-| Crowd step, 50 agents | 4.8 ms | 0.29 ms | 2 ms, **missed** and accepted |
+| Crowd step, 24 agents, planning every 3rd step | 1.1 ms | - | 1 ms, **missed** by a tenth |
+| The same, planning every step | 1.6 ms | 0.07 ms | - |
+| Crowd step, 50 agents, planning every 3rd step | 1.9 ms | - | 2 ms |
+| The same, planning every step | 2.9 ms | 0.09 ms | - |
 | A way across the Tower | 0.7 ms, worst 1.7 | 0.05 ms, worst 0.4 | 1 ms, worst 3 |
 | Tile taken into the mesh | 0.15 ms | 0.11 ms | 0.5 ms |
 | Moved crate in the mesh | 0.28 s, once 1.7 s | 0.03 s | 0.5 s, **missed** once |
@@ -336,9 +371,9 @@ Measured on the developer's phone (Android 13, profile build), one round of scri
 Times are medians unless they say otherwise. The game kept 60 frames a second in all scenes, though 1.7 to 3.7% of the
 times between two frames were over 20 ms.
 
-**What it means for a game:** plan for about 0.1 ms a step for each crowd agent on such a phone. Leave out of the crowd
-who does not need it: a walker alone, or the grid's swarm. `avoidance` `LOW` and `optimiseBySight` false saved about a
-tenth. Your own numbers come from the demo's scripted runs:
+**What it means for a game:** plan for about 0.04 ms a step for each crowd agent on such a phone with `setPlanEvery(3)`,
+and 0.06 ms without. Leave out of the crowd who does not need it: a walker alone, or the grid's swarm. Your own numbers
+come from the demo's scripted runs:
 ```powershell
 .\gradlew.bat :demos:demo-navmesh:desktop:run --args="--run crowd --agents 50 --minutes 2 --exit"
 ```
@@ -353,12 +388,13 @@ On the phone `demos/demo-navmesh/dev/phone-budgets.sh` plays all of them and kee
 6. The phone, in a profile build, with as many agents as your fullest scene has.
 
 ## 15. Known limits
-- **The crowd's step** is over its budget on the phone (section 13).
+- **The crowd's step** for 24 agents is a tenth over its budget on the phone (section 13).
 - **One size of walker a mesh.** A giant needs a mesh of its own.
-- **No links are found by themselves:** every jump, drop and ladder is set by hand, and generated ground has none.
+- **Ladders and doors are not found by themselves,** only jumps and drops, and those only if asked for (section 10).
 - **Crowds do not always repeat exactly,** and searches and crowds make garbage. No collection stopped the game in the
   phone's runs.
-- **A prop that is broken or pushed away** on generated ground stays closed until its tile is built again.
+- **A felled tree** on generated ground stays closed until its tile is built again; so does every prop without
+  `watchProps`.
 - **Characters with physics** (chapter 05) have not been tried on a navmesh in a demo or test: both move theirs over
   heights and planar collision.
 - **Phone rounds:** the numbers above are from one round, not three.

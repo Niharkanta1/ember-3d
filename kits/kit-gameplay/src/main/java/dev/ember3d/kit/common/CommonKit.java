@@ -16,6 +16,7 @@ public final class CommonKit {
                 .register(Team.class, Team::new)
                 .register(Lifetime.class, Lifetime::new)
                 .register(Spawner.class, Spawner::new)
+                .register(Downed.class, Downed::new)
                 .register(HitFlash.class, HitFlash::new)
                 .register(Hitbox.class, Hitbox::new)
                 .register(Hurtbox.class, Hurtbox::new)

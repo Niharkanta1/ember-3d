@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The lines of the hierarchy and its filter (F3-104). */
@@ -45,6 +46,7 @@ class HierarchyFilterTest {
     }
 
     @Test
+    @Tag("timing")
     void aLargeMapIsWorkedOutFast() {
         MapDocument map = new MapDocument("map.big", MapDocument.empty(null));
         List<MapDocument.Item> items = new ArrayList<>();

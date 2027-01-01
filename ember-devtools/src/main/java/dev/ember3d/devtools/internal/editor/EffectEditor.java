@@ -9,6 +9,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.devtools.internal.editor.EffectFields.Field;
 import dev.ember3d.devtools.internal.editor.EffectFields.Kind;
 import dev.ember3d.devtools.internal.editor.EffectFields.Module;
@@ -48,7 +49,6 @@ final class EffectEditor {
     private static final float LABEL_WIDTH = 100f;
     private static final float NAMES = 120f;
     private static final float ROW = 20f;
-    private static final int RED = 0xff5050ff;
     /** What a phone of the middle takes, in milliseconds, as measured on an RMX3461. */
     static final float PHONE_PARTICLE = 0.001f;
     static final float PHONE_TRAIL = 0.026f;
@@ -441,7 +441,7 @@ final class EffectEditor {
 
     private static void line(String text, boolean red, String help) {
         if (red) {
-            ImGui.pushStyleColor(ImGuiCol.Text, RED);
+            Tones.PROBLEM.push();
         }
         ImGui.text(text);
         if (red) {
@@ -457,7 +457,7 @@ final class EffectEditor {
         ImGui.setNextWindowSize(360f, 320f, ImGuiCond.FirstUseEver);
         if (ImGui.begin((document.isTrail() ? "Trail" : "Emitter") + "###editorComponents")) {
             if (problem != null) {
-                ImGui.pushStyleColor(ImGuiCol.Text, RED);
+                Tones.PROBLEM.push();
                 ImGui.textWrapped(problem);
                 ImGui.popStyleColor();
             }

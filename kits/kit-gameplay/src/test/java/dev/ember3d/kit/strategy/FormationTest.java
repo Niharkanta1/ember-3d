@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.kit.selection.Order;
 import java.util.Random;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Standing in order (F3-146, criterion 4), and a step without garbage. */
@@ -55,6 +56,7 @@ class FormationTest {
     }
 
     @Test
+    @Tag("timing")
     void fiveHundredStayUnderAMillisecond() {
         StrategyWorld w = new StrategyWorld(128).ready();
         IntArray[] sides = {new IntArray(), new IntArray()};

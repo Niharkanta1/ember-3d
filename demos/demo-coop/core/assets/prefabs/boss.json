@@ -1,0 +1,71 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    1.6,
+    1.6,
+    1.6
+   ]
+  },
+  "Model": {
+   "asset": "model.dummy"
+  },
+  "Outline": {
+   "color": "#ff2fd0ff",
+   "width": 3.5
+  },
+  "Animator": {
+   "clip": "Idle"
+  },
+  "Collider": {
+   "radius": 0.53
+  },
+  "Mover": {},
+  "Team": {
+   "id": 2
+  },
+  "Health": {
+   "max": 220,
+   "invulnerableSeconds": 0
+  },
+  "Hurtbox": {},
+  "HitFlash": {},
+  "Intent": {},
+  "Senses": {
+   "range": 40,
+   "memorySeconds": 60,
+   "steady": 2
+  },
+  "Brain": {
+   "state": "idle boss"
+  },
+  "CharacterMotor": {
+   "speed": 2.6,
+   "acceleration": 30,
+   "takesKnockback": false
+  },
+  "Swarm": {
+   "stopDistance": 1.2,
+   "separation": 2
+  },
+  "Weapon": {
+   "projectile": "prefab.bolt.enemy",
+   "damage": 1,
+   "knockback": 0.8,
+   "radius": 0.2,
+   "impactDecal": "scorch",
+   "impactEffect": "sparks",
+   "fireSound": "sfx.enemy-shot",
+   "impactSound": "sfx.hit",
+   "rate": 0.8,
+   "count": 14,
+   "arc": 360,
+   "spin": 9,
+   "speed": 6.5,
+   "range": 18,
+   "muzzleHeight": 1.4,
+   "muzzleDistance": 1.2
+  }
+ }
+}

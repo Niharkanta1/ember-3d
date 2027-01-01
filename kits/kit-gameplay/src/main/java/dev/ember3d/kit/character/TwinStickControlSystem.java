@@ -11,6 +11,7 @@ import dev.ember3d.ecs.Family;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.input.Input;
+import dev.ember3d.input.PlayerInputs;
 import dev.ember3d.input.TwinStick;
 import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.Intent;
@@ -28,14 +29,18 @@ public final class TwinStickControlSystem extends EntitySystem {
 
     private static final class Entry {
         final TwinStick stick;
+        final Input input;
         int frame;
 
-        Entry(TwinStick stick) {
+        Entry(TwinStick stick, Input input) {
             this.stick = stick;
+            this.input = input;
         }
     }
 
+    /** Null when each entity has its seat's. */
     private final Input input;
+    private final PlayerInputs seats;
     private final Family teams;
     private final IntMap<Entry> sticks = new IntMap<>();
     private final FloatArray targets = new FloatArray();
@@ -43,9 +48,20 @@ public final class TwinStickControlSystem extends EntitySystem {
     private int frame;
     private int seen;
 
+    /** One player: every entity hears {@code input}, whatever its {@link TwinStickControl#seat}. */
     public TwinStickControlSystem(World world, Input input) {
+        this(world, Objects.requireNonNull(input, "input"), null);
+    }
+
+    /** Several players (F3-180): each entity hears its {@link TwinStickControl#seat}. */
+    public TwinStickControlSystem(World world, PlayerInputs seats) {
+        this(world, null, Objects.requireNonNull(seats, "seats"));
+    }
+
+    private TwinStickControlSystem(World world, Input input, PlayerInputs seats) {
         super(Phase.INPUT, world.family(Transform.class, CharacterMotor.class, TwinStickControl.class));
-        this.input = Objects.requireNonNull(input, "input");
+        this.input = input;
+        this.seats = seats;
         this.teams = world.family(Transform.class, Team.class);
     }
 
@@ -61,8 +77,9 @@ public final class TwinStickControlSystem extends EntitySystem {
         CharacterMotor m = world().get(entity, CharacterMotor.class);
         Transform t = world().get(entity, Transform.class);
         Entry entry = sticks.get(entity);
-        if (entry == null) {
-            entry = new Entry(new TwinStick(input, c.moveAxis, c.aimAxis, c.fireAction));
+        Input input = seats == null ? this.input : seats.input(c.seat);
+        if (entry == null || entry.input != input) {
+            entry = new Entry(new TwinStick(input, c.moveAxis, c.aimAxis, c.fireAction), input);
             sticks.put(entity, entry);
         }
         entry.frame = frame;

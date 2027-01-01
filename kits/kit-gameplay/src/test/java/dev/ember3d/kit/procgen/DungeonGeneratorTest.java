@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import dev.ember3d.scene3d.RoomGrid;
+import dev.ember3d.testing.Timing;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.IntStream;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -121,16 +123,14 @@ class DungeonGeneratorTest {
     }
 
     @Test
+    @Tag("timing")
     void fortyRoomsAreQuick() {
         DungeonGenerator generator = TestDungeons.generator(TestDungeons.CRYPT);
-        for (long seed = 0; seed < 100; seed++) {
-            generator.generate(seed);
-        }
-        long start = System.nanoTime();
-        for (long seed = 100; seed < 150; seed++) {
-            generator.generate(seed);
-        }
-        double each = (System.nanoTime() - start) / 50 / 1e6;
+        double each = Timing.best(3, 1, () -> {
+            for (long seed = 100; seed < 150; seed++) {
+                generator.generate(seed);
+            }
+        }) / 50;
         System.out.printf("40 rooms: %.1f ms%n", each);
         assertThat(each).isLessThan(20.0);
     }

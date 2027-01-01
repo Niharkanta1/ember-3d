@@ -2,7 +2,7 @@ plugins {
     id 'java'
 }
 
-description = 'Asset tools (F3-007; Ember2D F-028): add new asset files to a game\'s manifest.json, bake navmeshes.'
+description = 'Asset tools (F3-007; Ember2D F-028): add new asset files to a game\'s manifest.json, bake navmeshes and lands.'
 
 dependencies {
     implementation libs.gdx.core
@@ -36,6 +36,19 @@ tasks.register('bakeNavMeshes', JavaExec) {
     def game = providers.gradleProperty('game').orElse('')
     argumentProviders.add({
         ['bake', "--assets=${assetsOf(game.get())}"]
+    } as CommandLineArgumentProvider)
+}
+
+// ./gradlew bakeLand -Pgame=my-game
+tasks.register('bakeLand', JavaExec) {
+    group = 'ember3d'
+    description = 'Makes the far views of a game\'s lands anew, those that changed (F3-184). Needs -Pgame.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dev.ember3d.tools.assets.AssetTools'
+    workingDir = rootDir
+    def game = providers.gradleProperty('game').orElse('')
+    argumentProviders.add({
+        ['land', "--assets=${assetsOf(game.get())}"]
     } as CommandLineArgumentProvider)
 }
 

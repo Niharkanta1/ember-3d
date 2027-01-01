@@ -170,6 +170,63 @@ class WorldStreamerTest {
         assertThat(streamer.stats().worstMillis()).isZero();
     }
 
+    /** F3-176: a room in steps never takes a frame over its budget, and its doors come in a step of their own. */
+    @Test
+    void aStepIsBegunOnlyWhenItFitsIntoTheBudget() {
+        int[] steps = {0};
+        StagedRoomBuilder staged = new StagedRoomBuilder() {
+            @Override
+            public RoomJob start(World w, SectorLayout layout, SectorLayout.Room room, Matrix4 placement) {
+                int end = steps[0] + 5;
+                return new RoomJob() {
+                    @Override
+                    public boolean step(IntArray out) {
+                        clock[0] += 1_300_000L;
+                        out.add(w.create());
+                        return ++steps[0] == end;
+                    }
+
+                    @Override
+                    public void cancel() {
+                    }
+                };
+            }
+
+            @Override
+            public int buildPiece(World w, Piece kind, float x, float z, float yawDegrees) {
+                return World.NONE;
+            }
+        };
+        streamer = new WorldStreamer(world, events, generator, SEED, staged, StreamSettings.defaults(CELL),
+                () -> clock[0]);
+        streamer.update(48f, 48f);
+        assertThat(steps[0]).as("1.3 ms each, 4 ms").isEqualTo(3);
+        assertThat(log).noneMatch(l -> l.startsWith("loaded"));
+        streamer.update(48f, 48f);
+        assertThat(log.stream().filter(l -> l.startsWith("loaded")).count()).isEqualTo(1);
+        for (int i = 0; i < 200; i++) {
+            streamer.update(48f, 48f);
+        }
+        assertThat(streamer.stats().waitingRooms()).isZero();
+        assertThat(streamer.stats().worstMillis()).isLessThanOrEqualTo(4f);
+    }
+
+    /** F3-176: many far rooms at once go over several frames, half of the budget each. */
+    @Test
+    void farRoomsAreUnloadedOverSeveralFrames() {
+        streamer.prime(48f, 48f);
+        int before = streamer.stats().loadedRooms();
+        events.on(RoomUnloading.class, e -> clock[0] += 1_000_000L);
+        builder.roomNanos = 50_000_000L;
+        log.clear();
+        streamer.update(5_000f, 5_000f);
+        assertThat(log.stream().filter(l -> l.startsWith("unloading")).count()).isEqualTo(2);
+        for (int i = 0; i < before; i++) {
+            streamer.update(5_000f, 5_000f);
+        }
+        assertThat(log.stream().filter(l -> l.startsWith("unloading")).count()).isEqualTo(before);
+    }
+
     @Test
     void roomsLoadNearestFirstInTheSameOrderEveryTime() {
         builder.roomNanos = 10_000_000L;   // one room a frame

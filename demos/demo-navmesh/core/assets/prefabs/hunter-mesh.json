@@ -10,6 +10,7 @@
   "Intent": {},
   "Team": { "id": 3 },
   "Walker": { "arrivalDistance": 1.4 },
-  "CrowdAgent": { "mode": "DESIRED_VELOCITY", "radius": 0.4, "maxSpeed": 4 }
+  "CrowdAgent": { "mode": "DESIRED_VELOCITY", "radius": 0.4, "maxSpeed": 4, "optimiseBySight": true,
+    "optimiseOverTime": true }
  }
 }

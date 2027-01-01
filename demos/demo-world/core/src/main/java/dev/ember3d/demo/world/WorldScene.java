@@ -45,7 +45,6 @@ import dev.ember3d.kit.common.HealthSystem;
 import dev.ember3d.kit.common.HitFlashSystem;
 import dev.ember3d.kit.common.Hurtbox;
 import dev.ember3d.kit.common.Intent;
-import dev.ember3d.kit.common.Spawned;
 import dev.ember3d.kit.common.SpawnerSystem;
 import dev.ember3d.kit.common.Team;
 import dev.ember3d.kit.procgen.DoorLocked;
@@ -58,6 +57,7 @@ import dev.ember3d.kit.procgen.ProcgenRules;
 import dev.ember3d.kit.procgen.RoomCleared;
 import dev.ember3d.kit.procgen.RoomFightStarted;
 import dev.ember3d.kit.procgen.RoomLoaded;
+import dev.ember3d.kit.procgen.RoomNav;
 import dev.ember3d.kit.procgen.Rooms;
 import dev.ember3d.kit.procgen.RoomsSettings;
 import dev.ember3d.kit.procgen.SectorGenerated;
@@ -67,7 +67,6 @@ import dev.ember3d.kit.procgen.StreamSettings;
 import dev.ember3d.kit.procgen.WorldMap;
 import dev.ember3d.kit.procgen.WorldState;
 import dev.ember3d.kit.procgen.WorldStreamer;
-import dev.ember3d.navgrid.NavGrid;
 import dev.ember3d.particles.ParticleEffect;
 import dev.ember3d.particles.Particles;
 import dev.ember3d.render.DecalStyle;
@@ -97,6 +96,8 @@ final class WorldScene extends Scene {
     static final int TEAM_PLAYER = 1;
     static final int TEAM_ENEMY = 2;
     static final float NAV_CELL = 0.5f;
+    /** Two of the longest rooms and 8 m, so an enemy at the far end of the player's room is on it. */
+    static final float NAV_SIZE = 56f;
     static final float CORPSE_SECONDS = 1.5f;
     static final float RESPAWN_SECONDS = 2.5f;
     static final float HURT_TRAUMA = 0.45f;
@@ -106,6 +107,8 @@ final class WorldScene extends Scene {
     static final float HEART_DISTANCE = 1.3f;
     /** A frame slower than this while rooms stream in counts as a hitch (the phone runs at 60 Hz). */
     static final float HITCH_MILLIS = 33.4f;
+    /** A frame slower than this missed a picture; F3-176 allows 2% of the walk's. */
+    static final float LATE_MILLIS = 20f;
     /** The walk's streaming numbers count from this room on; before it the code and shaders warm up. */
     static final int WARM_ROOMS = 10;
     /** Sectors generated after the walk for the warm generation time. */
@@ -150,6 +153,7 @@ final class WorldScene extends Scene {
     private TimedRoomBuilder builder;
     private WorldState state;
     private Rooms rooms;
+    private RoomNav nav;
     private WorldMap map;
     private MinimapWidget minimap;
     private Table corner;
@@ -175,6 +179,8 @@ final class WorldScene extends Scene {
     private boolean saveSoon;
     private float mapIn = -1f;
     private float saveMillis;
+    /** The longest the enemies' grid took in a frame of the walk after the warm-up (F3-177). */
+    private float navWorst;
     // measurements
     private float logSeconds;
     private int logFrames;
@@ -185,6 +191,15 @@ final class WorldScene extends Scene {
     private int sectors;
     private float streamWorstFrame;
     private int hitches;
+    // every frame of the walk after its first room, the start room not counted (F3-176)
+    private int walkFrames;
+    private long walkFrom;
+    private int walkLate;
+    private int walkHitches;
+    /** What the last frame did, whose length is known only in this one. */
+    private float savedMillis;
+    private float beforeStream;
+    private float beforeSaved;
     private int mostCalls;
     private float coldWorstFrame = -1f;
     private int coldHitches;
@@ -215,10 +230,8 @@ final class WorldScene extends Scene {
         world().addSystem(new TwinStickControlSystem(world(), context.input()));
         world().addSystem(new PerceptionSystem(world(), collision));
         world().addSystem(brains);
-        // One swarm system on a placeholder grid: World takes one system per class and a NavGrid cannot move, so
-        // the grid cannot follow fights across a streamed world (a finding, F3-043). Enemies steer straight at a
-        // player they see (Swarm.directDistance in their prefabs) and slide along cover on collision.
-        world().addSystem(new SwarmSystem(world(), collision, new NavGrid(1, 1, NAV_CELL, 0f, 0f)));
+        nav = new RoomNav(world(), context.events(), WorldDemo.CELL, NAV_SIZE, NAV_CELL);
+        world().addSystem(new SwarmSystem(world(), collision, nav.grid()).spreadFields());
         world().addSystem(new CharacterSystem(world(), context.events(), collision));
         world().addSystem(new WeaponSystem(world(), projectiles));
         world().addSystem(projectiles);
@@ -268,6 +281,7 @@ final class WorldScene extends Scene {
         addCamera(context);
         listen(context);
         streamer.prime(at.x, at.z);
+        nav.updateAll(at.x, at.z);
         projectiles.warm("prefab.bolt.player", 24);
         projectiles.warm("prefab.bolt.enemy", 64);
         addHud();
@@ -307,11 +321,6 @@ final class WorldScene extends Scene {
     private void listen(EngineContext context) {
         subscriptions.add(context.events().on(Died.class, e -> justDied.add(e.entity())));
         subscriptions.add(context.events().on(Damaged.class, this::damaged));
-        subscriptions.add(context.events().on(Spawned.class, e -> {
-            if (!playerHealth.dead) {
-                EnemyStates.alert(world(), e.entity(), player);
-            }
-        }));
         subscriptions.add(context.events().on(RoomFightStarted.class, e -> {
             fighting = true;
             LOG.info("Fight started at " + String.format(Locale.ROOT, "%.1f s", playSeconds));
@@ -472,6 +481,11 @@ final class WorldScene extends Scene {
         world().transforms().getWorldPosition(player, at);
         streamer.update(at.x, at.z);
         rooms.update(player, dt);
+        long navFrom = System.nanoTime();
+        nav.update(at.x, at.z);
+        if (walk != null && walk.done() > WARM_ROOMS) {
+            navWorst = Math.max(navWorst, (System.nanoTime() - navFrom) / 1e6f);
+        }
         handleDeaths(context.particles());
         updateCorpses(dt);
         takeHearts();
@@ -499,7 +513,7 @@ final class WorldScene extends Scene {
         }
         saveIn -= dt;
         if (saveIn <= 0f || saveSoon) {
-            save();   // at most once a frame
+            save(true);   // at most once a frame
         }
         messageLeft -= delta;
         updateCaption(context);
@@ -657,8 +671,13 @@ final class WorldScene extends Scene {
         }
     }
 
-    /** Writes the slot; returns its size in bytes. */
+    /** Writes the slot now (pause, suspend, leaving); returns its size in bytes. */
     int save() {
+        return save(false);
+    }
+
+    /** Writes the slot now, or {@code later} over the next frames, so that no frame of the game takes it all. */
+    private int save(boolean later) {
         saveIn = SAVE_SECONDS;
         saveSoon = false;
         if (streamer == null) {
@@ -666,9 +685,16 @@ final class WorldScene extends Scene {
         }
         world().transforms().getWorldPosition(player, at);
         long t0 = System.nanoTime();
-        lastSaveBytes = WorldSave.write(context().saves(), state, context().flags(), streamer.sectorX(at.x),
-                streamer.sectorZ(at.z), map.visitedRooms(), playSeconds);
-        saveMillis = Math.max(saveMillis, (System.nanoTime() - t0) / 1e6f);
+        int sx = streamer.sectorX(at.x);
+        int sz = streamer.sectorZ(at.z);
+        if (later) {
+            WorldSave.writeLater(context().saves(), state, context().flags(), sx, sz, map.visitedRooms(), playSeconds);
+        } else {
+            lastSaveBytes = WorldSave.write(context().saves(), state, context().flags(), sx, sz, map.visitedRooms(),
+                    playSeconds);
+        }
+        savedMillis = (System.nanoTime() - t0) / 1e6f;
+        saveMillis = Math.max(saveMillis, savedMillis);
         return lastSaveBytes;
     }
 
@@ -678,6 +704,7 @@ final class WorldScene extends Scene {
      * the code and shaders warming up; both are logged).
      */
     private void finishWalk() {
+        LOG.info("window walk " + walkFrom + " " + System.nanoTime());   // for phone-world.sh
         int bytes = save();
         WorldStreamer.Stats s = streamer.stats();
         float warmTotal = 0f;
@@ -709,6 +736,10 @@ final class WorldScene extends Scene {
                 walk.done(), walk.skipped(), map.visitedRooms(), sectors, genWorst, warmTotal / WARM_SECTORS,
                 warmWorst, WARM_SECTORS, WARM_ROOMS, s.worstMillis(), streamWorstFrame, hitches, HITCH_MILLIS,
                 coldWorstFrame, coldHitches, mostCalls, bytes, digest()));
+        LOG.info(String.format(Locale.ROOT, "Walk frames after the first room: %d, over %.0f ms %d (%.1f%%), "
+                        + "over %.1f ms %d; save worst %.1f ms; ways worst %.2f ms", walkFrames,
+                        LATE_MILLIS, walkLate, 100f * walkLate / Math.max(1, walkFrames), HITCH_MILLIS,
+                        walkHitches, saveMillis, navWorst));
         LOG.info(String.format(Locale.ROOT, "Room builds from room %d on: average %.2f ms, worst per module: %s",
                 WARM_ROOMS, builder.averageMillis(), builder.perModule()));
         walk = null;
@@ -727,6 +758,18 @@ final class WorldScene extends Scene {
                 hitches++;
             }
         }
+        if (walk != null && walk.done() > 1) {   // the start room counts as done at once
+            walkFrom = walkFrames++ == 0 ? System.nanoTime() : walkFrom;
+            walkLate += frame > LATE_MILLIS ? 1 : 0;
+            walkHitches += frame > HITCH_MILLIS ? 1 : 0;
+            if (frame > LATE_MILLIS) {
+                LOG.info(String.format(Locale.ROOT, "late: %.1f ms, of it streaming %.1f, saving %.1f; room %d", frame,
+                        beforeStream, beforeSaved, walk.done()));
+            }
+        }
+        beforeStream = s.lastMillis();
+        beforeSaved = savedMillis;
+        savedMillis = 0f;
         int calls = context.renderer().renderCallsLastFrame();
         mostCalls = Math.max(mostCalls, calls);
         logSeconds += Gdx.graphics.getDeltaTime();
@@ -760,6 +803,7 @@ final class WorldScene extends Scene {
             }
             map.dispose();
             rooms.dispose();
+            nav.dispose();
             state.dispose();
         }
     }

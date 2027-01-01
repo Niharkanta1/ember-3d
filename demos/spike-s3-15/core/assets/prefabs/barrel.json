@@ -1,0 +1,8 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {},
+  "Model": { "asset": "model.barrel", "material": "material.tiles" },
+  "RigidBody": { "type": "STATIC", "shape": "BOX", "halfExtents": [0.35, 0.45, 0.35], "offset": [0, 0.45, 0] }
+ }
+}

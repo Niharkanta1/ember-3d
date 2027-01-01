@@ -1,0 +1,32 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.dummy" },
+  "Animator": {},
+  "AnimationStates": { "states": "asm.villager" },
+  "CharacterAnimation": {},
+  "Intent": {},
+  "CapsuleBody": { "radius": 0.4, "height": 2.2667, "layer": 2 },
+  "CharacterController": { "speed": 1.7, "turnSpeed": 420 },
+  "Walker": {},
+  "Round": {},
+  "Brain": { "state": "round" }
+ },
+ "children": [
+  {
+   "name": "clothes",
+   "components": {
+    "Model": { "asset": "model.wear-innkeeper", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "chest" }
+   }
+  },
+  {
+   "name": "hair",
+   "components": {
+    "Model": { "asset": "model.hair-innkeeper", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "head" }
+   }
+  }
+ ]
+}

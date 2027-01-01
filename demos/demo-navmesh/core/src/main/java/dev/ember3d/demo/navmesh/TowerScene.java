@@ -54,6 +54,7 @@ final class TowerScene extends NavDemoScene {
         meter.loaded(tower.meshMillis);
         play = new TowerPlay(world(), context.events(), context.prefabs(), tower, run == null ? context.input() : null,
                 context.renderer().camera(), meter);
+        play.backend.crowd().setPlanEvery(options.planEvery);
         picker = new AgentPicker(world(), tower, play.workers);
         query = new NavQuery(tower.mesh);
         return play.player;

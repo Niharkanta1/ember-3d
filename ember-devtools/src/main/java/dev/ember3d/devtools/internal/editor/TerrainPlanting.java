@@ -5,6 +5,7 @@ import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.debug.DebugOverlay;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.devtools.internal.editor.PlantState.Tree;
 import dev.ember3d.devtools.internal.editor.Scatter.Kind;
 import dev.ember3d.devtools.internal.editor.Scatter.Place;
@@ -588,7 +589,8 @@ final class TerrainPlanting {
     private void kind(What of, int i, JsonValue its, String name) {
         if (of != What.OBJECTS) {
             String typed = texts.text(of.key + " name " + i, "name", name);
-            if (typed != null && !typed.isBlank() && !used(list(settings(), of), of, typed.trim())) {
+            if (typed != null && !typed.isBlank() && !used(list(settings(), of), of, typed.trim())
+                    && isFree()) {
                 rename(of, i, name, typed.trim());
             }
         }
@@ -624,7 +626,7 @@ final class TerrainPlanting {
             }
         }
         rule(of, name, i);
-        if (ImGui.smallButton("Remove")) {
+        if (ImGui.smallButton("Remove") && (of == What.OBJECTS || isFree())) {
             remove(of, i, name);
         }
         if (of == What.GRASS && i > 0) {
@@ -755,6 +757,15 @@ final class TerrainPlanting {
         });
     }
 
+    /** In a land, plants of this kind may grow on pieces that are not open (F3-184). */
+    private boolean isFree() {
+        if (land.isPart()) {
+            land.say("It may grow on other pieces of the land: its name can only change, and it can only go, while all "
+                    + "pieces are open, in a land of up to 3 x 3");
+        }
+        return !land.isPart();
+    }
+
     void rename(What of, int i, String from, String to) {
         land.nextStep();
         land.edit(land.key(), "Rename " + from, g -> {
@@ -802,7 +813,7 @@ final class TerrainPlanting {
     private static void count(String label, int now, int most) {
         String text = label + ": " + now + " of " + most;
         if (now > most) {
-            ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.5f, 0.35f, 1f);
+            Tones.PROBLEM.push();
             ImGui.textWrapped(text);
             ImGui.popStyleColor();
         } else {

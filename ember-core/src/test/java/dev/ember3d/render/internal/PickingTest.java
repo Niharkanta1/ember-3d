@@ -23,6 +23,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Picking with rays against model boxes (F3-020), with the 1 m crate (x, z -0.5..0.5, y 0..1) loaded headless. */
@@ -250,6 +251,7 @@ class PickingTest {
     }
 
     @Test
+    @Tag("timing")
     void aPickOverFourHundredModelsTakesUnderATenthOfAMillisecond() {
         for (int i = 0; i < 400; i++) {
             crate((i % 20) * 2f, 0f, (i / 20) * 2f);

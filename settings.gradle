@@ -107,6 +107,12 @@ include 'demos:spike-s3-01:android'
 include 'demos:spike-s3-07:core'      // spike S3-07, the Phase 2 combat budget (throwaway)
 include 'demos:spike-s3-07:desktop'
 include 'demos:spike-s3-07:android'
+include 'demos:demo-coop:core'     // Phase 11: the arena for one to four people (I3-1870, F3-182)
+include 'demos:demo-coop:desktop'
+include 'demos:demo-coop:android'
+include 'demos:demo-wilds:core'    // Phase 11 exit demo: one kilometre without a loading picture (I3-1900, F3-185)
+include 'demos:demo-wilds:desktop'
+include 'demos:demo-wilds:android'
 include 'demos:spike-s3-08:core'      // spike S3-08, the Phase 3 generation and persistence budgets (throwaway)
 include 'demos:spike-s3-08:desktop'
 include 'demos:spike-s3-08:android'
@@ -134,6 +140,9 @@ include 'demos:spike-s3-04:android'
 include 'demos:spike-s3-13:core'      // spike S3-13, tiles, terrain and trees on the phone (throwaway)
 include 'demos:spike-s3-13:desktop'
 include 'demos:spike-s3-13:android'
+include 'demos:spike-s3-15:core'      // spike S3-15, a land of 1 to 2 km loaded piece by piece (throwaway)
+include 'demos:spike-s3-15:desktop'
+include 'demos:spike-s3-15:android'
 include 'demos:spike-s3-14:core'      // spike S3-14, a dark mood on phones, measured first (I3-1730, F3-167; throwaway)
 include 'demos:spike-s3-14:desktop'
 include 'demos:spike-s3-14:android'

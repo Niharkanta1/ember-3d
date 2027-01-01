@@ -18,6 +18,7 @@
 | D3-013 | The map and prefab editor comes before Phase 5, inside the game's dev build; maps are JSON files | Accepted (developer, 2026-12-15) | `adr/ADR3-013-EDITOR-FIRST-PART.md` |
 | D3-014 | The editor is a program of the engine that loads games and demos; tiles and terrain are files of their own | Accepted (developer, 2026-12-22) | `adr/ADR3-014-EDITOR.md` |
 | D3-015 | Clustered forward lighting on the semirealistic tier | Accepted (developer, 2026-12-23, after S3-06) | `adr/ADR3-015-CLUSTERED-FORWARD.md` |
+| D3-016 | Large lands are grids of ordinary maps, loaded round the player, with one baked far view | Accepted with F3-183 (developer, 2026-12-28); its numbers of 2027-01-01 not reviewed yet | `adr/ADR3-016-LANDS-OF-MAP-PIECES.md` |
 
 ## Dependency register
 Only these may appear in `gradle/libs.versions.toml`. Anything else needs an ADR and the developer's approval.
@@ -30,10 +31,10 @@ Only these may appear in `gradle/libs.versions.toml`. Anything else needs an ADR
 | imgui-java 1.92.7.1 (with the LWJGL 3.4.1 pin it needs) | `ember-devtools`, `ember-editor`; the pin also in `ember-desktop` | dev tools | in use (I3-060) |
 | blade-ink 1.2.1 (`com.bladecoder.ink`, Apache 2.0) | `kit-gameplay` (`kit.dialogue`) | Ink dialogue | carried over in the plan; comes with I3-1350 (F3-132). It cannot compile stories: `inklecate` does that on the writer's computer, outside the build |
 | gdx-ai | `kit-gameplay` (`kit.ai`) | state machines, steering | carried over in the plan, if a feature needs it |
-| Construo, Android Gradle plugin, desugaring | launchers | packaging, Android | Android Gradle plugin and desugaring in use (I3-050); Construo with the first demo packaged for players (Phase 2; F3-009) |
+| Android Gradle plugin, desugaring | launchers | Android | in use (I3-050). Desktop programs are made with the JDK's own `jpackage` (F3-173), which takes the place of Construo |
 | gdx-gltf 2.3.0, from JitPack (`com.github.mgsx-dev.gdx-gltf:gltf`) through an exclusive repository filter in `settings.gradle` | `ember-core` (`ember.render`); `demos/spike-s3-01` | glTF, PBR, shadows, skeletal animation; its GLSL is vendored as chunks (ADR3-011) | accepted (S3-01 finding, developer 2026-12-04); in the build since S3-01, in `ember-core` since I3-100 (2026-12-04) |
 | **xJolt 5.3.0.2** with jParser 1.0.0 (`com.github.xpenatan`, Apache 2.0) | `ember-physics` (I3-700); `demos/spike-s3-02` | physics (Jolt 5.3) | accepted (developer, 2026-12-16; ADR3-005 amended, S3-02); in use (I3-700); Android minSdk 29 |
-| **recast4j 1.5.12** (`org.recast4j`, zlib licence): `recast`, `detour`, `detour-crowd` | `ember-nav` (I3-1000, crowds I3-1020); `demos/spike-s3-04` with `detour-tile-cache` too | navigation meshes | download approved (developer, 2026-12-21; ADR3-008, S3-04); in use (I3-1000); Android minSdk 24 |
+| **recast4j 1.5.12** (`org.recast4j`, zlib licence): `recast`, `detour`, `detour-crowd` | `ember-nav` (I3-1000, crowds I3-1020); `demos/spike-s3-04` with `detour-tile-cache` too | navigation meshes | download approved (developer, 2026-12-21; ADR3-008, S3-04); in use (I3-1000); Android minSdk 24; parts of `detour-crowd` changed and kept in `ember-nav` with their notice (I3-1070) |
 
 Nothing new is downloaded until its ADR is accepted and the developer approves the download.
 

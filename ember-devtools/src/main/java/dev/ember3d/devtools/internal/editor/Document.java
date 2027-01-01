@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -75,7 +76,11 @@ public abstract class Document<S> {
     }
 
     /** Another file that belongs to it and is saved with it. @param id of its manifest entry */
-    record Part(String id, String path, String type, byte[] bytes) {
+    record Part(String id, String path, String type, byte[] bytes, String group) {
+
+        Part(String id, String path, String type, byte[] bytes) {
+            this(id, path, type, bytes, PrefabFiles.GLOBAL);
+        }
     }
 
     /** The other files it consists of, as they would be saved now; most have none. */
@@ -191,12 +196,17 @@ public abstract class Document<S> {
         }
         List<Part> parts = parts();
         List<Part> added = parts.stream().filter(this::isAdded).toList();
+        Map<Path, byte[]> changed = new LinkedHashMap<>();
         for (Part part : parts) {
-            save(assetsDir, part);
+            if (isChanged(assetsDir, part)) {
+                changed.put(PrefabFiles.inside(assetsDir, part.path()), part.bytes());
+            }
         }
+        SafeWrite.writeAll(changed);   // all or none: neighbours in a land have to fit
+        opened(parts);
         onDisk = PrefabFiles.save(assetsDir, path, text().get());
         for (Part part : added) {
-            PrefabFiles.addToManifest(assetsDir, manifest, part.id(), part.path(), part.type());
+            PrefabFiles.addToManifest(assetsDir, manifest, part.id(), part.path(), part.type(), part.group());
         }
         if (isNew && isListed()) {
             PrefabFiles.addToManifest(assetsDir, manifest, id, path, type());
@@ -205,17 +215,14 @@ public abstract class Document<S> {
         history.markSaved();
     }
 
-    private void save(Path assetsDir, Part part) throws IOException {
+    private boolean isChanged(Path assetsDir, Part part) throws IOException {
         byte[] now = PrefabFiles.readBytes(assetsDir, part.path());
         byte[] known = partsOnDisk.put(part.path(), now);
         if (now != null && known != null && !Arrays.equals(now, known) && !Arrays.equals(now, part.bytes())) {
             throw new IOException(part.path() + " was changed on disk since you opened it; saving once more writes "
                     + "over it");
         }
-        if (!Arrays.equals(now, part.bytes())) {
-            PrefabFiles.saveBytes(assetsDir, part.path(), part.bytes());
-        }
-        partsOnDisk.put(part.path(), part.bytes());
+        return !Arrays.equals(now, part.bytes());
     }
 
     /** Something else changed the file, and the content here goes over it with the next save. */

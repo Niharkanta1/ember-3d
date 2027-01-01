@@ -39,6 +39,24 @@ class PerceptionSystemTest extends AiTestBase {
     }
 
     @Test
+    void aSteadyOneChangesOnlyForSomebodyClearlyNearer() {   // F3-182
+        int me = looker(0f, 0f);
+        senses(me).steady = 2f;
+        int first = player(0f, 6f);
+        frames(7);
+        int second = player(5f, 0f);
+        frames(7);
+        assertThat(senses(me).target).as("a metre nearer").isEqualTo(first);
+        assertThat(senses(me).lastZ).isCloseTo(6f, within(EPS));
+        transform(second).teleport(3.5f, 0f, 0f);
+        frames(7);
+        assertThat(senses(me).target).as("2.5 m nearer").isEqualTo(second);
+        world.get(second, Health.class).dead = true;
+        frames(7);
+        assertThat(senses(me).target).isEqualTo(first);
+    }
+
+    @Test
     void theFieldOfViewLimitsSightAroundTheFacing() {   // criterion 2
         int me = looker(0f, 0f);
         senses(me).fieldOfView = 90f;

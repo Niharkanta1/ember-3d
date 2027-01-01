@@ -1,0 +1,45 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": { "scale": [0.75, 0.75, 0.75] },
+  "Model": { "asset": "model.dummy", "material": "material.bones" },
+  "Animator": {},
+  "AnimationStates": { "states": "asm.villager" },
+  "CharacterAnimation": {},
+  "Intent": {},
+  "CapsuleBody": { "radius": 0.4, "height": 2.2667, "layer": 2 },
+  "CharacterController": { "speed": 3, "turnSpeed": 480 },
+  "Walker": {},
+  "Team": { "id": 2 },
+  "Health": { "max": 14, "invulnerableSeconds": 0.15 },
+  "Senses": { "range": 17, "fieldOfView": 220, "eyeHeight": 1.4, "interval": 0.2, "memorySeconds": 7 },
+  "Hurtbox": {},
+  "HitFlash": { "color": "#ff5040ff" },
+  "AnimationLayer": { "mask": "upper" },
+  "Fighter": { "damage": 4, "rest": 1.3 },
+  "Brain": { "state": "guard" }
+ },
+ "children": [
+  {
+   "name": "clothes",
+   "components": {
+    "Model": { "asset": "model.wear-bones", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "chest" }
+   }
+  },
+  {
+   "name": "hair",
+   "components": {
+    "Model": { "asset": "model.hair-axe", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "head" }
+   }
+  },
+  {
+   "name": "tool",
+   "components": {
+    "Model": { "asset": "model.held-axe", "material": "material.tiles" },
+    "BoneAttachment": { "bone": "handslot.r" }
+   }
+  }
+ ]
+}

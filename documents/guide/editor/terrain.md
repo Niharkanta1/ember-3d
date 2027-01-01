@@ -12,6 +12,8 @@ A landscape of hills, valleys and hollows that a map stands on.
 **Tab** goes from the map to its terrain and back, when the terrain is selected in the map. While you sculpt, the map's
 objects are shown, and its fog is not.
 
+For more than 1 km, or to load the ground piece by piece, make a [land](lands.md).
+
 ## Sculpt
 Drag with the left mouse button. The ring shows the brush; the inner ring is where it works in full.
 
@@ -157,6 +159,7 @@ Grass and trees are a third file, `hills.plants`. The editor makes it and its li
 | `grass` | up to 8 kinds: `name`, `density` (tufts a square metre), `height`, `size` (smallest and largest), `sway`, `slope` (the steepest), `wet`, and `color` or `model` and `material` (of the shader `ember.grass`) |
 | `trees` | up to 16 kinds: `name`, `model`, `material`, `far` and `farFrom`, `trunk`, `height` (of the solid part), `sink` |
 | `paths` | for the editor; games find the paths in the heights and layers |
+| `like` | another terrain's settings: all keys that are not given here are taken from it. The pieces of a large land share their layers, trees and grass so |
 | `steep` | slopes take this layer by themselves: none of it at `from` degrees, all of it at `to` |
 
 In a map (version 5):

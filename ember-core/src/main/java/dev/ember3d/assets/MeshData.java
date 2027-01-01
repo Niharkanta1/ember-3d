@@ -21,6 +21,11 @@ public final class MeshData {
     public float[] uvs;
     /** Three per triangle, counter-clockwise seen from the front; vertex numbers below 65,536. */
     public short[] indices;
+    /**
+     * For {@link Assets#createModel(String, java.util.List)}: the ID of the material it is drawn with, or null for the
+     * game's default shader.
+     */
+    public String material;
     public int vertexCount;
     public int indexCount;
 

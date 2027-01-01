@@ -10,7 +10,8 @@ dungeon builder and a terrain builder. It comes before the FPS, the RPG and the 
 made in it.
 
 **The user** is the developer of an Ember3D game: knows the game's prefabs and components, writes Java, and models in
-Blender. The editor is for putting worlds together, not for modelling, animating or programming.
+Blender. The editor is for putting worlds together, not for modelling, animating or programming; greybox shapes for levels
+are the exception (section 5.15).
 
 **Success**, measured at the phase's end:
 1. A level of each kind (tiles, a dungeon, a terrain) is built in the editor, saved, and played from it, on desktop and
@@ -43,10 +44,11 @@ and maps, hot reload.
 editor, what the games need at run time to load their results, a demo and the guide chapter.
 
 **Out of this phase:**
-- Modelling, UVs, rigging and animation: Blender.
+- Modelling, UVs, rigging and animation: Blender. **Changed 2026-12-26 (the developer, F3-170):** simple level shapes
+  for greyboxing are made in the editor (section 5.15); characters, props, UVs by hand, rigging and animation are not.
 - Visual scripting.
 - Caves and overhangs in terrain. Tiles or models stand in for them.
-- Terrain streamed over kilometres. `VISION.md` rules out large open worlds.
+- Terrain streamed over kilometres. **Changed 2026-12-28 (F3-184):** lands of up to 2 x 2 km, section 5.16.
 - Editing on a phone, working together on one file at the same time, and plug-ins by others.
 - UI screens, dialogue and timelines.
 
@@ -96,6 +98,13 @@ editor, what the games need at run time to load their results, a demo and the gu
 | ED-027 | A ruler, and a figure of the player's size to compare with | Could |
 | ED-028 | The scene view is moved about in, and objects are selected, moved, turned and scaled, with **Blender's default keys and mouse** (table below) | Must |
 | ED-029 | A transform started by a key follows the pointer, takes an axis and a typed number, shows its values, and is taken with a click or Enter and dropped with a right click or Esc | Must |
+| ED-030 | A thing that is placed or moved stops where it touches others, and slides along them | Must |
+| ED-031 | It rests with its side, not its origin, on the floor, wall or ceiling under the pointer | Must |
+| ED-032 | Near another thing it snaps flush to its sides, its edges and its middle, with lines that show to what | Must |
+| ED-033 | Selected things are pushed along an axis until they touch | Should |
+| ED-034 | Things that stand in each other are shown and listed | Should |
+
+ED-030 to 034 were raised and approved on 2026-12-26 (F3-169).
 
 **Blender's keys in the scene view** (the developer, 2026-12-22). They replace Phase 4b's (W, E, R and flying with the
 right mouse button):
@@ -307,6 +316,42 @@ screen and textures cost the same in a game: on the phone, one small extra view 
 | ED-180 | A map's navmesh, with its tiles and terrain, can be built and seen in the editor and baked with it | Should |
 | ED-181 | `navLink`s are placed and moved by both ends | Should |
 | ED-182 | Rooms for the world generator and hand-made places (04b, 05b) are edited as today, in the new program | Must |
+
+### 5.15 Greybox
+Raised and approved on 2026-12-26 (F3-170).
+| ID | Requirement | Priority |
+|---|---|---|
+| ED-290 | Boxes, ramps, stairs, cylinders, arches and prisms are drawn in the scene with the mouse, in metres | Must |
+| ED-291 | A room is drawn in one go: floor, walls and, if wanted, ceiling | Must |
+| ED-292 | Walls get openings for doors and windows, which move with the wall and can be moved in it | Must |
+| ED-293 | A shape's measures can be changed later, by handles and by numbers | Must |
+| ED-294 | Faces, edges and corners can be moved; faces are pulled out, inset, cut and deleted | Must |
+| ED-295 | Shapes are solid for physics, planar collision and navmeshes without another step | Must |
+| ED-296 | Faces have materials; greybox materials show metres | Must |
+| ED-297 | Shapes are ordinary objects of the map: groups, components, copies, undo | Must |
+| ED-298 | A shape is replaced by a model or prefab at its place, or written as glTF for Blender | Must |
+| ED-299 | The player's measures are at hand: how high it steps and jumps, how wide it is | Should |
+
+### 5.16 Look, disk space and export
+Ordered by the developer on 2026-12-26 (F3-171 to F3-173).
+| ID | Requirement | Priority |
+|---|---|---|
+| ED-300 | The editor has several colour themes, light and dark, chosen in it and remembered | Must |
+| ED-301 | Text can be read in every theme: a contrast of 4.5 to 1 | Must |
+| ED-302 | Tools and objects have icons where the system has them | Should |
+| ED-303 | Nothing has to be downloaded for the look | Must |
+| ED-304 | The editor shows what takes disk space and cleans it with a button | Must |
+| ED-305 | Old files that can be made again are removed when the editor closes; this can be switched off | Must |
+| ED-306 | Cleaning never touches sources, unsaved work, exports or what the open editor needs | Must |
+| ED-307 | A game is exported from the editor as a Windows program with an .exe that runs without Java | Must |
+| ED-308 | A game is exported from the editor as an Android APK, and as a bundle for a store | Must |
+| ED-309 | An export says where it is, how large it is, and what is missing before it can be published | Must |
+| ED-310 | A new land is made from a size, or from a height picture that is cut into pieces | Must |
+| ED-311 | An overview shows all pieces from above; a click opens one | Must |
+| ED-312 | The neighbours of the open piece are seen in the scene view | Must |
+| ED-313 | Brushes work over the edge into neighbours, and one undo takes all of it back | Must |
+| ED-314 | One button makes the far view and the navmeshes of what has changed | Must |
+| ED-315 | Checking finds edges that do not meet and things that reach over an edge | Must |
 
 ## 6. Quality
 | ID | Requirement | Measured by |

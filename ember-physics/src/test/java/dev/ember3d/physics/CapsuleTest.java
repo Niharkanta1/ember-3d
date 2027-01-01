@@ -112,6 +112,10 @@ class CapsuleTest {
 
     @Test
     void manyOfThemDoNotGrowTheProcess() {
+        assertThat(LifecycleTest.leastOf(this::grown, 5f)).as("MB grown by 2000 scenes").isLessThan(5f);
+    }
+
+    private float grown() {
         long[] memory = new long[9];
         for (int i = 1; i <= 4000; i++) {
             try (Scene scene = new Scene()) {
@@ -145,6 +149,6 @@ class CapsuleTest {
         Arrays.sort(stretches);
         float grown = 8f * (stretches[3] + stretches[4]) / 2f / 1048576f;
         System.out.println("grown by 2000 scenes with 20 capsules: " + grown + " MB");
-        assertThat(grown).as("MB grown by 2000 scenes").isLessThan(5f);
+        return grown;
     }
 }

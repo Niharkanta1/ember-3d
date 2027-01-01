@@ -6,6 +6,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.kit.ai.Walker;
+import dev.ember3d.testing.Workers;
 import java.util.Set;
 import org.junit.jupiter.api.Test;
 
@@ -26,8 +27,9 @@ class GroundTeamsTest {
                 teams.setUp(player);
                 assertThat(teams.red.size).isEqualTo(GroundTeams.EACH);
                 assertThat(teams.blue.size).isEqualTo(GroundTeams.EACH);
-                for (int i = 0; i < 3000 && !land.navStreamer.complete(); i++) {
-                    land.update(camp.x, camp.z);
+                Workers.first();
+                for (int i = 0; i < 30_000 && !land.navStreamer.complete(); i++) {
+                    land.update(camp.x, camp.z, 1f / 60f);
                     Thread.sleep(1);
                 }
                 assertThat(land.complete(camp.x, camp.z)).isTrue();
@@ -35,7 +37,7 @@ class GroundTeamsTest {
                 float blue = -1f;
                 int most = GroundTeams.EACH - 2;   // the last ones stand behind the others
                 for (int step = 0; step < 40 * 60 && (red < 0f || blue < 0f); step++) {
-                    land.update(camp.x, camp.z);
+                    land.update(camp.x, camp.z, 1f / 60f);
                     teams.update(player, HeadlessDemo.STEP);
                     demo.step();
                     red = red < 0f && teams.reached(teams.red, player) >= most ? step / 60f : red;

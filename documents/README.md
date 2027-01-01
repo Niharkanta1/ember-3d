@@ -313,6 +313,41 @@ Also: `PROJECT_STRUCTURE.md` (where things go), `TRANSFER.md` (what came from Em
   (F3-165). **G3-10 written:** guide chapter `10-semirealistic.md`. **Open, all with the developer:** playing both
   demos, reviewing the chapter, and judging the dark mood on phones. **I3-1730 done:** all of
   its parts for `LOW_POLY`, each with a switch, measured on the phone (F3-167).
+- **Editor, 2026-12-26, on the branch `feature/editor-greybox-look-export`, to be reviewed and merged by the developer:** placing by collision
+  (I3-1256, F3-169), the greybox builder (I3-1257 to 1259, F3-170), six colour themes with icons and the system's letters (I3-1260, F3-171),
+  disk space (I3-1261, F3-172), and export as a Windows .exe, an APK and a bundle (I3-1262, F3-173).
+- **I3-1070 done, 2026-12-28 (F3-174), not reviewed:** the crowd's own step, planning in turns. On the phone 50 agents
+  take 1.92 ms (4.88 before), 24 take 1.11 ms (2.78), a tenth over their limit.
+- **Phase 11 approved, 2026-12-28:** open ends, playing together, large lands. Specs F3-175 to F3-185 and spike S3-15 are
+  approved (`IMPLEMENTATION_PLAN.md`, Phase 11).
+- **I3-1800 done, 2026-12-29 (F3-175), not reviewed:** tests with a stopwatch have a tag and run alone (`timingTest`), and
+  what failed by chance is mended; `check` passed ten times in a row.
+- **I3-1810 done, 2026-12-29 (F3-176), not reviewed:** streamed rooms are built in steps and saves spread over frames. On
+  the phone streaming takes 4.3 ms in the worst frame (9.7 before).
+- **I3-1820 done, 2026-12-29 (F3-177), not reviewed:** in `demo-world` and `ember-shooter` enemies walk round crates,
+  pillars and shut doors (`RoomNav`). How the fights feel is still to be judged by playing.
+- **I3-1830 ended by its measurement, 2026-12-29 (F3-178), not reviewed:** posing typically takes 0.3 to 1.1 ms on the
+  phone in `demo-arena`'s full wave and less in the village, under the spec's 1.5 ms. Nothing was built.
+- **I3-1840 done, 2026-12-29 (F3-179), not reviewed:** with `NavMeshSettings.links` the navmesh finds jumps and drops by
+  itself; on 102 generated areas a walker took all 2,095 of them. Off by default, on in `demo-navmesh`'s Ground scene; a
+  tile builds 22% longer on the phone.
+- **I3-1841 done, 2027-01-01 (F3-179), not reviewed:** smashed and pushed props open generated ground again, and a
+  crowd's shortcuts work. They save the hoped-for 3% nowhere, but find ways that open later.
+- **I3-1850 done, 2027-01-01 (F3-180), not reviewed:** `context.playerInputs()` has a seat with an input of its own for
+  each of up to four people. Checked with made up gamepads only.
+- **I3-1860 done, 2027-01-01 (F3-181), not reviewed:** `GroupCamera` keeps several figures in one picture, and
+  `SplitScreen` gives each seat a part of the window with camera, HUD, see-through window and ears.
+- **I3-1870 done, 2027-01-01 (F3-182), not reviewed:** `demo-coop`, one to four people in a yard with a lobby, three
+  waves and a boss, helping each other up (`kit.common`'s `Downed`). Within its limits on desktop and phone; not
+  played by two people yet.
+- **S3-15 run and I3-1880 done, 2027-01-01 (F3-183), not reviewed:** lands of up to 2 x 2 km work on the phone.
+  `ember.land` loads pieces of 128 m round the player; ADR3-016.
+- **I3-1890 done, 2027-01-01 (F3-184), not reviewed:** lands are made in the editor: ground over the edges of up to
+  nine pieces with one undo, an overview, the far view, checking and mending.
+- **I3-1900 done, 2027-01-01 (F3-185), not reviewed:** `demo-wilds`, a land of 1 x 1 km on foot and by car without a
+  loading picture. The phone holds 60 frames a second in all three scripts. Not played by hand yet.
+- **G3-11 written, 2027-01-01, not read by the developer:** guide chapter `guide/11-together-and-far.md`. With it every
+  task of the plan is built; what is left is the developer's reading and playing.
 - **Next:** the developer's own full run of the slice, needed before Phase 4 is complete. G3-4 (guide chapter `04-making-a-game.md`) written and approved by the developer 2026-12-15. I3-600 (the vertical slice, F3-053) implemented 2026-12-15. I3-590 (phone budgets, F3-052, ADR3-012) implemented 2026-12-15: 60 FPS on the phone in the walk and the Warden fight. I3-580 (menus, settings and sound, F3-051) implemented 2026-12-15. I3-570 (run structure, F3-050) implemented 2026-12-15. I3-560 (the boss, F3-049) implemented 2026-12-15. I3-550 (weapons and upgrades, F3-048) implemented 2026-12-15. I3-520 (stats, F3-045), I3-530 (inventory, F3-046) and I3-540 (interaction, F3-047) done 2026-12-15. I3-510 (the game module `games/ember-shooter`, F3-044) and I3-505 (the default app icon, F3-054) done 2026-12-15; outlines for F3-045 to F3-053 written 2026-12-15 for review together. I3-500 (the vertical slice's scope, GD3-001) approved 2026-12-14; Phase 4 approved 2026-12-14. I3-470 (`demo-world`, F3-043; phone frame drops deferred, F3-043 risk 6), I3-460 (minimap, F3-042), I3-450 (rooms, doors, transitions, F3-041), I3-440 (world persistence, F3-040), I3-430 (sector streaming, F3-039), I3-420 (seeded generator, F3-038) and I3-410 (Blender add-on, F3-037) are done (2026-12-14). GD3-001's questions are answered (2026-12-14). Still open with the developer: whether
   `demos/spike-s3-07` is removed now that `demo-arena` replaces it, and whether `demos/spike-s3-08` is kept.
 

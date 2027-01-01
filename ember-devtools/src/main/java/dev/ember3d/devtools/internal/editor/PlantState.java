@@ -253,6 +253,34 @@ final class PlantState {
         return out.withTrees(all, t -> false);
     }
 
+    /** What grows in a part of it, in metres from the corner (F3-184). */
+    PlantState part(int x0, int z0, int width, int depth) {
+        return new PlantState(width, depth).put(this, -x0, -z0);
+    }
+
+    /** With what grows on another ground, whose corner is there in metres from this one's; grass there is replaced. */
+    PlantState put(PlantState other, int atX, int atZ) {
+        PlantState out = this;
+        int x0 = Math.max(0, atX);
+        int z0 = Math.max(0, atZ);
+        int x1 = Math.min(width, atX + other.width) - 1;
+        int z1 = Math.min(depth, atZ + other.depth) - 1;
+        for (String kind : other.grass.keySet()) {
+            float[] values = out.grass(kind);
+            for (int z = z0; z <= z1; z++) {
+                for (int x = x0; x <= x1; x++) {
+                    values[z * width + x] = other.grass(kind, x - atX, z - atZ);
+                }
+            }
+            out = out.withGrass(kind, values, x0, z0, x1, z1);
+        }
+        float byX = atX + (other.width - width) / 2f;
+        float byZ = atZ + (other.depth - depth) / 2f;
+        List<Tree> all = new ArrayList<>();
+        other.each(t -> all.add(new Tree(t.kind, t.x + byX, t.z + byZ, t.turn, t.size)));
+        return out.withTrees(all, t -> false);
+    }
+
     boolean isLike(PlantState other) {
         return width == other.width && depth == other.depth;
     }

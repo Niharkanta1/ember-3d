@@ -7,7 +7,8 @@ import dev.ember3d.ecs.World;
 
 /**
  * A room builder whose rooms take several frames (F3-078): {@link WorldStreamer} steps a room's {@link RoomJob}
- * within its frame budget, at least one step a frame, and publishes {@link RoomLoaded} after the last. A room that
+ * within its frame budget, at least one step a frame, and publishes {@link RoomLoaded} in a step
+ * after the last. A room that
  * the streamer drops while it is built is cancelled.
  */
 @PublicApi

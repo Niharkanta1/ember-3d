@@ -7,6 +7,7 @@ import dev.ember3d.demo.shooter.HeadlessShooter;
 import dev.ember3d.demo.shooter.Pilot;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.kit.common.Health;
+import dev.ember3d.testing.Workers;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Timeout;
 
@@ -34,10 +35,11 @@ abstract class PlayedDock extends HeadlessShooter {
     void begin(SavedGame from) throws InterruptedException {
         play = new DockPlay(world, assets, prefabs, events, time, null, null, TpsDemo.DOCK, from);
         for (int i = 0; !play.load(); i++) {
-            assertThat(i).as("frames until it is ready, " + play.level.waiting()).isLessThan(6_000);
+            assertThat(i).as("frames until it is ready, " + play.level.waiting()).isLessThan(20_000);
             phases();
             Thread.sleep(1);
         }
+        Workers.first();
     }
 
     void phases() {

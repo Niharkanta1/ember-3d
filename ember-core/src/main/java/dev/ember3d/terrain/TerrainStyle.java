@@ -76,8 +76,8 @@ final class TerrainStyle {
     static final int WATERS = 16;
     static final int GRASSES = 8;
     static final int TREES = 16;
-    private static final Set<String> KEYS = Set.of("version", "data", "look", "bands", "layers", "steep", "paths",
-            "waters", "plants", "grass", "trees", "editor");
+    private static final Set<String> KEYS = Set.of("version", "like", "data", "look", "bands", "layers", "steep",
+            "paths", "waters", "plants", "grass", "trees", "editor");
     private static final Set<String> WATER_KEYS = Set.of("height", "material", "from", "shape", "nav", "deep");
     private static final Set<String> LAYER_KEYS = Set.of("name", "color", "texture", "metres", "nav", "step");
     private static final Set<String> GRASS_KEYS = Set.of("name", "model", "material", "color", "height", "density",
@@ -128,7 +128,50 @@ final class TerrainStyle {
             return null;
         }
         TerrainStyle out = new TerrainStyle(id, problems);
-        out.read(assets, json);
+        JsonValue like = get(json, "like");
+        out.read(assets, like == null ? json : out.like(assets, like, json));
+        return out;
+    }
+
+    /** The settings another terrain has, with those given here in their place (F3-183). */
+    private JsonValue like(Assets assets, JsonValue like, JsonValue json) {
+        String other = like.isString() ? like.asString() : null;
+        if (other == null || !"json".equals(assets.type(other)) || !assets.isLoaded(other)) {
+            problem("", "\"like\" must name another loaded terrain (was " + like + ")");
+            return json;
+        }
+        JsonValue base = assets.get(other, JsonValue.class);
+        if (get(base, "like") != null) {
+            problem("", "'" + other + "' is itself like another; name that one");
+            return json;
+        }
+        JsonValue out = copy(json);
+        for (JsonValue v = base.child; v != null; v = v.next) {
+            if (get(json, v.name) == null) {
+                out.addChild(v.name, copy(v));
+            }
+        }
+        return out;
+    }
+
+    private static JsonValue copy(JsonValue v) {
+        JsonValue out = new JsonValue(v.type());
+        if (v.isString()) {
+            out.set(v.asString());
+        } else if (v.isLong()) {
+            out.set(v.asLong(), v.asString());
+        } else if (v.isDouble()) {
+            out.set(v.asDouble(), v.asString());
+        } else if (v.isBoolean()) {
+            out.set(v.asBoolean());
+        }
+        for (JsonValue c = v.child; c != null; c = c.next) {
+            if (v.isObject()) {
+                out.addChild(c.name, copy(c));
+            } else {
+                out.addChild(copy(c));
+            }
+        }
         return out;
     }
 

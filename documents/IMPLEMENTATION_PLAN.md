@@ -401,20 +401,20 @@ at the start of the game's own task; until then it is "the physics shooter". And
 | I3-835 Render fixes: grey textures, blend while playing | F3-077 | Implemented 2026-12-18 | — |
 | I3-840 Generated ground | F3-078 | Implemented 2026-12-18; steps over 2 ms on the phone accepted | I3-830 |
 | I3-850 Scattering and the checks | F3-079 | Implemented 2026-12-18; one 2.2 ms check step on the phone accepted | I3-840 |
-| I3-860 Ground cover: grass and trees | F3-080 | Implemented 2026-12-19; the phone run is still to be made | I3-840, I3-835 |
+| I3-860 Ground cover: grass and trees | F3-080 | Implemented 2026-12-19; the phone's rounds are in F3-094 (2026-12-25), making grass was not measured by itself | I3-840, I3-835 |
 | I3-865 See-through window | F3-081 | Implemented 2026-12-19; on the phone 0.5 to 0.7 ms of GPU time against 0.3, still 60 fps (accepted by the developer 2026-12-19) | I3-835 |
 | I3-870 Water areas | F3-082 | Implemented 2026-12-19; 30 bodies in water cost the phone 0.07 ms a step against 0.3 | I3-840 |
 | I3-875 Render scale by quality tier | F3-083 | Implemented 2026-12-19; the phone holds 60 fps at Low, Medium and High, and the new ground shader halves the GPU time of a full view | — |
 | I3-880 Shooter movement, shots and hits on physics | F3-084 | Implemented 2026-12-19; on the phone 200 shots cost 0.57 to 0.71 ms a step against 0.6 and aiming 0.04 to 0.06 ms against 0.1 | I3-820 |
 | I3-890 Senses and swarm movement on physics | F3-085 | Implemented 2026-12-19; 24 enemies cost the phone 0.35 to 0.41 ms a step against 1.5; one-way drops in paths come with I3-900 | I3-880 |
 | I3-900 Path finding over heights | F3-086 | Implemented 2026-12-19; a flow field over 96 × 96 m is made in parts, so the longest swarm step fell from 4.3 to about 2 ms on the phone; searches that find no way go over 2 ms | I3-840 |
-| I3-910 Breakable props | F3-087 | Implemented 2026-12-19; the phone run (10 breaks in a frame, the physics step with pieces) is still to be made | I3-880 |
+| I3-910 Breakable props | F3-087 | Implemented 2026-12-19; the phone's rounds are in F3-094 (2026-12-25), 10 breaks in one frame were not measured by themselves | I3-880 |
 | I3-920 Explosions | F3-088 | Implemented 2026-12-19; the phone run and the ragdolls of criterion 3 (I3-930) are still to come | I3-910 |
-| I3-930 Ragdolls | F3-089 | Implemented 2026-12-19; the phone run and the pictures are still to be made | — |
-| I3-940 Hand-made places on generated ground | F3-090 | Implemented 2026-12-20; the phone's hash and the pictures are still to be made | I3-850 |
-| I3-950 The physics shooter: game module and first areas | F3-091 | Implemented 2026-12-20 as Tumble Valley; the phone run is still to be made | I3-850 to I3-940 |
-| I3-960 The physics shooter: enemies and the boss | F3-092 | Implemented 2026-12-20 (Scuttler, Lobber, Bruiser, the Foreman); the phone run is still to be made | I3-950 |
-| I3-970 The physics shooter: weapons, items, menus and saving | F3-093 | Implemented 2026-12-20 (4 weapons, 15 props, 8 items, upgrades, menus, saving); the phone run is still to be made | I3-950 |
+| I3-930 Ragdolls | F3-089 | Implemented 2026-12-19; the phone's rounds are in F3-094 (2026-12-25) | — |
+| I3-940 Hand-made places on generated ground | F3-090 | Implemented 2026-12-20; the phone's hash of seed 7 is the desktop's (2027-01-01) | I3-850 |
+| I3-950 The physics shooter: game module and first areas | F3-091 | Implemented 2026-12-20 as Tumble Valley; the phone's rounds are in F3-094 (2026-12-25), the phone's hash of seed 7 is the desktop's (2027-01-01) | I3-850 to I3-940 |
+| I3-960 The physics shooter: enemies and the boss | F3-092 | Implemented 2026-12-20 (Scuttler, Lobber, Bruiser, the Foreman); the phone's rounds are in F3-094 (2026-12-25) | I3-950 |
+| I3-970 The physics shooter: weapons, items, menus and saving | F3-093 | Implemented 2026-12-20 (4 weapons, 15 props, 8 items, upgrades, menus, saving); the phone's rounds are in F3-094 (2026-12-25) | I3-950 |
 | I3-980 Phone budgets | F3-094 | Done 2026-12-25: the runs, meter and phone script built 2026-12-20, the desktop misses fixed; phone rounds made 2026-12-21: frame times, worst frame and the `place` step missed; fixed 2026-12-21; phone 2026-12-25: frame times hold by display times, the last two misses fixed and the full rounds made the same day: all held but single area steps of up to 2.21 ms, for which the developer raised the limit from 2 to 2.5 ms | I3-960, I3-970 |
 | G3-5b Guide chapter 05b | — | Approved as a task 2026-12-18; `guide/05b-physics-shooter.md` written and approved by the developer 2026-12-20; I3-980's phone rounds are in since 2026-12-25: **Phase 5b is complete** | I3-980 |
 
@@ -519,6 +519,7 @@ navigation: `ember.navgrid`, flow fields and `kit.ai`'s paths over heights are k
 | I3-1050 `kit-nav`: the AI kit on navmeshes | F3-100 | Done 2026-12-21; numbers with I3-1060 | I3-1040 |
 | I3-1060 `demo-navmesh` and the phone budgets | F3-101 | Done 2026-12-21; the phone misses the crowd step's budget (accepted by the developer); phone rounds the developer's | I3-1050 |
 | G3-6 Guide chapter 06 | — | Approved 2026-12-22 | I3-1060 |
+| I3-1070 A cheaper crowd step for phones | F3-174 | Done 2026-12-28, not reviewed; 50 agents 1.9 ms (limit 2), 24 agents 1.1 ms (limit 1, missed); not in the gate | I3-1060 |
 
 **The task list** (written 2026-12-20 from the roadmap; approved by the developer 2026-12-21 with the specs). The specs are
 Drafts at template depth with API sketches; after S3-04 each is brought up to date with the spike's numbers and its
@@ -581,6 +582,13 @@ A program of the engine that opens games and demos, with tile, dungeon and terra
 | I3-1250 `demo-editor`, navmeshes in the editor, budgets | F3-117 | ED-180 to 182, EQ-01 to 08 | Implemented 2026-12-23 | I3-1200, I3-1240, I3-1243, I3-1245 |
 | G3-7 Guide chapter `07-editor.md` | — | the exit gate | Written 2026-12-23, accepted by default, not yet read by the developer | I3-1250 |
 | I3-1255 From the editor to the code | F3-168 | ED-014 to 017 | **Done 2026-12-25** (spec approved the same day); the two buttons still to be judged by the developer; not in the gate | I3-1250 |
+| I3-1256 Placing by collision, with snapping | F3-169 | ED-030 to 034 | **Done 2026-12-26** (spec approved the same day); to be tried by the developer; not in the gate | I3-1250 |
+| I3-1257 Greybox: shapes in maps and games | F3-170 | ED-295 to 297 | **Done 2026-12-26**, not reviewed by the developer yet; not in the gate | I3-1250 |
+| I3-1258 Greybox: drawing and changing shapes | F3-170 | ED-290 to 293, 299 | **Done 2026-12-26**, not reviewed yet; not in the gate | I3-1256, I3-1257 |
+| I3-1259 Greybox: editing faces, replacing, glTF | F3-170 | ED-294, 298 | **Done 2026-12-26**, not reviewed yet; not in the gate | I3-1258 |
+| I3-1260 The editor's look: themes, letters, icons | F3-171 | ED-300 to 303 | **Done 2026-12-26**, not reviewed yet; not in the gate | I3-1250 |
+| I3-1261 Disk space: a panel, and cleaning at the end | F3-172 | ED-304 to 306 | **Done 2026-12-26**, not reviewed yet; not in the gate | I3-1250 |
+| I3-1262 Export: Windows program, APK and bundle | F3-173 | ED-307 to 309 | **Done 2026-12-26**, not reviewed yet; not in the gate | I3-1250 |
 
 **In steps:** the core (I3-1100 to I3-1165, in the table's order), tiles (I3-1170, I3-1180), dungeons (I3-1190,
 I3-1200), terrain (I3-1210 to I3-1240), particles (I3-1241 to I3-1243), the shader graph (I3-1245), then the demo and the guide. The developer tries each step by hand before the
@@ -689,3 +697,31 @@ it chooses how many lights are drawn. Phones and `LOW_POLY` keep what they have;
 | I3-1730 A dark mood on phones: measure first, then build what fits | F3-167 | Done 2026-12-25: all parts, each with a switch, measured on the phone (`demos/spike-s3-14`); not reviewed yet; not in the gate | I3-1635, the phone |
 
 I3-1680 and I3-1690 (aiming and cover) need nothing of the new look and can be done beside it.
+
+## Phase 11 — Open ends, playing together, large lands (approved by the developer 2026-12-28)
+All earlier tasks are built. Its specs were written at once at the developer's request
+and approved in one review. It takes up the guide chapters' "Known limits" (part A) and the roadmap's "Later candidates" (B and C).
+The parts do not need each other, so each can be approved, put off or dropped by itself.
+
+**At a glance:**
+| Task | Spec | Part | Status | Needs |
+|---|---|---|---|---|
+| I3-1800 Tests that do not fail by chance | F3-175 | A | Done 2026-12-29, not reviewed | — |
+| I3-1810 Generated worlds without dropped frames | F3-176 | A | Done 2026-12-29, not reviewed | the phone |
+| I3-1820 Enemies find their way in streamed rooms | F3-177 | A | Done 2026-12-29, not reviewed | I3-1810 |
+| I3-1830 Fewer animation steps far away | F3-178 | A | Ended by its measurement 2026-12-29, not reviewed | the phone |
+| I3-1840, I3-1841 Navmeshes: links found; ground reopened and shortcuts | F3-179 | A | I3-1840 implemented 2026-12-29, I3-1841 2027-01-01, not reviewed | I3-1070 |
+| I3-1850 Input for several players | F3-180 | B | Implemented 2027-01-01, not reviewed; no real gamepads tried | — |
+| I3-1860 Cameras and screens for several players | F3-181 | B | Implemented 2027-01-01, not reviewed | I3-1850 |
+| I3-1870 `demo-coop`: the arena for up to four | F3-182 | B | Implemented 2027-01-01, not reviewed; not played by two people yet | I3-1860 |
+| S3-15 Can a land of 1 to 2 km be streamed on the phone? | spike | C | Run 2027-01-01: yes, not reviewed (`spikes/S3-15-LARGE-LANDS.md`) | the phone |
+| I3-1880 Lands: large terrain loaded piece by piece | F3-183 | C | Implemented 2027-01-01, not reviewed | S3-15 |
+| I3-1890 Lands in the editor | F3-184 | C | Implemented 2027-01-01, not reviewed | I3-1880 |
+| I3-1900 `demo-wilds`: one kilometre without a loading picture | F3-185 | C | Implemented 2027-01-01, not reviewed; not played by hand yet | I3-1890 |
+| G3-11 Guide chapter `11-together-and-far.md` | — | gate | Written 2027-01-01, not read by the developer; the gate waits for that | the parts that are approved |
+
+**Order:** A as listed, then B, then C. I3-1800 comes first, since every later task ends with a full test run. I3-1810 and
+I3-1830 begin by measuring; if the phone is within the limits already, they end there.
+
+**Part C changes `VISION.md`,** which does not have large open worlds as a goal; that line is changed only when the part is
+approved, and ADR3-016 is written from S3-15's finding.

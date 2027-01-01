@@ -16,4 +16,5 @@ One report per spike (`S3-xx`), from `../templates/SPIKE_TEMPLATE.md`. The plann
 | S3-10 | [`S3-10-GENERATED-GROUND.md`](S3-10-GENERATED-GROUND.md) | Run 2026-12-18 on desktop and the phone; finding accepted 2026-12-18 |
 | S3-11 | [`S3-11-GRASS-TREES-WATER.md`](S3-11-GRASS-TREES-WATER.md) | Run 2026-12-18 on desktop and the phone; finding accepted 2026-12-18 |
 | S3-12 | [`S3-12-EDITOR-PROGRAM.md`](S3-12-EDITOR-PROGRAM.md) | Run 2026-12-22 on desktop: yes, one program loads and reloads any game; accepted with F3-102 |
+| S3-15 | [`S3-15-LARGE-LANDS.md`](S3-15-LARGE-LANDS.md) | Run 2027-01-01 on desktop and the phone: yes, pieces of 128 m; not reviewed yet; ADR3-016 |
 | S3-13 | [`S3-13-TILES-AND-TERRAIN.md`](S3-13-TILES-AND-TERRAIN.md) | Run 2026-12-22 on desktop and the phone: yes; numbers taken into F3-109, F3-113 and F3-116 |

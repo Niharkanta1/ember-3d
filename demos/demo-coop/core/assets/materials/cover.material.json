@@ -1,0 +1,9 @@
+{
+ "version": 1,
+ "shader": "ember.toon",
+ "params": {
+  "rimStrength": 0,
+  "highlightStrength": 0,
+  "seeThrough": 1
+ }
+}

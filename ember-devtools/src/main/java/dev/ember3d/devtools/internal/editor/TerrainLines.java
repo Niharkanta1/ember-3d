@@ -222,6 +222,10 @@ final class TerrainLines {
             return;
         }
         int there = land.waterOf(at.x, at.z);
+        if (there >= waters().size()) {
+            land.say("This lake begins in a piece that is not open: open the ground there to change it");
+            return;
+        }
         if (there >= 0) {
             water = there;
             return;

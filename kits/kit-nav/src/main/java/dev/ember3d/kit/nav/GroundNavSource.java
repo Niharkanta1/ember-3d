@@ -6,6 +6,7 @@ import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.FloatArray;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.core.PublicApi;
+import dev.ember3d.ecs.World;
 import dev.ember3d.kit.procgen.AreaChecks;
 import dev.ember3d.kit.procgen.AreaGround;
 import dev.ember3d.kit.procgen.AreaPlan;
@@ -40,11 +41,16 @@ import java.util.function.Function;
  * GroundNavSource source = new GroundNavSource(ground, settings)
  *         .setProps(groundBuilder)
  *         .setPlaces(new PhysicsPlaceSolids(prefabs), footprints, maps);
+ * source.watchProps(world);
  * NavStreamer streamer = new NavStreamer(mesh, source, builds);
+ * ...
+ * source.update(dt);   // each frame
+ * streamer.update(playerX, playerZ);
  * }</pre>
  *
  * <p>A tile lies over up to four areas and is built with those that are loaded; {@link #version} has the streamer build
- * it again when one more comes or goes. A prop that is broken or pushed away stays closed until then.
+ * it again when one more comes or goes, and, with {@link #watchProps}, when a prop is broken or pushed away; without
+ * it such a prop stays closed until then.
  */
 @PublicApi
 public final class GroundNavSource implements NavTileSource {
@@ -78,7 +84,9 @@ public final class GroundNavSource implements NavTileSource {
     private final float tileSize;
     private final float margin;
     private final float agentRadius;
+    private final float cellSize;
     private GroundBuilder props;
+    private WatchedProps watched;
     private PlaceSolids solids;
     private PrefabFootprints footprints;
     private Function<String, MapFile> maps;
@@ -99,6 +107,7 @@ public final class GroundNavSource implements NavTileSource {
         tileSize = settings.tileSize;
         margin = settings.tileMargin();
         agentRadius = settings.agentRadius;
+        cellSize = settings.cellSize;
     }
 
     /**
@@ -108,6 +117,33 @@ public final class GroundNavSource implements NavTileSource {
     public GroundNavSource setProps(GroundBuilder builder) {
         props = Objects.requireNonNull(builder, "builder");
         return this;
+    }
+
+    /**
+     * Opens the ground again where a scattered prop or a loose one of a place is destroyed or has moved more than
+     * 0.5 m, and closes it where that lies now (F3-179). Needs {@link #setProps} before it, and {@link #update} in
+     * every frame. A tile is built again at most every 0.5 s, and for props that move one tile in 0.5 s altogether.
+     * Trees stay closed. Returns this.
+     *
+     * @param world where the builder makes its props
+     */
+    public GroundNavSource watchProps(World world) {
+        if (props == null) {
+            throw new IllegalStateException("setProps says which props there are; call it before watchProps");
+        }
+        return watch(Objects.requireNonNull(world, "world"), props::madeOf);
+    }
+
+    GroundNavSource watch(World world, Function<AreaGround, List<GroundBuilder.Made>> made) {
+        watched = new WatchedProps(world, made, ground, tileSize, agentRadius + cellSize);
+        return this;
+    }
+
+    /** Looks after the {@link #watchProps watched} props; each frame, before the streamer. */
+    public void update(float dt) {
+        if (watched != null) {
+            watched.update(dt);
+        }
     }
 
     /**
@@ -138,7 +174,7 @@ public final class GroundNavSource implements NavTileSource {
                 version = version * 31 + ground.versionAt(x * CELL, z * CELL);
             }
         }
-        return version;
+        return watched == null ? version : version * 31 + watched.changes(tileX, tileZ);
     }
 
     /** {@inheritDoc} False until an area under it is loaded. */
@@ -162,7 +198,7 @@ public final class GroundNavSource implements NavTileSource {
             if (solids != null && area.plan().place() != null) {
                 place(area, x0, z0, x1, z1, out);
             }
-            if (props != null) {
+            if (props != null || watched != null) {
                 props(area, x0, z0, x1, z1, out);
             }
         }
@@ -215,12 +251,20 @@ public final class GroundNavSource implements NavTileSource {
     }
 
     private void props(AreaGround area, float x0, float z0, float x1, float z1, NavInput out) {
-        for (Scattered prop : props.scatteredOf(area)) {
-            if (prop.layer() == ScatterEntry.Layer.PROP) {
-                prop(prop.x(), prop.y(), prop.z(), prop.radius(), x0, z0, x1, z1, out);
+        if (watched != null) {
+            for (WatchedProps.Prop prop : watched.of(area).scattered) {
+                if (!prop.gone) {
+                    prop(prop.x, prop.y, prop.z, prop.radius, x0, z0, x1, z1, out);
+                }
+            }
+        } else {
+            for (Scattered prop : props.scatteredOf(area)) {
+                if (prop.layer() == ScatterEntry.Layer.PROP) {
+                    prop(prop.x(), prop.y(), prop.z(), prop.radius(), x0, z0, x1, z1, out);
+                }
             }
         }
-        CoverArea cover = props.coverOf(area);
+        CoverArea cover = props == null ? null : props.coverOf(area);
         if (cover != null) {
             for (CoverTree tree : cover.trees()) {
                 if (tree.trunk() != null) {
@@ -263,7 +307,24 @@ public final class GroundNavSource implements NavTileSource {
             }
             out.addSolid(BOX, 8, BOX_SIDES, BOX_SIDES.length, pose, box.area());
         }
-        for (Loose prop : of.loose()) {
+        WatchedProps.Area seen = watched == null ? null : watched.of(area);
+        if (seen != null && seen.loose == null) {
+            seen.loose = new ArrayList<>();
+            for (Loose prop : of.loose()) {
+                at.set(prop.position()).mul(placement);
+                float y = keep ? at.y + rise(area, place, at) : at.y;
+                seen.loose.add(seen.placed(at.x, y, at.z, prop.radius()));
+            }
+        }
+        for (int i = 0; i < of.loose().size(); i++) {
+            Loose prop = of.loose().get(i);
+            WatchedProps.Prop is = seen == null ? null : seen.loose.get(i);
+            if (is != null) {
+                if (!is.gone) {
+                    prop(is.x, is.y, is.z, prop.radius(), x0, z0, x1, z1, out);
+                }
+                continue;
+            }
             at.set(prop.position()).mul(placement);
             float y = keep ? at.y + rise(area, place, at) : at.y;
             prop(at.x, y, at.z, prop.radius(), x0, z0, x1, z1, out);

@@ -119,6 +119,11 @@ public final class PlaceRules {
                         new java.util.TreeSet<>(KEYS)) + ")");
             }
         }
+        for (MapFile.MapObject object : map.objects()) {
+            if (object.shape() != null) {
+                problems.add(object.where() + ": shapes cannot be in a hand-made place yet (F3-170)");
+            }
+        }
         Ground ground = Ground.FLATTEN;
         String g = p.getString("ground", null);
         if (g == null) {

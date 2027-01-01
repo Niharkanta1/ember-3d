@@ -1,0 +1,26 @@
+{
+  "version": 5,
+  "environment": "env.wilds",
+  "objects": [
+    { "name": "beacon-ruin", "prefab": "prefab.beacon", "position": [0, 43.95, -13], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "ruin-wall", "prefab": "prefab.ruin-wall-low", "position": [6.18, 43.7, 19.02], "rotation": [18, 0, 0], "scale": 1 },
+    { "name": "ruin-wall 2", "prefab": "prefab.ruin-wall", "position": [16.18, 43.7, 11.76], "rotation": [54, 0, 0], "scale": 1 },
+    { "name": "ruin-wall 3", "prefab": "prefab.ruin-wall-low", "position": [16.18, 43.7, -11.76], "rotation": [126, 0, 0], "scale": 1 },
+    { "name": "ruin-wall 4", "prefab": "prefab.ruin-wall", "position": [6.18, 43.7, -19.02], "rotation": [162, 0, 0], "scale": 1 },
+    { "name": "ruin-wall 5", "prefab": "prefab.ruin-wall", "position": [-6.18, 43.7, -19.02], "rotation": [198, 0, 0], "scale": 1 },
+    { "name": "ruin-wall 6", "prefab": "prefab.ruin-wall-low", "position": [-16.18, 43.7, -11.76], "rotation": [234, 0, 0], "scale": 1 },
+    { "name": "ruin-wall 7", "prefab": "prefab.ruin-wall", "position": [-16.18, 43.7, 11.76], "rotation": [306, 0, 0], "scale": 1 },
+    { "name": "ruin-wall 8", "prefab": "prefab.ruin-wall-low", "position": [-6.18, 43.7, 19.02], "rotation": [342, 0, 0], "scale": 1 },
+    { "name": "pillar", "prefab": "prefab.pillar", "position": [-7, 43.95, 9], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "pillar 2", "prefab": "prefab.pillar", "position": [7, 43.95, 9], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "pillar 3", "prefab": "prefab.pillar", "position": [-7, 43.95, 1], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "pillar 4", "prefab": "prefab.pillar", "position": [7, 43.95, 1], "rotation": [0, 0, 0], "scale": 1 },
+    { "name": "bones", "prefab": "prefab.bones", "position": [-9, 44.02, -4], "rotation": [20, 0, 0], "scale": 1 },
+    { "name": "bones 2", "prefab": "prefab.bones", "position": [10, 44.03, -6], "rotation": [80, 0, 0], "scale": 1 },
+    { "name": "bones 3", "prefab": "prefab.bones-axe", "position": [-3, 44.05, 5], "rotation": [140, 0, 0], "scale": 1 },
+    { "name": "bones 4", "prefab": "prefab.bones", "position": [12, 44.05, 6], "rotation": [200, 0, 0], "scale": 1 },
+    { "name": "bones 5", "prefab": "prefab.bones", "position": [-13, 44.05, 8], "rotation": [260, 0, 0], "scale": 1 },
+    { "name": "chest-ruin", "prefab": "prefab.chest", "position": [-14, 43.94, -9], "rotation": [60, 0, 0], "scale": 1 }
+  ],
+  "terrain": { "map": "terrain.wilds-4-3" }
+}

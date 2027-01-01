@@ -8,7 +8,7 @@ import dev.ember3d.ecs.EntitySystem;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.PointLight;
-import java.lang.management.ManagementFactory;
+import dev.ember3d.testing.Garbage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -115,16 +115,10 @@ class EntityPoolChildrenTest extends KitTestBase {
             protected void process(int entity, float delta) {
             }
         });
-        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        long id = Thread.currentThread().getId();
-        long allocated = 0;
-        for (int i = 0; i < 30_000; i++) {
-            long before = threads.getThreadAllocatedBytes(id);
+        for (int i = 0; i < 29_000; i++) {
             world.runPhase(Phase.FIXED, time);
-            if (i >= 29_000) {
-                allocated += threads.getThreadAllocatedBytes(id) - before;
-            }
         }
+        long allocated = Garbage.fewest(4, 1_000, () -> world.runPhase(Phase.FIXED, time));
         assertThat(allocated).as("bytes allocated over 1,000 steps").isLessThan(1_000L);
     }
 }

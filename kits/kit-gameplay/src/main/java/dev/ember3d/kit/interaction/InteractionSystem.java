@@ -12,6 +12,7 @@ import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.event.EventBus;
 import dev.ember3d.input.Input;
+import dev.ember3d.input.PlayerInputs;
 import dev.ember3d.kit.common.Busy;
 
 /**
@@ -27,7 +28,8 @@ public final class InteractionSystem extends EntitySystem {
     private static final Log LOG = Log.get("interaction");
 
     private final EventBus events;
-    private final Input input;
+    private Input input;
+    private final PlayerInputs seats;
     private final Family targets;
     private final Vector3 actorAt = new Vector3();
     private final Vector3 targetAt = new Vector3();
@@ -36,9 +38,19 @@ public final class InteractionSystem extends EntitySystem {
     private boolean buttonShown = true;
 
     public InteractionSystem(World world, EventBus events, Input input) {
+        this(world, events, input, null);
+    }
+
+    /** Several players (F3-180): each actor hears its {@link Interactor#seat}. */
+    public InteractionSystem(World world, EventBus events, PlayerInputs seats) {
+        this(world, events, seats.input(0), seats);
+    }
+
+    private InteractionSystem(World world, EventBus events, Input input, PlayerInputs seats) {
         super(Phase.UPDATE, world.family(Interactor.class, Transform.class));
         this.events = events;
         this.input = input;
+        this.seats = seats;
         this.targets = world.family(Interactable.class, Transform.class);
     }
 
@@ -58,7 +70,12 @@ public final class InteractionSystem extends EntitySystem {
             actor.holdDone = false;
             events.publish(new InteractionFocus(entity, best));
         }
-        showButton(actor.action, best != World.NONE);
+        if (seats != null) {
+            input = seats.input(actor.seat);
+        }
+        if (seats == null || input.touchControlsActive()) {   // the button is only one's who plays by touch
+            showButton(actor.action, best != World.NONE);
+        }
         if (best == World.NONE) {
             return;
         }

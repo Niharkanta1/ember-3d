@@ -42,7 +42,7 @@ public final class DefaultInput implements Input {
     static final float PAD_DEAD_ZONE = 0.2f;
     static final float PAD_PRESS = 0.5f;
     static final float PAD_RELEASE = 0.4f;
-    private static final int LSTICK = InputNames.PAD_NAMES.indexOf("PAD_LSTICK_LEFT");
+    static final int LSTICK = InputNames.PAD_NAMES.indexOf("PAD_LSTICK_LEFT");
     private static final int RSTICK = InputNames.PAD_NAMES.indexOf("PAD_RSTICK_LEFT");
 
     private final Time time;
@@ -112,9 +112,22 @@ public final class DefaultInput implements Input {
     private boolean inFixedStep;
     private boolean releasePending;
 
+    // Seats (F3-180)
+    private DefaultPlayerInputs seats;
+    /** Keys, mouse buttons and touches of this frame, as {@link GdxInputSource#events} has them, for the seats. */
+    private final IntArray heard = new IntArray();
+
     public DefaultInput(Time time, EventBus events) {
         this.time = Objects.requireNonNull(time, "time");
         this.events = Objects.requireNonNull(events, "events");
+        setBindings(InputBindings.empty());
+    }
+
+    /** What is under a {@link SeatInput} (F3-180): it tells of nothing and has no mouse to catch. */
+    DefaultInput(Time time) {
+        this.time = Objects.requireNonNull(time, "time");
+        events = null;
+        source.setMouseButtons(false);
         setBindings(InputBindings.empty());
     }
 
@@ -271,6 +284,9 @@ public final class DefaultInput implements Input {
             stack.add(index);
         }
         updateOwners();
+        if (seats != null) {
+            seats.follow();
+        }
     }
 
     private void apply(InputBindings bindings) {
@@ -360,6 +376,9 @@ public final class DefaultInput implements Input {
         updateOwners();
         releasePending = false;
         inFixedStep = false;
+        if (seats != null) {
+            seats.follow();
+        }
     }
 
     /** Sets the screen density (dp to pixels) used for touch thresholds; values <= 0 mean 1. */
@@ -405,6 +424,50 @@ public final class DefaultInput implements Input {
         this.pointerRays = pointerRays;
     }
 
+    // ---- Seats (F3-180) ----
+
+    void setSeats(DefaultPlayerInputs seats) {
+        this.seats = seats;
+    }
+
+    IntArray heard() {
+        return heard;
+    }
+
+    /** Whether the on-screen stick of a 2D axis is held. */
+    boolean touchDrives(String axis) {
+        int x = axis(axis, true);
+        return stack.peek() == axisContext[x]
+                && (x == stickAxis && controls.stickHeld() || x == aimAxis && controls.aimHeld());
+    }
+
+    /** Takes the shared input's bindings and contexts. */
+    void follow(DefaultInput all) {
+        if (bindings != all.bindings) {
+            apply(all.bindings);
+        }
+        if (!stack.equals(all.stack)) {
+            stack.clear();
+            stack.addAll(all.stack);
+            contextsChanged();
+        }
+    }
+
+    /** A frame of a seat: its own gamepad, and what the shared input heard if the seat has the keyboard. */
+    void beginSeatFrame(DefaultInput all, boolean desk) {
+        capture = all.capture;
+        if (desk) {
+            source.events().addAll(all.heard);
+        }
+        beginFrame();
+    }
+
+    /** Counts an input as held that does nothing until it is pressed again. */
+    void swallow(int code) {
+        physicalDown[code] = true;
+        stale[code] = true;
+    }
+
     // ---- driven by the engine ----
 
     /** Start of the {@code INPUT} phase: applies pending releases and recorded events, advances held times. */
@@ -425,6 +488,9 @@ public final class DefaultInput implements Input {
         keyboardCaptured = capture != null && capture.capturesKeyboard();
         pointerCaptured = capture != null && capture.capturesPointer();
         IntArray recorded = source.events();
+        if (seats != null && seats.listens() && listenInput == null) {   // a press that is to be a binding is nobody's
+            heard.addAll(recorded);
+        }
         for (int i = 0; i < recorded.size; i++) {
             int event = recorded.items[i];
             int code = event >>> 1;
@@ -457,17 +523,27 @@ public final class DefaultInput implements Input {
         if (time.paused()) {   // the fixed step does not run while paused: keep no edges for it
             clearFixedEdges();
         }
+        if (seats != null) {
+            seats.beginFrame();
+            heard.clear();
+        }
     }
 
     /** Before the systems of one fixed step. */
     public void beginFixedStep() {
         inFixedStep = true;
+        if (seats != null) {
+            seats.beginFixedStep();
+        }
     }
 
     /** After one fixed step: its edges are consumed. */
     public void endFixedStep() {
         inFixedStep = false;
         clearFixedEdges();
+        if (seats != null) {
+            seats.endFixedStep();
+        }
     }
 
     // ---- Input ----
@@ -765,6 +841,9 @@ public final class DefaultInput implements Input {
     @Override
     public void releaseAll() {
         releasePending = true;
+        if (seats != null) {
+            seats.releaseAll();
+        }
     }
 
     // ---- internals ----
@@ -810,10 +889,12 @@ public final class DefaultInput implements Input {
         if (!Objects.equals(name, padName)) {
             if (padName != null) {
                 releasePad();
-                events.queue(new GamepadDisconnected(padName));
-                LOG.info("Gamepad disconnected: " + padName);
+                if (events != null) {
+                    events.queue(new GamepadDisconnected(padName));
+                    LOG.info("Gamepad disconnected: " + padName);
+                }
             }
-            if (name != null) {
+            if (name != null && events != null) {
                 events.queue(new GamepadConnected(name));
                 LOG.info("Gamepad connected: " + name);
             }
@@ -876,6 +957,9 @@ public final class DefaultInput implements Input {
     }
 
     private void touchInput(int code, boolean down) {
+        if (seats != null && seats.listens()) {
+            heard.add(code << 1 | (down ? 1 : 0));
+        }
         apply(code, down, keyboardCaptured, pointerCaptured);
     }
 
@@ -947,7 +1031,12 @@ public final class DefaultInput implements Input {
         for (int a = 0; a < actionDown.length; a++) {
             refresh(a);
         }
-        events.publish(new InputContextChanged(topContext()));
+        if (events != null) {
+            events.publish(new InputContextChanged(topContext()));
+        }
+        if (seats != null) {
+            seats.follow();
+        }
     }
 
     private void updateOwners() {

@@ -2,6 +2,7 @@ package dev.ember3d.nav;
 
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.core.PublicApi;
+import dev.ember3d.nav.internal.LinkFinder;
 
 /**
  * How a navmesh is built: the agent it is for and how finely the ground is looked at. The defaults fit a human. A
@@ -37,6 +38,11 @@ public final class NavMeshSettings {
     public float detailSampleMaxError = 1f;
     /** Side of a tile, metres; 0 for one solo mesh. Tile (0, 0) starts at the world's origin. */
     public float tileSize = 32f;
+    /**
+     * Has jumps and drops looked for (F3-179); null, the default, for none. Building a tile then takes longer, and its
+     * input has to reach further ({@link #tileMargin}).
+     */
+    public NavLinkRules links;
 
     /**
      * Reads settings from a JSON object with some of these fields by name, the others at their defaults: the
@@ -47,6 +53,10 @@ public final class NavMeshSettings {
     public static NavMeshSettings read(JsonValue json) {
         NavMeshSettings s = new NavMeshSettings();
         for (JsonValue v = json == null ? null : json.child; v != null; v = v.next) {
+            if (v.name.equals("links")) {
+                s.links = NavLinkRules.read(v);
+                continue;
+            }
             if (!v.isNumber()) {
                 throw new IllegalArgumentException("Navmesh setting \"" + v.name + "\" must be a number");
             }
@@ -86,6 +96,7 @@ public final class NavMeshSettings {
         c.detailSampleDistance = detailSampleDistance;
         c.detailSampleMaxError = detailSampleMaxError;
         c.tileSize = tileSize;
+        c.links = links == null ? null : links.copy();
         return c;
     }
 
@@ -96,6 +107,11 @@ public final class NavMeshSettings {
                 minRegionSize, maxEdgeLength, maxEdgeError, detailSampleDistance, detailSampleMaxError, tileSize}) {
             h = (h ^ Float.floatToIntBits(value)) * 0x100000001b3L;
         }
+        if (links != null) {   // without them the number is what it was before F3-179
+            for (float value : new float[] {links.maxDrop, links.maxJump, links.maxRise}) {
+                h = (h ^ Float.floatToIntBits(value)) * 0x100000001b3L;
+            }
+        }
         return h;
     }
 
@@ -104,7 +120,8 @@ public final class NavMeshSettings {
      * For {@link NavTileSource}s.
      */
     public float tileMargin() {
-        return agentRadius + 5f * cellSize;
+        float usual = agentRadius + 5f * cellSize;
+        return links == null ? usual : Math.max(usual, LinkFinder.reach(this) + 2f * cellSize);
     }
 
     boolean tiled() {
@@ -125,6 +142,15 @@ public final class NavMeshSettings {
         notNegative(maxEdgeLength, "maxEdgeLength");
         notNegative(detailSampleDistance, "detailSampleDistance");
         notNegative(tileSize, "tileSize");
+        if (links != null) {
+            notNegative(links.maxDrop, "links.maxDrop");
+            notNegative(links.maxJump, "links.maxJump");
+            notNegative(links.maxRise, "links.maxRise");
+            if (links.maxDrop < agentClimb) {
+                throw new IllegalArgumentException("links.maxDrop " + links.maxDrop + " is less than agentClimb "
+                        + agentClimb + ": that is a step, not a drop");
+            }
+        }
         if (agentMaxSlope >= 90f) {
             throw new IllegalArgumentException("agentMaxSlope must be below 90 degrees, not " + agentMaxSlope);
         }

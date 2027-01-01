@@ -1,0 +1,27 @@
+{
+  "version": 6,
+  "environment": "env.valley-day",
+  "objects": [
+    { "name": "start", "spawn": "player", "position": [0, 0.05, 9] },
+    { "name": "guard", "prefab": "prefab.guard", "position": [6, 0.05, -6] },
+    { "name": "round-near", "spawn": "round", "position": [6, 0, -6] },
+    { "name": "round-far", "spawn": "round", "position": [-2, 0, -4] },
+    { "name": "goal", "shape": { "kind": "cylinder", "radius": 0.8, "height": 0.1, "sides": 24, "material": "ember.greybox.goal" }, "position": [-7, 3, -9],
+      "properties": { "goal": "You are upstairs" } },
+    { "name": "floor", "shape": { "kind": "box", "size": [24, 0.2, 24], "material": "ember.greybox.floor" }, "position": [0, -0.2, 0] },
+    { "name": "wall-north", "shape": { "kind": "wall", "size": [24, 3, 0.2] }, "position": [0, 0, -11.9] },
+    { "name": "wall-south", "shape": { "kind": "wall", "size": [24, 3, 0.2] }, "position": [0, 0, 11.9] },
+    { "name": "wall-west", "shape": { "kind": "wall", "size": [23.6, 3, 0.2] }, "position": [-11.9, 0, 0], "rotation": [90, 0, 0] },
+    { "name": "wall-east", "shape": { "kind": "wall", "size": [23.6, 3, 0.2], "openings": [{ "at": [-4, 1], "size": [3, 1.2] }, { "at": [4, 1], "size": [3, 1.2] }] }, "position": [11.9, 0, 0], "rotation": [90, 0, 0] },
+    { "name": "wall-middle", "shape": { "kind": "wall", "size": [23.6, 3, 0.2], "openings": [{ "at": [0, 0], "size": [1.6, 2.2] }, { "at": [6, 1], "size": [2, 1] }] }, "position": [0, 0, 3] },
+    { "name": "stairs", "shape": { "kind": "stairs", "size": [2, 3, 5], "steps": 15, "material": "ember.greybox.climb" }, "position": [-7, 0, -3.5] },
+    { "name": "upstairs", "shape": { "kind": "box", "size": [9.6, 3, 5.8], "material": "ember.greybox.floor" }, "position": [-7, 0, -8.9] },
+    { "name": "ramp", "shape": { "kind": "ramp", "size": [2, 1, 4], "material": "ember.greybox.climb" }, "position": [9, 0, -5] },
+    { "name": "landing", "shape": { "kind": "box", "size": [5, 1, 4.8], "material": "ember.greybox.floor" }, "position": [9, 0, -9.4] },
+    { "name": "archway", "shape": { "kind": "arch", "size": [3, 2.8, 0.6], "thickness": 0.4, "parts": 12 }, "position": [2, 0, -2] },
+    { "name": "cover-1", "shape": { "kind": "box", "size": [2, 1, 0.6], "material": "ember.greybox.cover" }, "position": [4, 0, 6] },
+    { "name": "cover-2", "shape": { "kind": "prism", "outline": [-1, -1, -1, 1, 0, 1, 0, 0, 1, 0, 1, -1], "height": 1, "material": "ember.greybox.cover" }, "position": [-5, 0, 7] },
+    { "name": "pillar", "shape": { "kind": "cylinder", "radius": 0.4, "height": 3, "sides": 16 }, "position": [5, 0, -3] },
+    { "name": "danger", "shape": { "kind": "box", "size": [2, 0.05, 2], "material": "ember.greybox.danger" }, "position": [8, 0, 0], "collider": "none" }
+  ]
+}

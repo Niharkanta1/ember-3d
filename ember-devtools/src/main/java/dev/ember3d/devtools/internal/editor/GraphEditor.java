@@ -6,6 +6,7 @@ import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.assets.MeshData;
 import dev.ember3d.core.Log;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.devtools.internal.editor.GraphCompiler.Problem;
 import dev.ember3d.devtools.internal.editor.GraphTypes.Kind;
 import dev.ember3d.devtools.internal.editor.GraphTypes.Type;
@@ -317,7 +318,7 @@ final class GraphEditor {
         boolean much = made.reads() > MOST_READS || made.cost() > PBR_COST;
         String shownCost = made.reads() + " picture" + (made.reads() == 1 ? "" : "s") + ", " + made.cost() + " steps";
         if (much) {
-            ImGui.textColored(1f, 0.7f, 0.3f, 1f, shownCost);
+            Tones.WARNING.text(shownCost);
         } else {
             ImGui.textDisabled(shownCost);
         }
@@ -328,7 +329,7 @@ final class GraphEditor {
 
     private void mistakes() {
         for (Problem each : problems) {
-            ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+            Tones.PROBLEM.push();
             Node node = document.content().node(each.node());
             Type type = node == null ? null : types.find(node.type());
             ImGui.textWrapped((type == null ? "" : type.title() + ": ") + each.text());

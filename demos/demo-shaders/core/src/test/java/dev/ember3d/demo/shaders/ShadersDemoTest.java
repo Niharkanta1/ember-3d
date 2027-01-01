@@ -135,6 +135,7 @@ class ShadersDemoTest {
         Set<String> shownHere = new TreeSet<>(MaterialLibrary.BUILT_IN);
         shownHere.remove("ember.grass");
         shownHere.remove("ember.ground");
+        shownHere.remove("ember.greybox");       // of level shapes (F3-170), shown by demo-editor
         shownHere.remove("ember.terrain");       // for landscapes (F3-113), shown by demo-tiles
         shownHere.remove("ember.terrain_pbr");
         shownHere.remove("ember.surface");       // made of pictures (F3-160), shown by runSurfaceChecks

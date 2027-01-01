@@ -3,7 +3,6 @@ package dev.ember3d.nav.internal;
 import com.badlogic.gdx.graphics.Color;
 import dev.ember3d.debug.DebugOverlay;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import org.recast4j.detour.MeshTile;
 import org.recast4j.detour.NavMesh;
@@ -12,24 +11,21 @@ import org.recast4j.detour.Poly;
 import org.recast4j.detour.Result;
 import org.recast4j.detour.StraightPathItem;
 import org.recast4j.detour.Tupple2;
-import org.recast4j.detour.crowd.Crowd;
-import org.recast4j.detour.crowd.CrowdAgent;
 import org.recast4j.detour.crowd.CrowdAgent.CrowdAgentState;
 import org.recast4j.detour.crowd.CrowdAgent.MoveRequestState;
 import org.recast4j.detour.crowd.CrowdAgentParams;
-import org.recast4j.detour.crowd.CrowdConfig;
-import org.recast4j.detour.crowd.ObstacleAvoidanceQuery.ObstacleAvoidanceParams;
 
 /**
- * Detour's crowd with some things done our own way: points are found by {@link MeshSearch}; a goal that cannot be
- * reached is answered by a search of our own, as Detour's ends in poor places and starts again each second; a walker
- * that comes to a link is stopped there for the caller to move; one that stands steps aside for one walking into it;
- * and the agents are stepped in the order they came.
+ * Walkers on a mesh with their orders, stepped by {@link CrowdStep}, which walks as Detour's crowd does. Done our own
+ * way: points are found by {@link MeshSearch}; a goal that cannot be reached is answered by a search of our own, as
+ * Detour's ends in poor places and starts again each second; a walker that comes to a link is stopped there for the
+ * caller to move; and one that stands steps aside for one walking into it.
  */
 public final class MeshCrowd {
 
-    /** Neighbours within so many radii are looked at, and corners within so many are cut by sight. */
+    /** Neighbours within so many radii are looked at. */
     private static final float NEIGHBOUR_RADII = 12f;
+    /** So many radii ahead a walker may see a shorter way. */
     private static final float SIGHT_RADII = 30f;
     private static final int SEARCH_NODES = 2048;
     /** Searches of our own in one step, and seconds between two of one walker. */
@@ -54,7 +50,7 @@ public final class MeshCrowd {
 
     private final DetourMesh detour;
     private final NavMesh mesh;
-    private final OrderedCrowd crowd;
+    private final CrowdStep crowd;
     private final MeshSearch search;
     private final NavMeshQuery query;
     private final PolyFilter[] filters;
@@ -71,27 +67,12 @@ public final class MeshCrowd {
         this.filters = filters;
         search = new MeshSearch(mesh, SEARCH_NODES);
         query = new NavMeshQuery(this.mesh);
-        CrowdConfig config = new CrowdConfig(maxRadius);
-        config.collisionResolveFactor = 1f;
-        crowd = new OrderedCrowd(config, this.mesh, filters);
-        avoidance(0, 5, 2, 1);
-        avoidance(1, 5, 2, 2);
-        avoidance(2, 7, 3, 3);
+        crowd = new CrowdStep(this.mesh, maxRadius, filters);
     }
 
-    /**
-     * Detour's own weights (2.5 s ahead, 0.75, 2.5) make agents stand rather than squeeze past: two groups of 25
-     * through a doorway of 4 m took twice as long and jammed (F3-097).
-     */
-    private void avoidance(int quality, int divisions, int rings, int depth) {
-        ObstacleAvoidanceParams params = new ObstacleAvoidanceParams();
-        params.adaptiveDivs = divisions;
-        params.adaptiveRings = rings;
-        params.adaptiveDepth = depth;
-        params.horizTime = 1.2f;
-        params.weightCurVel = 0.25f;
-        params.weightToi = 0.3f;
-        crowd.setObstacleAvoidanceParams(quality, params);
+    /** In how many steps each walker plans once. */
+    public void planEvery(int steps) {
+        crowd.planEvery(steps);
     }
 
     // ---- Walkers -------------------------------------------------------------------------------------------
@@ -110,7 +91,7 @@ public final class MeshCrowd {
 
     private void takeOff(Walker w) {
         if (w.agent != null) {
-            crowd.removeAgent(w.agent);
+            crowd.remove(w.agent);
             w.agent = null;
         }
         w.onLink = false;
@@ -119,7 +100,7 @@ public final class MeshCrowd {
     }
 
     public void set(Walker w, float radius, float height, float speed, float acceleration, float separation,
-            int avoidance, int filter, boolean anticipate, boolean bySight, boolean overTime, boolean separate) {
+            int avoidance, int filter, boolean anticipate, boolean separate, boolean bySight, boolean overTime) {
         CrowdAgentParams params = w.params;
         params.radius = radius;
         params.height = height;
@@ -132,9 +113,9 @@ public final class MeshCrowd {
         params.queryFilterType = filter;
         params.updateFlags = CrowdAgentParams.DT_CROWD_OBSTACLE_AVOIDANCE
                 | (anticipate ? CrowdAgentParams.DT_CROWD_ANTICIPATE_TURNS : 0)
+                | (separate ? CrowdAgentParams.DT_CROWD_SEPARATION : 0)
                 | (bySight ? CrowdAgentParams.DT_CROWD_OPTIMIZE_VIS : 0)
-                | (overTime ? CrowdAgentParams.DT_CROWD_OPTIMIZE_TOPO : 0)
-                | (separate ? CrowdAgentParams.DT_CROWD_SEPARATION : 0);
+                | (overTime ? CrowdAgentParams.DT_CROWD_OPTIMIZE_TOPO : 0);
     }
 
     /** Puts a walker on the nearest point of the mesh, at most {@code side} metres off; it keeps its orders. */
@@ -152,11 +133,7 @@ public final class MeshCrowd {
         float vz = w.velocityZ;
         takeOff(w);
         set(p, search.x, search.y, search.z);
-        CrowdAgent agent = crowd.addAgent(p, w.params);
-        // Detour looks for the point once more, by bounding boxes, and may find another floor.
-        agent.corridor.reset(search.polygon, p);
-        System.arraycopy(p, 0, agent.npos, 0, 3);
-        agent.state = CrowdAgentState.DT_CROWDAGENT_STATE_WALKING;
+        StepAgent agent = crowd.add(search.polygon, p, w.params);
         agent.vel[0] = vx;
         agent.vel[2] = vz;
         w.agent = agent;
@@ -170,7 +147,7 @@ public final class MeshCrowd {
      * finds its way anew from there; where there is no mesh it stays at the edge.
      */
     public void follow(Walker w, float x, float y, float z) {
-        CrowdAgent agent = w.agent;
+        StepAgent agent = w.agent;
         set(p, x, y, z);
         agent.corridor.movePosition(p, query, filter(w));
         System.arraycopy(agent.corridor.getPos(), 0, agent.npos, 0, 3);
@@ -238,7 +215,7 @@ public final class MeshCrowd {
         w.asked = false;
         w.lost = false;
         if (w.agent != null) {
-            crowd.resetMoveTarget(w.agent);
+            crowd.stand(w.agent);
         }
     }
 
@@ -262,12 +239,12 @@ public final class MeshCrowd {
     }
 
     /** It has a way that ends where it was asked to go. */
-    private static boolean settled(CrowdAgent agent) {
+    private static boolean settled(StepAgent agent) {
         return agent.targetState == MoveRequestState.DT_CROWDAGENT_TARGET_VALID
                 && agent.corridor.getLastPoly() == agent.targetRef;
     }
 
-    private static boolean searching(CrowdAgent agent) {
+    private static boolean searching(StepAgent agent) {
         return agent.targetState == MoveRequestState.DT_CROWDAGENT_TARGET_REQUESTING
                 || agent.targetState == MoveRequestState.DT_CROWDAGENT_TARGET_WAITING_FOR_QUEUE
                 || agent.targetState == MoveRequestState.DT_CROWDAGENT_TARGET_WAITING_FOR_PATH;
@@ -311,7 +288,8 @@ public final class MeshCrowd {
 
     /** Moves every walker that is on the mesh and not on a link. */
     public void step(float delta) {
-        if (seen != detour.changes()) {
+        boolean changed = seen != detour.changes();
+        if (changed) {
             seen = detour.changes();
             lookOver();
         }
@@ -322,14 +300,14 @@ public final class MeshCrowd {
             }
             w.agent.animation.polyRef = 0L;
             if (w.order == Walker.STEER) {
-                crowd.requestMoveVelocity(w.agent, w.goal);
+                crowd.walkAt(w.agent, w.goal);
             } else if (w.order == Walker.NOTHING || w.order == Walker.THERE) {
                 standAside(w);
             } else if (w.order == Walker.GO && !w.asked && !searching(w.agent)) {
                 ask(w);   // while a way is being looked for the next goal waits, or a moving one never gets any
             }
         }
-        crowd.update(delta, null);
+        crowd.step(delta, changed);
         int searches = SEARCHES_A_STEP;
         for (int i = 0; i < walkers.size(); i++) {
             Walker w = walkers.get(i);
@@ -368,8 +346,8 @@ public final class MeshCrowd {
         float[] at = w.agent.npos;
         float x = 0f;
         float z = 0f;
-        for (int i = 0; i < w.agent.neis.size(); i++) {   // as they were in the last step, the nearest first
-            CrowdAgent other = w.agent.neis.get(i).agent;
+        for (int i = 0; i < w.agent.nearCount; i++) {   // as they were in the last step, the nearest first
+            StepAgent other = w.agent.near[i];
             float toX = at[0] - other.npos[0];
             float toZ = at[2] - other.npos[2];
             float away = distance(toX, toZ);
@@ -392,14 +370,14 @@ public final class MeshCrowd {
         float length = distance(x, z);
         if (length > 0.1f) {
             set(p, x / length * ASIDE_SPEED, 0f, z / length * ASIDE_SPEED);
-            crowd.requestMoveVelocity(w.agent, p);
+            crowd.walkAt(w.agent, p);
         } else {
-            crowd.resetMoveTarget(w.agent);
+            crowd.stand(w.agent);
         }
     }
 
     private void report(Walker w) {
-        CrowdAgent agent = w.agent;
+        StepAgent agent = w.agent;
         w.x = agent.npos[0];
         w.y = agent.npos[1];
         w.z = agent.npos[2];
@@ -414,7 +392,7 @@ public final class MeshCrowd {
         if (w.lost) {
             return;
         }
-        CrowdAgent agent = w.agent;
+        StepAgent agent = w.agent;
         if (w.shifted < SHIFT_ALL && settled(agent)
                 && MeshSearch.distanceSquared(agent.targetPos, w.goal) < SHIFT * SHIFT) {
             agent.corridor.moveTargetPosition(w.goal, query, filter(w));
@@ -425,7 +403,7 @@ public final class MeshCrowd {
             }
         }
         w.shifted = 0f;
-        crowd.requestMoveTarget(agent, w.goalPolygon, w.goal);
+        crowd.walkTo(agent, w.goalPolygon, w.goal);
     }
 
     /** Sees what became of the way asked for. */
@@ -466,7 +444,7 @@ public final class MeshCrowd {
         w.askedNearest = search.wayPartial || tooFar;
         w.noWay = w.askedNearest;
         set(p, search.x, search.y, search.z);
-        crowd.requestMoveTarget(w.agent, search.polygon, p);
+        crowd.walkTo(w.agent, search.polygon, p);
     }
 
     /** The first mesh there is on the straight line from a goal back to a walker. */
@@ -488,16 +466,13 @@ public final class MeshCrowd {
 
     /** Takes over from Detour, which would slide the walker to the other end in a time of its own. */
     private void reachLink(Walker w) {
-        CrowdAgent agent = w.agent;
+        StepAgent agent = w.agent;
         Result<Tupple2<MeshTile, Poly>> at = mesh.getTileAndPolyByRef(agent.animation.polyRef);
         System.arraycopy(agent.animation.initPos, 0, agent.npos, 0, 3);
         System.arraycopy(agent.animation.startPos, 0, w.linkStart, 0, 3);
         System.arraycopy(agent.animation.endPos, 0, w.linkEnd, 0, 3);
         w.linkKind = MeshSearch.linkKind(at.result.second);
         w.linkUserId = MeshSearch.connection(at.result.first, at.result.second).userId;
-        agent.animation.active = false;
-        agent.state = CrowdAgentState.DT_CROWDAGENT_STATE_OFFMESH;
-        Arrays.fill(agent.vel, 0f);
         w.onLink = true;
     }
 
@@ -560,8 +535,8 @@ public final class MeshCrowd {
         }
         float middle = w.y + w.params.height * 0.5f;
         debug.line(w.x, middle, w.z, w.x + w.velocityX, middle, w.z + w.velocityZ, VELOCITY);
-        for (int i = 0; i < w.agent.neis.size(); i++) {
-            CrowdAgent other = w.agent.neis.get(i).agent;
+        for (int i = 0; i < w.agent.nearCount; i++) {
+            StepAgent other = w.agent.near[i];
             debug.line(w.x, w.y + lift, w.z, other.npos[0], other.npos[1] + lift, other.npos[2], NEIGHBOUR);
         }
     }
@@ -574,33 +549,5 @@ public final class MeshCrowd {
         out[0] = x;
         out[1] = y;
         out[2] = z;
-    }
-
-    /** Detour keeps its agents in a hash set, so that each run would step them in another order. */
-    private static final class OrderedCrowd extends Crowd {
-
-        private final List<CrowdAgent> agents = new ArrayList<>();
-
-        OrderedCrowd(CrowdConfig config, NavMesh mesh, PolyFilter[] filters) {
-            super(config, mesh, i -> filters[i]);
-        }
-
-        @Override
-        public CrowdAgent addAgent(float[] position, CrowdAgentParams params) {
-            CrowdAgent agent = super.addAgent(position, params);
-            agents.add(agent);
-            return agent;
-        }
-
-        @Override
-        public void removeAgent(CrowdAgent agent) {
-            super.removeAgent(agent);
-            agents.remove(agent);
-        }
-
-        @Override
-        public List<CrowdAgent> getActiveAgents() {
-            return agents;
-        }
     }
 }

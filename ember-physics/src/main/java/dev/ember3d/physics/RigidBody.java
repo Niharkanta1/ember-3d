@@ -55,7 +55,8 @@ public final class RigidBody {
         CYLINDER,
         /**
          * All of {@link #boxes}, and the triangles of {@link #vertices} and {@link #indices} if they are set, as one
-         * body: ground and walls made of parts, as of a tile map (F3-109). Only for static bodies; made from code.
+         * body: ground and walls made of parts, as of a tile map (F3-109) or a level shape (F3-170). Made from code. In a
+         * body that moves each box, and all triangles together, become a hull; at most 64.
          */
         BOXES
     }

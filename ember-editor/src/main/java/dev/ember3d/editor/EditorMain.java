@@ -38,7 +38,9 @@ public final class EditorMain {
             Path repo = Path.of(System.getProperty("ember.repo", "")).toAbsolutePath();
             Path own = Path.of(System.getProperty("user.home"), ".ember3d", "editor");
             ProjectList projects = new ProjectList(repo, own.resolve("projects.json"));
-            open(new EditorProgram(repo, projects, new Workspace(own), game), true);
+            Workspace workspace = new Workspace(own);
+            open(new EditorProgram(repo, projects, workspace, game), true);
+            DiskPanel.atEnd(repo, workspace);
         } finally {
             Log.get("editor").info("Exited");
             DesktopLogging.shutdown();

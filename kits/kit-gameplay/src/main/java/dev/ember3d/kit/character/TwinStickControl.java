@@ -13,6 +13,8 @@ import dev.ember3d.input.TwinStick;
 @PublicApi
 public final class TwinStickControl {
 
+    /** Whose input it hears, 0 to 3, when its system was made with {@code PlayerInputs} (F3-180). */
+    public int seat;
     /** A 2D axis in {@code input.json}. */
     public String moveAxis = "move";
     /** A 2D axis in {@code input.json}. */

@@ -1,0 +1,8 @@
+{
+  "version": 5,
+  "environment": "env.wilds",
+  "objects": [
+    { "name": "chest-hill", "prefab": "prefab.chest", "position": [-28, 6.96, 28], "rotation": [270, 0, 0], "scale": 1 }
+  ],
+  "terrain": { "map": "terrain.wilds-6-4" }
+}

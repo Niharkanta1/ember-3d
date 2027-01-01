@@ -119,4 +119,34 @@ class SwarmSystemTest extends AiTestBase {
         assertThat(transform(e).position.x).isCloseTo(14f, within(EPS));
         assertThat(world.isAlive(player)).isTrue();
     }
+
+    @Test
+    void oneOnAClosedCellGoesBackOntoTheGridAndOnItsWay() {
+        wall(0f, 0f, 0.5f, 3f);
+        buildGrid();
+        int player = player(4f, 0f);
+        int e = swarmer(-0.95f, 0.1f);   // beside the wall, in a cell closed for the bodies' radius
+        assertThat(grid.isWalkable(grid.cellX(-0.95f), grid.cellZ(0.1f))).isFalse();
+        senses(e).aware = true;
+        senses(e).target = player;
+        senses(e).memorySeconds = 30f;
+        frames(240);
+        assertThat(distance(e, player)).isLessThan(1.5f);
+    }
+
+    @Test
+    void spreadFieldsLeadTheSameWayAfterAMomentAndAreMadeOnceInHalfASecond() {
+        swarm.spreadFields();
+        wall(0f, 0f, 0.5f, 6f);
+        buildGrid();
+        int player = player(5f, 0f);
+        int e = swarmer(-5f, 0f);
+        senses(e).aware = true;
+        senses(e).target = player;
+        senses(e).memorySeconds = 30f;
+        frames(1);
+        assertThat(intent(e).moveX).as("its way is not made yet").isZero();
+        frames(420);
+        assertThat(distance(e, player)).isLessThan(1.5f);
+    }
 }

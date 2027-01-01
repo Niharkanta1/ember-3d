@@ -82,6 +82,11 @@ public final class EditorChecks {
                 "keys.json", "devices.json", "marks.json")) {
             Files.deleteIfExists(out.resolve(own));
         }
+        if (Files.isDirectory(out.resolve("recovery"))) {   // of a run that was stopped: it would be asked about
+            for (Path left : files(out.resolve("recovery"))) {
+                Files.deleteIfExists(left);
+            }
+        }
         projects = new ProjectList(repo, out.resolve("projects.json"));
         start(null);
     }
@@ -326,6 +331,39 @@ public final class EditorChecks {
             then(() -> Gdx.app.exit());
             return;
         }
+        if ("collide".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-169
+            collide();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("look".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-171
+            looks();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("exits".equals(System.getProperty("ember.checks.part"))
+                || "workspace".equals(System.getProperty("ember.checks.part"))) {
+            open("demo-physics");
+            steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                    () -> openMapAndChange()));
+            if ("exits".equals(System.getProperty("ember.checks.part"))) {
+                exits();
+            } else {
+                workspace();
+            }
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("export".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-173
+            exports();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("greybox".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-170
+            greybox();
+            then(() -> Gdx.app.exit());
+            return;
+        }
         if ("code-projects".equals(System.getProperty("ember.checks.part"))) {   // every component has its class
             codeOfProjects();
             then(() -> Gdx.app.exit());
@@ -343,6 +381,11 @@ public final class EditorChecks {
         }
         if ("terrain".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-114
             terrain();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("lands".equals(System.getProperty("ember.checks.part"))) {   // only what belongs to F3-184
+            lands();
             then(() -> Gdx.app.exit());
             return;
         }
@@ -383,6 +426,11 @@ public final class EditorChecks {
         }
         if ("strategy".equals(System.getProperty("ember.checks.part"))) {   // F3-151, criterion 2; F3-148, criterion 5
             strategyMaps();
+            then(() -> Gdx.app.exit());
+            return;
+        }
+        if ("wilds".equals(System.getProperty("ember.checks.part"))) {   // F3-185: its land opens and plays
+            wilds();
             then(() -> Gdx.app.exit());
             return;
         }
@@ -627,10 +675,10 @@ public final class EditorChecks {
             KeptFile file = program.openFile();
             expect("map.yard".equals(file.id()) && file.steps() == 1, "Ctrl + Tab must show the map with its step: "
                     + file.id() + " " + file.steps());
-            pointer(program.view().x + 165f, program.view().y - 73f, false);   // the second tab
+            pointer(program.view().x + 165f, program.view().y - 56f, false);   // the second tab
         });
-        after(5, () -> pointer(program.view().x + 165f, program.view().y - 73f, true));
-        after(3, () -> pointer(program.view().x + 165f, program.view().y - 73f, false));
+        after(5, () -> pointer(program.view().x + 165f, program.view().y - 56f, true));
+        after(3, () -> pointer(program.view().x + 165f, program.view().y - 56f, false));
         after(20, () -> {
             expect(prefab.equals(program.activeId()), "a click on its tab must show the prefab");
             key(GLFW.GLFW_KEY_W, GLFW.GLFW_MOD_CONTROL);
@@ -2172,7 +2220,7 @@ public final class EditorChecks {
         after(3, () -> key(GLFW.GLFW_KEY_A, GLFW.GLFW_MOD_SHIFT));
         after(8, () -> ImGui.getIO().addInputCharactersUTF8(word));
         picture("guide-add-" + word, 8);
-        clickAt(220f, 128f);
+        clickAt(220f, 145f);
         clickWorld(x, z);
         after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
         after(5, () -> { });
@@ -2188,16 +2236,16 @@ public final class EditorChecks {
         clickWindow(157f, 558f);
         words("first-house");
         picture("guide-new-map", 5);
-        clickWindow(200f, 673f);
+        clickWindow(200f, 695f);
         after(30, () -> expect("map.first-house".equals(program.activeId()), "a new map is open: "
                 + program.activeId()));
-        clickWindow(148f, 35f);
-        clickWindow(200f, 87f);
+        clickWindow(154f, 42f);
+        clickWindow(182f, 102f);
         words("house");
         picture("guide-environment", 5);
-        clickWindow(250f, 134f);
+        clickWindow(250f, 157f);
         picture("guide-environment-set", 10);
-        clickWindow(67f, 614f);
+        clickWindow(67f, 636f);
         clickWindow(779f, 423f);
         words("first-house");
         picture("guide-new-tiles", 5);
@@ -2233,8 +2281,8 @@ public final class EditorChecks {
         after(60, () -> pointer(program.view().x + 300f, program.view().y + 300f, false));
         after(5, () -> key(GLFW.GLFW_KEY_HOME, 0));
         picture("guide-home2", 20);
-        clickWindow(1395f, 35f);
-        clickWindow(1420f, 116f);
+        clickWindow(1487f, 42f);
+        clickWindow(1418f, 138f);
         clickWorld(24f, 37f);
         after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
         add("prefab.lamp", 29f, 32f);
@@ -2250,16 +2298,16 @@ public final class EditorChecks {
         after(5, () -> key(GLFW.GLFW_KEY_ENTER, 0));
         picture("guide-gate", 5);
         after(3, () -> key(GLFW.GLFW_KEY_KP_DECIMAL, 0));
-        clickWindow(1326f, 35f);
-        property(403f, "lock", "key.house");
+        clickWindow(1335f, 42f);
+        property(476f, "lock", "key.house");
         picture("guide-gate-near", 10);
-        clickWindow(80f, 199f);
-        property(347f, "key", "key.house");
+        clickWindow(80f, 240f);
+        property(410f, "key", "key.house");
         picture("guide-key-object", 10);
-        clickWindow(80f, 178f);
-        property(396f, "goal", "Home at last");
+        clickWindow(80f, 214f);
+        property(469f, "goal", "Home at last");
         picture("guide-beacon-object", 10);
-        clickWindow(1395f, 35f);
+        clickWindow(1487f, 42f);
         after(3, () -> pointer(program.view().x + 300f, program.view().y + 300f, false));
         after(5, () -> key(GLFW.GLFW_KEY_HOME, 0));
         after(10, () -> { });
@@ -2288,15 +2336,15 @@ public final class EditorChecks {
         after(3, () -> key(GLFW.GLFW_KEY_HOME, 0));
         after(10, () -> { });
         add("prefab.guard", 38f, 22f);
-        clickWindow(1395f, 35f);
-        clickWindow(1330f, 116f);
+        clickWindow(1487f, 42f);
+        clickWindow(1317f, 138f);
         after(3, () -> key(GLFW.GLFW_KEY_END, 0));
         for (int i = 0; i < "player".length(); i++) {
             after(4, () -> key(GLFW.GLFW_KEY_BACKSPACE, 0));
         }
         after(5, () -> { });
         words("round");
-        clickWindow(1420f, 116f);
+        clickWindow(1418f, 138f);
         clickWorld(38f, 22f);
         clickWorld(22f, 22f);
         after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
@@ -2370,6 +2418,522 @@ public final class EditorChecks {
 
     private final List<String> table = new ArrayList<>();
     private double took;
+
+    // ---- Placing by what is touched (F3-169) ----
+
+    private void mouse(float x, float y, float z, boolean down) {
+        float[][] at = new float[1][];
+        inEditor(e -> at[0] = e.pointForCheck(x, y, z));
+        pointer(at[0][0], at[0][1], down);
+    }
+
+    private void isAt(String what, float x, float y, float z) {
+        isAt(what, x, y, z, 0.0011f);
+    }
+
+    /** @param near less exact where only the pointer says it, which stands on whole pixels */
+    private void isAt(String what, float x, float y, float z, float near) {
+        after(5, () -> {
+            float[] at = scene().position();
+            say("%s: %s at %s", what, scene().selected(), Arrays.toString(at));
+            expect(Math.abs(at[0] - x) < near && Math.abs(at[1] - y) < near && Math.abs(at[2] - z) < near,
+                    what + " must be at " + x + " " + y + " " + z + ", not " + Arrays.toString(at));
+            List<String> deep = new ArrayList<>();
+            inEditor(e -> deep.addAll(e.deepForCheck(null)));
+            expect(deep.isEmpty(), what + ": nothing may stand in anything: " + deep);
+        });
+    }
+
+    /** An asset is dragged from the browser to a place of the world and let go there. */
+    private void dropped(String asset, float x, float y, float z) {
+        for (int i = 0; i < 2; i++) {
+            after(3, () -> {
+                float[][] at = new float[1][];
+                inEditor(e -> at[0] = e.pointForCheck(x, y, z));
+                pointer(at[0][0], at[0][1], false);
+                String why = program.host().tools().dragOver(asset, at[0][0] - program.view().x,
+                        at[0][1] - program.view().y);
+                expect(why == null, "it can be put there: " + why);
+            });
+        }
+        after(3, () -> program.host().inside(() -> program.host().tools().endDragOver(true)));
+    }
+
+    private void lookAtAll() {
+        inEditor(e -> e.lookForCheck(25f, -35f, 0.5f, 0.5f, 0f, 16f));
+    }
+
+    /** A barrel dropped in the middle of the view stands on what is there. */
+    private void onGround(String what) {
+        after(3, () -> pointer(handleX(30), handleY() + 60f, false));
+        for (int i = 0; i < 2; i++) {
+            after(3, () -> program.host().tools().dragOver("prefab.barrel", program.view().width / 2f + 30f,
+                    program.view().height / 2f + 60f));
+        }
+        after(3, () -> program.host().inside(() -> program.host().tools().endDragOver(true)));
+        after(10, () -> {
+            String name = scene().selected().get(0);
+            List<String> deep = new ArrayList<>();
+            double[] below = new double[1];
+            inEditor(e -> {
+                deep.addAll(e.deepForCheck(name));
+                below[0] = e.belowForCheck();
+            });
+            say("on %s: %s at %s, %.4f m above it, in something: %s", what, name,
+                    Arrays.toString(scene().position()), below[0], deep);
+            expect(deep.isEmpty() && Math.abs(below[0]) < 0.002, "it must stand on the " + what);
+        });
+        picture("collide-" + what, 5);
+    }
+
+    private void choose(String object) {
+        after(3, () -> program.host().inside(() -> program.host().tools().selectObject(object)));
+        after(5, this::lookAtAll);   // choosing has gone near to it
+        after(5, () -> { });
+    }
+
+    /** The physics demo as a program and as an app, made by the panel (F3-173). */
+    private void exports() {
+        open("demo-physics");
+        after(60, () -> command("project.export"));
+        picture("export", 20);
+        for (Export.Target target : List.of(Export.Target.PROGRAM, Export.Target.APK)) {
+            after(5, () -> program.export().start(target));
+            after(20, () -> expect(program.export().isRunning(), target + " must be running"));
+            steps.add(new Step(() -> !program.export().isRunning(), () -> {
+                expect(program.export().failed() == null, target + ": " + program.export().failed());
+                expect(program.export().made().size() == (target == Export.Target.PROGRAM ? 2 : 1),
+                        target + " made " + program.export().made());
+                say("exported: %s", program.export().made());
+            }));
+            picture("export-" + target.task, 10);
+        }
+    }
+
+    /** The same map in every theme, in large letters and in ImGui's own (F3-171). */
+    private void looks() {
+        open("demo-editor");
+        steps.add(new Step(() -> frames >= 60 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.greybox")));
+        after(30, this::lookAtAll);
+        choose("wall-middle");
+        for (Theme theme : Theme.ALL) {
+            after(5, () -> command("theme." + theme.id()));
+            after(5, () -> expect(program.workspace().theme.equals(theme.id()) && isOn("theme." + theme.id()),
+                    theme.id() + " must be on"));
+            picture("look-" + theme.id(), 5);
+        }
+        after(5, () -> command("theme.ember"));
+        after(5, () -> command("panel.disk-space"));
+        steps.add(new Step(() -> !program.disk().isBusy(), () -> say("disk: %s", program.disk().sizes())));
+        picture("disk-space", 10);
+        after(5, () -> command("panel.disk-space"));
+        after(5, () -> program.workspace().scale(150));
+        picture("look-large", 10);
+        after(5, () -> program.workspace().scale(100));
+        after(5, () -> command("window.systemLetters"));
+        picture("look-letters", 10);
+        after(5, () -> command("window.systemLetters"));
+        picture("look-again", 10);
+    }
+
+    /** A floor, two walls, a table and a crate; everything is placed at them by the mouse. */
+    private void greybox() {
+        Path file = repo.resolve("demos/demo-editor/core/assets/maps/greybox.map.json");
+        String[] before = {null};
+        open("demo-editor");
+        steps.add(new Step(() -> frames >= 60 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.greybox")));
+        after(30, () -> {
+            expect("map.greybox".equals(program.activeId()), "map.greybox must open: " + program.activeId());
+            before[0] = read(file);
+            lookAtAll();
+        });
+        choose("wall-middle");
+        picture("greybox", 20);
+        isAt("the wall", 0f, 0f, 3f);
+        after(10, () -> pointer(handleX(-300), handleY(), false));   // keys go to what is under the mouse
+        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_Z, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_2, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        isAt("the wall moved", 0f, 0f, 5f);
+        picture("greybox-moved", 10);
+        after(5, () -> command("file.save"));
+        after(20, () -> {
+            String now = read(file);
+            expect(now.contains("\"version\": 6") && !now.equals(before[0]), "it is saved in version 6");
+        });
+        after(5, () -> command("edit.undo"));
+        isAt("undone", 0f, 0f, 3f);
+        after(5, () -> command("file.save"));
+        after(20, () -> {
+            com.badlogic.gdx.utils.JsonReader reader = new com.badlogic.gdx.utils.JsonReader();
+            expect(reader.parse(read(file)).toString().equals(reader.parse(before[0]).toString()),
+                    "every shape is saved as it was read");
+        });
+        drawn();
+    }
+
+    /** A room with a door, stairs and a box, all with the mouse, on the free ground beside the map (F3-170). */
+    private void drawn() {
+        after(5, () -> inEditor(e -> e.lookForCheck(0f, -50f, 0f, 0f, 40f, 16f)));
+        after(3, () -> ImGui.setWindowFocus("Greybox###editorGreybox"));
+        draw("ROOM", -6f, 0f, 36f, 6f, 0f, 44f);
+        after(5, () -> {
+            expect(scene().selected().equals(List.of("room")), "a room is drawn and selected: " + scene().selected());
+            List<String> all = names();
+            expect(all.containsAll(List.of("floor-1", "wall-north-1", "wall-south-1", "wall-east-1", "wall-west-1")),
+                    "it has a floor and walls: " + all);
+        });
+        picture("greybox-room", 5);
+        // A door in the wall behind, a window beside it.
+        after(3, () -> inEditor(e -> e.greyboxForCheck("DOOR")));
+        clicked(-2f, 1f, 36f);
+        after(5, () -> expect(shape("wall-north-1").contains("\"openings\""), "the door is in: "
+                + shape("wall-north-1")));
+        after(3, () -> inEditor(e -> e.greyboxForCheck("WINDOW")));
+        clicked(3f, 1.5f, 36f);
+        after(5, () -> expect(shape("wall-north-1").split("\"at\"").length == 3, "and the window: "
+                + shape("wall-north-1")));
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        // Stairs, their height typed; a box beside them whose height the mouse says.
+        draw("STAIRS", -4f, 0f, 42f, -2f, 0f, 38.5f);
+        after(4, () -> key(GLFW.GLFW_KEY_1, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_PERIOD, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_5, 0));
+        picture("greybox-stairs", 5);
+        after(4, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        after(5, () -> expect(shape("stairs-1").contains("1.5") && shape("stairs-1").contains("\"steps\": 8"),
+                "1.5 m high in eight steps: " + shape("stairs-1")));
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        draw("BOX", 1f, 0f, 41f, 4f, 0f, 39f);
+        after(5, () -> mouse(4f, 1.5f, 39f, false));
+        after(4, () -> mouse(4f, 1.5f, 39f, true));
+        after(4, () -> mouse(4f, 1.5f, 39f, false));
+        after(5, () -> expect(shape("box").contains("1.5"), "the mouse says its height: " + shape("box")));
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        // The box's side is dragged by its dot; the other one stays.
+        after(5, () -> expect(scene().selected().equals(List.of("box")), "the box is selected: " + scene().selected()));
+        after(5, () -> mouse(4f, 0.75f, 40f, false));
+        after(5, () -> mouse(4f, 0.75f, 40f, true));
+        after(5, () -> mouse(5f, 0.75f, 40f, true));
+        after(5, () -> mouse(5f, 0.75f, 40f, false));
+        after(5, () -> expect(shape("box").contains("[4, 1.5, 2]"), "it is a metre wider: " + shape("box")));
+        picture("greybox-drawn", 5);
+        edited();
+        // A wall moved takes its room along.
+        after(3, () -> program.host().inside(() -> program.host().tools().selectObject("wall-east-1")));
+        after(5, () -> inEditor(e -> e.lookForCheck(0f, -50f, 0f, 0f, 40f, 16f)));
+        after(5, () -> mouse(0f, 0f, 40f, false));
+        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_X, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_2, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        after(5, () -> expect(shape("floor-1").contains("14.4") && shape("wall-north-1").contains("14.4"),
+                "the floor and the walls that meet it are longer: " + shape("floor-1") + shape("wall-north-1")));
+        picture("greybox-wider", 5);
+        // Taken back step by step, it is the map from before.
+        for (int i = 0; i < 7; i++) {
+            after(4, () -> command("edit.undo"));
+        }
+        after(5, () -> expect(names().stream().noneMatch(n -> n.equals("room") || n.equals("box")
+                || n.startsWith("stairs-1")), "seven steps take it all back: " + names()));
+        undoneWhileSelected();
+    }
+
+    /** What is selected, and what has its faces open, is taken back while the panel is seen. */
+    private void undoneWhileSelected() {
+        after(3, () -> inEditor(e -> e.lookForCheck(0f, -50f, 0f, 0f, 40f, 16f)));
+        after(3, () -> ImGui.setWindowFocus("Greybox###editorGreybox"));
+        draw("BOX", 1f, 0f, 41f, 4f, 0f, 39f);
+        after(5, () -> mouse(4f, 1.5f, 39f, false));
+        after(4, () -> mouse(4f, 1.5f, 39f, true));
+        after(4, () -> mouse(4f, 1.5f, 39f, false));
+        after(5, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        for (boolean faces : new boolean[] {false, true}) {
+            after(5, () -> {
+                expect(names().contains("box"), "a box is there: " + names());
+                program.host().inside(() -> program.host().tools().selectObject("box"));
+            });
+            if (faces) {
+                after(5, () -> key(GLFW.GLFW_KEY_TAB, 0));
+                picture("greybox-faces-open", 5);
+            }
+            after(5, () -> key(GLFW.GLFW_KEY_Z, GLFW.GLFW_MOD_CONTROL));   // at another moment of the frame than the menu
+            after(5, () -> expect(program.host() != null && !names().contains("box"),
+                    "it is gone, and the project goes on" + (faces ? ", with its faces open" : "")));
+            if (!faces) {
+                after(5, () -> command("edit.redo"));
+            }
+        }
+    }
+
+    /** The box's faces are pulled, inset, cut and deleted; then it becomes a model of the project and is replaced. */
+    private void edited() {
+        String[] drawnBox = {null};
+        after(3, () -> drawnBox[0] = shape("box"));
+        after(3, () -> mouse(3f, 1.5f, 40f, false));
+        after(4, () -> key(GLFW.GLFW_KEY_TAB, 0));
+        clicked(3f, 1.5f, 40f);
+        after(4, () -> key(GLFW.GLFW_KEY_E, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_1, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        after(5, () -> expect(shape("box").contains("mesh") && shape("box").contains("2.5"),
+                "its top is pulled a metre up: " + shape("box")));
+        after(4, () -> key(GLFW.GLFW_KEY_I, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_PERIOD, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_5, 0));
+        picture("greybox-inset", 5);
+        after(4, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        int[] faces = {0};
+        after(5, () -> {
+            faces[0] = faces("box");
+            expect(faces[0] == 14, "six faces, four walls and four round the inset one: " + faces[0]);
+        });
+        after(4, () -> key(GLFW.GLFW_KEY_X, 0));
+        after(5, () -> expect(faces("box") == 13, "one is deleted: " + faces("box")));
+        after(4, () -> command("edit.undo"));
+        after(4, () -> mouse(5f, 0.75f, 41f, false));
+        after(4, () -> key(GLFW.GLFW_KEY_K, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_PERIOD, 0));
+        after(4, () -> key(GLFW.GLFW_KEY_5, 0));
+        picture("greybox-cut", 5);
+        after(4, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        after(5, () -> expect(faces("box") == 18, "cut round four sides: " + faces("box")));
+        after(4, () -> mouse(3f, 2.5f, 40f, false));
+        after(4, () -> key(GLFW.GLFW_KEY_3, 0));
+        clicked(1f, 1f, 41f);
+        picture("greybox-faces", 5);
+        after(4, () -> key(GLFW.GLFW_KEY_TAB, 0));
+        // Written as a model, which the game loads, the shape staying as the solid part.
+        Path assets = repo.resolve("demos/demo-editor/core/assets");
+        String[] manifest = {null};
+        after(4, () -> {
+            manifest[0] = read(assets.resolve("manifest.json"));
+            inEditor(e -> e.writeModelForCheck("box", "check-greybox"));
+        });
+        long[] begun = {0};
+        steps.add(new Step(() -> {
+            begun[0] = begun[0] == 0 ? System.nanoTime() : begun[0];
+            return names().contains("check-greybox-1") || System.nanoTime() - begun[0] > 20_000_000_000L;
+        }, () -> {
+            expect(names().contains("check-greybox-1"), "the game loads it and it is in the map: " + names());
+            expect(Files.exists(assets.resolve("models/check-greybox.gltf")), "the model is written");
+            expect(names().contains("box"), "the shape stays");
+        }));
+        picture("greybox-model", 10);
+        after(4, () -> command("edit.undo"));
+        after(10, () -> {
+            write(assets.resolve("manifest.json"), manifest[0].getBytes(StandardCharsets.UTF_8));
+            try {
+                Files.deleteIfExists(assets.resolve("models/check-greybox.gltf"));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+        // Replaced by a model, fitted to its size.
+        after(10, () -> inEditor(e -> e.replaceForCheck("box", "model.barrel")));
+        after(5, () -> expect(names().contains("box") && shape("box").equals("null"),
+                "the box is a barrel now: " + shape("box")));
+        picture("greybox-replaced", 10);
+        for (int i = 0; i < 4; i++) {   // the barrel, the cut, the inset, the pull
+            after(4, () -> command("edit.undo"));
+        }
+        after(5, () -> expect(shape("box").equals(drawnBox[0]), "it is the drawn box again: " + shape("box")));
+        after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+    }
+
+    private int faces(String object) {
+        return new com.badlogic.gdx.utils.JsonReader().parse(shape(object)).get("faces").size;
+    }
+
+    /** Drags the base of a shape from one point to another. */
+    private void draw(String what, float x, float y, float z, float toX, float toY, float toZ) {
+        after(3, () -> inEditor(e -> e.greyboxForCheck(what)));
+        after(5, () -> mouse(x, y, z, false));
+        after(4, () -> mouse(x, y, z, true));
+        after(4, () -> mouse(toX, toY, toZ, true));
+        after(4, () -> mouse(toX, toY, toZ, false));
+    }
+
+    private void clicked(float x, float y, float z) {
+        after(5, () -> mouse(x, y, z, false));
+        after(4, () -> mouse(x, y, z, true));
+        after(4, () -> mouse(x, y, z, false));
+    }
+
+    private List<String> names() {
+        List<String> out = new ArrayList<>();
+        inEditor(e -> out.addAll(e.namesForCheck()));
+        return out;
+    }
+
+    private String shape(String object) {
+        String[] out = new String[1];
+        inEditor(e -> out[0] = e.shapeForCheck(object));
+        return String.valueOf(out[0]);
+    }
+
+    private void collide() {
+        Path physics = repo.resolve("demos/demo-physics/core/assets");
+        then(() -> {
+            write(physics.resolve("maps/check-collide.map.json"), """
+                    { "version": 1, "environment": "env.day", "objects": [
+                      { "name": "floor", "model": "model.box", "position": [0, -0.5, 0], "scale": [30, 1, 30] },
+                      { "name": "wall", "model": "model.box", "position": [5.5, 2, 0], "scale": [1, 4, 10] },
+                      { "name": "back", "model": "model.box", "position": [0, 2, -6.5], "scale": [10, 4, 1] },
+                      { "name": "table", "model": "model.table", "position": [-4, 0, 3] },
+                      { "name": "crate-1", "prefab": "prefab.crate", "position": [0, 0.3, 0] }
+                    ] }
+                    """.getBytes(StandardCharsets.UTF_8));
+            String manifest = read(physics.resolve("manifest.json"));
+            write(physics.resolve("manifest.json"), manifest.replaceFirst("\"assets\": \\[", "\"assets\": [ { \"id\": "
+                    + "\"map.check-collide\", \"path\": \"maps/check-collide.map.json\", \"type\": \"json\", "
+                    + "\"group\": \"global\" },").getBytes(StandardCharsets.UTF_8));
+            program.workspace().collide.on = false;
+        });
+        open("demo-physics");
+        steps.add(new Step(() -> frames >= 60 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.check-collide")));
+        after(30, () -> {
+            expect("map.check-collide".equals(program.activeId()), "the map must open: " + program.activeId());
+            lookAtAll();
+        });
+        after(10, () -> pointer(handleX(-300), handleY(), false));
+        after(5, () -> key(GLFW.GLFW_KEY_C, 0));
+        after(5, () -> expect(program.workspace().collide.on && isOn("scene.collide"), "C switches it on"));
+        // Dragged from the browser: on the floor beside the wall, on the table, against the wall.
+        dropped("prefab.crate", 4.9f, 0f, 2f);
+        isAt("a crate dropped at the wall", 4.7f, 0.3f, 2f, 0.06f);
+        dropped("prefab.crate", 5f, 2f, -2f);
+        isAt("a crate against the wall", 4.7f, 2f, -2f, 0.06f);
+        picture("collide-dropped", 5);
+        dropped("prefab.crate", -4f, 0.75f, 3f);
+        after(5, () -> {
+            say("on the table: %s", Arrays.toString(scene().position()));
+            expect(scene().position()[1] > 0.8f, "it stands on the table: " + scene().position()[1]);
+        });
+        // Placed with Shift + A.
+        after(3, () -> inEditor(e -> e.placeForCheck("prefab.crate")));
+        for (boolean down : new boolean[] {false, true, false}) {
+            after(5, () -> mouse(-2f, 0f, -2f, down));
+        }
+        after(5, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        isAt("a crate placed by a click", -2f, 0.3f, -2f, 0.06f);
+        // Copied and pulled: it comes to stand beside the first.
+        choose("crate-1");
+        after(5, () -> mouse(0f, 0.3f, 0f, false));
+        after(5, () -> key(GLFW.GLFW_KEY_D, GLFW.GLFW_MOD_SHIFT));
+        after(5, () -> key(GLFW.GLFW_KEY_X, 0));
+        after(5, () -> mouse(0.3f, 0.3f, 0f, false));
+        picture("collide-copy", 5);
+        after(5, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        isAt("the copy beside the first", 0.6f, 0.3f, 0f);
+        // Along the axis up to the wall, though the pointer is behind it; with Alt through it.
+        after(5, () -> mouse(0.6f, 0.3f, 0f, false));
+        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_X, 0));
+        after(5, () -> mouse(5.6f, 0.3f, 0f, false));
+        after(5, () -> expect(Math.abs(scene().position()[0] - 4.7f) < 0.0011f, "it must wait at the wall: "
+                + scene().position()[0]));
+        picture("collide-wall", 5);
+        after(3, () -> hold(true, GLFW.GLFW_KEY_LEFT_ALT));
+        after(5, () -> expect(scene().position()[0] > 5.2f, "Alt goes through: " + scene().position()[0]));
+        picture("collide-alt", 5);
+        after(3, () -> hold(false, GLFW.GLFW_KEY_LEFT_ALT));
+        after(5, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
+        isAt("dropped, it is where it was", 0.6f, 0.3f, 0f);
+        // On to the next thing.
+        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_Z, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_END, 0));
+        isAt("pushed back to the wall", 0.6f, 0.3f, -5.7f);
+        after(3, () -> expect(scene().mode().equals("NONE"), "End has taken it: " + scene().mode()));
+        // Freely: it lies against what is under the pointer.
+        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> mouse(5f, 1.5f, 2f, false));
+        after(5, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        isAt("moved freely to the wall", 4.7f, 1.5f, 2f, 0.06f);
+        after(5, () -> key(GLFW.GLFW_KEY_END, 0));
+        isAt("let down on the crate below", 4.7f, 0.9f, 2f, 0.06f);
+        // By the red arrow of the handles.
+        choose("crate-1");
+        after(5, () -> {
+            if (!isOn("scene.handles")) {
+                command("scene.handles");
+            }
+            command("tool.move");
+        });
+        after(5, () -> mouse(-0.6f, 0.3f, 0f, false));   // the arrow points to the camera's side
+        after(5, () -> mouse(-0.6f, 0.3f, 0f, true));
+        for (float x : new float[] {2f, 4f, 6f, 7f}) {
+            after(3, () -> mouse(x, 0.3f, 0f, true));
+        }
+        picture("collide-handle", 5);
+        after(3, () -> mouse(7f, 0.3f, 0f, false));
+        isAt("pulled by its arrow", 4.7f, 0.3f, 0f);
+        // A typed number is exact, and what then stands in the wall is listed.
+        after(3, () -> command("scene.overlaps"));
+        after(10, () -> inEditor(e -> expect(e.overlapsForCheck().isEmpty(), "no overlaps: " + e.overlapsForCheck())));
+        after(5, () -> key(GLFW.GLFW_KEY_G, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_X, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_PERIOD, 0));
+        after(5, () -> key(GLFW.GLFW_KEY_3, 0));
+        picture("collide-typed", 5);
+        after(5, () -> key(GLFW.GLFW_KEY_ENTER, 0));
+        after(10, () -> inEditor(e -> {
+            say("overlaps: %s", e.overlapsForCheck());
+            expect(Math.abs(scene().position()[0] - 5f) < 0.0011f, "0.3 exactly: " + scene().position()[0]);
+            expect(e.overlapsForCheck().size() == 1 && e.overlapsForCheck().get(0).contains("wall"),
+                    "it stands in the wall: " + e.overlapsForCheck());
+        }));
+        picture("collide-overlaps", 10);
+        after(3, () -> command("scene.overlaps"));
+        after(3, () -> command("scene.collide"));
+        after(3, () -> command("edit.undo"));
+        after(3, () -> command("file.save"));
+        after(20, () -> { });
+        if (System.getProperty("ember.checks.guess", "").equals("short")) {
+            return;
+        }
+        // The budgets, with 5 000 objects.
+        StringBuilder many = new StringBuilder("{ \"name\": \"player\", \"spawn\": \"player\", "
+                + "\"position\": [0, 0, 90] }");
+        for (int i = 1; i < 5000; i++) {
+            many.append(", { \"name\": \"barrel-").append(i)
+                    .append("\", \"prefab\": \"prefab.barrel\", \"position\": [")
+                    .append((i % 100 - 50) * 1.5f).append(", 0, ").append((i / 100 - 25) * 1.5f).append("] }");
+        }
+        yard(many.toString());
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                () -> program.activate("map.check-yard")));
+        steps.add(new Step(() -> "map.check-yard".equals(program.activeId()) && frames >= 60, () -> inEditor(e -> {
+            double[] took = e.collideTimesForCheck();
+            budget("F3-169", "a move begins among 5 000 objects", took[0], 50);
+            budget("F3-169", "the worst frame of it", took[1], 2);
+            budget("F3-169", "the same with 50 objects", took[2], 6);
+            budget("F3-169", "all overlaps of 5 000 objects", took[3], 1000);
+            table.forEach(line -> say("%s", line));
+        })));
+        // On tiles and on a terrain, as on objects.
+        after(5, () -> {
+            program.workspace().collide.on = true;
+            program.activate("map.house");
+        });
+        after(60, () -> { });
+        onGround("tiles");
+        after(5, () -> command("edit.undo"));
+        after(5, () -> program.activate("map.check-yard"));
+        after(20, () -> inEditor(e -> e.createTerrainForCheck("check-hills", 256, 1f)));
+        steps.add(new Step(() -> frames >= 300 || "terrain.check-hills".equals(program.activeId()), () -> { }));
+        after(10, () -> program.activate("map.check-yard"));
+        after(30, () -> inEditor(e -> e.lookForCheck(25f, -35f, -100f, 0f, 0f, 16f)));
+        after(10, () -> { });
+        onGround("terrain");
+        after(5, () -> program.workspace().collide.on = false);
+        cleanTiles();
+    }
 
     private void budget(String id, String what, double millis, double most) {
         boolean held = millis <= most;
@@ -2607,6 +3171,24 @@ public final class EditorChecks {
             after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
             after(20, () -> { });
         }
+    }
+
+    /** The village's piece of the large demo opens without problems, and plays. */
+    private void wilds() {
+        open("demo-wilds");
+        steps.add(new Step(() -> frames >= 60 && program.host() != null && program.activeId() != null, () ->
+                program.activate("map.wilds-4-6")));
+        after(60, () -> expect(program.host().tools().editing() && "map.wilds-4-6".equals(program.activeId())
+                && mapProblems().isEmpty() && mapWarnings().isEmpty(), "the village opens: " + mapProblems()
+                + mapWarnings()));
+        after(3, () -> command("scene.frameAll"));
+        picture("wilds-village", 40);
+        after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+        steps.add(new Step(() -> frames > 900 || frames > 3 && program.play().isShown(), () -> { }));
+        after(60, () -> expect(program.play().isRunning(), "the land must play: " + program.play().error()));
+        picture("wilds-played", 300);
+        after(3, () -> key(GLFW.GLFW_KEY_F5, 0));
+        after(20, () -> { });
     }
 
     /** The valley of the colony demo opens without problems, takes a field more, and plays. */
@@ -2989,6 +3571,111 @@ public final class EditorChecks {
         after(20, () -> expect(mapProblems().isEmpty(), "the map must be right: " + mapProblems()));
         dungeonPlays("map.check-yard", "terrain-plays");
         cleanTiles();
+    }
+
+    private Path land(String file) {
+        return tiled("lands/check-isle/" + file);
+    }
+
+    private List<String> land(String what, int x, int z) {
+        List<String> out = new ArrayList<>();
+        inEditor(e -> out.addAll(e.landForCheck(what, x, z)));
+        return out;
+    }
+
+    private void waitFor(String id) {
+        steps.add(new Step(() -> frames >= 300 || id.equals(program.activeId()), () ->
+                expect(id.equals(program.activeId()), id + " must open: " + program.activeId())));
+        after(20, () -> { });
+    }
+
+    /** F3-184: a land of 4 x 4 pieces, a hill over the point where four of them meet, undo, saving, the far view. */
+    private void lands() {
+        yard("");
+        steps.add(new Step(() -> frames >= 30 && program.activeId() != null && program.host().tools().editing(),
+                () -> inEditor(e -> e.createLandForCheck("check-isle", 4, 64))));
+        waitFor("map.check-isle-2-2");
+        picture("land-map", 10);
+        after(3, () -> land("GROUND", 1, 1));
+        waitFor("land.check-isle");
+        Map<String, byte[]> untouched = new HashMap<>();
+        after(3, () -> {
+            for (String each : List.of("0-0", "1-0", "0-1", "1-1")) {
+                untouched.put(each, bytes(land(each + ".terrain")));
+            }
+            double[][] took = new double[1][];
+            inEditor(e -> took[0] = e.terrainTimesForCheck());
+            say("in a land, a dab of 20 m shows after %.1f ms, one of 100 m after %.1f ms", took[0][0], took[0][1]);
+            inEditor(e -> e.lookForCheck(-30f, -35f));
+            ground("tool", 0);
+            ground("brush", 40, 100, 0.2f);
+            heightBefore = ground("height", -32, -32);
+        });
+        sculpt(-32, -32, -31, -31);
+        sculpt(-32, -32, -33, -33);
+        after(3, () -> expect(ground("height", -32, -32) > heightBefore + 1f, "the corner of four pieces must rise: "
+                + heightBefore + " to " + ground("height", -32, -32)));
+        picture("land-ground", 10);
+        after(3, () -> command("file.save"));
+        after(60, () -> {
+            expect(!program.openFile().unsaved(), "all pieces are saved");
+            for (var each : untouched.entrySet()) {
+                expect(!Arrays.equals(each.getValue(), bytes(land(each.getKey() + ".terrain"))), each.getKey()
+                        + " has a part of the hill");
+            }
+            expect(land("CHECK", 1, 1).isEmpty(), "there is no seam: " + land("CHECK", 1, 1));
+            expect(land("OLD", 1, 1).size() == 16, "there is no far view yet: " + land("OLD", 1, 1));
+            long from = System.nanoTime();
+            land("BAKE", 1, 1);
+            say("16 pieces are baked in %.0f ms", (System.nanoTime() - from) / 1e6);
+        });
+        after(90, () -> {
+            expect(Files.exists(land("check-isle.far")), "the far view is on the disk");
+            expect(land("OLD", 1, 1).isEmpty(), "the far view is new: " + land("OLD", 1, 1));
+            expect(program.openFile().steps() == 0 || !program.openFile().unsaved(), "nothing is lost by it");
+            ground("tool", 0);
+            ground("brush", 40, 100, 0.2f);
+        });
+        sculpt(-32, -32, -31, -31);
+        after(3, () -> {
+            expect(program.openFile().unsaved(), "the hill grows again");
+            command("edit.undo");
+        });
+        after(10, () -> {
+            expect(!program.openFile().unsaved(), "one undo takes it away in all pieces");
+            command("edit.redo");
+        });
+        after(3, () -> command("file.save"));
+        after(60, () -> expect(land("OLD", 1, 1).equals(List.of("0-0", "1-0", "0-1", "1-1")),
+                "the four pieces are newer than the far view: " + land("OLD", 1, 1)));
+        after(3, () -> key(GLFW.GLFW_KEY_TAB, 0));
+        waitFor("map.check-isle-1-1");
+        picture("land-piece", 10);
+        after(3, () -> key(GLFW.GLFW_KEY_TAB, 0));
+        waitFor("land.check-isle");
+        dungeonPlays("map.check-isle-1-1", "land-plays");
+        after(3, () -> command("file.saveAll"));
+        after(10, () -> {
+            write(tiled("manifest.json"), before105.getBytes(StandardCharsets.UTF_8));
+            try {
+                for (Path made : files(land(""))) {
+                    Files.delete(made);
+                }
+                Files.delete(land(""));
+                Files.delete(tiled("lands"));
+                Files.delete(tiled("maps/check-yard.map.json"));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        });
+    }
+
+    private static byte[] bytes(Path file) {
+        try {
+            return Files.readAllBytes(file);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** F3-115: a lake in the crater's plain, a way that is moved, layers by rule and by brush. */
@@ -3496,14 +4183,14 @@ public final class EditorChecks {
             clickIn(program.play().view, 0, 0);
         });
         picture("game-chosen", 30);
-        then(() -> pointer(100f, 415f, false));   // barrel-on-1 in the Entities panel
+        then(() -> pointer(100f, 415f, false));   // gate-l in the Entities panel
         after(3, () -> pointer(100f, 415f, true));
         after(3, () -> pointer(100f, 415f, false));
-        after(10, () -> pointer(1300f, 143f, false));   // its RigidBody, in the Inspector
-        after(3, () -> pointer(1300f, 143f, true));
-        after(3, () -> pointer(1300f, 143f, false));
+        after(10, () -> pointer(1350f, 203f, false));   // its RigidBody, in the Inspector
+        after(3, () -> pointer(1350f, 203f, true));
+        after(3, () -> pointer(1350f, 203f, false));
         picture("inspector-game", 20);
-        then(() -> clickIn(program.play().view, 191, 217));   // the demo's own button to the next scene
+        then(() -> clickIn(program.play().view, 193, 201));   // the demo's own button to the next scene
         after(60, () -> {
             String line = GamePanel.line(program.play().scenes());
             expect(line.equals("WorksScene (map.works)"), "the line must follow the game: " + line);
@@ -3567,10 +4254,10 @@ public final class EditorChecks {
         after(3, () -> key(GLFW.GLFW_KEY_A, GLFW.GLFW_MOD_SHIFT));
         after(8, () -> ImGui.getIO().addInputCharactersUTF8("exit"));
         picture("exit-add", 10);
-        clickAt(220f, 128f);                 // "(exit to another map)"
+        clickAt(220f, 141f);                 // "(exit to another map)"
         after(8, () -> ImGui.getIO().addInputCharactersUTF8("works"));
         picture("exit-target", 10);
-        clickAt(260f, 196f);                 // map.works, in the list that opened there
+        clickAt(265f, 222f);                 // map.works, in the list that opened there
         clickAt(620f, 420f);                 // the ground
         after(3, () -> key(GLFW.GLFW_KEY_ESCAPE, 0));
         picture("exit-made", 20);
@@ -3936,9 +4623,9 @@ public final class EditorChecks {
                 expect(lines.stream().anyMatch(l -> l.startsWith(each)), each + " must be there: " + lines);
             }
         }));
-        clickWindow(1350f, 375f);   // the header of Health
+        clickWindow(1350f, 441f);   // the header of Health
         picture("code-uses", 20);
-        clickWindow(1298f, 402f);   // Code
+        clickWindow(1303f, 471f);   // Code
         steps.add(new Step(() -> !started.isEmpty() || frames > 200, () -> {
             expect(started.size() == 1 && started.get(0).get(3).contains("Health.java:"), "the button Code: " + started);
             started.clear();
@@ -4106,6 +4793,7 @@ public final class EditorChecks {
         after(10, () -> {
             ImGui.setWindowFocus(AssetBrowser.NAME);
             program.activate("map.yard");
+            program.browser().show("model.dummy");   // only what is seen gets a picture
         });
         for (int i = 0; i < 90; i++) {   // the thumbnails are being made
             after(1, () -> worstFrame = Math.max(worstFrame, Gdx.graphics.getDeltaTime()));
@@ -4163,16 +4851,16 @@ public final class EditorChecks {
             program.browser().show("model.table");
         });
         // The table goes onto the field of the crate's model, which is the first line under "Model".
-        after(60, () -> pointer(1340f, 207f, false));
-        after(3, () -> pointer(1340f, 207f, true));
-        after(3, () -> pointer(1340f, 207f, false));
+        after(60, () -> pointer(1340f, 243f, false));
+        after(3, () -> pointer(1340f, 243f, true));
+        after(3, () -> pointer(1340f, 243f, false));
         after(5, () -> pointer(program.browser().chosenAt[0], program.browser().chosenAt[1], false));
         after(3, () -> pointer(program.browser().chosenAt[0], program.browser().chosenAt[1], true));
         after(3, () -> pointer(program.browser().chosenAt[0] + 40f, program.browser().chosenAt[1], true));
-        after(3, () -> pointer(1340f, 256f, true));
-        after(3, () -> pointer(1345f, 256f, true));
+        after(3, () -> pointer(1340f, 303f, true));
+        after(3, () -> pointer(1345f, 303f, true));
         picture("field-dragged", 3);
-        then(() -> pointer(1345f, 256f, false));
+        then(() -> pointer(1345f, 303f, false));
         picture("field-dropped", 20);
         then(() -> {
             program.beforePanels = null;

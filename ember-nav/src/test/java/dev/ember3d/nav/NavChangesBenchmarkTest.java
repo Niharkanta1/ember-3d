@@ -7,8 +7,10 @@ import com.badlogic.gdx.math.collision.BoundingBox;
 import dev.ember3d.core.Phase;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
+import dev.ember3d.testing.Workers;
 import java.lang.management.ManagementFactory;
 import java.util.Arrays;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** What changes cost the frame, on 96 m of ground in tiles of 32 m, printed into the report (F3-098's budgets). */
@@ -35,6 +37,7 @@ class NavChangesBenchmarkTest {
     }
 
     @Test
+    @Tag("timing")
     void aDoorIsSwitchedInNoTime() {
         BoundingBox door = new BoundingBox(new Vector3(36f, -50f, 36f), new Vector3(60f, 50f, 60f));
         boolean[] shut = {false};
@@ -50,9 +53,11 @@ class NavChangesBenchmarkTest {
     }
 
     @Test
+    @Tag("timing")
     void obstaclesAndTilesCostTheFrameLittle() throws InterruptedException {
         World world = new World(true);
         NavBuilds builds = new NavBuilds(settings);
+        Workers.first();
         try {
             NavTileSource source = (x, z, out) -> {
                 out.set(ground);

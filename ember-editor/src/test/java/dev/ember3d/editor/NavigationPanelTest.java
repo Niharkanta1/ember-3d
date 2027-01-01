@@ -17,6 +17,7 @@ import dev.ember3d.event.internal.DefaultEventBus;
 import dev.ember3d.nav.NavFilter;
 import dev.ember3d.nav.NavInput;
 import dev.ember3d.nav.NavLinkKind;
+import dev.ember3d.nav.NavLinkRules;
 import dev.ember3d.nav.NavMesh;
 import dev.ember3d.nav.NavMeshBuilder;
 import dev.ember3d.nav.NavMeshBytes;
@@ -145,6 +146,24 @@ class NavigationPanelTest {
         Gdx.app = stub(Application.class);   // the task has put its own away
         Gdx.gl = stub(GL20.class);
         Gdx.gl20 = Gdx.gl;
+    }
+
+    @Test
+    void theRulesForFoundLinksAreKept() throws IOException {
+        String text = Files.readString(dir.resolve(MAP));
+        NavMeshSettings settings = new NavMeshSettings();
+        settings.links = new NavLinkRules();
+        for (float drop : new float[] {3f, 4.5f}) {
+            settings.links.maxDrop = drop;
+            NavInput input = input(text);
+            NavFiles.bake(dir, "map.house", MAP, new NavMeshBuilder(settings).build(input), input, settings);
+            assertThat(Files.readString(dir.resolve(NavFiles.BAKE)))
+                    .contains(drop == 3f ? "\"links\": true" : "\"links\": { \"maxDrop\": 4.5 }");
+            NavMeshSettings read = NavFiles.settings(dir, "map.house", MAP);
+            assertThat(read.hash()).isEqualTo(settings.hash());
+            assertThat(NavMeshBytes.readBaked(Files.readAllBytes(dir.resolve("maps/house.navmesh")), read,
+                    input(text))).as("read as a game does").isNotNull();
+        }
     }
 
     @Test

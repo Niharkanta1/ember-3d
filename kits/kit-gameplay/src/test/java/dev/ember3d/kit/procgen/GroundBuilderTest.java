@@ -52,14 +52,14 @@ class GroundBuilderTest {
     }
 
     @Test
-    void anAreaIsBuiltInNineStepsOneAFrameAndLoadedAfterTheLast() {
+    void anAreaIsBuiltInNineStepsOneAFrameAndLoadedInTheFrameAfterTheLast() {
         int frames = 0;
         while (loaded.isEmpty()) {
             streamer.update(0f, 0f);
             frames++;
         }
 
-        assertThat(frames).isEqualTo(9);
+        assertThat(frames).as("nine steps, then the doors and the message").isEqualTo(10);
         assertThat(steps).containsExactly("heights", "heights", "heights", "heights", "mesh", "mesh", "upload",
                 "collision", "entity");
         assertThat(collisions).isEqualTo(1);
@@ -188,7 +188,7 @@ class GroundBuilderTest {
 
         assertThat(world.entityCount()).isZero();
         assertThat(ground.areaCount()).isZero();
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < 10; i++) {
             streamer.update(0f, 0f);
         }
         assertThat(loaded).hasSize(1);

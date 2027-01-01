@@ -15,6 +15,11 @@
 
 ## Rules
 - **Never mark a test passed unless it was run** in the session that reports it.
+- **A stopwatch only in tests with `@Tag("timing")`** (F3-175). `gradlew test` leaves them out, `gradlew timingTest`
+  runs them alone, one module after the other, and `gradlew check` runs both. They take the best of several batches, by
+  hand or with `Timing.best` of `ember-core`'s test fixtures. Generous limits against hanging need no tag.
+- **A game played by a script** may be lost by chance. It gets enough tries that a false alarm is rarer than one in a
+  thousand runs, and each try has to end.
 - **Physics and controllers** run at a fixed step headless and assert positions within stated tolerances.
 - **Planar collision and navigation** (`ember.collision`, `ember.navgrid`) are tested headless on small hand-built
   rooms: exact contacts, slides and paths; flow fields checked cell by cell.
@@ -34,7 +39,15 @@
 - **Carried-over tests** keep passing; when a ported package changes behaviour, its tests change in the same task with
   the reason in the report.
 
-## Current state (2026-12-21)
+## Current state (2026-12-29)
+- 3653 JVM tests, 0 failed, 6 skipped, ten times in a row (`gradlew cleanTest cleanTimingTest check --continue`,
+  after I3-1800), without `buildSrc` and the Android unit tests.
+- 3584 JVM tests, no failures (`gradlew --continue --max-workers=3 check assembleDebug`, 2026-12-26 after I3-1262), and the tests of `buildSrc`.
+  New: `ShapeMeshTest`, `ShapeToolTest`, `ShapeFinishTest`, `ThemeTest`, `DiskSpaceTest`, `ExportTest`, `ExportDesktopTest`.
+- New parts of the editor's checks (`gradlew :ember-editor:runChecks -Ppart=<part>`): `collide`, `greybox`, `look`, and `export`, which makes the
+  physics demo's .exe and APK and needs the Android SDK; also `exits` and `workspace`, which the default run has too.
+- The default run of the editor's checks, in a hidden window on this PC, fails at eight points, all known: playing within 3 s (3), simpler
+  models without `BLENDER` (3), 5000 objects at 60 fps in one and in four views (2). Hidden windows are slowed down by the driver.
 - 3508 JVM tests, 3501 passed, 6 skipped, 1 failed (`gradlew --continue check`, 2026-12-25 after I3-1255): `CodeEditorTest` 4,
   `CodeIndexTest` 4. The failure was `BlenderImportTest`'s FBX case with Blender 4.1; it passes with
   5.3.1 (2026-12-26, `BLENDER` set to its path: without a Blender that is found, that test and one of `DetailMakerTest` are skipped).

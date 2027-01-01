@@ -2,12 +2,12 @@
  "version": 1,
  "components": {
   "Transform": {},
-  "CapsuleBody": {"radius": 0.3, "height": 1.78, "layer": 1, "mask": -17},
-  "CharacterController": {"speed": 4.6},
-  "Jump": {"height": 1.0},
-  "Crouch": {"height": 1.2, "speedShare": 0.5},
-  "Team": {"id": 1},
+  "CapsuleBody": { "radius": 0.3, "height": 1.78, "layer": 1, "mask": -17 },
+  "CharacterController": { "speed": 4.6 },
+  "Jump": { "height": 1 },
+  "Crouch": { "height": 1.2, "speedShare": 0.5 },
+  "Team": { "id": 1 },
   "Hurtbox": {},
-  "Health": {"max": 100, "invulnerableSeconds": 0}
+  "Health": { "max": 200, "invulnerableSeconds": 0 }
  }
 }

@@ -7,6 +7,7 @@ import com.badlogic.gdx.math.Vector3;
 import java.lang.management.ManagementFactory;
 import java.util.Arrays;
 import java.util.function.IntConsumer;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** Time and garbage of each query on a 96 m level, printed into the report (F3-096, budgets and risk 1). */
@@ -44,6 +45,7 @@ class NavQueryAllocationTest {
     }
 
     @Test
+    @Tag("timing")
     void queriesFitTheirBudgets() {
         RandomXS128 random = new RandomXS128(1);
         for (int i = 0; i < POINTS; i++) {

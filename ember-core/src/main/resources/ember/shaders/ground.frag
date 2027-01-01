@@ -14,7 +14,11 @@ float ember_groundShadow()
 
 void main()
 {
+#ifdef EMBER_GROUND_COLOR
+	vec4 baseColor = ember_groundColor();   // from the file that includes this one
+#else
 	vec4 baseColor = getBaseColor();
+#endif
 #ifdef lightingFlag
 	vec3 light = vec3(0.0);
 #if numDirectionalLights > 0

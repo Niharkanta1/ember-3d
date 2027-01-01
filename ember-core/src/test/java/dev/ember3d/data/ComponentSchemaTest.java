@@ -168,6 +168,7 @@ class ComponentSchemaTest {
                       "softness": { "kind": "float", "default": 0.6, "min": 0, "max": 1 }
                     },
                     "TopDownCamera": {
+                      "seat": { "kind": "int", "default": 0 },
                       "focusOffset": { "kind": "vector3", "default": [0, 0, 0] },
                       "distance": { "kind": "float", "default": 14 },
                       "pitch": { "kind": "float", "default": 55 },
@@ -211,6 +212,7 @@ class ComponentSchemaTest {
                       "decay": { "kind": "float", "default": 1.5 }
                     },
                     "FollowCamera": {
+                      "seat": { "kind": "int", "default": 0 },
                       "focusOffset": { "kind": "vector3", "default": [0, 1.4, 0] },
                       "distance": { "kind": "float", "default": 5 },
                       "minDistance": { "kind": "float", "default": 0.8 },
@@ -304,6 +306,7 @@ class ComponentSchemaTest {
                       "enabled": { "kind": "boolean", "default": true }
                     },
                     "ShoulderCamera": {
+                      "seat": { "kind": "int", "default": 0 },
                       "free": { "kind": "vector3", "default": [0.5, 1.6, 3.2] },
                       "aiming": { "kind": "vector3", "default": [0.6, 1.55, 1.5] },
                       "aim": { "kind": "float", "default": 0 },

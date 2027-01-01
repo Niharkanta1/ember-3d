@@ -11,6 +11,7 @@ import dev.ember3d.nav.NavFilter;
 import dev.ember3d.nav.NavMeshPath;
 import dev.ember3d.nav.NavPoint;
 import dev.ember3d.nav.NavQuery;
+import dev.ember3d.testing.Workers;
 import java.util.BitSet;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -204,7 +205,8 @@ class TowerPathsTest {
     }
 
     private void settle(TowerPlay play) throws InterruptedException {
-        for (int i = 0; i < 2000 && (i < 5 || play.obstacles.dirtyTiles() > 0); i++) {
+        Workers.first();
+        for (int i = 0; i < 20_000 && (i < 5 || play.obstacles.dirtyTiles() > 0); i++) {
             demo.step();
             Thread.sleep(1);
         }

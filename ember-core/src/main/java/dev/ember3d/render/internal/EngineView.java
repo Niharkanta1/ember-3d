@@ -13,6 +13,7 @@ import com.badlogic.gdx.math.collision.Ray;
 import dev.ember3d.render.PostEffects;
 import dev.ember3d.render.RenderLook;
 import dev.ember3d.render.RenderView;
+import dev.ember3d.render.SeeThroughWindow;
 import java.util.Objects;
 
 /** One view (F3-123): its settings, its place in pixels, its texture and its own chain of effects. */
@@ -309,6 +310,17 @@ final class EngineView implements RenderView {
         }
         post().useEffectsOf(share ? views.main().post() : null);
         return this;
+    }
+
+    @Override
+    public SeeThroughWindow seeThrough() {
+        if (isMain) {
+            return views.window;
+        }
+        if (pass.window == null) {
+            pass.window = new SeeThroughWindow(views.smoothWindow);
+        }
+        return pass.window;
     }
 
     @Override

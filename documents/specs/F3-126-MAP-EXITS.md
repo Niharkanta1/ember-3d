@@ -1,6 +1,6 @@
 # F3-126 — Exits from map to map
 
-- Status: Approved 2026-12-22
+- Status: Implemented 2026-12-22 (I3-1165); approved 2026-12-22
 - Phase: 7
 - Module / package: `kits/kit-gameplay` (new package `ember.kit.travel`), `ember-devtools` and `ember-editor`
 - Depends on: F3-029 (trigger zones), F3-057 (map files), F3-108

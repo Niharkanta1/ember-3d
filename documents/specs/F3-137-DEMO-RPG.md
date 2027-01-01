@@ -123,3 +123,7 @@ stands between the camera and the two who talk hides them.
 **Checked:** 3,181 tests, 0 failed, 6 skipped; the module and release checks; five Android debug builds; the editor's window
 checks and the part `rpg`. The window checks failed once from the moment their window no longer got the keys, and passed
 when run again without a change.
+
+**Mended 2027-01-01, not reviewed:** a skeleton that was wounded when the game was saved had its whole health again
+after loading, while the player had not. Its health is now kept with the flags (`FightTest.whoWasWoundedIsSoAfterLoading`).
+Where it stood is not kept: it begins at its post.

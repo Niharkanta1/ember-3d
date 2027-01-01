@@ -3,6 +3,7 @@ package dev.ember3d.nav;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.badlogic.gdx.math.collision.BoundingBox;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -32,6 +33,7 @@ class NavMeshBenchmarkTest {
     }
 
     @Test
+    @Tag("timing")
     void tilesAndBytesFitTheirBudgets() {
         NavInput input = ground();
         NavMeshSettings settings = NavMeshBuilderTest.settings(32f);
@@ -67,5 +69,29 @@ class NavMeshBenchmarkTest {
         assertThat(build).isLessThan(50);
         assertThat(add).isLessThan(0.5);
         assertThat(read).isLessThan(100);
+    }
+
+    /** What looking for links costs (F3-179): both in turn, so that a busy computer is busy for both. */
+    @Test
+    @Tag("timing")
+    void linksTakeLittleLonger() {
+        NavInput input = ground();
+        NavMeshSettings settings = NavMeshBuilderTest.settings(32f);
+        NavMeshBuilder plain = new NavMeshBuilder(settings);
+        settings.links = new NavLinkRules();
+        NavMeshBuilder linked = new NavMeshBuilder(settings);
+        NavTileData tile = new NavTileData();
+        double without = Double.MAX_VALUE;
+        double with = Double.MAX_VALUE;
+        for (int round = 0; round < 3 * ROUNDS; round++) {
+            long start = System.nanoTime();
+            plain.buildTile(input, 1, 1, tile);
+            long between = System.nanoTime();
+            linked.buildTile(input, 1, 1, tile);
+            without = Math.min(without, (between - start) / 1e6);
+            with = Math.min(with, (System.nanoTime() - between) / 1e6);
+        }
+        System.out.printf("F3-179: tile %.2f ms, with links %.2f ms%n", without, with);
+        assertThat(with).isLessThan(without * 1.5);
     }
 }

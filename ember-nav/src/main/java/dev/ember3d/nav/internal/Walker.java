@@ -1,6 +1,5 @@
 package dev.ember3d.nav.internal;
 
-import org.recast4j.detour.crowd.CrowdAgent;
 import org.recast4j.detour.crowd.CrowdAgentParams;
 
 /** One agent of a {@link MeshCrowd}. The public fields are what the crowd reports after a step. */
@@ -32,7 +31,7 @@ public final class Walker {
     final CrowdAgentParams params = new CrowdAgentParams();
     final MeshCrowd crowd;
     /** Null while it is not on the mesh. */
-    CrowdAgent agent;
+    StepAgent agent;
     int order = NOTHING;
     /** Where it was sent, on the mesh, whether it can be reached or not. */
     final float[] goal = new float[3];

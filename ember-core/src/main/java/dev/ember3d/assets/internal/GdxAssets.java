@@ -588,6 +588,12 @@ public final class GdxAssets implements Assets, Disposable {
     }
 
     @Override
+    public List<String> groups(String id) {
+        AssetManifest.Entry entry = manifest.find(id);
+        return entry == null ? List.of() : List.copyOf(entry.groups());
+    }
+
+    @Override
     public List<String> ids() {
         List<String> ids = new ArrayList<>();
         for (AssetManifest.Entry entry : manifest.entries()) {
@@ -619,6 +625,12 @@ public final class GdxAssets implements Assets, Disposable {
         made.put(id, merged.make(this, id, copies, oneMaterial));
     }
 
+    @Override
+    public void createModel(String id, List<MeshData> parts) {
+        free(id);
+        made.put(id, new MadeParts(id, parts));
+    }
+
     private void free(String id) {
         if (id == null || id.isBlank()) {
             throw new IllegalArgumentException("A made model needs an id");
@@ -637,7 +649,7 @@ public final class GdxAssets implements Assets, Disposable {
     @Override
     public void updateModel(String id, MeshData mesh) {
         if (!(madeModel(id) instanceof MadeModel model)) {
-            throw new IllegalArgumentException("Model \"" + id + "\" is made of others and cannot be rewritten");
+            throw new IllegalArgumentException("Model \"" + id + "\" is made of several meshes and cannot be rewritten");
         }
         mesh.check(id);
         String mismatch = model.mismatch(mesh);

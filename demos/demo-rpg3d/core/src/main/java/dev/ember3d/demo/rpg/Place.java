@@ -76,7 +76,7 @@ final class Place implements Disposable {
     private final World world;
     private final PrefabLibrary prefabs;
     private final NavBuilds builds;
-    private final MeshObstacleSystem obstacles;
+    final MeshObstacleSystem obstacles;
     private final Family exits;
     private final IntArray spots = new IntArray();
     private NavStreamer streamer;

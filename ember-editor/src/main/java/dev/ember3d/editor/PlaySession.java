@@ -2,9 +2,11 @@ package dev.ember3d.editor;
 
 import com.badlogic.gdx.graphics.Texture;
 import dev.ember3d.app.EngineConfig;
+import dev.ember3d.app.EngineContext;
 import dev.ember3d.app.GameProject;
 import dev.ember3d.app.Scene;
 import dev.ember3d.app.SceneManager;
+import dev.ember3d.assets.Assets;
 import dev.ember3d.core.Log;
 import dev.ember3d.core.Time;
 import dev.ember3d.devtools.internal.EmbeddedTools;
@@ -45,12 +47,13 @@ final class PlaySession {
         request = what;
         long start = System.nanoTime();
         ProjectFile project = beside.file();
+        boolean piece = what.map() != null && beside.tools().isPiece(what.map());
         GameHost next = new GameHost(project, project.saves(), (int) view.width, (int) view.height);
         next.left = (int) view.x;
         next.top = (int) view.y;
         next.ignored = path -> path.endsWith(".map.json");   // a map saved now is for the next run
         try {
-            next.open(null, beside, view, panels, null, (its, config) -> prepare(what, files, its, config));
+            next.open(null, beside, view, panels, null, (its, config) -> prepare(what, piece, files, its, config));
             next.tools().setToMap(toMap);
             game = next;
             untilLook = 0;
@@ -62,15 +65,34 @@ final class PlaySession {
         }
     }
 
-    private static void prepare(PlayRequest what, Map<String, byte[]> files, GameProject project,
+    private static void prepare(PlayRequest what, boolean piece, Map<String, byte[]> files, GameProject project,
             EngineConfig config) {
         config.assetOverlay = files.isEmpty() ? null : files::get;
         if (what.map() != null) {
             config.firstScene = () -> {
                 Scene scene = project.mapScene(what.map());
-                return Objects.requireNonNull(scene, () -> project.getClass().getSimpleName()
+                Objects.requireNonNull(scene, () -> project.getClass().getSimpleName()
                         + ".mapScene has no scene for " + what.map());
+                return piece ? new Loading(what.map(), scene) : scene;
             };
+        }
+    }
+
+    /** Loads the group of a piece of a land, which no game has at its start (F3-184), and goes on to the map. */
+    private static final class Loading extends Scene {
+        private final String map;
+        private final Scene next;
+
+        Loading(String map, Scene next) {
+            this.map = map;
+            this.next = next;
+        }
+
+        @Override
+        protected void enter(EngineContext context) {
+            Assets assets = context.assets();
+            assets.groups(map).forEach(group -> assets.loadGroup(group).finish());
+            context.scenes().replace(next);
         }
     }
 

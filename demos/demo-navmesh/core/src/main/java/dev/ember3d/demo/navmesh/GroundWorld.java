@@ -28,6 +28,7 @@ import dev.ember3d.kit.procgen.StreamSettings;
 import dev.ember3d.kit.procgen.Themes;
 import dev.ember3d.kit.procgen.WorldStreamer;
 import dev.ember3d.nav.NavBuilds;
+import dev.ember3d.nav.NavLinkRules;
 import dev.ember3d.nav.NavMesh;
 import dev.ember3d.nav.NavMeshSettings;
 import dev.ember3d.nav.NavStreamer;
@@ -46,6 +47,9 @@ final class GroundWorld implements Disposable, FloorCharacters.Floors {
     static final float REACH = 1000f;
     /** Every tile this near to the player has to be there. */
     static final float NEAR = 32f;
+    /** What the mesh's hunters jump with the 1.4 m and 4 m/s of their prefab, metres. */
+    private static final float HUNTER_GAP = 1f;
+    private static final float HUNTER_RISE = 1f;
     /** Ground slots made before the start, so that walking makes no GL meshes. */
     private static final int PREPARED = 16;
 
@@ -62,6 +66,7 @@ final class GroundWorld implements Disposable, FloorCharacters.Floors {
     final NavMesh mesh;
     final NavBuilds builds;
     final NavStreamer navStreamer;
+    private final GroundNavSource source;
     final Vector3 camp = new Vector3();
     private final WaterSheets water;
     private final NavBudgetMeter meter;
@@ -95,10 +100,14 @@ final class GroundWorld implements Disposable, FloorCharacters.Floors {
         hunter.jumpHeight = 1.05f;
         grid = new GroundNav(ground, hunter, GRID_AREAS);
         NavMeshSettings settings = new NavMeshSettings();
+        settings.links = new NavLinkRules();   // up and down the banks, as the grid's hunters do (F3-179)
+        settings.links.maxJump = HUNTER_GAP;
+        settings.links.maxRise = HUNTER_RISE;
         mesh = new NavMesh(settings, new BoundingBox(new Vector3(-REACH, -50f, -REACH),
                 new Vector3(REACH, 100f, REACH)));
         builds = new NavBuilds(settings);
-        navStreamer = new NavStreamer(mesh, new GroundNavSource(ground, settings).setProps(builder), builds, events);
+        source = new GroundNavSource(ground, settings).setProps(builder).watchProps(world);
+        navStreamer = new NavStreamer(mesh, source, builds, events);
         navStreamer.keepRadius = 48f;
         navStreamer.dropRadius = 80f;
     }
@@ -111,9 +120,10 @@ final class GroundWorld implements Disposable, FloorCharacters.Floors {
     }
 
     /** Each frame: ground, grid and mesh follow the player. */
-    void update(float x, float z) {
+    void update(float x, float z, float delta) {
         streamer.update(x, z);
         grid.update(x, z);
+        source.update(delta);
         int before = mesh.version();
         long start = System.nanoTime();
         navStreamer.update(x, z);

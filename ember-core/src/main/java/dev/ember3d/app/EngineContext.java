@@ -1,6 +1,7 @@
 package dev.ember3d.app;
 
 import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.math.collision.Ray;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.audio.Audio;
 import dev.ember3d.audio.internal.GdxAudio;
@@ -14,6 +15,7 @@ import dev.ember3d.core.Log;
 import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.particles.Particles;
 import dev.ember3d.particles.internal.ParticlePool;
+import dev.ember3d.render.RenderView;
 import dev.ember3d.render.Renderer;
 import dev.ember3d.core.Phase;
 import dev.ember3d.core.PublicApi;
@@ -29,7 +31,9 @@ import dev.ember3d.scene3d.SpawnPoint;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.input.Input;
 import dev.ember3d.input.InputBindings;
+import dev.ember3d.input.PlayerInputs;
 import dev.ember3d.input.internal.DefaultInput;
+import dev.ember3d.input.internal.DefaultPlayerInputs;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.IdentityHashMap;
@@ -62,6 +66,7 @@ public final class EngineContext {
     private final Tweens tweens;
     private final DefaultEventBus events;
     private final DefaultInput input;
+    private final PlayerInputs playerInputs;
     private final Assets assets;
     private final PrefabLibrary prefabs;
     private final Renderer renderer;
@@ -75,10 +80,11 @@ public final class EngineContext {
     private final Map<Class<?>, Object> services;
     private final List<Object> instancesInOrder;
     private float lastFrameWorkMillis;
+    private RenderView pointerView;
 
     private EngineContext(EngineConfig config, TimeState time, Timers timers, Tweens tweens, DefaultEventBus events,
-            DefaultInput input, Assets assets, PrefabLibrary prefabs, Renderer renderer, SceneManager scenes,
-            DebugOverlay debug, Audio audio, SaveStore saves, WorldFlags flags, Strings strings,
+            DefaultInput input, PlayerInputs playerInputs, Assets assets, PrefabLibrary prefabs, Renderer renderer,
+            SceneManager scenes, DebugOverlay debug, Audio audio, SaveStore saves, WorldFlags flags, Strings strings,
             Map<Class<?>, Object> services) {
         this.config = config;
         this.time = time;
@@ -86,6 +92,7 @@ public final class EngineContext {
         this.tweens = tweens;
         this.events = events;
         this.input = input;
+        this.playerInputs = playerInputs;
         this.assets = assets;
         this.prefabs = prefabs;
         this.renderer = renderer;
@@ -137,6 +144,11 @@ public final class EngineContext {
         return input;
     }
 
+    /** A seat with an input of its own for each of up to four people at this device (F3-180). */
+    public PlayerInputs playerInputs() {
+        return playerInputs;
+    }
+
     /**
      * Assets by logical ID (F-008).
      *
@@ -173,6 +185,15 @@ public final class EngineContext {
                     + "set one with Builder.renderer(...)");
         }
         return renderer;
+    }
+
+    /** Whose rays the pointer has (F3-181); null for the main view. */
+    void setPointerView(RenderView view) {
+        pointerView = view;
+    }
+
+    Ray pointerRay(float x, float y, Ray out) {
+        return (pointerView != null ? pointerView : renderer.views().main()).ray(x, y, out);
     }
 
     /** The renderer, or null without one (engine use: headless contexts and tests). */
@@ -319,6 +340,7 @@ public final class EngineContext {
         private final Tweens tweens;
         private final DefaultEventBus events;
         private final DefaultInput input;
+        private final DefaultPlayerInputs playerInputs;
         private final ComponentRegistry components = new ComponentRegistry();
         private Assets assets;
         private Renderer renderer;
@@ -337,6 +359,7 @@ public final class EngineContext {
             this.events = new DefaultEventBus(config.devMode);
             this.flags = new WorldFlags(events);
             this.input = new DefaultInput(time, events);
+            this.playerInputs = new DefaultPlayerInputs(time, events, input);
             // F3-021: ember.scene3d's components (data cannot name them: scene3d uses data, no package cycles)
             components.register(LevelNode.class, LevelNode::new);
             components.register(SpawnPoint.class, SpawnPoint::new);
@@ -392,6 +415,11 @@ public final class EngineContext {
             return input;
         }
 
+        /** The seats, for tests that make up gamepads. */
+        DefaultPlayerInputs seatState() {
+            return playerInputs;
+        }
+
         /** The engine's event bus implementation, flushed by the engine at the flush points. */
         DefaultEventBus eventBus() {
             return events;
@@ -425,8 +453,8 @@ public final class EngineContext {
         public EngineContext build() {
             PrefabLibrary prefabs = assets == null ? null : new PrefabLibrary(components, assets, events);
             Audio sound = audio != null ? audio : assets == null ? null : new GdxAudio(assets);
-            EngineContext context = new EngineContext(config, time, timers, tweens, events, input, assets, prefabs,
-                    renderer, scenes, debug, sound, saves != null ? saves
+            EngineContext context = new EngineContext(config, time, timers, tweens, events, input, playerInputs, assets,
+                    prefabs, renderer, scenes, debug, sound, saves != null ? saves
                             : new FileSaveStore(new MemorySaveFiles(), config.saveSlots, config.saveVersion,
                                     System::currentTimeMillis), flags,
                     assets == null ? null : new Strings(assets, events, config.defaultLanguage, config.devMode),

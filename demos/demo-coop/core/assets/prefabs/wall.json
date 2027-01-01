@@ -1,0 +1,23 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    1,
+    0.5,
+    1
+   ]
+  },
+  "Model": {
+   "asset": "model.wall",
+   "material": "material.cover",
+   "instanced": true
+  },
+  "Collider": {
+   "shape": "BOX",
+   "halfX": 2,
+   "halfZ": 0.5,
+   "maxY": 4
+  }
+ }
+}

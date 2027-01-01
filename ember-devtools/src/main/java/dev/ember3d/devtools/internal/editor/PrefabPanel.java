@@ -7,6 +7,7 @@ import com.badlogic.gdx.utils.JsonReader;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.assets.internal.BakedClips;
+import dev.ember3d.devtools.internal.Tones;
 import imgui.ImGui;
 import imgui.flag.ImGuiCol;
 import imgui.flag.ImGuiCond;
@@ -140,7 +141,7 @@ final class PrefabPanel {
         if (ImGui.begin("Components###editorComponents")) {
             textColour = ImGui.getColorU32(ImGuiCol.Text);
             for (String problem : problems) {
-                ImGui.textColored(1f, 0.4f, 0.4f, 1f, "Problem:");
+                Tones.PROBLEM.text("Problem:");
                 ImGui.textWrapped(problem);
             }
             beginTexts();
@@ -501,7 +502,7 @@ final class PrefabPanel {
             ImGui.endPopup();
         }
         if (fitError != null) {
-            ImGui.textColored(1f, 0.4f, 0.4f, 1f, fitError);
+            Tones.PROBLEM.text(fitError);
         }
     }
 
@@ -830,7 +831,7 @@ final class PrefabPanel {
             ImGui.endPopup();
         }
         if (kind != null && !shown.isEmpty() && !shown.equals(DIFFERS) && !assets.isLoaded(shown)) {
-            ImGui.textColored(1f, 0.8f, 0.3f, 1f, assets.contains(shown) ? "  not loaded now" : "  not in the manifest");
+            Tones.WARNING.text(assets.contains(shown) ? "  not loaded now" : "  not in the manifest");
         }
         return text;
     }

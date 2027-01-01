@@ -8,6 +8,7 @@ import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** The shapes in the dev tools, drawn from the component alone (F3-062, acceptance 10). */
@@ -78,6 +79,7 @@ class BodyDrawingTest {
     }
 
     @Test
+    @Tag("timing")
     void fiveHundredBodiesAreDrawnInTime() {
         models.loader().load(world, "level.bodies");
         for (int i = 0; i < 490; i++) {

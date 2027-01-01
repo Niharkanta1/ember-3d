@@ -12,6 +12,8 @@ import com.badlogic.gdx.utils.GdxNativesLoader;
 import com.badlogic.gdx.utils.IntArray;
 import dev.ember3d.assets.internal.AssetManifest;
 import dev.ember3d.assets.internal.GdxAssets;
+import dev.ember3d.collision.Collider;
+import dev.ember3d.data.ComponentRegistry;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Model;
@@ -97,6 +99,68 @@ class SurfacePickTest {
         assertThat(surface.find(new Ray(new Vector3(0f, 20f, 0f), new Vector3(0f, -1f, 0f)), e -> e != ghost[0], out))
                 .isTrue();
         assertThat(out.y).isCloseTo(0.5f, within(0.001f));
+    }
+
+    /** F3-169: the triangles of models, and how large things are. */
+    @Test
+    void aBoxGoesUnderATableAndStopsAtItsTop() {
+        put("model.table", 0f, 0f, 0f);
+        SolidShape small = ContactsTest.shape(0.2f, 0.2f, 0.2f, new com.badlogic.gdx.math.Quaternion());
+        Contacts contacts = surface.contacts(e -> true);
+        assertThat(contacts.sweep(small, new Vector3(0f, 0.12f, 9f), new Vector3(0f, 0f, -18f))).isNull();
+        Contacts.Touch top = contacts.sweep(small, new Vector3(0f, 5f, 0f), new Vector3(0f, -5f, 0f));
+        assertThat(down(0f, 0f)).isTrue();
+        assertThat(5f - 5f * top.share() - 0.1f).isCloseTo(out.y, within(1e-3f));
+        assertThat(surface.contacts(e -> false).sweep(small, new Vector3(0f, 5f, 0f), new Vector3(0f, -5f, 0f)))
+                .isNull();
+    }
+
+    @Test
+    void aColliderSaysHowWideAThingIsAndItsModelHowHigh() {
+        Transform t = put("model.box", 2f, 1f, 0f);
+        t.scale.set(1f, 3f, 1f);
+        IntArray all = new IntArray();
+        world.entities(all);
+        SolidShape model = SolidShape.of(world, all, Vector3.Zero, picker, null);
+        assertThat(model.bounds().min.epsilonEquals(1.5f, -0.5f, -0.5f, 1e-4f)).isTrue();
+        Collider collider = world.add(all.get(0), new Collider());
+        collider.radius = 0.2f;
+        SolidShape planar = SolidShape.of(world, all, new Vector3(2f, 0f, 0f), picker, null);
+        assertThat(planar.bounds().min.epsilonEquals(-0.2f, -0.5f, -0.2f, 1e-4f)).isTrue();
+        assertThat(planar.bounds().max.epsilonEquals(0.2f, 2.5f, 0.2f, 1e-4f)).isTrue();
+        collider.trigger = true;
+        assertThat(SolidShape.of(world, all, Vector3.Zero, picker, null).largest()).isCloseTo(3f, within(1e-4f));
+    }
+
+    /** ember-physics is not known here: a component of its name and fields stands for it. */
+    public static final class RigidBody {
+        public Shape shape = Shape.BOX;
+        public final Vector3 halfExtents = new Vector3(0.5f, 0.25f, 0.5f);
+        public final Vector3 offset = new Vector3(0f, 0.25f, 0f);
+        public float radius = 0.3f;
+        public float height = 2f;
+        public boolean trigger;
+
+        public enum Shape { BOX, CAPSULE, MESH }
+    }
+
+    @Test
+    void aBodySaysHowLargeAThingIs() {
+        ComponentRegistry registry = new ComponentRegistry().register(RigidBody.class, RigidBody::new);
+        put("model.box", 0f, 0f, 0f).scale.set(2f, 2f, 2f);
+        IntArray all = new IntArray();
+        world.entities(all);
+        RigidBody body = world.add(all.get(0), new RigidBody());
+        SolidShape box = SolidShape.of(world, all, Vector3.Zero, picker, registry);
+        assertThat(box.bounds().min.epsilonEquals(-1f, 0f, -1f, 1e-4f)).as(box.toString()).isTrue();
+        assertThat(box.bounds().max.epsilonEquals(1f, 1f, 1f, 1e-4f)).isTrue();
+        body.shape = RigidBody.Shape.CAPSULE;
+        body.offset.setZero();
+        assertThat(SolidShape.of(world, all, Vector3.Zero, picker, registry).bounds().max
+                .epsilonEquals(0.6f, 2f, 0.6f, 1e-4f)).isTrue();
+        body.shape = RigidBody.Shape.MESH;   // as large as its model
+        assertThat(SolidShape.of(world, all, Vector3.Zero, picker, registry).bounds().max
+                .epsilonEquals(1f, 1f, 1f, 1e-4f)).isTrue();
     }
 
     @Test

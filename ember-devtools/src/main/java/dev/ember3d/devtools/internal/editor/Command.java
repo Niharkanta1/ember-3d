@@ -32,7 +32,9 @@ public record Command(String id, String menu, String name, String tooltip, List<
         /** The same while a tile map is open, whose tools have keys of their own (F3-110). */
         TILES,
         /** The same while a terrain is open (F3-114). */
-        TERRAIN
+        TERRAIN,
+        /** The same while a greybox shape is open for editing (F3-170). */
+        SHAPE
     }
 
     public Command(String id, String menu, String name, String tooltip, List<Key> keys, Context context,

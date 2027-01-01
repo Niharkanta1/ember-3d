@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.badlogic.gdx.graphics.PerspectiveCamera;
 import dev.ember3d.particles.internal.ParticlePool;
 import dev.ember3d.render.internal.BillboardSource;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 class ParticlesBenchmarkTest {
 
     @Test
+    @Tag("timing")
     void twoThousandParticlesStayUnderHalfAMillisecond() {
         ParticlePool pool = new ParticlePool();
         PerspectiveCamera camera = new PerspectiveCamera();

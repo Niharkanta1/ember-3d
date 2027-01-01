@@ -26,7 +26,6 @@ import dev.ember3d.kit.common.Died;
 import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.HealthSystem;
 import dev.ember3d.kit.common.Intent;
-import dev.ember3d.kit.common.Spawned;
 import dev.ember3d.kit.procgen.DoorLocked;
 import dev.ember3d.kit.procgen.KeyTaken;
 import dev.ember3d.kit.procgen.LevelRoomBuilder;
@@ -37,6 +36,7 @@ import dev.ember3d.kit.procgen.ProcgenRules;
 import dev.ember3d.kit.procgen.RoomCleared;
 import dev.ember3d.kit.procgen.RoomFightStarted;
 import dev.ember3d.kit.procgen.RoomLoaded;
+import dev.ember3d.kit.procgen.RoomNav;
 import dev.ember3d.kit.procgen.Rooms;
 import dev.ember3d.kit.procgen.RoomsSettings;
 import dev.ember3d.kit.procgen.SectorGenerated;
@@ -159,6 +159,7 @@ final class RunScene extends Scene {
     private TimedRoomBuilder builder;
     private WorldState state;
     private Rooms rooms;
+    private RoomNav nav;
     private ShooterLoot loot;
     private InteractionPrompt prompt;
     private ShooterWeapons weapons;
@@ -222,7 +223,8 @@ final class RunScene extends Scene {
         settings.apply(context.renderer());   // before the materials are warmed
         context.renderer().decals().setCapacity(100);
         FightSystems.addSun(world());
-        fight = new FightSystems(context, world());
+        nav = new RoomNav(world(), context.events(), ShooterGame.CELL, FightSystems.NAV_SIZE, FightSystems.NAV_CELL);
+        fight = new FightSystems(context, world(), nav.grid());
         health = fight.health;
 
         ProcgenRules rules = ProcgenRules.parse(context.assets().get("world.rules", JsonValue.class), "world.rules");
@@ -305,6 +307,7 @@ final class RunScene extends Scene {
         addCamera(context);
         listen(context);
         streamer.prime(at.x, at.z);
+        nav.updateAll(at.x, at.z);
         fight.projectiles.warm("prefab.bolt.player", 24);
         fight.projectiles.warm("prefab.bolt.enemy", 96);
         addHud();
@@ -350,11 +353,6 @@ final class RunScene extends Scene {
     private void listen(EngineContext context) {
         subscriptions.add(context.events().on(Died.class, e -> justDied.add(e.entity())));
         subscriptions.add(context.events().on(Damaged.class, this::damaged));
-        subscriptions.add(context.events().on(Spawned.class, e -> {
-            if (!playerHealth.dead) {
-                EnemyStates.alert(world(), e.entity(), player);
-            }
-        }));
         subscriptions.add(context.events().on(RoomFightStarted.class, e -> {
             fighting = true;
             LOG.info("Fight started at " + String.format(Locale.ROOT, "%.1f s", playSeconds));
@@ -516,6 +514,7 @@ final class RunScene extends Scene {
         world().transforms().getWorldPosition(player, at);
         streamer.update(at.x, at.z);
         rooms.update(player, dt);
+        nav.update(at.x, at.z);
         warden.update();
         if (circling) {
             circle(dt);
@@ -566,7 +565,7 @@ final class RunScene extends Scene {
         }
         saveIn -= dt;
         if (saveIn <= 0f || saveSoon) {
-            save();   // at most once a frame
+            save(true);   // at most once a frame
         }
         bossPanel.setVisible(warden.alive() && !minimap.isFull());
         if (warden.alive()) {
@@ -822,8 +821,13 @@ final class RunScene extends Scene {
         }
     }
 
-    /** Writes the slot; returns its size in bytes. */
+    /** Writes the slot now (pause, suspend, leaving); returns its size in bytes. */
     int save() {
+        return save(false);
+    }
+
+    /** Writes the slot now, or {@code later} over the next frames, so that no frame of the game takes it all. */
+    private int save(boolean later) {
         saveIn = SAVE_SECONDS;
         saveSoon = false;
         if (streamer == null) {
@@ -831,11 +835,18 @@ final class RunScene extends Scene {
         }
         world().transforms().getWorldPosition(player, at);
         long t0 = System.nanoTime();
-        lastSaveBytes = RunSave.write(context().saves(), start.slot(), state, context().flags(), streamer.sectorX(at.x),
-                streamer.sectorZ(at.z), map.visitedRooms(), playSeconds,
-                new RunSave.Carry(world().get(player, Stats.class), world().get(player, Inventory.class),
-                        weapons.held(), stations.purchases(),
-                        playerHealth.dead ? 0 : playerHealth.current, totals, runRules.wardenDefeated()));
+        int sx = streamer.sectorX(at.x);
+        int sz = streamer.sectorZ(at.z);
+        RunSave.Carry carry = new RunSave.Carry(world().get(player, Stats.class), world().get(player, Inventory.class),
+                weapons.held(), stations.purchases(), playerHealth.dead ? 0 : playerHealth.current, totals,
+                runRules.wardenDefeated());
+        if (later) {
+            RunSave.writeLater(context().saves(), start.slot(), state, context().flags(), sx, sz, map.visitedRooms(),
+                    playSeconds, carry);
+        } else {
+            lastSaveBytes = RunSave.write(context().saves(), start.slot(), state, context().flags(), sx, sz,
+                    map.visitedRooms(), playSeconds, carry);
+        }
         saveMillis = Math.max(saveMillis, (System.nanoTime() - t0) / 1e6f);
         return lastSaveBytes;
     }
@@ -931,6 +942,7 @@ final class RunScene extends Scene {
             }
             map.dispose();
             rooms.dispose();
+            nav.dispose();
             stations.dispose();
             warden.dispose();
             runRules.dispose();

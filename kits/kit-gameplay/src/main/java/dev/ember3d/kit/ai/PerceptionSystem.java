@@ -126,6 +126,10 @@ public final class PerceptionSystem extends EntitySystem {
         int own = teamOf(entity);
         float best = s.range * s.range;
         int found = World.NONE;
+        boolean kept = false;   // the present target is in sight
+        float keptX = 0f;
+        float keptZ = 0f;
+        float kept2 = 0f;
         IntArray all = candidates.entities();
         for (int i = 0; i < all.size; i++) {
             int c = all.get(i);
@@ -136,7 +140,8 @@ public final class PerceptionSystem extends EntitySystem {
             float dx = other.x - eye.x;
             float dz = other.z - eye.z;
             float d2 = dx * dx + dz * dz;
-            if (d2 > best) {
+            boolean present = c == s.target && s.steady > 0f && d2 <= s.range * s.range;
+            if (d2 > best && !present) {
                 continue;
             }
             if (cosHalf > -2f && d2 > 0f) {
@@ -148,10 +153,24 @@ public final class PerceptionSystem extends EntitySystem {
             if (!queries.sees(entity, eye, c, s.mask)) {
                 continue;
             }
+            if (present) {
+                kept = true;
+                keptX = other.x;
+                keptZ = other.z;
+                kept2 = d2;
+                if (d2 > best) {
+                    continue;
+                }
+            }
             best = d2;
             found = c;
             s.lastX = other.x;
             s.lastZ = other.z;
+        }
+        if (kept && found != s.target && Math.sqrt(kept2) <= Math.sqrt(best) + s.steady) {
+            found = s.target;
+            s.lastX = keptX;
+            s.lastZ = keptZ;
         }
         if (found != World.NONE) {
             s.target = found;

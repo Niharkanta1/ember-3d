@@ -663,7 +663,8 @@ projectiles) took about 0.15 ms a step on the emulator.
 - `Hitbox` needs an overlap, which pushing movers rarely have; use a distance check for contact damage.
 - Skinned models may have at most 48 joints (48 joint matrices use 192 of the 256 vertex-shader uniform vectors
   every OpenGL ES 3.0 device has). The joint matrices are updated on the CPU each frame and the vertices are skinned
-  in the shader. There is no animation level of detail yet, which is likely the phone's main cost in a full wave.
+  in the shader. There is no animation level of detail: a full wave of
+  24 enemies takes the phone about 0.3 to 1.1 ms a frame to pose (F3-178).
 - Positional sound pans only mono files, and there is no occlusion or reverb.
 - `demo-arena`'s touch controls were checked on the phone in F3-027's spike run, not in the arena itself. Its sound
   was not listened to in the development session.

@@ -10,6 +10,7 @@ dependencies {
     implementation project(':kits:kit-gameplay')
     implementation project(':kits:kit-nav')
     testImplementation testFixtures(project(':ember-core'))
+    testImplementation libs.recast4j.detour       // looks at the links in a mesh (F3-179)
     testImplementation libs.gdx.backend.headless   // the level and ground meshes without a window
     testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
 }

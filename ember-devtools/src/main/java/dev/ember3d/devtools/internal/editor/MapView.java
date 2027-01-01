@@ -5,6 +5,7 @@ import com.badlogic.gdx.math.Quaternion;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.IntIntMap;
+import com.badlogic.gdx.utils.IntMap;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.collision.Collider;
@@ -66,6 +67,7 @@ final class MapView {
     private final PrefabLibrary prefabs;
     private final Function<String, JsonValue> open;
     private final Map<Integer, Shown> shown = new HashMap<>();
+    private final IntMap<Level> levels = new IntMap<>();   // by their first entity, of shapes
     private final IntIntMap numbers = new IntIntMap();   // by entity
     private final Transform pose = new Transform();
     private String base;
@@ -175,7 +177,16 @@ final class MapView {
             s.terrain = null;
         }
         s.problems = List.of();
-        world.destroy(s.entity);
+        unload(s.entity);
+    }
+
+    /** Removes an entity of {@link #load} with all that was made for it, as the model of a shape. */
+    void unload(int entity) {
+        Level level = levels.remove(entity);
+        if (level != null) {
+            level.unload();
+        }
+        world.destroy(entity);
     }
 
     /** The environment the base names (F3-072), or null. */
@@ -309,13 +320,21 @@ final class MapView {
      */
     int load(MapDocument.Item item) {
         JsonValue alone = document.json(null, null, List.of(item));
-        IntArray made;
+        Level level;
         try {
-            made = loader.setStrict(true).loadData(world, document.id(), alone).entities();
+            level = loader.setStrict(true).loadData(world, document.id(), alone);
         } catch (LevelException e) {
-            made = loader.setStrict(false).loadData(world, document.id(), alone).entities();   // what is right of it
+            level = loader.setStrict(false).loadData(world, document.id(), alone);   // what is right of it
         }
-        return made.size == 0 ? World.NONE : made.first();
+        IntArray made = level.entities();
+        if (made.size == 0) {
+            level.unload();
+            return World.NONE;
+        }
+        if (item.kind().equals(MapDocument.SHAPE)) {
+            levels.put(made.first(), level);
+        }
+        return made.first();
     }
 
     private void showBase(String wanted) {
@@ -376,6 +395,10 @@ final class MapView {
 
     /** Whether two versions of an object differ only in where they are; their size is compared in the map. */
     private static boolean onlyMoved(JsonValue a, JsonValue b) {
+        JsonValue shape = MapDocument.value(b, MapDocument.SHAPE);
+        if (shape != null && shape.has("openings")) {
+            return false;   // what stands in them is not the wall's child
+        }
         return same(a, b) && same(b, a);
     }
 

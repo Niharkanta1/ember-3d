@@ -280,7 +280,7 @@ final class Panels {
                     Gdx.app.getClipboard().setContents(PrefabJson.of(world, e, registry()));
                 }
                 if (state.toMap != null) {
-                    ImGui.textColored(1f, 0.7f, 0.3f, 1f, "The game's values: gone when it stops");
+                    Tones.WARNING.text("The game's values: gone when it stops");
                 }
                 ImGui.separator();
                 components.clear();
@@ -574,7 +574,7 @@ final class Panels {
                 ImGui.textDisabled("Off (no watcher: run with gradlew run)");
             }
             if (state.lastReloadError != null) {
-                ImGui.textColored(1f, 0.4f, 0.4f, 1f, "Last error:");
+                Tones.PROBLEM.text("Last error:");
                 ImGui.textWrapped(state.lastReloadError);
             }
             for (String line : state.reloadHistory) {

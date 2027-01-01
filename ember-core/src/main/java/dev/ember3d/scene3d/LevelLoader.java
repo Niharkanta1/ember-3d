@@ -18,12 +18,14 @@ import dev.ember3d.data.LevelWord;
 import dev.ember3d.data.MeshRef;
 import dev.ember3d.data.PrefabException;
 import dev.ember3d.data.PrefabLibrary;
+import dev.ember3d.data.SolidParts;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.DirectionalLight;
 import dev.ember3d.render.Model;
 import dev.ember3d.render.PointLight;
 import dev.ember3d.render.SpotLight;
+import dev.ember3d.shapes.LevelShape;
 import dev.ember3d.terrain.Terrain;
 import dev.ember3d.tiles.TileMap;
 import java.util.ArrayList;
@@ -34,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.Consumer;
 
 /**
  * Turns a level into entities: a glTF {@code "model"} asset authored in Blender (F3-021, ADR3-006), or a map
@@ -138,12 +141,33 @@ public final class LevelLoader {
      * the entities are made in the order {@link LevelLoading} tells. {@code placement} may change afterwards.
      */
     public LevelLoading begin(World world, String levelAssetId, Matrix4 placement) {
+        return begin(world, levelAssetId, placement, null);
+    }
+
+    /**
+     * The same, for a map that is a piece of a land (F3-183).
+     *
+     * @param terrain gets the map's terrain before anything of it is made; or null
+     */
+    public LevelLoading begin(World world, String levelAssetId, Matrix4 placement, Consumer<Terrain> terrain) {
         Objects.requireNonNull(world, "world");
         Objects.requireNonNull(levelAssetId, "levelAssetId");
         Build build = new Build(world);
+        build.onTerrain = terrain;
         Matrix4 at = placement == null ? null : new Matrix4(placement);
         return new LevelLoading(() -> read(build, levelAssetId, at), build.entities,
-                () -> finish(build, levelAssetId));
+                new LevelLoading.End() {
+                    @Override
+                    public Level finish(int[] order) {
+                        build.reorder(order);
+                        return LevelLoader.this.finish(build, levelAssetId);
+                    }
+
+                    @Override
+                    public void cancel() {
+                        build.destroy();
+                    }
+                });
     }
 
     /**
@@ -161,6 +185,11 @@ public final class LevelLoader {
         MapFile map = MapFile.read(mapAssetId, json, prefabs.registry().levelWords(), problems);
         prepared.put(mapAssetId, new ReadMap(json, map, problems));
         return this;
+    }
+
+    /** Drops what {@link #prepare} has kept of a map, before its asset is unloaded. */
+    public void forget(String mapAssetId) {
+        prepared.remove(mapAssetId);
     }
 
     private MapFile mapFile(String id, JsonValue json, List<String> problems) {
@@ -197,6 +226,9 @@ public final class LevelLoader {
     }
 
     private Level finish(Build build, String id) {
+        if (build.shapes != null && build.shapes.greyboxes() > 0) {
+            LOG.debug(id + ": " + build.shapes.greyboxes() + " greybox shape(s) left to be modelled");
+        }
         return finish(build, id, isMap(id) ? "Map '" + id + "' has problems" : "Level '" + id
                 + "' has invalid nodes");
     }
@@ -222,13 +254,7 @@ public final class LevelLoader {
     private Level finish(Build build, String id, String summary) {
         if (!build.problems.isEmpty()) {
             if (strict) {
-                build.tiles.values().forEach(TileMap::release);
-                if (build.terrain != null) {
-                    build.terrain.release();
-                }
-                for (int i = 0; i < build.entities.size; i++) {
-                    build.world.destroy(build.entities.get(i));
-                }
+                build.destroy();
                 throw new LevelException(summary, build.problems);
             }
             for (String p : build.problems) {
@@ -237,7 +263,7 @@ public final class LevelLoader {
         }
         build.level = new Level(build.world, id, build.environment, build.entities, build.markers, build.byNode,
                 build.parents, build.tiles, build.terrain,
-                build.problems);
+                build.shapes, build.problems);
         return build.level;
     }
 
@@ -251,6 +277,9 @@ public final class LevelLoader {
         final Map<String, String> parents = new HashMap<>();
         final Map<String, TileMap> tiles = new LinkedHashMap<>();
         Terrain terrain;
+        Consumer<Terrain> onTerrain;
+        /** Null without shapes. */
+        ShapeModels shapes;
         final List<String> problems = new ArrayList<>();
         final Set<String> names = new HashSet<>();
         /** Null until it is loaded. */
@@ -280,6 +309,30 @@ public final class LevelLoader {
             }
             byNode.put(marker.node, entity);
             marker.owner = level;
+        }
+
+        /** Takes everything made so far out of the world. */
+        void destroy() {
+            tiles.values().forEach(TileMap::release);
+            if (terrain != null) {
+                terrain.release();
+            }
+            if (shapes != null) {
+                shapes.release();
+            }
+            for (int i = 0; i < entities.size; i++) {
+                world.destroy(entities.get(i));
+            }
+        }
+
+        /** Puts the entities into the file's order, after a load in steps made them in another. */
+        void reorder(int[] order) {
+            int[] made = entities.toArray();
+            List<LevelNode> marked = List.copyOf(markers);
+            for (int i = 0; i < order.length; i++) {
+                entities.set(i, made[order[i]]);
+                markers.set(i, marked.get(order[i]));
+            }
         }
 
         /** Takes the level's environment (F3-072), which everything that names one must agree on. */
@@ -377,12 +430,18 @@ public final class LevelLoader {
     /** A terrain is a part for each of its chunks, too. */
     private void readTerrain(Build build, String id, MapFile.Land land, Matrix4 placement,
             List<LevelLoading.Part> out) {
+        Vector3 at = land.position();
         if (placement != null) {
-            build.problems.add(land.where() + ": a map that is placed in another cannot bring a terrain");
-            return;
+            float[] m = placement.val;
+            if (Math.abs(m[Matrix4.M00] - 1f) > 1e-5f || Math.abs(m[Matrix4.M11] - 1f) > 1e-5f
+                    || Math.abs(m[Matrix4.M22] - 1f) > 1e-5f) {
+                build.problems.add(land.where() + ": a map with a terrain can be moved, but not turned or scaled");
+                return;
+            }
+            at = placement.getTranslation(new Vector3()).add(at == null ? Vector3.Zero : at);
         }
         List<String> problems = new ArrayList<>();
-        Terrain terrain = Terrain.read(assets, land.map(), land.position(), problems);
+        Terrain terrain = Terrain.read(assets, land.map(), at, problems);
         for (String problem : problems) {
             build.problems.add(land.where() + ": " + problem);
         }
@@ -390,6 +449,9 @@ public final class LevelLoader {
             return;
         }
         build.terrain = terrain;
+        if (build.onTerrain != null) {
+            build.onTerrain.accept(terrain);
+        }
         out.add(new LevelLoading.Part(LevelLoading.Order.PLAIN, () -> {
             terrain.place(build.world, prefabs.registry(), (entity, name) ->
                     build.add(entity, new LevelNode(id, "terrain " + name, "{}")));
@@ -459,6 +521,9 @@ public final class LevelLoader {
      */
     private int placeObject(Build build, String id, MapFile map, MapFile.MapObject object, Matrix4 placement,
             Map<String, BoundingBox> boxes) {
+        if (object.shape() != null) {
+            return placeShape(build, id, map, object, placement);
+        }
         Model model = null;
         MeshRef mesh = MeshRef.NONE;
         if (object.model() != null) {
@@ -478,6 +543,87 @@ public final class LevelLoader {
             pose.mulLeft(placement);
         }
         return place(build, id, object.name(), object.where(), pose, Properties.of(object), null, model, mesh);
+    }
+
+    /** Makes a shape (F3-170): drawn, solid, and with what stands in its openings. */
+    private int placeShape(Build build, String id, MapFile map, MapFile.MapObject object, Matrix4 placement) {
+        LevelShape shape = object.shape();
+        for (String material : shape.materials()) {
+            if (!LevelShape.GREYBOX.contains(material)
+                    && !(assets.contains(material) && "material".equals(assets.type(material)))) {
+                build.problems.add(object.where() + ": the shape's material '" + material
+                        + "' is none of the project's and none of " + String.join(", ", LevelShape.GREYBOX));
+                return World.NONE;
+            }
+        }
+        if (build.shapes == null) {
+            build.shapes = new ShapeModels(assets, build.world, id);
+        }
+        Properties props = Properties.of(object);
+        boolean air = "none".equals(object.collider());
+        if (air) {
+            props.collider = null;
+        }
+        String modelId = object.seen() || !props.words.isEmpty() ? build.shapes.model(shape) : null;
+        Model model = null;
+        if (object.seen()) {
+            model = new Model(modelId);
+            model.fixed = object.set().isEmpty() && !object.attached();   // component values may make it move
+        }
+        Matrix4 pose = map.worldPose(object, new Matrix4());
+        if (placement != null) {
+            pose.mulLeft(placement);
+        }
+        int entity = place(build, id, object.name(), object.where(), pose, props, null, model,
+                new MeshRef(modelId, null, shape.bounds(new BoundingBox())), air ? null : shape);
+        if (entity == World.NONE) {
+            return World.NONE;
+        }
+        build.shapes.add(entity, shape, air);
+        if (!air && object.collider() == null) {
+            colliders(build, id, object, entity, shape);
+        }
+        openings(build, id, object, pose, entity, shape);
+        return entity;
+    }
+
+    /** What the entity cannot have itself, as a wall has several, are children. */
+    private static void colliders(Build build, String id, MapFile.MapObject object, int entity, LevelShape shape) {
+        World world = build.world;
+        List<Collider> all = shape.colliders(world.get(entity, Transform.class).scale.y);
+        if (all.size() == 1 && !world.has(entity, Collider.class)) {
+            world.add(entity, all.get(0));
+        } else if (all.size() > 1) {
+            for (int i = 0; i < all.size(); i++) {
+                int part = world.create();
+                world.add(part, new Transform());
+                world.transforms().attach(part, entity);
+                world.add(part, all.get(i));
+                build.add(part, new LevelNode(id, object.name() + " solid " + i, "{}"));
+            }
+        }
+    }
+
+    private void openings(Build build, String id, MapFile.MapObject object, Matrix4 pose, int wall,
+            LevelShape shape) {
+        for (int i = 0; i < shape.openings().size(); i++) {
+            LevelShape.Opening opening = shape.openings().get(i);
+            if (opening.prefab() == null) {
+                continue;
+            }
+            Vector3 at = new Vector3(opening.x(), opening.y(), 0f).mul(pose);
+            Quaternion turn = rotationOf(pose, scaleOf(pose, new Vector3()), new Quaternion());
+            Properties props = new Properties();
+            props.prefab = opening.prefab();
+            int entity = spawnPrefab(build.world, props, at, turn, new Vector3(1f, 1f, 1f),
+                    object.where() + ", opening " + (i + 1), build.problems);
+            if (entity != World.NONE) {
+                if (!object.set().isEmpty() || object.attached()) {
+                    build.world.transforms().setParent(entity, wall);
+                }
+                build.add(entity, new LevelNode(id, object.name() + " opening " + (i + 1), "{}"));
+            }
+        }
     }
 
     /** The box around all meshes of a model, in the model's frame; null without meshes. */
@@ -505,6 +651,12 @@ public final class LevelLoader {
      */
     private int place(Build build, String asset, String name, String where, Matrix4 pose, Properties props,
             ModelNodes.LightData light, Model model, MeshRef mesh) {
+        return place(build, asset, name, where, pose, props, light, model, mesh, null);
+    }
+
+    /** @param solid made solid for every module, unless a word such as {@code body} says otherwise; or null */
+    private int place(Build build, String asset, String name, String where, Matrix4 pose, Properties props,
+            ModelNodes.LightData light, Model model, MeshRef mesh, LevelShape solid) {
         World world = build.world;
         List<String> problems = build.problems;
         Vector3 position = pose.getTranslation(new Vector3());
@@ -530,6 +682,14 @@ public final class LevelLoader {
         }
         if (props.collider != null && props.prefab == null) {
             addCollider(world, entity, props.collider, mesh.bounds(), scale, where, problems);
+        }
+        if (solid != null) {
+            SolidParts parts = solid.solids();
+            for (String word : prefabs.registry().levelWords()) {
+                if (!props.words.containsKey(word)) {
+                    prefabs.registry().levelWord(word).applySolid(world, entity, parts);
+                }
+            }
         }
         if (props.prefab == null) {
             for (Map.Entry<String, String> word : props.words.entrySet()) {

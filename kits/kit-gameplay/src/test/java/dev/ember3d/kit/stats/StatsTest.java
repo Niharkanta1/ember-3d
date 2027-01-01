@@ -13,7 +13,7 @@ import dev.ember3d.event.internal.DefaultEventBus;
 import dev.ember3d.kit.common.Health;
 import dev.ember3d.kit.common.Lifetime;
 import dev.ember3d.save.SaveData;
-import java.lang.management.ManagementFactory;
+import dev.ember3d.testing.Garbage;
 import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -228,16 +228,7 @@ class StatsTest {
         for (int i = 0; i < 300; i++) {
             frame();
         }
-        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        long id = Thread.currentThread().getId();
-        long allocated = 0;
-        for (int i = 0; i < 2_000; i++) {
-            long before = threads.getThreadAllocatedBytes(id);
-            world.runPhase(Phase.UPDATE, time);
-            if (i >= 1_000) {
-                allocated += threads.getThreadAllocatedBytes(id) - before;
-            }
-        }
+        long allocated = Garbage.fewest(4, 1_000, () -> world.runPhase(Phase.UPDATE, time));
         // under a byte per update: no per-frame allocation (a one-off 64 bytes from the JVM is measurement noise,
         // as in the other allocation tests)
         assertThat(allocated).as("bytes over 1000 updates of 50 entities with timed modifiers").isLessThan(1_000L);

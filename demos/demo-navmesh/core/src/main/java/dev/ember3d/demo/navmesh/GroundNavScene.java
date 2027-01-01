@@ -55,6 +55,7 @@ final class GroundNavScene extends NavDemoScene {
         land.prime(land.camp.x, land.camp.z);
         world().addSystem(new CharacterControlsSystem(world(), context.input(), context.renderer().camera()));
         teams = new GroundTeams(world(), context.events(), context.prefabs(), land, meter);
+        teams.backend.crowd().setPlanEvery(options.planEvery);
         player = context.prefabs().spawn(world(), run == null ? "prefab.walker" : "prefab.player", land.camp.x,
                 land.camp.y + 0.05f, land.camp.z);
         world().setName(player, "player");
@@ -80,7 +81,7 @@ final class GroundNavScene extends NavDemoScene {
     private void follow(float delta) {
         Vector3 p = world().get(player, Transform.class).position;
         context().renderer().seeThrough().setFocus(p.x, p.y + 1f, p.z);
-        land.update(p.x, p.z);
+        land.update(p.x, p.z, delta);
         if (!started && land.complete(p.x, p.z)) {   // the mesh's first tiles are there
             started = true;
             teams.setUp(player);
@@ -112,7 +113,7 @@ final class GroundNavScene extends NavDemoScene {
     void drawView(int view) {
         DebugOverlay debug = context().debug();
         if (view <= 1) {
-            NavMeshDrawing.draw(land.mesh, debug, true, false);
+            NavMeshDrawing.draw(land.mesh, debug, true, true);
             CrowdDrawing.draw(teams.backend.crowd(), debug);
         }
         if (view == 0 || view == 2) {

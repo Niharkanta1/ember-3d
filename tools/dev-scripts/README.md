@@ -12,7 +12,10 @@ scripts are `run-desktop.bat`, `run-emulator.bat` and `run-phone.bat` at the rep
 | `phone-budgets.sh` | Plays `demo-editor`'s three levels on a phone by a script and holds the times at which pictures reached the display against F3-117's limits (`phone_budgets.py` does the sums) |
 | `phone-fps.sh` | The same for `demo-fps`: one scripted run, `range`, `fight` (default) or `walk`, against F3-131's limits |
 | `phone-rpg.sh` | The same for `demo-rpg3d`: `walk`, `talk`, `fight` (default), `day`, or `quest`, which plays the main quest to its end and says how long each door took |
+| `phone-world.sh` | Walks through `demo-world` on a phone, three times 15 rooms by default, and holds the pictures on the display against F3-176's limits (`phone_world.py` does the sums) |
 | `phone-racing.sh` | The same for `demo-racing`: `harbour` or `pass`, three laps with six cars, or `crowd` (default), the start |
+| `phone-coop.sh` | The same for `demo-coop`, in its release build: `measure-2` (default), two scripted people and 30 enemies in one picture, `split-2`, or `play-2`, a whole game |
+| `phone-wilds.sh` | The same for `demo-wilds`, in its release build, with what loading costs and the memory: `drive` (default), twice round the road, `walk`, to all beacons, or `far`, to and fro over the same edges |
 | `phone-strategy.sh` | The same for `demo-strategy`, in its release build: `crowd` (default), 200 units at war, `match`, a whole match, or `build`, a script that uses only touches |
 | `phone-sim.sh` | The same for `demo-sim`, in its release build: `village` (default), 60 people and 60 buildings, saved meanwhile, `speed`, the same three times as fast, or `season`, a script that builds from the start to the first summer |
 | `phone-mood.sh` | Measures on a phone what each part of the dark mood costs (F3-167, step 1), with spike S3-14 in its release build |

@@ -1,5 +1,6 @@
 package dev.ember3d.nav.internal;
 
+import dev.ember3d.core.Log;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -39,6 +40,8 @@ public final class DetourMesh {
                     && data.header.bmax[2] >= minZ;
         }
     }
+
+    private static final Log LOG = Log.get("nav");
 
     private final NavMesh mesh;
     /** What was switched, in order, for tiles that are built anew. */
@@ -90,6 +93,10 @@ public final class DetourMesh {
     public void add(BuiltTile built) {
         for (int i = 0; i < switches.size(); i++) {
             apply(switches.get(i), built.data);
+        }
+        if (built.linksLeftOut > 0) {
+            LOG.warn("Tile " + built.data.header.x + ", " + built.data.header.y + " has " + built.linksLeftOut
+                    + " found links more than the " + LinkFinder.MOST + " it keeps; the longest are left out");
         }
         mesh.addTile(built.data, 0, 0L);
         changes++;

@@ -43,14 +43,29 @@ final class WorldSave {
      */
     static int write(SaveStore saves, WorldState state, WorldFlags flags, int sx, int sz, int visited,
             float playSeconds) {
+        SaveData data = data(state, flags, sx, sz, visited);
+        SaveResult r = saves.save(SLOT, meta(state, visited, playSeconds), data);
+        return r.ok() ? data.toJson().length() : -1;
+    }
+
+    /** As {@link #write}, over the next frames (F3-176): for saving while playing. The log tells a failure. */
+    static void writeLater(SaveStore saves, WorldState state, WorldFlags flags, int sx, int sz, int visited,
+            float playSeconds) {
+        saves.saveLater(SLOT, meta(state, visited, playSeconds), data(state, flags, sx, sz, visited), null);
+    }
+
+    private static SaveData data(WorldState state, WorldFlags flags, int sx, int sz, int visited) {
         state.capture();
         SaveData data = new SaveData();
         flags.save(data);
         data.set(SECTOR_X, sx);
         data.set(SECTOR_Z, sz);
         data.set(VISITED, visited);
+        return data;
+    }
+
+    private static SlotMeta meta(WorldState state, int visited, float playSeconds) {
         String summary = String.format(Locale.ROOT, "Seed %d, %d rooms visited", state.seed(), visited);
-        SaveResult r = saves.save(SLOT, new SlotMeta("world", playSeconds, summary), data);
-        return r.ok() ? data.toJson().length() : -1;
+        return new SlotMeta("world", playSeconds, summary);
     }
 }

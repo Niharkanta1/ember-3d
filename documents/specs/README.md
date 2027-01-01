@@ -80,20 +80,20 @@
 | F3-077 | Render fixes: grey textures, blend while playing (`F3-077-RENDER-FIXES.md`) | 5b | `ember-core` (`ember.assets`, `ember.render`) | Implemented 2026-12-18 |
 | F3-078 | Generated ground (`F3-078-GENERATED-GROUND.md`) | 5b | `kit-gameplay` (`kit.procgen`), `ember-core`, `kit-physics` | Implemented 2026-12-18 |
 | F3-079 | Scattering and the checks (`F3-079-SCATTERING-AND-CHECKS.md`) | 5b | `kit-gameplay` (`kit.procgen`), `kit-physics` | Implemented 2026-12-18 |
-| F3-080 | Ground cover: grass and trees (`F3-080-GRASS-AND-TREES.md`) | 5b | `ember-core` (`ember.render`), `kit.procgen` | Implemented 2026-12-19; phone run pending |
+| F3-080 | Ground cover: grass and trees (`F3-080-GRASS-AND-TREES.md`) | 5b | `ember-core` (`ember.render`), `kit.procgen` | Implemented 2026-12-19; phone rounds in F3-094 |
 | F3-081 | See-through window (`F3-081-SEE-THROUGH-WINDOW.md`) | 5b | `ember-core` (`ember.render`) | Implemented 2026-12-19; 0.5 to 0.7 ms on the phone against 0.3 |
 | F3-082 | Water areas (`F3-082-WATER-AREAS.md`) | 5b | `ember-physics`, `kit.character`, `kit-physics` | Implemented 2026-12-19 |
 | F3-083 | Render scale by quality tier (graphics levels) (`F3-083-RENDER-SCALE-BY-TIER.md`) | 5b | `ember-core` (`ember.render`) | Implemented 2026-12-19 |
 | F3-084 | Shooter movement, shots and hits on physics (`F3-084-SHOOTER-ON-PHYSICS.md`) | 5b | `kit.combat`, `kit.common`, `kit.character`, `kit-physics` | Implemented 2026-12-19 |
 | F3-085 | Senses and swarm movement on physics (`F3-085-SENSES-AND-SWARM-ON-PHYSICS.md`) | 5b | `kit.ai`, `kit.common`, `kit-physics` | Implemented 2026-12-19 |
 | F3-086 | Path finding over heights (`F3-086-PATHS-OVER-HEIGHTS.md`) | 5b | `ember-core` (`ember.navgrid`), `kit.procgen`, `kit.ai` | Implemented 2026-12-19 |
-| F3-087 | Breakable props (`F3-087-BREAKABLE-PROPS.md`) | 5b | `kit-physics` | Implemented 2026-12-19; phone run pending |
+| F3-087 | Breakable props (`F3-087-BREAKABLE-PROPS.md`) | 5b | `kit-physics` | Implemented 2026-12-19; phone rounds in F3-094 |
 | F3-088 | Explosions (`F3-088-EXPLOSIONS.md`) | 5b | `kit-physics` | Implemented 2026-12-19; phone run pending |
 | F3-089 | Ragdolls (`F3-089-RAGDOLLS.md`) | 5b | `ember-physics` | Implemented 2026-12-19; phone run pending |
-| F3-090 | Hand-made places on generated ground (`F3-090-HAND-MADE-PLACES.md`) | 5b | `kit.procgen`, `ember-devtools`, `ember.scene3d` | Implemented 2026-12-20; phone run pending |
-| F3-091 | The physics shooter: game module and first areas (`F3-091-PHYSICS-SHOOTER-GAME-AND-AREAS.md`) | 5b | `games/tumble-valley` | Implemented 2026-12-20; phone run pending |
-| F3-092 | The physics shooter: enemies and the boss (`F3-092-PHYSICS-SHOOTER-ENEMIES-AND-BOSS.md`) | 5b | `games/tumble-valley` | Implemented 2026-12-20; phone run pending |
-| F3-093 | The physics shooter: weapons, items, menus and saving (`F3-093-PHYSICS-SHOOTER-WEAPONS-ITEMS-MENUS-SAVING.md`) | 5b | `games/tumble-valley` | Implemented 2026-12-20; phone run pending |
+| F3-090 | Hand-made places on generated ground (`F3-090-HAND-MADE-PLACES.md`) | 5b | `kit.procgen`, `ember-devtools`, `ember.scene3d` | Implemented 2026-12-20; phone rounds in F3-094 |
+| F3-091 | The physics shooter: game module and first areas (`F3-091-PHYSICS-SHOOTER-GAME-AND-AREAS.md`) | 5b | `games/tumble-valley` | Implemented 2026-12-20; phone rounds in F3-094 |
+| F3-092 | The physics shooter: enemies and the boss (`F3-092-PHYSICS-SHOOTER-ENEMIES-AND-BOSS.md`) | 5b | `games/tumble-valley` | Implemented 2026-12-20; phone rounds in F3-094 |
+| F3-093 | The physics shooter: weapons, items, menus and saving (`F3-093-PHYSICS-SHOOTER-WEAPONS-ITEMS-MENUS-SAVING.md`) | 5b | `games/tumble-valley` | Implemented 2026-12-20; phone rounds in F3-094 |
 | F3-094 | Phone budgets for the physics shooter (`F3-094-PHYSICS-SHOOTER-PHONE-BUDGETS.md`) | 5b | the game, any module | Done 2026-12-25, measured on the phone |
 | F3-095 | The `ember-nav` module and building navmeshes (`F3-095-NAVMESH-MODULE-AND-BUILDING.md`) | 6 | `ember-nav` (`ember.nav`) | Implemented 2026-12-21 (desktop numbers) |
 | F3-096 | Path queries on navmeshes (`F3-096-NAVMESH-PATH-QUERIES.md`) | 6 | `ember-nav` (`ember.nav`) | Implemented 2026-12-21 (desktop numbers) |
@@ -169,6 +169,23 @@
 | F3-166 | Fog that catches the light, and a night sky (`F3-166-LIT-FOG-AND-NIGHT-SKY.md`) | 10 | `ember.render`, editor | Implemented 2026-12-24 |
 | F3-167 | A dark mood on phones, as far as the phone allows (`F3-167-DARK-MOOD-ON-PHONES.md`) | 10, later | `ember.render` | Built 2026-12-25, each part with its switch; measured on the phone; not reviewed yet |
 | F3-168 | From the editor to the code (`F3-168-OPEN-CODE.md`) | 7, later | `ember-editor`, `ember-devtools` | Implemented 2026-12-25; the buttons still to be judged by the developer |
+| F3-169 | Placing by collision, with snapping (`F3-169-COLLISION-PLACEMENT.md`) | 7, later | `ember-devtools` | Implemented 2026-12-26, approved the same day; the result is not reviewed by the developer yet |
+| F3-170 | The greybox builder: level shapes drawn and edited in the editor (`F3-170-GREYBOX-BUILDER.md`) | 7, later | `ember-core` (new `ember.shapes`, `ember.scene3d`), `ember-devtools`, `ember-editor`, `ember-nav`, `ember-physics` | Approved 2026-12-26; I3-1257 to 1259 implemented the same day, not reviewed yet |
+| F3-171 | A modern look for the editor, with colour themes (`F3-171-EDITOR-LOOK.md`) | 7, later | `ember-editor`, `ember-devtools` | Ordered and implemented 2026-12-26, not reviewed yet |
+| F3-172 | Disk space: old build files are cleaned (`F3-172-DISK-SPACE.md`) | 7, later | `ember-editor` | Ordered and implemented 2026-12-26, not reviewed yet |
+| F3-173 | Export: a Windows program and an Android app from the editor (`F3-173-EXPORT.md`) | 7, later | `buildSrc`, `gradle/`, `ember-editor` | Ordered and implemented 2026-12-26, not reviewed yet |
+| F3-174 | A cheaper crowd step for phones (`F3-174-CHEAPER-CROWD-STEP.md`) | 6, later | `ember-nav` | Implemented 2026-12-28; not reviewed |
+| F3-175 | Tests that do not fail by chance (`F3-175-TESTS-WITHOUT-CHANCE.md`) | 11 | test code, `gradle/` | Implemented 2026-12-29; not reviewed |
+| F3-176 | Generated worlds without dropped frames (`F3-176-STREAMING-WITHOUT-DROPPED-FRAMES.md`) | 11 | `kit.procgen` | Implemented 2026-12-29; not reviewed |
+| F3-177 | Enemies find their way in streamed rooms (`F3-177-WAYS-ROUND-IN-STREAMED-ROOMS.md`) | 11 | `kit.procgen`, `kit.ai` | Implemented 2026-12-29; not reviewed |
+| F3-178 | Fewer animation steps far away (`F3-178-ANIMATION-DETAIL.md`) | 11 | `ember.animation`, `ember.render` | Ended by its measurement 2026-12-29, nothing built; not reviewed |
+| F3-179 | Navmeshes: links found; ground reopened and shortcuts (`F3-179-NAVMESH-LINKS-AND-SHORTCUTS.md`) | 11 | `ember-nav`, `kit-nav` | I3-1840 implemented 2026-12-29, I3-1841 2027-01-01, not reviewed |
+| F3-180 | Input for several players (`F3-180-INPUT-FOR-SEVERAL-PLAYERS.md`) | 11 | `ember.input`, kit controls | Implemented 2027-01-01, not reviewed |
+| F3-181 | Cameras and screens for several players (`F3-181-CAMERAS-FOR-SEVERAL-PLAYERS.md`) | 11 | `ember.camera`, `ember.ui`, `ember.audio` | Implemented 2027-01-01, not reviewed |
+| F3-182 | `demo-coop`: the arena for up to four (`F3-182-DEMO-COOP.md`) | 11 | `demos/demo-coop` | Implemented 2027-01-01, not reviewed |
+| F3-183 | Lands: large terrain loaded piece by piece (`F3-183-LANDS-STREAMED.md`) | 11 | new `ember.land` | Implemented 2027-01-01, not reviewed |
+| F3-184 | Lands in the editor (`F3-184-LANDS-IN-THE-EDITOR.md`) | 11 | `ember-editor` | Implemented 2027-01-01, not reviewed |
+| F3-185 | `demo-wilds`: one kilometre without a loading picture (`F3-185-DEMO-WILDS.md`) | 11 | `demos/demo-wilds` | Implemented 2027-01-01, not reviewed |
 
 ## Game design specs
 | ID | Game | Phase | Module | Status |

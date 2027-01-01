@@ -73,6 +73,9 @@ final class EmberShader extends PBRShader {
     private int uFogAdds;
     private int uTone;
     private int uWindow;
+    private int uWindows;
+    /** It opens round several points (F3-181). */
+    private final boolean windows;
     private int uWindowStyle;
     private int uWindowMask;
 
@@ -87,6 +90,7 @@ final class EmberShader extends PBRShader {
         this.baked = BakedPart.of(renderable) != null;
         this.extras = EmberShaderProvider.extras(renderable);
         this.window = provider.window(renderable);
+        this.windows = provider.frame.window.several;
         this.fades = EmberShaderProvider.fades(renderable);
         this.corners = EmberShaderProvider.corners(renderable);
         this.depthOnly = provider.depthPass;
@@ -114,6 +118,7 @@ final class EmberShader extends PBRShader {
         uFogLowColor = program.fetchUniformLocation("u_emberFogLowColor", false);
         uShadowStrength = program.fetchUniformLocation("u_emberShadowStrength", false);
         uWindow = program.fetchUniformLocation("u_emberWindow", false);
+        uWindows = program.fetchUniformLocation("u_emberWindows[0]", false);
         uWindowStyle = program.fetchUniformLocation("u_emberWindowStyle", false);
         uWindowMask = program.fetchUniformLocation("u_emberWindowMask", false);
         surroundings = new Surroundings.Places(program);
@@ -140,7 +145,9 @@ final class EmberShader extends PBRShader {
                 && instanced == EmberShaderProvider.instanced(renderable)
                 && baked == (BakedPart.of(renderable) != null)
                 && extras == EmberShaderProvider.extras(renderable)
-                && window == provider.window(renderable) && depthOnly == provider.depthPass
+                && window == provider.window(renderable)
+                && (window == EmberShaderProvider.WINDOW_NONE || windows == provider.frame.window.several)
+                && depthOnly == provider.depthPass
                 && super.canRender(renderable);
     }
 
@@ -176,7 +183,10 @@ final class EmberShader extends PBRShader {
         }
         if (uWindow >= 0) {
             WindowFrame w = f.window;
-            program.setUniformf(uWindow, w.x, w.y, w.radius, w.depth);
+            program.setUniformf(uWindow, w.places[0], w.places[1], w.places[2], w.places[3]);
+            if (uWindows >= 0) {
+                program.setUniform4fv(uWindows, w.places, 4, w.places.length - 4);
+            }
             program.setUniformf(uWindowStyle, w.style.ordinal());
         }
         if (shadows != null && f.shadows != null) {

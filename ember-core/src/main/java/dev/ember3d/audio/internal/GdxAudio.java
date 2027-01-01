@@ -70,6 +70,19 @@ public final class GdxAudio implements Audio {
         boolean moved;
     }
 
+    private static final class Ear {
+        float x;
+        float y;
+        float z;
+        float rightX = 1f;
+        float rightY;
+        float rightZ;
+
+        float distance2(float px, float py, float pz) {
+            return (px - x) * (px - x) + (py - y) * (py - y) + (pz - z) * (pz - z);
+        }
+    }
+
     /** Beyond this the camera's ground point is not used as the listener. */
     private static final float MAX_GROUND_DISTANCE = 100f;
     /** A camera looking down at least this steeply (direction y below minus this) hears from its ground point. */
@@ -97,12 +110,11 @@ public final class GdxAudio implements Audio {
     private float defaultNear = 4f;
     private float defaultFar = 30f;
     private boolean manualListener;
-    private float listenerX;
-    private float listenerY;
-    private float listenerZ;
-    private float rightX = 1f;
-    private float rightY;
-    private float rightZ;
+    /** Who hears: the first {@link #earCount}. */
+    private final Ear[] ears = {new Ear(), new Ear(), new Ear(), new Ear()};
+    private int earCount = 1;
+    /** Null for the renderer's. */
+    private Camera[] cameras;
     /** The last {@link #place} result. */
     private float placedGain;
     private float placedPan;
@@ -289,27 +301,45 @@ public final class GdxAudio implements Audio {
     @Override
     public void setListener(float x, float y, float z, float rightX, float rightY, float rightZ) {
         manualListener = true;
-        listenerX = x;
-        listenerY = y;
-        listenerZ = z;
-        setRight(rightX, rightY, rightZ);
+        cameras = null;
+        earCount = 1;
+        ears[0].x = x;
+        ears[0].y = y;
+        ears[0].z = z;
+        setRight(ears[0], rightX, rightY, rightZ);
     }
 
     @Override
     public void listenFromCamera() {
         manualListener = false;
+        cameras = null;
+        earCount = 1;
     }
 
-    private void setRight(float x, float y, float z) {
+    @Override
+    public void listenFrom(Camera... cameras) {
+        if (cameras.length < 1 || cameras.length > ears.length) {
+            throw new IllegalArgumentException("Between 1 and " + ears.length + " cameras can hear, not "
+                    + cameras.length);
+        }
+        manualListener = false;
+        this.cameras = cameras.clone();
+        earCount = cameras.length;
+        for (int i = 0; i < earCount; i++) {
+            hear(ears[i], cameras[i]);
+        }
+    }
+
+    private static void setRight(Ear ear, float x, float y, float z) {
         float length = (float) Math.sqrt(x * x + y * y + z * z);
         if (length > 1e-6f) {
-            rightX = x / length;
-            rightY = y / length;
-            rightZ = z / length;
+            ear.rightX = x / length;
+            ear.rightY = y / length;
+            ear.rightZ = z / length;
         } else {
-            rightX = 1f;
-            rightY = 0f;
-            rightZ = 0f;
+            ear.rightX = 1f;
+            ear.rightY = 0f;
+            ear.rightZ = 0f;
         }
     }
 
@@ -322,9 +352,15 @@ public final class GdxAudio implements Audio {
             near = d[0];
             far = d[1];
         }
-        float dx = x - listenerX;
-        float dy = y - listenerY;
-        float dz = z - listenerZ;
+        Ear ear = ears[0];
+        for (int i = 1; i < earCount; i++) {
+            if (ears[i].distance2(x, y, z) < ear.distance2(x, y, z)) {
+                ear = ears[i];
+            }
+        }
+        float dx = x - ear.x;
+        float dy = y - ear.y;
+        float dz = z - ear.z;
         float distance = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (!(distance < far)) {   // beyond far, or NaN
             placedGain = 0f;
@@ -336,7 +372,7 @@ public final class GdxAudio implements Audio {
             placedPan = 0f;
             return;
         }
-        float side = (dx * rightX + dy * rightY + dz * rightZ) / distance;
+        float side = (dx * ear.rightX + dy * ear.rightY + dz * ear.rightZ) / distance;
         float closeness = near > 0f ? Math.min(1f, distance / near) : 1f;
         placedPan = MathUtils.clamp(side * closeness, -1f, 1f);
     }
@@ -534,29 +570,38 @@ public final class GdxAudio implements Audio {
      * otherwise from its position. Right is direction × up.
      */
     public void setCamera(Camera camera) {
-        if (manualListener || camera == null) {
+        if (manualListener) {
             return;
         }
+        for (int i = 0; i < earCount; i++) {
+            Camera from = cameras == null ? camera : cameras[i];
+            if (from != null) {
+                hear(ears[i], from);
+            }
+        }
+    }
+
+    private static void hear(Ear ear, Camera camera) {
         Vector3 p = camera.position;
         Vector3 d = camera.direction;
-        listenerX = p.x;
-        listenerY = p.y;
-        listenerZ = p.z;
+        ear.x = p.x;
+        ear.y = p.y;
+        ear.z = p.z;
         if (d.y < -LOOKING_DOWN) {
             float t = -p.y / d.y;
             if (t >= 0f && t <= MAX_GROUND_DISTANCE) {
-                listenerX = p.x + d.x * t;
-                listenerY = 0f;
-                listenerZ = p.z + d.z * t;
+                ear.x = p.x + d.x * t;
+                ear.y = 0f;
+                ear.z = p.z + d.z * t;
             }
         }
         Vector3 u = camera.up;
-        setRight(d.y * u.z - d.z * u.y, d.z * u.x - d.x * u.z, d.x * u.y - d.y * u.x);
+        setRight(ear, d.y * u.z - d.z * u.y, d.z * u.x - d.x * u.z, d.x * u.y - d.y * u.x);
     }
 
     /** The listener's position and right, for tests: {x, y, z, rightX, rightY, rightZ}. */
     public float[] listener() {
-        return new float[] {listenerX, listenerY, listenerZ, rightX, rightY, rightZ};
+        return new float[] {ears[0].x, ears[0].y, ears[0].z, ears[0].rightX, ears[0].rightY, ears[0].rightZ};
     }
 
     /** App suspended: pause every sound and the music. */

@@ -18,6 +18,8 @@ import dev.ember3d.assets.Assets;
 import dev.ember3d.data.PrefabLibrary;
 import dev.ember3d.debug.DebugOverlay;
 import dev.ember3d.devtools.internal.PrefabJson;
+import dev.ember3d.core.Log;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.kit.travel.MapExit;
@@ -48,6 +50,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 
@@ -117,6 +120,7 @@ final class MapEditor {
         MADE.put("(reflection probe)", "\"set\": { \"ReflectionProbe.size\": [6, 3, 6] }");
         MADE.put("(fog volume)", "\"set\": { \"FogVolume.size\": [6, 2, 6] }");
     }
+    private static final String DRAWN = "(greybox: ";
     private static final String NEW_TILES = "(new tile map)";
     private static final Set<String> NOT_MADE_BY_WORDS = Set.of("Transform", "Model", "LevelNode", "SpawnPoint");
     private static final int MAX_BOXES = 500;   // around selected objects
@@ -148,6 +152,9 @@ final class MapEditor {
     private int checkedGeneration;
     private List<String> problems = List.of();
     private List<String> warnings = List.of();   // of exits; the map can be played all the same (F3-126)
+    private final Greybox greybox;   // F3-170
+    private final ShapeEditor shapeEditor;
+    private final ModelWriter models;
     private final Exits exits;
     private final ProbeTools probes;
     private final People people;
@@ -175,6 +182,11 @@ final class MapEditor {
     private int ghost = World.NONE;
     private String dragged;         // the asset that is dragged into the view (F3-106)
     private SurfacePick surface;
+    private Placer placer;          // of the ghost while things stop at each other (F3-169)
+    private int placerRevision;
+    private boolean hasRoom;        // the ghost has been where it fits
+    private final Quaternion turn = new Quaternion();
+    private List<Overlaps.Pair> overlaps = List.of();
     private final Vector3 at = new Vector3();
     private final float[] height = new float[1];
 
@@ -205,7 +217,8 @@ final class MapEditor {
 
     MapEditor(EngineContext context, Renderer renderer, PrefabLibrary previews, Schema schema, MapDocument document,
             float cell, IntMap<String> shapeProblems, Changes changes, Scene scene, GameProject project,
-            Consumer<ObjectMarks> keepMarks, Function<String, JsonValue> changed) {
+            Consumer<ObjectMarks> keepMarks, Function<String, JsonValue> changed, GreyboxSettings settings,
+            ModelWriter models) {
         this.changed = changed;
         this.keepMarks = keepMarks;
         this.shapeProblems = shapeProblems;
@@ -226,6 +239,55 @@ final class MapEditor {
         this.quests = new Quests(context.assets(), exits);
         this.dayPlans = new DayPlans(context.assets(), quests);
         components.names = this::names;
+        this.greybox = new Greybox(this, settings, components, changes, context, renderer);
+        this.shapeEditor = new ShapeEditor(this, changes);
+        this.models = models;
+    }
+
+    Greybox greybox() {
+        return greybox;
+    }
+
+    ShapeEditor shapeEditor() {
+        return shapeEditor;
+    }
+
+    /** Writes greybox shapes as a model of the project. */
+    interface ModelWriter {
+        /** Why a new model cannot have this name, or null. */
+        String problem(String name);
+
+        void write(List<Integer> shapes, String name, boolean keep);
+    }
+
+    String modelProblem(String name) {
+        return models.problem(name);
+    }
+
+    void writeModel(List<Integer> shapes, String name, boolean keep) {
+        models.write(shapes, name, keep);
+    }
+
+    /** What an asset takes up, seen from its origin; null when nothing of it can be seen. */
+    BoundingBox boxOf(String asset) {
+        String key = "model".equals(context.assets().type(asset)) ? "model" : "prefab";
+        JsonValue json = new JsonValue(JsonValue.ValueType.object);
+        json.addChild(key, new JsonValue(asset));
+        int made = view.load(document.make("measured", json));
+        if (made == World.NONE) {
+            return null;
+        }
+        BoundingBox out = new BoundingBox().inf();
+        IntArray all = new IntArray();
+        all.add(made);
+        for (int i = 0; i < all.size; i++) {   // grows
+            if (renderer.picking().localBounds(world, all.get(i), box, matrix)) {
+                out.ext(box.mul(matrix));
+            }
+            world.transforms().getChildren(all.get(i), all);
+        }
+        view.unload(made);
+        return out.isValid() ? out : null;
     }
 
     /** The place's checks over its sample ground, as the Check button runs them (F3-090). */
@@ -283,12 +345,16 @@ final class MapEditor {
         shownRevision = document.revision() - 1;
         checkedRevision = document.revision() - 1;
         place.enter(world);
+        greybox.enter(world, view);
+        shapeEditor.enter(world);
         follow();
     }
 
     /** The editor has closed or opens something else. */
     void leave() {
         stopPlacing();
+        shapeEditor.close();
+        greybox.leave();
         if (world != null) {
             probes.clear(world);
         }
@@ -303,6 +369,7 @@ final class MapEditor {
     /** Makes everything again: the base or a prefab was changed on disk. */
     void assetsChanged() {
         stopPlacing();
+        greybox.leave();
         view.clear();
         place.leave();
         place.enter(world);
@@ -323,6 +390,7 @@ final class MapEditor {
             showEnvironment();
             selected.removeIf(number -> tree().item(number) == null);
         }
+        shapeEditor.follow();
         place.follow();
     }
 
@@ -758,6 +826,12 @@ final class MapEditor {
 
     // ---- Moving together (F3-107) ----
 
+    /** Moved objects; a wall of a greybox room takes what meets it along (F3-170). @param along whether it may */
+    MapDocument.State moved(MapDocument.State state, List<Integer> numbers, PoseChange change, boolean along) {
+        MapDocument.State out = MapDocument.transformed(state, numbers, change);
+        return along && greybox.keepsCorners() ? RoomCorners.follow(state, out, numbers) : out;
+    }
+
     /** The selected objects that are not locked, without those below another of them. */
     List<Integer> movable() {
         return tree().topmost(selected.stream().filter(number -> !isLocked(number)).toList()).stream()
@@ -913,6 +987,9 @@ final class MapEditor {
             ids.add(NEW_TILES);
             ids.add("(marker)");
             ids.addAll(MADE.keySet());
+            for (ShapeTool.What what : ShapeTool.What.values()) {
+                ids.add(DRAWN + what.word.toLowerCase(Locale.ROOT) + ")");
+            }
             if (Exits.canBeMade(schema)) {
                 ids.add(EXIT);
             }
@@ -921,6 +998,12 @@ final class MapEditor {
                 startPlacing(null, null, "marker");
             } else if (MADE.containsKey(chosen)) {
                 placeMade(chosen);
+            } else if (chosen != null && chosen.startsWith(DRAWN)) {
+                for (ShapeTool.What what : ShapeTool.What.values()) {
+                    if (chosen.equals(DRAWN + what.word.toLowerCase(Locale.ROOT) + ")")) {
+                        greybox.start(what);
+                    }
+                }
             } else if (EXIT.equals(chosen)) {
                 askForTarget = true;
             } else if (NEW_TILES.equals(chosen)) {
@@ -1088,7 +1171,7 @@ final class MapEditor {
     // ---- Placing ----
 
     boolean isPlacing() {
-        return placing != null;
+        return placing != null || greybox.isOn();
     }
 
     /** Begins to place a light or an area (F3-124), one of {@link #MADE}. */
@@ -1139,15 +1222,105 @@ final class MapEditor {
     }
 
     void stopPlacing() {
+        greybox.stop();
         if (ghost != World.NONE) {
-            world.destroy(ghost);
+            view.unload(ghost);
             ghost = World.NONE;
         }
         placing = null;
+        placer = null;
+        turn.idt();
     }
 
-    /** Moves what is being placed under the mouse. {@code step} is the grid in metres, 0 for none. */
-    void movePlacing(Ray ray, float step) {
+    /**
+     * Moves what is being placed so that it lies against what is under the mouse (F3-169).
+     *
+     * @return false when it is nothing that can stop at others
+     */
+    private boolean rest(Ray ray, Placer.Options options) {
+        if (placing == null || options == null || MapRoom.isSocket(document.make("placing", placing))) {
+            return false;
+        }
+        Transform t = world.get(ghost, Transform.class);
+        if (placer == null || placerRevision != document.revision()) {   // also after each that was put down
+            if (surface == null) {
+                surface = new SurfacePick(world, context.assets(), renderer.picking());
+            }
+            t.rotation.idt();
+            placerRevision = document.revision();
+            placer = new Placer(shapeOf(List.of(ghost), t.position), surface.contacts(this::isNotGhost), t.position,
+                    t.rotation, false);
+            hasRoom = false;
+        }
+        if (!placer.hasShape()) {
+            return false;
+        }
+        SurfacePick.Hit hit = surface.nearest(ray, this::isNotGhost);
+        Vector3 point = hit != null ? hit.point() : new Vector3();
+        if (hit == null) {
+            float distance = (height[0] - ray.origin.y) / ray.direction.y;
+            if (!(distance > 0f && distance < FARTHEST)) {
+                return true;   // nothing is under the mouse
+            }
+            ray.getEndPoint(point, distance);
+        }
+        Placer.Result result = placer.rest(point, hit != null ? hit.normal() : Vector3.Y, options);
+        hasRoom |= result.fits();
+        at.set(hasRoom ? result.at() : point);
+        turn.set(result.turn());
+        t.rotation.set(turn);
+        t.teleport(at);
+        return true;
+    }
+
+    /** The boxes of one object in the world, without those of the objects below it. */
+    SolidShape ownShape(int number) {
+        return shapeOf(List.of(entity(number)), Vector3.Zero, e -> number(e) == number);
+    }
+
+    /** The boxes of entities and what is below them, seen from a place. */
+    SolidShape shapeOf(List<Integer> entities, Vector3 from) {
+        return shapeOf(entities, from, e -> true);
+    }
+
+    private SolidShape shapeOf(List<Integer> entities, Vector3 from, IntPredicate counts) {
+        IntArray all = new IntArray();
+        for (int entity : entities) {
+            if (!all.contains(entity)) {
+                all.add(entity);
+            }
+        }
+        for (int i = 0; i < all.size; i++) {   // grows
+            below.clear();
+            world.transforms().getChildren(all.get(i), below);
+            for (int c = 0; c < below.size; c++) {
+                if (!all.contains(below.get(c)) && counts.test(below.get(c)) && !probes.isBall(below.get(c))) {
+                    all.add(below.get(c));
+                }
+            }
+        }
+        return SolidShape.of(world, all, from, renderer.picking(), previews.registry());
+    }
+
+    /** Whether moved things stop at an entity's model. */
+    boolean isSolid(int entity) {
+        return isNotGhost(entity);
+    }
+
+    /** What stands in something else, for the panel. */
+    void overlaps(List<Overlaps.Pair> pairs) {
+        overlaps = pairs;
+    }
+
+    /**
+     * Moves what is being placed under the mouse. {@code step} is the grid in metres, 0 for none.
+     *
+     * @param options how it stops at others, or null when it does not
+     */
+    void movePlacing(Ray ray, float step, Placer.Options options) {
+        if (rest(ray, options)) {
+            return;
+        }
         if (placing == null || Math.abs(ray.direction.y) < 1e-4f) {
             return;
         }
@@ -1175,6 +1348,17 @@ final class MapEditor {
 
     // ---- Dragging an asset into the view (F3-106) ----
 
+    boolean isMaterial(String id) {
+        return "material".equals(context.assets().type(id));
+    }
+
+    /** An object of a model that was written of greybox shapes, still without a place. */
+    MapDocument.Item madeModel(String id) {
+        JsonValue json = new JsonValue(JsonValue.ValueType.object);
+        json.addChild("model", new JsonValue(id));
+        return document.make(MapDocument.freeName(document.state(), view.baseNames(), MapDocument.stem(id)), json);
+    }
+
     /** Whether an asset can be put into a map. */
     boolean canPlace(String id) {
         Assets assets = context.assets();
@@ -1186,14 +1370,17 @@ final class MapEditor {
      * Shows a prefab or model where it would be put down: on the surface under the mouse, or on the plane of the Place
      * panel where there is none.
      */
-    void drag(String id, Ray ray, float step) {
+    void drag(String id, Ray ray, float step, Placer.Options options) {
         if (!id.equals(dragged) || placing == null) {
             startPlacing(id);
             dragged = id;
             surface = new SurfacePick(world, context.assets(), renderer.picking());
         }
+        if (rest(ray, options)) {
+            return;
+        }
         if (!surface.find(ray, this::isNotGhost, at)) {
-            movePlacing(ray, step);
+            movePlacing(ray, step, null);
             return;
         }
         if (step > 0f) {
@@ -1231,10 +1418,18 @@ final class MapEditor {
 
     /** Puts one down; placing goes on. */
     void place() {
+        if (placer != null && placer.hasShape() && !hasRoom) {
+            Log.get("editor").info("There is no room for " + placingName + " here");
+            return;
+        }
         String name = MapDocument.freeName(document.state(), view.baseNames(), placingName);
         MapDocument.Item item = document.make(name, placing).withNumbers("position", at.x, at.y, at.z);
-        changes.change("place " + item.number(), "Place " + name, state -> state.with(item));
-        select(item.number(), false);
+        if (!turn.isIdentity()) {
+            item = item.withNumbers("rotation", turn.getYaw(), turn.getPitch(), turn.getRoll());
+        }
+        MapDocument.Item made = item;
+        changes.change("place " + item.number(), "Place " + name, state -> state.with(made));
+        select(made.number(), false);
     }
 
     // ---- The world ----
@@ -1254,6 +1449,11 @@ final class MapEditor {
     /** Boxes around what is selected and what is below it, and the room; the dev tools draw the main one's. */
     void shapes() {
         roomShapes();
+        greybox.shapes(context.debug());
+        shapeEditor.shapes(context.debug(), renderer.camera().position);
+        if (placer != null) {
+            placer.draw(context.debug());
+        }
         place.shapes();
         probes.follow(world, placing != null || selected.size() != 1 ? World.NONE : mainEntity());
         int main = mainEntity();
@@ -1293,6 +1493,7 @@ final class MapEditor {
         if (object) {
             objectPanel();
         }
+        greybox.draw();
         components.endTexts();
         placePanel();
     }
@@ -1350,7 +1551,7 @@ final class MapEditor {
             if (!problems.isEmpty() && ImGui.collapsingHeader(problems.size() + " problem(s)###mapProblems",
                     ImGuiTreeNodeFlags.DefaultOpen)) {
                 for (String problem : problems) {
-                    ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+                    Tones.PROBLEM.push();
                     ImGui.textWrapped(problem);
                     ImGui.popStyleColor();
                 }
@@ -1358,9 +1559,17 @@ final class MapEditor {
             if (!warnings.isEmpty() && ImGui.collapsingHeader(warnings.size() + " warning(s)###mapWarnings",
                     ImGuiTreeNodeFlags.DefaultOpen)) {
                 for (String warning : warnings) {
-                    ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.8f, 0.3f, 1f);
+                    Tones.WARNING.push();
                     ImGui.textWrapped(warning);
                     ImGui.popStyleColor();
+                }
+            }
+            if (!overlaps.isEmpty() && ImGui.collapsingHeader(overlaps.size() + " overlap(s)###mapOverlaps",
+                    ImGuiTreeNodeFlags.DefaultOpen)) {
+                for (Overlaps.Pair pair : overlaps) {
+                    if (ImGui.selectable(pair.text() + "##" + pair.a() + "," + pair.b())) {
+                        choose(pair.numbers());
+                    }
                 }
             }
             roomSection();
@@ -1385,7 +1594,7 @@ final class MapEditor {
             int most = renderer.mostLampsLastFrame();
             String text = "  most on one part of the picture: " + most;
             if (most > LightCount.MANY) {
-                ImGui.textColored(1f, 0.8f, 0.3f, 1f, text + "; shorter ranges make it faster");
+                Tones.WARNING.text(text + "; shorter ranges make it faster");
             } else {
                 ImGui.textDisabled(text);
             }
@@ -1403,7 +1612,7 @@ final class MapEditor {
         String text = "  most on one object: " + count + " " + kind + " (" + (item == null ? "the base"
                 : item.name()) + ")";
         if (count > most) {
-            ImGui.textColored(1f, 0.8f, 0.3f, 1f, text + "; only the " + most + " strongest light it");
+            Tones.WARNING.text(text + "; only the " + most + " strongest light it");
         } else {
             ImGui.textDisabled(text);
         }
@@ -1448,7 +1657,9 @@ final class MapEditor {
                     numbers("scale", 0.02f);
                 }
                 if (!tiles && !land && selection().stream().noneMatch(n -> tree().item(n).kind().equals("prefab"))) {
-                    word("collider", COLLIDERS);
+                    if (!item.kind().equals(MapDocument.SHAPE)) {   // it has "solid" above
+                        word("collider", COLLIDERS);
+                    }
                     for (String key : previews.registry().levelWords()) {   // "body" in a game with physics (F3-062)
                         word(key, previews.registry().levelWord(key).values());
                     }
@@ -1456,7 +1667,7 @@ final class MapEditor {
                 ImGui.popItemWidth();
                 String problem = shapeProblems.get(view.entity(item.number()));
                 if (problem != null) {
-                    ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+                    Tones.PROBLEM.push();
                     ImGui.textWrapped(problem);
                     ImGui.popStyleColor();
                 }
@@ -1557,6 +1768,10 @@ final class MapEditor {
         }
         if (kind.equals(MapDocument.TERRAIN)) {
             ImGui.text("terrain " + item.text(kind));
+            return;
+        }
+        if (kind.equals(MapDocument.SHAPE)) {
+            greybox.measures(item);
             return;
         }
         String text = components.text("kind", kind.equals("spawn") ? "spawn tag" : kind, item.text(kind));
@@ -1706,7 +1921,7 @@ final class MapEditor {
 
     private void overrides(MapDocument.Item item) {
         if (!loadShown()) {
-            ImGui.textColored(1f, 0.8f, 0.3f, 1f, "The prefab cannot be read");
+            Tones.WARNING.text("The prefab cannot be read");
             return;
         }
         boolean prefab = item.kind().equals("prefab");
@@ -1915,7 +2130,7 @@ final class MapEditor {
         placeInFront = ImGui.begin(PLACE);
         if (placeInFront) {
             if (placing != null) {
-                ImGui.textColored(0.4f, 1f, 0.6f, 1f, "Click in the map; Esc stops");
+                Tones.GOOD.text("Click in the map; Esc stops");
             } else {
                 ImGui.textDisabled("Choose what to place");
             }

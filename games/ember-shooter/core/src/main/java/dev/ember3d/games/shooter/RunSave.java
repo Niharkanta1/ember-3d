@@ -89,6 +89,19 @@ final class RunSave {
      */
     static int write(SaveStore saves, int slot, WorldState state, WorldFlags flags, int sx, int sz, int visited,
             float playSeconds, Carry carry) {
+        SaveData data = data(state, flags, sx, sz, visited, carry);
+        SaveResult r = saves.save(index(slot), meta(state, visited, playSeconds, carry), data);
+        return r.ok() ? data.toJson().length() : -1;
+    }
+
+    /** As {@link #write}, over the next frames (F3-176): for saving while playing. The log tells a failure. */
+    static void writeLater(SaveStore saves, int slot, WorldState state, WorldFlags flags, int sx, int sz, int visited,
+            float playSeconds, Carry carry) {
+        saves.saveLater(index(slot), meta(state, visited, playSeconds, carry),
+                data(state, flags, sx, sz, visited, carry), null);
+    }
+
+    private static SaveData data(WorldState state, WorldFlags flags, int sx, int sz, int visited, Carry carry) {
         state.capture();
         SaveData data = new SaveData();
         flags.save(data);
@@ -113,10 +126,13 @@ final class RunSave {
                 carry.totals().save(data.child(TOTALS));
             }
         }
+        return data;
+    }
+
+    private static SlotMeta meta(WorldState state, int visited, float playSeconds, Carry carry) {
         String summary = String.format(Locale.ROOT, "Seed %d, %d %s", state.seed(), visited,
                 visited == 1 ? "room" : "rooms") + (carry != null && carry.wardenDefeated() ? ", Warden defeated" : "");
-        SaveResult r = saves.save(index(slot), new SlotMeta("run", playSeconds, summary), data);
-        return r.ok() ? data.toJson().length() : -1;
+        return new SlotMeta("run", playSeconds, summary);
     }
 
     /** Deletes the slot (and its backup). */

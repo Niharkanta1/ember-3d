@@ -20,6 +20,7 @@ import dev.ember3d.kit.procgen.DungeonRules;
 import dev.ember3d.kit.procgen.ProcgenException;
 import dev.ember3d.scene3d.RoomGrid;
 import dev.ember3d.scene3d.RoomModules;
+import dev.ember3d.testing.Workers;
 import dev.ember3d.tiles.TileMap;
 import dev.ember3d.tiles.TileSide;
 import java.util.ArrayDeque;
@@ -53,6 +54,7 @@ class DungeonTest extends HeadlessTiles {
             assertThat(i).isLessThan(8000);
             Thread.sleep(2);
         }
+        Workers.first();
     }
 
     private void step() {

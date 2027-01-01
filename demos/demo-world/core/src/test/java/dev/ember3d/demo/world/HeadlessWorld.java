@@ -27,6 +27,7 @@ import dev.ember3d.kit.common.SpawnerSystem;
 import dev.ember3d.kit.common.Team;
 import dev.ember3d.kit.procgen.LevelRoomBuilder;
 import dev.ember3d.kit.procgen.ProcgenRules;
+import dev.ember3d.kit.procgen.RoomNav;
 import dev.ember3d.kit.procgen.Rooms;
 import dev.ember3d.kit.procgen.RoomsSettings;
 import dev.ember3d.kit.procgen.SectorGenerator;
@@ -91,6 +92,7 @@ final class HeadlessWorld {
     final WorldState state;
     final WorldStreamer streamer;
     final Rooms rooms;
+    final RoomNav nav = new RoomNav(world, events, WorldDemo.CELL, WorldScene.NAV_SIZE, WorldScene.NAV_CELL);
     final WorldMap map;
     final int player;
     final IntArray died = new IntArray();
@@ -119,6 +121,7 @@ final class HeadlessWorld {
         Vector3 at = rooms.safeRoomPosition(0, 0, new Vector3());
         player = prefabs.spawn(world, "prefab.player", at.x, 0f, at.z);
         streamer.prime(at.x, at.z);
+        nav.updateAll(at.x, at.z);
         loop = new GameLoop(() -> 16_666_668L, time, phase -> {
             world.runPhase(phase, time);
             if (phase == Phase.FIXED || phase == Phase.UPDATE) {
@@ -132,6 +135,7 @@ final class HeadlessWorld {
         Vector3 p = world.get(player, Transform.class).position;
         streamer.update(p.x, p.z);
         rooms.update(player, DT);
+        nav.update(p.x, p.z);
         loop.frame();
         for (int i = 0; i < died.size; i++) {
             int e = died.get(i);

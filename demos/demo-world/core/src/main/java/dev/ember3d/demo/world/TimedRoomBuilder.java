@@ -4,36 +4,55 @@ import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.utils.IntArray;
 import com.badlogic.gdx.utils.ObjectFloatMap;
 import dev.ember3d.ecs.World;
-import dev.ember3d.kit.procgen.RoomBuilder;
 import dev.ember3d.kit.procgen.SectorLayout;
+import dev.ember3d.kit.procgen.StagedRoomBuilder;
 import java.util.Locale;
 
-/** Times each room built by another builder, worst per module (F3-043 measurements: what a streamed room costs). */
-final class TimedRoomBuilder implements RoomBuilder {
+/** Times the steps of another builder's rooms, worst per module (F3-043: what a streamed room costs a frame). */
+final class TimedRoomBuilder implements StagedRoomBuilder {
 
-    private final RoomBuilder builder;
+    private final StagedRoomBuilder builder;
     private final ObjectFloatMap<String> worst = new ObjectFloatMap<>();
     private float worstMillis;
     private String worstModule = "-";
     private int rooms;
     private double totalMillis;
 
-    TimedRoomBuilder(RoomBuilder builder) {
+    TimedRoomBuilder(StagedRoomBuilder builder) {
         this.builder = builder;
     }
 
     @Override
-    public void buildRoom(World world, SectorLayout layout, SectorLayout.Room room, Matrix4 placement, IntArray out) {
-        long t0 = System.nanoTime();
-        builder.buildRoom(world, layout, room, placement, out);
-        float ms = (System.nanoTime() - t0) / 1e6f;
-        String module = room.module().asset();
+    public RoomJob start(World world, SectorLayout layout, SectorLayout.Room room, Matrix4 placement) {
+        RoomJob job = builder.start(world, layout, room, placement);
+        return new RoomJob() {
+            @Override
+            public boolean step(IntArray out) {
+                long t0 = System.nanoTime();
+                boolean done = job.step(out);
+                count(room.module().asset(), (System.nanoTime() - t0) / 1e6f, done);
+                return done;
+            }
+
+            @Override
+            public void cancel() {
+                job.cancel();
+            }
+        };
+    }
+
+    @Override
+    public void roomUnloaded(SectorLayout layout, int room) {
+        builder.roomUnloaded(layout, room);
+    }
+
+    private void count(String module, float ms, boolean done) {
         worst.put(module, Math.max(worst.get(module, 0f), ms));
         if (ms > worstMillis) {
             worstMillis = ms;
             worstModule = module;
         }
-        rooms++;
+        rooms += done ? 1 : 0;
         totalMillis += ms;
     }
 
@@ -59,6 +78,7 @@ final class TimedRoomBuilder implements RoomBuilder {
         return worstModule;
     }
 
+    /** Of whole rooms. */
     float averageMillis() {
         return rooms == 0 ? 0f : (float) (totalMillis / rooms);
     }

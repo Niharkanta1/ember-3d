@@ -190,8 +190,8 @@ class MapDocumentTest {
     @Test
     void whatCouldNotBeKeptIsNotOpened() {
         for (String[] each : new String[][] {
-                {"{ \"version\": 6, \"objects\": [] }", "not a map of version 1 to 5"},
-                {"{ \"version\": 1, \"components\": {} }", "not a map of version 1 to 5"},
+                {"{ \"version\": 7, \"objects\": [] }", "not a map of version 1 to 6"},
+                {"{ \"version\": 1, \"components\": {} }", "not a map of version 1 to 6"},
                 {"{ \"version\": 1, \"objects\": [ { \"spawn\": \"x\" } ] }", "object 1 has no name"},
                 {"{ \"version\": 1, \"objects\": [ 5 ] }", "object 1 has no name"},
                 {"{ \"version\": 1, \"objects\": [ { \"name\": \"a\" }, { \"name\": \"a\" } ] }", "two objects are called"},
@@ -222,5 +222,21 @@ class MapDocumentTest {
         assertThat(land.withNumbers("position", 0f, 5f, 0f).numbers("position")).containsExactly(0f, 5f, 0f);
         assertThat(new MapTree(map.state()).reparented(List.of(land.number()), map.state().items().get(0).number()))
                 .as("it has no parent").isSameAs(map.state());
+    }
+
+    @Test
+    void aShapeIsKeptAsItIsInVersionSix() {
+        String text = "{ \"version\": 6, \"objects\": [ { \"name\": \"wall\", \"shape\": { \"kind\": \"wall\", "
+                + "\"size\": [12, 3, 0.2], \"openings\": [ { \"at\": [2, 0], \"size\": [1, 2] } ] }, "
+                + "\"position\": [1, 2, 3], \"seen\": false, \"collider\": \"none\" }, { \"name\": \"a\" } ] }";
+        MapDocument map = new MapDocument("map.m", new JsonReader().parse(text));
+        MapDocument.Item wall = map.state().items().get(0);
+        assertThat(wall.kind()).isEqualTo(MapDocument.SHAPE);
+        assertThat(wall.text(wall.kind())).isEqualTo("wall");
+        assertThat(MapFiles.text(map.json())).isEqualTo(MapFiles.text(new JsonReader().parse(text)));
+        assertThat(wall.withNumbers("rotation", 90f, 0f, 0f).json().toString()).as("keys in their order")
+                .containsSubsequence("shape", "position", "rotation", "seen", "collider");
+        assertThat(map.json(null, null, List.of(map.state().items().get(1))).getInt("version"))
+                .as("the oldest version that can hold it").isEqualTo(1);
     }
 }

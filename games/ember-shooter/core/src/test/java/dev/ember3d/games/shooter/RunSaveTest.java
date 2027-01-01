@@ -39,6 +39,27 @@ class RunSaveTest {
         assertThat(RunSave.read(saves, 2).state()).isEqualTo(SlotState.EMPTY);
     }
 
+    /** Saving while playing (F3-176): over the next frames, and never after a save made at once. */
+    @Test
+    void aSaveForLaterIsWrittenOverTheNextFramesAndDoesNotReplaceANewerOne() {
+        HeadlessRun run = new HeadlessRun(48211, null);
+        FileSaveStore store = (FileSaveStore) saves;
+        RunSave.writeLater(saves, 2, run.state, run.flags, 0, 0, 4, 60f, run.carry());
+        assertThat(files.exists("slot1.json")).as("not in the same frame").isFalse();
+        for (int frame = 0; frame < 3; frame++) {
+            store.update();
+        }
+        assertThat(files.exists("slot1.json")).isTrue();
+        assertThat(RunSave.read(saves, 2).summary()).isEqualTo("Seed 48211, 4 rooms");
+
+        RunSave.writeLater(saves, 2, run.state, run.flags, 0, 0, 5, 60f, run.carry());
+        RunSave.write(saves, 2, run.state, run.flags, 0, 0, 6, 60f, run.carry());   // the pause menu
+        for (int frame = 0; frame < 3; frame++) {
+            store.update();
+        }
+        assertThat(RunSave.read(saves, 2).summary()).isEqualTo("Seed 48211, 6 rooms");
+    }
+
     @Test
     void aDamagedSlotHasNoDataAndCanBeDeleted() {
         files.write("slot0.json", "{ not json");

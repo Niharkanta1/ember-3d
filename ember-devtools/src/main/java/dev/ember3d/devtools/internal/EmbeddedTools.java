@@ -325,6 +325,21 @@ public final class EmbeddedTools {
         return state.editor.hasPlayer();
     }
 
+    /** The map that is a piece of a land and is shown, itself or with the land's ground; null else (F3-184). */
+    public String pieceShown() {
+        return state.editor.pieceShown();
+    }
+
+    /** Whether a map is a piece of a land. */
+    public boolean isPiece(String map) {
+        return state.editor.isPiece(map);
+    }
+
+    /** Whether the shown map, or the piece whose ground is shown, says where the player starts. */
+    public boolean saysWherePlayerStarts() {
+        return state.editor.saysWherePlayerStarts();
+    }
+
     /** The place in the middle of the view. */
     public Vector3 lookedAt() {
         return state.editor.lookedAt();

@@ -1,0 +1,19 @@
+{
+ "version": 1,
+ "components": {
+  "Transform": {
+   "scale": [
+    0.12,
+    0.12,
+    0.12
+   ]
+  },
+  "Model": {
+   "asset": "model.block.b"
+  },
+  "Outline": {
+   "color": "#ffd040ff",
+   "width": 3.5
+  }
+ }
+}

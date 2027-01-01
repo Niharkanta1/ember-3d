@@ -147,6 +147,9 @@ final class MapPlay extends LevelPlay {
 
     @Override
     void showUpTo(int storey) {
+        if (tiles == null) {
+            return;   // without tiles there are no storeys
+        }
         IntArray all = level.entities();
         for (int i = 0; i < all.size; i++) {
             int each = all.get(i);

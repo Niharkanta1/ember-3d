@@ -10,6 +10,8 @@ import dev.ember3d.devtools.internal.editor.Commands;
 import dev.ember3d.devtools.internal.editor.Document;
 import dev.ember3d.devtools.internal.editor.KeptFile;
 import dev.ember3d.devtools.internal.editor.Key;
+import dev.ember3d.devtools.internal.editor.CollideSettings;
+import dev.ember3d.devtools.internal.editor.GreyboxSettings;
 import dev.ember3d.devtools.internal.editor.ObjectMarks;
 import dev.ember3d.devtools.internal.editor.OpenFiles;
 import dev.ember3d.devtools.internal.editor.OpenList;
@@ -273,6 +275,16 @@ final class SecondMap {
 
         @Override
         public void keepMarks(String id, ObjectMarks marks) {
+        }
+
+        @Override
+        public CollideSettings collide() {
+            return new CollideSettings();
+        }
+
+        @Override
+        public GreyboxSettings greybox() {
+            return new GreyboxSettings();
         }
 
         @Override

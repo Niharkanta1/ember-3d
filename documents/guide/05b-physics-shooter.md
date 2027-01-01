@@ -8,7 +8,7 @@ It assumes chapters 03 (procedural worlds), 04 (making a game) and 05 (physics).
 > `games/tumble-valley` and the demos `demo-ground` and `proto-heights`. Every example below is taken from them. The
 > game was played through by scripts on desktop and on the phone (the walk, three fights, the boss, standing still).
 > Sections 4, 8, 11, 15, 16 and 17 were changed on 2026-12-21 for the phone rounds and the fixes after them (F3-094);
-> those changes are not reviewed yet, and the fixes are not measured on the phone yet.
+> those changes are not reviewed yet. The fixes were measured on the phone on 2026-12-25.
 
 Conventions from the earlier chapters still hold: Y is up, units are metres, seconds, kilograms and degrees.
 
@@ -106,8 +106,8 @@ forest at depth 0–1, quarry at 2, ruins at 3 and deeper. A theme is a small fi
   "props": "scatter.forest", "grass": "cover.forest", "trees": "cover.forest" }
 ```
 That is `themes/forest.theme.json`. The heights are whole millimetres from integer noise, so a seed makes the same
-ground on every device: seed 7 hashes to `632f9f4032f14ccc` on desktop (`ValleyWorld.hash()`; the phone's hash is
-part of the phone rounds).
+ground on every device: seed 7 hashes to `632f9f4032f14ccc` on the desktop and on the phone
+(`ValleyWorld.hash()`).
 
 **Streaming.** `valley.prime(x, z)` makes everything near (x, z) at once, behind the loading screen; after that the
 streamer makes and drops areas around the player in steps. Each step (heights, mesh, upload, collision, scatter,
@@ -386,8 +386,8 @@ What finding the misses taught:
 7. Prepare pool slots for every area size; scripted runs on desktop, then the phone in a profile build.
 
 ## 17. Known limits
-- **The fixes of F3-094** are measured on desktop only; the phone's rounds after them are still to be made, and the
-  limits by graphics level are written then.
+- **On the phone** single steps of making an area take up to 2.2 ms; everything else is within its limits since
+  2026-12-25 (F3-094).
 - **One sector.** The neighbouring sectors are made and drawn but walled off.
 - **One floor at a time** for paths: no floor above another in an area, until Phase 6's navmeshes.
 - **Ragdolls** need the KayKit skeleton's bone names or a ragdoll file of their own.

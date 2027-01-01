@@ -15,6 +15,6 @@
   "Brain": { "state": "idle chaser" },
   "Intent": {},
   "CharacterMotor": { "speed": 4.5, "acceleration": 30 },
-  "Swarm": { "directDistance": 40, "stopDistance": 0.3 }
+  "Swarm": { "stopDistance": 0.3 }
  }
 }

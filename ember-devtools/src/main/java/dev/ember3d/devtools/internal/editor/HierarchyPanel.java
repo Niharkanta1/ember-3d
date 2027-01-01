@@ -2,6 +2,8 @@ package dev.ember3d.devtools.internal.editor;
 
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.data.PrefabLibrary;
+import dev.ember3d.devtools.internal.Icons;
+import dev.ember3d.devtools.internal.Tones;
 import imgui.ImGui;
 import imgui.ImGuiListClipper;
 import imgui.callback.ImListClipperCallback;
@@ -98,7 +100,8 @@ final class HierarchyPanel {
                 ImGui.getWindowDrawList().addRectFilled(left, top, left + size * 1.3f, bottom,   // over long names
                         ImGui.getColorU32(ImGuiCol.WindowBg));
                 ImGui.getWindowDrawList().addText(left + size * 0.3f, top,
-                        ImGui.getColorU32(set ? ImGuiCol.CheckMark : ImGuiCol.TextDisabled), i == 0 ? "H" : "L");
+                        ImGui.getColorU32(set ? ImGuiCol.CheckMark : ImGuiCol.TextDisabled),
+                        i == 0 ? Icons.HIDDEN.or("H") : Icons.LOCK.or("L"));
             }
             if (over) {
                 overMark = true;
@@ -207,16 +210,16 @@ final class HierarchyPanel {
         }
         boolean broken = map.isBroken(number);
         if (broken) {
-            ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+            Tones.PROBLEM.push();
         } else if (!row.match()) {
-            ImGui.pushStyleColor(ImGuiCol.Text, 0.55f, 0.57f, 0.6f, 1f);
+            ImGui.pushStyleColor(ImGuiCol.Text, ImGui.getColorU32(ImGuiCol.TextDisabled));
         }
         int flags = ImGuiTreeNodeFlags.NoTreePushOnOpen | ImGuiTreeNodeFlags.SpanAvailWidth
                 | ImGuiTreeNodeFlags.OpenOnArrow | (row.parent() ? 0 : ImGuiTreeNodeFlags.Leaf)
                 | (map.isSelected(number) ? ImGuiTreeNodeFlags.Selected : 0);
         ImGui.setNextItemOpen(row.open());
         String what = MapEditor.asset(item);
-        ImGui.treeNodeEx(item.name() + (what.equals("marker") ? row.parent() ? "" : "  (marker)" : "  (" + what + ")")
+        ImGui.treeNodeEx(icon(item, row.parent()).before(item.name()) + (what.equals("marker") ? row.parent() ? "" : "  (marker)" : "  (" + what + ")")
                 + "###" + number, flags);
         if (broken || !row.match()) {
             ImGui.popStyleColor();
@@ -239,6 +242,22 @@ final class HierarchyPanel {
         if (in > 0f) {
             ImGui.unindent(in);
         }
+    }
+
+    private static Icons icon(MapDocument.Item item, boolean parent) {
+        return switch (item.kind()) {
+            case "prefab" -> Icons.PREFAB;
+            case "model" -> Icons.MODEL;
+            case MapDocument.SHAPE -> Icons.SHAPE;
+            case MapDocument.TILES -> Icons.TILES;
+            case MapDocument.TERRAIN -> Icons.TERRAIN;
+            default -> {
+                if (item.json().has("light") || MapEditor.asset(item).contains("light")) {
+                    yield Icons.LIGHT;
+                }
+                yield parent ? Icons.GROUP : Icons.MARKER;
+            }
+        };
     }
 
     private void mouse(int number, int index) {

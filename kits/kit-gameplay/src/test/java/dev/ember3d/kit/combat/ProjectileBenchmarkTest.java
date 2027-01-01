@@ -6,6 +6,7 @@ import com.badlogic.gdx.math.MathUtils;
 import dev.ember3d.core.Phase;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.kit.common.Health;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -18,6 +19,7 @@ class ProjectileBenchmarkTest extends CombatTestBase {
     static final int TARGETS = 60;
 
     @Test
+    @Tag("timing")
     void threeHundredProjectilesAmongSixtyTargets() {
         MathUtils.random.setSeed(7);
         wall(0f, 15.5f, 16f, 0.5f);

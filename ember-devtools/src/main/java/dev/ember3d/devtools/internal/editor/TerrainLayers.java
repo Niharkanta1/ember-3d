@@ -154,7 +154,7 @@ final class TerrainLayers {
         JsonValue its = all.get(i);
         String name = its.getString("name", "layer " + (i + 1));
         String typed = texts.text("terrain layer " + i, "name", name);
-        if (typed != null && !typed.isBlank() && !names().contains(typed.trim())) {
+        if (typed != null && !typed.isBlank() && !names().contains(typed.trim()) && isFree()) {
             rename(i, name, typed.trim());
         }
         colour(its.getString("color", "#ffffff"));
@@ -195,22 +195,35 @@ final class TerrainLayers {
         }
         ImGui.beginDisabled(i == 0);
         if (ImGui.smallButton("Up")) {
-            order(i, i - 1);
+            if (isFree()) {
+                order(i, i - 1);
+            }
         }
         ImGui.endDisabled();
         ImGui.sameLine();
         ImGui.beginDisabled(i == all.size() - 1);
         if (ImGui.smallButton("Down")) {
-            order(i, i + 1);
+            if (isFree()) {
+                order(i, i + 1);
+            }
         }
         ImGui.endDisabled();
         ImGui.sameLine();
         ImGui.beginDisabled(all.size() == 1);
-        if (ImGui.smallButton("Remove")) {
+        if (ImGui.smallButton("Remove") && isFree()) {
             remove(i);
         }
         ImGui.endDisabled();
         ImGui.setItemTooltip("The first layer takes its place on the ground");
+    }
+
+    /** In a land, the pieces that are not open have what is painted by the layers' numbers and names (F3-184). */
+    private boolean isFree() {
+        if (land.isPart()) {
+            land.say("Other pieces of the land have this layer too: its name and place can only change while all "
+                    + "pieces are open, in a land of up to 3 x 3");
+        }
+        return !land.isPart();
     }
 
     void rename(int layer, String from, String to) {

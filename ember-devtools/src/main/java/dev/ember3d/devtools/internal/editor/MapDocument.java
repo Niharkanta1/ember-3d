@@ -28,10 +28,11 @@ final class MapDocument extends Document<MapDocument.State> {
     static final String TILES = "tiles";
     /** The kind and key of the map's landscape (F3-113); there is one at most. */
     static final String TERRAIN = "terrain";
+    static final String SHAPE = "shape";
     /** An object's keys in the order they are written (F3-057's table). */
     private static final List<String> KEYS = List.of("name", "parent", "attached", "prefab", "spawn", "model",
-            TERRAIN, TILES,
-            "position", "rotation", "scale", "collider", "set", "properties");
+            TERRAIN, TILES, SHAPE,
+            "position", "rotation", "scale", "seen", "collider", "set", "properties");
 
     /** One object of the map. */
     record Item(int number, JsonValue json) {
@@ -46,10 +47,11 @@ final class MapDocument extends Document<MapDocument.State> {
         }
 
         /**
-         * What it is: {@code prefab}, {@code spawn}, {@code model}, {@code tiles}, {@code terrain}, or {@code marker}.
+         * What it is: {@code prefab}, {@code spawn}, {@code model}, {@code tiles}, {@code terrain}, {@code shape}, or
+         * {@code marker}.
          */
         String kind() {
-            for (String kind : new String[] {"prefab", "spawn", "model", TILES, TERRAIN}) {
+            for (String kind : new String[] {"prefab", "spawn", "model", TILES, TERRAIN, SHAPE}) {
                 if (value(json, kind) != null) {
                     return kind;
                 }
@@ -57,9 +59,12 @@ final class MapDocument extends Document<MapDocument.State> {
             return "marker";
         }
 
-        /** A text value, or an empty text. */
+        /** A text value, or an empty text; of a shape (F3-170) its own kind, such as {@code wall}. */
         String text(String key) {
             JsonValue v = value(json, key);
+            if (v != null && v.isObject() && key.equals(SHAPE)) {
+                v = value(v, "kind");
+            }
             return v != null && v.isString() ? v.asString() : "";
         }
 
@@ -448,7 +453,9 @@ final class MapDocument extends Document<MapDocument.State> {
         }
         JsonValue tiles = new JsonValue(JsonValue.ValueType.array);
         JsonValue terrain = null;
+        boolean shapes = false;
         for (Item item : items) {
+            shapes |= value(item.json(), SHAPE) != null;
             if (item.kind().equals(TERRAIN)) {
                 terrain = terrain(item);
                 continue;
@@ -472,6 +479,9 @@ final class MapDocument extends Document<MapDocument.State> {
         if (terrain != null) {
             out.get("version").set(5L, null);
             out.addChild(TERRAIN, terrain);
+        }
+        if (shapes) {
+            out.get("version").set(6L, null);
         }
         return out;
     }

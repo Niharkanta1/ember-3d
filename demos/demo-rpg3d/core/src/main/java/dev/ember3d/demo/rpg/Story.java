@@ -148,11 +148,27 @@ final class Story {
 
     private void fell(int foe) {
         flags.set(fallen(foe), true);
+        flags.remove(hurt(foe));
         quests.tell("bones", 1);
     }
 
     private String fallen(int foe) {
         return "fell." + place.map + "." + world.name(foe);
+    }
+
+    private String hurt(int foe) {
+        return "hurt." + place.map + "." + world.name(foe);
+    }
+
+    /** Whoever is wounded and stands is so after loading too, as the player is. */
+    private void noteWounds() {
+        for (int i = 0; i < place.foes.alive.size; i++) {
+            int foe = place.foes.alive.get(i);
+            Health h = world.get(foe, Health.class);
+            if (h != null && !h.dead && h.current < h.max) {
+                flags.set(hurt(foe), h.current);
+            }
+        }
     }
 
     private void sleep() {
@@ -217,6 +233,8 @@ final class Story {
                     world.destroy(entity);
                 } else {
                     place.foes.add(entity);
+                    Health h = world.get(entity, Health.class);
+                    h.current = Math.min(h.max, flags.getInt(hurt(entity), h.current));
                 }
                 continue;
             }
@@ -325,6 +343,7 @@ final class Story {
     }
 
     void save(SaveData into) {
+        noteWounds();
         flags.save(into.child("flags"));
         bag().save(into.child("bag"));
         worn().save(into.child("worn"));

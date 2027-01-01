@@ -19,7 +19,8 @@ import java.util.List;
 /**
  * The prompt above the focused interactable (F3-047): the action's key for the device in use (none while the touch
  * controls are shown, where the "Use" button is the key) and the interactable's prompt, translated when it is an i18n
- * key. Add it to the stage and call {@link #update} each frame after the camera moved.
+ * key. For several players make one for each with their seat's input ({@code seats.input(1)}, F3-180): it shows their
+ * device's keys. Add it to the stage and call {@link #update} each frame after the camera moved.
  */
 @PublicApi
 public final class InteractionPrompt extends Table {

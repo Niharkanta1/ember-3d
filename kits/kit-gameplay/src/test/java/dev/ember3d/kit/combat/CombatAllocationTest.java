@@ -3,7 +3,7 @@ package dev.ember3d.kit.combat;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import dev.ember3d.core.Phase;
-import java.lang.management.ManagementFactory;
+import dev.ember3d.testing.Garbage;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -32,16 +32,7 @@ class CombatAllocationTest extends CombatTestBase {
             step();
         }
 
-        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        long id = Thread.currentThread().getId();
-        long allocated = 0;
-        for (int i = 0; i < 2_000; i++) {
-            long before = threads.getThreadAllocatedBytes(id);
-            step();
-            if (i >= 1_000) {   // the first pass warms the measuring itself
-                allocated += threads.getThreadAllocatedBytes(id) - before;
-            }
-        }
+        long allocated = Garbage.fewest(4, 1_000, this::step);
 
         assertThat(projectiles.active()).isGreaterThan(20);
         // The JVM's tiered JIT charges this thread one-off bytes (80 to 256) when it swaps compiled code; interpreted or

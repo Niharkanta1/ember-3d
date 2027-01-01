@@ -2,14 +2,18 @@ package dev.ember3d.games.tumble.world;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import com.badlogic.gdx.math.collision.BoundingBox;
 import com.badlogic.gdx.utils.JsonValue;
+import dev.ember3d.ecs.Transform;
 import dev.ember3d.kit.nav.GroundNavSource;
+import dev.ember3d.kit.physics.Breakable;
 import dev.ember3d.kit.physics.PhysicsFootprints;
 import dev.ember3d.kit.physics.PhysicsPlaceSolids;
 import dev.ember3d.kit.procgen.AreaGround;
 import dev.ember3d.kit.procgen.AreaPlan;
+import dev.ember3d.kit.procgen.GroundBuilder;
 import dev.ember3d.kit.procgen.GroundRule;
 import dev.ember3d.kit.procgen.SectorLayout;
 import dev.ember3d.nav.NavAreas;
@@ -49,6 +53,53 @@ class ValleyNavMeshTest {
                 mesh.dispose();
                 valley.dispose();
             }
+        }
+    }
+
+    /** The builder's own props, scattered and of places: each that breaks has its tile built again (F3-179). */
+    @Test
+    void whatBreaksOpensTheGround() throws Exception {
+        try (HeadlessValley h = new HeadlessValley()) {
+            ValleyWorld valley = h.valley(7L);
+            GroundNavSource source = new GroundNavSource(valley.ground(), new NavMeshSettings())
+                    .setProps(valley.builder()).watchProps(h.world).setPlaces(new PhysicsPlaceSolids(h.prefabs),
+                    new PhysicsFootprints(h.prefabs),
+                    id -> MapFile.read(id, h.assets.get(id, JsonValue.class), new ArrayList<>()));
+            int scattered = 0;
+            int ofPlaces = 0;
+            List<String> deaf = new ArrayList<>();
+            for (int room = 0; room < valley.layout().roomCount(); room++) {
+                Vector3 at = valley.hub(room, new Vector3());
+                valley.prime(at.x, at.z);
+                AreaGround area = valley.ground().areaAt(at.x, at.z);
+                for (GroundBuilder.Made made : List.copyOf(valley.builder().madeOf(area))) {
+                    if (!h.world.isAlive(made.entity()) || !h.world.has(made.entity(), Breakable.class)) {
+                        continue;
+                    }
+                    Vector3 now = h.world.get(made.entity(), Transform.class).position;
+                    int x = MathUtils.floor(now.x / 32f);
+                    int z = MathUtils.floor(now.z / 32f);
+                    source.tileInput(x, z, new NavInput());
+                    int before = source.version(x, z);
+                    String name = h.world.name(made.entity());
+                    h.world.destroy(made.entity());
+                    for (int frame = 0; frame < 60; frame++) {
+                        source.update(1f / 60f);
+                    }
+                    if (source.version(x, z) == before) {
+                        deaf.add(area.plan().name() + ", " + name + ": " + made);
+                    } else if (made.object() == null) {
+                        ofPlaces++;
+                    } else {
+                        scattered++;
+                    }
+                }
+            }
+            System.out.println(scattered + " scattered props and " + ofPlaces + " of places opened the ground");
+            assertThat(deaf).isEmpty();
+            assertThat(scattered).isPositive();
+            assertThat(ofPlaces).isPositive();
+            valley.dispose();
         }
     }
 

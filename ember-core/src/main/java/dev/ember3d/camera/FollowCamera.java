@@ -15,6 +15,8 @@ import dev.ember3d.render.Model;
 @PublicApi
 public final class FollowCamera {
 
+    /** Whose view it moves, 0 to 3, when its system was made with {@link SeatCameras} (F3-181). */
+    public int seat;
     /** The entity to follow, at its interpolated world position; null keeps the camera where it is. */
     public EntityRef target;
     /**

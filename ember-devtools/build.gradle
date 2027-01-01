@@ -21,6 +21,7 @@ dependencies {
     testRuntimeOnly variantOf(libs.gdx.platform) { classifier('natives-desktop') }
     testRuntimeOnly variantOf(libs.gdx.freetype.platform) { classifier('natives-desktop') }
     testRuntimeOnly libs.gdx.controllers.desktop
+    testImplementation testFixtures(project(':ember-core'))
 }
 
 // Manual check in a real window (F3-006, risk 3): a GL 3.3 core window with the dev tools over a small scene. Test
@@ -38,12 +39,13 @@ tasks.register('runSmoke', JavaExec) {
 }
 
 // DemoLevelFilesTest reads the demos' levels, and writes them when asked to.
-tasks.named('test') {
+tasks.withType(Test).configureEach {   // test and timingTest (F3-175)
     inputs.dir(rootProject.file('demos/demo-editor/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(rootProject.file('demos/demo-fps/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(rootProject.file('demos/demo-rpg3d/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(rootProject.file('demos/demo-racing/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(rootProject.file('demos/demo-strategy/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.dir(rootProject.file('demos/demo-sim/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.dir(rootProject.file('demos/demo-wilds/core/assets')).withPathSensitivity(PathSensitivity.RELATIVE)
     inputs.property('writeLevels', System.getenv('EMBER_WRITE_LEVELS') ?: '')
 }

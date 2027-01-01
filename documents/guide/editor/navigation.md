@@ -22,6 +22,8 @@ they may move: give those that stand in the way a `MeshObstacle` component, and 
 **Out of date.** When the map, a tile map or a terrain changes after baking, the panel says *the baked mesh is out of
 date*. Bake again. `gradlew bakeNavMeshes` bakes all of a project's meshes at once.
 
+Pieces of a [land](lands.md) need no baked mesh: the game builds it round the player.
+
 ## Who walks
 Under **Who walks, and how fine**. The values hold for all maps of the project and are written with **Bake**.
 
@@ -44,6 +46,17 @@ A link joins two places that have no ground between them: a jump, a drop, a ladd
 3. **start** and **end** beside a link in the list move that end to the next click. Esc stops.
 4. Build or bake again to use it.
 
+**Found by itself.** Tick **Find jumps and drops** and build: the panel then looks along the edges of the mesh and shows
+what it finds in pink. Your own links win over them. The three numbers hold for the map and are written with **Bake**:
+
+| Value | What it means |
+|---|---|
+| deepest drop | How far down a walker may drop |
+| widest gap | From rim to rim. The walker's jump must reach about 1.4 m further |
+| highest jump | How much higher the far side may be |
+
+Allow only what your walkers can do. Ladders and doors are never found, set those yourself.
+
 What a character does on a link is the game's: see [Navmeshes](../06-navmeshes.md).
 
 ## When something is wrong
@@ -54,4 +67,5 @@ What a character does on a link is the game's: see [Navmeshes](../06-navmeshes.m
 | A door is closed in the mesh | Make the radius or the cell smaller |
 | The way ends at the stairs | See *Stairs that are not climbed* above |
 | **Bake** is grey | Save the map first |
+| A walker jumps short of a pink link | Make the widest gap or the highest jump smaller, or its jump stronger |
 | A walker gets stuck at a barrel | Give the barrel's prefab a `MeshObstacle` a little larger than the barrel |

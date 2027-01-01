@@ -51,7 +51,8 @@ In between:
 | **Shift + D** | A copy that follows the mouse; Esc leaves it where the first one is |
 | **X** or **Delete** | Deletes |
 | **.** | Several objects turn and scale each round itself, not round their middle |
-| **End** | Lets it fall onto what is below |
+| **End** | Lets it fall until any part of it touches something |
+| **G**, **X**, then **End** | On along that axis to the next thing |
 
 The arrows and rings on the object do the same with the mouse: **Move**, **Rotate** and **Scale** in the toolbar choose
 them, *Scene > Handles* hides them.
@@ -66,6 +67,27 @@ Press **Shift + A**, choose a prefab or model by its picture, and click where it
 - **Snap** in the toolbar uses them always; without it, hold Ctrl.
 - *Scene > Snap to surfaces*: snapping puts what you move with G onto the surface under the mouse. *Lean on slopes* also
   tilts it as the ground is.
+
+## Place things against each other
+Press **C** over the scene, or tick **Collide** in the bar at its top. From then on things stop where they touch others,
+however you place them: with G, the arrows, Shift + A, Shift + D or by dragging them in from the asset browser.
+
+![A crate pulled at a wall stops there, although the mouse is behind it](img/scene-collide.png)
+
+1. Press **G** and point somewhere. On a floor the object stands, at a wall it lies against it, below a ceiling it hangs.
+2. Press **X**, **Y** or **Z** as well: it goes along that axis and waits at the first thing in its way.
+3. Hold **Alt** to go through. A typed number is exact too, and stops at nothing.
+
+| You want | Do |
+|---|---|
+| A row without gaps | **Shift + D**, **X**, and pull a little: the copy comes to stand beside the first |
+| Sides, tops or middles in line | Go near another object: they snap at 0.1 m, and a pink line shows to what |
+| Snap from farther, or not at all | **near** in the bar: 0.25 m at first, 0 for never |
+| Pictures and shelves with their back to the wall | *Scene > Turn to the wall* |
+| To know what stands in something else | *Scene > Show overlaps*: red boxes, and a list in the *Map* panel; click a line to select both |
+
+**Red** means that it stands in something, or that there is no room for it. What an object is as large as: its physics
+body or collider, else the box round its model. So a barrel counts as a box. Nothing stops while you turn or scale.
 
 ## Hide and lock
 | Do | What happens |
@@ -97,6 +119,9 @@ Two or four views at once, looks without light or as wires (**Z**), and what a c
 | Something cannot be clicked | It is locked, hidden, or belongs to the base level: that is changed in Blender |
 | G moves in jumps | **Snap** is on |
 | An object is gone, but the game shows it | It is hidden: Alt + H |
+| G jumps to the floor or a wall | **Collide** is on: C switches it off. X, Y or Z keeps it on a line |
+| An object stops in the air | Its collider is larger than its model: *Scene > Shapes* shows it |
+| A click with Shift + A puts nothing there | There is no room; the log says so |
 | Everything looks flat | Perspective is off: Numpad 5 |
 
 Every key can be changed in *Window > Keys* ([the workspace](workspace.md)).

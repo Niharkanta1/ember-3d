@@ -3,12 +3,14 @@ package dev.ember3d.physics;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.badlogic.gdx.math.Vector3;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /** A world that grows in small groups stays fast to search (F3-062, acceptance 9). */
 class SortingTest {
 
     @Test
+    @Tag("timing")
     void groupsOf40StaticBodiesAreSorted() {
         try (Scene scene = new Scene()) {
             for (int i = 0; i < 2000; i++) {

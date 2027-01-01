@@ -21,7 +21,7 @@ chapters cover rendering, gameplay and the genres.
 - **A project generator** (`newGame`) that writes a new game with all three modules.
 - **Checks on every build:** architecture tests, the module check and the Android API check.
 
-Not yet: models, lights and materials (Phase 1), and packaged desktop releases (Construo arrives in Phase 2).
+- **Export** of a game as a Windows program or an Android app, see [Export](editor/export.md).
 
 ## 2. Prerequisites
 | Tool | Version | Notes |
@@ -53,6 +53,7 @@ OK for 15 projects.` and ends with `BUILD SUCCESSFUL`.
 Useful variations:
 ```powershell
 .\gradlew.bat :ember-core:test                       # one module's tests
+.\gradlew.bat timingTest                             # tests with a time limit, on a quiet computer
 .\gradlew.bat build -x :tools:android-api-check:lint # skip the API check (about 10–20 s) while iterating
 .\gradlew.bat build --offline                        # no network; everything is cached after the first build
 .\gradlew.bat projects                               # list all modules
@@ -373,8 +374,8 @@ Call requires API level 33 (current min is 23): java.lang.String#lines [NewApi]
 New kits, games and demos are picked up without a change to the check.
 
 ## 9. Release builds
-**Desktop.** Packaged releases with a bundled JDK (Construo) arrive with the first demo shipped to players in
-Phase 2. Until then, a release run is any start without `-Dember.devMode=true`:
+**Desktop.** `gradlew :games:my-game:desktop:exportDesktop`, or *Project > Export...* in the editor, makes a program with its own
+Java ([Export](editor/export.md)). A release run is any start without `-Dember.devMode=true`:
 - `INFO` logging;
 - no dev tools;
 - the version from the jar manifest in the window title;

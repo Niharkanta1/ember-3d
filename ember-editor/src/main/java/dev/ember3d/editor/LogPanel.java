@@ -1,6 +1,7 @@
 package dev.ember3d.editor;
 
 import dev.ember3d.core.LogLevel;
+import dev.ember3d.devtools.internal.Tones;
 import imgui.ImGui;
 import imgui.ImGuiListClipper;
 import imgui.callback.ImListClipperCallback;
@@ -76,10 +77,10 @@ final class LogPanel {
 
     private static void line(LogLines.Line line, int index, LogLinks.Names names, Consumer<LogLinks.Link> clicked) {
         switch (line.level()) {
-            case ERROR -> ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.45f, 0.4f, 1f);
-            case WARN -> ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.8f, 0.35f, 1f);
-            case DEBUG -> ImGui.pushStyleColor(ImGuiCol.Text, 0.62f, 0.64f, 0.67f, 1f);
-            default -> ImGui.pushStyleColor(ImGuiCol.Text, 0.88f, 0.89f, 0.9f, 1f);
+            case ERROR -> Tones.PROBLEM.push();
+            case WARN -> Tones.WARNING.push();
+            case DEBUG -> ImGui.pushStyleColor(ImGuiCol.Text, ImGui.getColorU32(ImGuiCol.TextDisabled));
+            default -> ImGui.pushStyleColor(ImGuiCol.Text, ImGui.getColorU32(ImGuiCol.Text));
         }
         linked(line.text(), index, names, clicked);
         ImGui.popStyleColor();

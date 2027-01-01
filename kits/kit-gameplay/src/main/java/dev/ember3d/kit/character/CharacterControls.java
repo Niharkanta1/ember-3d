@@ -11,6 +11,8 @@ import dev.ember3d.core.PublicApi;
 @PublicApi
 public final class CharacterControls {
 
+    /** Whose input it hears, 0 to 3, when its system was made with {@code PlayerInputs} (F3-180). */
+    public int seat;
     /** A 2D axis in {@code input.json}. */
     public String moveAxis = "move";
     /** The way in the world that right on the axis goes, for a side view; zero goes by the camera. */

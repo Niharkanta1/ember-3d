@@ -1,7 +1,7 @@
 # F3-090 — Hand-made places on generated ground
 
-- Status: Implemented 2026-12-20 (I3-940); the phone's hash of the heights (criterion 2) and pictures of the demo's
-  places and the editor (criteria 1 and 3, seen) are still to be made
+- Status: Implemented 2026-12-20 (I3-940); the heights of Tumble Valley, places included, hash the same on the
+  phone (criterion 2, 2027-01-01)
 - Phase: 5b
 - Module / package: `kit-gameplay` (`kit.procgen`); `ember-devtools` (the map editor); `ember-core` (`ember.scene3d`
   map files)

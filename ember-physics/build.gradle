@@ -16,6 +16,6 @@ dependencies {
 }
 
 // A Java heap of one size, so LifecycleTest sees what the physics library itself keeps.
-tasks.named('test', Test) {
+tasks.withType(Test).configureEach {   // test and timingTest (F3-175)
     jvmArgs '-XX:+UseSerialGC', '-Xms256m', '-Xmx256m'
 }

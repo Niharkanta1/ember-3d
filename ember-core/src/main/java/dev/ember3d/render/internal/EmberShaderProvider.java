@@ -65,6 +65,7 @@ class EmberShaderProvider extends PBRShaderProvider {
         int window = window(renderable);   // F3-081
         if (window == WINDOW_DIRECT || depthPass) {
             prefix += "#define emberSeeThroughFlag\n";
+            prefix += frame.window.several ? "#define emberWindowsFlag\n" : "";   // F3-181
         }
         if (window == WINDOW_SPLIT) {
             prefix += "#define emberWindowSplitFlag\n";

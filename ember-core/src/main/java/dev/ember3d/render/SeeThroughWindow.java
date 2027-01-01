@@ -16,7 +16,10 @@ import java.util.function.BooleanSupplier;
  * renderer.seeThrough().setFocus(player.x, player.y + 1.2f, player.z);           // every frame, after the camera
  * }</pre>
  *
- * The window belongs to the renderer, not to a scene: turn it off in {@code Scene.exit} if the next scene has none.
+ * For several players (F3-181) it opens round up to {@value #MOST} points, and each added view has one of its own:
+ * {@link RenderView#seeThrough()}.
+ *
+ * <p>The window belongs to the renderer, not to a scene: turn it off in {@code Scene.exit} if the next scene has none.
  * Turning it on compiles a shader variant for each material that uses it, so do that before
  * {@code Materials.warmUp}.
  */
@@ -36,6 +39,8 @@ public final class SeeThroughWindow {
         SMOOTH
     }
 
+    /** The most points it opens round. */
+    public static final int MOST = 4;
     /** The engine's round mask, fading out over its outer part; the default. */
     public static final String SOFT_MASK = "ember.window-soft";
     /** The engine's mask with a ragged, leafy edge. */
@@ -44,8 +49,8 @@ public final class SeeThroughWindow {
     public static final float DEFAULT_RADIUS = 0.12f;
 
     private final BooleanSupplier smoothAllowed;
-    private final Vector3 focus = new Vector3();
-    private boolean focused;
+    private final Vector3[] foci = {new Vector3(), new Vector3(), new Vector3(), new Vector3()};
+    private int count;
     private boolean enabled;
     private float radius = DEFAULT_RADIUS;
     private String mask = SOFT_MASK;
@@ -58,9 +63,32 @@ public final class SeeThroughWindow {
 
     /** The point to keep in sight, in world metres; set it every frame. Nothing opens before the first call. */
     public SeeThroughWindow setFocus(float x, float y, float z) {
-        focus.set(x, y, z);
-        focused = true;
+        foci[0].set(x, y, z);
+        count = 1;
         return this;
+    }
+
+    /**
+     * One of several points to keep in sight (F3-181), 0 to 3, with those before it. More than one
+     * compiles other shader variants than one, the first time.
+     */
+    public SeeThroughWindow setFocus(int index, float x, float y, float z) {
+        foci[index].set(x, y, z);
+        count = Math.max(count, index + 1);
+        return this;
+    }
+
+    /** Keeps only the first {@code count} points; 0 opens nothing. */
+    public SeeThroughWindow setFocusCount(int count) {
+        if (count < 0 || count > MOST) {
+            throw new IllegalArgumentException("The window opens round 0 to " + MOST + " points, not " + count);
+        }
+        this.count = count;
+        return this;
+    }
+
+    public int focusCount() {
+        return count;
     }
 
     /**
@@ -104,12 +132,16 @@ public final class SeeThroughWindow {
 
     /** Whether a focus was ever set. */
     public boolean hasFocus() {
-        return focused;
+        return count > 0;
     }
 
-    /** Copies the focus into {@code out} and returns it. */
+    /** Copies the first focus into {@code out} and returns it. */
     public Vector3 getFocus(Vector3 out) {
-        return out.set(focus);
+        return getFocus(0, out);
+    }
+
+    public Vector3 getFocus(int index, Vector3 out) {
+        return out.set(foci[index]);
     }
 
     public float radius() {

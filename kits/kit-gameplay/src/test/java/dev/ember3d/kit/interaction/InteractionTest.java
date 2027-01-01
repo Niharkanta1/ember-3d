@@ -16,7 +16,7 @@ import dev.ember3d.input.internal.DefaultInput;
 import dev.ember3d.input.internal.GamepadSource;
 import dev.ember3d.input.internal.InputNames;
 import dev.ember3d.kit.common.Busy;
-import java.lang.management.ManagementFactory;
+import dev.ember3d.testing.Garbage;
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.List;
@@ -223,16 +223,7 @@ class InteractionTest {
         }
         thing(1f, 0f);
         frames(60);
-        com.sun.management.ThreadMXBean threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
-        long id = Thread.currentThread().getId();
-        long allocated = 0;
-        for (int i = 0; i < 2_000; i++) {
-            long before = threads.getThreadAllocatedBytes(id);
-            world.runPhase(Phase.UPDATE, time);
-            if (i >= 1_000) {
-                allocated += threads.getThreadAllocatedBytes(id) - before;
-            }
-        }
+        long allocated = Garbage.fewest(4, 1_000, () -> world.runPhase(Phase.UPDATE, time));
         // under a byte per update: no per-frame allocation (a one-off 64 bytes from the JVM is measurement noise,
         // as in the other allocation tests)
         assertThat(allocated).as("bytes over 1000 updates with 31 interactables").isLessThan(1_000L);

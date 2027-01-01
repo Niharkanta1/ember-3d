@@ -12,6 +12,7 @@ import dev.ember3d.ecs.EntitySystem;
 import dev.ember3d.ecs.Family;
 import dev.ember3d.ecs.World;
 import dev.ember3d.input.Input;
+import dev.ember3d.input.PlayerInputs;
 import dev.ember3d.kit.common.Busy;
 import dev.ember3d.kit.common.Intent;
 import java.util.HashMap;
@@ -35,7 +36,9 @@ public final class CharacterControlsSystem extends EntitySystem {
     /** The cosine of the 15 degrees within which the stick keeps its direction. */
     private static final float SAME_WAY = 0.966f;
 
-    private final Input input;
+    /** The one of the character in hand, or everybody's when there are no seats. */
+    private Input input;
+    private final PlayerInputs seats;
     /** Whether {@code input.json} has an action. */
     private final Map<String, Boolean> known = new HashMap<>();
     private final Camera camera;
@@ -45,8 +48,18 @@ public final class CharacterControlsSystem extends EntitySystem {
 
     /** {@code camera} is usually {@code context.renderer().camera()}; null is for side views only. */
     public CharacterControlsSystem(World world, Input input, Camera camera) {
+        this(world, Objects.requireNonNull(input, "input"), null, camera);
+    }
+
+    /** Several players (F3-180): each character hears its {@link CharacterControls#seat}. */
+    public CharacterControlsSystem(World world, PlayerInputs seats, Camera camera) {
+        this(world, seats.input(0), seats, camera);
+    }
+
+    private CharacterControlsSystem(World world, Input input, PlayerInputs seats, Camera camera) {
         super(Phase.INPUT, world.family(CharacterController.class, CharacterControls.class));
-        this.input = Objects.requireNonNull(input, "input");
+        this.input = input;
+        this.seats = seats;
         this.camera = camera;
         this.rigs = world.family(FollowCamera.class);
         this.eyes = world.family(FirstPersonCamera.class);
@@ -55,6 +68,9 @@ public final class CharacterControlsSystem extends EntitySystem {
     @Override
     protected void process(int entity, float delta) {
         CharacterControls c = world().get(entity, CharacterControls.class);
+        if (seats != null) {
+            input = seats.input(c.seat);
+        }
         CharacterController controller = world().get(entity, CharacterController.class);
         boolean busy = world().has(entity, Busy.class);
         boolean locked = c.locked || busy;

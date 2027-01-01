@@ -134,6 +134,22 @@ class MaterialLibraryTest {
         library.destroy(made);
     }
 
+    /** Pieces of a land come and go with materials of their own (F3-183). */
+    @Test
+    void aMaterialMadeInCodeIsForgottenWithItsModel() {
+        assets.createMaterial("made.look", new JsonReader().parse("{ \"version\": 1, \"shader\": \"ember.toon\" }"));
+        dev.ember3d.assets.MeshData mesh = new dev.ember3d.assets.MeshData(3, 3, false);
+        mesh.indices[1] = 1;
+        mesh.indices[2] = 2;
+        assets.createModel("made.piece", mesh);
+        Material water = library.get("material.water");
+        assertThat(library.get("made.look").shader()).isEqualTo("ember.toon");
+        assets.unload("made.piece");
+        assets.unload("made.look");
+        assertThatThrownBy(() -> library.get("made.look")).isInstanceOf(IllegalArgumentException.class);
+        assertThat(library.get("material.water")).as("the files' stay").isSameAs(water);
+    }
+
     @Test
     void theEditorsOwnMaterialsNeedNoAsset() {
         library.preview("editor.graph", new JsonReader().parse("{ \"version\": 1, \"shader\": \"ember.toon\" }"));
@@ -160,7 +176,7 @@ class MaterialLibraryTest {
         assertThatThrownBy(() -> library.shaderFile("shader.glass")).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageEndingWith("; built-in shaders: ember.pbr, ember.toon, ember.unlit, ember.emissive, "
                         + "ember.water, ember.dissolve, ember.scroll, ember.rim, ember.hologram, ember.grass, "
-                        + "ember.ground, ember.terrain, ember.terrain_pbr, ember.surface, ember.surface_worn, "
+                        + "ember.ground, ember.greybox, ember.terrain, ember.terrain_pbr, ember.surface, ember.surface_worn, "
                         + "ember.sight, ember.scope");
     }
 

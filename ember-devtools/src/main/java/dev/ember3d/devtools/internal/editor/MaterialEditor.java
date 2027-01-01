@@ -4,6 +4,7 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.utils.JsonValue;
 import dev.ember3d.assets.Assets;
 import dev.ember3d.assets.MeshData;
+import dev.ember3d.devtools.internal.Tones;
 import dev.ember3d.ecs.Transform;
 import dev.ember3d.ecs.World;
 import dev.ember3d.render.Material;
@@ -124,7 +125,7 @@ final class MaterialEditor {
         ImGui.setNextWindowSize(360f, 320f, ImGuiCond.FirstUseEver);
         if (ImGui.begin("Material###editorComponents")) {
             if (problem != null) {
-                ImGui.pushStyleColor(ImGuiCol.Text, 1f, 0.4f, 0.4f, 1f);
+                Tones.PROBLEM.push();
                 ImGui.textWrapped(problem);
                 ImGui.popStyleColor();
             }

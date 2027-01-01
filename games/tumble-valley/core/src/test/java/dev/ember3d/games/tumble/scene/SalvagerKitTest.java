@@ -2,6 +2,7 @@ package dev.ember3d.games.tumble.scene;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import dev.ember3d.ecs.World;
 import dev.ember3d.games.tumble.item.AreaRewards;
@@ -27,6 +28,7 @@ import dev.ember3d.save.internal.MemorySaveFiles;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -109,37 +111,47 @@ class SalvagerKitTest {
         }
     }
 
+    /** On average: a shot of the scatter gun moves it between 0.3 m and 6 m, as its pellets happen to hit (F3-175). */
     @Test
     void heavierWeaponsPushPropsFurther() throws Exception {
+        MathUtils.random.setSeed(5);
         float[] moved = new float[TumbleWeapons.ORDER.size()];
         for (int w = 0; w < moved.length; w++) {
             String id = TumbleWeapons.ORDER.get(w);
             if (id.equals("lobber")) {
                 continue;
             }
-            try (HeadlessSalvager s = new HeadlessSalvager(SEED)) {
-                Arsenal a = s.arsenal();
-                a.give(id);
-                a.equip(id);
-                Vector3 p = new Vector3(s.f.position(s.f.player));
-                float x = p.x + 5f;
-                float z = p.z;
-                int crate = s.f.h.prefabs.spawn(s.f.h.world, "prefab.crate", x,
-                        s.f.valley.ground().heightAt(x, z) + 0.6f, z);
-                Health h = s.f.h.world.get(crate, Health.class);
-                h.max = 1000;
-                h.current = 1000;
-                s.f.seconds(1f);
-                Vector3 before = new Vector3(s.f.position(crate));
-                s.fireAt(before.x, before.y, before.z);
-                s.f.seconds(1.5f);
-                Vector3 after = s.f.position(crate);
-                moved[w] = Vector3.dst(before.x, 0f, before.z, after.x, 0f, after.z);
-                System.out.printf("%s moves a crate %.2f m%n", id, moved[w]);
+            int shots = id.equals("scatter") ? 10 : 1;
+            for (int i = 0; i < shots; i++) {
+                moved[w] += pushed(id) / shots;
             }
+            System.out.printf("%s moves a crate %.2f m%n", id, moved[w]);
         }
         assertThat(moved[1]).as("scatter beats blaster").isGreaterThan(moved[0]);
         assertThat(moved[3]).as("rail beats scatter").isGreaterThan(moved[1]);
+    }
+
+    /** How far one shot moves a crate, m. */
+    private static float pushed(String id) throws Exception {
+        try (HeadlessSalvager s = new HeadlessSalvager(SEED)) {
+            Arsenal a = s.arsenal();
+            a.give(id);
+            a.equip(id);
+            Vector3 p = new Vector3(s.f.position(s.f.player));
+            float x = p.x + 5f;
+            float z = p.z;
+            int crate = s.f.h.prefabs.spawn(s.f.h.world, "prefab.crate", x,
+                    s.f.valley.ground().heightAt(x, z) + 0.6f, z);
+            Health h = s.f.h.world.get(crate, Health.class);
+            h.max = 1000;
+            h.current = 1000;
+            s.f.seconds(1f);
+            Vector3 before = new Vector3(s.f.position(crate));
+            s.fireAt(before.x, before.y, before.z);
+            s.f.seconds(1.5f);
+            Vector3 after = s.f.position(crate);
+            return Vector3.dst(before.x, 0f, before.z, after.x, 0f, after.z);
+        }
     }
 
     @Test
@@ -278,6 +290,7 @@ class SalvagerKitTest {
     }
 
     @Test
+    @Tag("timing")
     void savingTakesLittleTime() throws Exception {
         try (HeadlessSalvager s = new HeadlessSalvager(SEED)) {
             ValleySave saves = new ValleySave(new FileSaveStore(new MemorySaveFiles(), 3, 1, () -> 0L), 1, 1);

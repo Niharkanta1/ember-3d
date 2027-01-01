@@ -257,6 +257,11 @@ final class HiddenThings implements RenderableProvider, Disposable {
                     forget(known.removeIndex(i));
                 }
             }
+            for (LongMap.Entries<Room> all = rooms.entries(); all.hasNext;) {
+                if (all.next().value.frame < frame - LONG_GONE) {
+                    all.remove();
+                }
+            }
         }
     }
 

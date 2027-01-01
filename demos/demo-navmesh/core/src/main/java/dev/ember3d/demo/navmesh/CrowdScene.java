@@ -42,6 +42,8 @@ final class CrowdScene extends NavDemoScene {
         meter.loaded(tower.meshMillis);
         doors = new DoorSwitch(world(), tower);
         show = new CrowdShow(world(), context.events(), context.prefabs(), tower);
+        show.crowd.setPlanEvery(options.planEvery);
+        show.shortcuts = options.shortcuts;
         query = new NavQuery(tower.mesh);
         world().addSystem(new SurfacePlayer(world(), run == null ? context.input() : null,
                 context.renderer().camera(), tower));
