@@ -4035,7 +4035,10 @@ public final class EditorChecks {
             after(30, () -> {
                 expect(program.play().isRunning(), p.name() + ": the map must run: " + program.play().error());
                 String line = GamePanel.line(program.play().scenes());
-                expect(line.contains("(" + p.startMap()), "the line must name the map: " + line);
+                // A land has several maps loaded, and the line names only the first: the start map must be one of them.
+                expect(line.contains("(" + p.startMap()) || line.contains(" more)")
+                        && program.play().scenes().stream().anyMatch(s -> s.maps().contains(p.startMap())),
+                        "the line must name the map: " + line);
             });
         }
         then(() -> {

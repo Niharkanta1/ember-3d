@@ -28,7 +28,7 @@ These documents are the source of truth. Read them in this order before working 
 Also: `PROJECT_STRUCTURE.md` (where things go), `TRANSFER.md` (what came from Ember2D and why) and
 `EDITOR_REQUIREMENTS.md` (Phase 7's requirements).
 
-## Status (2026-11-30)
+## Status (2027-01-01)
 - **The engine-generic part of Ember2D is in** (`ember-core`), with its 294 carried-over tests passing (run 2026-11-29).
 - **Accepted by the developer:** ADR3-001 to ADR3-010 (ADR3-003 with amendment 1), the roadmap, the Phase 0 plan,
   the architecture, the API design rules and the test plan (2026-11-29 and 2026-11-30).
@@ -313,7 +313,7 @@ Also: `PROJECT_STRUCTURE.md` (where things go), `TRANSFER.md` (what came from Em
   (F3-165). **G3-10 written:** guide chapter `10-semirealistic.md`. **Open, all with the developer:** playing both
   demos, reviewing the chapter, and judging the dark mood on phones. **I3-1730 done:** all of
   its parts for `LOW_POLY`, each with a switch, measured on the phone (F3-167).
-- **Editor, 2026-12-26, on the branch `feature/editor-greybox-look-export`, to be reviewed and merged by the developer:** placing by collision
+- **Editor, 2026-12-26, merged into `main` by the developer 2027-01-01, the results not reviewed yet:** placing by collision
   (I3-1256, F3-169), the greybox builder (I3-1257 to 1259, F3-170), six colour themes with icons and the system's letters (I3-1260, F3-171),
   disk space (I3-1261, F3-172), and export as a Windows .exe, an APK and a bundle (I3-1262, F3-173).
 - **I3-1070 done, 2026-12-28 (F3-174), not reviewed:** the crowd's own step, planning in turns. On the phone 50 agents

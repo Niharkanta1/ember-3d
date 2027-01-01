@@ -1,7 +1,7 @@
 # F3-170 — The greybox builder
 
 - Status: Approved 2026-12-26 with the proposed answers; I3-1257 to 1259 implemented 2026-12-26 (not reviewed by the developer
-  yet), I3-1258 and I3-1259 not begun
+  yet)
 - Phase: 7 (added after its gate, at the developer's request of 2026-12-26)
 - Module / package: `ember-core` (new `ember.shapes`, `ember.scene3d`), `ember-devtools`, `ember-editor`; bridges in
   `ember-nav`; a page for it in the guide
